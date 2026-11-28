@@ -4497,5 +4497,6 @@
   "funnelDroppedOut": "Renunciadas",
   "funnelFreePlaces": "Libres",
   "applicationSettings": "Ajustes de la convocatoria",
-  "noMatches": "Sin coincidencias"
+  "noMatches": "Sin coincidencias",
+  "applicationWorkspaces": "Fases de la convocatoria"
 }

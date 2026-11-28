@@ -4497,5 +4497,6 @@
   "funnelDroppedOut": "Dropped out",
   "funnelFreePlaces": "Free",
   "applicationSettings": "Application settings",
-  "noMatches": "No matches"
+  "noMatches": "No matches",
+  "applicationWorkspaces": "Application stages"
 }

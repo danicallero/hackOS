@@ -143,6 +143,8 @@ interface DataTableProps<T> {
   selectable?: boolean;
   selectedIds?: Set<string>;
   onSelectionChange?: (ids: Set<string>) => void;
+  /** Extra ways to select, beside the header checkbox (for example, by score). */
+  selectionMenu?: React.ReactNode;
   /**
    * Opt in to this table's search/sort/page and window scroll position
    * surviving a trip to a detail page and back in browser history.
@@ -174,7 +176,7 @@ function fixedLayoutMinWidth(
   selectable: boolean,
 ): string | undefined {
   if (!columns.some((col) => col.width)) return undefined;
-  let rem = selectable ? 2.5 : 0;
+  let rem = selectable ? 4 : 0;
   for (const col of columns) {
     const spacing = col.width?.match(/(?:^|\s)w-(\d+(?:\.\d+)?)(?:\s|$)/);
     rem += spacing ? Number(spacing[1]) / 4 : FLEXIBLE_COLUMN_MIN_REM;
@@ -319,6 +321,7 @@ export function DataTable<T>({
   selectable,
   selectedIds,
   onSelectionChange,
+  selectionMenu,
   stateKey,
   onVisibleRowsChange,
   renderRow,
@@ -512,12 +515,15 @@ export function DataTable<T>({
                 <TooltipProvider>
                   <TableRow className="hover:bg-transparent">
                     {selectable && (
-                      <TableHead className="w-10">
-                        <Checkbox
-                          checked={allSelected}
-                          onCheckedChange={toggleAll}
-                          aria-label={t("selectAll")}
-                        />
+                      <TableHead className={selectionMenu ? "w-16" : "w-10"}>
+                        <div className="flex items-center gap-0.5">
+                          <Checkbox
+                            checked={allSelected}
+                            onCheckedChange={toggleAll}
+                            aria-label={t("selectAll")}
+                          />
+                          {selectionMenu}
+                        </div>
                       </TableHead>
                     )}
                     {columns.map((col) => {

@@ -56,7 +56,6 @@ import {
   type SharedResponseFilters,
 } from "./response-filters";
 import { ScoreSelection } from "./score-selection";
-import { SendDecisionsModal } from "./send-decisions-modal";
 import { useCatalogueNames } from "./use-catalogue-names";
 import { useResponseSelection } from "./use-response-selection";
 
@@ -89,6 +88,7 @@ export function ResponsesTab({
   onStandardViewSaved,
   workspace,
   shared,
+  scope,
 }: {
   id: number;
   template: TemplateField[] | null;
@@ -99,6 +99,8 @@ export function ResponsesTab({
   onStandardViewSaved: () => void;
   workspace: ApplicationWorkspace;
   shared: SharedResponseFilters;
+  /** The workspace tabs; they share the toolbar row with search and filters. */
+  scope?: React.ReactNode;
 }) {
   const { t, language } = useLocale();
   const me = useMe();
@@ -151,7 +153,6 @@ export function ResponsesTab({
       return next.size === current.size ? current : next;
     });
   }
-  const [sendOpen, setSendOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const exportTriggerRef = useRef<HTMLButtonElement>(null);
   const [batchBusy, setBatchBusy] = useState(false);
@@ -305,6 +306,7 @@ export function ResponsesTab({
   return (
     <div className="space-y-4">
       <ListToolbar
+        scope={scope}
         searchOwnRowWhenNarrow
         search={{
           id: "response-search",
@@ -447,13 +449,6 @@ export function ResponsesTab({
         actions={
           (canExportFiles || canDecide) && (
             <ActionGroup className="justify-end">
-              {canDecide && (
-                <ScoreSelection
-                  rows={rows}
-                  onSelect={setSelectedIds}
-                  disabled={loading || batchBusy || Boolean(loadError)}
-                />
-              )}
               {canExportFiles && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -503,16 +498,6 @@ export function ResponsesTab({
                     ))}
                   </DropdownMenuContent>
                 </DropdownMenu>
-              )}
-              {canDecide && workspace === "outbox" && (
-                <Button
-                  size={isMobile ? "icon" : "default"}
-                  aria-label={t("sendDecisions")}
-                  onClick={() => setSendOpen(true)}
-                >
-                  <PaperPlaneTiltIcon aria-hidden="true" />
-                  {!isMobile && t("sendDecisions")}
-                </Button>
               )}
             </ActionGroup>
           )
@@ -892,6 +877,13 @@ export function ResponsesTab({
         selectedIds={selectedIds}
         onSelectionChange={setSelectedIds}
         onVisibleRowsChange={setVisibleRows}
+        selectionMenu={
+          <ScoreSelection
+            rows={rows}
+            onSelect={setSelectedIds}
+            disabled={loading || batchBusy || Boolean(loadError)}
+          />
+        }
         pageSize={15}
         empty={{
           title: t("noResponsesTitle"),
@@ -953,15 +945,6 @@ export function ResponsesTab({
           }}
           canGoPrev={selectedIndex > 0}
           canGoNext={selectedIndex >= 0 && selectedIndex < (navigationIds?.length ?? 0) - 1}
-        />
-      )}
-
-      {canDecide && (
-        <SendDecisionsModal
-          id={id}
-          open={sendOpen}
-          onOpenChange={setSendOpen}
-          onSent={reloadUnlessModalOpen}
         />
       )}
     </div>

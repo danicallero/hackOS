@@ -24,6 +24,7 @@ import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
 import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
+import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -65,6 +66,7 @@ import { DuplicatesTab } from "./duplicates-tab";
 import { ApplicationDangerZone, MetadataCard } from "./metadata-card";
 import { useSharedResponseFilters } from "./response-filters";
 import { ResponsesTab } from "./responses-tab";
+import { SendDecisionsModal } from "./send-decisions-modal";
 
 export default function ApplicationDetailPage() {
   const { t } = useLocale();
@@ -131,6 +133,7 @@ export default function ApplicationDetailPage() {
     { enabled: canStats && Number.isFinite(id), resourceKey: ["application", id, "overview"] },
   );
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [sendOpen, setSendOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   // The builder (Form settings + Questions) is the only tab with local
@@ -199,7 +202,15 @@ export default function ApplicationDetailPage() {
   }
 
   const w = form ? windowState(form, t) : null;
-
+  // The tabs live inside each list's toolbar row (one row: tabs, search, filters),
+  // and above the settings pages so the way back is always visible.
+  const scopeTabs = canSeeDecisions ? (
+    <TabBar width="content" aria-label={t("applicationWorkspaces")}>
+      {canReview && <TabsTrigger value="review">{t("review")}</TabsTrigger>}
+      <TabsTrigger value="outbox">{t("workspaceOutbox")}</TabsTrigger>
+      <TabsTrigger value="sent">{t("workspaceSentDecisions")}</TabsTrigger>
+    </TabBar>
+  ) : null;
   async function deleteForm() {
     setDeleting(true);
     try {
@@ -253,6 +264,11 @@ export default function ApplicationDetailPage() {
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
+              {canDecide && tab === "outbox" && (
+                <IconButton label={t("sendDecisions")} onClick={() => setSendOpen(true)}>
+                  <PaperPlaneTiltIcon aria-hidden="true" />
+                </IconButton>
+              )}
             </>
           ) : undefined
         }
@@ -270,6 +286,15 @@ export default function ApplicationDetailPage() {
         onConfirm={() => void deleteForm()}
       />
 
+      {canDecide && (
+        <SendDecisionsModal
+          id={id}
+          open={sendOpen}
+          onOpenChange={setSendOpen}
+          onSent={() => void refetchStats()}
+        />
+      )}
+
       {canStats && Boolean(statsError) && (
         <ContextualError
           message={apiErrorText(statsError, t, t("couldNotLoadStatistics"))}
@@ -280,28 +305,27 @@ export default function ApplicationDetailPage() {
 
       {applicationTabs.length > 0 && (
         <Tabs value={tab} onValueChange={changeTab}>
-          <TabBar className={cn(!canSeeDecisions && "hidden")}>
-            {canReview && <TabsTrigger value="review">{t("review")}</TabsTrigger>}
-            {canSeeDecisions && <TabsTrigger value="outbox">{t("workspaceOutbox")}</TabsTrigger>}
-            {canSeeDecisions && (
-              <TabsTrigger value="sent">{t("workspaceSentDecisions")}</TabsTrigger>
-            )}
-          </TabBar>
-
           {canManage && (
-            <TabsContent value="builder" className="max-w-(--page-width-content) space-y-6 pt-2">
-              {form ? (
-                <>
-                  <MetadataCard form={form} onSaved={loadForm} onDirtyChange={setMetadataDirty} />
-                  <QuestionsCard form={form} onSaved={loadForm} onDirtyChange={setQuestionsDirty} />
-                  <ApplicationDangerZone onDelete={() => setDeleteOpen(true)} />
-                </>
-              ) : (
-                <EmptyState
-                  title={t("metadataUnavailable")}
-                  description={t("metadataUnavailableDesc")}
-                />
-              )}
+            <TabsContent value="builder" className="space-y-4 pt-2">
+              {scopeTabs}
+              <div className="max-w-(--page-width-content) space-y-6">
+                {form ? (
+                  <>
+                    <MetadataCard form={form} onSaved={loadForm} onDirtyChange={setMetadataDirty} />
+                    <QuestionsCard
+                      form={form}
+                      onSaved={loadForm}
+                      onDirtyChange={setQuestionsDirty}
+                    />
+                    <ApplicationDangerZone onDelete={() => setDeleteOpen(true)} />
+                  </>
+                ) : (
+                  <EmptyState
+                    title={t("metadataUnavailable")}
+                    description={t("metadataUnavailableDesc")}
+                  />
+                )}
+              </div>
             </TabsContent>
           )}
 
@@ -317,6 +341,7 @@ export default function ApplicationDetailPage() {
                 onStandardViewSaved={loadForm}
                 workspace="review"
                 shared={sharedFilters}
+                scope={scopeTabs}
               />
             </TabsContent>
           )}
@@ -332,6 +357,7 @@ export default function ApplicationDetailPage() {
                 onStandardViewSaved={loadForm}
                 workspace="outbox"
                 shared={sharedFilters}
+                scope={scopeTabs}
               />
             </TabsContent>
           )}
@@ -347,11 +373,13 @@ export default function ApplicationDetailPage() {
                 onStandardViewSaved={loadForm}
                 workspace="sent"
                 shared={sharedFilters}
+                scope={scopeTabs}
               />
             </TabsContent>
           )}
           {canReview && (
-            <TabsContent value="duplicates" className="pt-2">
+            <TabsContent value="duplicates" className="space-y-4 pt-2">
+              {scopeTabs}
               <DuplicatesTab
                 id={id}
                 template={form?.template ?? null}
