@@ -3,8 +3,10 @@ import { cn } from "@/lib/utils";
 import type { ApplicationFunnel } from "./funnel";
 
 /**
- * H27 funnel summary. Open layout, no per-metric boxes: what still needs a
- * decision leads, then outcomes, then a places bar against capacity.
+ * H27 funnel summary. Open layout: total, the figures that matter, and a
+ * places bar against capacity. Discards are listed by reason because "we
+ * rejected them", "they declined their place" and "they left the waitlist"
+ * mean different things (the last never had a place).
  */
 export function FunnelSummary({
   funnel: f,
@@ -14,113 +16,101 @@ export function FunnelSummary({
   className?: string;
 }) {
   const { t } = useLocale();
-  const hint = (parts: Array<string | null>) => parts.filter(Boolean).join(" · ") || undefined;
-  const items: Array<{
-    key: string;
-    label: string;
-    value: number;
-    hint?: string;
-    emphasis?: "todo" | "success";
-  }> = [
-    { key: "review", label: t("funnelInReview"), value: f.inReview, emphasis: "todo" },
-    { key: "waitlist", label: t("waitlist"), value: f.waitlist, emphasis: "todo" },
+  const lines = (parts: Array<string | null>) => parts.filter((p): p is string => p !== null);
+  const items = [
+    { key: "review", label: t("funnelInReview"), value: f.inReview, color: "bg-info", lines: [] },
+    { key: "waitlist", label: t("waitlist"), value: f.waitlist, color: "bg-info", lines: [] },
     {
       key: "accepted",
       label: t("funnelAccepted"),
       value: f.acceptedTotal,
-      hint: hint([
+      color: "bg-success/45",
+      lines: lines([
         f.acceptedUnsent > 0 ? t("statUnsentCount", { n: f.acceptedUnsent }) : null,
-        f.acceptedSent > 0 ? t("funnelAwaitingReply", { n: f.acceptedSent }) : null,
+        f.acceptedSent > 0 ? `${f.acceptedSent} ${t("funnelAwaiting").toLowerCase()}` : null,
       ]),
     },
-    { key: "confirmed", label: t("funnelConfirmed"), value: f.confirmed, emphasis: "success" },
+    {
+      key: "confirmed",
+      label: t("funnelConfirmed"),
+      value: f.confirmed,
+      color: "bg-success",
+      lines: [],
+    },
     {
       key: "discarded",
       label: t("funnelDiscarded"),
-      value: f.rejectedTotal + f.declined + f.expired,
-      hint: hint([
-        f.rejectedTotal > 0
-          ? `${t("statDeclinedCount", { n: f.rejectedTotal })}${
-              f.rejectedUnsent > 0 ? ` (${t("statUnsentCount", { n: f.rejectedUnsent })})` : ""
-            }`
+      value: f.rejectedTotal + f.declined + f.expired + f.leftWaitlist,
+      color: "bg-muted-foreground/50",
+      lines: lines([
+        f.rejectedSent > 0 ? `${f.rejectedSent} ${t("funnelRejected").toLowerCase()}` : null,
+        f.rejectedUnsent > 0
+          ? `${f.rejectedUnsent} ${t("funnelRejectedUnsent").toLowerCase()}`
           : null,
-        f.declined > 0 ? t("statDeclinedPlaces", { n: f.declined }) : null,
-        f.expired > 0 ? t("statExpiredCount", { n: f.expired }) : null,
+        f.declined > 0 ? `${f.declined} ${t("funnelDeclined").toLowerCase()}` : null,
+        f.expired > 0 ? `${f.expired} ${t("funnelExpired").toLowerCase()}` : null,
+        f.leftWaitlist > 0 ? `${f.leftWaitlist} ${t("funnelLeftWaitlist").toLowerCase()}` : null,
       ]),
     },
   ];
-  const scale = Math.max(f.capacity ?? 0, f.placesTaken, 1);
-  const pct = (n: number) => `${(n / scale) * 100}%`;
+  const bar = [
+    { key: "review", n: f.inReview, color: "bg-info" },
+    { key: "waitlist", n: f.waitlist, color: "bg-info/40" },
+    { key: "pending", n: f.acceptedUnsent + f.acceptedSent, color: "bg-success/45" },
+    { key: "confirmed", n: f.confirmed, color: "bg-success" },
+    {
+      key: "discarded",
+      n: f.rejectedTotal + f.declined + f.expired + f.leftWaitlist,
+      color: "bg-muted-foreground/50",
+    },
+  ];
   return (
-    <section className={cn("space-y-6 border-y py-6", className)}>
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="text-4xl font-semibold tabular-nums">{f.total}</span>
-        <span className="text-muted-foreground text-sm">
-          {t("submittedApplications")}
-          {f.drafts > 0 && ` · ${t("nonDraftHint", { n: f.drafts })}`}
-        </span>
+    <div className={cn("space-y-5", className)}>
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
+        <div>
+          <div className="text-3xl font-semibold tabular-nums">
+            {f.placesTaken}
+            {f.capacity !== null && (
+              <span className="text-muted-foreground font-normal"> / {f.capacity}</span>
+            )}
+          </div>
+          <div className="text-muted-foreground text-sm">{t("funnelPlaces")}</div>
+        </div>
+        <div className="sm:text-right">
+          <div className="text-3xl font-semibold tabular-nums">{f.total}</div>
+          <div className="text-muted-foreground text-sm">
+            {t("submittedApplications")}
+            {f.drafts > 0 && ` · ${t("nonDraftHint", { n: f.drafts })}`}
+          </div>
+        </div>
+      </div>
+      <div className="bg-muted flex h-3 gap-px overflow-hidden rounded-full">
+        {bar
+          .filter((segment) => segment.n > 0)
+          .map((segment) => (
+            <div
+              key={segment.key}
+              className={segment.color}
+              style={{ width: `${(segment.n / Math.max(f.total, 1)) * 100}%` }}
+            />
+          ))}
       </div>
       <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">
         {items.map((item) => (
           <div key={item.key} className="min-w-0">
-            <dt className="text-muted-foreground text-sm">{item.label}</dt>
-            <dd
-              className={cn(
-                "text-2xl font-semibold tabular-nums",
-                item.emphasis === "success" && "text-success",
-                item.emphasis === "todo" && item.value > 0 && "text-info",
-              )}
-            >
-              {item.value}
-            </dd>
-            {item.hint && <p className="text-muted-foreground mt-0.5 text-xs">{item.hint}</p>}
+            <dt className="text-muted-foreground flex items-center gap-2 text-sm">
+              <span className={cn("size-2.5 shrink-0 rounded-full", item.color)} />
+              {item.label}
+            </dt>
+            <dd className="text-2xl font-semibold tabular-nums">{item.value}</dd>
+            {item.lines.map((line) => (
+              <p key={line} className="text-muted-foreground text-xs">
+                {line}
+              </p>
+            ))}
           </div>
         ))}
       </dl>
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
-          <span className="text-muted-foreground">{t("funnelPlaces")}</span>
-          <span className="tabular-nums">
-            <span className="font-semibold">{f.placesTaken}</span>
-            {f.capacity !== null && <span className="text-muted-foreground"> / {f.capacity}</span>}
-            {f.freePlaces !== null && (
-              <span
-                className={cn(
-                  "ml-3 text-xs",
-                  f.freePlaces < 0 ? "text-destructive" : "text-muted-foreground",
-                )}
-              >
-                {t("funnelFreePlaces", { n: f.freePlaces })}
-              </span>
-            )}
-          </span>
-        </div>
-        <div className="bg-muted relative flex h-2 overflow-hidden rounded-full">
-          <div className="bg-success" style={{ width: pct(f.confirmed) }} />
-          <div className="bg-info" style={{ width: pct(f.acceptedSent) }} />
-          <div className="bg-info/40" style={{ width: pct(f.acceptedUnsent) }} />
-          {f.capacity !== null && f.placesTaken > f.capacity && (
-            <div
-              className="bg-foreground absolute inset-y-0 w-0.5"
-              style={{ left: pct(f.capacity) }}
-            />
-          )}
-        </div>
-        <ul className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
-          {[
-            ["bg-success", `${f.confirmed} ${t("funnelConfirmed").toLowerCase()}`, f.confirmed],
-            ["bg-info", t("funnelAwaitingReply", { n: f.acceptedSent }), f.acceptedSent],
-            ["bg-info/40", t("statUnsentCount", { n: f.acceptedUnsent }), f.acceptedUnsent],
-          ]
-            .filter(([, , n]) => (n as number) > 0)
-            .map(([color, label]) => (
-              <li key={label as string} className="flex items-center gap-1.5">
-                <span className={cn("size-2 rounded-full", color as string)} />
-                {label}
-              </li>
-            ))}
-        </ul>
-      </div>
-    </section>
+    </div>
   );
 }

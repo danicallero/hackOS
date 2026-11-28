@@ -2,6 +2,7 @@ interface FunnelSource {
   application?: { capacity: number | null } | null;
   counts_by_status?: Record<string, number>;
   draft_count?: number;
+  overview?: { left_waitlist?: number };
 }
 
 /**
@@ -17,7 +18,10 @@ export interface ApplicationFunnel {
   acceptedUnsent: number;
   acceptedSent: number;
   confirmed: number;
+  /** Gave up a place they had been offered. */
   declined: number;
+  /** Left the waitlist without ever being offered a place. */
+  leftWaitlist: number;
   expired: number;
   rejectedUnsent: number;
   rejectedSent: number;
@@ -26,7 +30,6 @@ export interface ApplicationFunnel {
   rejectedTotal: number;
   placesTaken: number;
   capacity: number | null;
-  freePlaces: number | null;
 }
 
 export function applicationFunnel(stats: FunnelSource): ApplicationFunnel {
@@ -35,6 +38,7 @@ export function applicationFunnel(stats: FunnelSource): ApplicationFunnel {
   const total = Object.entries(c)
     .filter(([status]) => status !== "draft")
     .reduce((sum, [, count]) => sum + count, 0);
+  const leftWaitlist = stats.overview?.left_waitlist ?? 0;
   const acceptedUnsent = n("accepted_internal");
   const acceptedSent = n("accepted");
   const confirmed = n("confirmed");
@@ -48,7 +52,8 @@ export function applicationFunnel(stats: FunnelSource): ApplicationFunnel {
     acceptedUnsent,
     acceptedSent,
     confirmed,
-    declined: n("declined"),
+    declined: n("declined") - leftWaitlist,
+    leftWaitlist,
     expired: n("expired"),
     rejectedUnsent: n("rejected_internal"),
     rejectedSent: n("rejected"),
@@ -56,6 +61,5 @@ export function applicationFunnel(stats: FunnelSource): ApplicationFunnel {
     rejectedTotal: n("rejected_internal") + n("rejected"),
     placesTaken,
     capacity,
-    freePlaces: capacity === null ? null : capacity - placesTaken,
   };
 }

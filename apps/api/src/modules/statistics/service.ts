@@ -258,6 +258,7 @@ export function mergeApplicationSnapshots(
       "confirmed",
       "rejected",
       "declined",
+      "left_waitlist",
       "expired_confirmations",
       "still_able_to_confirm",
     ]) {
@@ -355,6 +356,7 @@ export function mergeApplicationSnapshots(
     confirmed,
     rejected: Number(overviewMetrics.rejected ?? counts.rejected ?? 0),
     declined: Number(overviewMetrics.declined ?? counts.declined ?? 0),
+    left_waitlist: Number(overviewMetrics.left_waitlist ?? 0),
     expired_confirmations: Number(overviewMetrics.expired_confirmations ?? 0),
     still_able_to_confirm: Number(overviewMetrics.still_able_to_confirm ?? 0),
     confirmation_rate: sent > 0 ? confirmed / sent : null,

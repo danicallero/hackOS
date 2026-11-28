@@ -706,7 +706,7 @@ function OverviewPanel({
         />
       ) : (
         <div className="space-y-4">
-          {funnel && <FunnelSummary funnel={funnel} className="border-y-0 pt-0 pb-0" />}
+          {funnel && <FunnelSummary funnel={funnel} />}
           <p className="text-muted-foreground text-sm">
             {t("confirmationRate")}: {rate === null ? "—" : `${rate}%`} ·{" "}
             {t("averageConfirmationTime")}:{" "}

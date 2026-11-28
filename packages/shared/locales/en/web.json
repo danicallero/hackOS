@@ -4484,11 +4484,14 @@
   "waitlistJoinedSpam": "Add that address to your contacts and, if you don't see the email, check Promotions and spam.",
   "funnelInReview": "In review",
   "funnelPlaces": "Places taken",
-  "funnelFreePlaces": "{n} free",
-  "funnelAwaitingReply": "{n} awaiting reply",
-  "funnelNotAttending": "Not attending",
-  "statDeclinedPlaces": "{n} declined the place",
-  "funnelAccepted": "Accepted",
   "funnelConfirmed": "Confirmations",
-  "funnelDiscarded": "Discarded"
+  "funnelAwaiting": "Awaiting reply",
+  "funnelDeclined": "Declined their place",
+  "funnelExpired": "Place expired",
+  "funnelRejected": "Rejected by us",
+  "funnelRejectedUnsent": "Rejected, not notified",
+  "funnelLeftWaitlist": "Left the waitlist",
+  "funnelDiscarded": "Discarded",
+  "funnelAccepted": "Accepted",
+  "funnelAcceptedUnsent": "Accepted, unsent"
 }

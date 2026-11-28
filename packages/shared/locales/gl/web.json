@@ -4484,11 +4484,14 @@
   "waitlistJoinedSpam": "Engade ese enderezo aos teus contactos e, se non ves o correo, revisa Promocións e spam.",
   "funnelInReview": "En revisión",
   "funnelPlaces": "Prazas ocupadas",
-  "funnelFreePlaces": "{n} libres",
-  "funnelAwaitingReply": "{n} agardando resposta",
-  "funnelNotAttending": "Non veñen",
-  "statDeclinedPlaces": "{n} rexeitan a praza",
-  "funnelAccepted": "Aceptadas",
   "funnelConfirmed": "Confirmacións",
-  "funnelDiscarded": "Descartadas"
+  "funnelAwaiting": "Agardando resposta",
+  "funnelDeclined": "Rexeitan a súa praza",
+  "funnelExpired": "Praza caducada",
+  "funnelRejected": "Rexeitadas por nós",
+  "funnelRejectedUnsent": "Rexeitadas sen notificar",
+  "funnelLeftWaitlist": "Deixan a lista de espera",
+  "funnelDiscarded": "Descartadas",
+  "funnelAccepted": "Aceptadas",
+  "funnelAcceptedUnsent": "Aceptadas sen enviar"
 }
