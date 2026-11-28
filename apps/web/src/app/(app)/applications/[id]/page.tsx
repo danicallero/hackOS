@@ -21,7 +21,6 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -33,7 +32,6 @@ import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { SaveStatus } from "@/components/common/save-status";
 import { Spinner } from "@/components/common/spinner";
-import { StatCard } from "@/components/common/stat-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import { TabBar } from "@/components/common/tab-bar";
 import { QuestionsCard } from "@/components/forms/questions-card";
@@ -56,6 +54,7 @@ import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
 import { applicationFunnel } from "../../logistics/stats/funnel";
+import { FunnelSummary } from "../../logistics/stats/funnel-summary";
 import { DuplicatesTab } from "./duplicates-tab";
 import { ApplicationDangerZone, MetadataCard } from "./metadata-card";
 import { ResponsesTab } from "./responses-tab";
@@ -347,48 +346,5 @@ export default function ApplicationDetailPage() {
 }
 
 function StatsStrip({ stats }: { stats: ApplicationStats }) {
-  const { t } = useLocale();
-  const f = applicationFunnel(stats);
-  const joinHint = (parts: Array<string | null>) => parts.filter(Boolean).join(" · ") || undefined;
-  return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <StatCard
-        label={t("submittedApplications")}
-        value={String(f.total)}
-        icon={UsersIcon}
-        hint={f.drafts > 0 ? t("nonDraftHint", { n: f.drafts }) : undefined}
-      />
-      <StatCard label={t("funnelInReview")} value={String(f.inReview)} tone="info" />
-      <StatCard label={t("waitlist")} value={String(f.waitlist)} tone="warning" />
-      <StatCard
-        label={t("funnelPlaces")}
-        value={f.capacity === null ? String(f.placesTaken) : `${f.placesTaken} / ${f.capacity}`}
-        hint={f.freePlaces === null ? undefined : t("funnelFreePlaces", { n: f.freePlaces })}
-      />
-      <StatCard
-        label={t("acceptedLabel")}
-        value={String(f.acceptedTotal)}
-        tone="success"
-        hint={joinHint([
-          f.acceptedUnsent > 0 ? t("statUnsentCount", { n: f.acceptedUnsent }) : null,
-          f.acceptedSent > 0 ? t("funnelAwaitingReply", { n: f.acceptedSent }) : null,
-        ])}
-      />
-      <StatCard label={t("confirmed")} value={String(f.confirmed)} tone="success" />
-      <StatCard
-        label={t("funnelNotAttending")}
-        value={String(f.declined + f.expired)}
-        hint={joinHint([
-          f.declined > 0 ? t("statDeclinedPlaces", { n: f.declined }) : null,
-          f.expired > 0 ? t("statExpiredCount", { n: f.expired }) : null,
-        ])}
-      />
-      <StatCard
-        label={t("rejected")}
-        value={String(f.rejectedTotal)}
-        tone="danger"
-        hint={f.rejectedUnsent > 0 ? t("statUnsentCount", { n: f.rejectedUnsent }) : undefined}
-      />
-    </div>
-  );
+  return <FunnelSummary funnel={applicationFunnel(stats)} />;
 }

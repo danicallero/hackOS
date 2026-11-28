@@ -4487,5 +4487,8 @@
   "funnelFreePlaces": "{n} libres",
   "funnelAwaitingReply": "{n} agardando resposta",
   "funnelNotAttending": "Non veñen",
-  "statDeclinedPlaces": "{n} rexeitan a praza"
+  "statDeclinedPlaces": "{n} rexeitan a praza",
+  "funnelAccepted": "Aceptadas",
+  "funnelConfirmed": "Confirmacións",
+  "funnelDiscarded": "Descartadas"
 }

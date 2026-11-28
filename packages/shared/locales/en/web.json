@@ -4487,5 +4487,8 @@
   "funnelFreePlaces": "{n} free",
   "funnelAwaitingReply": "{n} awaiting reply",
   "funnelNotAttending": "Not attending",
-  "statDeclinedPlaces": "{n} declined the place"
+  "statDeclinedPlaces": "{n} declined the place",
+  "funnelAccepted": "Accepted",
+  "funnelConfirmed": "Confirmations",
+  "funnelDiscarded": "Discarded"
 }
