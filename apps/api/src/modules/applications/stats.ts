@@ -20,6 +20,10 @@ interface Counts {
   [status: string]: number;
 }
 
+/** A decline that was the applicant leaving the waitlist: no place was ever offered. */
+const LEFT_WAITLIST =
+  "r.status = 'declined' AND r.waitlist_withdrawn_at IS NOT NULL AND r.declined_at = r.waitlist_withdrawn_at";
+
 export const fieldPanelKey = (key: string) => `field:${key.toLowerCase()}`;
 
 export type StatisticsParticipantFilter =
@@ -140,10 +144,11 @@ export async function applicationStats(
   // confirmation status, so it is counted from the existing `rejected` state.
   const funnel = await pool.query(
     `SELECT
-       count(*) FILTER (WHERE r.decision_sent_at IS NOT NULL AND r.status IN ('accepted','confirmed','declined','expired'))::int AS sent,
+       count(*) FILTER (WHERE r.decision_sent_at IS NOT NULL AND r.status IN ('accepted','confirmed','declined','expired') AND NOT (${LEFT_WAITLIST}))::int AS sent,
        count(*) FILTER (WHERE r.status = 'accepted' AND r.decision_sent_at IS NOT NULL)::int AS still_in_window,
        count(*) FILTER (WHERE r.status = 'expired')::int AS expired,
-       count(*) FILTER (WHERE r.status = 'declined')::int AS declined,
+       count(*) FILTER (WHERE r.status = 'declined' AND NOT (${LEFT_WAITLIST}))::int AS declined,
+       count(*) FILTER (WHERE ${LEFT_WAITLIST})::int AS left_waitlist,
        count(*) FILTER (WHERE r.status = 'confirmed')::int AS confirmed,
        count(*) FILTER (WHERE r.status = 'rejected')::int AS rejected
      FROM application_responses r
@@ -241,6 +246,7 @@ export async function applicationStats(
       confirmed: Number(funnel.rows[0]?.confirmed ?? 0),
       rejected: Number(funnel.rows[0]?.rejected ?? byStatus.rejected ?? 0),
       declined: Number(funnel.rows[0]?.declined ?? 0),
+      left_waitlist: Number(funnel.rows[0]?.left_waitlist ?? 0),
       expired_confirmations: Number(funnel.rows[0]?.expired ?? 0),
       still_able_to_confirm: Number(funnel.rows[0]?.still_in_window ?? 0),
       confirmation_rate:

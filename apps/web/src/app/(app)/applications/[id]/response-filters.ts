@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import type { ResponseRow } from "@/lib/applications";
 import { normalizeSearchText } from "@/lib/search-text";
 
@@ -52,3 +53,20 @@ export function matchesResponseSearch(
     )
   );
 }
+
+/**
+ * Review, outbox and sent decisions are one pipeline: a search or an answer
+ * filter (say, one university) set in one tab stays when moving to the next.
+ * Status and "your review" stay per tab because each tab holds other statuses.
+ */
+export function useSharedResponseFilters() {
+  const [search, setSearch] = useState("");
+  const [answerFilters, setAnswerFilters] = useState<Record<string, string[]>>({});
+  const [dietaryFilter, setDietaryFilter] = useState<string[]>([]);
+  return useMemo(
+    () => ({ search, setSearch, answerFilters, setAnswerFilters, dietaryFilter, setDietaryFilter }),
+    [search, answerFilters, dietaryFilter],
+  );
+}
+
+export type SharedResponseFilters = ReturnType<typeof useSharedResponseFilters>;

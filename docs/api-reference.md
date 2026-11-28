@@ -248,7 +248,11 @@ responses there and notify the applicant (`application.waitlisted`; no unsent
 stage, unlike accept/reject). Staff decide a waitlisted response with the
 normal `decide` once a place frees up. `POST /api/applications/:id/response/withdraw`
 lets the applicant leave the waitlist; it ends as `declined` (audit action
-`waitlist_withdrawn`), so staff can still re-accept it. Form deletion removes its responses, reviews,
+`waitlist_withdrawn`), so staff can still re-accept it. The exit also stamps
+`waitlist_withdrawn_at` (equal to `declined_at` until a later decline moves it), which
+the statistics overview uses to report `left_waitlist` apart from `declined` (a
+place the applicant had been offered) and to keep waitlist exits out of the
+confirmation-rate `sent` count. Form deletion removes its responses, reviews,
 versions, grants and confirmation tokens transactionally; anonymous-retention
 records remain a deliberate deletion boundary. The confirmation-window expirer worker is registered in `applications/expirer.ts`;
 its transition implementation lives in `applications/expirations.ts`, not a

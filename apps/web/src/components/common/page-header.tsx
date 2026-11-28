@@ -12,6 +12,7 @@ export function PageHeader({
   title,
   tabTitle,
   state,
+  aside,
   meta,
   description,
   primaryAction,
@@ -37,6 +38,11 @@ export function PageHeader({
   reserveNavigation?: boolean;
   /** Record state; leads the line under the title, ahead of `meta`, never beside the title. */
   state?: React.ReactNode;
+  /**
+   * A status capsule anchored to the header's trailing edge, level with the title.
+   * Only a capsule: bare text beside a title reads as stray, so use `state` for that.
+   */
+  aside?: React.ReactNode;
   /** Identity metadata under the title (email, badge id) — not a description. */
   meta?: React.ReactNode;
   description?: string;
@@ -74,15 +80,17 @@ export function PageHeader({
       <div
         className={cn(
           "flex min-w-0 items-start gap-(--space-related) md:pl-0",
+          aside && "md:flex-1",
           // The sidebar control sits beside a shell notice when one is shown, not over the title.
           reserveNavigation && "pl-12 group-has-[[data-shell-notice]]/shell:pl-0 md:pl-0",
         )}
       >
         {leading && <div className="shrink-0">{leading}</div>}
-        <div className="min-w-0 space-y-1">
+        <div className={cn("min-w-0 space-y-1", aside && "flex-1")}>
           {context && <div className="type-meta">{context}</div>}
           <div className="heading-row min-h-(--line-height-page-title) flex flex-wrap items-center gap-(--space-related)">
             <Heading className="type-page-title text-balance">{title}</Heading>
+            {aside && <div className="ml-auto flex items-center gap-2">{aside}</div>}
           </div>
           {(state || meta) && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

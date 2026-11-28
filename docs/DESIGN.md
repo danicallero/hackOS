@@ -578,8 +578,10 @@ descriptions only for risk/policy, disabled actions explain themselves.**
 optional `context` (breadcrumb or workspace label) → title → a line under it
 holding `state` (the record's status) followed by optional `meta` (identity
 metadata: email, badge id) → one `primaryAction` + optional
-`secondaryActions`. A status never sits beside the title: without a capsule
-it reads as stray text there, so it leads the line below.
+`secondaryActions`. A status never sits beside the title as bare text: without a
+capsule it reads as stray there, so it leads the line below. A status *capsule*
+may instead use `aside`, anchored to the trailing edge level with the title
+(application detail), which saves a row.
 
 - **Record pages carry one back link in `context`.** `BackLink`
   (`components/common/back-link.tsx`): a quiet arrow plus the parent's name
