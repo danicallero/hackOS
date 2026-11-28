@@ -4488,12 +4488,11 @@
   "funnelAwaiting": "Awaiting reply",
   "funnelDeclined": "Declined their place",
   "funnelExpired": "Place expired",
-  "funnelRejected": "Rejected by us",
-  "funnelRejectedUnsent": "Rejected, not notified",
+  "funnelRejected": "We rejected",
   "funnelLeftWaitlist": "Left the waitlist",
-  "funnelDiscarded": "Discarded",
   "funnelAccepted": "Accepted",
   "funnelAcceptedUnsent": "Accepted, unsent",
   "reacceptWarning": "The applicant gets an email with a new link to confirm their place.",
-  "reacceptConfirmTitle": "Re-accept {count}?"
+  "reacceptConfirmTitle": "Re-accept {count}?",
+  "funnelDroppedOut": "Dropped out"
 }

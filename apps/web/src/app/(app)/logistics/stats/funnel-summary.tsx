@@ -38,15 +38,18 @@ export function FunnelSummary({
       lines: [],
     },
     {
-      key: "discarded",
-      label: t("funnelDiscarded"),
-      value: f.rejectedTotal + f.declined + f.expired + f.leftWaitlist,
+      key: "rejected",
+      label: t("funnelRejected"),
+      value: f.rejectedTotal,
+      color: "bg-destructive/60",
+      lines: lines([f.rejectedUnsent > 0 ? t("statUnsentCount", { n: f.rejectedUnsent }) : null]),
+    },
+    {
+      key: "dropped",
+      label: t("funnelDroppedOut"),
+      value: f.declined + f.expired + f.leftWaitlist,
       color: "bg-muted-foreground/50",
       lines: lines([
-        f.rejectedSent > 0 ? `${f.rejectedSent} ${t("funnelRejected").toLowerCase()}` : null,
-        f.rejectedUnsent > 0
-          ? `${f.rejectedUnsent} ${t("funnelRejectedUnsent").toLowerCase()}`
-          : null,
         f.declined > 0 ? `${f.declined} ${t("funnelDeclined").toLowerCase()}` : null,
         f.expired > 0 ? `${f.expired} ${t("funnelExpired").toLowerCase()}` : null,
         f.leftWaitlist > 0 ? `${f.leftWaitlist} ${t("funnelLeftWaitlist").toLowerCase()}` : null,
@@ -58,11 +61,8 @@ export function FunnelSummary({
     { key: "waitlist", n: f.waitlist, color: "bg-info/40" },
     { key: "pending", n: f.acceptedUnsent + f.acceptedSent, color: "bg-success/45" },
     { key: "confirmed", n: f.confirmed, color: "bg-success" },
-    {
-      key: "discarded",
-      n: f.rejectedTotal + f.declined + f.expired + f.leftWaitlist,
-      color: "bg-muted-foreground/50",
-    },
+    { key: "rejected", n: f.rejectedTotal, color: "bg-destructive/60" },
+    { key: "dropped", n: f.declined + f.expired + f.leftWaitlist, color: "bg-muted-foreground/50" },
   ];
   return (
     <div className={cn("space-y-5", className)}>
@@ -95,7 +95,7 @@ export function FunnelSummary({
             />
           ))}
       </div>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">
         {items.map((item) => (
           <div key={item.key} className="min-w-0">
             <dt className="text-muted-foreground flex items-center gap-2 text-sm">

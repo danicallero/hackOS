@@ -4488,12 +4488,11 @@
   "funnelAwaiting": "Agardando resposta",
   "funnelDeclined": "Rexeitan a súa praza",
   "funnelExpired": "Praza caducada",
-  "funnelRejected": "Rexeitadas por nós",
-  "funnelRejectedUnsent": "Rexeitadas sen notificar",
+  "funnelRejected": "Rexeitamos",
   "funnelLeftWaitlist": "Deixan a lista de espera",
-  "funnelDiscarded": "Descartadas",
   "funnelAccepted": "Aceptadas",
   "funnelAcceptedUnsent": "Aceptadas sen enviar",
   "reacceptWarning": "A persoa recibe un correo cunha ligazón nova para confirmar a súa praza.",
-  "reacceptConfirmTitle": "Reaceptar {count}?"
+  "reacceptConfirmTitle": "Reaceptar {count}?",
+  "funnelDroppedOut": "Renuncian"
 }
