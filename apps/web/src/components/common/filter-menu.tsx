@@ -5,6 +5,7 @@ import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { FunnelIcon } from "@phosphor-icons/react/dist/csr/Funnel";
+import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useLocale } from "@/lib/i18n";
+import { normalizeSearchText } from "@/lib/search-text";
 import { TONE_DOT, type Tone } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 
@@ -97,7 +99,10 @@ export function FilterMenu({
   useEffect(() => {
     if (!open || (!isMobile && !mobileFilterId)) return;
     const selector = mobileFilterId ? "[data-filter-menu-back]" : '[role^="menuitem"]';
-    contentRef.current?.querySelector<HTMLElement>(selector)?.focus();
+    // Long lists open ready to type; touch screens keep the keyboard closed.
+    const search =
+      !isMobile && contentRef.current?.querySelector<HTMLElement>("[data-filter-search]");
+    (search || contentRef.current?.querySelector<HTMLElement>(selector))?.focus();
   }, [open, isMobile, mobileFilterId]);
 
   function resetAll() {
@@ -271,47 +276,123 @@ function OptionContent({ option }: { option: FilterOption }) {
   );
 }
 
+const SEARCH_THRESHOLD = 7;
+
+/** Best matches first: names that start with the query, then those containing it. */
+function matchOptions(options: readonly FilterOption[], query: string): FilterOption[] {
+  const needle = normalizeSearchText(query);
+  if (!needle) return [...options];
+  const scored = options.flatMap((option) => {
+    const text = normalizeSearchText(option.label);
+    const index = text.indexOf(needle);
+    if (index === -1) return [];
+    const wordStart = index === 0 || text[index - 1] === " ";
+    return [{ option, rank: index === 0 ? 0 : wordStart ? 1 : 2 }];
+  });
+  return scored.sort((a, b) => a.rank - b.rank).map((entry) => entry.option);
+}
+
 function FilterOptions({ filter }: { filter: FilterDefinition }) {
+  const { t } = useLocale();
+  const [query, setQuery] = useState("");
+  const searchable = filter.options.length > SEARCH_THRESHOLD;
+  const options = searchable ? matchOptions(filter.options, query) : filter.options;
+
+  function toggle(option: FilterOption) {
+    if (filter.type === "single") filter.onChange(option.value);
+    else {
+      filter.onChange(
+        filter.value.includes(option.value)
+          ? filter.value.filter((value) => value !== option.value)
+          : [...filter.value, option.value],
+      );
+    }
+  }
+
+  const search = searchable && (
+    <div className="bg-popover sticky top-0 z-10 -mx-1 -mt-1 mb-1 border-b p-2">
+      <div className="relative">
+        <MagnifyingGlassIcon
+          aria-hidden="true"
+          className="text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2"
+        />
+        <input
+          data-filter-search
+          type="search"
+          value={query}
+          placeholder={t("search")}
+          aria-label={`${t("search")}: ${filter.label}`}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            // Menu typeahead and shortcuts must not steal what is typed here;
+            // arrows still move into the list and Escape still closes the menu.
+            if (event.key === "Enter") {
+              event.preventDefault();
+              event.stopPropagation();
+              if (options[0]) toggle(options[0]);
+            } else if (
+              event.key !== "ArrowDown" &&
+              event.key !== "ArrowUp" &&
+              event.key !== "Escape"
+            ) {
+              event.stopPropagation();
+            }
+          }}
+          className="border-input bg-background placeholder:text-muted-foreground h-8 w-full rounded-md border pr-2 pl-8 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        />
+      </div>
+    </div>
+  );
+
   if (filter.type === "single") {
     return (
-      <DropdownMenuRadioGroup value={filter.value} onValueChange={filter.onChange}>
-        {filter.options.map((option) => (
-          <DropdownMenuRadioItem key={option.value} value={option.value}>
-            <OptionContent option={option} />
-          </DropdownMenuRadioItem>
-        ))}
-      </DropdownMenuRadioGroup>
+      <>
+        {search}
+        <DropdownMenuRadioGroup value={filter.value} onValueChange={filter.onChange}>
+          {options.map((option) => (
+            <DropdownMenuRadioItem key={option.value} value={option.value}>
+              <OptionContent option={option} />
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+        {searchable && options.length === 0 && <NoMatches />}
+      </>
     );
   }
-  return filter.options.map((option) => {
-    const checked = filter.value.includes(option.value);
-    return (
-      <DropdownMenuCheckboxItem
-        key={option.value}
-        checked={checked}
-        // Multi-select reads as a checklist: every option shows its box, not
-        // only the selected ones, so unselected rows don't look like plain text.
-        className="pl-2 [&>span:first-child]:hidden"
-        onSelect={(event) => event.preventDefault()}
-        onCheckedChange={(next) =>
-          filter.onChange(
-            next
-              ? [...filter.value, option.value]
-              : filter.value.filter((value) => value !== option.value),
-          )
-        }
-      >
-        <span
-          aria-hidden="true"
-          className={cn(
-            "flex size-4 shrink-0 items-center justify-center rounded-[4px] border",
-            checked ? "border-primary bg-primary text-primary-foreground" : "border-input",
-          )}
-        >
-          {checked && <CheckIcon weight="bold" className="size-3" />}
-        </span>
-        <OptionContent option={option} />
-      </DropdownMenuCheckboxItem>
-    );
-  });
+  return (
+    <>
+      {search}
+      {options.map((option) => {
+        const checked = filter.value.includes(option.value);
+        return (
+          <DropdownMenuCheckboxItem
+            key={option.value}
+            checked={checked}
+            // Multi-select reads as a checklist: every option shows its box, not
+            // only the selected ones, so unselected rows don't look like plain text.
+            className="pl-2 [&>span:first-child]:hidden"
+            onSelect={(event) => event.preventDefault()}
+            onCheckedChange={() => toggle(option)}
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                "flex size-4 shrink-0 items-center justify-center rounded-[4px] border",
+                checked ? "border-primary bg-primary text-primary-foreground" : "border-input",
+              )}
+            >
+              {checked && <CheckIcon weight="bold" className="size-3" />}
+            </span>
+            <OptionContent option={option} />
+          </DropdownMenuCheckboxItem>
+        );
+      })}
+      {searchable && options.length === 0 && <NoMatches />}
+    </>
+  );
+}
+
+function NoMatches() {
+  const { t } = useLocale();
+  return <p className="text-muted-foreground px-2 py-3 text-center text-sm">{t("noMatches")}</p>;
 }

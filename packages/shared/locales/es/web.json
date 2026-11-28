@@ -4495,5 +4495,7 @@
   "reacceptWarning": "La persona recibe un correo con un enlace nuevo para confirmar su plaza.",
   "reacceptConfirmTitle": "¿Reaceptar {count}?",
   "funnelDroppedOut": "Renunciadas",
-  "funnelFreePlaces": "Libres"
+  "funnelFreePlaces": "Libres",
+  "applicationSettings": "Ajustes de la convocatoria",
+  "noMatches": "Sin coincidencias"
 }

@@ -11,13 +11,49 @@ vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => viewport.mobile }));
 vi.mock("@/lib/i18n", () => ({
   useLocale: () => ({
     t: (key: string, params?: { name: string }) =>
-      ({ filtersLabel: "Filters", back: "Back", clearFilters: "Clear filters" })[key] ??
-      `Remove ${params?.name}`,
+      ({
+        filtersLabel: "Filters",
+        back: "Back",
+        clearFilters: "Clear filters",
+        search: "Search",
+        noMatches: "No matches",
+      })[key] ?? `Remove ${params?.name}`,
   }),
 }));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
+
+const UNIVERSITIES = [
+  "UDC",
+  "USC",
+  "UVigo",
+  "UPM",
+  "UAM",
+  "UPC",
+  "UPV",
+  "UGR",
+  "Universidad de Oviedo",
+];
+
+function SearchableList() {
+  const [value, setValue] = useState<string[]>([]);
+  return (
+    <FilterMenu
+      filters={[
+        {
+          id: "university",
+          label: "University",
+          icon: UsersIcon,
+          type: "multiple",
+          value,
+          onChange: setValue,
+          options: UNIVERSITIES.map((name) => ({ value: name, label: name })),
+        },
+      ]}
+    />
+  );
+}
 
 function FilteredList({ initiallyFiltered = false }: { initiallyFiltered?: boolean }) {
   const [status, setStatus] = useState(initiallyFiltered ? "confirmed" : "all");
@@ -85,6 +121,26 @@ describe("FilterMenu", () => {
     expect(getByRole(document.body, "button", { name: "Remove Status: Confirmed" })).toBeDefined();
     expect(queryByRole(document.body, "menu")).toBeNull();
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it("searches a long option list, ranks prefix matches first and Enter picks the first", async () => {
+    act(() => root.render(<SearchableList />));
+    await act(async () => user.click(getByRole(document.body, "button", { name: "Filters" })));
+    await act(async () => user.click(getByRole(document.body, "menuitem", { name: "University" })));
+    const search = getByRole(document.body, "searchbox");
+    await act(async () => user.type(search, "uni"));
+    const options = [...document.querySelectorAll('[role="menuitemcheckbox"]')].map(
+      (item) => item.textContent,
+    );
+    expect(options).toEqual(
+      ["Universidad de Oviedo", "UVigo"].filter((o) => o.toLowerCase().includes("uni")),
+    );
+    await act(async () => user.keyboard("{Enter}"));
+    expect(
+      getByRole(document.body, "menuitemcheckbox", { name: "Universidad de Oviedo" }).getAttribute(
+        "aria-checked",
+      ),
+    ).toBe("true");
   });
 
   it("removes only the selected chip and returns focus to the filter trigger", async () => {

@@ -13,7 +13,7 @@ import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTil
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ApplicationExportPanel } from "@/components/applications/application-export-panel";
 import { ReviewModal } from "@/components/applications/review-modal";
 import { ActionGroup } from "@/components/common/action-group";
@@ -49,7 +49,12 @@ import { useCan, useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { type BatchResponse, groupSkips, runChunkedBatch, skipReasonText } from "./chunked-batch";
 import { buildResponseColumns, ResponseStatus } from "./response-columns";
-import { answerValues, hasDietaryRestrictions, matchesResponseSearch } from "./response-filters";
+import {
+  answerValues,
+  hasDietaryRestrictions,
+  matchesResponseSearch,
+  type SharedResponseFilters,
+} from "./response-filters";
 import { ScoreSelection } from "./score-selection";
 import { SendDecisionsModal } from "./send-decisions-modal";
 import { useCatalogueNames } from "./use-catalogue-names";
@@ -83,6 +88,7 @@ export function ResponsesTab({
   reviewHiddenFields,
   onStandardViewSaved,
   workspace,
+  shared,
 }: {
   id: number;
   template: TemplateField[] | null;
@@ -92,6 +98,7 @@ export function ResponsesTab({
   reviewHiddenFields: string[];
   onStandardViewSaved: () => void;
   workspace: ApplicationWorkspace;
+  shared: SharedResponseFilters;
 }) {
   const { t, language } = useLocale();
   const me = useMe();
@@ -122,10 +129,9 @@ export function ResponsesTab({
       ? apiErrorText(error, t, t("couldNotLoadResponses"))
       : null;
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
-  const [search, setSearch] = useState("");
   const { selectedId, setSelectedId } = useResponseSelection();
-  const [answerFilters, setAnswerFilters] = useState<Record<string, string[]>>({});
-  const [dietaryFilter, setDietaryFilter] = useState<string[]>([]);
+  const { search, setSearch, answerFilters, setAnswerFilters, dietaryFilter, setDietaryFilter } =
+    shared;
   const [myReviewFilter, setMyReviewFilter] = useState<string[]>([]);
   const { intolerances } = useFoodIntolerances();
   const catalogueNames = useCatalogueNames(allRows, template);
@@ -159,8 +165,12 @@ export function ResponsesTab({
   // The table's own search/sort-applied row order, for modal prev/next.
   const [visibleRows, setVisibleRows] = useState<ResponseRow[]>([]);
 
+  const scopeRows = useMemo(() => rowsForWorkspace(allRows, workspace), [allRows, workspace]);
+  const countBy = (values: (row: ResponseRow) => string[], value: string) =>
+    scopeRows.filter((row) => values(row).includes(value)).length;
+
   const rows = useMemo(() => {
-    return rowsForWorkspace(allRows, workspace).filter(
+    return scopeRows.filter(
       (row) =>
         (statusFilter.length === 0 || statusFilter.includes(row.status)) &&
         matchesResponseSearch(row, search) &&
@@ -184,16 +194,7 @@ export function ResponsesTab({
             ).some((value) => values.includes(value)),
         ),
     );
-  }, [
-    allRows,
-    workspace,
-    statusFilter,
-    search,
-    dietaryFilter,
-    answerFilters,
-    myReviewFilter,
-    me?.id,
-  ]);
+  }, [scopeRows, statusFilter, search, dietaryFilter, answerFilters, myReviewFilter, me?.id]);
 
   // Keep the table snapshot stable while a response modal is open: accepting a
   // review moves it out of this workspace, and the reviewer should still be
@@ -208,10 +209,17 @@ export function ResponsesTab({
     const status = decisionStatusOverrides[row.id];
     return status && status !== row.status ? { ...row, status } : row;
   }, [decisionStatusOverrides, allRows, selectedId]);
-  const selectedIndex = useMemo(
-    () => visibleRows.findIndex((r) => r.id === selectedId),
-    [visibleRows, selectedId],
-  );
+  // Prev/next walk the list as it was when the response opened, in that order.
+  // A score, a decision or a status change must not drop the person from it or
+  // reorder it under the reviewer; it is released only when the modal closes.
+  const [navigationIds, setNavigationIds] = useState<number[] | null>(null);
+  useEffect(() => {
+    if (selectedId === null) setNavigationIds(null);
+    else if (visibleRows.length > 0) {
+      setNavigationIds((current) => current ?? visibleRows.map((row) => row.id));
+    }
+  }, [selectedId, visibleRows]);
+  const selectedIndex = navigationIds?.indexOf(selectedId ?? -1) ?? -1;
 
   const columns = buildResponseColumns({ t, language, meId: me?.id, workspace });
 
@@ -322,6 +330,7 @@ export function ResponsesTab({
             options: statusesForWorkspace(workspace).map((status) => ({
               value: status,
               label: applicationStatusLabel(status, t),
+              count: countBy((row) => [row.status], status),
             })),
           },
           {
@@ -351,9 +360,13 @@ export function ResponsesTab({
                     setAnswerFilters((current) => ({ ...current, shirt_size: value }));
                     setSelectedIds(new Set());
                   },
-                  options: [...new Set(allRows.flatMap((row) => answerValues(row.shirt_size)))]
+                  options: [...new Set(scopeRows.flatMap((row) => answerValues(row.shirt_size)))]
                     .sort((a, b) => a.localeCompare(b, language))
-                    .map((value) => ({ value, label: value })),
+                    .map((value) => ({
+                      value,
+                      label: value,
+                      count: countBy((row) => answerValues(row.shirt_size), value),
+                    })),
                 },
               ]
             : []),
@@ -410,10 +423,11 @@ export function ResponsesTab({
                 setSelectedIds(new Set());
               },
               options: [
-                ...new Set(allRows.flatMap((row) => answerValues(row.responses[field.key]))),
+                ...new Set(scopeRows.flatMap((row) => answerValues(row.responses[field.key]))),
               ]
                 .map((value) => ({
                   value,
+                  count: countBy((row) => answerValues(row.responses[field.key]), value),
                   label:
                     field.kind === "checkbox"
                       ? value === "true"
@@ -934,11 +948,11 @@ export function ResponsesTab({
           }}
           onNavigate={(dir) => {
             if (selectedIndex < 0) return;
-            const next = visibleRows[selectedIndex + (dir === "next" ? 1 : -1)];
-            if (next) setSelectedId(next.id);
+            const next = navigationIds?.[selectedIndex + (dir === "next" ? 1 : -1)];
+            if (next !== undefined) setSelectedId(next);
           }}
           canGoPrev={selectedIndex > 0}
-          canGoNext={selectedIndex >= 0 && selectedIndex < visibleRows.length - 1}
+          canGoNext={selectedIndex >= 0 && selectedIndex < (navigationIds?.length ?? 0) - 1}
         />
       )}
 

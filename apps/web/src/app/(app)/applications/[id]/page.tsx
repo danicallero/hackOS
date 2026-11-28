@@ -21,6 +21,9 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
+import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
+import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -28,6 +31,7 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { SaveStatus } from "@/components/common/save-status";
@@ -35,6 +39,12 @@ import { Spinner } from "@/components/common/spinner";
 import { StatusBadge } from "@/components/common/status-badge";
 import { TabBar } from "@/components/common/tab-bar";
 import { QuestionsCard } from "@/components/forms/questions-card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import {
@@ -48,10 +58,12 @@ import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
+import { cn } from "@/lib/utils";
 import { applicationFunnel } from "../../logistics/stats/funnel";
 import { FunnelSummary } from "../../logistics/stats/funnel-summary";
 import { DuplicatesTab } from "./duplicates-tab";
 import { ApplicationDangerZone, MetadataCard } from "./metadata-card";
+import { useSharedResponseFilters } from "./response-filters";
 import { ResponsesTab } from "./responses-tab";
 
 export default function ApplicationDetailPage() {
@@ -67,11 +79,12 @@ export default function ApplicationDetailPage() {
   // H57: a reviewer can see the outbox/sent rows read-only, not just deciders —
   // ResponsesTab/ReviewModal independently gate every actual action on canDecide.
   const canSeeDecisions = canReview || canDecide;
+  // Day-to-day work first; form and duplicates are settings behind the gear.
   const applicationTabs = [
-    canManage ? "builder" : null,
     canReview ? "review" : null,
     canSeeDecisions ? "outbox" : null,
     canSeeDecisions ? "sent" : null,
+    canManage ? "builder" : null,
     canReview ? "duplicates" : null,
   ].filter(
     (value): value is "builder" | "review" | "outbox" | "sent" | "duplicates" => value !== null,
@@ -83,6 +96,7 @@ export default function ApplicationDetailPage() {
     responseRequested && canReview
       ? "review"
       : (applicationTabs[0] as (typeof applicationTabs)[number]);
+  const sharedFilters = useSharedResponseFilters();
   const { tab, setTab } = useUrlTab({ values: applicationTabs, defaultValue: defaultTab });
 
   // H11-H14: every application workspace uses the protected metadata endpoint.
@@ -213,6 +227,32 @@ export default function ApplicationDetailPage() {
                   unsaved edit visible even while looking at the other card,
                   or after switching away to a different tab. */}
               {builderDirty && tab !== "builder" && <SaveStatus state="unsaved" />}
+              {(canManage || canReview) && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <IconButton
+                      label={t("applicationSettings")}
+                      variant={tab === "builder" || tab === "duplicates" ? "secondary" : "outline"}
+                    >
+                      <GearSixIcon aria-hidden="true" />
+                    </IconButton>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {canManage && (
+                      <DropdownMenuItem onSelect={() => void changeTab("builder")}>
+                        <ListChecksIcon aria-hidden="true" />
+                        {t("formTabLabel")}
+                      </DropdownMenuItem>
+                    )}
+                    {canReview && (
+                      <DropdownMenuItem onSelect={() => void changeTab("duplicates")}>
+                        <CopyIcon aria-hidden="true" />
+                        {t("duplicatesTab")}
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </>
           ) : undefined
         }
@@ -240,14 +280,12 @@ export default function ApplicationDetailPage() {
 
       {applicationTabs.length > 0 && (
         <Tabs value={tab} onValueChange={changeTab}>
-          <TabBar>
-            {canManage && <TabsTrigger value="builder">{t("formTabLabel")}</TabsTrigger>}
+          <TabBar className={cn(!canSeeDecisions && "hidden")}>
             {canReview && <TabsTrigger value="review">{t("review")}</TabsTrigger>}
             {canSeeDecisions && <TabsTrigger value="outbox">{t("workspaceOutbox")}</TabsTrigger>}
             {canSeeDecisions && (
               <TabsTrigger value="sent">{t("workspaceSentDecisions")}</TabsTrigger>
             )}
-            {canReview && <TabsTrigger value="duplicates">{t("duplicatesTab")}</TabsTrigger>}
           </TabBar>
 
           {canManage && (
@@ -278,6 +316,7 @@ export default function ApplicationDetailPage() {
                 reviewHiddenFields={form?.review_hidden_fields ?? []}
                 onStandardViewSaved={loadForm}
                 workspace="review"
+                shared={sharedFilters}
               />
             </TabsContent>
           )}
@@ -292,6 +331,7 @@ export default function ApplicationDetailPage() {
                 reviewHiddenFields={form?.review_hidden_fields ?? []}
                 onStandardViewSaved={loadForm}
                 workspace="outbox"
+                shared={sharedFilters}
               />
             </TabsContent>
           )}
@@ -306,6 +346,7 @@ export default function ApplicationDetailPage() {
                 reviewHiddenFields={form?.review_hidden_fields ?? []}
                 onStandardViewSaved={loadForm}
                 workspace="sent"
+                shared={sharedFilters}
               />
             </TabsContent>
           )}

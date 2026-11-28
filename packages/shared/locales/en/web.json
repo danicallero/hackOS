@@ -4495,5 +4495,7 @@
   "reacceptWarning": "The applicant gets an email with a new link to confirm their place.",
   "reacceptConfirmTitle": "Re-accept {count}?",
   "funnelDroppedOut": "Dropped out",
-  "funnelFreePlaces": "Free"
+  "funnelFreePlaces": "Free",
+  "applicationSettings": "Application settings",
+  "noMatches": "No matches"
 }
