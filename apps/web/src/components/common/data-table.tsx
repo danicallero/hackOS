@@ -783,6 +783,7 @@ export function DataTable<T>({
                         )}
                       </IconButton>
                     )}
+                    {selectable && selectionMenu}
                   </div>
                 )}
                 <ul className="divide-border divide-y">

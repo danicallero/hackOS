@@ -43,7 +43,7 @@ export function ScoreSelection({
           aria-label={t("selectByScore")}
           title={t("selectByScore")}
           disabled={disabled || rows.length === 0}
-          className="text-muted-foreground hover:text-foreground hover:bg-accent flex size-6 items-center justify-center rounded-md disabled:pointer-events-none disabled:opacity-50"
+          className="text-muted-foreground hover:text-foreground hover:bg-accent flex size-6 max-md:size-9 items-center justify-center rounded-md disabled:pointer-events-none disabled:opacity-50"
         >
           <CaretDownIcon aria-hidden="true" className="size-3.5" />
         </button>

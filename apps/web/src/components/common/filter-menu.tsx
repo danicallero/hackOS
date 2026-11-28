@@ -270,7 +270,9 @@ function OptionContent({ option }: { option: FilterOption }) {
       )}
       <span className="flex-1 wrap-break-word">{option.label}</span>
       {option.count !== undefined && (
-        <span className="text-muted-foreground ml-2 text-xs tabular-nums">{option.count}</span>
+        <span aria-hidden="true" className="text-muted-foreground ml-2 text-xs tabular-nums">
+          {option.count}
+        </span>
       )}
     </>
   );
