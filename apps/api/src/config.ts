@@ -412,6 +412,17 @@ const envSchema = z.object({
 
 const parsed = envSchema
   .superRefine((v, ctx) => {
+    // The local placeholder sender must never reach a real relay (H52).
+    if (
+      v.NODE_ENV === "production" &&
+      !v.MAIL_FROM_ADDRESS?.trim() &&
+      !v.MAIL_AUTH_FROM_ADDRESS?.trim()
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Set MAIL_FROM_ADDRESS or MAIL_AUTH_FROM_ADDRESS in production (H52)",
+      });
+    }
     // A half-set platform is almost always a deploy mistake (typo'd var
     // name, one secret missing from the store) — catch it at boot, in every
     // env, without requiring the platform to be configured at all.

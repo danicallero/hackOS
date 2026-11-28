@@ -72,4 +72,17 @@ describe("environment config", () => {
     ]);
     expect(await mailConfig("", "")).toEqual(["noreply@hackos.local", "noreply@hackos.local"]);
   });
+
+  it("refuses to boot in production without any mail sender (H52)", async () => {
+    const nodeEnv = process.env.NODE_ENV;
+    vi.resetModules();
+    process.env.NODE_ENV = "production";
+    process.env.MAIL_FROM_ADDRESS = "";
+    process.env.MAIL_AUTH_FROM_ADDRESS = "";
+    try {
+      await expect(import("../src/config.js")).rejects.toThrow(/MAIL_FROM_ADDRESS/);
+    } finally {
+      process.env.NODE_ENV = nodeEnv;
+    }
+  });
 });
