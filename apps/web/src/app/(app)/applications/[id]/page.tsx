@@ -43,12 +43,7 @@ import {
 } from "@/hooks/use-unsaved-changes-guard";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import {
-  type ApplicationForm,
-  type ApplicationStats,
-  grantedRoleNameLabel,
-  windowState,
-} from "@/lib/applications";
+import { type ApplicationForm, type ApplicationStats, windowState } from "@/lib/applications";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
@@ -209,32 +204,16 @@ export default function ApplicationDetailPage() {
       <PageHeader
         context={<BackLink href="/applications" label={t("applications")} />}
         title={form ? form.name : t("applicationNumber", { id })}
-        state={
+        aside={
           form && w ? (
-            <div className="flex flex-wrap items-center gap-2">
+            <>
               <StatusBadge tone={w.tone}>{w.label}</StatusBadge>
               {/* Form settings and Questions save independently (two buttons,
                   two local statuses) — this aggregate keeps either one's
                   unsaved edit visible even while looking at the other card,
                   or after switching away to a different tab. */}
               {builderDirty && tab !== "builder" && <SaveStatus state="unsaved" />}
-            </div>
-          ) : undefined
-        }
-        meta={
-          form ? (
-            <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-              <div className="flex gap-1.5">
-                <dt className="text-muted-foreground">{t("colGrantedRole")}</dt>
-                <dd className="font-medium">{grantedRoleNameLabel(form.granted_role_name, t)}</dd>
-              </div>
-              {form.capacity != null && (
-                <div className="flex gap-1.5">
-                  <dt className="text-muted-foreground">{t("colQuota")}</dt>
-                  <dd className="font-medium tabular-nums">{form.capacity}</dd>
-                </div>
-              )}
-            </dl>
+            </>
           ) : undefined
         }
       />
