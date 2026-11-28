@@ -4481,5 +4481,11 @@
   "moveToWaitlistWarning": "Cada solicitante recibe un aviso: non foi seleccionado, as prazas encheuse e está na lista de espera.",
   "statWaitlistCount": "{n} en lista de espera",
   "waitlistSettingLabel": "Lista de espera",
-  "waitlistJoinedSpam": "Engade ese enderezo aos teus contactos e, se non ves o correo, revisa Promocións e spam."
+  "waitlistJoinedSpam": "Engade ese enderezo aos teus contactos e, se non ves o correo, revisa Promocións e spam.",
+  "funnelInReview": "En revisión",
+  "funnelPlaces": "Prazas ocupadas",
+  "funnelFreePlaces": "{n} libres",
+  "funnelAwaitingReply": "{n} agardando resposta",
+  "funnelNotAttending": "Non veñen",
+  "statDeclinedPlaces": "{n} rexeitan a praza"
 }

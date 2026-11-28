@@ -55,6 +55,7 @@ import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
+import { applicationFunnel } from "../../logistics/stats/funnel";
 import { DuplicatesTab } from "./duplicates-tab";
 import { ApplicationDangerZone, MetadataCard } from "./metadata-card";
 import { ResponsesTab } from "./responses-tab";
@@ -347,49 +348,46 @@ export default function ApplicationDetailPage() {
 
 function StatsStrip({ stats }: { stats: ApplicationStats }) {
   const { t } = useLocale();
-  const c = stats.counts_by_status ?? {};
-  const nonDraft = Object.entries(c)
-    .filter(([s]) => s !== "draft")
-    .reduce((a, [, v]) => a + v, 0);
-  const accepted = (c.accepted_internal ?? 0) + (c.accepted ?? 0);
-  const acceptedUnsent = c.accepted_internal ?? 0;
-  const acceptedSent = c.accepted ?? 0;
-  const declined =
-    (c.rejected_internal ?? 0) + (c.rejected ?? 0) + (c.declined ?? 0) + (c.expired ?? 0);
-  const declinedUnsent = c.rejected_internal ?? 0;
-  const declinedSent = c.rejected ?? 0;
-  // Sublines list only the non-zero parts; all-zero shows none.
+  const f = applicationFunnel(stats);
   const joinHint = (parts: Array<string | null>) => parts.filter(Boolean).join(" · ") || undefined;
-  const draftCount = stats.draft_count ?? 0;
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <StatCard
-        label={t("responsesLabel")}
-        value={String(nonDraft)}
+        label={t("submittedApplications")}
+        value={String(f.total)}
         icon={UsersIcon}
-        hint={joinHint([
-          draftCount > 0 ? t("nonDraftHint", { n: draftCount }) : null,
-          (c.waitlist ?? 0) > 0 ? t("statWaitlistCount", { n: c.waitlist ?? 0 }) : null,
-        ])}
+        hint={f.drafts > 0 ? t("nonDraftHint", { n: f.drafts }) : undefined}
+      />
+      <StatCard label={t("funnelInReview")} value={String(f.inReview)} tone="info" />
+      <StatCard label={t("waitlist")} value={String(f.waitlist)} tone="warning" />
+      <StatCard
+        label={t("funnelPlaces")}
+        value={f.capacity === null ? String(f.placesTaken) : `${f.placesTaken} / ${f.capacity}`}
+        hint={f.freePlaces === null ? undefined : t("funnelFreePlaces", { n: f.freePlaces })}
       />
       <StatCard
         label={t("acceptedLabel")}
-        value={String(accepted)}
+        value={String(f.acceptedTotal)}
+        tone="success"
         hint={joinHint([
-          acceptedUnsent > 0 ? t("statUnsentCount", { n: acceptedUnsent }) : null,
-          acceptedSent > 0 ? t("statSentCount", { n: acceptedSent }) : null,
+          f.acceptedUnsent > 0 ? t("statUnsentCount", { n: f.acceptedUnsent }) : null,
+          f.acceptedSent > 0 ? t("funnelAwaitingReply", { n: f.acceptedSent }) : null,
         ])}
       />
-      <StatCard label={t("confirmed")} value={String(c.confirmed ?? 0)} />
+      <StatCard label={t("confirmed")} value={String(f.confirmed)} tone="success" />
       <StatCard
-        label={t("declined")}
-        value={String(declined)}
+        label={t("funnelNotAttending")}
+        value={String(f.declined + f.expired)}
         hint={joinHint([
-          declinedUnsent > 0 ? t("statUnsentCount", { n: declinedUnsent }) : null,
-          declinedSent > 0 ? t("statSentCount", { n: declinedSent }) : null,
-          (c.declined ?? 0) > 0 ? t("statDeclinedCount", { n: c.declined ?? 0 }) : null,
-          (c.expired ?? 0) > 0 ? t("statExpiredCount", { n: c.expired ?? 0 }) : null,
+          f.declined > 0 ? t("statDeclinedPlaces", { n: f.declined }) : null,
+          f.expired > 0 ? t("statExpiredCount", { n: f.expired }) : null,
         ])}
+      />
+      <StatCard
+        label={t("rejected")}
+        value={String(f.rejectedTotal)}
+        tone="danger"
+        hint={f.rejectedUnsent > 0 ? t("statUnsentCount", { n: f.rejectedUnsent }) : undefined}
       />
     </div>
   );

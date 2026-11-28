@@ -5,6 +5,10 @@ const CHART_TYPES: StatsChartType[] = ["bar", "pie", "line", "globe"];
 const STAT_TONES: StatTone[] = ["neutral", "success", "danger", "warning", "info"];
 const OVERVIEW_KPI_KEYS = [
   "submitted",
+  "review",
+  "waitlist",
+  "places",
+  "accepted",
   "confirmed",
   "rejected",
   "rate",

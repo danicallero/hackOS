@@ -55,6 +55,7 @@ import { uiPrefsApi } from "@/lib/logistics";
 import { cn } from "@/lib/utils";
 import { ChartCard } from "./chart-card";
 import { cumulativeDailyRows } from "./cumulative-series";
+import { applicationFunnel } from "./funnel";
 import type { ApplicationStats } from "./model";
 import type { StatsChartDatum, StatsChartType } from "./stats-chart";
 import {
@@ -79,6 +80,10 @@ const STAT_TONES: StatTone[] = ["neutral", "success", "danger", "warning", "info
 
 const DEFAULT_OVERVIEW_TONES: Record<string, StatTone> = {
   submitted: "info",
+  review: "info",
+  waitlist: "warning",
+  places: "neutral",
+  accepted: "success",
   confirmed: "success",
   rejected: "danger",
   rate: "success",
@@ -716,6 +721,7 @@ function OverviewPanel({
       0,
     );
   const overview = stats?.overview;
+  const funnel = stats ? applicationFunnel(stats) : null;
   const rate =
     overview?.confirmation_rate != null ? Math.round(overview.confirmation_rate * 100) : null;
   const kpiSensors = useSortableSensors();
@@ -757,6 +763,70 @@ function OverviewPanel({
         className="h-full"
       />
     ),
+    review: (dragHandle) => (
+      <StatCard
+        label={t("funnelInReview")}
+        value={funnel?.inReview ?? "—"}
+        icon={FileTextIcon}
+        tone={kpiTones["overview:kpi:review"] ?? DEFAULT_OVERVIEW_TONES.review}
+        action={cardAction(
+          "review",
+          t("funnelInReview"),
+          DEFAULT_OVERVIEW_TONES.review,
+          dragHandle,
+        )}
+        className="h-full"
+      />
+    ),
+    waitlist: (dragHandle) => (
+      <StatCard
+        label={t("waitlist")}
+        value={funnel?.waitlist ?? "—"}
+        icon={HourglassIcon}
+        tone={kpiTones["overview:kpi:waitlist"] ?? DEFAULT_OVERVIEW_TONES.waitlist}
+        action={cardAction("waitlist", t("waitlist"), DEFAULT_OVERVIEW_TONES.waitlist, dragHandle)}
+        className="h-full"
+      />
+    ),
+    places: (dragHandle) => (
+      <StatCard
+        label={t("funnelPlaces")}
+        value={
+          funnel
+            ? funnel.capacity === null
+              ? funnel.placesTaken
+              : `${funnel.placesTaken} / ${funnel.capacity}`
+            : "—"
+        }
+        hint={
+          funnel?.freePlaces != null ? t("funnelFreePlaces", { n: funnel.freePlaces }) : undefined
+        }
+        icon={UserMinusIcon}
+        tone={kpiTones["overview:kpi:places"] ?? DEFAULT_OVERVIEW_TONES.places}
+        action={cardAction("places", t("funnelPlaces"), DEFAULT_OVERVIEW_TONES.places, dragHandle)}
+        className="h-full"
+      />
+    ),
+    accepted: (dragHandle) => (
+      <StatCard
+        label={t("acceptedLabel")}
+        value={funnel?.acceptedTotal ?? "—"}
+        hint={
+          funnel && funnel.acceptedUnsent > 0
+            ? t("statUnsentCount", { n: funnel.acceptedUnsent })
+            : undefined
+        }
+        icon={SealCheckIcon}
+        tone={kpiTones["overview:kpi:accepted"] ?? DEFAULT_OVERVIEW_TONES.accepted}
+        action={cardAction(
+          "accepted",
+          t("acceptedLabel"),
+          DEFAULT_OVERVIEW_TONES.accepted,
+          dragHandle,
+        )}
+        className="h-full"
+      />
+    ),
     confirmed: (dragHandle) => (
       <StatCard
         label={t("confirmed")}
@@ -775,7 +845,12 @@ function OverviewPanel({
     rejected: (dragHandle) => (
       <StatCard
         label={t("rejected")}
-        value={overview?.rejected ?? "—"}
+        value={funnel?.rejectedTotal ?? "—"}
+        hint={
+          funnel && funnel.rejectedUnsent > 0
+            ? t("statUnsentCount", { n: funnel.rejectedUnsent })
+            : undefined
+        }
         icon={ShieldSlashIcon}
         tone={kpiTones["overview:kpi:rejected"] ?? DEFAULT_OVERVIEW_TONES.rejected}
         action={cardAction("rejected", t("rejected"), DEFAULT_OVERVIEW_TONES.rejected, dragHandle)}
@@ -870,6 +945,10 @@ function OverviewPanel({
         >
           {[
             "submitted",
+            "review",
+            "waitlist",
+            "places",
+            "accepted",
             "confirmed",
             "rejected",
             "rate",
