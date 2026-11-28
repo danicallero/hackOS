@@ -42,6 +42,12 @@ export interface MailConfig {
 }
 
 function mailConfigFromEnv(): MailConfig {
+  // Only the worker receives the mail env, so this is checked when mail is
+  // built rather than at boot: the placeholder sender must never go out in
+  // production (H52).
+  if (config.isProd && !config.mailSenderConfigured) {
+    throw new Error("Set MAIL_FROM_ADDRESS or MAIL_AUTH_FROM_ADDRESS in production");
+  }
   return {
     provider: config.MAIL_PROVIDER,
     fromAddress: config.MAIL_FROM_ADDRESS,
