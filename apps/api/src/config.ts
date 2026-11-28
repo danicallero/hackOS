@@ -100,11 +100,12 @@ const envSchema = z.object({
    * Defaults target the local Mailpit container (pnpm infra:up).
    */
   MAIL_PROVIDER: z.literal("smtp").default("smtp"),
-  MAIL_FROM_ADDRESS: z.string().default("noreply@hackos.local"),
+  MAIL_FROM_ADDRESS: z.string().optional(),
   MAIL_FROM_NAME: z.string().default("hackOS"),
   /**
    * Sender for account emails (`auth.*` templates: verification, password
-   * reset, invites, removal PIN). Defaults to MAIL_FROM_*; production sets a
+   * reset, invites, removal PIN). Defaults to MAIL_FROM_*; if only one of the
+   * two addresses is set, both senders use it (H52). Production sets a
    * different subdomain so account mail and notifications build their own
    * sender reputation.
    */
@@ -457,8 +458,18 @@ const dbPoolMax =
   parsed.DB_POOL_MAX ??
   (parsed.NODE_ENV === "test" ? 5 : parsed.NODE_ENV === "production" ? 24 : 20);
 
+// Either address alone is enough: the unset one falls back to the other
+// (empty counts as unset, as Compose passes "" for missing vars).
+const mailFromAddress =
+  parsed.MAIL_FROM_ADDRESS?.trim() ||
+  parsed.MAIL_AUTH_FROM_ADDRESS?.trim() ||
+  "noreply@hackos.local";
+const mailAuthFromAddress = parsed.MAIL_AUTH_FROM_ADDRESS?.trim() || mailFromAddress;
+
 export const config = {
   ...parsed,
+  MAIL_FROM_ADDRESS: mailFromAddress,
+  MAIL_AUTH_FROM_ADDRESS: mailAuthFromAddress,
   SSE_NAMESPACE: parsed.SSE_NAMESPACE ?? parsed.NODE_ENV,
   isTest: parsed.NODE_ENV === "test",
   isProd: parsed.NODE_ENV === "production",
