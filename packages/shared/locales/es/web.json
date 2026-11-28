@@ -4493,5 +4493,7 @@
   "funnelLeftWaitlist": "Dejan la lista de espera",
   "funnelDiscarded": "Descartadas",
   "funnelAccepted": "Aceptadas",
-  "funnelAcceptedUnsent": "Aceptadas sin enviar"
+  "funnelAcceptedUnsent": "Aceptadas sin enviar",
+  "reacceptWarning": "La persona recibe un correo con un enlace nuevo para confirmar su plaza.",
+  "reacceptConfirmTitle": "¿Reaceptar {count}?"
 }

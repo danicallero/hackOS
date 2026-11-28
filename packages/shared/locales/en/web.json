@@ -4493,5 +4493,7 @@
   "funnelLeftWaitlist": "Left the waitlist",
   "funnelDiscarded": "Discarded",
   "funnelAccepted": "Accepted",
-  "funnelAcceptedUnsent": "Accepted, unsent"
+  "funnelAcceptedUnsent": "Accepted, unsent",
+  "reacceptWarning": "The applicant gets an email with a new link to confirm their place.",
+  "reacceptConfirmTitle": "Re-accept {count}?"
 }

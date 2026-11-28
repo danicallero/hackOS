@@ -153,6 +153,7 @@ export function ResponsesTab({
   const [confirmBatchRevoke, setConfirmBatchRevoke] = useState(false);
   const [confirmBatchResend, setConfirmBatchResend] = useState(false);
   const [confirmBatchWaitlist, setConfirmBatchWaitlist] = useState(false);
+  const [confirmBatchReaccept, setConfirmBatchReaccept] = useState(false);
   const [exportingKey, setExportingKey] = useState<string | null>(null);
   const [exportFailures, setExportFailures] = useState<ExportFailuresState | null>(null);
   // The table's own search/sort-applied row order, for modal prev/next.
@@ -633,11 +634,7 @@ export function ResponsesTab({
                   {workspace === "sent" && (
                     <>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        onClick={() =>
-                          batchAction(t("reaccepted"), "/api/responses/batch/re-accept")
-                        }
-                      >
+                      <DropdownMenuItem onClick={() => setConfirmBatchReaccept(true)}>
                         {t("reacceptDeclinedExpired")}
                       </DropdownMenuItem>
                       <DropdownMenuItem
@@ -763,6 +760,21 @@ export function ResponsesTab({
         onConfirm={() => {
           void batchAction(t("movedToWaitlistToast"), "/api/responses/batch/waitlist").finally(() =>
             setConfirmBatchWaitlist(false),
+          );
+        }}
+      />
+
+      <AlertModal
+        open={confirmBatchReaccept}
+        onOpenChange={setConfirmBatchReaccept}
+        title={t("reacceptConfirmTitle", { count: selectedIds.size })}
+        description={t("reacceptWarning")}
+        cancelLabel={t("cancel")}
+        confirmLabel={t("reaccept")}
+        pending={batchBusy}
+        onConfirm={() => {
+          void batchAction(t("reaccepted"), "/api/responses/batch/re-accept").finally(() =>
+            setConfirmBatchReaccept(false),
           );
         }}
       />
