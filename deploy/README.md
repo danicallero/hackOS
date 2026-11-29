@@ -189,6 +189,10 @@ BETTER_AUTH_SECRET
 S3_SECRET_KEY
 ```
 
+`BETTER_AUTH_SECRET` debe tener al menos 32 caracteres aleatorios
+(`openssl rand -base64 32`): `check-env.sh` lo comprueba y el API no arranca en
+producción con un valor corto o de ejemplo (#537).
+
 `POSTGRES_USER`, `POSTGRES_DB`, `MINIO_ROOT_USER` y `S3_ACCESS_KEY` son
 identificadores de configuración. En producción, las contraseñas también viven
 en el fichero único; en staging permanecen en `hackos.secrets`.
