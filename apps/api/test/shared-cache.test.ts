@@ -1,23 +1,36 @@
+import { randomUUID } from "node:crypto";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { invalidateSharedCache, sharedCache } from "../src/lib/shared-cache.js";
 import { broadcast } from "../src/lib/sse.js";
-import { useTestApp } from "./helpers.js";
+import { closeValkey } from "../src/lib/valkey.js";
 
-useTestApp();
+afterAll(closeValkey);
 
 describe("sharedCache (H18, H47, H45)", () => {
   it("computes once for concurrent callers and serves later ones from the cache", async () => {
-    const namespace = `test-${Date.now()}`;
+    const namespace = `test-${randomUUID()}`;
+    let signalStarted!: () => void;
+    const started = new Promise<void>((resolve) => {
+      signalStarted = resolve;
+    });
+    let finishCompute!: () => void;
+    const finish = new Promise<void>((resolve) => {
+      finishCompute = resolve;
+    });
     let computed = 0;
     const compute = async () => {
       computed++;
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      signalStarted();
+      await finish;
       return { value: computed };
     };
-    const results = await Promise.all(
+    const pending = Promise.all(
       Array.from({ length: 20 }, () => sharedCache(namespace, "k", 30, compute)),
     );
+    await started;
+    finishCompute();
+    const results = await pending;
     expect(computed).toBe(1);
     expect(new Set(results.map((result) => result.value))).toEqual(new Set([1]));
     expect(await sharedCache(namespace, "k", 30, compute)).toEqual({ value: 1 });
@@ -25,7 +38,7 @@ describe("sharedCache (H18, H47, H45)", () => {
   });
 
   it("recomputes after the namespace is invalidated", async () => {
-    const namespace = `test-${Date.now()}-inv`;
+    const namespace = `test-${randomUUID()}`;
     let computed = 0;
     const compute = async () => ({ value: ++computed });
     await sharedCache(namespace, "k", 30, compute);
@@ -40,16 +53,17 @@ describe("sharedCache (H18, H47, H45)", () => {
     [SSE_TOPICS.QUEUE, "tv"],
     [SSE_TOPICS.PROJECTS, "gallery"],
   ])("a %s broadcast invalidates the %s cache", async (topic, namespace) => {
-    let computed = 0;
-    const compute = async () => ({ value: ++computed });
-    await sharedCache(namespace, `broadcast-${topic}`, 30, compute);
+    const key = `broadcast-${randomUUID()}`;
+    let source = { value: 1 };
+    const read = () => sharedCache(namespace, key, 30, async () => source);
+    expect(await read()).toEqual({ value: 1 });
+    source = { value: 2 };
+    expect(await read()).toEqual({ value: 1 });
     await broadcast(
       topic,
       topic === SSE_TOPICS.PUBLIC_CONTENT ? EVENTS.DATA_CHANGED : EVENTS.DOMAIN_CHANGED,
       {},
     );
-    const next = await sharedCache(namespace, `broadcast-${topic}`, 30, compute);
-    expect(next.value).toBe(computed);
-    expect(computed).toBeGreaterThan(1);
+    expect(await read()).toEqual({ value: 2 });
   });
 });

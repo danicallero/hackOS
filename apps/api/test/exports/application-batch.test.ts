@@ -147,7 +147,6 @@ describe("batch application export (H56)", () => {
     expect(response.statusCode).toBe(200);
     const entries = await readZipEntries(response.rawPayload);
     const csv = entries["applications.csv"]?.toString();
-    expect(csv).toBeDefined();
     expect(csv?.split("\r\n")[0]).toBe("\uFEFFname,surname,email,status,motivation");
     expect(csv).toContain("Accepted,,accepted@test.local,accepted,accepted answer");
     expect(csv).toContain("Confirmed,,confirmed@test.local,confirmed,confirmed answer");
