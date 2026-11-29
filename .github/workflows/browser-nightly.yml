@@ -2,6 +2,8 @@ name: Browser cross-engine (nightly)
 
 # Informational coverage for the Playwright projects pull requests do not run
 # (Firefox, WebKit, mobile Chromium). Never a required check: no PR trigger.
+# Runs against the production build (`next start`): the dev server's on-demand
+# rendering stalled WebKit client navigations for seconds (#1472).
 # Scheduled runs execute on the default branch only.
 on:
   schedule:
@@ -47,8 +49,18 @@ jobs:
           done
           pnpm exec playwright install "$BROWSER"
 
+      - name: Serve production build
+        shell: bash
+        run: |
+          pnpm --filter @hackos/web build
+          (cd apps/web && nohup pnpm exec next start -p 3101 > /tmp/next.log 2>&1 &)
+          for _ in $(seq 60); do curl -sf localhost:3101/ >/dev/null && exit 0; sleep 2; done
+          cat /tmp/next.log
+          exit 1
+
       - name: Run browser tests
         env:
+          E2E_WEB_URL: http://localhost:3101
           PROJECT: ${{ matrix.project }}
           SHARD: ${{ matrix.shard }}
         shell: bash
