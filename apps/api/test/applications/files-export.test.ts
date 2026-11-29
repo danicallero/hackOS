@@ -9,6 +9,23 @@ import { createApplication, createResponse } from "./fixtures.js";
 /** Reads a zip buffer (possibly written with streamed/unknown-size entries,
  *  i.e. data descriptors) into a name -> content map, via yauzl (real parser,
  *  unlike a hand-rolled STORE-only reader). */
+/** ZIP compression method per entry: 0 is stored, 8 is deflate. */
+function readZipMethods(buf: Buffer): Promise<Record<string, number>> {
+  return new Promise((resolve, reject) => {
+    const methods: Record<string, number> = {};
+    yauzl.fromBuffer(buf, { lazyEntries: true }, (err, zip) => {
+      if (err || !zip) return reject(err);
+      zip.readEntry();
+      zip.on("entry", (entry) => {
+        methods[entry.fileName] = entry.compressionMethod;
+        zip.readEntry();
+      });
+      zip.on("end", () => resolve(methods));
+      zip.on("error", reject);
+    });
+  });
+}
+
 function readZipEntries(buf: Buffer): Promise<Record<string, Buffer>> {
   return new Promise((resolve, reject) => {
     const entries: Record<string, Buffer> = {};
@@ -133,6 +150,8 @@ describe("bulk file export (H56)", () => {
     ]);
     expect(allEntries["consenting@test.local.pdf"]!.toString()).toBe("content for resume.pdf");
     expect(allEntries["declining@test.local.txt"]!.toString()).toBe("content for resume.txt");
+    // Uploads are stored as they are, not deflated again.
+    expect(Object.values(await readZipMethods(all.rawPayload))).toEqual([0, 0]);
 
     const shared = await a.inject({
       method: "GET",

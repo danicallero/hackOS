@@ -15,6 +15,23 @@ import {
   truncateAll,
 } from "../helpers.js";
 
+/** ZIP compression method per entry: 0 is stored, 8 is deflate. */
+function readZipMethods(buf: Buffer): Promise<Record<string, number>> {
+  return new Promise((resolve, reject) => {
+    const methods: Record<string, number> = {};
+    yauzl.fromBuffer(buf, { lazyEntries: true }, (err, zip) => {
+      if (err || !zip) return reject(err);
+      zip.readEntry();
+      zip.on("entry", (entry) => {
+        methods[entry.fileName] = entry.compressionMethod;
+        zip.readEntry();
+      });
+      zip.on("end", () => resolve(methods));
+      zip.on("error", reject);
+    });
+  });
+}
+
 function readZipEntries(buf: Buffer): Promise<Record<string, Buffer>> {
   return new Promise((resolve, reject) => {
     const entries: Record<string, Buffer> = {};
@@ -429,6 +446,12 @@ describe("batch application export (H56)", () => {
         `documents/application-${applicationId}/${decliningResponseId}-declining@test.local/private_doc-id.pdf`,
       ].sort(),
     );
+
+    // The CSV is deflated; uploads are stored instead of re-compressed.
+    const methods = await readZipMethods(all.rawPayload);
+    for (const [name, method] of Object.entries(methods)) {
+      expect(method, name).toBe(name === "applications.csv" ? 8 : 0);
+    }
 
     const shared = await request("shared");
     expect(shared.statusCode).toBe(200);
