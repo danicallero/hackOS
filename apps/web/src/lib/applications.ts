@@ -285,5 +285,7 @@ export function windowState(
     return { label: t("dataStatusScheduled"), tone: "info" };
   if (form.close_at && new Date(form.close_at) <= now)
     return { label: t("windowClosed"), tone: "neutral" };
+  // H11: an open form in waitlist mode holds no places, so it reads as a waitlist.
+  if (form.waitlist_enabled) return { label: t("windowWaitlist"), tone: "warning" };
   return { label: t("windowOpen"), tone: "success" };
 }
