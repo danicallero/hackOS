@@ -25,6 +25,7 @@ import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
+import { fetchPublicApplications, PUBLIC_APPLICATIONS_KEY } from "@/lib/public-content";
 import { type MyResponseSummary, type PublicForm, statusLabel, statusTone } from "./lib";
 
 export default function MyApplicationsPage() {
@@ -36,10 +37,10 @@ export default function MyApplicationsPage() {
     { resourceKey: ["me-applications"] },
   );
   const open = useLiveQuery(
-    (signal) => api.get<{ applications: PublicForm[] }>("/api/public/applications", { signal }),
+    fetchPublicApplications<PublicForm>,
     domainScope(SSE_TOPICS.APPLICATIONS),
     [EVENTS.DOMAIN_CHANGED],
-    { resourceKey: ["public-applications"] },
+    { resourceKey: PUBLIC_APPLICATIONS_KEY },
   );
   const responses = mine.data?.responses ?? [];
   const forms = open.data?.applications ?? [];

@@ -24,7 +24,12 @@ import { api } from "@/lib/api";
 import { formatEventDate } from "@/lib/datetime";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { logisticsApi, type PublicScheduleItem } from "@/lib/logistics";
-import { getPublicChallenges, getPublicEvent, getPublicSponsors } from "@/lib/public-content";
+import {
+  getPublicApplications,
+  getPublicChallenges,
+  getPublicEvent,
+  getPublicSponsors,
+} from "@/lib/public-content";
 import { withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
 import type { Language } from "@/lib/types";
@@ -75,7 +80,7 @@ export function PublicPage({ embedded = false }: { embedded?: boolean }) {
         api.get<{ items: PublicAnnouncement[] }>("/api/announcements/public"),
         embedded
           ? Promise.resolve({ applications: [] })
-          : api.get<{ applications: PublicApplicationForm[] }>("/api/public/applications"),
+          : getPublicApplications<PublicApplicationForm>(),
       ]);
       setContent({
         event,

@@ -352,4 +352,6 @@ export interface PublicEvent {
   showStartCountdown: boolean;
   judgingStartsAt: string | null;
   judgingEndsAt: string | null;
+  /** H12: the options every shirt-size picker in the app renders. */
+  shirtSizes?: string[];
 }

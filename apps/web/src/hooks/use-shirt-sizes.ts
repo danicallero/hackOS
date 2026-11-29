@@ -1,12 +1,7 @@
 "use client";
 
-import { api } from "@/lib/api";
+import { fetchPublicEvent, PUBLIC_EVENT_KEY } from "@/lib/public-content";
 import { useServerResource } from "./use-server-resource";
-
-const KEY = ["public", "event", "shirt-sizes"] as const;
-
-const fetchShirtSizes = (signal: AbortSignal) =>
-  api.get<{ shirtSizes: string[] }>("/api/public/event", { signal }).then((r) => r.shirtSizes);
 
 /**
  * The event's configured shirt-size options (H12), shared by every picker in
@@ -22,6 +17,7 @@ export function useShirtSizes(): {
   error: unknown;
   reload: () => void;
 } {
-  const { data, loading, error, reload } = useServerResource(KEY, fetchShirtSizes);
-  return { sizes: data ?? [], loading, error, reload };
+  // The sizes ride on the public event read every other reader already shares (#1227).
+  const { data, loading, error, reload } = useServerResource(PUBLIC_EVENT_KEY, fetchPublicEvent);
+  return { sizes: data?.shirtSizes ?? [], loading, error, reload };
 }
