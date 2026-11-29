@@ -14,7 +14,7 @@ describe("windowState (H11)", () => {
   it("reads as a waitlist while the form is open in waitlist mode", () => {
     expect(windowState(form({ waitlist_enabled: true }), t, now)).toEqual({
       label: "windowWaitlist",
-      tone: "warning",
+      tone: "info",
     });
   });
 

@@ -85,7 +85,7 @@ describe("waitlist mode", () => {
       [joined.userId],
     );
     expect(outbox).toHaveLength(1);
-    expect(renderEmailTemplate(outbox[0].payload, "es").subject).toContain("lista de espera");
+    expect(renderEmailTemplate(outbox[0].payload, "es").subject).toContain("lista de reserva");
   });
 
   it("does not reopen a closed form", async () => {
@@ -161,7 +161,7 @@ describe("moving reviewed responses to the waitlist", () => {
     );
     expect(outbox).toHaveLength(1);
     const rendered = renderEmailTemplate(outbox[0].payload, "es");
-    expect(rendered.subject).toContain("lista de espera");
+    expect(rendered.subject).toContain("lista de reserva");
 
     // The waitlisted response does not take the only place.
     const acceptFirst = await a.inject({
