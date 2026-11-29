@@ -223,7 +223,8 @@ describe("schedule scroll-to-active (#374)", () => {
     // Not focused yet: this press is the switch *back* to Schedule.
     mockTabPressListeners[mockTabPressListeners.length - 1]();
 
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    // Longer than the 120 ms scroll retry, so a stray scroll would have landed.
+    await new Promise((resolve) => setTimeout(resolve, 150));
     expect(mockScrollCalls.length).toBe(before);
   });
 });

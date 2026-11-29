@@ -319,11 +319,18 @@ it("shows several projects as grouped rows with their queue brief (R006, H21)", 
   expect(mockPush).toHaveBeenCalledWith("/projects/6");
 });
 
-it("does not infer member photos or unpublished winners from directory data (H18/H60)", async () => {
+it("shows winners only from the approved projection and infers no member photos (H18/H60)", async () => {
   await renderMobile(<ProjectReadView project={project} />);
   expect(screen.getByText("Ana")).toBeTruthy();
   expect(screen.queryByRole("image")).toBeNull();
   expect(screen.queryByText(/projectWinner/)).toBeNull();
+  await renderMobile(
+    <ProjectReadView
+      project={{ ...project, winners: [{ challengeId: 9, rank: 1, challengeTitle: "Space" }] }}
+    />,
+  );
+  expect(screen.getByText("projectWinner")).toBeTruthy();
+  expect(screen.getByText("Space")).toBeTruthy();
 });
 it("washes the project hero in its first image, blue without one (H48)", async () => {
   const image = {
@@ -381,15 +388,6 @@ it("names the project's edition only when several editions exist", async () => {
 it("offers no report on the team's own project (H18)", async () => {
   await renderMobile(<ProjectReadView project={{ ...project, isMember: true }} />);
   expect(screen.queryByRole("button", { name: "reportContent" })).toBeNull();
-});
-it("renders published winners only from the approved projection (H60)", async () => {
-  await renderMobile(
-    <ProjectReadView
-      project={{ ...project, winners: [{ challengeId: 9, rank: 1, challengeTitle: "Space" }] }}
-    />,
-  );
-  expect(screen.getByText("projectWinner")).toBeTruthy();
-  expect(screen.getByText("Space")).toBeTruthy();
 });
 it("edits shared organizer-defined questions without enforcing required fields on draft (H16/H20)", async () => {
   const change = jest.fn();
@@ -609,7 +607,7 @@ it("locks the picker when the server closes editing (H17/H21)", async () => {
   expect(row.props.accessibilityState.disabled).toBe(true);
 });
 
-it("shows gallery winners only from the projection and no retry when denied (H18/H60)", async () => {
+it("marks only the gallery projects whose projection carries winners (H18/H60)", async () => {
   settle({
     "/api/public/projects?page=1&pageSize=20&search=": {
       items: [
