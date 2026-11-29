@@ -1,6 +1,6 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
 import { invalidateSharedCache } from "../../src/lib/shared-cache.js";
@@ -115,8 +115,60 @@ describe("filing a report", () => {
       await save(reporter, target);
       expect((await report(reporter, { userId: target, reason: "other" })).statusCode).toBe(200);
     }
-    expect((await report(reporter, { projectId, reason: "spam" })).statusCode).toBe(429);
+    expect((await report(reporter, { projectId, reason: "spam" })).statusCode).toBe(409);
   });
+
+  it("lets only one concurrent create take the last open report slot (#1481)", async () => {
+    const targets = await Promise.all(Array.from({ length: 11 }, () => createUser()));
+    const pendingTargets = targets.splice(9);
+    for (const target of pendingTargets) await save(reporter, target);
+    await pool.query(
+      `INSERT INTO content_reports (reporter_id, target_user_id, reason)
+       SELECT $1, target_id, 'spam' FROM unnest($2::int[]) AS target_id`,
+      [reporter, targets],
+    );
+
+    const gate = await pool.connect();
+    let responses: Awaited<ReturnType<typeof report>>[] = [];
+    try {
+      await gate.query("BEGIN");
+      // Block inserts until both requests are waiting in Postgres. Without
+      // serialization both requests reach the insert with the same count.
+      await gate.query("LOCK TABLE content_reports IN SHARE MODE");
+      const pending = Promise.all(
+        pendingTargets.map((userId) => report(reporter, { userId, reason: "spam" })),
+      );
+      try {
+        await vi.waitFor(
+          async () => {
+            const { rowCount } = await pool.query(
+              `SELECT pid FROM pg_stat_activity
+              WHERE datname = current_database() AND wait_event_type = 'Lock'
+                AND (query LIKE 'INSERT INTO content_reports%'
+                     OR query LIKE 'SELECT id FROM users%FOR NO KEY UPDATE')`,
+            );
+            if (rowCount !== 2) throw new Error("Both report requests must be waiting in Postgres");
+          },
+          { timeout: 5_000 },
+        );
+      } finally {
+        await gate.query("ROLLBACK");
+        responses = await pending;
+      }
+    } finally {
+      gate.release();
+    }
+
+    expect(responses.map(({ statusCode }) => statusCode).sort()).toEqual([200, 409]);
+    const { rows } = await pool.query(
+      `SELECT entity_id FROM audit_log
+        WHERE actor_id = $1 AND entity_type = 'content_report' AND action = 'content_report.created'`,
+      [reporter],
+    );
+    expect(rows).toEqual([
+      { entity_id: String(responses.find((res) => res.statusCode === 200)?.json().id) },
+    ]);
+  }, 15_000);
 });
 
 describe("the organizer inbox", () => {
@@ -161,7 +213,7 @@ describe("the organizer inbox", () => {
     });
     expect((await close("dismissed")).statusCode).toBe(409);
     const { rows } = await pool.query(
-      `SELECT action, reason FROM audit_log WHERE entity_type = 'content_report'`,
+      `SELECT action, reason FROM audit_log WHERE entity_type = 'content_report' AND action <> 'content_report.created'`,
     );
     expect(rows).toEqual([{ action: "content_report.actioned", reason: "fixed the description" }]);
     expect((await inbox(moderator)).json().items).toEqual([]);

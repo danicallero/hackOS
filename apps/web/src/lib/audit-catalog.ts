@@ -152,6 +152,7 @@ export const AUDIT_ACTIONS = {
   logo_updated: "auditEventNegativeLogoUpdated",
   refresh_queued: "auditEventRefreshQueued",
   registered: "auditEventRegistered",
+  "content_report.created": "auditEventCreate",
   "content_report.resolved": "auditEventContentReportResolved",
   "content_report.dismissed": "auditEventContentReportDismissed",
   export_processing: "auditEventExportProcessing",
