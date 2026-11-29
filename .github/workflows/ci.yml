@@ -396,6 +396,8 @@ jobs:
         run: ./.github/scripts/classify-pr-build.sh "$BASE_REF" >> "$GITHUB_OUTPUT"
 
   # Not a required check: a skipped run (no build-relevant paths) must not block.
+  # The image builds compile the web app and the API themselves (the Dockerfiles run
+  # `next build` and the API build), so nothing is built or installed on the runner first.
   build:
     name: production build and images
     needs: changes
@@ -405,24 +407,6 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Set up workspace
-        uses: ./.github/actions/setup-node-pnpm
-
-      - name: Cache Next.js production build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: apps/web/.next/cache
-          key: next-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/src/**', 'apps/web/next.config.ts') }}
-          restore-keys: |
-            next-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
-            next-build-${{ runner.os }}-
-
-      - name: Build web for production
-        env:
-          CI_PROGRESS_LABEL: "Build web for production"
-          CI_PROGRESS_REMAINING: "Set up Buildx -> Build API image -> Build web image"
-        run: pnpm --filter @hackos/web build
 
       - name: Set up Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
