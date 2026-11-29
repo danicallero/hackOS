@@ -93,7 +93,10 @@ jobs:
 
   api-test:
     name: API integration shard ${{ matrix.shard }}/5
-    if: github.event.pull_request.draft != true
+    needs: changes
+    # Fail open: if the path classification itself failed its output is empty and
+    # the suite runs.
+    if: always() && github.event.pull_request.draft != true && needs.changes.outputs.api != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -218,7 +221,7 @@ jobs:
 
   api-test-summary:
     name: API integration tests
-    needs: api-test
+    needs: [changes, api-test]
     if: always() && github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -227,25 +230,36 @@ jobs:
         shell: bash
         env:
           SHARD_RESULT: ${{ needs.api-test.result }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          SUITE_RELEVANT: ${{ needs.changes.outputs.api }}
         run: |
-          echo "All API shards finished: $SHARD_RESULT; remaining: job cleanup"
-          test "$SHARD_RESULT" = success
+          echo "All API shards finished: $SHARD_RESULT (changes: $CHANGES_RESULT, relevant: $SUITE_RELEVANT); remaining: job cleanup"
+          test "$SHARD_RESULT" = success && exit 0
+          # No API-relevant path changed: the shards were skipped on purpose.
+          test "$SHARD_RESULT" = skipped && test "$CHANGES_RESULT" = success && test "$SUITE_RELEVANT" = false
 
+  # The job itself always runs (it is a required status context, and a job that
+  # never starts would depend on skipped-check semantics); only its steps are
+  # skipped when no web-relevant path changed.
   web-test:
     name: web unit tests
-    if: github.event.pull_request.draft != true
+    needs: changes
+    if: always() && github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       CI: true
     steps:
       - name: Check out repository
+        if: needs.changes.outputs.web != 'false'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up workspace
+        if: needs.changes.outputs.web != 'false'
         uses: ./.github/actions/setup-node-pnpm
 
       - name: Run web unit tests
+        if: needs.changes.outputs.web != 'false'
         env:
           CI_PROGRESS_LABEL: "Run web unit tests"
           CI_PROGRESS_REMAINING: "job cleanup"
@@ -254,7 +268,8 @@ jobs:
   browser-smoke:
     name: browser smoke shard ${{ matrix.shard }}/3
     timeout-minutes: 30
-    if: github.event.pull_request.draft != true
+    needs: changes
+    if: always() && github.event.pull_request.draft != true && needs.changes.outputs.browser != 'false'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -342,7 +357,7 @@ jobs:
 
   browser-smoke-summary:
     name: browser critical-flow smoke
-    needs: browser-smoke
+    needs: [changes, browser-smoke]
     if: always() && github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -351,25 +366,33 @@ jobs:
         shell: bash
         env:
           SHARD_RESULT: ${{ needs.browser-smoke.result }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          SUITE_RELEVANT: ${{ needs.changes.outputs.browser }}
         run: |
-          echo "All browser shards finished: $SHARD_RESULT; remaining: job cleanup"
-          test "$SHARD_RESULT" = success
+          echo "All browser shards finished: $SHARD_RESULT (changes: $CHANGES_RESULT, relevant: $SUITE_RELEVANT); remaining: job cleanup"
+          test "$SHARD_RESULT" = success && exit 0
+          # No web-relevant path changed: the shards were skipped on purpose.
+          test "$SHARD_RESULT" = skipped && test "$CHANGES_RESULT" = success && test "$SUITE_RELEVANT" = false
 
   mobile-test:
     name: mobile unit tests
-    if: github.event.pull_request.draft != true
+    needs: changes
+    if: always() && github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       CI: true
     steps:
       - name: Check out repository
+        if: needs.changes.outputs.mobile != 'false'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up workspace
+        if: needs.changes.outputs.mobile != 'false'
         uses: ./.github/actions/setup-node-pnpm
 
       - name: Run mobile unit tests
+        if: needs.changes.outputs.mobile != 'false'
         env:
           CI_PROGRESS_LABEL: "Run mobile unit tests"
           CI_PROGRESS_REMAINING: "job cleanup"
@@ -382,6 +405,10 @@ jobs:
     timeout-minutes: 5
     outputs:
       build: ${{ steps.classify.outputs.build }}
+      api: ${{ steps.jobs.outputs.api }}
+      web: ${{ steps.jobs.outputs.web }}
+      browser: ${{ steps.jobs.outputs.browser }}
+      mobile: ${{ steps.jobs.outputs.mobile }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -394,6 +421,15 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         shell: bash
         run: ./.github/scripts/classify-pr-build.sh "$BASE_REF" >> "$GITHUB_OUTPUT"
+
+      # Which heavy suites can the changed paths affect? lint, typecheck and the
+      # container test always run; see the script for the (fail-open) rules.
+      - name: Classify the suites the changed paths can affect
+        id: jobs
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        shell: bash
+        run: ./.github/scripts/classify-pr-jobs.sh "$BASE_REF" >> "$GITHUB_OUTPUT"
 
   # Not a required check: a skipped run (no build-relevant paths) must not block.
   # The image builds compile the web app and the API themselves (the Dockerfiles run
