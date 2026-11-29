@@ -7,8 +7,6 @@ on:
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
-  pull_request: # TEMP-VALIDATION
-    paths: [".github/workflows/browser-nightly.yml"]
 
 permissions:
   contents: read
