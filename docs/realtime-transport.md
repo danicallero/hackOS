@@ -94,10 +94,24 @@ caused by the drain count as `hackos_sse_disconnects_total{reason="shutdown"}`.
 `packages/shared/src/realtime-client.ts` owns bounded fetch parsing and retry;
 web `sse-broker.ts` and native `server-events.ts` supply session and platform
 lifecycle. Components reference-count scopes, with a 100 ms debounce on changes
-to the union. Any changed union aborts the old reader before opening its
-replacement. Recovery resyncs the new union because events during that brief
-gap are lossy. Removing the final consumer cancels the reader and retries.
-Event type filters and recovery callbacks both retain scope isolation.
+to the union. Joining a scope the open stream does not carry aborts the old
+reader before opening its replacement (the server authorizes the union before
+the response opens, so a new scope cannot be added in-band). Leaving a scope
+does **not** reopen (#1494): the stream keeps carrying scopes no consumer wants
+(the client drops their events and cursors), so navigating between routes
+settles into one stable union instead of reopening on every route change. A
+grown union is the wanted scopes plus those already open, capped by the usual
+limits (over them, the wanted scopes alone). The union shrinks back to the
+wanted scopes when the last consumer leaves (the reader is cancelled at once),
+`SCOPE_LINGER_MS` (5 minutes) after the first unwanted scope appeared, and on
+any new connection (retry, foreground, planned reopen); the timed shrink
+resyncs the consumers that stayed, since they did not just mount. A 401/403 on
+a union that held lingering scopes is retried once with only the wanted scopes,
+because a scope the account lost access to must not block the ones it still
+has; only a refusal of exactly the wanted scopes halts retries. A halted stream
+reopens when the wanted set changes in either direction. Recovery resyncs the
+new union because events during that brief gap are lossy. Event type filters
+and recovery callbacks both retain scope isolation.
 
 Web's session provider establishes the identity used by **all** readers;
 component identity keys never open separate transports. Native's profile
@@ -115,7 +129,8 @@ relationships, entry access and fixture mapping **before each delivery batch**
 and at the 25-second heartbeat. Unauthorized payloads fail closed; an idle
 revoked session is closed within one heartbeat plus database-check latency.
 Authorization failure closes the entire connection, including subscriptions
-that remain valid. Reopening reauthorizes the union; 401/403 cause scoped
+that remain valid. Reopening reauthorizes the union, and a lingering scope the
+account lost is rechecked at the next delivery batch or heartbeat like any other; 401/403 cause scoped
 session/read-model recovery and stop transport retries until identity or the
 subscription union changes. Capability-driven navigation then removes scopes
 the account no longer owns. Database failures also close the stream rather than
