@@ -79,21 +79,22 @@ successful scenarios discard traces/videos. Runner CPU and memory are printed
 before server startup. Other jobs' progress remains visible in the Actions job list.
 
 The Chromium project is the required pull-request smoke subset. CI splits it
-across three shard jobs, each with one worker and its own Next.js server and
-runner, to avoid sharing four CPUs between three browsers and development
-compilation. Every shard uploads separate diagnostics; the aggregate
-`browser critical-flow smoke` check passes only when all shards pass. The config's
-worker default remains overridable with `E2E_WORKERS`; CI sets it to one.
+across three shard jobs, each with its own runner and its own production Next.js
+server (`next build` + `next start`, started in the background while Chromium
+installs; Playwright attaches through `E2E_WEB_URL`), with two workers per shard.
+The dev server it replaced compiled every route on first request. Every shard uploads separate diagnostics, including the build and
+server logs; the aggregate `browser critical-flow smoke` check passes only when all
+shards pass. The config's worker default remains overridable with `E2E_WORKERS`.
 Each shard restores `~/.cache/ms-playwright` (keyed on the Playwright version)
-and `apps/web/.next/cache` so the browser download and the cold Next.js
-compilation are skipped when unchanged.
+and `apps/web/.next/cache` so the browser download and incremental compilation are
+skipped when unchanged.
 The subset includes
 the judging-room transition scenario, whose API read model and SSE connection
 are deterministic in-process fixtures. Firefox, WebKit, and mobile Chromium
 run nightly (and on manual dispatch) in the informational `Browser cross-engine
 (nightly)` workflow, sharded three ways per project; it has no pull-request
-trigger and is not a required check. Unlike the Chromium PR subset it serves
-the production build (`next build` + `next start`, via `E2E_WEB_URL`): on the
+trigger and is not a required check. Like the Chromium PR subset it serves
+the production build (`next build` + `next start`, via `E2E_WEB_URL`); on the
 dev server WebKit sometimes took over five seconds to commit a client-side
 navigation after the route's RSC payload and chunks had already loaded, failing
 the shell route-focus scenario in 2-4 of 8 cold runs (0 of 8 on the production
