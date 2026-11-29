@@ -1,7 +1,8 @@
+import type { Page } from "@playwright/test";
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 
-test("the roster paginates beyond 200 with 50 users per page", async ({ page }) => {
+async function openRoster(page: Page) {
   const users = Array.from({ length: 205 }, (_, index) => ({
     id: index + 1,
     name: `Person ${String(index + 1).padStart(3, "0")}`,
@@ -42,6 +43,13 @@ test("the roster paginates beyond 200 with 50 users per page", async ({ page }) 
   await cookies.locator("button").first().click();
   const pagination = page.getByRole("navigation", { name: "Table pagination" });
   await expect(pagination).toContainText("205");
+  return { offsets, pagination };
+}
+
+// The roster is split into three scenarios so each stays well inside the test
+// timeout on slow runners (the single combined scenario timed out on Firefox).
+test("the roster paginates beyond 200 with 50 users per page", async ({ page }) => {
+  const { offsets, pagination } = await openRoster(page);
   await expect(page.getByRole("link", { name: /^Person 050 Roster/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Person 051 Roster/ })).toHaveCount(0);
   for (let i = 0; i < 4; i++)
@@ -49,6 +57,10 @@ test("the roster paginates beyond 200 with 50 users per page", async ({ page }) 
   await expect(page.getByRole("link", { name: /^Person 205 Roster/ })).toBeVisible();
   await expect(pagination.getByRole("button", { name: "Next", exact: true })).toBeDisabled();
   expect(offsets).toEqual([0, 200]);
+});
+
+test("the roster page size survives a reload", async ({ page }) => {
+  const { pagination } = await openRoster(page);
   const size = page.getByRole("combobox", { name: "Rows per page" });
   await size.focus();
   await page.keyboard.press("Enter");
@@ -58,38 +70,36 @@ test("the roster paginates beyond 200 with 50 users per page", async ({ page }) 
   await expect(page.getByRole("link", { name: /^Person 101 Roster/ })).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("combobox", { name: "Rows per page" })).toHaveText("100");
-  await page
+  const next = page
     .getByRole("navigation", { name: "Table pagination" })
-    .getByRole("button", { name: "Next", exact: true })
-    .click();
-  await page
-    .getByRole("navigation", { name: "Table pagination" })
-    .getByRole("button", { name: "Next", exact: true })
-    .click();
+    .getByRole("button", { name: "Next", exact: true });
+  await next.click();
+  await next.click();
   await expect(page.getByRole("link", { name: /^Person 205 Roster/ })).toBeVisible();
   await page.screenshot({
     path: `artifacts/settings/users-pagination-${test.info().project.name}.png`,
     fullPage: true,
   });
-  if (test.info().project.name !== "mobile-chromium") {
-    await pagination.getByRole("button", { name: "Previous", exact: true }).click();
-    await pagination.getByRole("button", { name: "Previous", exact: true }).click();
-    const sort = page.getByRole("button", { name: "Sort by Joined", exact: true });
-    await sort.click();
-    await expect(page.getByRole("columnheader", { name: "Sort by Joined" })).toHaveAttribute(
-      "aria-sort",
-      "ascending",
-    );
-    await expect(page.getByRole("link", { name: /^Person 205 Roster/ })).toBeVisible();
-    await expect(page.getByRole("link", { name: /^Person 001 Roster/ })).toHaveCount(0);
-    await sort.click();
-    await expect(page.getByRole("link", { name: /^Person 001 Roster/ })).toBeVisible();
-    await expect(page.getByRole("link", { name: /^Person 205 Roster/ })).toHaveCount(0);
-    await page.screenshot({
-      path: `artifacts/settings/users-created-time-${test.info().project.name}.png`,
-      fullPage: true,
-    });
-  }
+});
+
+test("the roster sorts by joined time across the full list", async ({ page }) => {
+  test.skip(test.info().project.name === "mobile-chromium", "Sorting is a table-header control");
+  await openRoster(page);
+  const sort = page.getByRole("button", { name: "Sort by Joined", exact: true });
+  await sort.click();
+  await expect(page.getByRole("columnheader", { name: "Sort by Joined" })).toHaveAttribute(
+    "aria-sort",
+    "ascending",
+  );
+  await expect(page.getByRole("link", { name: /^Person 205 Roster/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Person 001 Roster/ })).toHaveCount(0);
+  await sort.click();
+  await expect(page.getByRole("link", { name: /^Person 001 Roster/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Person 205 Roster/ })).toHaveCount(0);
+  await page.screenshot({
+    path: `artifacts/settings/users-created-time-${test.info().project.name}.png`,
+    fullPage: true,
+  });
 });
 
 test("role members outside the first batch resolve their names and emails", async ({ page }) => {

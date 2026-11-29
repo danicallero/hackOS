@@ -98,7 +98,10 @@ test("public sections have keyboard jump links and unobscured focus targets", as
     await page.keyboard.press("Enter");
     const heading = page.getByRole("heading", { name, exact: true });
     await expect(heading).toBeFocused();
-    expect((await heading.boundingBox())?.y).toBeGreaterThanOrEqual(64);
+    const box = await heading.boundingBox();
+    expect(box?.y).toBeGreaterThanOrEqual(64);
+    // The jump must bring the heading into view, not only focus it off-screen.
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(page.viewportSize()!.height);
   }
   await expect(page.getByRole("main")).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
