@@ -115,8 +115,8 @@
         "body": "Hi {{name}},\n\nWe've reviewed your {{applicationName}} application for {{eventName}} and, as it stands, we can't accept it.{{rejectionDetails}}\n\nWe've returned it to you as a draft so you can fix it and submit it again, even if the deadline has passed.\n\n[Review my application]({{applicationUrl}})\n\nThe {{eventName}} team"
       },
       "waitlisted": {
-        "subject": "You're on the waitlist for {{applicationName}}",
-        "body": "Hi {{name}},\n\nThank you so much for applying to {{applicationName}} for {{eventName}}! It really means a lot to us that so many people want to be part of this.\n\nWe'll be straight with you: all the places are taken and, sadly, we physically can't host any more people this year. That's why your application is on the waitlist.\n\nIf a place frees up we may get in touch, but please don't count on it: most likely it won't work out this time.\n\nBut we'd love to have you next year. Apply as early as you can and tell us properly who you are and what you want to do: the better you sell yourself, the better your chances.\n\nThanks again for your interest. See you soon!\n\n[View my application]({{applicationUrl}})\n\nThe {{eventName}} team"
+        "subject": "You're on the reserve list for {{applicationName}}",
+        "body": "Hi {{name}},\n\nThank you so much for applying to {{applicationName}} for {{eventName}}! It really means a lot to us that so many people want to be part of this.\n\nWe'll be straight with you: all the places are taken and, sadly, we physically can't host any more people this year. That's why your application is on the reserve list.\n\nIf a place frees up we may get in touch, but please don't count on it: most likely it won't work out this time.\n\nBut we'd love to have you next year. Apply as early as you can and tell us properly who you are and what you want to do: the better you sell yourself, the better your chances.\n\nThanks again for your interest. See you soon!\n\n[View my application]({{applicationUrl}})\n\nThe {{eventName}} team"
       },
       "confirmationReminder": {
         "subject": "Pending confirmation for {{eventName}}",
