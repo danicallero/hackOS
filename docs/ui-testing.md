@@ -81,6 +81,9 @@ runner, to avoid sharing four CPUs between three browsers and development
 compilation. Every shard uploads separate diagnostics; the aggregate
 `browser critical-flow smoke` check passes only when all shards pass. The config's
 worker default remains overridable with `E2E_WORKERS`; CI sets it to one.
+Each shard restores `~/.cache/ms-playwright` (keyed on the Playwright version)
+and `apps/web/.next/cache` so the browser download and the cold Next.js
+compilation are skipped when unchanged.
 The subset includes
 the judging-room transition scenario, whose API read model and SSE connection
 are deterministic in-process fixtures. Firefox, WebKit, and mobile Chromium
