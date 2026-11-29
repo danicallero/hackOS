@@ -70,12 +70,12 @@ describe("UserPhoto (#934, H8)", () => {
     const picked = vi.spyOn(input, "click");
     const upload = document.querySelector<HTMLElement>("[role=menuitem]");
     await act(async () => user.click(upload as HTMLElement));
-    expect(picked).toHaveBeenCalled();
+    expect(picked).toHaveBeenCalledTimes(1);
 
     const file = new File(["png"], "ana.png", { type: "image/png" });
     await act(async () => userEvent.setup({ pointerEventsCheck: 0 }).upload(input, file));
     expect(apiUpload).toHaveBeenCalledWith("/api/users/42/photo", expect.any(FormData));
-    expect(onChanged).toHaveBeenCalled();
+    expect(onChanged).toHaveBeenCalledTimes(1);
   });
 
   it("offers change and removal for a stored photo", async () => {
@@ -92,6 +92,6 @@ describe("UserPhoto (#934, H8)", () => {
     );
     await act(async () => user.click(remove as HTMLElement));
     expect(api.delete).toHaveBeenCalledWith("/api/users/42/photo");
-    expect(onChanged).toHaveBeenCalled();
+    expect(onChanged).toHaveBeenCalledTimes(1);
   });
 });

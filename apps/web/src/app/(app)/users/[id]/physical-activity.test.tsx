@@ -60,9 +60,8 @@ describe("PhysicalActivity freshness", () => {
 
     await act(async () => {
       stream.onEvent();
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await vi.waitFor(() => expect(getActivity).toHaveBeenCalledTimes(2));
     });
-    expect(getActivity).toHaveBeenCalledTimes(2);
     expect(getActivity.mock.calls[1]?.[0]).toBe("/api/users/42/activity");
   });
 });

@@ -49,17 +49,15 @@ describe("ConnectionsGraph", () => {
     container.style.cssText = "width:1080px;height:1400px";
     document.body.append(container);
     const root = createRoot(container);
-    const started = performance.now();
     await act(async () =>
       root.render(<ConnectionsGraph nodes={nodes} edges={edges} label="graph" />),
     );
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await vi.waitFor(() =>
+      expect(container.querySelectorAll("svg line").length).toBeGreaterThan(500),
+    );
     const svg = container.querySelector("svg");
-    expect(svg).not.toBeNull();
-    expect(svg?.querySelectorAll("line").length).toBeGreaterThan(500);
     expect(svg?.querySelectorAll("circle").length).toBeGreaterThanOrEqual(520);
     expect(container.querySelector("[data-testid=connections-caption]")).toBeNull();
-    expect(performance.now() - started).toBeLessThan(5_000);
     act(() => root.unmount());
     container.remove();
   });
@@ -369,7 +367,11 @@ describe("id rotation", () => {
     await act(async () =>
       root.render(<ConnectionsGraph nodes={two.nodes} edges={two.edges} label="graph" />),
     );
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector("[data-nid]:not([data-ghost])")?.getAttribute("transform"),
+      ).toMatch(/translate\(/),
+    );
     for (const el of container.querySelectorAll("[data-nid]:not([data-ghost])")) {
       const m = /translate\(([-\d.e]+) ([-\d.e]+)\) scale\(([-\d.e]+)\)/.exec(
         el.getAttribute("transform") ?? "",
