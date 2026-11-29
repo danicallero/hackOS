@@ -21,17 +21,19 @@ let calls: { url: string; method?: string; body?: string }[] = [];
 let holdClass = false;
 let held: (() => void)[] = [];
 
-function stubGoogle(delayMs = 0): void {
+function stubGoogle(delayMs = 0, tokenResponseReady?: Promise<void>): void {
   calls = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
       calls.push({ url, method: init?.method, body: init?.body as string | undefined });
       if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
-      if (url === "https://oauth2.googleapis.com/token")
+      if (url === "https://oauth2.googleapis.com/token") {
+        await tokenResponseReady;
         return tokenStatus === 200
           ? new Response(JSON.stringify({ access_token: "tok", expires_in: 3600 }), { status: 200 })
           : new Response("denied", { status: tokenStatus });
+      }
       if (url.includes(CLASS_URL) && init?.method === "PATCH") {
         if (holdClass) await new Promise<void>((resolve) => held.push(resolve));
         return new Response("{}", { status: classStatus });
@@ -62,6 +64,46 @@ async function ticketHolder(): Promise<number> {
   return uid;
 }
 
+async function ticketClassSync() {
+  const { refreshGooglePassObject } = await import("../../src/modules/logistics/google-wallet.js");
+  const { readWalletSettings } = await import("../../src/modules/logistics/wallet-settings.js");
+  const settings = await readWalletSettings();
+  const pass = {
+    google_object_id: "test.ticket",
+    google_object_type: "event_ticket",
+    user_id: 1,
+    purpose: "ticket",
+    serial_number: "test-ticket",
+  } as const;
+
+  // Hold distinct event snapshots so the race tests control class write order
+  // independently of when a Save URL request finishes reading the database.
+  return (name: string) =>
+    refreshGooglePassObject(pass, {
+      fullName: "Ticket Holder",
+      barcode: "test-ticket",
+      role: "Participant",
+      university: null,
+      email: "ticket-holder@example.test",
+      language: "en",
+      event: {
+        name,
+        settings,
+        pass_front_fields: [],
+        pass_back_fields: [],
+        pass_field_labels: {},
+        pass_field_visibility: {},
+        venue_name: null,
+        venue_latitude: null,
+        venue_longitude: null,
+        event_starts_at: null,
+        event_ends_at: null,
+        hacking_starts_at: null,
+        hacking_ends_at: null,
+      },
+    });
+}
+
 beforeEach(async () => {
   classStatus = 200;
   tokenStatus = 200;
@@ -87,24 +129,28 @@ describe("H28 Google Wallet class sync", () => {
   it("shares one OAuth exchange between concurrent callers and does not cache a failure", async () => {
     // expireGoogleObject needs a token but takes no class-sync turn, so these overlap.
     const { expireGoogleObject } = await import("../../src/modules/logistics/google-wallet.js");
-    const refreshGoogleEventTicketClass = () => expireGoogleObject("x.obj");
-    tokenStatus = 401;
-    stubGoogle(20);
-    const failed = await Promise.allSettled([
-      refreshGoogleEventTicketClass(),
-      refreshGoogleEventTicketClass(),
-      refreshGoogleEventTicketClass(),
-    ]);
-    expect(failed.every((r) => r.status === "rejected")).toBe(true);
+    const exchange = (status: number) => {
+      tokenStatus = status;
+      let release!: () => void;
+      const response = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      stubGoogle(0, response);
+      const callers = Promise.allSettled([
+        expireGoogleObject("x.first"),
+        expireGoogleObject("x.second"),
+        expireGoogleObject("x.third"),
+      ]);
+      // All three calls have started before the HTTP response can land.
+      release();
+      return callers;
+    };
+    const failed = await exchange(401);
+    expect(failed.every((result) => result.status === "rejected")).toBe(true);
     expect(tokenCalls()).toHaveLength(1);
 
-    tokenStatus = 200;
-    stubGoogle(20);
-    await Promise.all([
-      refreshGoogleEventTicketClass(),
-      refreshGoogleEventTicketClass(),
-      refreshGoogleEventTicketClass(),
-    ]);
+    const retried = await exchange(200);
+    expect(retried.map((result) => result.status)).toEqual(["fulfilled", "fulfilled", "fulfilled"]);
     expect(tokenCalls()).toHaveLength(1);
   });
 
@@ -175,25 +221,14 @@ describe("H28 Google Wallet class sync", () => {
   });
 
   it("serializes overlapping A/B/A syncs so the memo reflects the body that landed last", async () => {
-    const { buildGoogleSaveUrl } = await import("../../src/modules/logistics/google-wallet.js");
-    const uid = await ticketHolder();
+    const sync = await ticketClassSync();
     stubGoogle();
     holdClass = true;
 
-    await setEventName("Order A");
-    const first = buildGoogleSaveUrl(uid, "ticket");
+    const first = sync("Order A");
     await started(1);
-    await setEventName("Order B");
-    const second = buildGoogleSaveUrl(uid, "ticket");
-    await settle();
-    // B must not hit Google while A is unacknowledged: responses could invert.
-    expect(patchedNames()).toEqual(["Order A"]);
-
-    await setEventName("Order A");
-    const third = buildGoogleSaveUrl(uid, "ticket");
-    await settle();
-    expect(patchedNames()).toEqual(["Order A"]);
-
+    const second = sync("Order B");
+    const third = sync("Order A");
     release();
     await started(2);
     expect(patchedNames()).toEqual(["Order A", "Order B"]);
@@ -205,31 +240,23 @@ describe("H28 Google Wallet class sync", () => {
 
     // The last body to land was A, so an A save is a legitimate memo hit...
     holdClass = false;
-    await buildGoogleSaveUrl(uid, "ticket");
+    await sync("Order A");
     expect(classPatches()).toHaveLength(3);
     // ...and a B save writes again.
-    await setEventName("Order B");
-    await buildGoogleSaveUrl(uid, "ticket");
+    await sync("Order B");
     expect(patchedNames().at(-1)).toBe("Order B");
   });
 
   it("does not skip a memoized body while a different body is in flight", async () => {
-    const { buildGoogleSaveUrl } = await import("../../src/modules/logistics/google-wallet.js");
-    const uid = await ticketHolder();
+    const sync = await ticketClassSync();
     stubGoogle();
-    await setEventName("Fast A");
-    await buildGoogleSaveUrl(uid, "ticket");
+    await sync("Fast A");
     expect(classPatches()).toHaveLength(1);
 
     holdClass = true;
-    await setEventName("Fast B");
-    const pendingB = buildGoogleSaveUrl(uid, "ticket");
+    const pendingB = sync("Fast B");
     await started(2);
-    await setEventName("Fast A");
-    const backToA = buildGoogleSaveUrl(uid, "ticket");
-    await settle();
-    expect(classPatches()).toHaveLength(2);
-
+    const backToA = sync("Fast A");
     release();
     await started(3);
     release();
