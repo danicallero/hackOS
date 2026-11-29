@@ -4,6 +4,7 @@ import { expect, shellUser, test } from "./fixtures";
 // H13/H27: sorting must settle so client route transitions can commit.
 test("sorted review tables can navigate and use the shared statistics query", async ({
   page,
+  isMobile,
 }, testInfo) => {
   const errors: string[] = [];
   const retiredRequests: string[] = [];
@@ -77,22 +78,36 @@ test("sorted review tables can navigate and use the shared statistics query", as
     if (path === "/api/users") return route.fulfill({ json: { users: [], total: 0 } });
     return route.fulfill({ json: {} });
   });
+  // Narrow lists have no column headers: the same sort is a field picker plus a
+  // direction toggle (data-table.tsx), so the spec drives whichever the layout shows.
+  const firstRow = isMobile
+    ? page.getByRole("list").locator("li").first()
+    : page.locator("tbody tr").first();
+  const sortByApplicant = async (reorder: boolean) => {
+    if (!isMobile)
+      return page.getByRole("button", { name: "Sort by Applicant", exact: true }).click();
+    if (reorder) return page.getByRole("button", { name: /^(Ascending|Descending)$/ }).click();
+    await page.getByRole("combobox", { name: "Sort" }).click();
+    await page.getByRole("option", { name: "Applicant", exact: true }).click();
+  };
   await page.goto("/applications/1?tab=review");
   const notice = page.locator('aside[aria-labelledby="cookie-notice-title"]');
   if (await notice.isVisible()) await notice.locator("button").click();
-  await expect(page.getByRole("button", { name: "Ada", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Sort by Applicant", exact: true }).click();
-  await expect(page.locator("tbody tr").first()).toContainText("Ada");
-  await page.getByRole("button", { name: "Sort by Applicant", exact: true }).click();
-  await expect(page.locator("tbody tr").first()).toContainText("Grace");
+  await expect(firstRow).toContainText("Grace");
+  await sortByApplicant(false);
+  await expect(firstRow).toContainText("Ada");
+  await sortByApplicant(true);
+  await expect(firstRow).toContainText("Grace");
   await page.getByRole("tab", { name: "Outbox", exact: true }).click();
   await expect(page).toHaveURL(/tab=outbox/);
   await page.getByRole("tab", { name: "Review", exact: true }).click();
   await expect(page).toHaveURL(/tab=review/);
-  await expect(page.getByRole("button", { name: "Ada", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Sort by Applicant", exact: true }).click();
-  await expect(page.locator("tbody tr").first()).toContainText("Ada");
+  await expect(firstRow).toBeVisible();
+  await sortByApplicant(false);
+  await expect(firstRow).toContainText("Ada");
   await page.screenshot({ path: testInfo.outputPath("review-after-sorting.png"), fullPage: true });
+  // On narrow viewports the navigation is an off-canvas sheet behind the toggle.
+  if (isMobile) await page.getByRole("button", { name: "Toggle sidebar", exact: true }).click();
   await page.getByRole("link", { name: "Users", exact: true }).click();
   await expect(page).toHaveURL(/\/users$/);
   await expect(page.getByRole("heading", { name: "Users", exact: true })).toBeVisible();
