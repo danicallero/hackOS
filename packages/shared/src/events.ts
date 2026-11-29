@@ -117,6 +117,8 @@ export const REALTIME_LIMITS = {
   MAX_QUERY_LENGTH: 2048,
   MAX_BUFFER_BYTES: 64 * 1024,
   SUBSCRIPTION_DEBOUNCE_MS: 100,
+  /** How long an open stream keeps scopes no consumer wants before shrinking its union (#1494). */
+  SCOPE_LINGER_MS: 5 * 60_000,
 } as const;
 
 /** Scope for one generic domain topic (`SSE_TOPICS`). */
