@@ -129,7 +129,11 @@ for (const width of [320, 393, 1440]) {
           whiteSpace: getComputedStyle(element).whiteSpace,
           overflow: getComputedStyle(element).textOverflow,
           clipped: element.scrollWidth > element.clientWidth,
-          textBoxTrim: getComputedStyle(element).getPropertyValue("text-box-trim"),
+          // Firefox does not implement text-box-trim and reports an empty value,
+          // which already means the label is not trimmed.
+          textBoxTrim: CSS.supports("text-box-trim", "none")
+            ? getComputedStyle(element).getPropertyValue("text-box-trim")
+            : "none",
         }));
         expect(identityGeometry.whiteSpace).toBe("nowrap");
         expect(identityGeometry.overflow).toBe("ellipsis");
