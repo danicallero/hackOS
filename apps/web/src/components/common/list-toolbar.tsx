@@ -67,7 +67,7 @@ export function ListToolbar({
   return (
     <div className="@container space-y-3">
       {scope ? (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-start gap-2">
           <div className="max-w-full shrink-0">{scope}</div>
           <div className="min-w-0 flex-1 basis-80">{toolbar}</div>
         </div>
