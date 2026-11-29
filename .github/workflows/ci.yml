@@ -134,7 +134,7 @@ jobs:
           --health-timeout 5s
           --health-retries 12
       mailpit:
-        image: axllent/mailpit:latest
+        image: axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
         env:
           MP_SMTP_AUTH_ACCEPT_ANY: 1
           MP_SMTP_AUTH_ALLOW_INSECURE: 1
@@ -157,7 +157,7 @@ jobs:
         run: |
           docker run --detach --name hackos-ci-s3mock \
             --publish 9000:9090 \
-            adobe/s3mock:latest
+            adobe/s3mock:5.2.3@sha256:ab01a6946750f451ca215a47e91030695b260e4003b8a5a6201d25029b8fca92
 
       - name: Set up workspace
         uses: ./.github/actions/setup-node-pnpm
@@ -270,15 +270,41 @@ jobs:
       - name: Set up workspace
         uses: ./.github/actions/setup-node-pnpm
 
+      - name: Resolve Playwright version
+        id: playwright
+        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-chromium-${{ steps.playwright.outputs.version }}
+
+      - name: Cache Next.js compilation
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/web/.next/cache
+          key: next-dev-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/src/**', 'apps/web/next.config.ts') }}
+          restore-keys: |
+            next-dev-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            next-dev-${{ runner.os }}-
+
       - name: Install Chromium
         env:
           CI_PROGRESS_LABEL: "Install Chromium"
           CI_PROGRESS_REMAINING: "Run deterministic browser smoke -> Upload browser diagnostics"
+          BROWSER_CACHE_HIT: ${{ steps.playwright-cache.outputs.cache-hit }}
         timeout-minutes: 12
         # The runner's Ubuntu mirror sometimes fails to resolve and apt then hangs for
         # minutes. Bound each attempt, and fall back to the browser download alone:
-        # the runner image already ships most of the system libraries.
+        # the runner image already ships most of the system libraries. With the
+        # browser download restored from cache only the system libraries are needed.
         run: |
+          if [ "$BROWSER_CACHE_HIT" = true ]; then
+            timeout 240 pnpm exec playwright install-deps chromium || echo "System packages not refreshed; using the runner image's libraries"
+            exit 0
+          fi
           for attempt in 1 2; do
             timeout 240 pnpm exec playwright install --with-deps chromium && exit 0
             echo "Chromium install with system packages failed (attempt $attempt)"
@@ -348,6 +374,82 @@ jobs:
           CI_PROGRESS_LABEL: "Run mobile unit tests"
           CI_PROGRESS_REMAINING: "job cleanup"
         run: pnpm --filter @hackos/mobile exec jest --maxWorkers=2 --verbose
+
+  changes:
+    name: detect build-relevant changes
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.classify.outputs.build }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Classify changed paths
+        id: classify
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        shell: bash
+        run: ./.github/scripts/classify-pr-build.sh "$BASE_REF" >> "$GITHUB_OUTPUT"
+
+  # Not a required check: a skipped run (no build-relevant paths) must not block.
+  build:
+    name: production build and images
+    needs: changes
+    if: github.event.pull_request.draft != true && needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up workspace
+        uses: ./.github/actions/setup-node-pnpm
+
+      - name: Cache Next.js production build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/web/.next/cache
+          key: next-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/src/**', 'apps/web/next.config.ts') }}
+          restore-keys: |
+            next-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            next-build-${{ runner.os }}-
+
+      - name: Build web for production
+        env:
+          CI_PROGRESS_LABEL: "Build web for production"
+          CI_PROGRESS_REMAINING: "Set up Buildx -> Build API image -> Build web image"
+        run: pnpm --filter @hackos/web build
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build API image (not pushed)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          platforms: linux/amd64
+          push: false
+          cache-from: |
+            type=gha,scope=hackos-api-amd64
+            type=gha,scope=pr-hackos-api
+          cache-to: type=gha,mode=max,scope=pr-hackos-api
+
+      - name: Build web image (not pushed)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          platforms: linux/amd64
+          push: false
+          cache-from: |
+            type=gha,scope=hackos-web-amd64
+            type=gha,scope=pr-hackos-web
+          cache-to: type=gha,mode=max,scope=pr-hackos-web
 
   container-test:
     name: memory collector container runtime
