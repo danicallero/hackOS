@@ -1,6 +1,14 @@
 import { getBarcodeFrameObservation } from "./qr-frame";
 
 const viewport = { height: 800, width: 400 };
+const FRAME = 264;
+
+/** A centered code covering `area` px² of the cutout: ratio = area / frame², no offset. */
+const centered = (area: number) => ({
+  areaRatio: expect.closeTo(area / (FRAME * FRAME), 5),
+  centerX: expect.closeTo(0, 5),
+  centerY: expect.closeTo(0, 5),
+});
 
 describe("QR scanner frame", () => {
   it("accepts a QR fully contained by the cutout", () => {
@@ -18,7 +26,7 @@ describe("QR scanner frame", () => {
         viewport,
         264,
       ),
-    ).not.toBeNull();
+    ).toEqual(centered(32000));
   });
 
   it("rejects a QR when any corner is outside the cutout", () => {
@@ -49,7 +57,7 @@ describe("QR scanner frame", () => {
         viewport,
         264,
       ),
-    ).not.toBeNull();
+    ).toEqual(centered(40000));
   });
 
   it("rejects a tiny QR even when it is centered in the cutout", () => {
@@ -103,7 +111,7 @@ describe("QR scanner frame", () => {
         viewport,
         264,
       ),
-    ).not.toBeNull();
+    ).toEqual(centered(14400));
   });
 
   it("rejects tiny bounds when corner points are unavailable", () => {
@@ -134,7 +142,7 @@ describe("QR scanner frame", () => {
         viewport,
         264,
       ),
-    ).not.toBeNull();
+    ).toEqual(centered(32000));
   });
 
   it("still rejects an outside QR when Android reports both axes flipped", () => {
@@ -170,7 +178,7 @@ describe("QR scanner frame", () => {
         { height: 400, width: 800 },
         264,
       ),
-    ).not.toBeNull();
+    ).toEqual(centered(32000));
   });
 
   it("does not scan before the measured camera viewport is available", () => {
