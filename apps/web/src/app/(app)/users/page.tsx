@@ -131,6 +131,8 @@ function applicationLabel(status: string | null, t: Translate): string {
       return t("dataStatusReview");
     case "waitlist":
       return t("waitlist");
+    case "waitlist_internal":
+      return t("waitlistUnsent");
     case "accepted_internal":
       return t("acceptedUnsent");
     case "rejected_internal":

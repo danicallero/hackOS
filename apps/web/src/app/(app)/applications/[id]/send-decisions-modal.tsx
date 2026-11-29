@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { useLocale } from "@/lib/i18n";
+import { type MessageKey, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 
 export function SendDecisionsModal({
@@ -25,20 +25,24 @@ export function SendDecisionsModal({
   onSent: () => void | Promise<void>;
 }) {
   const { t } = useLocale();
+  const [includeAccepted, setIncludeAccepted] = useState(true);
   const [includeRejected, setIncludeRejected] = useState(false);
+  const [includeWaitlisted, setIncludeWaitlisted] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function send() {
     setBusy(true);
     try {
       // POST /api/applications/:id/send-decisions (APPLICATIONS_DECIDE) — sends
-      // every accepted_internal (and optionally rejected_internal) decision not
-      // yet sent (H14). Returns { sent, tokens }.
+      // every selected kind of unsent internal decision (accepted, rejected,
+      // waitlist; H14). Returns { sent, tokens }.
       const { sent, tokens } = await api.post<{
         sent: number;
         tokens: Array<{ responseId: number; token: string | null }>;
       }>(`/api/applications/${id}/send-decisions`, {
+        include_accepted: includeAccepted,
         include_rejected: includeRejected,
+        include_waitlisted: includeWaitlisted,
       });
       await onSent();
       const tokenCount = tokens.filter((tok) => tok.token).length;
@@ -71,24 +75,33 @@ export function SendDecisionsModal({
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             {t("cancel")}
           </Button>
-          <Button disabled={busy} onClick={send} loading={busy}>
+          <Button
+            disabled={busy || !(includeAccepted || includeRejected || includeWaitlisted)}
+            onClick={send}
+            loading={busy}
+          >
             {t("sendNow")}
           </Button>
         </>
       }
     >
-      <div className="flex items-center justify-between gap-4">
-        <div className="space-y-0.5">
-          <Label htmlFor="include-rejections" className="text-sm">
-            {t("includeRejectionsLabel")}
-          </Label>
-          <p className="text-muted-foreground text-xs">{t("includeRejectionsDesc")}</p>
-        </div>
-        <Switch
-          id="include-rejections"
-          checked={includeRejected}
-          onCheckedChange={setIncludeRejected}
-        />
+      <div className="space-y-3">
+        {[
+          ["send-accepted", "sendAcceptedLabel", includeAccepted, setIncludeAccepted],
+          ["send-rejected", "sendRejectedLabel", includeRejected, setIncludeRejected],
+          ["send-waitlisted", "sendWaitlistedLabel", includeWaitlisted, setIncludeWaitlisted],
+        ].map(([key, label, checked, setChecked]) => (
+          <div key={key as string} className="flex items-center justify-between gap-4">
+            <Label htmlFor={key as string} className="text-sm">
+              {t(label as MessageKey)}
+            </Label>
+            <Switch
+              id={key as string}
+              checked={checked as boolean}
+              onCheckedChange={setChecked as (value: boolean) => void}
+            />
+          </div>
+        ))}
       </div>
     </Modal>
   );

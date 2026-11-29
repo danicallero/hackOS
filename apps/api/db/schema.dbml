@@ -18,6 +18,7 @@ Enum app_response_status {
   accepted_internal
   rejected_internal
   waitlist
+  waitlist_internal
 }
 
 Enum notification_channel {

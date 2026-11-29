@@ -130,7 +130,9 @@ export const rejectionReasonSchema = z.object({
 });
 
 export const sendDecisionsSchema = z.object({
+  include_accepted: z.boolean().default(true),
   include_rejected: z.boolean().default(false),
+  include_waitlisted: z.boolean().default(false),
 });
 
 export const confirmTokenSchema = z.object({ token: z.string().min(1) });
