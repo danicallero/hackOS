@@ -71,6 +71,9 @@ function computeAvailableActions(status: string): string[] {
     case "waitlist":
       actions.push("decide", "revert-decision");
       break;
+    case "waitlist_internal":
+      actions.push("decide", "revert-decision", "send-decision");
+      break;
     case "accepted_internal":
     case "rejected_internal":
       actions.push("decide", "revert-decision", "send-decision", "waitlist");

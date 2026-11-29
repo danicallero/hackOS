@@ -42,7 +42,6 @@ export function DecisionMenu({
   canOverride,
   onRequestRevoke,
   onRequestReaccept,
-  onRequestWaitlist,
   onAccepted,
 }: {
   status: ResponseRow["status"];
@@ -54,14 +53,17 @@ export function DecisionMenu({
   onRequestRevoke: () => void;
   /** Both send an email at once, so the caller confirms first. */
   onRequestReaccept: () => void;
-  onRequestWaitlist: () => void;
   onAccepted: () => void;
 }) {
   const { t } = useLocale();
-  const reviewActions = status === "review" || status === "waitlist";
+  const reviewActions =
+    status === "review" || status === "waitlist" || status === "waitlist_internal";
   const canWaitlist =
     status === "review" || status === "accepted_internal" || status === "rejected_internal";
-  const outboxActions = status === "accepted_internal" || status === "rejected_internal";
+  const outboxActions =
+    status === "accepted_internal" ||
+    status === "rejected_internal" ||
+    status === "waitlist_internal";
   const sentActions = ["accepted", "rejected", "confirmed", "declined", "expired"].includes(status);
   const hasAvailableActions = reviewActions || outboxActions || sentActions;
 
@@ -140,7 +142,16 @@ export function DecisionMenu({
         </>
       )}
       {canWaitlist && (
-        <DropdownMenuItem disabled={busy} onSelect={onRequestWaitlist}>
+        <DropdownMenuItem
+          disabled={busy}
+          onSelect={() =>
+            void run(
+              t("movedToWaitlistToast"),
+              () => api.post(`/api/responses/${responseId}/waitlist`),
+              { refresh: false, nextStatus: "waitlist_internal" },
+            )
+          }
+        >
           {t("moveToWaitlist")}
         </DropdownMenuItem>
       )}
@@ -157,9 +168,11 @@ export function DecisionMenu({
                   nextStatus:
                     status === "accepted_internal"
                       ? "accepted"
-                      : returnOnSend
-                        ? "draft"
-                        : "rejected",
+                      : status === "waitlist_internal"
+                        ? "waitlist"
+                        : returnOnSend
+                          ? "draft"
+                          : "rejected",
                 },
               )
             }

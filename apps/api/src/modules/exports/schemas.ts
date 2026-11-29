@@ -60,6 +60,7 @@ export const APPLICATION_EXPORT_STATUSES = [
   "accepted_internal",
   "rejected_internal",
   "waitlist",
+  "waitlist_internal",
 ] as const;
 
 export const applicationExportFieldSchema = z

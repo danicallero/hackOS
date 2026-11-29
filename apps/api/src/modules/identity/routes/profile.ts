@@ -980,6 +980,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
                     WHEN 'rejected_internal' THEN 7
                     WHEN 'review' THEN 8
                     WHEN 'waitlist' THEN 9
+                    WHEN 'waitlist_internal' THEN 9
                     ELSE 10
                   END,
                   id DESC`,
@@ -1562,6 +1563,7 @@ function computeAvailableActions(status: string): string[] {
       break;
     case "accepted_internal":
     case "rejected_internal":
+    case "waitlist_internal":
       actions.push("decide", "revert-decision", "send-decision");
       break;
     case "accepted":

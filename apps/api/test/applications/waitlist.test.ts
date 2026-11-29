@@ -97,7 +97,7 @@ describe("waitlist mode", () => {
 });
 
 describe("moving reviewed responses to the waitlist", () => {
-  it("notifies the applicant, keeps the place free and can later be accepted", async () => {
+  it("stays unsent until sent, then notifies the applicant, keeps the place free and can later be accepted", async () => {
     const appId = await createApplication({ capacity: 1 });
     const first = await submit(appId);
     const second = await submit(appId);
@@ -109,7 +109,37 @@ describe("moving reviewed responses to the waitlist", () => {
       headers: asUser(decider),
     });
     expect(moved.statusCode).toBe(200);
-    expect(moved.json().status).toBe("waitlist");
+    expect(moved.json().status).toBe("waitlist_internal");
+
+    const hidden = await a.inject({
+      method: "GET",
+      url: `/api/applications/${appId}/response`,
+      headers: asUser(second.userId),
+    });
+    expect(hidden.json().status).toBe("review");
+    const unsent = await pool.query(
+      `SELECT 1 FROM notification_outbox WHERE user_id = $1 AND channel = 'email'`,
+      [second.userId],
+    );
+    expect(unsent.rows).toHaveLength(0);
+
+    // The toolbar send skips waitlist decisions unless asked for them.
+    const skipped = await a.inject({
+      method: "POST",
+      url: `/api/applications/${appId}/send-decisions`,
+      headers: asUser(decider),
+      payload: {},
+    });
+    expect(skipped.json().sent).toBe(0);
+    expect((await getResponse(second.responseId)).status).toBe("waitlist_internal");
+
+    const sentAll = await a.inject({
+      method: "POST",
+      url: `/api/applications/${appId}/send-decisions`,
+      headers: asUser(decider),
+      payload: { include_accepted: false, include_waitlisted: true },
+    });
+    expect(sentAll.json().sent).toBe(1);
 
     const mine = await a.inject({
       method: "GET",
@@ -182,7 +212,7 @@ describe("moving reviewed responses to the waitlist", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json().processed).toBe(1);
     expect(res.json().skipped).toHaveLength(1);
-    expect((await getResponse(one.responseId)).status).toBe("waitlist");
+    expect((await getResponse(one.responseId)).status).toBe("waitlist_internal");
   });
 
   it("requires the decide capability", async () => {
@@ -212,10 +242,11 @@ describe("moving reviewed responses to the waitlist", () => {
       url: `/api/applications/${appId}/decision-pool`,
       headers: asUser(decider),
     });
-    expect(pool_.json().waitlist.map((r: { id: number }) => r.id)).toEqual([responseId]);
+    expect(pool_.json().waitlist.unsent.map((r: { id: number }) => r.id)).toEqual([responseId]);
+    expect(pool_.json().waitlist.sent).toEqual([]);
     const list = await a.inject({
       method: "GET",
-      url: `/api/applications/${appId}/responses?status=waitlist`,
+      url: `/api/applications/${appId}/responses?status=waitlist_internal`,
       headers: asUser(decider),
     });
     expect(list.json().responses ?? list.json()).toHaveLength(1);
@@ -282,6 +313,11 @@ describe("leaving the waitlist", () => {
     await a.inject({
       method: "POST",
       url: `/api/responses/${moved.responseId}/waitlist`,
+      headers: asUser(decider),
+    });
+    await a.inject({
+      method: "POST",
+      url: `/api/responses/${moved.responseId}/send-decision`,
       headers: asUser(decider),
     });
     const ok = await a.inject({

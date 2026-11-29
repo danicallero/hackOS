@@ -21,7 +21,13 @@ export function previousRejectionsSql(alias: string): string {
 
 /** Applicant-facing status masks internal decisions as "review" until sent (H14). */
 export function maskStatus(status: string): string {
-  if (status === "accepted_internal" || status === "rejected_internal") return "review";
+  if (
+    status === "accepted_internal" ||
+    status === "rejected_internal" ||
+    status === "waitlist_internal"
+  ) {
+    return "review";
+  }
   return status;
 }
 

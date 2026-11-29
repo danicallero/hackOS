@@ -244,8 +244,11 @@ response as `waitlist`; invited participants and responses staff returned for
 a fix are not affected. A waitlisted response holds no place and is not
 counted against `capacity`. `POST /api/responses/:id/waitlist` and
 `/batch/waitlist` (`applications:decide`) move reviewed or unsent-decision
-responses there and notify the applicant (`application.waitlisted`; no unsent
-stage, unlike accept/reject). Staff decide a waitlisted response with the
+responses to `waitlist_internal`, an unsent decision like accept/reject: the
+applicant still sees `review`. `POST /api/applications/:id/send-decisions`
+(`include_accepted` default on, `include_rejected` and `include_waitlisted`
+default off) and `send-decision` turn it into `waitlist` and notify the
+applicant (`application.waitlisted`). Staff decide a waitlisted response with the
 normal `decide` once a place frees up. `POST /api/applications/:id/response/withdraw`
 lets the applicant leave the waitlist; it ends as `declined` (audit action
 `waitlist_withdrawn`), so staff can still re-accept it. The exit also stamps

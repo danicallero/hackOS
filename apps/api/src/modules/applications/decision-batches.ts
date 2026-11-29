@@ -36,7 +36,7 @@ interface DecisionPool {
   accepted: { unsent: DecisionPoolRow[]; sent: DecisionPoolRow[] };
   rejected: { unsent: DecisionPoolRow[]; sent: DecisionPoolRow[] };
   declined: { manual: DecisionPoolRow[]; expired: DecisionPoolRow[] };
-  waitlist: DecisionPoolRow[];
+  waitlist: { unsent: DecisionPoolRow[]; sent: DecisionPoolRow[] };
 }
 
 async function loadDecisionPoolRows(
@@ -76,7 +76,8 @@ export async function getDecisionPool(applicationId: number): Promise<DecisionPo
     rejectedSent,
     declinedManual,
     declinedExpired,
-    waitlisted,
+    waitlistedUns,
+    waitlistedSent,
   ] = await Promise.all([
     loadDecisionPoolRows(pool, applicationId, ["accepted_internal"]),
     loadDecisionPoolRows(pool, applicationId, ["accepted"]),
@@ -84,6 +85,7 @@ export async function getDecisionPool(applicationId: number): Promise<DecisionPo
     loadDecisionPoolRows(pool, applicationId, ["rejected"]),
     loadDecisionPoolRows(pool, applicationId, ["declined"]),
     loadDecisionPoolRows(pool, applicationId, ["expired"]),
+    loadDecisionPoolRows(pool, applicationId, ["waitlist_internal"]),
     loadDecisionPoolRows(pool, applicationId, ["waitlist"]),
   ]);
 
@@ -91,7 +93,7 @@ export async function getDecisionPool(applicationId: number): Promise<DecisionPo
     accepted: { unsent: acceptedUns, sent: acceptedSent },
     rejected: { unsent: rejectedUns, sent: rejectedSent },
     declined: { manual: declinedManual, expired: declinedExpired },
-    waitlist: waitlisted,
+    waitlist: { unsent: waitlistedUns, sent: waitlistedSent },
   };
 }
 
@@ -148,7 +150,7 @@ export async function batchDecide(
   return runBatch(responseIds, (id) => decide(actorId, id, decision, returnToDraft));
 }
 
-/** Batch move reviewed responses to the waitlist, notifying each applicant (H13, H14). */
+/** Batch move reviewed responses to the unsent waitlist decision (H13, H14). */
 export async function batchMoveToWaitlist(
   actorId: number,
   responseIds: number[],
@@ -171,7 +173,7 @@ export async function batchRevokeSpots(
 
 /**
  * Send every still-unsent internal decision in the batch (outbox → sent).
- * Only ever acts on `accepted_internal`/`rejected_internal` rows — any other
+ * Only ever acts on `accepted_internal`/`rejected_internal`/`waitlist_internal` rows — any other
  * status (already sent, already final) is skipped rather than resent, so this
  * can never double-send an email. Explicit re-sends go through
  * `batchResendDecisions` instead (H14).
@@ -202,7 +204,11 @@ export async function batchSendDecisions(
         skipped.push({ id, code: ERROR_REASONS.RESPONSE_NOT_FOUND, reason: "not found" });
         continue;
       }
-      if (status === "accepted_internal" || status === "rejected_internal") {
+      if (
+        status === "accepted_internal" ||
+        status === "rejected_internal" ||
+        status === "waitlist_internal"
+      ) {
         const result = await sendDecision(actorId, id);
         tokens.push({ responseId: id, token: result.confirmationToken });
       } else {

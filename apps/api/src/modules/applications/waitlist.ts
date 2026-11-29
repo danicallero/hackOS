@@ -3,12 +3,6 @@ import { withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { assertVerifiedPrimaryEmail } from "../../lib/email-verification.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
-import { getEventName } from "../event/service.js";
-import { webUrl } from "../identity/unverified-removal.js";
-import { notify } from "../notifications/service.js";
-
-import { loadUserComms } from "./decision-delivery.js";
-
 import { requireApplication } from "./forms.js";
 
 import { invalidateConfirmationToken, lockResponse } from "./internal.js";
@@ -25,9 +19,9 @@ export function isWaitlistActive(app: Pick<ApplicationRow, "waitlist_enabled">):
 }
 
 /**
- * H13/H14: staff tell a reviewed applicant the places are gone and they are on
- * the waitlist. Takes effect immediately and notifies the applicant; unlike
- * accept/reject there is no unsent stage, because it only informs.
+ * H13/H14: staff put a reviewed applicant on the waitlist. Like accept/reject
+ * this is an unsent internal decision (`waitlist_internal`): the applicant is
+ * told only when staff send decisions (`sendOne`).
  */
 export async function moveToWaitlist(actorId: number, responseId: number): Promise<ResponseRow> {
   return withTransaction(async (client) => {
@@ -44,38 +38,21 @@ export async function moveToWaitlist(actorId: number, responseId: number): Promi
         },
       );
     }
-    const app = await requireApplication(client, resp.application_id);
-    const user = await loadUserComms(client, resp.user_id);
     const { rows } = await client.query(
       `UPDATE application_responses
-          SET status = 'waitlist', decision_sent_at = now(), return_on_send = false,
+          SET status = 'waitlist_internal', decision_sent_at = NULL, return_on_send = false,
               rejection_reason = NULL
         WHERE id = $1 RETURNING *`,
       [responseId],
     );
-    await notify(client, {
-      userId: resp.user_id,
-      category: "application",
-      channels: ["in_app", "email", "push"],
-      payload: {
-        template: "application.waitlisted",
-        recipient: user.email,
-        language: user.language,
-        vars: {
-          name: user.name ?? "",
-          applicationName: app.name,
-          eventName: await getEventName(client),
-          applicationUrl: webUrl(`/my-applications/${app.id}`),
-        },
-      },
-    });
     await audit(client, {
       actorId,
       entityType: "application_response",
       entityId: responseId,
       action: "moved_to_waitlist",
       before: { status: resp.status },
-      after: { status: "waitlist" },
+      after: { status: "waitlist_internal", decision_sent_at: null },
+      reason: "internal decision (unsent)",
     });
     return rows[0] as ResponseRow;
   });
