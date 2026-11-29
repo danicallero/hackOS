@@ -123,7 +123,7 @@ need distinct database names, bucket prefixes and Valkey database ranges.
   silently skipped when unavailable. Failed runs wait for every shard before
   reporting aggregate errors.
 - Web model suites avoid starting jsdom; browser-state suites keep it. Browser
-  CI uses three isolated shard jobs with one worker each; mobile CI uses two workers,
+  CI uses three isolated shard jobs with two workers each, against a production Next.js server; mobile CI uses two workers,
   preserving file/test isolation and all
   current assertions. Native builds compile the host simulator architecture. Device acceptance and
   Android native-module runs stay manual release checks; full CI retains the
