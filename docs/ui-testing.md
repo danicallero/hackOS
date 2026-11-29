@@ -44,9 +44,12 @@ Run the suite from the repository root:
 pnpm test:ui:browser
 ```
 
-The config starts a disposable Next.js server on port `3101`, then runs the
-same specs in Chromium, Firefox, WebKit, and a Pixel 7 browser profile. Set
-`E2E_WEB_PORT` to change the local port. To test an already-running or remote
+The config starts a disposable Next.js server, then runs the same specs in
+Chromium, Firefox, WebKit, and a Pixel 7 browser profile. CI uses port `3101`;
+locally the port (4100-6099) is derived from the checkout path, so each
+worktree reuses only its own dev server and never attaches to another
+worktree's code. Set `E2E_WEB_PORT` to pick the port yourself; whatever listens
+there is reused. To test an already-running or remote
 deployment, set `E2E_WEB_URL`; Playwright will then skip starting Next.js:
 
 ```sh
@@ -89,7 +92,12 @@ the judging-room transition scenario, whose API read model and SSE connection
 are deterministic in-process fixtures. Firefox, WebKit, and mobile Chromium
 run nightly (and on manual dispatch) in the informational `Browser cross-engine
 (nightly)` workflow, sharded three ways per project; it has no pull-request
-trigger and is not a required check. Each shard job and the closing summary job
+trigger and is not a required check. Unlike the Chromium PR subset it serves
+the production build (`next build` + `next start`, via `E2E_WEB_URL`): on the
+dev server WebKit sometimes took over five seconds to commit a client-side
+navigation after the route's RSC payload and chunks had already loaded, failing
+the shell route-focus scenario in 2-4 of 8 cold runs (0 of 8 on the production
+build; #1472). Each shard job and the closing summary job
 list failed and flaky tests in the run summary. The Chromium shards list their
 flaky tests (those that passed only on retry) the same way; scenarios wait for observable UI state rather
 than fixed delays. Invitation-language scenarios seed the language and the

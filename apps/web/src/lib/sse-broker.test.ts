@@ -1,4 +1,4 @@
-import { domainScope, REALTIME_SCOPES, reviewScope } from "@hackos/shared/events";
+import { domainScope, REALTIME_LIMITS, REALTIME_SCOPES, reviewScope } from "@hackos/shared/events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mockRealtimeFetch } from "@/test/sse-test-fixture";
 import { physicalSseConnectionStats } from "./realtime-telemetry";
@@ -48,9 +48,10 @@ describe("multiplexed SSE broker (#892)", () => {
     expect(queue).not.toHaveBeenCalled();
     expect(sponsors).not.toHaveBeenCalled();
     first();
-    expect(fixture.connections[0].signal.aborted).toBe(true);
+    // Leaving a scope keeps the open stream (#1494); the union shrinks later.
+    expect(fixture.connections[0].signal.aborted).toBe(false);
     await vi.advanceTimersByTimeAsync(100);
-    expect(fixture.fetcher).toHaveBeenCalledTimes(2);
+    expect(fixture.fetcher).toHaveBeenCalledOnce();
   });
 
   it("reference counts identical subscriptions and releases the final reader", async () => {
@@ -252,5 +253,140 @@ describe("multiplexed SSE broker (#892)", () => {
     await vi.advanceTimersByTimeAsync(1500);
     await vi.advanceTimersByTimeAsync(180_000);
     expect(fixture.fetcher).toHaveBeenCalledTimes(2);
+  });
+  describe("scope changes keep the stream open (#1494)", () => {
+    it("navigating away and back never reopens the stream", async () => {
+      const resync = vi.fn();
+      const projects = subscribe(domainScope("projects"), { onResync: resync });
+      subscribe(REALTIME_SCOPES.PERSONAL);
+      await vi.advanceTimersByTimeAsync(100);
+      const reopened = subscribe(domainScope("applications"));
+      await vi.advanceTimersByTimeAsync(100);
+      expect(fixture.fetcher).toHaveBeenCalledTimes(2);
+      projects();
+      subscribe(domainScope("projects"), { onResync: resync });
+      await vi.advanceTimersByTimeAsync(1000);
+      reopened();
+      subscribe(domainScope("applications"));
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(fixture.fetcher).toHaveBeenCalledTimes(2);
+      expect(fixture.connections[1].signal.aborted).toBe(false);
+      expect(fixture.connections[1].url).toBe(
+        `${mux}?scopes=domain%3Aapplications%2Cdomain%3Aprojects%2Cpersonal`,
+      );
+      expect(resync).not.toHaveBeenCalled();
+    });
+
+    it("drops events of a lingering scope that no consumer wants", async () => {
+      const queue = vi.fn();
+      const gone = subscribe(REALTIME_SCOPES.QUEUE, { onEvent: queue });
+      subscribe(REALTIME_SCOPES.PERSONAL);
+      await vi.advanceTimersByTimeAsync(100);
+      gone();
+      fixture.connections[0].emit("queue", 1);
+      await settle();
+      expect(queue).not.toHaveBeenCalled();
+    });
+
+    it("shrinks the union once the linger window passes, resyncing who stayed", async () => {
+      const resync = vi.fn();
+      subscribe(REALTIME_SCOPES.PERSONAL, { onResync: resync });
+      const queue = subscribe(REALTIME_SCOPES.QUEUE);
+      await vi.advanceTimersByTimeAsync(100);
+      queue();
+      await vi.advanceTimersByTimeAsync(REALTIME_LIMITS.SCOPE_LINGER_MS - 1);
+      expect(fixture.fetcher).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(1 + 100);
+      expect(fixture.connections[0].signal.aborted).toBe(true);
+      expect(fixture.connections[1].url).toBe(`${mux}?scopes=personal`);
+      await settle();
+      expect(resync).toHaveBeenCalledExactlyOnceWith({
+        reason: "reconnect",
+        topic: "personal",
+        lastEventId: null,
+      });
+    });
+
+    it("rejoining a lingering scope cancels the pending shrink", async () => {
+      subscribe(REALTIME_SCOPES.PERSONAL);
+      const queue = subscribe(REALTIME_SCOPES.QUEUE);
+      await vi.advanceTimersByTimeAsync(100);
+      queue();
+      await vi.advanceTimersByTimeAsync(REALTIME_LIMITS.SCOPE_LINGER_MS - 1000);
+      subscribe(REALTIME_SCOPES.QUEUE);
+      await vi.advanceTimersByTimeAsync(REALTIME_LIMITS.SCOPE_LINGER_MS * 2);
+      expect(fixture.fetcher).toHaveBeenCalledOnce();
+    });
+
+    it("closes the stream as soon as the last consumer leaves", async () => {
+      const only = subscribe(REALTIME_SCOPES.QUEUE);
+      await vi.advanceTimersByTimeAsync(100);
+      only();
+      expect(fixture.connections[0].signal.aborted).toBe(true);
+      await vi.advanceTimersByTimeAsync(REALTIME_LIMITS.SCOPE_LINGER_MS * 2);
+      expect(fixture.fetcher).toHaveBeenCalledOnce();
+    });
+
+    it("reconnects with only the wanted scopes", async () => {
+      subscribe(REALTIME_SCOPES.PERSONAL);
+      const queue = subscribe(REALTIME_SCOPES.QUEUE);
+      await vi.advanceTimersByTimeAsync(100);
+      queue();
+      fixture.connections[0].end();
+      await settle();
+      await vi.advanceTimersByTimeAsync(1250);
+      expect(fixture.connections[1].url).toBe(`${mux}?scopes=personal`);
+    });
+
+    it("retries without lingering scopes when the grown union is forbidden", async () => {
+      subscribe(REALTIME_SCOPES.PERSONAL);
+      const queue = subscribe(REALTIME_SCOPES.QUEUE);
+      await vi.advanceTimersByTimeAsync(100);
+      queue();
+      fixture.fetcher.mockResolvedValueOnce({
+        ok: false,
+        status: 403,
+        body: null as never,
+        headers: new Headers(),
+      });
+      subscribe(domainScope("projects"));
+      await vi.advanceTimersByTimeAsync(100);
+      expect(fixture.fetcher).toHaveBeenCalledTimes(2);
+      expect(fixture.fetcher.mock.calls[1][0]).toBe(
+        `${mux}?scopes=domain%3Aprojects%2Cpersonal%2Cqueue`,
+      );
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(fixture.fetcher).toHaveBeenCalledTimes(3);
+      expect(fixture.connections.at(-1)?.url).toBe(`${mux}?scopes=domain%3Aprojects%2Cpersonal`);
+    });
+
+    it("a halted 403 still retries when a scope leaves the union", async () => {
+      fixture.fetcher.mockResolvedValueOnce({
+        ok: false,
+        status: 403,
+        body: null as never,
+        headers: new Headers(),
+      });
+      subscribe(REALTIME_SCOPES.PERSONAL);
+      const queue = subscribe(REALTIME_SCOPES.QUEUE);
+      await vi.advanceTimersByTimeAsync(100);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(fixture.fetcher).toHaveBeenCalledOnce();
+      queue();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(fixture.fetcher).toHaveBeenCalledTimes(2);
+      expect(fixture.connections[0].url).toBe(`${mux}?scopes=personal`);
+    });
+
+    it("falls back to the wanted scopes when the union would exceed the limits", async () => {
+      const disposers16 = Array.from({ length: REALTIME_LIMITS.MAX_SCOPES }, (_, i) =>
+        subscribe(reviewScope(i + 1)),
+      );
+      await vi.advanceTimersByTimeAsync(100);
+      for (const dispose of disposers16.slice(1)) dispose();
+      subscribe(REALTIME_SCOPES.QUEUE);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(fixture.connections.at(-1)?.url).toBe(`${mux}?scopes=queue%2Creview%3A1`);
+    });
   });
 });

@@ -2,13 +2,14 @@
 
 import { LiveScreen } from "@/app/(public)/tv/live-screen";
 import { EmptyState } from "@/components/common/empty-state";
-import type { PublicEvent, PublicSponsor } from "@/components/public/public-types";
+import type { PublicSponsor } from "@/components/public/public-types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi } from "@/lib/logistics";
-import { getTvVenueConfig, type LiveScreenConfig } from "@/lib/tv";
+import { getPublicEvent } from "@/lib/public-content";
+import { type LiveScreenConfig, readTvVenueConfig } from "@/lib/tv";
 
 /**
  * DESIGN.md §6 names "TV mode" directly as a case needing a live preview
@@ -22,10 +23,10 @@ export function LiveModePreview({ config }: { config: LiveScreenConfig }) {
   const { t } = useLocale();
   const { data, error } = useServerResource(["tv", "draft-preview"], async (signal) => {
     const [event, schedule, sponsorResult, venue] = await Promise.all([
-      api.get<PublicEvent>("/api/public/event", { signal }),
+      getPublicEvent(),
       logisticsApi.publicSchedule(),
       api.get<{ items: PublicSponsor[] }>("/api/public/sponsors?kind=sponsor", { signal }),
-      getTvVenueConfig(),
+      readTvVenueConfig(),
     ]);
     return { event, schedule: schedule.items, sponsors: sponsorResult.items, venue };
   });

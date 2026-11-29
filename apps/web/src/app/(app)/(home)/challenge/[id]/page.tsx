@@ -24,10 +24,15 @@ import {
 import { Button } from "@/components/ui/button";
 import { usePublishedWinners } from "@/hooks/use-published-winners";
 import { useServerResource } from "@/hooks/use-server-resource";
-import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { companyAmbient } from "@/lib/company";
 import { useLocale } from "@/lib/i18n";
+import {
+  fetchPublicApplications,
+  fetchPublicChallenges,
+  PUBLIC_APPLICATIONS_KEY,
+  PUBLIC_CHALLENGES_KEY,
+} from "@/lib/public-content";
 import { withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
 
@@ -58,21 +63,16 @@ export default function PublicChallengePage() {
     data: feed,
     error: challengeError,
     reload: reloadChallenge,
-  } = useServerResource(["public", "challenges"], (signal) =>
-    api.get<{ items: PublicChallenge[] }>("/api/public/challenges", { signal }),
-  );
+  } = useServerResource(PUBLIC_CHALLENGES_KEY, fetchPublicChallenges<PublicChallenge>);
   const challenge = feed ? (feed.items.find((c) => String(c.id) === id) ?? null) : undefined;
   const {
     data: applicationForms,
     error: applicationsError,
     loading: applicationsLoading,
     reload: reloadApplications,
-  } = useServerResource(
-    ["public", "applications"],
-    (signal) =>
-      api.get<{ applications: PublicApplicationForm[] }>("/api/public/applications", { signal }),
-    { enabled: status === "unauthenticated" },
-  );
+  } = useServerResource(PUBLIC_APPLICATIONS_KEY, fetchPublicApplications<PublicApplicationForm>, {
+    enabled: status === "unauthenticated",
+  });
   const hasOpenApplications = applicationForms ? applicationForms.applications.length > 0 : null;
   const applicationsFailed = applicationsError != null;
 

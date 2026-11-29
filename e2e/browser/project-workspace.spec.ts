@@ -102,10 +102,26 @@ for (const editable of [true, false]) {
       fullPage: true,
       animations: "disabled",
     });
+    // The back arrow keeps a gap from the floating sidebar button on phones.
+    if ((page.viewportSize()?.width ?? 1024) < 768) {
+      const trigger = await page.locator("button[data-sidebar='trigger']").boundingBox();
+      const arrow = await page.locator("[data-back-link] svg").boundingBox();
+      expect(arrow && trigger && arrow.x - (trigger.x + trigger.width)).toBeGreaterThanOrEqual(8);
+    }
     if (!editable) {
       await expect(page.getByRole("button", { name: "Edit project", exact: true })).toHaveCount(0);
       return;
     }
+    // #1484: the destructive label starts at the content edge shared with the heading.
+    const edge = async (locator: ReturnType<typeof page.locator>) =>
+      locator.evaluate((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return Math.round(range.getBoundingClientRect().left);
+      });
+    expect(await edge(page.getByRole("button", { name: "Delete project", exact: true }))).toBe(
+      await edge(page.getByRole("heading", { name: "Neural Beans", exact: true })),
+    );
     await page.getByRole("button", { name: "Edit project", exact: true }).click();
     const name = page.getByRole("textbox", { name: "What did you build?" });
     await name.fill("Updated project description.");

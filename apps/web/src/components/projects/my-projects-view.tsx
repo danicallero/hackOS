@@ -2,7 +2,7 @@
 
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageLayout } from "@/components/common/page-layout";
@@ -14,72 +14,70 @@ import { ProjectListRow } from "@/components/projects/project-list-row";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { api } from "@/lib/api";
+import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
-import { type NativeProject, nativeProjects } from "@/lib/native-projects";
+import {
+  fetchMyProjects,
+  invalidateProjectReads,
+  MY_PROJECTS_KEY,
+  nativeProjects,
+} from "@/lib/native-projects";
 import { useSessionContext } from "@/lib/session";
 
-type Invite = { id: number; projectId: number; name: string; invitedBy: string | null };
 export function MyProjectsView() {
   const { t } = useLocale();
   const router = useRouter();
   const { isPureApplicant } = useSessionContext();
-  const [projects, setProjects] = useState<NativeProject[] | null>(null);
-  const [invites, setInvites] = useState<Invite[]>([]);
-  const [canCreate, setCanCreate] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    data,
+    error: loadError,
+    reload,
+  } = useServerResource(MY_PROJECTS_KEY, fetchMyProjects, {
+    enabled: !isPureApplicant,
+  });
+  const projects = data?.projects ?? null;
+  const invites = data?.invites ?? [];
+  const canCreate = data?.canCreate ?? false;
+  const [actionError, setActionError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => {
-    if (isPureApplicant) {
-      router.replace("/gallery");
-      return;
-    }
-    try {
-      const [result, pending] = await Promise.all([
-        nativeProjects.mine(),
-        api.get<{ invites: Invite[] }>("/api/me/projects/invites"),
-      ]);
-      setProjects(result.projects);
-      setInvites(pending.invites);
-      setCanCreate(result.canCreate);
-      setError(null);
-      if (
-        result.projects.length === 1 &&
-        pending.invites.length === 0 &&
-        new URLSearchParams(window.location.search).get("view") !== "all"
-      )
-        router.replace(`/my-project/${result.projects[0].id}`);
-    } catch (cause) {
-      setError(apiErrorText(cause, t, t("couldNotLoadProject")));
-    }
-  }, [isPureApplicant, router, t]);
+  const error =
+    actionError ?? (loadError ? apiErrorText(loadError, t, t("couldNotLoadProject")) : null);
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (isPureApplicant) router.replace("/gallery");
+  }, [isPureApplicant, router]);
+  useEffect(() => {
+    if (
+      data?.projects.length === 1 &&
+      data.invites.length === 0 &&
+      new URLSearchParams(window.location.search).get("view") !== "all"
+    )
+      router.replace(`/my-project/${data.projects[0].id}`);
+  }, [data, router]);
   async function create(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
-    setError(null);
+    setActionError(null);
     try {
       const project = await nativeProjects.create(name.trim());
+      invalidateProjectReads(project.id);
       router.push(`/my-project/${project.id}`);
     } catch (cause) {
-      setError(apiErrorText(cause, t, t("couldNotSaveProject")));
+      setActionError(apiErrorText(cause, t, t("couldNotSaveProject")));
     } finally {
       setBusy(false);
     }
   }
   async function respond(id: number, action: "accept" | "decline") {
     setBusy(true);
-    setError(null);
+    setActionError(null);
     try {
       await nativeProjects.respond(id, action);
-      await load();
+      reload();
     } catch (cause) {
-      setError(apiErrorText(cause, t, t("couldNotLoadProject")));
+      setActionError(apiErrorText(cause, t, t("couldNotLoadProject")));
     } finally {
       setBusy(false);
     }
@@ -96,7 +94,15 @@ export function MyProjectsView() {
           ) : undefined
         }
       />
-      {error && <ContextualError message={error} onRetry={load} />}
+      {error && (
+        <ContextualError
+          message={error}
+          onRetry={() => {
+            setActionError(null);
+            reload();
+          }}
+        />
+      )}
       {!projects && !error && <Spinner />}
       {invites.length > 0 && (
         <SectionCard title={t("pendingInvitesTitle")} variant="plain">

@@ -1,5 +1,6 @@
 import type { PublicEvent } from "@/lib/types";
 import { api } from "./api";
+import { logisticsApi } from "./logistics";
 import { readServerState } from "./server-state";
 
 /**
@@ -8,17 +9,42 @@ import { readServerState } from "./server-state";
  * server-state cache gives them one in-flight request and a 30 s reuse window
  * instead of a request per mount (#1227).
  */
-export const getPublicEvent = () =>
-  readServerState(["public", "event"], (signal) =>
-    api.get<PublicEvent>("/api/public/event", { signal }),
-  );
+export const PUBLIC_EVENT_KEY = ["public", "event"] as const;
+export const PUBLIC_CHALLENGES_KEY = ["public", "challenges"] as const;
+export const PUBLIC_APPLICATIONS_KEY = ["public", "applications"] as const;
+
+/**
+ * One cache key per endpoint: the same URL under two keys is two requests on
+ * one page, so every reader of these feeds shares the key and fetcher below.
+ */
+export const fetchPublicEvent = (signal?: AbortSignal) =>
+  api.get<PublicEvent>("/api/public/event", { signal });
+
+export const fetchPublicChallenges = <T>(signal?: AbortSignal) =>
+  api.get<{ items: T[] }>("/api/public/challenges", { signal });
+
+export const fetchPublicApplications = <T>(signal?: AbortSignal) =>
+  api.get<{ applications: T[] }>("/api/public/applications", { signal });
+
+export const getPublicEvent = () => readServerState(PUBLIC_EVENT_KEY, fetchPublicEvent);
 
 export const getPublicChallenges = <T>() =>
-  readServerState(["public", "challenges"], (signal) =>
-    api.get<{ items: T[] }>("/api/public/challenges", { signal }),
-  );
+  readServerState(PUBLIC_CHALLENGES_KEY, fetchPublicChallenges<T>);
+
+export const getPublicApplications = <T>() =>
+  readServerState(PUBLIC_APPLICATIONS_KEY, fetchPublicApplications<T>);
 
 export const getPublicSponsors = <T>() =>
   readServerState(["public", "sponsors"], (signal) =>
     api.get<{ items: T[] }>("/api/public/sponsors", { signal }),
   );
+
+/** Announcements shown on venue screens; the TV display and the public page read this one URL. */
+export const fetchPublicAnnouncements = <T>(signal?: AbortSignal) =>
+  api.get<{ items: T[] }>("/api/announcements/public", { signal });
+
+export const getPublicAnnouncements = <T>() =>
+  readServerState(["public", "announcements"], fetchPublicAnnouncements<T>);
+
+export const getPublicSchedule = () =>
+  readServerState(["public", "schedule"], () => logisticsApi.publicSchedule());

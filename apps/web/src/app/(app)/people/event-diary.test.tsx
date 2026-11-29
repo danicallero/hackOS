@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
+import { resetServerStateForTests } from "@/lib/server-state";
 import type { CollectionItem, SponsorCollection } from "./company-collection";
 import type { DiaryEntry } from "./event-diary";
 
@@ -25,7 +26,7 @@ vi.mock("@/lib/api", () => ({
   api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
   ApiError: class ApiError extends Error {},
 }));
-vi.mock("@/hooks/use-live-reload", () => ({ useLiveReload: () => undefined }));
+vi.mock("@/hooks/use-event-source", () => ({ useEventSource: () => ({ connected: true }) }));
 vi.mock("@/lib/session", () => ({
   useSessionContext: () => ({ isPureApplicant: env.isPureApplicant }),
 }));
@@ -111,6 +112,7 @@ let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  resetServerStateForTests();
   navigation.search = "";
   navigation.replace.mockReset();
   navigation.push.mockReset();
@@ -170,7 +172,7 @@ describe("EventDiary (#935)", () => {
   it("shows a single message when nothing is saved", async () => {
     await render();
     expect(container.textContent).toContain("diaryEmpty");
-    expect(get).toHaveBeenCalledWith("/api/me/diary");
+    expect(get).toHaveBeenCalledWith("/api/me/diary", expect.anything());
     expect(get).not.toHaveBeenCalledWith("/api/directory", expect.anything());
   });
 
@@ -307,6 +309,48 @@ describe("EventDiary (#935)", () => {
     expect(del).toHaveBeenCalledWith("/api/me/diary/6");
     expect(table().textContent).not.toContain("Dan E.");
     expect(table().textContent).toContain("Ana P.");
+  });
+
+  it("reads the diary once and a remount paints from the shared copy (#1495)", async () => {
+    diary = [person()];
+    await render();
+    act(() => root.unmount());
+    root = createRoot(container);
+    await render();
+    expect(table().textContent).toContain("Ana P.");
+    expect(get.mock.calls.filter(([path]) => path === "/api/me/diary")).toHaveLength(1);
+  });
+
+  it("remounts with the favourite and the removal made here, without a new read (#1495)", async () => {
+    diary = [
+      person(),
+      person({ id: 6, person: { ...person().person!, userId: 44, displayName: "Dan E." } }),
+    ];
+    patch.mockResolvedValue(person({ starred: true }));
+    del.mockResolvedValue(undefined);
+    await render();
+    const user = userEvent.setup();
+    await act(async () =>
+      table()
+        .querySelector<HTMLButtonElement>('button[aria-label="diaryFavourite: Ana P."]')!
+        .click(),
+    );
+    await act(async () => user.click(button("openMenuAria: Dan E.")!));
+    await act(async () => user.click(menuItem("diaryRemoveTitle")));
+    const confirm = [...document.querySelectorAll('[role="alertdialog"] button')].find(
+      (b) => b.textContent === "remove",
+    ) as HTMLButtonElement;
+    await act(async () => user.click(confirm));
+    act(() => root.unmount());
+    root = createRoot(container);
+    await render();
+    expect(table().textContent).not.toContain("Dan E.");
+    expect(
+      table()
+        .querySelector('button[aria-label="diaryFavourite: Ana P."]')
+        ?.getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(get.mock.calls.filter(([path]) => path === "/api/me/diary")).toHaveLength(1);
   });
 
   it("offers only People and Companies, even from an old directory link", async () => {

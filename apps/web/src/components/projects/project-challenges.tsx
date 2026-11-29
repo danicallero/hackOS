@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { invalidateProjectReads, type NativeProject, nativeProjects } from "@/lib/native-projects";
+import { fetchPublicChallenges } from "@/lib/public-content";
 import { PresentationStatus } from "./presentation-status";
 
 type Challenge = NativeProject["challenges"][number] & {
@@ -39,8 +40,7 @@ export function ProjectChallenges({
   const catalogueResource = useServerResource(
     ["project-challenges", staff ? "staff" : "public"],
     async (signal) => {
-      if (!staff)
-        return (await api.get<{ items: Challenge[] }>("/api/public/challenges", { signal })).items;
+      if (!staff) return (await fetchPublicChallenges<Challenge>(signal)).items;
       return (
         await api.get<Array<Challenge & { challengeId: number }>>("/api/projects/estimates", {
           signal,

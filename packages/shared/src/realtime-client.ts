@@ -8,6 +8,7 @@ export type RealtimeConsumer = {
   onResync?: (context: { reason: ResyncReason; topic: string; lastEventId: string | null }) => void;
   onConnectionChange?: (connected: boolean) => void;
 };
+const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const PLANNED_REOPEN_MAX_MS = 2000;
 type TopicState = { lastId: number | null; ignoreGap: boolean };
 
@@ -34,7 +35,13 @@ export class RealtimeClient {
   private scopeReopenAt: number | null = null;
   private active = true;
   private failures = 0;
+  /** Scopes the current or next connection requests: the wanted set plus any lingering ones (#1494). */
   private scopesKey = "";
+  /** Scopes consumers want right now; a connection opened without lingering scopes uses exactly this. */
+  private wantedKey = "";
+  /** Set when a 401/403 stopped retries; cleared when the subscription union changes. */
+  private halted = false;
+  private shrinkTimer: ReturnType<typeof setTimeout> | null = null;
   private foregroundRecovery = false;
   private physicalClose: (() => void) | null = null;
   private identity: string | number | null = null;
@@ -60,6 +67,8 @@ export class RealtimeClient {
     this.consumers.clear();
     this.topics.clear();
     this.scopesKey = "";
+    this.wantedKey = "";
+    this.halted = false;
     this.opened = false;
     this.failures = 0;
     this.identity = identity;
@@ -88,6 +97,8 @@ export class RealtimeClient {
     else {
       this.foregroundRecovery = this.opened;
       for (const state of this.topics.values()) state.ignoreGap = true;
+      // The reopen already resyncs everything, so it is the free moment to drop lingering scopes.
+      this.scopesKey = this.wantedKey;
       this.schedule(0);
     }
   }
@@ -124,24 +135,65 @@ export class RealtimeClient {
     for (const consumer of this.consumers) consumer.onConnectionChange?.(connected);
   }
 
+  /**
+   * Joining a scope needs a reopen (the server authorizes the union before the response
+   * opens), but leaving one does not: the open stream keeps scopes nobody wants so that
+   * navigating back to a page never reopens it (#1494). Dispatch already drops events
+   * without a consumer. The union only shrinks when the last consumer leaves, after
+   * SCOPE_LINGER_MS, or at the next reconnect/foreground, which resync anyway.
+   */
   private updateScopes(): void {
-    const scopes = [...new Set([...this.consumers].map((consumer) => consumer.scope))].sort();
-    const key = scopes.join(",");
-    if (key === this.scopesKey) return;
+    const scopes = [...new Set([...this.consumers].map((consumer) => consumer.scope))].sort(
+      byCodeUnit,
+    );
+    const wantedKey = scopes.join(",");
+    if (wantedKey === this.wantedKey) return;
     if (
       scopes.length > REALTIME_LIMITS.MAX_SCOPES ||
-      key.length > REALTIME_LIMITS.MAX_QUERY_LENGTH
+      wantedKey.length > REALTIME_LIMITS.MAX_QUERY_LENGTH
     ) {
       throw new Error("Realtime subscription limit exceeded");
     }
-    this.scopesKey = key;
+    this.wantedKey = wantedKey;
     for (const scope of this.topics.keys()) if (!scopes.includes(scope)) this.topics.delete(scope);
+    // A stream stopped by 401/403 or without consumers has no lingering scopes to keep.
+    const open = this.scopesKey && wantedKey && !this.halted ? this.scopesKey.split(",") : [];
+    if (open.length && scopes.every((scope) => open.includes(scope))) {
+      this.armShrink();
+      return;
+    }
+    const union = [...new Set([...scopes, ...open])].sort(byCodeUnit);
+    const unionKey = union.join(",");
+    const fits =
+      union.length <= REALTIME_LIMITS.MAX_SCOPES &&
+      unionKey.length <= REALTIME_LIMITS.MAX_QUERY_LENGTH;
+    this.scopesKey = fits ? unionKey : wantedKey;
+    this.halted = false;
+    this.reopen(true);
+  }
+
+  private reopen(planned: boolean): void {
     // Abort before scheduling the replacement: there is never a second active reader.
-    if (this.opened && key) this.scopeReopenAt = Date.now();
+    if (planned && this.opened && this.scopesKey) this.scopeReopenAt = Date.now();
     this.stop();
     this.failures = 0;
-    if (key) this.schedule(REALTIME_LIMITS.SUBSCRIPTION_DEBOUNCE_MS);
-    else this.opened = false;
+    if (this.scopesKey) {
+      this.schedule(REALTIME_LIMITS.SUBSCRIPTION_DEBOUNCE_MS);
+      this.armShrink();
+    } else this.opened = false;
+  }
+
+  private armShrink(): void {
+    if (this.shrinkTimer) clearTimeout(this.shrinkTimer);
+    this.shrinkTimer = null;
+    if (!this.wantedKey || this.scopesKey === this.wantedKey) return;
+    this.shrinkTimer = setTimeout(() => {
+      this.shrinkTimer = null;
+      if (this.scopesKey === this.wantedKey) return;
+      this.scopesKey = this.wantedKey;
+      // Consumers that stayed did not just mount, so this reopen resyncs them.
+      this.reopen(false);
+    }, REALTIME_LIMITS.SCOPE_LINGER_MS);
   }
 
   private stop(): void {
@@ -238,7 +290,11 @@ export class RealtimeClient {
       }
       if (!response.ok || !response.body) {
         delay = retryAfter(response);
-        terminal = response.status === 401 || response.status === 403;
+        // A forbidden union that still holds lingering scopes may be refused only because of
+        // them (e.g. a capability the account lost); retry with just the wanted scopes (#1494).
+        terminal =
+          (response.status === 401 || response.status === 403) && this.scopesKey === this.wantedKey;
+        if (terminal) this.halted = true;
         if (terminal) this.resyncAll("identity-change");
         await response.body?.cancel();
         return;
@@ -253,6 +309,7 @@ export class RealtimeClient {
         return;
       }
       this.failures = 0;
+      this.armShrink();
       this.status(true);
       // A reopen caused by pages joining/leaving scopes is quick and planned: the
       // consumers that just mounted fetched fresh data themselves, and refetching
@@ -295,6 +352,8 @@ export class RealtimeClient {
         this.controller = null;
         this.status(false);
         if (!terminal) {
+          // Any new connection is a full resync, so it carries only the scopes consumers want.
+          this.scopesKey = this.wantedKey;
           const backoff = Math.min(1000 * 2 ** Math.min(this.failures++, 5), 30_000);
           // Retry-After is a minimum, including values greater than our local backoff cap.
           this.schedule(Math.max(delay ?? 0, backoff) + Math.floor(Math.random() * 250));

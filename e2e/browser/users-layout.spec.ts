@@ -58,6 +58,10 @@ test("users actions fit and mobile tags follow the column selection", async ({ p
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  // #1486: one layout in the DOM per breakpoint, so a person's name appears once.
+  const mobileProject = test.info().project.name === "mobile-chromium";
+  await expect(page.locator("table")).toHaveCount(mobileProject ? 0 : 1);
+  await expect(page.getByText("Alex Roster")).toHaveCount(1);
   const fieldsButton = page.getByRole("button", {
     name: test.info().project.name === "mobile-chromium" ? "Tags" : "Columns",
     exact: true,

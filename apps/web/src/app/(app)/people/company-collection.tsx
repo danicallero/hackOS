@@ -23,6 +23,7 @@ import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { companyDescription } from "@/lib/company";
 import { eventDateFormat } from "@/lib/datetime";
+import { invalidateDiary } from "@/lib/diary";
 import { useLocale } from "@/lib/i18n";
 import { initials } from "@/lib/initials";
 import { toast } from "@/lib/toast";
@@ -210,6 +211,7 @@ export function CompanyCollection({ nameOf }: { nameOf: ChallengeName }) {
         `/api/me/diary/${entry.id}`,
         body,
       );
+      invalidateDiary();
       updateItem(item.enterpriseId, {
         id: entry.id,
         starred: next.starred,
@@ -243,6 +245,7 @@ export function CompanyCollection({ nameOf }: { nameOf: ChallengeName }) {
     setBusyId(item.entry.id);
     try {
       await api.delete(`/api/me/diary/${item.entry.id}`);
+      invalidateDiary();
       updateItem(item.enterpriseId, null);
       setRemoveTarget(null);
       toast.success(t("diaryRemoved"), { compactTitle: t("diaryRemoveTitle") });

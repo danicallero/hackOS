@@ -14,6 +14,26 @@ const walletJson = z
     }
   }, "must be a JSON object");
 
+const DEV_AUTH_SECRET = "dev-only-secret-change-me";
+const MIN_PRODUCTION_AUTH_SECRET_LENGTH = 32;
+
+/**
+ * Why `secret` must not sign production sessions, or undefined when it is
+ * acceptable (#537). Deploy tooling generates 32 random bytes (base64), so a
+ * shorter, placeholder or single-character value is always a mistake.
+ */
+export function unsafeProductionAuthSecret(secret: string): string | undefined {
+  if (secret.trim() === "") return "is empty";
+  if (secret.length < MIN_PRODUCTION_AUTH_SECRET_LENGTH) {
+    return `is shorter than ${MIN_PRODUCTION_AUTH_SECRET_LENGTH} characters`;
+  }
+  if (secret === DEV_AUTH_SECRET || /change[-_ ]?me|dev-only|placeholder/i.test(secret)) {
+    return "is a development or placeholder value";
+  }
+  if (new Set(secret).size < 8) return "has too little variety to be random";
+  return undefined;
+}
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().default(3000),
@@ -52,7 +72,11 @@ const envSchema = z.object({
     .optional(),
 
   BETTER_AUTH_URL: z.string().default("http://localhost:3000"),
-  BETTER_AUTH_SECRET: z.string().default("dev-only-secret-change-me"),
+  /**
+   * Signs sessions, removal PINs, TV ids and GitHub state. The dev default is
+   * rejected in production by `unsafeProductionAuthSecret` below (#537).
+   */
+  BETTER_AUTH_SECRET: z.string().default(DEV_AUTH_SECRET),
 
   /**
    * Synthetic reviewer/QA fixture credentials (H54). These are deliberately
@@ -412,6 +436,18 @@ const envSchema = z.object({
 
 const parsed = envSchema
   .superRefine((v, ctx) => {
+    // The default secret is public in this repository: booting production
+    // with it (or a weak one) would let anyone forge signed values (#537).
+    if (v.NODE_ENV === "production") {
+      const problem = unsafeProductionAuthSecret(v.BETTER_AUTH_SECRET);
+      if (problem) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["BETTER_AUTH_SECRET"],
+          message: `BETTER_AUTH_SECRET ${problem}; set a random value of at least ${MIN_PRODUCTION_AUTH_SECRET_LENGTH} characters, e.g. openssl rand -base64 32 (#537)`,
+        });
+      }
+    }
     // A half-set platform is almost always a deploy mistake (typo'd var
     // name, one secret missing from the store) — catch it at boot, in every
     // env, without requiring the platform to be configured at all.

@@ -171,8 +171,10 @@ export function registerFilesExportRoutes(app: FastifyInstance): void {
           try {
             const obj = await getObject(row.file_key);
             if (!obj.Body) continue;
+            // Already-compressed uploads are stored, not deflated again.
             archive.append(obj.Body as Readable, {
               name: `${row.email}${keyExtension(row.file_key)}`,
+              store: true,
             });
           } catch (err) {
             req.log.warn(

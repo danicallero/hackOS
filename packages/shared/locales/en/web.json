@@ -2668,6 +2668,7 @@
   "teamFallback": "Team",
   "windowClosed": "Closed",
   "windowOpen": "Open",
+  "windowWaitlist": "In waitlist",
   "matchedLabel": "Matched",
   "matchedSecondaryLabel": "Matched (secondary)",
   "allPermissionsLabel": "All permissions",

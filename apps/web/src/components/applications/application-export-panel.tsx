@@ -123,12 +123,16 @@ export function ApplicationExportPanel({
   open: controlledOpen,
   onOpenChange: controlledOnOpenChange,
   onCloseAutoFocus,
+  onExportingChange,
 }: {
-  trigger?: ReactNode;
+  /** The trigger, or a function of the export state so it can show the spinner while a download is being built. */
+  trigger?: ReactNode | ((state: { exporting: boolean }) => ReactNode);
   applicationId?: number;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   onCloseAutoFocus?: React.ComponentProps<typeof SidePanelEditor>["onCloseAutoFocus"];
+  /** Reports while an export is being built, also after the panel was closed. */
+  onExportingChange?: (exporting: boolean) => void;
 }) {
   const { language, t } = useLocale();
   const [internalOpen, setInternalOpen] = useState(false);
@@ -145,6 +149,9 @@ export function ApplicationExportPanel({
   const [exportError, setExportError] = useState<string | null>(null);
   const [missingFiles, setMissingFiles] = useState<MissingFileReport | null>(null);
   const [exporting, setExporting] = useState(false);
+  useEffect(() => {
+    onExportingChange?.(exporting);
+  }, [exporting, onExportingChange]);
 
   const loadCatalog = useCallback(async () => {
     setCatalogLoading(true);
@@ -332,7 +339,7 @@ export function ApplicationExportPanel({
       open={open}
       onOpenChange={onOpenChange}
       onCloseAutoFocus={onCloseAutoFocus}
-      trigger={trigger ?? defaultTrigger}
+      trigger={typeof trigger === "function" ? trigger({ exporting }) : (trigger ?? defaultTrigger)}
       title={t("applicationExportTitle")}
       icon={DownloadSimpleIcon}
       className="sm:max-w-2xl"

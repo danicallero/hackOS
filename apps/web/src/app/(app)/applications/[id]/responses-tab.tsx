@@ -161,6 +161,7 @@ export function ResponsesTab({
   const [confirmBatchResend, setConfirmBatchResend] = useState(false);
   const [confirmBatchReaccept, setConfirmBatchReaccept] = useState(false);
   const [exportingKey, setExportingKey] = useState<string | null>(null);
+  const [panelExporting, setPanelExporting] = useState(false);
   const [exportFailures, setExportFailures] = useState<ExportFailuresState | null>(null);
   // The table's own search/sort-applied row order, for modal prev/next.
   const [visibleRows, setVisibleRows] = useState<ResponseRow[]>([]);
@@ -455,6 +456,7 @@ export function ResponsesTab({
                       variant="outline"
                       className="max-sm:gap-1 max-sm:px-2 max-sm:text-xs max-sm:has-[>svg:first-child]:pl-2"
                       aria-label={t("export")}
+                      loading={panelExporting || exportingKey !== null}
                       ref={exportTriggerRef}
                     >
                       <DownloadSimpleIcon aria-hidden="true" />
@@ -787,6 +789,7 @@ export function ResponsesTab({
           applicationId={id}
           open={exportOpen}
           onOpenChange={setExportOpen}
+          onExportingChange={setPanelExporting}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             exportTriggerRef.current?.focus();
