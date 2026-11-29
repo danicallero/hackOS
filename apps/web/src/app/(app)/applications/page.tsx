@@ -117,16 +117,17 @@ export default function ApplicationsPage() {
         secondaryActions={
           canExport ? (
             <ApplicationExportPanel
-              trigger={
+              trigger={({ exporting }) => (
                 <Button
                   variant="outline"
                   size={isMobile ? "icon" : "default"}
                   aria-label={t("exportApplicationData")}
+                  loading={exporting}
                 >
                   <DownloadSimpleIcon aria-hidden="true" />
                   {!isMobile && t("exportApplicationData")}
                 </Button>
-              }
+              )}
             />
           ) : undefined
         }
