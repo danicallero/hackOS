@@ -1094,6 +1094,9 @@ Tables and lists:
 - A table adapts to its own width, not the viewport: `DataTable` switches to
   `renderMobileRow` rows when its container is narrower than 48 rem (the
   sidebar makes a mid-width window narrower than its breakpoint suggests).
+  Only the active layout is mounted: the width is measured after layout, and
+  until then (server render, first paint) both are emitted and CSS-switched so
+  hydration matches.
   Those rows have no headers to click, so a table with sortable columns shows
   a field picker plus an ascending/descending toggle above them, sharing the
   table's persisted sort (the picker edits the primary key).

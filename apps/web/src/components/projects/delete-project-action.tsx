@@ -51,7 +51,7 @@ export function DeleteProjectAction({
     <div className="border-t border-border/60 pt-4">
       <Button
         variant="ghost"
-        className="text-destructive hover:text-destructive"
+        className="-ms-[calc(1.25rem+1px)] text-destructive hover:text-destructive"
         disabled={disabled}
         onClick={() => {
           setError(null);
