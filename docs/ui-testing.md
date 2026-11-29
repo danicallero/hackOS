@@ -84,7 +84,11 @@ worker default remains overridable with `E2E_WORKERS`; CI sets it to one.
 The subset includes
 the judging-room transition scenario, whose API read model and SSE connection
 are deterministic in-process fixtures. Firefox, WebKit, and mobile Chromium
-remain local/release coverage; scenarios wait for observable UI state rather
+run nightly (and on manual dispatch) in the informational `Browser cross-engine
+(nightly)` workflow, sharded three ways per project; it has no pull-request
+trigger and is not a required check. Each shard job and the closing summary job
+list failed and flaky tests in the run summary. The Chromium shards list their
+flaky tests (those that passed only on retry) the same way; scenarios wait for observable UI state rather
 than fixed delays. Invitation-language scenarios seed the language and the
 cookie-notice dismissal preference before hydration; they test onboarding
 language synchronization without racing the unrelated cookie overlay.
