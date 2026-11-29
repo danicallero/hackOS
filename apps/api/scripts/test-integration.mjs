@@ -11,10 +11,11 @@ const baseDatabaseUrl = new URL(
 // H53: balance measured suite time without splitting a domain. Each shard
 // receives independent Postgres, Valkey and storage namespaces below.
 const shardDirectories = [
-  ["identity", "certificates", "notifications", "directory", "event", "editions"],
-  ["queue", "live-activities", "exports", "diary", "helpdesk"],
-  ["logistics", "projects", "github", "reports", "sponsors"],
-  ["applications", "challenges", "statistics"],
+  ["logistics", "directory", "diary", "exports"],
+  ["applications", "notifications"],
+  ["identity", "challenges", "editions", "github", "statistics"],
+  ["queue", "projects", "event", "reports"],
+  ["helpdesk", "certificates", "live-activities", "sponsors"],
 ];
 
 const bucketFor = (shardNumber) => `${process.env.S3_BUCKET ?? "hackos"}-shard-${shardNumber}`;
@@ -36,7 +37,9 @@ const files = await discoverTests("test");
 const shards = shardDirectories.map((directories, index) =>
   files.filter((file) => {
     const parts = file.split("/");
-    return parts.length === 2 ? index === 3 : directories.includes(parts[1]);
+    return parts.length === 2
+      ? index === shardDirectories.length - 1
+      : directories.includes(parts[1]);
   }),
 );
 const assignments = shards.flat();
@@ -109,7 +112,9 @@ function valkeyUrlFor(shardNumber) {
   );
   const firstDatabase = Number(url.pathname.slice(1) || "0");
   if (!Number.isInteger(firstDatabase) || firstDatabase < 0 || firstDatabase + shards.length > 16) {
-    throw new Error("The API test Valkey base database must leave room for all four shards (0–15)");
+    throw new Error(
+      `The API test Valkey base database must leave room for all ${shards.length} shards (0–15)`,
+    );
   }
   url.pathname = `/${firstDatabase + shardNumber}`;
   return url.toString();

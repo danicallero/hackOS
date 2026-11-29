@@ -92,14 +92,14 @@ jobs:
         run: pnpm --parallel --filter @hackos/api --filter @hackos/web --filter @hackos/mobile typecheck
 
   api-test:
-    name: API integration shard ${{ matrix.shard }}/4
+    name: API integration shard ${{ matrix.shard }}/5
     if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     env:
       CI: true
       API_TEST_SHARD: ${{ matrix.shard }}
