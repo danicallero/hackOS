@@ -180,6 +180,31 @@ describe("pre-event stats (H27)", () => {
     expect(body.time_to_confirm_hours.median).toBeGreaterThan(4);
   });
 
+  it("counts an unsent waitlist decision with the other submitted responses (H13, H27)", async () => {
+    const a = await getApp();
+    const statsUser = await createUserWithCapabilities([CAPABILITIES.STATISTICS_MANAGE]);
+    const appId = await createApplication({ capacity: 10 });
+    for (const status of ["waitlist_internal", "waitlist", "review"]) {
+      const userId = await createUser({ emailVerified: true });
+      await createResponse(userId, appId, { status, responses: {} });
+    }
+
+    const res = await a.inject({
+      method: "POST",
+      url: "/api/statistics/query",
+      headers: asUser(statsUser),
+      payload: {
+        scopes: [`application:${appId}`],
+        panel_keys: ["overview"],
+        participant_filter: "submitted",
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.counts_by_status).toMatchObject({ waitlist_internal: 1, waitlist: 1, review: 1 });
+    expect(body.overview.submitted).toBe(3);
+  });
+
   it("requires statistics access", async () => {
     const a = await getApp();
     const appId = await createApplication();
