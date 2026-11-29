@@ -2668,6 +2668,7 @@
   "teamFallback": "Equipo",
   "windowClosed": "Pechado",
   "windowOpen": "Aberto",
+  "windowWaitlist": "En lista de espera",
   "matchedLabel": "Emparellado",
   "matchedSecondaryLabel": "Emparellado (secundario)",
   "allPermissionsLabel": "Todos os permisos",
