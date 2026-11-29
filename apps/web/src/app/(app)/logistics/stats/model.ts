@@ -41,6 +41,7 @@ export function applicationStatusLabel(status: string, t: Translate): string {
     draft: "dataStatusDraft",
     review: "dataStatusReview",
     waitlist: "waitlist",
+    waitlist_internal: "waitlistUnsentStatus",
     accepted_internal: "acceptedUnsentStatus",
     rejected_internal: "rejectedUnsentStatus",
     accepted: "dataStatusAccepted",

@@ -48,7 +48,7 @@ export function applicationFunnel(stats: FunnelSource): ApplicationFunnel {
     total,
     drafts: stats.draft_count ?? 0,
     inReview: n("review"),
-    waitlist: n("waitlist"),
+    waitlist: n("waitlist") + n("waitlist_internal"),
     acceptedUnsent,
     acceptedSent,
     confirmed,

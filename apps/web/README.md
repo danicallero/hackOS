@@ -609,8 +609,9 @@ anchors focus their headings below the sticky top bar.
 
 `AppSidebar`, `NotificationSidebarTrigger`, `UserMenu`, `AuthGuard` and
 `VerificationBanner` make up the authed shell. The desktop sidebar header owns
-the collapse control; narrow screens expose the same control in a fixed leading
-corner. There is no global workspace bar: each page renders its own name in
+the collapse control. The clickable desktop edge highlights a 2 px line on hover
+and press. Narrow screens expose the header control in a fixed leading corner.
+There is no global workspace bar: each page renders its own name in
 `PageHeader` `h1`, whose title block reserves that leading space on narrow
 screens and starts in the same 12px top band as the fixed control.
 

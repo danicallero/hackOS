@@ -22,6 +22,7 @@ const EXPORT_STATUSES = [
   "review",
   "accepted_internal",
   "rejected_internal",
+  "waitlist_internal",
   "accepted",
   "rejected",
   "confirmed",
@@ -35,6 +36,7 @@ type DocumentScope = "none" | "all" | "shared";
 const STATUS_LABEL_KEYS: Record<ExportStatus, MessageKey> = {
   draft: "dataStatusDraft",
   review: "dataStatusReview",
+  waitlist_internal: "waitlistUnsentStatus",
   accepted_internal: "acceptedUnsentStatus",
   rejected_internal: "rejectedUnsentStatus",
   accepted: "dataStatusAccepted",

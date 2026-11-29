@@ -14,7 +14,7 @@ import { lockRoleGraph } from "../identity/role-authority.js";
 
 import { reconcileTicketAccess } from "../logistics/tickets.js";
 
-import { sendOne } from "./decision-delivery.js";
+import { loadUserComms, notifyWaitlisted, sendOne } from "./decision-delivery.js";
 
 import {
   type ApplicationFormVersion,
@@ -335,6 +335,16 @@ export async function submitResponse(
 
     if (autoAccept) {
       await sendOne(client, userId, updated.rows[0] as ResponseRow, app);
+    }
+
+    // H11: applying while the waitlist is on lands on the waitlist and says so.
+    if (waitlisted) {
+      await notifyWaitlisted(
+        client,
+        updated.rows[0] as ResponseRow,
+        app,
+        await loadUserComms(client, userId),
+      );
     }
 
     if (invited) {

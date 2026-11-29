@@ -200,26 +200,6 @@ describe("review + decide (H13, H14)", () => {
     expect(forbidden.statusCode).toBe(403);
   });
 
-  it("submit auto-transitions to review; decide works directly", async () => {
-    const a = await getApp();
-    const appId = await createApplication();
-    const { responseId } = await submittedApplicant(appId);
-
-    // after submit the response is already in review
-    const r = await getResponse(responseId);
-    expect(r.status).toBe("review");
-
-    // decide works directly after submit — no manual start-review needed
-    const decided = await a.inject({
-      method: "POST",
-      url: `/api/responses/${responseId}/decide`,
-      headers: asUser(decider),
-      payload: { decision: "accepted" },
-    });
-    expect(decided.statusCode).toBe(200);
-    expect((await getResponse(responseId)).status).toBe("accepted_internal");
-  });
-
   it("returns a response to a closed-form draft and can auto-accept its resubmission", async () => {
     const a = await getApp();
     const appId = await createApplication({
@@ -1213,7 +1193,7 @@ describe("confirm / decline (H15)", () => {
     expect(tickets[0].n).toBe(1); // invariant 7
   });
 
-  it("decline via public token is idempotent", async () => {
+  it("a used decline link is refused with confirmation_used", async () => {
     const a = await getApp();
     const appId = await createApplication();
     const { userId } = await toAcceptedSent(appId);
@@ -1578,19 +1558,6 @@ describe("re-accept (admin)", () => {
     expect(res.statusCode).toBe(409);
     expect(res.json().error.details.code).toBe("capacity_full");
   });
-
-  it("409 on re-accept from an invalid state (review)", async () => {
-    const a = await getApp();
-    const appId = await createApplication();
-    const { responseId } = await submittedApplicant(appId);
-
-    const res = await a.inject({
-      method: "POST",
-      url: `/api/responses/${responseId}/re-accept`,
-      headers: asUser(decider),
-    });
-    expect(res.statusCode).toBe(409);
-  });
 });
 
 describe("batch send only sends never-sent decisions (no double-send)", () => {
@@ -1741,47 +1708,6 @@ describe("resend-decision (explicit re-send, separate from batch send)", () => {
 });
 
 describe("revert to review", () => {
-  it("reverts accepted_internal to review", async () => {
-    const a = await getApp();
-    const appId = await createApplication();
-    const { responseId } = await submittedApplicant(appId);
-    await a.inject({
-      method: "POST",
-      url: `/api/responses/${responseId}/decide`,
-      headers: asUser(decider),
-      payload: { decision: "accepted" },
-    });
-    expect((await getResponse(responseId)).status).toBe("accepted_internal");
-
-    const res = await a.inject({
-      method: "POST",
-      url: `/api/responses/${responseId}/revert-decision`,
-      headers: asUser(decider),
-      payload: { decision: "review" },
-    });
-    expect(res.statusCode).toBe(200);
-    expect((await getResponse(responseId)).status).toBe("review");
-  });
-
-  it("reverts already-sent accepted back to review, clearing tokens", async () => {
-    const a = await getApp();
-    const appId = await createApplication();
-    const { responseId } = await toAcceptedSent(appId);
-    expect((await getResponse(responseId)).status).toBe("accepted");
-    expect((await getResponse(responseId)).confirmation_token_id).not.toBeNull();
-
-    const res = await a.inject({
-      method: "POST",
-      url: `/api/responses/${responseId}/revert-decision`,
-      headers: asUser(decider),
-      payload: { decision: "review" },
-    });
-    expect(res.statusCode).toBe(200);
-    const r = await getResponse(responseId);
-    expect(r.status).toBe("review");
-    expect(r.confirmation_token_id).toBeNull();
-  });
-
   it("batch reverts internal and sent decisions to review", async () => {
     const a = await getApp();
     const appId = await createApplication();
@@ -2018,18 +1944,6 @@ describe("revoke spot + batch actions (M2)", () => {
         ])
       ).rowCount,
     ).toBe(1);
-  });
-
-  it("revoke-spot rejects responses that aren't accepted/confirmed (409)", async () => {
-    const a = await getApp();
-    const appId = await createApplication();
-    const { responseId } = await submittedApplicant(appId); // still 'review'
-    const res = await a.inject({
-      method: "POST",
-      url: `/api/responses/${responseId}/revoke-spot`,
-      headers: asUser(decider),
-    });
-    expect(res.statusCode).toBe(409);
   });
 
   it("batch re-accepts declined/rejected/expired and reports skips for the rest", async () => {

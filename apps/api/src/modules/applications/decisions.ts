@@ -60,7 +60,11 @@ export async function decide(
     const app = appRows[0] as ApplicationRow;
 
     // H14: a waitlisted response can be decided when a place frees up.
-    if (resp.status !== "review" && resp.status !== "waitlist") {
+    if (
+      resp.status !== "review" &&
+      resp.status !== "waitlist" &&
+      resp.status !== "waitlist_internal"
+    ) {
       throw new ConflictError("Only reviewed responses can be decided", { status: resp.status });
     }
 
@@ -145,7 +149,8 @@ export async function revertDecision(
         resp.status !== "rejected_internal" &&
         resp.status !== "accepted" &&
         resp.status !== "rejected" &&
-        resp.status !== "waitlist"
+        resp.status !== "waitlist" &&
+        resp.status !== "waitlist_internal"
       ) {
         throw new ConflictError("Only decided responses can be reverted to review", {
           status: resp.status,
@@ -251,7 +256,11 @@ export async function sendDecision(
 ): Promise<{ response: ResponseRow; confirmationToken: string | null }> {
   return withTransaction(async (client) => {
     const resp = await lockResponse(client, responseId, actorId);
-    if (resp.status !== "accepted_internal" && resp.status !== "rejected_internal") {
+    if (
+      resp.status !== "accepted_internal" &&
+      resp.status !== "rejected_internal" &&
+      resp.status !== "waitlist_internal"
+    ) {
       throw new ConflictError("Only internal decisions can be sent", {
         status: resp.status,
       });
@@ -271,7 +280,7 @@ export async function sendDecision(
 export async function sendDecisionsBatch(
   actorId: number,
   applicationId: number,
-  includeRejected: boolean,
+  include: { accepted: boolean; rejected: boolean; waitlisted: boolean },
 ): Promise<{
   sent: number;
   tokens: Array<{ responseId: number; token: string | null }>;
@@ -285,9 +294,11 @@ export async function sendDecisionsBatch(
   // sendDecision() reacquires the target user first, then the response, so an
   // account entering removal_pending is skipped safely instead of receiving a
   // decision or an email during the race.
-  const statuses = includeRejected
-    ? ["accepted_internal", "rejected_internal"]
-    : ["accepted_internal"];
+  const statuses = [
+    ...(include.accepted ? ["accepted_internal"] : []),
+    ...(include.rejected ? ["rejected_internal"] : []),
+    ...(include.waitlisted ? ["waitlist_internal"] : []),
+  ];
   const { rows } = await pool.query(
     `SELECT r.id FROM application_responses r
        JOIN users u ON u.id = r.user_id

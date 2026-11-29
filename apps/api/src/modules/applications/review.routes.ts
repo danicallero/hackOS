@@ -268,13 +268,17 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Send all unsent decisions for a form",
         description:
-          "Sends the applicant-facing email for every response with an unsent internal decision (H14); `include_rejected` controls whether rejections are sent too.",
+          "Sends the applicant-facing email for every response with an unsent internal decision (H14); `include_accepted` (default on), `include_rejected` and `include_waitlisted` (default off) choose which kinds of decision are sent.",
         params: idParamSchema,
         body: sendDecisionsSchema,
       },
     },
     async (req) =>
-      sendDecisionsBatch(req.userId as number, req.params.id, req.body.include_rejected),
+      sendDecisionsBatch(req.userId as number, req.params.id, {
+        accepted: req.body.include_accepted,
+        rejected: req.body.include_rejected,
+        waitlisted: req.body.include_waitlisted,
+      }),
   );
 
   // ── H13/H14: tell a reviewed applicant they are on the waitlist ──────────────

@@ -29,6 +29,14 @@ describe("applicationFunnel (H27)", () => {
     expect(f.leftWaitlist).toBe(3);
   });
 
+  it("counts unsent waitlist decisions in the waitlist bucket and the total", () => {
+    const f = applicationFunnel({
+      counts_by_status: { review: 2, waitlist: 3, waitlist_internal: 4 },
+    });
+    expect(f.waitlist).toBe(7);
+    expect(f.total).toBe(9);
+  });
+
   it("has no capacity when the scope has none", () => {
     expect(applicationFunnel({ counts_by_status: { confirmed: 2 } }).capacity).toBeNull();
   });

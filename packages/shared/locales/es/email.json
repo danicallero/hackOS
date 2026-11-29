@@ -92,7 +92,7 @@
         },
         "rejected": {
           "subject": "Sobre tu solicitud de {{applicationName}} para {{eventName}}",
-          "body": "Hola {{name}},\n\nLamentablemente, tu solicitud de {{applicationName}} para {{eventName}} no ha sido seleccionada en esta ocasión. Sabemos que no es la noticia que esperabas.{{rejectionDetails}}\n\nGracias por tu interés y por el tiempo que has dedicado a tu solicitud. Esperamos verte en próximas ediciones.\n\nUn saludo,\nEl equipo de organización"
+          "body": "Hola {{name}},\n\nLamentablemente, tu solicitud de {{applicationName}} para {{eventName}} no ha sido seleccionada en esta ocasión. Sabemos que no es la noticia que esperabas.{{rejectionDetails}}\n\nGracias por tu interés y por el tiempo que has dedicado a tu solicitud. Esperamos verte en próximas ediciones.\n\nUn saludo,\nEl equipo de {{eventName}}"
         },
         "rejectionDetails": "\n\nMotivo: {{reason}}",
         "confirmationDetails": "\n\n{{deadlineNotice}}\n\n[Confirmar mi plaza]({{confirmUrl}})\n\nSi no puedes asistir, puedes renunciar a tu plaza:\n\n[Renunciar a mi plaza]({{declineUrl}})\n\nSi pasa el plazo sin que confirmes, la plaza se liberará automáticamente.",
@@ -116,7 +116,7 @@
       },
       "waitlisted": {
         "subject": "Estás en la lista de espera de {{applicationName}}",
-        "body": "Hola {{name}}:\n\nHemos revisado tu solicitud de {{applicationName}} para {{eventName}}. No te hemos seleccionado porque las plazas se han llenado, así que estás en la lista de espera.\n\nEstar en la lista de espera no es tener plaza: no tienes plaza ahora y no podemos asegurarte que la vayas a tener. Si se libera alguna, te avisaremos y podrás optar a ella.\n\nSi ya no quieres esperar, puedes retirarte de la lista desde tu solicitud.\n\n[Ver mi solicitud]({{applicationUrl}})\n\nEl equipo de {{eventName}}"
+        "body": "Hola {{name}}:\n\n¡Muchísimas gracias por apuntarte a {{applicationName}} para {{eventName}}! De verdad, nos hace mucha ilusión que tanta gente quiera ser parte de esto.\n\nTe lo contamos sin rodeos: las plazas ya están todas ocupadas y, por desgracia, físicamente no podemos albergar a más gente este año. Por eso tu solicitud ha quedado en lista de espera.\n\nSi se liberase alguna plaza, es posible que te avisemos, pero no cuentes con ello: lo más probable es que esta vez no pueda ser.\n\nEso sí, el año que viene te esperamos con los brazos abiertos. Apúntate cuanto antes y cuéntanos bien quién eres y qué quieres hacer: cuanto mejor te vendas, más opciones tendrás.\n\nGracias otra vez por tu interés. ¡Nos vemos pronto!\n\n[Ver mi solicitud]({{applicationUrl}})\n\nEl equipo de {{eventName}}"
       },
       "confirmationReminder": {
         "subject": "Confirmación pendiente para {{eventName}}",

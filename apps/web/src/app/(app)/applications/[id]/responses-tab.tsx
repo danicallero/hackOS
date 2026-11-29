@@ -159,7 +159,6 @@ export function ResponsesTab({
   const [batchResult, setBatchResult] = useState<DurableBatchResult | null>(null);
   const [confirmBatchRevoke, setConfirmBatchRevoke] = useState(false);
   const [confirmBatchResend, setConfirmBatchResend] = useState(false);
-  const [confirmBatchWaitlist, setConfirmBatchWaitlist] = useState(false);
   const [confirmBatchReaccept, setConfirmBatchReaccept] = useState(false);
   const [exportingKey, setExportingKey] = useState<string | null>(null);
   const [exportFailures, setExportFailures] = useState<ExportFailuresState | null>(null);
@@ -552,7 +551,11 @@ export function ResponsesTab({
                     {t("reject")}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => setConfirmBatchWaitlist(true)}>
+                  <DropdownMenuItem
+                    onClick={() =>
+                      batchAction(t("movedToWaitlistToast"), "/api/responses/batch/waitlist")
+                    }
+                  >
                     {t("moveToWaitlist")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -744,21 +747,6 @@ export function ResponsesTab({
         onConfirm={() => {
           void batchAction(t("decisionsResent"), "/api/responses/batch/resend-decision").finally(
             () => setConfirmBatchResend(false),
-          );
-        }}
-      />
-
-      <AlertModal
-        open={confirmBatchWaitlist}
-        onOpenChange={setConfirmBatchWaitlist}
-        title={t("moveToWaitlistConfirmTitle", { count: selectedIds.size })}
-        description={t("moveToWaitlistWarning")}
-        cancelLabel={t("cancel")}
-        confirmLabel={t("moveToWaitlist")}
-        pending={batchBusy}
-        onConfirm={() => {
-          void batchAction(t("movedToWaitlistToast"), "/api/responses/batch/waitlist").finally(() =>
-            setConfirmBatchWaitlist(false),
           );
         }}
       />

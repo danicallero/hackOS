@@ -85,6 +85,10 @@ export async function sendOne(
     await sendReturnedRejection(client, actorId, resp, app, user);
     return null;
   }
+  if (resp.status === "waitlist_internal") {
+    await sendWaitlisted(client, actorId, resp, app, user);
+    return null;
+  }
   let token: string | null = null;
   const isAccepted = resp.status === "accepted_internal";
   const sentStatus = isAccepted ? "accepted" : "rejected";
@@ -112,6 +116,54 @@ export async function sendOne(
     after: { decision: sentStatus },
   });
   return token;
+}
+
+/** H11/H13: tell an applicant they are on the waitlist (staff send, or applied while the waitlist was on). */
+export async function notifyWaitlisted(
+  client: pg.PoolClient,
+  resp: Pick<ResponseRow, "user_id">,
+  app: ApplicationRow,
+  user: UserComms,
+): Promise<void> {
+  await notify(client, {
+    userId: resp.user_id,
+    category: "application",
+    channels: ["in_app", "email", "push"],
+    payload: {
+      template: "application.waitlisted",
+      recipient: user.email,
+      language: user.language,
+      vars: {
+        name: user.name ?? "",
+        applicationName: app.name,
+        eventName: await getEventName(client),
+        applicationUrl: webUrl(`/my-applications/${app.id}`),
+      },
+    },
+  });
+}
+
+/** H13/H14: send an unsent waitlist decision: the response becomes `waitlist` and the applicant is told. */
+async function sendWaitlisted(
+  client: pg.PoolClient,
+  actorId: number,
+  resp: ResponseRow,
+  app: ApplicationRow,
+  user: UserComms,
+): Promise<void> {
+  await client.query(
+    `UPDATE application_responses SET status = 'waitlist', decision_sent_at = now() WHERE id = $1`,
+    [resp.id],
+  );
+  await notifyWaitlisted(client, resp, app, user);
+  await audit(client, {
+    actorId,
+    entityType: "application_response",
+    entityId: resp.id,
+    action: "decision_sent",
+    before: { status: "waitlist_internal" },
+    after: { decision: "waitlist", status: "waitlist" },
+  });
 }
 
 /**
