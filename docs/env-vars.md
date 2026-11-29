@@ -202,6 +202,7 @@ Además de las variables de las dependencias anteriores, `api` recibe:
 | Grupo | Variables |
 |---|---|
 | Auth y origen | `BETTER_AUTH_URL`, `WEB_URL`, `BETTER_AUTH_SECRET`, `MOBILE_APP_SCHEME`, `CORS_ORIGINS`, `TRUST_PROXY=true` |
+| Secreto de auth (#537) | `BETTER_AUTH_SECRET`: con `NODE_ENV=production` el API y el worker no arrancan si está vacío, tiene menos de 32 caracteres, es el valor de desarrollo o un marcador (`CHANGE_ME`) o es casi un único carácter repetido. Genéralo con `openssl rand -base64 32` (`deploy/scripts/gen-secrets.sh`); `check-env.sh` también exige 32 caracteres. |
 | Base del proceso | `NODE_ENV=production`, `WORKERS_INLINE=false`, `LOG_LEVEL` |
 | Pool PostgreSQL | `DB_POOL_MAX`, `DB_IDLE_TIMEOUT_MS`, `DB_CONNECTION_TIMEOUT_MS`, `DB_STATEMENT_TIMEOUT_MS`, `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS` |
 | Admisión (#1367) | `REQUEST_ADMISSION_MAX_HOLD_MS` (por defecto `300000`: tiempo máximo que una petición puede retener un hueco de admisión; pasado ese plazo se libera una sola vez y se registra un `warn` con método, ruta y carril), `REQUEST_ADMISSION_MAX_WAIT_MS` (por defecto `10000`: tiempo máximo en la cola de admisión; pasado ese plazo la petición recibe `503` con `Retry-After: 2`), `REQUEST_ADMISSION_MAX_CONCURRENT` (por defecto `4 × DB_POOL_MAX`, `96` en Compose: peticiones admitidas a la vez; el acceso a Postgres lo ordena aparte la compuerta de conexiones del pool). Ver `docs/request-admission.md`. |

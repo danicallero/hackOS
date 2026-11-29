@@ -19,6 +19,7 @@ const route = "/api/public/admission-abort-test";
 const slowAuthHeader = "x-test-slow-auth";
 let handlerCalls = 0;
 let blockHandler = async () => {};
+let failHandler = false;
 let slowAuth = deferred();
 let slowAuthEntered = deferred();
 
@@ -48,6 +49,7 @@ beforeAll(async () => {
     async () => {
       handlerCalls++;
       await blockHandler();
+      if (failHandler) throw new Error("boom");
       return { ok: true };
     },
   );
@@ -57,6 +59,7 @@ beforeAll(async () => {
 afterEach(() => {
   handlerCalls = 0;
   blockHandler = async () => {};
+  failHandler = false;
   slowAuth = deferred();
   slowAuthEntered = deferred();
 });
@@ -176,5 +179,28 @@ describe("admission release on client abort (#1367)", () => {
     }
     await expectSettled(baseline);
     expect(entered).toBe(slots);
+  });
+
+  it("releases the lease when the handler throws, and when the client leaves mid-error", async () => {
+    const baseline = await inFlight();
+    failHandler = true;
+    for (let i = 0; i < 3; i++) {
+      expect((await app.inject({ method: "GET", url: route })).statusCode).toBe(500);
+    }
+    await expectSettled(baseline);
+
+    const entered = deferred();
+    const unblock = deferred();
+    blockHandler = async () => {
+      entered.resolve();
+      await unblock.promise;
+    };
+    const request = send();
+    await entered.promise;
+    request.destroy();
+    unblock.resolve();
+    await expectSettled(baseline);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await expectSettled(baseline);
   });
 });

@@ -170,6 +170,11 @@ for key in \
   require_value "$key" >/dev/null
 done
 
+# The API refuses to boot with a short or placeholder secret (#537); fail the
+# deploy check first instead of leaving a crash-looping container.
+auth_secret="$(value BETTER_AUTH_SECRET)"
+(( ${#auth_secret} >= 32 )) || die 'BETTER_AUTH_SECRET must be at least 32 characters (openssl rand -base64 32)'
+
 s3_public_url="$(value S3_PUBLIC_URL)"
 if [[ -n "$s3_public_url" && "$s3_public_url" != https://* ]]; then
   die 'S3_PUBLIC_URL must be an https URL when configured'

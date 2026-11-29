@@ -80,4 +80,43 @@ describe("environment config", () => {
     await mailConfig("a@example.org", "");
     expect((await import("../src/config.js")).config.mailSenderConfigured).toBe(true);
   });
+
+  // #537: the dev default must never sign production sessions.
+  async function bootWith(nodeEnv: string, secret: string | undefined) {
+    vi.resetModules();
+    const saved = { env: process.env.NODE_ENV, secret: process.env.BETTER_AUTH_SECRET };
+    process.env.NODE_ENV = nodeEnv;
+    if (secret === undefined) delete process.env.BETTER_AUTH_SECRET;
+    else process.env.BETTER_AUTH_SECRET = secret;
+    try {
+      return await import("../src/config.js");
+    } finally {
+      process.env.NODE_ENV = saved.env;
+      if (saved.secret === undefined) delete process.env.BETTER_AUTH_SECRET;
+      else process.env.BETTER_AUTH_SECRET = saved.secret;
+    }
+  }
+
+  const strong = "k3Jf9sL0pQx7Zr2WmVb8NcT5yHd1GaE4uIo6";
+
+  it.each(["development", "test"])("keeps the dev secret default in %s (#537)", async (env) => {
+    const mod = await bootWith(env, undefined);
+    expect(mod.config.BETTER_AUTH_SECRET).toBe("dev-only-secret-change-me");
+  });
+
+  it("accepts a strong production secret (#537)", async () => {
+    const mod = await bootWith("production", strong);
+    expect(mod.config.BETTER_AUTH_SECRET).toBe(strong);
+  });
+
+  it.each([
+    ["unset (dev default)", undefined],
+    ["empty", ""],
+    ["the dev placeholder", "dev-only-secret-change-me"],
+    ["short", "abc123XYZ"],
+    ["a CHANGE_ME placeholder", "CHANGE_ME-CHANGE_ME-CHANGE_ME-CHANGE_ME"],
+    ["a repeated character", "a".repeat(40)],
+  ])("refuses to boot production with %s secret (#537)", async (_label, secret) => {
+    await expect(bootWith("production", secret)).rejects.toThrow(/BETTER_AUTH_SECRET/);
+  });
 });
