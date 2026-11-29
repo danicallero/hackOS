@@ -1,5 +1,6 @@
 import { TV_CONNECTIONS_MODE, type TvConnectionsResponse } from "@hackos/shared/tv-connections";
 import { api } from "@/lib/api";
+import { readServerState, revalidateServerState, writeServerState } from "@/lib/server-state";
 import type { Language, PublicEvent } from "@/lib/types";
 
 /**
@@ -44,17 +45,45 @@ export interface TvVenueConfig {
 }
 
 // ── api ──────────────────────────────────────────────────────────────────
-export const getTvState = () => api.get<TvState>("/api/tv/mode");
-export const setTvMode = (mode: TvModeName, payload: unknown = null) =>
-  api.patch<TvState>("/api/tv/mode", { mode, payload });
-export const clearTvMode = () => api.delete<TvState>("/api/tv/mode");
+export const getTvState = (signal?: AbortSignal) => api.get<TvState>("/api/tv/mode", { signal });
 /** Public, unauthenticated, active-edition-only connections snapshot (#934, #935). */
 export const getTvConnections = (signal?: AbortSignal) =>
   api.get<TvConnectionsResponse>("/api/tv/connections", { signal });
-export const getTvVenueConfig = () => api.get<TvVenueConfig>("/api/tv/config");
+export const getTvVenueConfig = (signal?: AbortSignal) =>
+  api.get<TvVenueConfig>("/api/tv/config", { signal });
+
+/**
+ * The operator surfaces (control page and its draft preview) are one document,
+ * so they share one read per URL through the server-state cache (#1495). The
+ * public kiosk (`/tv`, also embedded as the control page's mirror iframe) is a
+ * separate document and keeps reading `getTvState`/`getTvVenueConfig` raw: it
+ * must refetch on every wall invalidation. A mutation writes its response to the
+ * cache so readers follow it.
+ */
+export const TV_STATE_KEY = ["tv", "mode"] as const;
+export const TV_CONFIG_KEY = ["tv", "config"] as const;
+/** Reuses a read younger than 30 s. */
+export const readTvVenueConfig = () => readServerState(TV_CONFIG_KEY, getTvVenueConfig);
+/** Always reads the API, joining a read already in flight (control page load and SSE refresh). */
+export const revalidateTvState = () => revalidateServerState(TV_STATE_KEY, getTvState);
+export const revalidateTvVenueConfig = () => revalidateServerState(TV_CONFIG_KEY, getTvVenueConfig);
+
+export const setTvMode = async (mode: TvModeName, payload: unknown = null) => {
+  const next = await api.patch<TvState>("/api/tv/mode", { mode, payload });
+  writeServerState(TV_STATE_KEY, next);
+  return next;
+};
+export const clearTvMode = async () => {
+  const next = await api.delete<TvState>("/api/tv/mode");
+  writeServerState(TV_STATE_KEY, next);
+  return next;
+};
 /** Sets the wall's fixed display language; null clears the override. */
-export const setTvLanguage = (language: Language | null) =>
-  api.patch<TvVenueConfig>("/api/tv/config", { language });
+export const setTvLanguage = async (language: Language | null) => {
+  const next = await api.patch<TvVenueConfig>("/api/tv/config", { language });
+  writeServerState(TV_CONFIG_KEY, next);
+  return next;
+};
 
 // ── live screen configuration ────────────────────────────────────────────
 

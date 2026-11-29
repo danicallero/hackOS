@@ -24,6 +24,7 @@ import { api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { precomputeLogoColor } from "@/lib/company";
 import { eventDateFormat } from "@/lib/datetime";
+import { DIARY_KEY, fetchDiary, invalidateDiary } from "@/lib/diary";
 import { apiAssetUrl, type DirectoryEntry, personCompanies } from "@/lib/directory";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { type DiaryEntry, PersonActions, useDiaryMutations } from "../diary-actions";
@@ -59,10 +60,10 @@ function PersonReader({ userId, companyId }: { userId: number; companyId?: numbe
   );
   // The reader's own diary entry for this person: favorite, note and removal.
   const { data: diary } = useLiveQuery(
-    (signal) => api.get<{ items: DiaryEntry[] }>("/api/me/diary", { signal }),
+    fetchDiary<DiaryEntry>,
     domainScope(SSE_TOPICS.DIRECTORY),
     [EVENTS.DOMAIN_CHANGED],
-    { resourceKey: ["me", "diary"], enabled: validId },
+    { resourceKey: DIARY_KEY, enabled: validId },
   );
   const [override, setOverride] = useState<DiaryEntry | null>(null);
   const [removedId, setRemovedId] = useState<number | null>(null);
@@ -70,8 +71,14 @@ function PersonReader({ userId, companyId }: { userId: number; companyId?: numbe
   const mark =
     saved && saved.id !== removedId ? (override?.id === saved.id ? override : saved) : null;
   const { handlers, dialogs } = useDiaryMutations({
-    onReplace: setOverride,
-    onRemoved: useCallback((id: number) => setRemovedId(id), []),
+    onReplace: useCallback((next: DiaryEntry) => {
+      setOverride(next);
+      invalidateDiary();
+    }, []),
+    onRemoved: useCallback((id: number) => {
+      setRemovedId(id);
+      invalidateDiary();
+    }, []),
   });
   // Hidden and missing profiles share the 404, so both read as "not found".
   const missing = !validId || isNotFoundError(error);

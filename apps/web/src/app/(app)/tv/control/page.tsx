@@ -27,10 +27,10 @@ import { toast } from "@/lib/toast";
 import {
   clearTvMode,
   DEFAULT_LIVE_CONFIG,
-  getTvState,
-  getTvVenueConfig,
   type LiveScreenConfig,
   liveConfigFrom,
+  revalidateTvState,
+  revalidateTvVenueConfig,
   setTvLanguage,
   setTvMode,
   TV_CONTROL_MODES,
@@ -74,7 +74,7 @@ export default function TvControlPage() {
 
   const load = useCallback(async () => {
     try {
-      const [next, venue] = await Promise.all([getTvState(), getTvVenueConfig()]);
+      const [next, venue] = await Promise.all([revalidateTvState(), revalidateTvVenueConfig()]);
       setCurrent(next);
       setTvLanguageState(venue.language);
       setLoadError(null);

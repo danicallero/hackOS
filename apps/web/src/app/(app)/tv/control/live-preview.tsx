@@ -9,7 +9,7 @@ import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi } from "@/lib/logistics";
 import { getPublicEvent } from "@/lib/public-content";
-import { getTvVenueConfig, type LiveScreenConfig } from "@/lib/tv";
+import { type LiveScreenConfig, readTvVenueConfig } from "@/lib/tv";
 
 /**
  * DESIGN.md §6 names "TV mode" directly as a case needing a live preview
@@ -26,7 +26,7 @@ export function LiveModePreview({ config }: { config: LiveScreenConfig }) {
       getPublicEvent(),
       logisticsApi.publicSchedule(),
       api.get<{ items: PublicSponsor[] }>("/api/public/sponsors?kind=sponsor", { signal }),
-      getTvVenueConfig(),
+      readTvVenueConfig(),
     ]);
     return { event, schedule: schedule.items, sponsors: sponsorResult.items, venue };
   });

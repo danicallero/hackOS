@@ -13,6 +13,7 @@ import {
   peekServerState,
   readServerState,
   type ServerStateKey,
+  subscribeServerStateWrites,
 } from "@/lib/server-state";
 import type { SseResyncContext } from "@/lib/sse-broker";
 import { useEventSource } from "./use-event-source";
@@ -194,6 +195,18 @@ export function useLiveQuery<T>(
   useEffect(() => {
     refetchRef.current = refetch;
   }, [refetch]);
+
+  // A mutation that wrote this key's new value (`writeServerState`) is its newest data.
+  useEffect(
+    () =>
+      subscribeServerStateWrites((written, next) => {
+        if (!enabled || written !== resourceKeyValue) return;
+        dataRef.current = next as T;
+        setData(next as T);
+        setError(null);
+      }),
+    [enabled, resourceKeyValue],
+  );
 
   const queryKeyValue = JSON.stringify(queryKey);
 
