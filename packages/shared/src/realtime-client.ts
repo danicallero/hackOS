@@ -8,6 +8,7 @@ export type RealtimeConsumer = {
   onResync?: (context: { reason: ResyncReason; topic: string; lastEventId: string | null }) => void;
   onConnectionChange?: (connected: boolean) => void;
 };
+const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const PLANNED_REOPEN_MAX_MS = 2000;
 type TopicState = { lastId: number | null; ignoreGap: boolean };
 
@@ -142,7 +143,9 @@ export class RealtimeClient {
    * SCOPE_LINGER_MS, or at the next reconnect/foreground, which resync anyway.
    */
   private updateScopes(): void {
-    const scopes = [...new Set([...this.consumers].map((consumer) => consumer.scope))].sort();
+    const scopes = [...new Set([...this.consumers].map((consumer) => consumer.scope))].sort(
+      byCodeUnit,
+    );
     const wantedKey = scopes.join(",");
     if (wantedKey === this.wantedKey) return;
     if (
@@ -159,7 +162,7 @@ export class RealtimeClient {
       this.armShrink();
       return;
     }
-    const union = [...new Set([...scopes, ...open])].sort();
+    const union = [...new Set([...scopes, ...open])].sort(byCodeUnit);
     const unionKey = union.join(",");
     const fits =
       union.length <= REALTIME_LIMITS.MAX_SCOPES &&
