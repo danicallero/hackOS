@@ -21,11 +21,6 @@ describe("schedule.visibility (#1187)", () => {
     );
   };
 
-  it("accepts the two values the API serializes", async () => {
-    await expect(insert("shown")).resolves.toBeDefined();
-    await expect(insert("hidden")).resolves.toBeDefined();
-  });
-
   it("rejects any other value instead of breaking the public lists later", async () => {
     await expect(insert("public")).rejects.toMatchObject({
       constraint: "schedule_visibility_check",

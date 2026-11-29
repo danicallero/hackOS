@@ -74,7 +74,7 @@ describe("challenge lifecycle (H43-H45)", () => {
     expect(versions.rows[0].n).toBe(1);
   });
 
-  it("publishes immediately and treats reveal time as a trigger only", async () => {
+  it("publishes immediately and cancels a pending reveal when unpublished", async () => {
     const server = await getApp();
     const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
     const enterpriseId = await createEnterprise("PublicCo");
@@ -86,20 +86,30 @@ describe("challenge lifecycle (H43-H45)", () => {
     });
     const challengeId = created.json().id;
 
+    const revealAt = new Date(Date.now() + 3600_000).toISOString();
     const future = await server.inject({
       method: "POST",
       url: `/api/challenges/${challengeId}/publish`,
       headers: asUser(admin),
-      payload: { availableFrom: new Date(Date.now() + 3600_000).toISOString() },
+      payload: { availableFrom: revealAt },
     });
     expect(future.statusCode).toBe(200);
     expect(future.json().visibility).toBe("visible");
+    expect(future.json().available_from).toBe(revealAt);
 
     const visibleDespiteFutureTrigger = await server.inject({
       method: "GET",
       url: "/api/public/challenges",
     });
     expect(visibleDespiteFutureTrigger.json().items).toHaveLength(1);
+
+    const hidden = await server.inject({
+      method: "POST",
+      url: `/api/challenges/${challengeId}/unpublish`,
+      headers: asUser(admin),
+    });
+    expect(hidden.json().visibility).toBe("hidden");
+    expect(hidden.json().available_from).toBeNull();
 
     const now = await server.inject({
       method: "POST",
@@ -441,36 +451,6 @@ describe("challenge lifecycle (H43-H45)", () => {
       es: "Impacto",
       gl: "Impacto gl",
     });
-  });
-
-  it("hiding clears any pending scheduled reveal (H45)", async () => {
-    const server = await getApp();
-    const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
-    const enterpriseId = await createEnterprise("SchedCo");
-    const created = await server.inject({
-      method: "POST",
-      url: "/api/challenges",
-      headers: asUser(admin),
-      payload: { enterpriseId, title: "Scheduled" },
-    });
-    const id = created.json().id;
-
-    const scheduled = await server.inject({
-      method: "POST",
-      url: `/api/challenges/${id}/publish`,
-      headers: asUser(admin),
-      payload: { availableFrom: new Date(Date.now() + 3600_000).toISOString() },
-    });
-    expect(scheduled.json().visibility).toBe("visible");
-    expect(scheduled.json().available_from).not.toBeNull();
-
-    const hidden = await server.inject({
-      method: "POST",
-      url: `/api/challenges/${id}/unpublish`,
-      headers: asUser(admin),
-    });
-    expect(hidden.json().visibility).toBe("hidden");
-    expect(hidden.json().available_from).toBeNull();
   });
 
   describe("challenges:manage capability (H8)", () => {

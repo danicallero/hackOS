@@ -141,17 +141,24 @@ describe("the organizer inbox", () => {
     expect((await inbox(reporter)).statusCode).toBe(403);
   });
 
-  it("closes a report with an audit row and refuses to close it twice", async () => {
+  it("replays a retried report resolution but rejects a new resolution once closed", async () => {
     const filed = (await report(reporter, { projectId, reason: "spam" })).json();
     const moderator = await createUserWithCapabilities([CAPABILITIES.PROJECTS_EDIT]);
-    const close = (status: string) =>
+    const close = (status: string, key = crypto.randomUUID()) =>
       app.inject({
         method: "PATCH",
         url: `/api/content-reports/${filed.id}`,
-        headers: { ...asUser(moderator), "idempotency-key": crypto.randomUUID() },
+        headers: { ...asUser(moderator), "idempotency-key": key },
         payload: { status, note: "fixed the description" },
       });
-    expect((await close("actioned")).statusCode).toBe(200);
+    const key = crypto.randomUUID();
+    const resolved = await close("actioned", key);
+    expect(resolved.statusCode).toBe(200);
+    const replay = await close("actioned", key);
+    expect(replay).toMatchObject({
+      statusCode: 200,
+      headers: { "idempotency-replayed": "true" },
+    });
     expect((await close("dismissed")).statusCode).toBe(409);
     const { rows } = await pool.query(
       `SELECT action, reason FROM audit_log WHERE entity_type = 'content_report'`,
