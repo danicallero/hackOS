@@ -14,6 +14,9 @@ export function PageTitle({ title }: { title: string }) {
     const entry = { title: current };
     mountedTitles.push(entry);
     const applyTitle = () => {
+      // Writing document.title before Next streams its metadata <title> would create a
+      // second <title> in <head>; wait for the observer to report the real one (#1479).
+      if (!document.querySelector("title")) return;
       if (mountedTitles.at(-1) === entry && document.title !== current) document.title = current;
     };
     applyTitle();
