@@ -2,10 +2,10 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser } from "./fixtures";
 
-/** H13: shared review API state for score editing and arrow-navigation checks. */
+/** Shared application and response data for review (H13) and Outbox (H14) checks. */
 export async function installApplicationReviewFixture(
   context: BrowserContext,
-  { navigation = false }: { navigation?: boolean } = {},
+  { navigation = false, decide = false }: { navigation?: boolean; decide?: boolean } = {},
 ) {
   const application = {
     id: 1,
@@ -27,6 +27,21 @@ export async function installApplicationReviewFixture(
     has_confirmed_responses: false,
     created_at: "2026-01-01T00:00:00.000Z",
   };
+  // A closed realtime connection causes a legitimate refresh when a tab is foregrounded.
+  await context.addInitScript(() => {
+    const fetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (new URL(url, location.href).pathname !== "/api/realtime/stream")
+        return fetch(input, init);
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(": ready\n\n"));
+        },
+      });
+      return new Response(stream, { headers: { "content-type": "text/event-stream" } });
+    };
+  });
   const state = { storedScore: 4 as number | null, saveCount: 0, responseReads: 0 };
   await context.route("**/api/**", async (route) => {
     if (new URL(route.request().url()).pathname === "/api/me/public-profile") {
@@ -41,11 +56,12 @@ export async function installApplicationReviewFixture(
         json: {
           ...shellUser,
           id: 7,
-          capabilities: [CAPABILITIES.APPLICATIONS_REVIEW],
+          capabilities: [
+            CAPABILITIES.APPLICATIONS_REVIEW,
+            ...(decide ? [CAPABILITIES.APPLICATIONS_DECIDE] : []),
+          ],
         },
       });
-    } else if (path === "/api/events/stream") {
-      await route.fulfill({ contentType: "text/event-stream", body: ": ready\n\n" });
     } else if (path === "/api/applications/1") {
       await route.fulfill({ json: application });
     } else if (path === "/api/applications/1/responses") {

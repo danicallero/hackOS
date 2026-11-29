@@ -1,5 +1,6 @@
 import { fireEvent, screen } from "@testing-library/react-native";
 import { Platform } from "react-native";
+import { AppSwitch } from "@/components/native-ui";
 import { renderMobile } from "./render";
 
 // Android draws UIKit's switch (IosSwitch) instead of the Material Switch.
@@ -27,7 +28,6 @@ afterEach(() => {
 });
 
 async function renderSwitch() {
-  const { AppSwitch } = require("@/components/native-ui");
   await renderMobile(<AppSwitch accessibilityLabel="x" value onValueChange={() => {}} />);
   return screen.getByLabelText("x");
 }
@@ -35,7 +35,6 @@ async function renderSwitch() {
 describe("AppSwitch", () => {
   it("draws the UIKit-style switch on Android and reports the toggled value", async () => {
     Platform.OS = "android";
-    const { AppSwitch } = require("@/components/native-ui");
     const onValueChange = jest.fn();
     await renderMobile(
       <AppSwitch accessibilityLabel="x" value={false} onValueChange={onValueChange} />,

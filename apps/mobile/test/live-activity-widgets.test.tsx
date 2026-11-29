@@ -147,6 +147,13 @@ function nodes(node: unknown, type: string): Node[] {
   return [...own, ...nodes(current.props?.children, type)];
 }
 
+/** The ISO bounds of a node's `timerInterval`; throws when the node has none. */
+function timerBounds(node: Node | undefined): { lower: string; upper: string } {
+  const interval = node?.props?.timerInterval as { lower: Date; upper: Date } | undefined;
+  if (!interval) throw new Error("node has no timerInterval");
+  return { lower: interval.lower.toISOString(), upper: interval.upper.toISOString() };
+}
+
 /** Fill values of the stage track's three segment units (2:1 split, H38). */
 function trackFill(layout: Record<string, unknown>): number[] {
   return nodes(layout.banner, "ProgressView").map((bar) => bar.props?.value as number);
@@ -185,7 +192,9 @@ describe("Live Activity layouts (#966)", () => {
       environment,
     );
     // The count-up since the call stands in for the room.
-    expect(nodes(layout.compactTrailing, "Text")[0]?.props?.timerInterval).toBeTruthy();
+    expect(timerBounds(nodes(layout.compactTrailing, "Text")[0]).lower).toBe(
+      "2026-02-20T10:00:00.000Z",
+    );
     expect(nodes(layout.minimal, "Image")).toHaveLength(1);
   });
 
@@ -364,7 +373,9 @@ describe("Live Activity layouts (#966)", () => {
 
   it("keeps the countdown while upcoming, whatever the counts", () => {
     const layout = StaffActivityLayout(activity({ scanned: 0, accredited: 180 }), environment);
-    expect(nodes(layout.compactTrailing, "Text")[0]?.props?.timerInterval).toBeTruthy();
+    expect(timerBounds(nodes(layout.compactTrailing, "Text")[0]).upper).toBe(
+      "2026-02-20T12:00:00.000Z",
+    );
     expect(nodes(layout.minimal, "Gauge")).toHaveLength(0);
   });
 
@@ -375,7 +386,10 @@ describe("Live Activity layouts (#966)", () => {
     expect(nodes(live.banner, "Link")).toHaveLength(1);
     expect(nodes(live.bannerSmall, "Link")).toHaveLength(0);
     // Without a denominator the bar tracks elapsed time instead of a share.
-    expect(nodes(live.banner, "ProgressView")[0]?.props?.timerInterval).toBeTruthy();
+    expect(timerBounds(nodes(live.banner, "ProgressView")[0])).toEqual({
+      lower: "2026-02-20T12:00:00.000Z",
+      upper: "2026-02-20T13:30:00.000Z",
+    });
   });
 
   it("degrades a future props version to its title instead of reading unknown fields", () => {
@@ -526,7 +540,10 @@ describe("New Live Activity kinds (#966)", () => {
         environment,
       );
       expect(texts(live.banner)).toEqual(expect.arrayContaining(["Live", "Ends in"]));
-      expect(nodes(live.banner, "ProgressView")[0]?.props?.timerInterval).toBeTruthy();
+      expect(timerBounds(nodes(live.banner, "ProgressView")[0])).toEqual({
+        lower: "2026-02-20T11:40:00.000Z",
+        upper: "2026-02-20T13:10:00.000Z",
+      });
       expect(texts(live.compactLeading)).toEqual(["Live"]);
       expect(nodes(live.minimal, "Image").map((image) => image.props?.systemName)).toEqual([
         "mic.fill",
@@ -552,7 +569,10 @@ describe("New Live Activity kinds (#966)", () => {
       }
       expect(texts(layout.banner)).toContain("Live");
       expect(texts(layout.expandedBottom)).toContain("Live");
-      expect(nodes(layout.banner, "ProgressView")[0]?.props?.timerInterval).toBeTruthy();
+      expect(timerBounds(nodes(layout.banner, "ProgressView")[0])).toEqual({
+        lower: props.startsAt,
+        upper: "2026-02-20T13:10:00.000Z",
+      });
     });
 
     it("keeps the countdown to the start while upcoming and not stale", () => {
@@ -601,7 +621,10 @@ describe("New Live Activity kinds (#966)", () => {
         expect(texts(draft[slot])).not.toContain("Tidewatch");
       }
       // The window's elapsed share is a real timer bar.
-      expect(nodes(draft.banner, "ProgressView")[0]?.props?.timerInterval).toBeTruthy();
+      expect(timerBounds(nodes(draft.banner, "ProgressView")[0])).toEqual({
+        lower: "2026-02-19T00:00:00.000Z",
+        upper: "2026-02-20T14:00:00.000Z",
+      });
 
       const unknown = DeadlineActivityLayout(
         deadline({ submission: null, projectName: null }),

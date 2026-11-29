@@ -12,13 +12,7 @@ describe("native sign-in UI contract", () => {
       .withTimeout(90_000);
   });
 
-  it("renders the shared controls", async () => {
-    await expect(element(by.id(AUTH_IDS.email))).toBeVisible();
-    await expect(element(by.id(AUTH_IDS.password))).toBeVisible();
-    await expect(element(by.id(AUTH_IDS.submit))).toBeVisible();
-  });
-
-  it("accepts credentials through native text input", async () => {
+  it("preserves the email and password entered through native text input", async () => {
     await element(by.id(AUTH_IDS.email)).tap();
     await element(by.id(AUTH_IDS.email)).typeText("person@example.com");
     await element(by.id(AUTH_IDS.password)).tap();

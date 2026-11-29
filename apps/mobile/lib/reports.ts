@@ -1,6 +1,7 @@
 import { ActionSheetIOS, Platform } from "react-native";
 import { alert } from "@/lib/alert";
 import { ApiError } from "@/lib/api";
+import { apiErrorReason } from "@/lib/api-error-reason";
 import type { MessageKey } from "@/lib/i18n";
 import { projectMutation } from "@/lib/projects";
 
@@ -24,7 +25,7 @@ type Translate = (key: MessageKey) => string;
 
 /**
  * H18: asks for a reason in a native sheet, files the report and confirms.
- * Targets the server hides (404) and every other failure show one message.
+ * The open-report limit has dedicated feedback.
  */
 export function reportContent(target: ReportTarget, t: Translate): void {
   const send = async (reason: ReportReason) => {
@@ -32,7 +33,9 @@ export function reportContent(target: ReportTarget, t: Translate): void {
       await projectMutation("/api/reports", "POST", { ...target, reason });
       alert(t("reportSent"), t("reportSentBody"));
     } catch (cause) {
-      const limited = cause instanceof ApiError && cause.status === 429;
+      const limited =
+        apiErrorReason(cause) === "open_report_limit" ||
+        (cause instanceof ApiError && cause.status === 429);
       alert(t(limited ? "reportTooMany" : "reportFailed"));
     }
   };

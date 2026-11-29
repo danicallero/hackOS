@@ -70,7 +70,7 @@ export function registerReportRoutes(app: FastifyInstance): void {
         body: createBody,
         summary: "Report a project or a person's profile",
         description:
-          "An event attendee reports a project page they can view (never their own) or the public profile of a person they saved in their diary (never their own), with a reason (inappropriate, harassment, spam, other) and up to 500 characters of detail. Targets the caller cannot see answer 404, so a report cannot probe for hidden content. Reporting the same target again returns the open report; at most 10 reports can be open at once (429). Organizers read it in the report inbox (H18).",
+          "An event attendee reports a project page they can view (never their own) or the public profile of a person they saved in their diary (never their own), with a reason (inappropriate, harassment, spam, other) and up to 500 characters of detail. Targets the caller cannot see answer 404, so a report cannot probe for hidden content. Reporting the same target again returns the open report; a new target returns 409 when the attendee already has 10 open reports in the viewed edition. Organizers read it in the report inbox (H18).",
         response: { 200: z.object({ id: z.number(), status: z.literal("open") }) },
       },
     },

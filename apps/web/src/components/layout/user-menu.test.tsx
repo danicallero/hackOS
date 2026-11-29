@@ -162,6 +162,6 @@ describe("UserMenu edition selector", () => {
     });
     expect(getViewedEdition()).toBe("e-2025");
     expect(document.cookie).toContain("hackos-edition=e-2025");
-    expect(refreshRoute).toHaveBeenCalled();
+    expect(refreshRoute).toHaveBeenCalledTimes(1);
   });
 });

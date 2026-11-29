@@ -72,9 +72,10 @@ describe("ChallengesPage background refresh (#1012)", () => {
   }
   async function refresh() {
     // A server event schedules a debounced refetch of the list.
+    const before = vi.mocked(api.get).mock.calls.length;
     await act(async () => {
       stream.onEvent?.({});
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await vi.waitFor(() => expect(vi.mocked(api.get).mock.calls.length).toBeGreaterThan(before));
     });
   }
 

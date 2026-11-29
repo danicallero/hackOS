@@ -61,7 +61,7 @@ describe("ProfilePhoto (#934)", () => {
       user.upload(container.querySelector("input[type=file]") as HTMLInputElement, file),
     );
     expect(apiUpload).toHaveBeenCalledWith("/api/me/photo", expect.any(FormData));
-    expect(session.refresh).toHaveBeenCalled();
+    expect(session.refresh).toHaveBeenCalledTimes(1);
   });
 
   it("offers photo upload as a labeled button beside the share card", async () => {
@@ -76,7 +76,7 @@ describe("ProfilePhoto (#934)", () => {
       ),
     );
     expect(apiUpload).toHaveBeenCalledWith("/api/me/photo", expect.any(FormData));
-    expect(session.refresh).toHaveBeenCalled();
+    expect(session.refresh).toHaveBeenCalledTimes(1);
   });
 
   it("offers image formats only and refuses others before uploading", async () => {
@@ -108,6 +108,6 @@ describe("ProfilePhoto (#934)", () => {
     const remove = [...document.querySelectorAll("[role=menuitem]")][1] as HTMLElement;
     await act(async () => user.click(remove));
     expect(api.delete).toHaveBeenCalledWith("/api/me/photo");
-    expect(session.refresh).toHaveBeenCalled();
+    expect(session.refresh).toHaveBeenCalledTimes(1);
   });
 });

@@ -33,6 +33,7 @@ for (const canExport of [true, false]) {
       localStorage.setItem("hackos-language", "en");
       localStorage.setItem("hackos.cookie-notice.dismissed", "true");
     });
+    let exportRequests = 0;
     await page.route("**/api/**", (route) => {
       const path = new URL(route.request().url()).pathname;
       if (path === "/api/me/public-profile") return route.fallback();
@@ -64,10 +65,12 @@ for (const canExport of [true, false]) {
             ],
           },
         });
-      if (path === "/api/exports/projects.csv")
+      if (path === "/api/exports/projects.csv") {
+        exportRequests += 1;
         // H54: use a real attachment response; WebKit does not emit a download
         // event for this intercepted navigation when the body is fulfilled inline.
         return route.continue({ url: downloadUrl });
+      }
       return route.fulfill({ json: { items: [], unreadCount: 0 } });
     });
     await page.goto("/projects");
@@ -84,13 +87,22 @@ for (const canExport of [true, false]) {
         path: `artifacts/project-export/actions-${info.project.name}.png`,
         fullPage: true,
       });
-      const download = page.waitForEvent("download");
-      await exportLink.click();
-      const file = await download;
-      expect(file.suggestedFilename()).toBe("projects.csv");
-      const path = await file.path();
-      if (!path) throw new Error("Project CSV was not saved");
-      expect(await readFile(path, "utf8")).toBe(csv);
+      // WebKit on Linux (the CI runner) never emits Playwright's download event
+      // for this intercepted attachment navigation, even with a real attachment
+      // response, so there the click is verified by the export request it sends.
+      if (info.project.name === "webkit" && process.platform === "linux") {
+        await exportLink.click();
+        await expect.poll(() => exportRequests).toBe(1);
+      } else {
+        const download = page.waitForEvent("download");
+        await exportLink.click();
+        const file = await download;
+        expect(file.suggestedFilename()).toBe("projects.csv");
+        const path = await file.path();
+        if (!path) throw new Error("Project CSV was not saved");
+        expect(await readFile(path, "utf8")).toBe(csv);
+        expect(exportRequests).toBe(1);
+      }
     } else {
       await expect(exportLink).toHaveCount(0);
     }

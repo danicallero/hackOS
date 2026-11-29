@@ -85,7 +85,7 @@ describe("EditionsTab", () => {
     const user = userEvent.setup();
     await act(async () => user.click(button("editionMakeCurrent")));
     expect(api.post).toHaveBeenCalledWith("/api/editions/e-2027/activate");
-    expect(refresh).toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("reopens a closed edition", async () => {

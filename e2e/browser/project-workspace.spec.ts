@@ -118,10 +118,10 @@ for (const editable of [true, false]) {
     await page.getByRole("button", { name: "View project", exact: true }).click();
     await expect(page.getByRole("textbox", { name: "What did you build?" })).toHaveCount(0);
     await expect(page.getByText("Updated project description.", { exact: true })).toBeVisible();
-    await page.getByRole("link", { name: "Manage projects", exact: true }).first().click();
+    await page.getByRole("link", { name: "Back to Manage projects", exact: true }).click();
     await page.getByRole("link", { name: "Neural Beans" }).locator("visible=true").first().click();
     await expect(page.getByText("Updated project description.", { exact: true })).toBeVisible();
-    await page.getByRole("link", { name: "Manage projects", exact: true }).first().click();
+    await page.getByRole("link", { name: "Back to Manage projects", exact: true }).click();
     await page.getByRole("button", { name: "Create project", exact: true }).click();
     const panel = page.getByRole("dialog");
     await panel.getByRole("textbox", { name: "Name", exact: true }).fill("Created for Alex");

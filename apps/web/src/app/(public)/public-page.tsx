@@ -244,7 +244,9 @@ function PublicPageContent({
             className="sr-only h-auto min-h-[var(--control-height-compact)] max-w-full whitespace-normal text-left focus-visible:not-sr-only"
             asChild
           >
-            <a href={`#${id}`}>{label}</a>
+            <a href={`#${id}`} onClick={(event) => jumpToSection(event, id)}>
+              {label}
+            </a>
           </Button>
         ))}
       </nav>
@@ -403,6 +405,19 @@ function PublicPageContent({
       )}
     </>
   );
+}
+
+// The jump links are visible only while focused, so moving focus to the heading
+// collapses them and shifts the layout above the target. Scroll after that
+// collapse; the native anchor jump lands before it and leaves the heading under
+// the sticky header in Firefox and WebKit.
+function jumpToSection(event: React.MouseEvent<HTMLAnchorElement>, id: string) {
+  const heading = document.getElementById(id);
+  if (!heading || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  window.history.pushState(null, "", `#${id}`);
+  heading.focus({ preventScroll: true });
+  heading.scrollIntoView({ block: "start" });
 }
 
 function SectionHeading({ id, children }: { id: string; children: React.ReactNode }) {

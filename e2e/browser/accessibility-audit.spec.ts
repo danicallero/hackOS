@@ -137,6 +137,8 @@ for (const theme of ["light", "dark"]) {
     { path: "/forgot-password", authenticated: false, form: true },
     { path: "/terms", authenticated: false },
     { path: "/privacy", authenticated: false },
+    // #1480: 404 and 500 share the branded full-page recovery component.
+    { path: "/missing-audit-page", authenticated: false, ready: "We couldn't find this page" },
     { path: "/design-system", authenticated: false },
     { path: "/timetable", authenticated: false },
     { path: "/event", authenticated: true, ready: "Challenges and prizes" },
@@ -154,7 +156,10 @@ for (const theme of ["light", "dark"]) {
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       if ("form" in scenario) await expect(page.getByRole("textbox").first()).toBeVisible();
       if ("text" in scenario)
-        await expect(page.getByText(scenario.text, { exact: true }).first()).toBeVisible();
+        // Responsive lists render a table and a card layout; only one is displayed.
+        await expect(
+          page.getByText(scenario.text, { exact: true }).locator("visible=true").first(),
+        ).toBeVisible();
       if ("ready" in scenario)
         await expect(
           page.getByRole("heading", { name: scenario.ready, exact: true }),

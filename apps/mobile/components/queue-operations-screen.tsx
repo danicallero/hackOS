@@ -25,6 +25,7 @@ import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { startQueueEventStream, subscribeToServerEvent } from "@/lib/server-events";
 import { canOperateQueues, isPadIdiom } from "@/lib/tabs";
 import { useCachedApi } from "@/lib/use-cached-api";
+import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { radius, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
@@ -125,8 +126,7 @@ export function QueueOperationsScreen() {
         // Match the People directory: keep the inactive search control as a
         // compact native button even when regular-width iPad has room.
         placement: "integratedButton",
-        onChangeText: (event: { nativeEvent: { text: string } }) =>
-          setQuery(event.nativeEvent.text),
+        ...searchBarTextHandlers(setQuery),
       },
     });
   }, [headerNavigation, roomFilters, selectRoomFilter, t, usesListTitle, barTitle]);

@@ -88,7 +88,14 @@ export function PageHeader({
         {leading && <div className="shrink-0">{leading}</div>}
         <div className={cn("min-w-0 space-y-1", aside && "flex-1")}>
           {context && <div className="type-meta">{context}</div>}
-          <div className="heading-row min-h-(--line-height-page-title) flex flex-wrap items-center gap-(--space-related)">
+          <div
+            className={cn(
+              "heading-row min-h-(--line-height-page-title) flex flex-wrap items-center gap-(--space-related)",
+              // Centre the title on the floating sidebar control beside it (a touch-sized target on phones).
+              reserveNavigation &&
+                "max-md:min-h-(--control-height-compact) max-md:group-has-[[data-shell-notice]]/shell:min-h-(--line-height-page-title)",
+            )}
+          >
             <Heading className="type-page-title text-balance">{title}</Heading>
             {aside && <div className="ml-auto flex items-center gap-2">{aside}</div>}
           </div>

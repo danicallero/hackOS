@@ -138,15 +138,15 @@ test("mobile responses use readable rows and one export menu opens a persistent 
   await expect(
     page.getByRole("menuitem", { name: "Download CV shared with sponsors (ZIP)", exact: true }),
   ).toBeVisible();
-  await page.waitForTimeout(350);
   await page.screenshot({
+    animations: "disabled",
     path: `artifacts/surfaces/application-export-menu-${info.project.name}.png`,
     style: "nextjs-portal { visibility: hidden }",
   });
   await page.getByRole("menuitem", { name: "Application data (CSV)", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Export application data" })).toBeVisible();
-  await page.waitForTimeout(350);
   await page.screenshot({
+    animations: "disabled",
     path: `artifacts/surfaces/application-export-${info.project.name}.png`,
     style: "nextjs-portal { visibility: hidden }",
   });

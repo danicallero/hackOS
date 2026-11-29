@@ -441,8 +441,6 @@ describe("role, dietary, and recipient targeting (H50, DELTA 0601)", () => {
 
     const userIds = [...new Set((await outboxRowsFor()).map((r) => r.user_id))];
     expect(userIds).toEqual([matchingId]);
-    expect(userIds).not.toContain(noIntoleranceId);
-    expect(userIds).not.toContain(differentRoleId);
   });
 
   it("a specific-recipient announcement only reaches the listed accounts", async () => {

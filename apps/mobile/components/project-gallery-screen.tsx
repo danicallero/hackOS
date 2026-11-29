@@ -31,6 +31,7 @@ import {
   type NativeProject,
 } from "@/lib/projects";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
+import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { listDetailLayout } from "@/lib/window-size";
 import { colors } from "@/theme";
@@ -188,8 +189,7 @@ export function ProjectGalleryScreen() {
         hideWhenScrolling: false,
         allowToolbarIntegration: false,
         placement: "integratedButton" as const,
-        onChangeText: (event: { nativeEvent: { text: string } }) =>
-          setSearch(event.nativeEvent.text),
+        ...searchBarTextHandlers(setSearch),
       },
     });
   });

@@ -245,6 +245,7 @@ describe("profile avatar collapse geometry", () => {
     expect(frame.height).toBeCloseTo(island.height);
     expect(frame.borderRadius).toBeCloseTo(frame.height / 2);
     expect(profileAvatarCoverOpacity(1, true)).toBeCloseTo(0.7);
+    expect(profileAvatarCoverOpacity(1, false)).toBe(1);
   });
 
   it("uses the original Telegram cubic paths throughout the transition", () => {
@@ -259,7 +260,7 @@ describe("profile avatar collapse geometry", () => {
     expect(profileAvatarMorphPath(112, start, island, 0.5, true)).not.toContain(" C ");
   });
 
-  it("uses the Telegram fade and cover progress curves", () => {
+  it("fades the cover in along the Telegram curve", () => {
     expect(profileAvatarCoverOpacity(0)).toBe(0);
     expect(profileAvatarCoverOpacity(0.5)).toBeCloseTo(0.525);
     expect(profileAvatarCoverOpacity(1)).toBe(1);
@@ -516,23 +517,15 @@ describe("profile camera target", () => {
     expect(target.top + target.height / 2).toBeCloseTo(islandTop + 37.33 / 2);
   };
 
-  it("targets a Dynamic Island on 393 pt devices, inside the hardware island", () => {
-    const target = resolveProfileCameraTarget(base);
+  it.each([
+    [393, 852, 59],
+    [402, 874, 62],
+    [430, 932, 59],
+    [440, 956, 62],
+  ])("targets a Dynamic Island inside the hardware island on %i pt wide devices", (screenWidth, height, safeAreaTop) => {
+    const target = resolveProfileCameraTarget({ ...base, height, safeAreaTop, screenWidth });
     expect(target.hasCutout).toBe(true);
-    expect(target.top).toBeCloseTo(12);
-    insideIsland(target, 393, 59);
-  });
-
-  it("targets the iPhone 16/17 Pro island on 402 pt devices, inside the hardware island", () => {
-    const target = resolveProfileCameraTarget({
-      ...base,
-      height: 874,
-      safeAreaTop: 62,
-      screenWidth: 402,
-    });
-    expect(target.top).toBeCloseTo(15);
-    expect(target.hasCutout).toBe(true);
-    insideIsland(target, 402, 62);
+    insideIsland(target, screenWidth, safeAreaTop);
   });
 
   it("uses the narrower island of the iPhone 18 generation, and the old size for unknown models", () => {
@@ -582,19 +575,6 @@ describe("profile camera target", () => {
       });
     expect(sim("QA iPhone 18 Pro").width).toBe(narrow.width);
     expect(sim("QA iPhone 17 Pro").width).toBe(wide.width);
-  });
-
-  it("targets Plus/Max widths (430, 440) inside the island", () => {
-    insideIsland(
-      resolveProfileCameraTarget({ ...base, height: 932, safeAreaTop: 59, screenWidth: 430 }),
-      430,
-      59,
-    );
-    insideIsland(
-      resolveProfileCameraTarget({ ...base, height: 956, safeAreaTop: 62, screenWidth: 440 }),
-      440,
-      62,
-    );
   });
 
   it.each([

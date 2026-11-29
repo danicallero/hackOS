@@ -230,13 +230,13 @@ it("allows an explicit camera retry after denial when the platform permits it", 
 
 it("opens NFC from the camera, pauses QR decoding and resumes after cancel", async () => {
   const view = await render(<QrCamera onValue={jest.fn()} />);
-  expect(mockCameraProps.onBarcodeScanned).toBeDefined();
+  expect(mockCameraProps.onBarcodeScanned).toEqual(expect.any(Function));
   await fireEvent.press(view.getAllByRole("button", { name: "scannerNfcScan" })[0]!);
   await waitFor(() => expect(mockReaderProps.visible).toBe(true));
   expect(mockCameraProps.onBarcodeScanned).toBeUndefined();
   await act(() => mockReaderProps.onClose());
   expect(mockReaderProps.visible).toBe(false);
-  expect(mockCameraProps.onBarcodeScanned).toBeDefined();
+  expect(mockCameraProps.onBarcodeScanned).toEqual(expect.any(Function));
 });
 
 it("auto-opens only once after the meal loads and can be reopened manually", async () => {
@@ -297,7 +297,7 @@ it("hides NFC controls and never auto-starts on unsupported hardware", async () 
   const view = await render(<QrCamera onValue={jest.fn()} autoStartNfc nfcSessionKey={1} />);
   expect(view.queryByRole("button", { name: "scannerNfcScan" })).toBeNull();
   expect(mockReaderProps.visible).toBe(false);
-  expect(mockCameraProps.onBarcodeScanned).toBeDefined();
+  expect(mockCameraProps.onBarcodeScanned).toEqual(expect.any(Function));
   mockPermission = { status: "denied", granted: false, canAskAgain: false };
   await view.rerender(<QrCamera onValue={jest.fn()} autoStartNfc />);
   expect(view.queryByRole("button", { name: "scannerNfcScan" })).toBeNull();

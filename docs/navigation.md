@@ -146,8 +146,9 @@ every workspace and every item (`apps/web/src/lib/session.tsx`).
 
 - The shell exposes one `main#main-content` and a first-focusable Skip to
   content link. The sidebar list is a named navigation landmark. Public landing
-  sections have native anchor links under “On this page”; their headings accept
-  anchor focus and clear the sticky top bar. The embedded Home overview does not
+  sections have anchor links under “On this page”, visible only while focused;
+  activating one focuses the heading and then scrolls it below the sticky top
+  bar, because the links collapse once focus leaves them and shift the layout. The embedded Home overview does not
   introduce another main landmark.
 - Path changes focus the destination main without moving the viewport during
   browser history restoration; forward navigation starts at the top. Initial

@@ -7,6 +7,14 @@ const repositoryRoot = resolve(configDirectory, "../..");
 const port = Number(process.env.E2E_WEB_PORT ?? 3101);
 const baseURL = process.env.E2E_WEB_URL ?? `http://localhost:${port}`;
 
+// These checks stub the API and exercise application state or translated copy.
+// The degree conflict spec sets both narrow and wide viewports itself.
+const chromiumOnly = [
+  "**/application-decisions.spec.ts",
+  "**/application-review-stability.spec.ts",
+  "**/degree-deletion.spec.ts",
+];
+
 export default defineConfig({
   testDir: ".",
   outputDir: resolve(repositoryRoot, "artifacts/playwright"),
@@ -39,8 +47,8 @@ export default defineConfig({
       },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
-    { name: "webkit", use: { ...devices["Desktop Safari"] } },
-    { name: "mobile-chromium", use: { ...devices["Pixel 7"] } },
+    { name: "firefox", testIgnore: chromiumOnly, use: { ...devices["Desktop Firefox"] } },
+    { name: "webkit", testIgnore: chromiumOnly, use: { ...devices["Desktop Safari"] } },
+    { name: "mobile-chromium", testIgnore: chromiumOnly, use: { ...devices["Pixel 7"] } },
   ],
 });

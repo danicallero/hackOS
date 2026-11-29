@@ -124,7 +124,8 @@ async function logisticsEvents(
   await sub.subscribe(`sse:${config.SSE_NAMESPACE}:${SSE_TOPICS.LOGISTICS}`);
   try {
     await run();
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    // H25: already-published events arrive before this subscriber's PONG.
+    await sub.ping();
   } finally {
     await sub.quit();
   }

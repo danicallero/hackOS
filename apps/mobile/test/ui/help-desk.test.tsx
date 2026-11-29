@@ -411,7 +411,7 @@ it("edits an open request after confirming it moves to the end of the queue (H64
       "PATCH",
     ),
   );
-  expect(mockBack).toHaveBeenCalled();
+  expect(mockBack).toHaveBeenCalledTimes(1);
   mockEdit = undefined;
 });
 
@@ -479,7 +479,7 @@ describe("HelpRequestList states", () => {
     expect(screen.queryByText("No help requests")).toBeNull();
     expect(screen.getByText("No results")).toBeTruthy();
     await fireEvent.press(screen.getByText("Clear filters"));
-    expect(onClear).toHaveBeenCalled();
+    expect(onClear).toHaveBeenCalledTimes(1);
   });
 
   it("never reports an empty queue when the first load failed", async () => {

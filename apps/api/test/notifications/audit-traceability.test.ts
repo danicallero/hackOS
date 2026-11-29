@@ -248,7 +248,6 @@ it("does not combine stale private content with a newer public audience (H50/H53
     created.json().id,
   ]);
   const stale = rows[0];
-  expect(stale).toBeDefined();
   if (!stale) throw new Error("Missing announcement fixture");
   await pool.query(
     "UPDATE announcements SET title='Public updated notice', body='Public updated body' WHERE id=$1",

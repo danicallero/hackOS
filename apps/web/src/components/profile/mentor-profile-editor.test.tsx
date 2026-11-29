@@ -133,7 +133,7 @@ describe("MentorProfileEditor", () => {
       topicIds: [5, 9],
       challengeIds: [3],
     });
-    expect(onSaved).toHaveBeenCalled();
+    expect(onSaved).toHaveBeenCalledTimes(1);
   });
 
   it("offers one always-enabled primary action in a guided flow and hides the save status", async () => {

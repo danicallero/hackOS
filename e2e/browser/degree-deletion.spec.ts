@@ -11,7 +11,9 @@ const messages = {
 // H12/H54: deleting a shared degree explains consolidation and retains the record.
 for (const language of ["en", "es", "gl"] as const) {
   for (const width of [390, 1440]) {
-    test(`used degree deletion in ${language} at ${width}px`, async ({ page }, info) => {
+    test(`used degree conflict preserves the record in ${language} at ${width}px`, async ({
+      page,
+    }, info) => {
       await page.setViewportSize({ width, height: 900 });
       await page.addInitScript((locale) => {
         localStorage.setItem("hackos-language", locale);
@@ -51,8 +53,8 @@ for (const language of ["en", "es", "gl"] as const) {
       await expect(page.getByText(messages[language], { exact: true })).toBeVisible();
       await expect(dialog).toBeVisible();
       await expect(row).toContainText("Computer Engineering");
-      await page.waitForTimeout(800);
       await page.screenshot({
+        animations: "disabled",
         path: info.outputPath(`degree-in-use-${language}-${width}.png`),
         style: "nextjs-portal { visibility: hidden }",
       });
