@@ -44,6 +44,7 @@ import { listScannerPeople } from "@/lib/scanner-db";
 import type { ScannerPerson } from "@/lib/scanner-types";
 import { isPadIdiom } from "@/lib/tabs";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
+import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { isSyncConflict, useScannerSync } from "@/lib/use-scanner";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { colors, type } from "@/theme";
@@ -232,8 +233,7 @@ export function PeopleDirectoryScreen({
           hideWhenScrolling: true,
           allowToolbarIntegration: false,
           placement: "integratedButton",
-          onChangeText: (event: { nativeEvent: { text: string } }) =>
-            setQuery(event.nativeEvent.text),
+          ...searchBarTextHandlers(setQuery),
         },
         headerShadowVisible: false,
         headerTransparent: true,
@@ -265,8 +265,7 @@ export function PeopleDirectoryScreen({
         // iOS 26 otherwise expands this into a full field on regular-width
         // iPads whenever UIKit decides there is enough trailing space.
         placement: "integratedButton",
-        onChangeText: (event: { nativeEvent: { text: string } }) =>
-          setQuery(event.nativeEvent.text),
+        ...searchBarTextHandlers(setQuery),
       },
       headerRight: undefined,
     });

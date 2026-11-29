@@ -52,6 +52,7 @@ import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { scannerFetch } from "@/lib/scanner-request";
 import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
+import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { useRetryOnReconnect } from "@/lib/use-retry-on-reconnect";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { colors, radius, type } from "@/theme";
@@ -521,11 +522,7 @@ export function DiaryScreen() {
             hideWhenScrolling: true,
             allowToolbarIntegration: false,
             placement: "integratedButton",
-            onChangeText: (event: { nativeEvent: { text: string } }) =>
-              setQuery(event.nativeEvent.text),
-            onCancelButtonPress: () => {
-              setQuery("");
-            },
+            ...searchBarTextHandlers(setQuery),
           }
         : undefined,
     });

@@ -7,6 +7,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { CircleButton } from "@/components/project-ui";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
+import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { colors, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
@@ -191,8 +192,7 @@ export function SearchablePickerSheet({
               placeholder: searchPlaceholder,
               autoCapitalize: "none",
               hideWhenScrolling: false,
-              onChangeText: (event: { nativeEvent: { text: string } }) =>
-                onQuery(event.nativeEvent.text),
+              ...searchBarTextHandlers(onQuery),
             },
           }
         : {}),
