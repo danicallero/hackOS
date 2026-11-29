@@ -15,7 +15,16 @@ const shardDirectories = [
   ["queue", "diary"],
   ["logistics"],
   ["applications", "identity"],
-  ["projects", "notifications", "directory", "exports", "challenges", "editions", "github", "statistics"],
+  [
+    "projects",
+    "notifications",
+    "directory",
+    "exports",
+    "challenges",
+    "editions",
+    "github",
+    "statistics",
+  ],
   ["event", "helpdesk", "certificates", "live-activities", "sponsors", "reports"],
 ];
 
