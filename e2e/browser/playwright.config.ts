@@ -1,10 +1,21 @@
+import { createHash } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 
 const configDirectory = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = resolve(configDirectory, "../..");
-const port = Number(process.env.E2E_WEB_PORT ?? 3101);
+
+// CI keeps the fixed port. Locally every checkout derives its own port from its
+// path, so `reuseExistingServer` can only attach to a server started from this
+// worktree and never to another worktree's Next dev server (#1487).
+function defaultPort(): number {
+  if (process.env.CI) return 3101;
+  const hash = createHash("sha256").update(repositoryRoot).digest().readUInt16BE(0);
+  return 4100 + (hash % 2000);
+}
+
+const port = Number(process.env.E2E_WEB_PORT ?? defaultPort());
 const baseURL = process.env.E2E_WEB_URL ?? `http://localhost:${port}`;
 
 // These checks stub the API and exercise application state or translated copy.

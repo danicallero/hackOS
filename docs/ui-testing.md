@@ -44,9 +44,12 @@ Run the suite from the repository root:
 pnpm test:ui:browser
 ```
 
-The config starts a disposable Next.js server on port `3101`, then runs the
-same specs in Chromium, Firefox, WebKit, and a Pixel 7 browser profile. Set
-`E2E_WEB_PORT` to change the local port. To test an already-running or remote
+The config starts a disposable Next.js server, then runs the same specs in
+Chromium, Firefox, WebKit, and a Pixel 7 browser profile. CI uses port `3101`;
+locally the port (4100-6099) is derived from the checkout path, so each
+worktree reuses only its own dev server and never attaches to another
+worktree's code. Set `E2E_WEB_PORT` to pick the port yourself; whatever listens
+there is reused. To test an already-running or remote
 deployment, set `E2E_WEB_URL`; Playwright will then skip starting Next.js:
 
 ```sh
