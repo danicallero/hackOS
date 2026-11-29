@@ -4,28 +4,12 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { describe, expect, it } from "vitest";
 import yauzl from "yauzl";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
+import { readZipMethods } from "../zip-methods.js";
 import { createApplication, createResponse } from "./fixtures.js";
 
 /** Reads a zip buffer (possibly written with streamed/unknown-size entries,
  *  i.e. data descriptors) into a name -> content map, via yauzl (real parser,
  *  unlike a hand-rolled STORE-only reader). */
-/** ZIP compression method per entry: 0 is stored, 8 is deflate. */
-function readZipMethods(buf: Buffer): Promise<Record<string, number>> {
-  return new Promise((resolve, reject) => {
-    const methods: Record<string, number> = {};
-    yauzl.fromBuffer(buf, { lazyEntries: true }, (err, zip) => {
-      if (err || !zip) return reject(err);
-      zip.readEntry();
-      zip.on("entry", (entry) => {
-        methods[entry.fileName] = entry.compressionMethod;
-        zip.readEntry();
-      });
-      zip.on("end", () => resolve(methods));
-      zip.on("error", reject);
-    });
-  });
-}
-
 function readZipEntries(buf: Buffer): Promise<Record<string, Buffer>> {
   return new Promise((resolve, reject) => {
     const entries: Record<string, Buffer> = {};
