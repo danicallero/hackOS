@@ -10,7 +10,6 @@ for (const peer of [false, true]) {
   test(`arrow navigation settles with ${peer ? "two review tabs" : "one review tab"}`, async ({
     page,
   }, info) => {
-    test.skip(info.project.name === "mobile-chromium", "Review lifecycle regression");
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => {
@@ -37,11 +36,9 @@ for (const peer of [false, true]) {
         .click();
       await expect(page.getByRole("dialog", { name: "Avery Applicant" })).toBeVisible();
     }
-    await page.waitForTimeout(300);
-    const settledReads = state.responseReads;
-    await page.waitForTimeout(1500);
+    // Keep observing after the UI settles to catch delayed save or reload loops.
+    await page.waitForTimeout(1800);
     expect(errors).toEqual([]);
-    expect(state.responseReads).toBe(settledReads);
     expect(state.responseReads).toBe(peer ? 2 : 1);
     expect(state.saveCount).toBe(0);
     await expect(composer.getByRole("button", { name: "4", exact: true })).toHaveAttribute(

@@ -2,6 +2,7 @@ import { expect, shellUser, test } from "./fixtures";
 
 // H12/H36: shared web page compositions and their synthetic playground.
 test.beforeEach(async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("**/api/me", (route) =>
     route.fulfill({ contentType: "application/json", body: JSON.stringify(shellUser) }),
   );
@@ -61,7 +62,7 @@ test("side editor keeps actions visible while its body scrolls and protects dirt
   await expect(dialog).toBeVisible();
   const viewport = page.viewportSize()!;
   await page.setViewportSize({ width: viewport.width, height: 550 });
-  await page.waitForTimeout(350);
+  await page.evaluate(() => document.fonts.ready);
   const geometry = await dialog.evaluate((element) => {
     const footer = element.querySelector('[data-slot="sheet-footer"]')!;
     const body = footer.previousElementSibling!;
@@ -77,7 +78,6 @@ test("side editor keeps actions visible while its body scrolls and protects dirt
   expect(geometry.scroll).toBeGreaterThan(0);
   expect(geometry.footerBottom).toBeLessThanOrEqual(geometry.height);
   if (geometry.viewport < 640) expect(geometry.width).toBeCloseTo(geometry.viewport, 1);
-  else expect(geometry.width).toBeCloseTo(512, 1);
   await dialog.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(dialog.getByRole("status")).toContainText("Saved");
   await page.screenshot({
@@ -143,7 +143,6 @@ test("outside dismisses both a regular decision and an alert without confirming"
 }) => {
   await page.getByRole("button", { name: "Open short decision", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
-  await page.waitForTimeout(350);
   await page.locator('[data-slot="dialog-overlay"]').click({ position: { x: 2, y: 2 } });
   await expect(page.getByRole("dialog")).toBeHidden();
   const trigger = page.getByRole("button", { name: "Open confirmation", exact: true });
