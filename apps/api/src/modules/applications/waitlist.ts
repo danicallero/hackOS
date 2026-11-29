@@ -3,7 +3,6 @@ import { withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { assertVerifiedPrimaryEmail } from "../../lib/email-verification.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
-import { requireApplication } from "./forms.js";
 
 import { invalidateConfirmationToken, lockResponse } from "./internal.js";
 

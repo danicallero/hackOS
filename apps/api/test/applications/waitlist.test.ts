@@ -79,6 +79,13 @@ describe("waitlist mode", () => {
     expect(joined.res.statusCode).toBe(200);
     expect(joined.res.json().response.status).toBe("waitlist");
     expect((await getResponse(joined.responseId)).status).toBe("waitlist");
+
+    const { rows: outbox } = await pool.query(
+      `SELECT payload FROM notification_outbox WHERE user_id = $1 AND channel = 'email'`,
+      [joined.userId],
+    );
+    expect(outbox).toHaveLength(1);
+    expect(renderEmailTemplate(outbox[0].payload, "es").subject).toContain("lista de espera");
   });
 
   it("does not reopen a closed form", async () => {

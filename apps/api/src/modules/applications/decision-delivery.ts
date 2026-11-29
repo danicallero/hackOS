@@ -118,18 +118,13 @@ export async function sendOne(
   return token;
 }
 
-/** H13/H14: send an unsent waitlist decision: the response becomes `waitlist` and the applicant is told. */
-async function sendWaitlisted(
+/** H11/H13: tell an applicant they are on the waitlist (staff send, or applied while the waitlist was on). */
+export async function notifyWaitlisted(
   client: pg.PoolClient,
-  actorId: number,
-  resp: ResponseRow,
+  resp: Pick<ResponseRow, "user_id">,
   app: ApplicationRow,
   user: UserComms,
 ): Promise<void> {
-  await client.query(
-    `UPDATE application_responses SET status = 'waitlist', decision_sent_at = now() WHERE id = $1`,
-    [resp.id],
-  );
   await notify(client, {
     userId: resp.user_id,
     category: "application",
@@ -146,6 +141,21 @@ async function sendWaitlisted(
       },
     },
   });
+}
+
+/** H13/H14: send an unsent waitlist decision: the response becomes `waitlist` and the applicant is told. */
+async function sendWaitlisted(
+  client: pg.PoolClient,
+  actorId: number,
+  resp: ResponseRow,
+  app: ApplicationRow,
+  user: UserComms,
+): Promise<void> {
+  await client.query(
+    `UPDATE application_responses SET status = 'waitlist', decision_sent_at = now() WHERE id = $1`,
+    [resp.id],
+  );
+  await notifyWaitlisted(client, resp, app, user);
   await audit(client, {
     actorId,
     entityType: "application_response",

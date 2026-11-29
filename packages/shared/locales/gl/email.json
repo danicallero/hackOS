@@ -92,7 +92,7 @@
         },
         "rejected": {
           "subject": "Sobre a túa solicitude de {{applicationName}} para {{eventName}}",
-          "body": "Ola {{name}},\n\nLamentablemente, a túa solicitude de {{applicationName}} para {{eventName}} non foi seleccionada nesta ocasión. Sabemos que non é a nova que agardabas.{{rejectionDetails}}\n\nGrazas polo teu interese e polo tempo que dedicaches á túa solicitude. Agardamos verte en próximas edicións.\n\nUn saúdo,\nO equipo de organización"
+          "body": "Ola {{name}},\n\nLamentablemente, a túa solicitude de {{applicationName}} para {{eventName}} non foi seleccionada nesta ocasión. Sabemos que non é a nova que agardabas.{{rejectionDetails}}\n\nGrazas polo teu interese e polo tempo que dedicaches á túa solicitude. Agardamos verte en próximas edicións.\n\nUn saúdo,\nO equipo de {{eventName}}"
         },
         "rejectionDetails": "\n\nMotivo: {{reason}}",
         "confirmationDetails": "\n\n{{deadlineNotice}}\n\n[Confirmar a miña praza]({{confirmUrl}})\n\nSe non podes asistir, podes renunciar á túa praza:\n\n[Renunciar á miña praza]({{declineUrl}})\n\nSe pasa o prazo sen que confirmes, a praza liberarase automaticamente.",
@@ -116,7 +116,7 @@
       },
       "waitlisted": {
         "subject": "Estás na lista de espera de {{applicationName}}",
-        "body": "Ola {{name}}:\n\nRevisamos a túa solicitude de {{applicationName}} para {{eventName}}. Non te seleccionamos porque as prazas encheuse, así que estás na lista de espera.\n\nEstar na lista de espera non é ter praza: non tes praza agora e non podemos asegurarche que a vaias ter. Se se libera algunha, avisarémoste e poderás optar a ela.\n\nSe xa non queres esperar, podes retirarte da lista desde a túa solicitude.\n\n[Ver a miña solicitude]({{applicationUrl}})\n\nO equipo de {{eventName}}"
+        "body": "Ola {{name}}:\n\nMoitísimas grazas por apuntarte a {{applicationName}} para {{eventName}}! De verdade, témonos moita ilusión de que tanta xente queira ser parte disto.\n\nContámosllo sen rodeos: as prazas xa están todas ocupadas e, por desgraza, fisicamente non podemos acoller a máis xente este ano. Por iso a túa solicitude quedou en lista de espera.\n\nSe se liberase algunha praza, é posible que che avisemos, pero non contes con iso: o máis probable é que esta vez non poida ser.\n\nEso si, o ano que vén agardámoste cos brazos abertos. Apúntate canto antes e cóntanos ben quen es e que queres facer: canto mellor te vendas, máis opcións terás.\n\nGrazas outra vez polo teu interese. Vémonos pronto!\n\n[Ver a miña solicitude]({{applicationUrl}})\n\nO equipo de {{eventName}}"
       },
       "confirmationReminder": {
         "subject": "Confirmación pendente para {{eventName}}",
