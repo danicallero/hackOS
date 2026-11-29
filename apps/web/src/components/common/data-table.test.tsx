@@ -234,6 +234,62 @@ describe("DataTable accessibility and interactions", () => {
     expect(container.querySelector("table")).not.toBeNull();
   });
 
+  describe("single layout once the container is measured (#1486)", () => {
+    const originalObserver = globalThis.ResizeObserver;
+    const originalWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth");
+    let width = 0;
+    let notify: () => void = () => {};
+    beforeEach(() => {
+      Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+        configurable: true,
+        get: () => width,
+      });
+      globalThis.ResizeObserver = class {
+        constructor(cb: () => void) {
+          notify = cb;
+        }
+        observe() {}
+        disconnect() {}
+      } as unknown as typeof ResizeObserver;
+    });
+    afterEach(() => {
+      globalThis.ResizeObserver = originalObserver;
+      if (originalWidth) Object.defineProperty(HTMLElement.prototype, "clientWidth", originalWidth);
+    });
+    const mount = () =>
+      render(
+        <DataTable
+          columns={columns}
+          data={rows}
+          getRowId={(row) => row.id}
+          renderMobileRow={(row) => <span data-mobile-name>{row.name}</span>}
+        />,
+      );
+
+    it("renders only the list on a narrow container", () => {
+      width = 400;
+      mount();
+      expect(container.querySelector("table")).toBeNull();
+      expect(container.querySelectorAll("[data-mobile-name]")).toHaveLength(rows.length);
+    });
+
+    it("renders only the table on a wide container", () => {
+      width = 900;
+      mount();
+      expect(container.querySelector("table")).not.toBeNull();
+      expect(container.querySelector("[data-mobile-name]")).toBeNull();
+    });
+
+    it("switches layout when the container is resized", async () => {
+      width = 900;
+      mount();
+      width = 500;
+      await act(async () => notify());
+      expect(container.querySelector("table")).toBeNull();
+      expect(container.querySelector("[data-mobile-name]")).not.toBeNull();
+    });
+  });
+
   it("lets narrow lists reverse the shared sort without column headers", async () => {
     render(
       <DataTable

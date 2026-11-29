@@ -286,6 +286,30 @@ function DataTableCell({ children, className }: { children: React.ReactNode; cla
   );
 }
 
+/** Container width (px) at which the table replaces the mobile list; matches Tailwind's `@3xl`. */
+const TABLE_MIN_WIDTH = 768;
+
+/**
+ * Whether the container is wide enough for the table layout. `null` until
+ * measured (server render, first client render), so the markup hydrates
+ * identically; callers render both layouts, CSS-switched, until it resolves.
+ */
+function useTableLayout(enabled: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [wide, setWide] = useState<boolean | null>(null);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!enabled || !node || typeof ResizeObserver === "undefined") return;
+    // clientWidth excludes the border, like the `@3xl` container query it replaces.
+    const measure = () => setWide(node.clientWidth >= TABLE_MIN_WIDTH);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [enabled]);
+  return { ref, wide };
+}
+
 /**
  * One table for the whole app. Columns are described declaratively (header +
  * cell renderer + optional sortValue), and search, sorting, pagination, row
@@ -327,6 +351,9 @@ export function DataTable<T>({
   renderRow,
 }: DataTableProps<T>) {
   const { t } = useLocale();
+  const { ref: cardRef, wide } = useTableLayout(Boolean(renderMobileRow));
+  const showTable = !renderMobileRow || wide !== false;
+  const showMobile = Boolean(renderMobileRow) && wide !== true;
   const [query, setQuery] = usePersistedState(stateKey ? `${stateKey}:query` : null, "");
   const [storedSort, setSort] = usePersistedState<SortKey[]>(
     stateKey ? `${stateKey}:sorts` : null,
@@ -491,7 +518,7 @@ export function DataTable<T>({
           {toolbar && <ActionGroup className="ml-auto">{toolbar}</ActionGroup>}
         </PageToolbar>
       )}
-      <Card className="@container gap-0 overflow-hidden py-0">
+      <Card ref={cardRef} className="@container gap-0 overflow-hidden py-0">
         {mutationError && (
           <ContextualError
             message={mutationError.message}
@@ -499,219 +526,225 @@ export function DataTable<T>({
             className="m-4"
           />
         )}
-        <div className={cn("overflow-x-auto", renderMobileRow && "hidden @3xl:block")}>
-          {isEmpty ? (
-            <div className="min-w-0">{renderEmptyState()}</div>
-          ) : (
-            <Table
-              className={cn(columns.some((col) => col.width) && "table-fixed", tableClassName)}
-              style={
-                tableClassName?.includes("min-w-")
-                  ? undefined
-                  : { minWidth: fixedLayoutMinWidth(columns, Boolean(selectable)) }
-              }
-            >
-              <TableHeader>
-                <TooltipProvider>
-                  <TableRow className="hover:bg-transparent">
-                    {selectable && (
-                      <TableHead className={selectionMenu ? "w-16" : "w-10"}>
-                        <div className="flex items-center gap-0.5">
-                          <Checkbox
-                            checked={allSelected}
-                            onCheckedChange={toggleAll}
-                            aria-label={t("selectAll")}
-                          />
-                          {selectionMenu}
-                        </div>
-                      </TableHead>
-                    )}
-                    {columns.map((col) => {
-                      const level = sort.findIndex((key) => key.id === col.id);
-                      const key = level >= 0 ? sort[level] : null;
-                      const button = (
-                        <button
-                          type="button"
-                          onClick={(event) => toggleSort(col.id, event.shiftKey)}
-                          className="button-interaction touch-target text-muted-foreground hover:text-foreground inline-flex min-h-(--target-min) select-none items-center gap-1 font-medium transition-colors"
-                          aria-label={
-                            key && sort.length > 1
-                              ? t("sortByLevel", {
-                                  column: columnName(col),
-                                  level: level + 1,
-                                  direction: t(
-                                    key.dir === "asc" ? "sortAscending" : "sortDescending",
-                                  ),
-                                })
-                              : t("sortBy", { column: columnName(col) })
-                          }
-                        >
-                          {col.header}
-                          {key ? (
-                            key.dir === "asc" ? (
-                              <ArrowUpIcon aria-hidden="true" className="size-3.5" />
-                            ) : (
-                              <ArrowDownIcon aria-hidden="true" className="size-3.5" />
-                            )
-                          ) : (
-                            <ArrowsDownUpIcon aria-hidden="true" className="size-3.5 opacity-50" />
-                          )}
-                          {key && sort.length > 1 && (
-                            <span aria-hidden="true" className="text-[11px] tabular-nums">
-                              {level + 1}
-                            </span>
-                          )}
-                        </button>
-                      );
-                      return (
-                        <TableHead
-                          key={col.id}
-                          // ARIA expects aria-sort on the primary key's header only.
-                          aria-sort={
-                            level === 0 && key
-                              ? key.dir === "asc"
-                                ? "ascending"
-                                : "descending"
-                              : col.sortValue
-                                ? "none"
-                                : undefined
-                          }
-                          className={cn(
-                            alignClass[col.align ?? "left"],
-                            col.width,
-                            col.headerClassName,
-                          )}
-                        >
-                          {col.sortValue ? (
-                            <Tooltip>
-                              <TooltipTrigger asChild>{button}</TooltipTrigger>
-                              {/* Once a sort exists, hint that Shift+click adds a tiebreaker. */}
-                              {sort.length > 0 && (
-                                <TooltipContent>{t("sortAddHint")}</TooltipContent>
-                              )}
-                            </Tooltip>
-                          ) : (
-                            col.header
-                          )}
-                        </TableHead>
-                      );
-                    })}
-                    {rowInteractionCol > 0 && (
-                      <TableHead className="w-12">
-                        <span className="sr-only">{t("openRow")}</span>
-                      </TableHead>
-                    )}
-                    {rowActions && (
-                      <TableHead className="w-12">
-                        <span className="sr-only">{t("actionsColumn")}</span>
-                      </TableHead>
-                    )}
-                  </TableRow>
-                </TooltipProvider>
-              </TableHeader>
-              <TableBody>
-                {error ? (
-                  <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={colCount} className="p-4">
-                      <ContextualError message={error.message} onRetry={error.onRetry} />
-                    </TableCell>
-                  </TableRow>
-                ) : loading ? (
-                  Array.from({ length: pageSize ?? 5 }, (_, i) => `skeleton-row-${i}`).map(
-                    (rowKey) => (
-                      <TableRow key={rowKey} className="hover:bg-transparent">
-                        {Array.from({ length: colCount }, (_, j) => `${rowKey}-cell-${j}`).map(
-                          (cellKey) => (
-                            <TableCell key={cellKey}>
-                              <Skeleton className="h-4 w-full max-w-32" />
-                            </TableCell>
-                          ),
-                        )}
-                      </TableRow>
-                    ),
-                  )
-                ) : (
-                  rows.map((row) => {
-                    const rowId = getRowId(row);
-                    const checked = selectable && selectedIds?.has(rowId);
-                    const rowHref = getRowHref?.(row) ?? null;
-                    const interactive = rowInteractionCol > 0 && (rowHref !== null || !getRowHref);
-                    const rowProps = {
-                      className: interactive ? "cursor-pointer" : undefined,
-                      // Row navigation is a router.push: prefetch the record on intent.
-                      onPointerEnter: rowHref ? () => router.prefetch(rowHref) : undefined,
-                      onClick: interactive
-                        ? () => (rowHref ? router.push(rowHref) : onRowClick?.(row))
-                        : undefined,
-                    };
-                    const cells = (
-                      <>
-                        {selectable && (
-                          <TableCell className="w-10" onClick={(e) => e.stopPropagation()}>
+        {showTable && (
+          <div className={cn("overflow-x-auto", renderMobileRow && "hidden @3xl:block")}>
+            {isEmpty ? (
+              <div className="min-w-0">{renderEmptyState()}</div>
+            ) : (
+              <Table
+                className={cn(columns.some((col) => col.width) && "table-fixed", tableClassName)}
+                style={
+                  tableClassName?.includes("min-w-")
+                    ? undefined
+                    : { minWidth: fixedLayoutMinWidth(columns, Boolean(selectable)) }
+                }
+              >
+                <TableHeader>
+                  <TooltipProvider>
+                    <TableRow className="hover:bg-transparent">
+                      {selectable && (
+                        <TableHead className={selectionMenu ? "w-16" : "w-10"}>
+                          <div className="flex items-center gap-0.5">
                             <Checkbox
-                              checked={checked}
-                              onCheckedChange={() => toggleOne(rowId)}
-                              aria-label={t("selectRow")}
+                              checked={allSelected}
+                              onCheckedChange={toggleAll}
+                              aria-label={t("selectAll")}
                             />
-                          </TableCell>
-                        )}
-                        {columns.map((col) => (
-                          <DataTableCell
-                            key={col.id}
-                            className={cn(alignClass[col.align ?? "left"], col.className)}
+                            {selectionMenu}
+                          </div>
+                        </TableHead>
+                      )}
+                      {columns.map((col) => {
+                        const level = sort.findIndex((key) => key.id === col.id);
+                        const key = level >= 0 ? sort[level] : null;
+                        const button = (
+                          <button
+                            type="button"
+                            onClick={(event) => toggleSort(col.id, event.shiftKey)}
+                            className="button-interaction touch-target text-muted-foreground hover:text-foreground inline-flex min-h-(--target-min) select-none items-center gap-1 font-medium transition-colors"
+                            aria-label={
+                              key && sort.length > 1
+                                ? t("sortByLevel", {
+                                    column: columnName(col),
+                                    level: level + 1,
+                                    direction: t(
+                                      key.dir === "asc" ? "sortAscending" : "sortDescending",
+                                    ),
+                                  })
+                                : t("sortBy", { column: columnName(col) })
+                            }
                           >
-                            {col.cell(row)}
-                          </DataTableCell>
-                        ))}
-                        {rowInteractionCol > 0 && (
-                          <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                            {!interactive ? null : rowHref ? (
-                              <IconButton
-                                variant="ghost"
-                                size="icon-lg"
-                                className="md:size-[var(--control-height-compact)]"
-                                asChild
-                                label={getRowLabel?.(row) ?? rowId}
-                              >
-                                <Link href={rowHref} aria-label={getRowLabel?.(row) ?? rowId}>
-                                  <CaretRightIcon className="size-4" aria-hidden="true" />
-                                </Link>
-                              </IconButton>
+                            {col.header}
+                            {key ? (
+                              key.dir === "asc" ? (
+                                <ArrowUpIcon aria-hidden="true" className="size-3.5" />
+                              ) : (
+                                <ArrowDownIcon aria-hidden="true" className="size-3.5" />
+                              )
                             ) : (
-                              <IconButton
-                                type="button"
-                                variant="ghost"
-                                size="icon-lg"
-                                className="md:size-[var(--control-height-compact)]"
-                                onClick={() => onRowClick?.(row)}
-                                label={getRowLabel?.(row) ?? rowId}
-                              >
-                                <CaretRightIcon className="size-4" aria-hidden="true" />
-                              </IconButton>
+                              <ArrowsDownUpIcon
+                                aria-hidden="true"
+                                className="size-3.5 opacity-50"
+                              />
                             )}
-                          </TableCell>
-                        )}
-                        {rowActions && (
-                          <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                            {rowActions(row)}
-                          </TableCell>
-                        )}
-                      </>
-                    );
-                    return renderRow ? (
-                      renderRow(row, rowProps, cells)
-                    ) : (
-                      <TableRow key={rowId} {...rowProps}>
-                        {cells}
-                      </TableRow>
-                    );
-                  })
-                )}
-              </TableBody>
-            </Table>
-          )}
-        </div>
-        {renderMobileRow && (
+                            {key && sort.length > 1 && (
+                              <span aria-hidden="true" className="text-[11px] tabular-nums">
+                                {level + 1}
+                              </span>
+                            )}
+                          </button>
+                        );
+                        return (
+                          <TableHead
+                            key={col.id}
+                            // ARIA expects aria-sort on the primary key's header only.
+                            aria-sort={
+                              level === 0 && key
+                                ? key.dir === "asc"
+                                  ? "ascending"
+                                  : "descending"
+                                : col.sortValue
+                                  ? "none"
+                                  : undefined
+                            }
+                            className={cn(
+                              alignClass[col.align ?? "left"],
+                              col.width,
+                              col.headerClassName,
+                            )}
+                          >
+                            {col.sortValue ? (
+                              <Tooltip>
+                                <TooltipTrigger asChild>{button}</TooltipTrigger>
+                                {/* Once a sort exists, hint that Shift+click adds a tiebreaker. */}
+                                {sort.length > 0 && (
+                                  <TooltipContent>{t("sortAddHint")}</TooltipContent>
+                                )}
+                              </Tooltip>
+                            ) : (
+                              col.header
+                            )}
+                          </TableHead>
+                        );
+                      })}
+                      {rowInteractionCol > 0 && (
+                        <TableHead className="w-12">
+                          <span className="sr-only">{t("openRow")}</span>
+                        </TableHead>
+                      )}
+                      {rowActions && (
+                        <TableHead className="w-12">
+                          <span className="sr-only">{t("actionsColumn")}</span>
+                        </TableHead>
+                      )}
+                    </TableRow>
+                  </TooltipProvider>
+                </TableHeader>
+                <TableBody>
+                  {error ? (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={colCount} className="p-4">
+                        <ContextualError message={error.message} onRetry={error.onRetry} />
+                      </TableCell>
+                    </TableRow>
+                  ) : loading ? (
+                    Array.from({ length: pageSize ?? 5 }, (_, i) => `skeleton-row-${i}`).map(
+                      (rowKey) => (
+                        <TableRow key={rowKey} className="hover:bg-transparent">
+                          {Array.from({ length: colCount }, (_, j) => `${rowKey}-cell-${j}`).map(
+                            (cellKey) => (
+                              <TableCell key={cellKey}>
+                                <Skeleton className="h-4 w-full max-w-32" />
+                              </TableCell>
+                            ),
+                          )}
+                        </TableRow>
+                      ),
+                    )
+                  ) : (
+                    rows.map((row) => {
+                      const rowId = getRowId(row);
+                      const checked = selectable && selectedIds?.has(rowId);
+                      const rowHref = getRowHref?.(row) ?? null;
+                      const interactive =
+                        rowInteractionCol > 0 && (rowHref !== null || !getRowHref);
+                      const rowProps = {
+                        className: interactive ? "cursor-pointer" : undefined,
+                        // Row navigation is a router.push: prefetch the record on intent.
+                        onPointerEnter: rowHref ? () => router.prefetch(rowHref) : undefined,
+                        onClick: interactive
+                          ? () => (rowHref ? router.push(rowHref) : onRowClick?.(row))
+                          : undefined,
+                      };
+                      const cells = (
+                        <>
+                          {selectable && (
+                            <TableCell className="w-10" onClick={(e) => e.stopPropagation()}>
+                              <Checkbox
+                                checked={checked}
+                                onCheckedChange={() => toggleOne(rowId)}
+                                aria-label={t("selectRow")}
+                              />
+                            </TableCell>
+                          )}
+                          {columns.map((col) => (
+                            <DataTableCell
+                              key={col.id}
+                              className={cn(alignClass[col.align ?? "left"], col.className)}
+                            >
+                              {col.cell(row)}
+                            </DataTableCell>
+                          ))}
+                          {rowInteractionCol > 0 && (
+                            <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                              {!interactive ? null : rowHref ? (
+                                <IconButton
+                                  variant="ghost"
+                                  size="icon-lg"
+                                  className="md:size-[var(--control-height-compact)]"
+                                  asChild
+                                  label={getRowLabel?.(row) ?? rowId}
+                                >
+                                  <Link href={rowHref} aria-label={getRowLabel?.(row) ?? rowId}>
+                                    <CaretRightIcon className="size-4" aria-hidden="true" />
+                                  </Link>
+                                </IconButton>
+                              ) : (
+                                <IconButton
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-lg"
+                                  className="md:size-[var(--control-height-compact)]"
+                                  onClick={() => onRowClick?.(row)}
+                                  label={getRowLabel?.(row) ?? rowId}
+                                >
+                                  <CaretRightIcon className="size-4" aria-hidden="true" />
+                                </IconButton>
+                              )}
+                            </TableCell>
+                          )}
+                          {rowActions && (
+                            <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                              {rowActions(row)}
+                            </TableCell>
+                          )}
+                        </>
+                      );
+                      return renderRow ? (
+                        renderRow(row, rowProps, cells)
+                      ) : (
+                        <TableRow key={rowId} {...rowProps}>
+                          {cells}
+                        </TableRow>
+                      );
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            )}
+          </div>
+        )}
+        {renderMobileRow && showMobile && (
           <div className="@3xl:hidden">
             {error ? (
               <div className="p-4">

@@ -105,6 +105,7 @@ body:has([data-hero-bleed]) [data-slot="sidebar-inner"] {
     margin-block: 0;
   }
   [data-app-main] [data-hero-bleed] [data-back-link] {
-    padding-left: 3rem;
+    /* Floating button (3rem incl. its inset) plus the related-item gap. */
+    padding-left: calc(3rem + var(--space-related));
   }
 }

@@ -424,7 +424,9 @@ surfaces — never from stacking rounded rectangles around every region.
   retain the larger page-header breathing room; on narrow web screens, the
   fixed sidebar control shares the top band and `PageHeader` reserves adjacent
   inline space for its title. The narrow content inset matches the control's
-  12px top inset so the title line starts beside the button. Vertical
+  12px top inset so the title line starts beside the button. A back link in that row
+  starts one related-item gap (`--space-related`) after the button, in `PageHeader`
+  and in hero headers alike. Vertical
   separation is earned below the component, not by an arbitrary offset above
   it.
 - **Sibling views keep their geometry.** Grouped Home and Projects views share
@@ -1094,6 +1096,9 @@ Tables and lists:
 - A table adapts to its own width, not the viewport: `DataTable` switches to
   `renderMobileRow` rows when its container is narrower than 48 rem (the
   sidebar makes a mid-width window narrower than its breakpoint suggests).
+  Only the active layout is mounted: the width is measured after layout, and
+  until then (server render, first paint) both are emitted and CSS-switched so
+  hydration matches.
   Those rows have no headers to click, so a table with sortable columns shows
   a field picker plus an ascending/descending toggle above them, sharing the
   table's persisted sort (the picker edits the primary key).
