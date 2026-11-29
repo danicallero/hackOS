@@ -362,7 +362,7 @@ export function ResponsesTab({
                     setAnswerFilters((current) => ({ ...current, shirt_size: value }));
                     setSelectedIds(new Set());
                   },
-                  options: [...new Set(scopeRows.flatMap((row) => answerValues(row.shirt_size)))]
+                  options: [...new Set(allRows.flatMap((row) => answerValues(row.shirt_size)))]
                     .sort((a, b) => a.localeCompare(b, language))
                     .map((value) => ({
                       value,
@@ -425,7 +425,7 @@ export function ResponsesTab({
                 setSelectedIds(new Set());
               },
               options: [
-                ...new Set(scopeRows.flatMap((row) => answerValues(row.responses[field.key]))),
+                ...new Set(allRows.flatMap((row) => answerValues(row.responses[field.key]))),
               ]
                 .map((value) => ({
                   value,
