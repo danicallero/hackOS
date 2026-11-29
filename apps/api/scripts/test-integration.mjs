@@ -12,8 +12,8 @@ const baseDatabaseUrl = new URL(
 // CI, 2026-11) without splitting a domain. Each shard
 // receives independent Postgres, Valkey and storage namespaces below.
 const shardDirectories = [
-  ["queue"],
-  ["logistics", "diary"],
+  ["queue", "diary"],
+  ["logistics"],
   ["applications", "identity", "challenges", "editions", "github", "statistics"],
   ["projects", "notifications", "directory", "exports"],
   ["event", "helpdesk", "certificates", "live-activities", "sponsors", "reports"],

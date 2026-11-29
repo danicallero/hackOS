@@ -116,8 +116,8 @@ need distinct database names, bucket prefixes and Valkey database ranges.
   runner and services. `API_TEST_SHARD=1` through `5` selects one existing
   partition; omitting it keeps the local five-shard runner. Discovery still
   validates every test file's ownership before selecting a partition. The
-  migration upgrade check runs on shard 5 (the lightest); the `API integration tests` gate
-  requires every shard to pass.
+  migration upgrade check runs as its own job beside the shards; the `API integration tests` gate
+  requires every shard and that job to pass.
 - Every API shard uses its own S3 bucket locally as well as in CI. Storage is
   checked/provisioned before suites launch with bounded requests; it is not
   silently skipped when unavailable. Failed runs wait for every shard before

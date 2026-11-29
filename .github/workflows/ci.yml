@@ -153,7 +153,7 @@ jobs:
       - name: Start S3Mock
         env:
           CI_PROGRESS_LABEL: "Start S3Mock"
-          CI_PROGRESS_REMAINING: ${{ matrix.shard == 5 && 'Set up workspace -> Wait for S3Mock -> Run API integration tests -> Check the migration upgrade path from the base branch -> Stop S3Mock' || 'Set up workspace -> Wait for S3Mock -> Run API integration tests -> Stop S3Mock' }}
+          CI_PROGRESS_REMAINING: "Set up workspace -> Wait for S3Mock -> Run API integration tests -> Stop S3Mock"
         run: |
           docker run --detach --name hackos-ci-s3mock \
             --publish 9000:9090 \
@@ -165,7 +165,7 @@ jobs:
       - name: Wait for S3Mock
         env:
           CI_PROGRESS_LABEL: "Wait for S3Mock"
-          CI_PROGRESS_REMAINING: ${{ matrix.shard == 5 && 'Run API integration tests -> Check the migration upgrade path from the base branch -> Stop S3Mock' || 'Run API integration tests -> Stop S3Mock' }}
+          CI_PROGRESS_REMAINING: "Run API integration tests -> Stop S3Mock"
         run: |
           set -euo pipefail
           for attempt in {1..60}; do
@@ -180,18 +180,54 @@ jobs:
       - name: Run API integration tests
         env:
           CI_PROGRESS_LABEL: "Run API integration tests"
-          CI_PROGRESS_REMAINING: ${{ matrix.shard == 5 && 'Check the migration upgrade path from the base branch -> Stop S3Mock' || 'Stop S3Mock' }}
+          CI_PROGRESS_REMAINING: "Stop S3Mock"
         run: pnpm --filter @hackos/api test
 
-      # #1276: a database already at the base branch's migrations must upgrade to
-      # this PR's set with the built `node dist/migrate.js` (the command the
-      # deploy runs). Fresh-database tests cannot see ordering conflicts such as
-      # a lower-numbered migration landing after a higher one was applied.
+      - name: Stop S3Mock
+        env:
+          CI_PROGRESS_LABEL: "Stop S3Mock"
+          CI_PROGRESS_REMAINING: "job cleanup"
+        if: always()
+        run: docker rm --force hackos-ci-s3mock || true
+
+  # #1276: a database already at the base branch's migrations must upgrade to
+  # this PR's set with the built `node dist/migrate.js` (the command the
+  # deploy runs). Fresh-database tests cannot see ordering conflicts such as
+  # a lower-numbered migration landing after a higher one was applied.
+  # Its own job so it runs beside the shards instead of lengthening one.
+  migration-upgrade:
+    name: API migration upgrade path
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CI: true
+      NODE_ENV: test
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: hackos
+          POSTGRES_PASSWORD: hackos
+          POSTGRES_DB: hackos_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hackos -d hackos_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up workspace
+        uses: ./.github/actions/setup-node-pnpm
+
       - name: Check the migration upgrade path from the base branch
-        if: matrix.shard == 5
         env:
           CI_PROGRESS_LABEL: "Check the migration upgrade path from the base branch"
-          CI_PROGRESS_REMAINING: "Stop S3Mock"
+          CI_PROGRESS_REMAINING: "job cleanup"
           BASE_REF: ${{ github.base_ref }}
           PGPASSWORD: hackos
         run: |
@@ -209,27 +245,22 @@ jobs:
           applied="$(psql -h localhost -U hackos -d hackos_upgrade -Atc 'SELECT count(*) FROM _migrations')"
           test "$applied" -ge "$expected" || { echo "ledger has $applied of $expected migrations"; exit 1; }
 
-      - name: Stop S3Mock
-        env:
-          CI_PROGRESS_LABEL: "Stop S3Mock"
-          CI_PROGRESS_REMAINING: "job cleanup"
-        if: always()
-        run: docker rm --force hackos-ci-s3mock || true
-
   api-test-summary:
     name: API integration tests
-    needs: api-test
+    needs: [api-test, migration-upgrade]
     if: always() && github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Require every API shard to pass
+      - name: Require every API shard and the migration upgrade check to pass
         shell: bash
         env:
           SHARD_RESULT: ${{ needs.api-test.result }}
+          UPGRADE_RESULT: ${{ needs.migration-upgrade.result }}
         run: |
-          echo "All API shards finished: $SHARD_RESULT; remaining: job cleanup"
+          echo "All API shards finished: $SHARD_RESULT; migration upgrade: $UPGRADE_RESULT; remaining: job cleanup"
           test "$SHARD_RESULT" = success
+          test "$UPGRADE_RESULT" = success
 
   web-test:
     name: web unit tests
