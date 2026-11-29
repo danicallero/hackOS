@@ -85,6 +85,7 @@ import { fixedScrollHeaderOptions, screenTitleElement } from "@/lib/screen-heade
 import { canManageSchedule, canReadFullSchedule } from "@/lib/tabs";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useCachedApi } from "@/lib/use-cached-api";
+import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { itemCategory, useScheduleNotifications } from "@/lib/use-schedule-notifications";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { useUnreadNotificationCount } from "@/lib/use-unread-notifications";
@@ -255,8 +256,7 @@ export default function ScheduleScreen() {
         hideWhenScrolling: true,
         allowToolbarIntegration: false,
         placement: "integratedButton",
-        onChangeText: (event: { nativeEvent: { text: string } }) =>
-          setSearchQuery(event.nativeEvent.text),
+        ...searchBarTextHandlers(setSearchQuery),
       },
     });
   }, [navigation, t, glassAvailable, twoPane]);

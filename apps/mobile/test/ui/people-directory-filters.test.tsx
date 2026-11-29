@@ -171,4 +171,17 @@ describe("people directory role filters", () => {
     expect(screen.getByText("Grace")).toBeTruthy();
     expect(screen.queryByText("Ada")).toBeNull();
   });
+
+  it("shows everyone again when the native search is cancelled with its X", async () => {
+    mockActivityId = "7";
+    await renderMobile(<PeopleDirectoryScreen />);
+    await waitFor(() => expect(screen.getByText("Ada")).toBeTruthy());
+    const search = () => mockSetOptions.mock.calls.at(-1)?.[0].headerSearchBarOptions;
+    await act(async () => search().onChangeText({ nativeEvent: { text: "grace@example.com" } }));
+    expect(screen.queryByText("Ada")).toBeNull();
+    // UIKit reports the cancel press without an empty text change.
+    await act(async () => search().onCancelButtonPress());
+    expect(screen.getByText("Ada")).toBeTruthy();
+    expect(screen.getByText("Grace")).toBeTruthy();
+  });
 });

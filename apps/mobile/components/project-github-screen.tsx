@@ -13,6 +13,7 @@ import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { nativeStackScreenOptions } from "@/lib/navigation";
 import { projectMutation } from "@/lib/projects";
+import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { colors, radius, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
@@ -68,8 +69,7 @@ export function ProjectGithubScreen() {
               placeholder: t("githubSearchRepos"),
               autoCapitalize: "none",
               hideWhenScrolling: false,
-              onChangeText: (event: { nativeEvent: { text: string } }) =>
-                setQuery(event.nativeEvent.text),
+              ...searchBarTextHandlers(setQuery),
             },
           }
         : {}),

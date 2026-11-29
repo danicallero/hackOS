@@ -40,6 +40,7 @@ import { activityKindSymbol, scheduleTypeLabel } from "@/lib/schedule";
 import { fixedScrollHeaderOptions, screenTitleElement } from "@/lib/screen-header-options";
 import { useTabReselect } from "@/lib/tab-reselect";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
+import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { isSyncConflict, useScannerSync } from "@/lib/use-scanner";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { colors } from "@/theme/colors";
@@ -251,8 +252,7 @@ export function ActivitiesScreen({
           hideWhenScrolling: true,
           allowToolbarIntegration: false,
           placement: "integratedButton",
-          onChangeText: (event: { nativeEvent: { text: string } }) =>
-            setQuery(event.nativeEvent.text),
+          ...searchBarTextHandlers(setQuery),
         },
       });
       return;
@@ -266,8 +266,7 @@ export function ActivitiesScreen({
         hideWhenScrolling: true,
         allowToolbarIntegration: false,
         placement: "integratedButton",
-        onChangeText: (event: { nativeEvent: { text: string } }) =>
-          setQuery(event.nativeEvent.text),
+        ...searchBarTextHandlers(setQuery),
       },
     });
   }, [glassAvailable, filterMenu, navigation, t, twoPane]);
@@ -304,8 +303,7 @@ export function ActivitiesScreen({
         hideWhenScrolling: true,
         allowToolbarIntegration: false,
         placement: "integratedButton" as const,
-        onChangeText: (event: { nativeEvent: { text: string } }) =>
-          setQuery(event.nativeEvent.text),
+        ...searchBarTextHandlers(setQuery),
       },
     }),
     [filterItems, selectKind, selectedKinds.length, t],

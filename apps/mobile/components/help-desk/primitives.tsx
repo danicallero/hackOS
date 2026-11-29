@@ -26,6 +26,7 @@ import { seedTopicSelection, useTopicSelection } from "@/lib/help-topic-selectio
 import { useLocale } from "@/lib/i18n";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { fixedScrollHeaderOptions, screenTitleElement } from "@/lib/screen-header-options";
+import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
@@ -117,8 +118,7 @@ export function HelpPage({
               hideWhenScrolling: true,
               allowToolbarIntegration: false,
               placement: "integratedButton" as const,
-              onChangeText: (event: { nativeEvent: { text: string } }) =>
-                onSearchChange(event.nativeEvent.text),
+              ...searchBarTextHandlers(onSearchChange),
             },
           }
         : {}),
@@ -191,8 +191,7 @@ export function HelpPage({
                     hideWhenScrolling: true,
                     allowToolbarIntegration: false,
                     placement: "integratedButton" as const,
-                    onChangeText: (event: { nativeEvent: { text: string } }) =>
-                      search.onChange(event.nativeEvent.text),
+                    ...searchBarTextHandlers(search.onChange),
                   },
                 }
               : {}),

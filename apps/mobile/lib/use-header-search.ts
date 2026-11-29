@@ -18,12 +18,24 @@ export function useHeaderSearch(placeholder: string | null): string {
         hideWhenScrolling: false,
         allowToolbarIntegration: false,
         placement: "integratedButton",
-        onChangeText: (event: { nativeEvent: { text: string } }) =>
-          setQuery(event.nativeEvent.text),
+        ...searchBarTextHandlers(setQuery),
       },
     });
   }, [navigation, placeholder]);
   return query;
+}
+
+/**
+ * Text callbacks for a native header search bar. The cancel (X) control and
+ * Android's close do not report an empty change, so a screen that only listens
+ * to `onChangeText` keeps its list filtered after the field is dismissed.
+ */
+export function searchBarTextHandlers(setText: (text: string) => void) {
+  return {
+    onChangeText: (event: { nativeEvent: { text: string } }) => setText(event.nativeEvent.text),
+    onCancelButtonPress: () => setText(""),
+    onClose: () => setText(""),
+  };
 }
 
 /** Case-insensitive substring match over the given fields. */
