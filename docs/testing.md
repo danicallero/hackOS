@@ -68,10 +68,10 @@ mentions, test counts or mock call counts as a replacement for domain outcomes.
 ## Running API tests locally
 
 API tests use real Postgres and Valkey. The runner discovers every
-`apps/api/test/**/*.test.ts` and checks that each belongs to exactly one of four
+`apps/api/test/**/*.test.ts` and checks that each belongs to exactly one of five
 shards before starting Vitest with explicit include lists. Unknown test directories
 fail this check; add them to `apps/api/scripts/test-integration.mjs`. Root-level
-suites belong to the fourth shard. The measured domain allocation is defined
+suites belong to the fifth shard. The measured domain allocation is defined
 in that script. Each shard resets and migrates its own
 `hackos_test_shard_N` database and runs files serially, then drops its database.
 The runner creates/reuses a separate `${S3_BUCKET:-hackos}-shard-N` bucket for
@@ -86,7 +86,7 @@ shared instance. Keep unrelated dev-server variables such as `WEB_URL` unset
 when running tests that assert the default local origins.
 The full runner assigns each shard a separate Valkey logical database, starting
 at the database in `TEST_VALKEY_URL` (otherwise `VALKEY_URL`, default 0). The
-base index must leave room for four databases within 0–15. Standalone serial
+base index must leave room for five databases within 0–15. Standalone serial
 suites retain their domain defaults unless overridden. Concurrent full runs
 need distinct database names, bucket prefixes and Valkey database ranges.
 
@@ -109,15 +109,15 @@ need distinct database names, bucket prefixes and Valkey database ranges.
   migration and runs the real seed commands, while avoiding an extra database
   checkpoint cycle during cleanup.
 - API shards keep domain ownership and real integration dependencies. Timing
-  measurements balance the four groups. Each shard receives a separate Valkey
+  measurements balance the five groups. Each shard receives a separate Valkey
   database derived from the configured base URL, alongside its own Postgres
   database and S3 bucket.
-- CI runs those four API shards as separate matrix jobs, each with its own
-  runner and services. `API_TEST_SHARD=1` through `4` selects one existing
-  partition; omitting it keeps the local four-shard runner. Discovery still
+- CI runs those five API shards as separate matrix jobs, each with its own
+  runner and services. `API_TEST_SHARD=1` through `5` selects one existing
+  partition; omitting it keeps the local five-shard runner. Discovery still
   validates every test file's ownership before selecting a partition. The
-  migration upgrade check runs on shard 1; the `API integration tests` gate
-  requires every shard to pass.
+  migration upgrade check runs as its own job beside the shards; the `API integration tests` gate
+  requires every shard and that job to pass.
 - Every API shard uses its own S3 bucket locally as well as in CI. Storage is
   checked/provisioned before suites launch with bounded requests; it is not
   silently skipped when unavailable. Failed runs wait for every shard before

@@ -8,14 +8,15 @@ const baseDatabaseUrl = new URL(
   process.env.TEST_DATABASE_URL ?? "postgres://hackos:hackos@localhost:5433/hackos_test",
 );
 
-// H53: balance measured suite time without splitting a domain. Each shard
+// H53: balance measured suite time (about 170-210 s of test time per shard in
+// CI, 2026-11) without splitting a domain. Each shard
 // receives independent Postgres, Valkey and storage namespaces below.
 const shardDirectories = [
-  ["logistics", "directory", "diary", "exports"],
-  ["applications", "notifications"],
-  ["identity", "challenges", "editions", "github", "statistics"],
-  ["queue", "projects", "event", "reports"],
-  ["helpdesk", "certificates", "live-activities", "sponsors"],
+  ["queue", "diary"],
+  ["logistics"],
+  ["applications", "identity"],
+  ["projects", "notifications", "directory", "exports", "challenges", "editions", "github", "statistics"],
+  ["event", "helpdesk", "certificates", "live-activities", "sponsors", "reports"],
 ];
 
 const bucketFor = (shardNumber) => `${process.env.S3_BUCKET ?? "hackos"}-shard-${shardNumber}`;
