@@ -46,11 +46,22 @@ it("isolates relay namespaces across logical databases while preserving same-nam
       await expect.poll(() => chunks.join("")).toContain('"id":"same-namespace"');
       expect(chunks.join("")).not.toContain("foreign");
     }
-    const envelope = await broadcast(topic, EVENTS.DATA_CHANGED, { local: true });
-    expect(envelope).not.toBeNull();
-    for (const chunks of received)
-      await expect.poll(() => chunks.join("")).toContain('"local":true');
-    expect(received[1]!.join("")).toContain('"topic":"personal"');
+    const type = EVENTS.QUEUE_ENTRY_CHANGED;
+    const data = { entryId: 7 };
+    const envelope = await broadcast(topic, type, data);
+    expect(envelope).toMatchObject({ id: "1", type, data });
+
+    for (const [index, chunks] of received.entries()) {
+      const expected = index === 0 ? envelope : { ...envelope, topic: "personal" };
+      await expect
+        .poll(() =>
+          chunks
+            .flatMap((chunk) => chunk.split("\n"))
+            .filter((line) => line.startsWith("data: "))
+            .map((line) => JSON.parse(line.slice(6))),
+        )
+        .toContainEqual(expected);
+    }
   } finally {
     for (const reply of replies) reply.raw.emit("close");
     await publisher.quit();

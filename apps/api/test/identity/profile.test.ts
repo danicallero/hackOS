@@ -417,7 +417,6 @@ describe("self-service account removal (H54)", () => {
     );
     expect(challenge).toHaveLength(1);
     const issuedChallenge = challenge[0];
-    expect(issuedChallenge).toBeDefined();
     if (!issuedChallenge) throw new Error("Expected an active removal PIN challenge");
     expect(issuedChallenge.pin_digest).not.toBe(pin);
     expect(issuedChallenge.pin_digest).not.toContain(pin);
@@ -2117,7 +2116,6 @@ describe("staff user routes (H7)", () => {
     const res = await a.inject({ method: "GET", url: "/api/users", headers: asUser(reader) });
     expect(res.statusCode).toBe(200);
     const row = res.json().users.find((u: { id: number }) => u.id === named);
-    expect(row).toBeDefined();
     // The bug: the row's role resolved to null/undefined for everyone
     // regardless of their actual assigned roles.
     expect(row.visibleRoleName).toBe("Organizer");

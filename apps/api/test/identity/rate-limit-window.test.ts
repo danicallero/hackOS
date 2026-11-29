@@ -25,7 +25,7 @@ describe("#993 rate-limit window TTL", () => {
     const bucket = `issue-993-${randomUUID()}`;
     const key = randomUUID();
     const redisKey = `ratelimit:${bucket}:${key}`;
-    const rule = { windowSeconds: 2, max: 1 };
+    const rule = { windowSeconds: 1, max: 1 };
 
     try {
       await valkey.set(redisKey, "2");
@@ -36,8 +36,26 @@ describe("#993 rate-limit window TTL", () => {
       expect(blocked.retryAfterSeconds).toBeGreaterThan(0);
       expect(await valkey.ttl(redisKey)).toBeGreaterThan(0);
 
-      await new Promise((resolve) => setTimeout(resolve, rule.windowSeconds * 1000 + 100));
+      await expect.poll(() => valkey.exists(redisKey), { timeout: 3_000 }).toBe(0);
       await expect(consumeRateLimit(bucket, key, rule)).resolves.toEqual({ allowed: true });
+    } finally {
+      await valkey.del(redisKey);
+    }
+  });
+
+  it("allows one simultaneous hit without extending the existing expiry", async () => {
+    const bucket = `issue-993-${randomUUID()}`;
+    const key = randomUUID();
+    const redisKey = `ratelimit:${bucket}:${key}`;
+    const rule = { windowSeconds: 60, max: 1 };
+    await valkey.set(redisKey, "0", "EX", 30);
+    try {
+      const originalExpiry = await valkey.pexpiretime(redisKey);
+      const results = await Promise.all(
+        Array.from({ length: 4 }, () => consumeRateLimit(bucket, key, rule)),
+      );
+      expect(results.filter((result) => result.allowed)).toEqual([{ allowed: true }]);
+      expect(await valkey.pexpiretime(redisKey)).toBe(originalExpiry);
     } finally {
       await valkey.del(redisKey);
     }

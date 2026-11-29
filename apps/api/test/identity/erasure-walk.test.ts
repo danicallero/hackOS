@@ -1,5 +1,4 @@
 import "./env.js";
-import { CAPABILITIES } from "@hackos/shared/capabilities";
 import type pg from "pg";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
@@ -357,7 +356,6 @@ describe("erasure walk across editions (H54)", () => {
       [participants[0].id],
     );
     expect(perEdition.map((r) => r.event_key)).toEqual(["default", "e1"]);
-    expect(perEdition.every((r) => r.guaranteed_presence_minutes > 0)).toBe(true);
     // Each edition's minutes use only that edition's presence (12h seeded in each).
     expect(perEdition.map((r) => r.guaranteed_presence_minutes)).toEqual([720, 720]);
     // No column of either table can point back at a person.
@@ -370,6 +368,5 @@ describe("erasure walk across editions (H54)", () => {
       "event_key",
       "guaranteed_presence_minutes",
     ]);
-    expect(CAPABILITIES).toBeDefined();
   });
 });

@@ -196,12 +196,13 @@ describe("admission lease maximum hold time (#1367)", () => {
   });
 
   it("reports the age of the oldest best-effort waiter", async () => {
+    vi.useFakeTimers({ toFake: ["hrtime"] });
     const admission = new RequestAdmission({ maxConcurrent: 1, reservedHighPriority: 0 });
     expect(admission.health()).toEqual({ active: 0, queued: 0, oldestBestEffortWaitSeconds: 0 });
     const active = await admission.acquire("P0");
     const operational = admission.acquire("P0");
     const participant = admission.acquire("P3");
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    vi.advanceTimersByTime(20);
     const health = admission.health();
     expect(health.active).toBe(1);
     expect(health.queued).toBe(2);
@@ -215,10 +216,11 @@ describe("admission lease maximum hold time (#1367)", () => {
   });
 
   it("tracks the age of the longest-held lease", async () => {
+    vi.useFakeTimers({ toFake: ["hrtime"] });
     const admission = new RequestAdmission({ maxConcurrent: 2 });
     expect(admission.oldestLeaseSeconds()).toBe(0);
     const first = await admission.acquire("P3");
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    vi.advanceTimersByTime(20);
     const second = await admission.acquire("P0");
     expect(admission.oldestLeaseSeconds()).toBeGreaterThan(0.01);
     // The scrape-time gauge samples the most recently built HTTP gate.

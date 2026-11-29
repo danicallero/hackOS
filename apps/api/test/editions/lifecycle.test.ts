@@ -140,7 +140,8 @@ async function publishedEvents(
   await sub.psubscribe(`${prefix}*`);
   try {
     await run();
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    // H53: already-published events arrive before this subscriber's PONG.
+    await sub.ping();
   } finally {
     await sub.quit();
   }
