@@ -73,16 +73,11 @@ describe("environment config", () => {
     expect(await mailConfig("", "")).toEqual(["noreply@hackos.local", "noreply@hackos.local"]);
   });
 
-  it("refuses to boot in production without any mail sender (H52)", async () => {
-    const nodeEnv = process.env.NODE_ENV;
-    vi.resetModules();
-    process.env.NODE_ENV = "production";
-    process.env.MAIL_FROM_ADDRESS = "";
-    process.env.MAIL_AUTH_FROM_ADDRESS = "";
-    try {
-      await expect(import("../src/config.js")).rejects.toThrow(/MAIL_FROM_ADDRESS/);
-    } finally {
-      process.env.NODE_ENV = nodeEnv;
-    }
+  it("flags a missing mail sender without failing boot, so api-only processes start (H52)", async () => {
+    await mailConfig("", "");
+    const { config: fresh } = await import("../src/config.js");
+    expect(fresh.mailSenderConfigured).toBe(false);
+    await mailConfig("a@example.org", "");
+    expect((await import("../src/config.js")).config.mailSenderConfigured).toBe(true);
   });
 });
