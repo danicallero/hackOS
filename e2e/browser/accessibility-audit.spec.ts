@@ -137,6 +137,8 @@ for (const theme of ["light", "dark"]) {
     { path: "/forgot-password", authenticated: false, form: true },
     { path: "/terms", authenticated: false },
     { path: "/privacy", authenticated: false },
+    // #1480: 404 and 500 share the branded full-page recovery component.
+    { path: "/missing-audit-page", authenticated: false, ready: "We couldn't find this page" },
     { path: "/design-system", authenticated: false },
     { path: "/timetable", authenticated: false },
     { path: "/event", authenticated: true, ready: "Challenges and prizes" },

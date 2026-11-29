@@ -19,7 +19,10 @@ detail. Rules:
 - A person must be someone the reporter saved in their diary, the same rule that
   gates reading their profile, and never themselves (400).
 - Reporting the same target again returns the open report; at most 10 reports
-  can be open per attendee (429).
+  can be open per attendee in the viewed edition (409 for a new target).
+  Filing locks the reporter while checking the cap, creating the report, and
+  recording `content_report.created`. The audit row omits the reported content
+  and the attendee’s reason and detail.
 - Reports about and by synthetic review accounts stay inside the fixture scope.
 
 The mobile app offers **Report** at the bottom of a gallery project and on a

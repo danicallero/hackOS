@@ -46,7 +46,7 @@ export function FullPageError({ kind, onAction }: { kind: ErrorKind; onAction: (
           />
         </div>
         <div className="relative z-10 flex flex-col items-center text-center md:items-start md:text-left">
-          <p className="font-display text-[clamp(8rem,20vw,17rem)] leading-none font-bold text-destructive tabular-nums">
+          <p className="font-display text-[clamp(8rem,20vw,17rem)] leading-none font-bold text-[var(--brand-red)] tabular-nums">
             {isNotFound ? "404" : "500"}
           </p>
           <div className="mt-4 space-y-2">

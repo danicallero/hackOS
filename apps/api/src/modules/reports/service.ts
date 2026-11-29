@@ -1,15 +1,8 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { pool, type Queryable, withTransaction } from "../../db/pool.js";
+import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { createAuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
-import { isUniqueViolation } from "../../lib/db-errors.js";
-import {
-  BadRequestError,
-  ConflictError,
-  ForbiddenError,
-  NotFoundError,
-  TooManyRequestsError,
-} from "../../lib/errors.js";
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { savedByReader } from "../directory/service.js";
 import { hasEventAccess } from "../identity/role.js";
 import { canViewProject, projectViewer } from "../projects/policy.js";
@@ -70,47 +63,43 @@ export async function createReport(reporterId: number, input: NewReport) {
     throw new BadRequestError("A report needs a project or a person");
   }
 
-  const findOpen = async (db: Queryable) => {
-    const { rows } = await db.query<{ id: number }>(
+  return withTransaction(async (client) => {
+    // #1481: serialize creates for this reporter before reading the cap.
+    await client.query("SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE", [reporterId]);
+
+    const { rows: existing } = await client.query<{ id: number }>(
       `SELECT id FROM content_reports
         WHERE reporter_id = $1 AND status = 'open' AND event_key = current_edition()
           AND repo_id IS NOT DISTINCT FROM $2 AND target_user_id IS NOT DISTINCT FROM $3`,
       [reporterId, projectId, targetUserId],
     );
-    return rows[0];
-  };
+    if (existing[0]) return { id: existing[0].id, status: "open" as const };
 
-  try {
-    return await insertReport();
-  } catch (err) {
-    // A concurrent identical report won the partial unique index: return it.
-    if (!isUniqueViolation(err)) throw err;
-    const existing = await findOpen(pool);
-    if (!existing) throw err;
-    return { id: existing.id, status: "open" as const };
-  }
-
-  function insertReport() {
-    return withTransaction(async (client) => {
-      const existing = await findOpen(client);
-      if (existing) return { id: existing.id, status: "open" as const };
-      const { rows: open } = await client.query<{ count: number }>(
-        `SELECT count(*)::int AS count FROM content_reports
+    const { rows: open } = await client.query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM content_reports
         WHERE reporter_id = $1 AND status = 'open' AND event_key = current_edition()`,
-        [reporterId],
-      );
-      if ((open[0]?.count ?? 0) >= MAX_OPEN_REPORTS) {
-        throw new TooManyRequestsError("Too many open reports");
-      }
-      const { rows } = await client.query<{ id: number }>(
-        `INSERT INTO content_reports (reporter_id, repo_id, target_user_id, reason, details)
+      [reporterId],
+    );
+    if ((open[0]?.count ?? 0) >= MAX_OPEN_REPORTS) {
+      throw new ConflictError("Too many open reports", { code: "open_report_limit" });
+    }
+
+    const { rows } = await client.query<{ id: number }>(
+      `INSERT INTO content_reports (reporter_id, repo_id, target_user_id, reason, details)
        VALUES ($1, $2, $3, $4, $5)
        RETURNING id`,
-        [reporterId, projectId, targetUserId, input.reason, input.details?.trim() || null],
-      );
-      return { id: (rows[0] as { id: number }).id, status: "open" as const };
+      [reporterId, projectId, targetUserId, input.reason, input.details?.trim() || null],
+    );
+    const { id } = rows[0] as { id: number };
+    await audit(client, {
+      actorId: reporterId,
+      entityType: "content_report",
+      entityId: id,
+      action: "content_report.created",
+      after: { status: "open" },
     });
-  }
+    return { id, status: "open" as const };
+  });
 }
 
 interface ReportRow {
