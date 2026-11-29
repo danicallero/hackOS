@@ -68,10 +68,10 @@ mentions, test counts or mock call counts as a replacement for domain outcomes.
 ## Running API tests locally
 
 API tests use real Postgres and Valkey. The runner discovers every
-`apps/api/test/**/*.test.ts` and checks that each belongs to exactly one of four
+`apps/api/test/**/*.test.ts` and checks that each belongs to exactly one of five
 shards before starting Vitest with explicit include lists. Unknown test directories
 fail this check; add them to `apps/api/scripts/test-integration.mjs`. Root-level
-suites belong to the fourth shard. The measured domain allocation is defined
+suites belong to the fifth shard. The measured domain allocation is defined
 in that script. Each shard resets and migrates its own
 `hackos_test_shard_N` database and runs files serially, then drops its database.
 The runner creates/reuses a separate `${S3_BUCKET:-hackos}-shard-N` bucket for
@@ -86,7 +86,7 @@ shared instance. Keep unrelated dev-server variables such as `WEB_URL` unset
 when running tests that assert the default local origins.
 The full runner assigns each shard a separate Valkey logical database, starting
 at the database in `TEST_VALKEY_URL` (otherwise `VALKEY_URL`, default 0). The
-base index must leave room for four databases within 0–15. Standalone serial
+base index must leave room for five databases within 0–15. Standalone serial
 suites retain their domain defaults unless overridden. Concurrent full runs
 need distinct database names, bucket prefixes and Valkey database ranges.
 
@@ -109,21 +109,21 @@ need distinct database names, bucket prefixes and Valkey database ranges.
   migration and runs the real seed commands, while avoiding an extra database
   checkpoint cycle during cleanup.
 - API shards keep domain ownership and real integration dependencies. Timing
-  measurements balance the four groups. Each shard receives a separate Valkey
+  measurements balance the five groups. Each shard receives a separate Valkey
   database derived from the configured base URL, alongside its own Postgres
   database and S3 bucket.
-- CI runs those four API shards as separate matrix jobs, each with its own
-  runner and services. `API_TEST_SHARD=1` through `4` selects one existing
-  partition; omitting it keeps the local four-shard runner. Discovery still
+- CI runs those five API shards as separate matrix jobs, each with its own
+  runner and services. `API_TEST_SHARD=1` through `5` selects one existing
+  partition; omitting it keeps the local five-shard runner. Discovery still
   validates every test file's ownership before selecting a partition. The
-  migration upgrade check runs on shard 1; the `API integration tests` gate
-  requires every shard to pass.
+  migration upgrade check runs as its own job beside the shards; the `API integration tests` gate
+  requires every shard and that job to pass.
 - Every API shard uses its own S3 bucket locally as well as in CI. Storage is
   checked/provisioned before suites launch with bounded requests; it is not
   silently skipped when unavailable. Failed runs wait for every shard before
   reporting aggregate errors.
 - Web model suites avoid starting jsdom; browser-state suites keep it. Browser
-  CI uses three isolated shard jobs with one worker each; mobile CI uses two workers,
+  CI uses three isolated shard jobs with two workers each, against a production Next.js server; mobile CI uses two workers,
   preserving file/test isolation and all
   current assertions. Native builds compile the host simulator architecture. Device acceptance and
   Android native-module runs stay manual release checks; full CI retains the
@@ -146,6 +146,22 @@ build-tool config, `apps/web/public` or an unlisted file at an app's top level
 `db`, `scripts`, `assets` and `apps/web/src` are compiled by the CI jobs (`tsup` in the
 migration upgrade check, `next build` in the browser shards) and by the post-merge
 `Build images` workflow. The two images build in parallel.
+
+## CI path filtering
+
+The `detect build-relevant changes` job in `ci.yml` runs
+`.github/scripts/classify-pr-jobs.sh` and publishes which heavy suites the changed
+paths can affect: API shards (`apps/api`), web unit tests (`apps/web`), browser smoke
+(`apps/web`, `e2e/browser`) and mobile unit tests (`apps/mobile`, `e2e/mobile`).
+`packages/`, the lockfile, workspace/toolchain files, `scripts/`, the CI workflow and
+any unrecognised path run everything; documentation, `plan/`, `deploy/` and other
+workflows run none of them. `lint`, `typecheck` and the container test always run.
+The required status contexts always report: `API integration tests` and
+`browser critical-flow smoke` are aggregate jobs that accept skipped shards only when
+the classification succeeded and said the suite is irrelevant, and `web unit tests`
+and `mobile unit tests` start every time but skip their steps. If the classification
+job itself fails, every suite runs. New top-level directories are covered by the
+catch-all; add a rule to the script when a path should skip a suite.
 
 ## CI progress logs
 
