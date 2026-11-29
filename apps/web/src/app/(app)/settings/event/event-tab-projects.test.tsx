@@ -58,13 +58,10 @@ describe("project deadlines view", () => {
         </EventConfigProvider>,
       ),
     );
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    });
-    const triggers = [...container.querySelectorAll('button[role="combobox"]')].map(
-      (node) => node.textContent,
-    );
-    expect(triggers).toEqual(["Team only", "Everyone"]);
+    const triggers = () =>
+      [...container.querySelectorAll('button[role="combobox"]')].map((node) => node.textContent);
+    await vi.waitFor(() => expect(triggers()).toHaveLength(2));
+    expect(triggers()).toEqual(["Team only", "Everyone"]);
     expect(onDirtyChange).not.toHaveBeenCalledWith(true);
   });
 
@@ -87,13 +84,10 @@ describe("project deadlines view", () => {
         </EventConfigProvider>,
       ),
     );
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    });
-    const triggers = [...container.querySelectorAll('button[role="combobox"]')].map(
-      (node) => node.textContent,
-    );
-    expect(triggers).toEqual(["Team only", "Staff and sponsors"]);
+    const triggers = () =>
+      [...container.querySelectorAll('button[role="combobox"]')].map((node) => node.textContent);
+    await vi.waitFor(() => expect(triggers()).toHaveLength(2));
+    expect(triggers()).toEqual(["Team only", "Staff and sponsors"]);
     expect(onDirtyChange).not.toHaveBeenCalledWith(true);
   });
 });

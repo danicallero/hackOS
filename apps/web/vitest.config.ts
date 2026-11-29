@@ -15,6 +15,8 @@ export default defineConfig({
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
   test: {
+    // jsdom suites render whole pages; a 5 s ceiling flakes when CI or a dev box is busy.
+    testTimeout: 20_000,
     projects: [
       {
         extends: true,

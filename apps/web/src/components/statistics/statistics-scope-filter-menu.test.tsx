@@ -162,6 +162,6 @@ describe("StatisticsScopeFilterMenu", () => {
         name: "Remove Participant application: All",
       }),
     ).toBeDefined();
-    expect(queryByRole(document.body, "menuitemcheckbox", { name: "Confirmed" })).toBeDefined();
+    expect(queryByRole(document.body, "menuitemcheckbox", { name: "Confirmed" })).toBeNull();
   });
 });
