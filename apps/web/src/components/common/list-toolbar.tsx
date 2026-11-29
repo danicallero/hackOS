@@ -3,7 +3,6 @@
 import { type FilterDefinition, FilterMenu } from "@/components/common/filter-menu";
 import { PageToolbar } from "@/components/common/page-toolbar";
 import { SearchField, type SearchFieldProps } from "@/components/common/search-field";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -29,7 +28,6 @@ export function ListToolbar({
   searchOwnRowWhenNarrow?: boolean;
 }) {
   const { t } = useLocale();
-  const isMobile = useIsMobile();
   const hasFilters = Boolean(filters?.length);
   const toolbar = (
     <PageToolbar
@@ -55,7 +53,7 @@ export function ListToolbar({
       {hasFilters && (
         <FilterMenu
           filters={filters!}
-          iconOnly={isMobile}
+          iconOnly
           className="contents"
           chipsClassName={cn(
             "col-span-full row-start-2 flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain pb-1",

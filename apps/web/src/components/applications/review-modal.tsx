@@ -268,6 +268,8 @@ export function ReviewModal({
   const [editErrors, setEditErrors] = useState<Record<string, string>>({});
   const [savingEdit, setSavingEdit] = useState(false);
   const [confirmRevoke, setConfirmRevoke] = useState(false);
+  const [confirmReaccept, setConfirmReaccept] = useState(false);
+  const [confirmWaitlist, setConfirmWaitlist] = useState(false);
   const [rejectionReason, setRejectionReason] = useState(response.rejection_reason ?? null);
   const [savingReason, setSavingReason] = useState(false);
   const [activeFileIndex, setActiveFileIndex] = useState(0);
@@ -611,6 +613,8 @@ export function ReviewModal({
       responseId={response.id}
       canOverride={canOverride}
       onRequestRevoke={() => setConfirmRevoke(true)}
+      onRequestReaccept={() => setConfirmReaccept(true)}
+      onRequestWaitlist={() => setConfirmWaitlist(true)}
       onAccepted={showApplicantAcceptedToast}
     />
   ) : undefined;
@@ -1042,6 +1046,40 @@ export function ReviewModal({
               void run(t("spotRevoked"), () =>
                 api.post(`/api/responses/${response.id}/revoke-spot`),
               ).finally(() => setConfirmRevoke(false));
+            }}
+          />
+
+          <AlertModal
+            open={confirmReaccept}
+            onOpenChange={setConfirmReaccept}
+            title={t("reaccept")}
+            description={t("reacceptWarning")}
+            cancelLabel={t("cancel")}
+            confirmLabel={t("reaccept")}
+            pending={busy}
+            onConfirm={() => {
+              void run(
+                t("reaccepted"),
+                () => api.post(`/api/responses/${response.id}/re-accept`, undefined),
+                { refresh: false, nextStatus: "accepted" },
+              ).finally(() => setConfirmReaccept(false));
+            }}
+          />
+
+          <AlertModal
+            open={confirmWaitlist}
+            onOpenChange={setConfirmWaitlist}
+            title={t("moveToWaitlist")}
+            description={t("moveToWaitlistWarning")}
+            cancelLabel={t("cancel")}
+            confirmLabel={t("moveToWaitlist")}
+            pending={busy}
+            onConfirm={() => {
+              void run(
+                t("movedToWaitlistToast"),
+                () => api.post(`/api/responses/${response.id}/waitlist`),
+                { refresh: false, nextStatus: "waitlist" },
+              ).finally(() => setConfirmWaitlist(false));
             }}
           />
         </section>

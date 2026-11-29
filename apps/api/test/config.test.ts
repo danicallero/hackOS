@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 // Compose supplies an empty value when the optional fixture secret is unset.
 // Import config only after setting that value so this exercises boot parsing.
@@ -40,5 +40,44 @@ describe("environment config", () => {
     expect(config.LIVE_ACTIVITY_DEADLINE_LEAD_MINUTES).toBe(180);
     expect(config.LIVE_ACTIVITY_ACCREDITATION_LEAD_MINUTES).toBe(60);
     expect(config.LIVE_ACTIVITY_ACCREDITATION_TAIL_MINUTES).toBe(60);
+  });
+
+  // H52: either sender address alone is enough; the unset one mirrors it.
+  async function mailConfig(from: string, authFrom: string) {
+    vi.resetModules();
+    process.env.MAIL_FROM_ADDRESS = from;
+    process.env.MAIL_AUTH_FROM_ADDRESS = authFrom;
+    const { config: fresh } = await import("../src/config.js");
+    return [fresh.MAIL_FROM_ADDRESS, fresh.MAIL_AUTH_FROM_ADDRESS];
+  }
+
+  it("uses the auth sender for notifications when only it is set (H52)", async () => {
+    expect(await mailConfig("", "auth@example.org")).toEqual([
+      "auth@example.org",
+      "auth@example.org",
+    ]);
+  });
+
+  it("uses the notification sender for account mail when only it is set (H52)", async () => {
+    expect(await mailConfig("noreply@example.org", "")).toEqual([
+      "noreply@example.org",
+      "noreply@example.org",
+    ]);
+  });
+
+  it("keeps both senders when both are set, and defaults when neither is (H52)", async () => {
+    expect(await mailConfig("a@example.org", "b@example.org")).toEqual([
+      "a@example.org",
+      "b@example.org",
+    ]);
+    expect(await mailConfig("", "")).toEqual(["noreply@hackos.local", "noreply@hackos.local"]);
+  });
+
+  it("flags a missing mail sender without failing boot, so api-only processes start (H52)", async () => {
+    await mailConfig("", "");
+    const { config: fresh } = await import("../src/config.js");
+    expect(fresh.mailSenderConfigured).toBe(false);
+    await mailConfig("a@example.org", "");
+    expect((await import("../src/config.js")).config.mailSenderConfigured).toBe(true);
   });
 });

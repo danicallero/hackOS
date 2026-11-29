@@ -383,6 +383,11 @@ form metadata, then use Outbox and Sent decisions, but it never receives form
 builder, review, score, note, or response-edit controls solely from that
 capability.
 
+On an application, the tabs are Review, Outbox and Sent decisions; the form
+(`applications:manage`) and duplicates (`applications:review`) are settings
+behind a gear beside the status capsule. Search and answer filters carry across
+the three tabs; the review modal walks the list as it was when opened.
+
 ## Association-aware domain pages
 
 Several domain pages gate access on association facts (`isEnterpriseJudge`,

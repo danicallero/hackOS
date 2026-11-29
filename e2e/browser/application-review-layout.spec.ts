@@ -96,9 +96,8 @@ for (const width of [320, 393, 1440]) {
       await expect(page.getByRole("button", { name: /^Avery Applicant/ })).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       const scoreButton = page.getByRole("button", { name: "Select by score", exact: true });
-      const exportBox = await exportList.boundingBox();
-      const scoreBox = await scoreButton.boundingBox();
-      expect(Math.abs(exportBox!.y - scoreBox!.y)).toBeLessThan(2);
+      // Score selection sits beside the table's select-all checkbox.
+      await expect(scoreButton).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );

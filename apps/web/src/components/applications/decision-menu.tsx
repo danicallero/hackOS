@@ -41,6 +41,8 @@ export function DecisionMenu({
   responseId,
   canOverride,
   onRequestRevoke,
+  onRequestReaccept,
+  onRequestWaitlist,
   onAccepted,
 }: {
   status: ResponseRow["status"];
@@ -50,6 +52,9 @@ export function DecisionMenu({
   responseId: number;
   canOverride: boolean;
   onRequestRevoke: () => void;
+  /** Both send an email at once, so the caller confirms first. */
+  onRequestReaccept: () => void;
+  onRequestWaitlist: () => void;
   onAccepted: () => void;
 }) {
   const { t } = useLocale();
@@ -135,16 +140,7 @@ export function DecisionMenu({
         </>
       )}
       {canWaitlist && (
-        <DropdownMenuItem
-          disabled={busy}
-          onSelect={() =>
-            void run(
-              t("movedToWaitlistToast"),
-              () => api.post(`/api/responses/${responseId}/waitlist`),
-              { refresh: false, nextStatus: "waitlist" },
-            )
-          }
-        >
+        <DropdownMenuItem disabled={busy} onSelect={onRequestWaitlist}>
           {t("moveToWaitlist")}
         </DropdownMenuItem>
       )}
@@ -309,16 +305,7 @@ export function DecisionMenu({
             </DropdownMenuItem>
           )}
           {(status === "rejected" || status === "declined" || status === "expired") && (
-            <DropdownMenuItem
-              disabled={busy}
-              onSelect={() =>
-                void run(
-                  t("reaccepted"),
-                  () => api.post(`/api/responses/${responseId}/re-accept`, undefined),
-                  { refresh: false, nextStatus: "accepted" },
-                )
-              }
-            >
+            <DropdownMenuItem disabled={busy} onSelect={onRequestReaccept}>
               {t("reaccept")}
             </DropdownMenuItem>
           )}

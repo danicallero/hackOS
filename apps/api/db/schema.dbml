@@ -316,6 +316,7 @@ Table application_responses {
   submitted_at "timestamp with time zone"
   updated_at "timestamp with time zone" [not null, default: `now()`]
   user_id integer [not null]
+  waitlist_withdrawn_at "timestamp with time zone" [note: 'H12: when the applicant left the waitlist without ever being offered a place.']
 
   indexes {
   (user_id, application_id) [unique]

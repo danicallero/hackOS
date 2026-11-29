@@ -84,7 +84,8 @@ export async function moveToWaitlist(actorId: number, responseId: number): Promi
 /**
  * H12: an applicant on the waitlist (joined directly or moved there by staff)
  * gives up the chance of a place. Same terminal state as declining an accepted
- * spot, so staff can still re-accept them; the audit action tells them apart.
+ * spot, so staff can still re-accept them. `waitlist_withdrawn_at` (equal to
+ * `declined_at`) and the audit action tell the two apart.
  */
 export async function withdrawFromWaitlist(
   userId: number,
@@ -107,7 +108,9 @@ export async function withdrawFromWaitlist(
       });
     }
     await client.query(
-      `UPDATE application_responses SET status = 'declined', declined_at = now() WHERE id = $1`,
+      `UPDATE application_responses
+          SET status = 'declined', declined_at = now(), waitlist_withdrawn_at = now()
+        WHERE id = $1`,
       [resp.id],
     );
     if (resp.confirmation_token_id) {

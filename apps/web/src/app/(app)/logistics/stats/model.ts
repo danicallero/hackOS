@@ -106,6 +106,7 @@ export interface ApplicationStats {
     confirmed: number;
     rejected: number;
     declined: number;
+    left_waitlist: number;
     expired_confirmations: number;
     still_able_to_confirm: number;
     confirmation_rate: number | null;

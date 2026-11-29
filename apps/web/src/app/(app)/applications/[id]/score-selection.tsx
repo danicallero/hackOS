@@ -1,6 +1,6 @@
 "use client";
 
-import { ChecksIcon } from "@phosphor-icons/react/dist/csr/Checks";
+import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,16 +38,17 @@ export function ScoreSelection({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          className="max-sm:gap-1 max-sm:px-2 max-sm:text-xs max-sm:has-[>svg:first-child]:pl-2"
+        <button
+          type="button"
+          aria-label={t("selectByScore")}
+          title={t("selectByScore")}
           disabled={disabled || rows.length === 0}
+          className="text-muted-foreground hover:text-foreground hover:bg-accent flex size-6 max-md:size-9 items-center justify-center rounded-md disabled:pointer-events-none disabled:opacity-50"
         >
-          <ChecksIcon aria-hidden="true" />
-          {t("selectByScore")}
-        </Button>
+          <CaretDownIcon aria-hidden="true" className="size-3.5" />
+        </button>
       </PopoverTrigger>
-      <PopoverContent align="end" aria-label={t("selectByScore")}>
+      <PopoverContent align="start" aria-label={t("selectByScore")}>
         <form
           className="space-y-3"
           onSubmit={(event) => {

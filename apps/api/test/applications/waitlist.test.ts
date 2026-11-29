@@ -241,6 +241,37 @@ describe("leaving the waitlist", () => {
       [String(responseId)],
     );
     expect(rows.map((r) => r.action)).toContain("waitlist_withdrawn");
+    const { rows: stamps } = await pool.query(
+      `SELECT waitlist_withdrawn_at, declined_at FROM application_responses WHERE id = $1`,
+      [responseId],
+    );
+    expect(stamps[0].waitlist_withdrawn_at).toEqual(stamps[0].declined_at);
+  });
+
+  it("counts a waitlist exit apart from a declined place in the statistics", async () => {
+    const appId = await createApplication();
+    await configure(appId, true);
+    const left = await submit(appId, { waitlist_ack: true });
+    const gaveUp = await submit(appId, { waitlist_ack: true });
+    await pool.query(
+      `UPDATE application_responses
+          SET status = 'declined', declined_at = now(), decision_sent_at = now()
+        WHERE id = $1`,
+      [gaveUp.responseId],
+    );
+    const a = await getApp();
+    await a.inject({
+      method: "POST",
+      url: `/api/applications/${appId}/response/withdraw`,
+      headers: asUser(left.userId),
+    });
+    const { applicationStats } = await import("../../src/modules/applications/stats.js");
+    const stats = (await applicationStats(appId)) as {
+      overview: { declined: number; left_waitlist: number; sent: number };
+    };
+    expect(stats.overview.left_waitlist).toBe(1);
+    expect(stats.overview.declined).toBe(1);
+    expect(stats.overview.sent).toBe(1);
   });
 
   it("lets an applicant moved by staff withdraw, but not one that is only in review", async () => {

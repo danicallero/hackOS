@@ -4481,5 +4481,22 @@
   "moveToWaitlistWarning": "Each applicant is told they weren't selected, the places are full and they're on the waitlist.",
   "statWaitlistCount": "{n} on the waitlist",
   "waitlistSettingLabel": "Waitlist",
-  "waitlistJoinedSpam": "Add that address to your contacts and, if you don't see the email, check Promotions and spam."
+  "waitlistJoinedSpam": "Add that address to your contacts and, if you don't see the email, check Promotions and spam.",
+  "funnelInReview": "In review",
+  "funnelPlaces": "Places taken",
+  "funnelConfirmed": "Confirmations",
+  "funnelAwaiting": "Awaiting reply",
+  "funnelDeclined": "Declined their place",
+  "funnelExpired": "Place expired",
+  "funnelRejected": "Rejected",
+  "funnelLeftWaitlist": "Left the waitlist",
+  "funnelAccepted": "Accepted",
+  "funnelAcceptedUnsent": "Accepted, unsent",
+  "reacceptWarning": "The applicant gets an email with a new link to confirm their place.",
+  "reacceptConfirmTitle": "Re-accept {count}?",
+  "funnelDroppedOut": "Dropped out",
+  "funnelFreePlaces": "Free",
+  "applicationSettings": "Application settings",
+  "noMatches": "No matches",
+  "applicationWorkspaces": "Application stages"
 }

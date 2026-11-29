@@ -20,15 +20,8 @@ import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
-import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
-import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
-import { HourglassIcon } from "@phosphor-icons/react/dist/csr/Hourglass";
-import { SealCheckIcon } from "@phosphor-icons/react/dist/csr/SealCheck";
-import { ShieldSlashIcon } from "@phosphor-icons/react/dist/csr/ShieldSlash";
-import { TimerIcon } from "@phosphor-icons/react/dist/csr/Timer";
-import { UserMinusIcon } from "@phosphor-icons/react/dist/csr/UserMinus";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   DragHandle,
@@ -38,7 +31,7 @@ import {
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { SectionCard } from "@/components/common/section-card";
-import { StatCard, type StatTone, statToneSurfaceClass } from "@/components/common/stat-card";
+import { type StatTone, statToneSurfaceClass } from "@/components/common/stat-card";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { Button } from "@/components/ui/button";
 import {
@@ -55,6 +48,8 @@ import { uiPrefsApi } from "@/lib/logistics";
 import { cn } from "@/lib/utils";
 import { ChartCard } from "./chart-card";
 import { cumulativeDailyRows } from "./cumulative-series";
+import { applicationFunnel } from "./funnel";
+import { FunnelSummary } from "./funnel-summary";
 import type { ApplicationStats } from "./model";
 import type { StatsChartDatum, StatsChartType } from "./stats-chart";
 import {
@@ -76,17 +71,6 @@ interface DistributionDefinition {
 }
 
 const STAT_TONES: StatTone[] = ["neutral", "success", "danger", "warning", "info"];
-
-const DEFAULT_OVERVIEW_TONES: Record<string, StatTone> = {
-  submitted: "info",
-  confirmed: "success",
-  rejected: "danger",
-  rate: "success",
-  declined: "warning",
-  expired: "warning",
-  available: "info",
-  time: "neutral",
-};
 
 // H27: sorting changes each panel's position, never its saved dimensions.
 const sizePreservingRectSortingStrategy: SortingStrategy = (args) => {
@@ -316,10 +300,6 @@ export function BeforePanels({
           onRetry={onRetry}
           editMode={editMode && !preview}
           tone={effectiveLayout.tones.overview ?? "neutral"}
-          kpiTones={effectiveLayout.tones}
-          onToneChange={setTone}
-          kpiOrder={effectiveLayout.overviewOrder}
-          onKpiOrderChange={(overviewOrder) => saveLayout({ ...effectiveLayout, overviewOrder })}
         />
       );
     }
@@ -687,12 +667,7 @@ function OverviewPanel({
   loading,
   error,
   onRetry,
-  editMode,
   tone,
-  kpiTones,
-  onToneChange,
-  kpiOrder,
-  onKpiOrderChange,
 }: {
   stats: ApplicationStats | null;
   loading: boolean;
@@ -700,187 +675,19 @@ function OverviewPanel({
   onRetry: () => void;
   editMode: boolean;
   tone: StatTone;
-  kpiTones: Record<string, StatTone>;
-  onToneChange: (key: string, tone: StatTone) => void;
-  kpiOrder: string[];
-  onKpiOrderChange: (order: string[]) => void;
 }) {
-  const reducedDragMotion = useReducedDragMotion();
-  const [activeKpi, setActiveKpi] = useState<string | null>(null);
   const { t } = useLocale();
-  const confirmed = stats?.overview?.confirmed;
-  const submitted =
-    stats?.overview?.submitted ??
-    Object.entries(stats?.counts_by_status ?? {}).reduce(
-      (total, [status, count]) => total + (status === "draft" ? 0 : count),
-      0,
-    );
   const overview = stats?.overview;
+  const funnel = stats ? applicationFunnel(stats) : null;
   const rate =
     overview?.confirmation_rate != null ? Math.round(overview.confirmation_rate * 100) : null;
-  const kpiSensors = useSortableSensors();
-  const onKpiDragEnd = (event: DragEndEvent) => {
-    if (!event.over || event.active.id === event.over.id) return;
-    const from = kpiOrder.indexOf(String(event.active.id));
-    const to = kpiOrder.indexOf(String(event.over.id));
-    if (from !== -1 && to !== -1) onKpiOrderChange(arrayMove(kpiOrder, from, to));
-  };
-  const cardAction = (
-    key: string,
-    label: string,
-    defaultTone: StatTone,
-    dragHandle?: React.ReactNode,
-  ) =>
-    editMode ? (
-      <div className="flex items-center gap-0.5">
-        {dragHandle}
-        <ToneSelect
-          value={kpiTones[`overview:kpi:${key}`] ?? defaultTone}
-          label={label}
-          onChange={(next) => onToneChange(`overview:kpi:${key}`, next)}
-        />
-      </div>
-    ) : undefined;
-  const cards: Record<string, (dragHandle: React.ReactNode) => React.ReactNode> = {
-    submitted: (dragHandle) => (
-      <StatCard
-        label={t("submittedApplications")}
-        value={submitted}
-        icon={FileTextIcon}
-        tone={kpiTones["overview:kpi:submitted"] ?? DEFAULT_OVERVIEW_TONES.submitted}
-        action={cardAction(
-          "submitted",
-          t("submittedApplications"),
-          DEFAULT_OVERVIEW_TONES.submitted,
-          dragHandle,
-        )}
-        className="h-full"
-      />
-    ),
-    confirmed: (dragHandle) => (
-      <StatCard
-        label={t("confirmed")}
-        value={confirmed ?? "—"}
-        icon={SealCheckIcon}
-        tone={kpiTones["overview:kpi:confirmed"] ?? DEFAULT_OVERVIEW_TONES.confirmed}
-        action={cardAction(
-          "confirmed",
-          t("confirmed"),
-          DEFAULT_OVERVIEW_TONES.confirmed,
-          dragHandle,
-        )}
-        className="h-full"
-      />
-    ),
-    rejected: (dragHandle) => (
-      <StatCard
-        label={t("rejected")}
-        value={overview?.rejected ?? "—"}
-        icon={ShieldSlashIcon}
-        tone={kpiTones["overview:kpi:rejected"] ?? DEFAULT_OVERVIEW_TONES.rejected}
-        action={cardAction("rejected", t("rejected"), DEFAULT_OVERVIEW_TONES.rejected, dragHandle)}
-        className="h-full"
-      />
-    ),
-    rate: (dragHandle) => (
-      <StatCard
-        label={t("confirmationRate")}
-        value={rate === null ? "—" : `${rate}%`}
-        icon={SealCheckIcon}
-        tone={kpiTones["overview:kpi:rate"] ?? DEFAULT_OVERVIEW_TONES.rate}
-        action={cardAction("rate", t("confirmationRate"), DEFAULT_OVERVIEW_TONES.rate, dragHandle)}
-        className="h-full"
-      />
-    ),
-    declined: (dragHandle) => (
-      <StatCard
-        label={t("declinedPlaces")}
-        value={overview?.declined ?? "—"}
-        icon={UserMinusIcon}
-        tone={kpiTones["overview:kpi:declined"] ?? DEFAULT_OVERVIEW_TONES.declined}
-        action={cardAction(
-          "declined",
-          t("declinedPlaces"),
-          DEFAULT_OVERVIEW_TONES.declined,
-          dragHandle,
-        )}
-        className="h-full"
-      />
-    ),
-    expired: (dragHandle) => (
-      <StatCard
-        label={t("expiredConfirmations")}
-        value={overview?.expired_confirmations ?? "—"}
-        icon={TimerIcon}
-        tone={kpiTones["overview:kpi:expired"] ?? DEFAULT_OVERVIEW_TONES.expired}
-        action={cardAction(
-          "expired",
-          t("expiredConfirmations"),
-          DEFAULT_OVERVIEW_TONES.expired,
-          dragHandle,
-        )}
-        className="h-full"
-      />
-    ),
-    available: (dragHandle) => (
-      <StatCard
-        label={t("stillAbleToConfirm")}
-        value={overview?.still_able_to_confirm ?? "—"}
-        icon={HourglassIcon}
-        tone={kpiTones["overview:kpi:available"] ?? DEFAULT_OVERVIEW_TONES.available}
-        action={cardAction(
-          "available",
-          t("stillAbleToConfirm"),
-          DEFAULT_OVERVIEW_TONES.available,
-          dragHandle,
-        )}
-        className="h-full"
-      />
-    ),
-    time: (dragHandle) => (
-      <StatCard
-        label={t("averageConfirmationTime")}
-        value={hours(
-          overview?.average_confirmation_time_hours ?? stats?.time_to_confirm_hours?.avg,
-          t,
-        )}
-        hint={`${t("medianConfirmationTime")}: ${hours(stats?.time_to_confirm_hours?.median, t)}`}
-        icon={ClockIcon}
-        tone={kpiTones["overview:kpi:time"] ?? DEFAULT_OVERVIEW_TONES.time}
-        action={cardAction(
-          "time",
-          t("averageConfirmationTime"),
-          DEFAULT_OVERVIEW_TONES.time,
-          dragHandle,
-        )}
-        className="h-full"
-      />
-    ),
-  };
   return (
     <SectionCard
       title={t("statisticsOverviewPanel")}
       className={cn("@container h-full", statToneSurfaceClass[tone])}
     >
       {loading && !stats ? (
-        <div
-          className="grid gap-3 @sm:grid-cols-2 @lg:grid-cols-3 @2xl:grid-cols-4"
-          role="status"
-          aria-label={t("loading")}
-        >
-          {[
-            "submitted",
-            "confirmed",
-            "rejected",
-            "rate",
-            "declined",
-            "expired",
-            "able",
-            "time",
-          ].map((key) => (
-            <Skeleton key={key} className="h-28 rounded-lg" />
-          ))}
-        </div>
+        <Skeleton className="h-48 rounded-lg" role="status" aria-label={t("loading")} />
       ) : error && !stats ? (
         <div className="space-y-3 rounded-lg border border-destructive/30 p-5" role="alert">
           <p className="text-destructive text-pretty text-sm">{error}</p>
@@ -898,74 +705,20 @@ function OverviewPanel({
           }
         />
       ) : (
-        <DndContext
-          sensors={kpiSensors}
-          collisionDetection={closestCenter}
-          onDragEnd={(event) => {
-            setActiveKpi(null);
-            onKpiDragEnd(event);
-          }}
-          onDragStart={({ active }) => setActiveKpi(String(active.id))}
-          onDragCancel={() => setActiveKpi(null)}
-        >
-          <SortableContext items={kpiOrder} strategy={sizePreservingRectSortingStrategy}>
-            <div className="grid gap-3 @sm:grid-cols-2 @lg:grid-cols-3 @2xl:grid-cols-4">
-              {kpiOrder.map((key) => (
-                <SortableOverviewKpi key={key} id={key} label={key}>
-                  {(dragHandle) => cards[key]?.(dragHandle)}
-                </SortableOverviewKpi>
-              ))}
-            </div>
-          </SortableContext>
-          <DragOverlay dropAnimation={reducedDragMotion ? null : dragOverlayDropAnimation}>
-            {activeKpi && (
-              <div
-                inert
-                aria-hidden="true"
-                className="bg-background rounded-lg shadow-lg outline-2 outline-primary"
-              >
-                {cards[activeKpi]?.(null)}
-              </div>
-            )}
-          </DragOverlay>
-        </DndContext>
+        <div className="space-y-4">
+          {funnel && <FunnelSummary funnel={funnel} />}
+          <p className="text-muted-foreground text-sm">
+            {t("confirmationRate")}: {rate === null ? "—" : `${rate}%`} ·{" "}
+            {t("averageConfirmationTime")}:{" "}
+            {hours(
+              overview?.average_confirmation_time_hours ?? stats.time_to_confirm_hours?.avg,
+              t,
+            )}{" "}
+            ({t("medianConfirmationTime")}: {hours(stats.time_to_confirm_hours?.median, t)})
+          </p>
+        </div>
       )}
     </SectionCard>
-  );
-}
-
-function SortableOverviewKpi({
-  id,
-  label,
-  children,
-}: {
-  id: string;
-  label: string;
-  children: (dragHandle: React.ReactNode) => React.ReactNode;
-}) {
-  const { t } = useLocale();
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id,
-  });
-  return (
-    <div
-      ref={setNodeRef}
-      data-drop-placeholder={isDragging || undefined}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={cn(
-        "min-w-0 motion-reduce:transition-none!",
-        isDragging &&
-          "[&>*]:opacity-0 rounded-lg outline-2 outline-dashed outline-primary bg-primary/5",
-      )}
-    >
-      {children(
-        <DragHandle
-          attributes={attributes}
-          listeners={listeners}
-          label={t("reorderStatisticsKpiAria", { name: label })}
-        />,
-      )}
-    </div>
   );
 }
 

@@ -4481,5 +4481,22 @@
   "moveToWaitlistWarning": "Cada solicitante recibe un aviso: no ha sido seleccionado, las plazas se han llenado y está en la lista de espera.",
   "statWaitlistCount": "{n} en lista de espera",
   "waitlistSettingLabel": "Lista de espera",
-  "waitlistJoinedSpam": "Añade esa dirección a tus contactos y, si no ves el correo, revisa Promociones y spam."
+  "waitlistJoinedSpam": "Añade esa dirección a tus contactos y, si no ves el correo, revisa Promociones y spam.",
+  "funnelInReview": "En revisión",
+  "funnelPlaces": "Plazas ocupadas",
+  "funnelConfirmed": "Confirmaciones",
+  "funnelAwaiting": "Esperando respuesta",
+  "funnelDeclined": "Rechazan su plaza",
+  "funnelExpired": "Plaza caducada",
+  "funnelRejected": "Rechazadas",
+  "funnelLeftWaitlist": "Dejan la lista de espera",
+  "funnelAccepted": "Aceptadas",
+  "funnelAcceptedUnsent": "Aceptadas sin enviar",
+  "reacceptWarning": "La persona recibe un correo con un enlace nuevo para confirmar su plaza.",
+  "reacceptConfirmTitle": "¿Reaceptar {count}?",
+  "funnelDroppedOut": "Renunciadas",
+  "funnelFreePlaces": "Libres",
+  "applicationSettings": "Ajustes de la convocatoria",
+  "noMatches": "Sin coincidencias",
+  "applicationWorkspaces": "Fases de la convocatoria"
 }

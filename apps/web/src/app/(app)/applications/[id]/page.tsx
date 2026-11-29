@@ -21,7 +21,10 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
+import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
+import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
+import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
+import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -29,14 +32,20 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { SaveStatus } from "@/components/common/save-status";
 import { Spinner } from "@/components/common/spinner";
-import { StatCard } from "@/components/common/stat-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import { TabBar } from "@/components/common/tab-bar";
 import { QuestionsCard } from "@/components/forms/questions-card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import {
@@ -45,19 +54,19 @@ import {
 } from "@/hooks/use-unsaved-changes-guard";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import {
-  type ApplicationForm,
-  type ApplicationStats,
-  grantedRoleNameLabel,
-  windowState,
-} from "@/lib/applications";
+import { type ApplicationForm, type ApplicationStats, windowState } from "@/lib/applications";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
+import { cn } from "@/lib/utils";
+import { applicationFunnel } from "../../logistics/stats/funnel";
+import { FunnelSummary } from "../../logistics/stats/funnel-summary";
 import { DuplicatesTab } from "./duplicates-tab";
 import { ApplicationDangerZone, MetadataCard } from "./metadata-card";
+import { useSharedResponseFilters } from "./response-filters";
 import { ResponsesTab } from "./responses-tab";
+import { SendDecisionsModal } from "./send-decisions-modal";
 
 export default function ApplicationDetailPage() {
   const { t } = useLocale();
@@ -72,11 +81,12 @@ export default function ApplicationDetailPage() {
   // H57: a reviewer can see the outbox/sent rows read-only, not just deciders —
   // ResponsesTab/ReviewModal independently gate every actual action on canDecide.
   const canSeeDecisions = canReview || canDecide;
+  // Day-to-day work first; form and duplicates are settings behind the gear.
   const applicationTabs = [
-    canManage ? "builder" : null,
     canReview ? "review" : null,
     canSeeDecisions ? "outbox" : null,
     canSeeDecisions ? "sent" : null,
+    canManage ? "builder" : null,
     canReview ? "duplicates" : null,
   ].filter(
     (value): value is "builder" | "review" | "outbox" | "sent" | "duplicates" => value !== null,
@@ -88,6 +98,7 @@ export default function ApplicationDetailPage() {
     responseRequested && canReview
       ? "review"
       : (applicationTabs[0] as (typeof applicationTabs)[number]);
+  const sharedFilters = useSharedResponseFilters();
   const { tab, setTab } = useUrlTab({ values: applicationTabs, defaultValue: defaultTab });
 
   // H11-H14: every application workspace uses the protected metadata endpoint.
@@ -122,6 +133,7 @@ export default function ApplicationDetailPage() {
     { enabled: canStats && Number.isFinite(id), resourceKey: ["application", id, "overview"] },
   );
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [sendOpen, setSendOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   // The builder (Form settings + Questions) is the only tab with local
@@ -190,7 +202,15 @@ export default function ApplicationDetailPage() {
   }
 
   const w = form ? windowState(form, t) : null;
-
+  // The tabs live inside each list's toolbar row (one row: tabs, search, filters),
+  // and above the settings pages so the way back is always visible.
+  const scopeTabs = canSeeDecisions ? (
+    <TabBar width="content" aria-label={t("applicationWorkspaces")}>
+      {canReview && <TabsTrigger value="review">{t("review")}</TabsTrigger>}
+      <TabsTrigger value="outbox">{t("workspaceOutbox")}</TabsTrigger>
+      <TabsTrigger value="sent">{t("workspaceSentDecisions")}</TabsTrigger>
+    </TabBar>
+  ) : null;
   async function deleteForm() {
     setDeleting(true);
     try {
@@ -209,32 +229,47 @@ export default function ApplicationDetailPage() {
       <PageHeader
         context={<BackLink href="/applications" label={t("applications")} />}
         title={form ? form.name : t("applicationNumber", { id })}
-        state={
+        aside={
           form && w ? (
-            <div className="flex flex-wrap items-center gap-2">
+            <>
               <StatusBadge tone={w.tone}>{w.label}</StatusBadge>
               {/* Form settings and Questions save independently (two buttons,
                   two local statuses) — this aggregate keeps either one's
                   unsaved edit visible even while looking at the other card,
                   or after switching away to a different tab. */}
               {builderDirty && tab !== "builder" && <SaveStatus state="unsaved" />}
-            </div>
-          ) : undefined
-        }
-        meta={
-          form ? (
-            <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-              <div className="flex gap-1.5">
-                <dt className="text-muted-foreground">{t("colGrantedRole")}</dt>
-                <dd className="font-medium">{grantedRoleNameLabel(form.granted_role_name, t)}</dd>
-              </div>
-              {form.capacity != null && (
-                <div className="flex gap-1.5">
-                  <dt className="text-muted-foreground">{t("colQuota")}</dt>
-                  <dd className="font-medium tabular-nums">{form.capacity}</dd>
-                </div>
+              {(canManage || canReview) && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <IconButton
+                      label={t("applicationSettings")}
+                      variant={tab === "builder" || tab === "duplicates" ? "secondary" : "outline"}
+                    >
+                      <GearSixIcon aria-hidden="true" />
+                    </IconButton>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {canManage && (
+                      <DropdownMenuItem onSelect={() => void changeTab("builder")}>
+                        <ListChecksIcon aria-hidden="true" />
+                        {t("formTabLabel")}
+                      </DropdownMenuItem>
+                    )}
+                    {canReview && (
+                      <DropdownMenuItem onSelect={() => void changeTab("duplicates")}>
+                        <CopyIcon aria-hidden="true" />
+                        {t("duplicatesTab")}
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
               )}
-            </dl>
+              {canDecide && tab === "outbox" && (
+                <IconButton label={t("sendDecisions")} onClick={() => setSendOpen(true)}>
+                  <PaperPlaneTiltIcon aria-hidden="true" />
+                </IconButton>
+              )}
+            </>
           ) : undefined
         }
       />
@@ -251,6 +286,15 @@ export default function ApplicationDetailPage() {
         onConfirm={() => void deleteForm()}
       />
 
+      {canDecide && (
+        <SendDecisionsModal
+          id={id}
+          open={sendOpen}
+          onOpenChange={setSendOpen}
+          onSent={() => void refetchStats()}
+        />
+      )}
+
       {canStats && Boolean(statsError) && (
         <ContextualError
           message={apiErrorText(statsError, t, t("couldNotLoadStatistics"))}
@@ -261,30 +305,27 @@ export default function ApplicationDetailPage() {
 
       {applicationTabs.length > 0 && (
         <Tabs value={tab} onValueChange={changeTab}>
-          <TabBar>
-            {canManage && <TabsTrigger value="builder">{t("formTabLabel")}</TabsTrigger>}
-            {canReview && <TabsTrigger value="review">{t("review")}</TabsTrigger>}
-            {canSeeDecisions && <TabsTrigger value="outbox">{t("workspaceOutbox")}</TabsTrigger>}
-            {canSeeDecisions && (
-              <TabsTrigger value="sent">{t("workspaceSentDecisions")}</TabsTrigger>
-            )}
-            {canReview && <TabsTrigger value="duplicates">{t("duplicatesTab")}</TabsTrigger>}
-          </TabBar>
-
           {canManage && (
-            <TabsContent value="builder" className="max-w-(--page-width-content) space-y-6 pt-2">
-              {form ? (
-                <>
-                  <MetadataCard form={form} onSaved={loadForm} onDirtyChange={setMetadataDirty} />
-                  <QuestionsCard form={form} onSaved={loadForm} onDirtyChange={setQuestionsDirty} />
-                  <ApplicationDangerZone onDelete={() => setDeleteOpen(true)} />
-                </>
-              ) : (
-                <EmptyState
-                  title={t("metadataUnavailable")}
-                  description={t("metadataUnavailableDesc")}
-                />
-              )}
+            <TabsContent value="builder" className="space-y-4 pt-2">
+              {scopeTabs}
+              <div className="max-w-(--page-width-content) space-y-6">
+                {form ? (
+                  <>
+                    <MetadataCard form={form} onSaved={loadForm} onDirtyChange={setMetadataDirty} />
+                    <QuestionsCard
+                      form={form}
+                      onSaved={loadForm}
+                      onDirtyChange={setQuestionsDirty}
+                    />
+                    <ApplicationDangerZone onDelete={() => setDeleteOpen(true)} />
+                  </>
+                ) : (
+                  <EmptyState
+                    title={t("metadataUnavailable")}
+                    description={t("metadataUnavailableDesc")}
+                  />
+                )}
+              </div>
             </TabsContent>
           )}
 
@@ -299,6 +340,8 @@ export default function ApplicationDetailPage() {
                 reviewHiddenFields={form?.review_hidden_fields ?? []}
                 onStandardViewSaved={loadForm}
                 workspace="review"
+                shared={sharedFilters}
+                scope={scopeTabs}
               />
             </TabsContent>
           )}
@@ -313,6 +356,8 @@ export default function ApplicationDetailPage() {
                 reviewHiddenFields={form?.review_hidden_fields ?? []}
                 onStandardViewSaved={loadForm}
                 workspace="outbox"
+                shared={sharedFilters}
+                scope={scopeTabs}
               />
             </TabsContent>
           )}
@@ -327,11 +372,14 @@ export default function ApplicationDetailPage() {
                 reviewHiddenFields={form?.review_hidden_fields ?? []}
                 onStandardViewSaved={loadForm}
                 workspace="sent"
+                shared={sharedFilters}
+                scope={scopeTabs}
               />
             </TabsContent>
           )}
           {canReview && (
-            <TabsContent value="duplicates" className="pt-2">
+            <TabsContent value="duplicates" className="space-y-4 pt-2">
+              {scopeTabs}
               <DuplicatesTab
                 id={id}
                 template={form?.template ?? null}
@@ -346,51 +394,5 @@ export default function ApplicationDetailPage() {
 }
 
 function StatsStrip({ stats }: { stats: ApplicationStats }) {
-  const { t } = useLocale();
-  const c = stats.counts_by_status ?? {};
-  const nonDraft = Object.entries(c)
-    .filter(([s]) => s !== "draft")
-    .reduce((a, [, v]) => a + v, 0);
-  const accepted = (c.accepted_internal ?? 0) + (c.accepted ?? 0);
-  const acceptedUnsent = c.accepted_internal ?? 0;
-  const acceptedSent = c.accepted ?? 0;
-  const declined =
-    (c.rejected_internal ?? 0) + (c.rejected ?? 0) + (c.declined ?? 0) + (c.expired ?? 0);
-  const declinedUnsent = c.rejected_internal ?? 0;
-  const declinedSent = c.rejected ?? 0;
-  // Sublines list only the non-zero parts; all-zero shows none.
-  const joinHint = (parts: Array<string | null>) => parts.filter(Boolean).join(" · ") || undefined;
-  const draftCount = stats.draft_count ?? 0;
-  return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <StatCard
-        label={t("responsesLabel")}
-        value={String(nonDraft)}
-        icon={UsersIcon}
-        hint={joinHint([
-          draftCount > 0 ? t("nonDraftHint", { n: draftCount }) : null,
-          (c.waitlist ?? 0) > 0 ? t("statWaitlistCount", { n: c.waitlist ?? 0 }) : null,
-        ])}
-      />
-      <StatCard
-        label={t("acceptedLabel")}
-        value={String(accepted)}
-        hint={joinHint([
-          acceptedUnsent > 0 ? t("statUnsentCount", { n: acceptedUnsent }) : null,
-          acceptedSent > 0 ? t("statSentCount", { n: acceptedSent }) : null,
-        ])}
-      />
-      <StatCard label={t("confirmed")} value={String(c.confirmed ?? 0)} />
-      <StatCard
-        label={t("declined")}
-        value={String(declined)}
-        hint={joinHint([
-          declinedUnsent > 0 ? t("statUnsentCount", { n: declinedUnsent }) : null,
-          declinedSent > 0 ? t("statSentCount", { n: declinedSent }) : null,
-          (c.declined ?? 0) > 0 ? t("statDeclinedCount", { n: c.declined ?? 0 }) : null,
-          (c.expired ?? 0) > 0 ? t("statExpiredCount", { n: c.expired ?? 0 }) : null,
-        ])}
-      />
-    </div>
-  );
+  return <FunnelSummary funnel={applicationFunnel(stats)} className="rounded-xl border p-5" />;
 }
