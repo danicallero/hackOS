@@ -424,7 +424,9 @@ surfaces — never from stacking rounded rectangles around every region.
   retain the larger page-header breathing room; on narrow web screens, the
   fixed sidebar control shares the top band and `PageHeader` reserves adjacent
   inline space for its title. The narrow content inset matches the control's
-  12px top inset so the title line starts beside the button. Vertical
+  12px top inset so the title line starts beside the button. A back link in that row
+  starts one related-item gap (`--space-related`) after the button, in `PageHeader`
+  and in hero headers alike. Vertical
   separation is earned below the component, not by an arbitrary offset above
   it.
 - **Sibling views keep their geometry.** Grouped Home and Projects views share

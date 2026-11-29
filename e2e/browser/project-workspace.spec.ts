@@ -102,6 +102,12 @@ for (const editable of [true, false]) {
       fullPage: true,
       animations: "disabled",
     });
+    // The back arrow keeps a gap from the floating sidebar button on phones.
+    if ((page.viewportSize()?.width ?? 1024) < 768) {
+      const trigger = await page.locator("button[data-sidebar='trigger']").boundingBox();
+      const arrow = await page.locator("[data-back-link] svg").boundingBox();
+      expect(arrow && trigger && arrow.x - (trigger.x + trigger.width)).toBeGreaterThanOrEqual(8);
+    }
     if (!editable) {
       await expect(page.getByRole("button", { name: "Edit project", exact: true })).toHaveCount(0);
       return;
