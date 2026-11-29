@@ -11,7 +11,7 @@ const repositoryRoot = resolve(configDirectory, "../..");
 // worktree and never to another worktree's Next dev server (#1487).
 function defaultPort(): number {
   if (process.env.CI) return 3101;
-  const hash = createHash("sha1").update(repositoryRoot).digest().readUInt16BE(0);
+  const hash = createHash("sha256").update(repositoryRoot).digest().readUInt16BE(0);
   return 4100 + (hash % 2000);
 }
 
