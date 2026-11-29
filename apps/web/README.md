@@ -117,7 +117,20 @@ reaches views that are not mounted (a list behind its detail page), call
 read goes to the API. One endpoint, one key: the public event, challenge and application feeds
 have their keys and fetchers in `lib/public-content.ts`; reading the same URL
 under another key (or raw `api.get`) makes a second request on the same page
-(#1227, enforced by `public-content.test.tsx`). Do not add module-level
+(#1227, enforced by `public-content.test.tsx`). The member's project list and invitations are one entry
+(`MY_PROJECTS_KEY`, read by `fetchMyProjects`), dropped by
+`invalidateProjectReads`, which every project mutation already calls. The diary
+is one entry (`DIARY_KEY` in `lib/diary.ts`) shared by the diary list and a
+person's page: a local edit calls `writeServerState` (`useLiveQuery` follows
+writes, like `useServerResource`) or `invalidateDiary`. Venue-screen
+announcements and the public schedule have shared readers in
+`lib/public-content.ts`. The TV control page and its draft preview share
+`TV_STATE_KEY`/`TV_CONFIG_KEY` (`lib/tv.ts`): the page revalidates them on mount and on every
+TV event, joining a read already in flight, and `setTvMode`/`clearTvMode`/`setTvLanguage`
+write their response. Its embedded `/tv` mirror is a separate document and
+cannot share the cache, so it is the one deliberate extra read; the kiosk
+itself keeps raw reads because it must refetch on every invalidation (#1495).
+Do not add module-level
 caches or `useEffect` + `api.get` reads, and never turn a failed read into an
 empty or hard-coded list: expose `error` and render `ContextualError` with a
 retry.

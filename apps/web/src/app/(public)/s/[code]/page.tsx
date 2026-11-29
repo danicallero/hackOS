@@ -13,6 +13,7 @@ import { PublicTopBar } from "@/components/layout/public-top-bar";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
+import { invalidateDiary } from "@/lib/diary";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
@@ -39,6 +40,7 @@ export default function CompanyTagPage() {
     api
       .post<ScanResult>("/api/me/diary/scan", { code })
       .then((result) => {
+        invalidateDiary();
         if (started.current !== code) return;
         setState({ status: "collected", result });
         // A scanned stand opens the company's own page; it already says who they are.

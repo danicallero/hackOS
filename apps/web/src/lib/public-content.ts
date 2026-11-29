@@ -1,5 +1,6 @@
 import type { PublicEvent } from "@/lib/types";
 import { api } from "./api";
+import { logisticsApi } from "./logistics";
 import { readServerState } from "./server-state";
 
 /**
@@ -37,3 +38,13 @@ export const getPublicSponsors = <T>() =>
   readServerState(["public", "sponsors"], (signal) =>
     api.get<{ items: T[] }>("/api/public/sponsors", { signal }),
   );
+
+/** Announcements shown on venue screens; the TV display and the public page read this one URL. */
+export const fetchPublicAnnouncements = <T>(signal?: AbortSignal) =>
+  api.get<{ items: T[] }>("/api/announcements/public", { signal });
+
+export const getPublicAnnouncements = <T>() =>
+  readServerState(["public", "announcements"], fetchPublicAnnouncements<T>);
+
+export const getPublicSchedule = () =>
+  readServerState(["public", "schedule"], () => logisticsApi.publicSchedule());

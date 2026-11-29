@@ -7,16 +7,17 @@ import { DataTable } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { TabBar } from "@/components/common/tab-bar";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
-import { useLiveReload } from "@/hooks/use-live-reload";
+import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
+import { DIARY_KEY, fetchDiary } from "@/lib/diary";
 import { useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
+import { writeServerState } from "@/lib/server-state";
 import { useSessionContext } from "@/lib/session";
-import { toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
 import { CompanyCollection } from "./company-collection";
 import {
@@ -36,9 +37,6 @@ import {
 } from "./person-row";
 
 export type { DiaryEntry, SponsorCard } from "./diary-actions";
-
-/** Refetch on focus only when the list is older than this. */
-const FOCUS_REFRESH_MS = 30_000;
 
 /** The API orders favorites first, then newest; keep that after local edits. */
 function sortEntries(entries: DiaryEntry[]): DiaryEntry[] {
@@ -90,59 +88,35 @@ function DiaryPage() {
   const { tab, setTab } = useUrlTab<DiaryView>({ values: VIEWS, defaultValue: "people" });
   const { nameOf } = useChallengeNames();
 
-  const [entries, setEntries] = useState<DiaryEntry[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const loadedAt = useRef(0);
-  const hasEntries = useRef(false);
-  const generation = useRef(0);
-
-  const load = useCallback(() => {
-    const mine = ++generation.current;
-    setLoadError(null);
-    api
-      .get<{ items: DiaryEntry[] }>("/api/me/diary")
-      .then((r) => {
-        if (mine !== generation.current) return;
-        loadedAt.current = Date.now();
-        hasEntries.current = true;
-        setEntries(r.items);
-      })
-      .catch((err) => {
-        if (mine !== generation.current) return;
-        const message = apiErrorText(err, t, t("diaryCouldNotLoad"));
-        // A failed background refresh keeps what is already shown.
-        if (hasEntries.current) toast.error(message, t("diary"));
-        else setLoadError(message);
-      });
-  }, [t]);
-
-  useEffect(() => {
-    load();
-    return () => {
-      generation.current += 1;
-    };
-  }, [load]);
-
-  useLiveReload(domainScope(SSE_TOPICS.DIRECTORY), [EVENTS.DOMAIN_CHANGED], load);
-
-  useEffect(() => {
-    function onFocus() {
-      if (Date.now() - loadedAt.current > FOCUS_REFRESH_MS) load();
-    }
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, [load]);
+  const { data, error, stale, refetch } = useLiveQuery(
+    fetchDiary<DiaryEntry>,
+    domainScope(SSE_TOPICS.DIRECTORY),
+    [EVENTS.DOMAIN_CHANGED],
+    { resourceKey: DIARY_KEY },
+  );
+  const entries = data?.items ?? null;
+  // A failed refresh keeps what is already shown; only a failed first read blocks the table.
+  const loadError =
+    entries === null && error ? apiErrorText(error, t, t("diaryCouldNotLoad")) : null;
+  const load = useCallback(() => refetch(), [refetch]);
 
   const [search, setSearch] = useState("");
   const [favouritesOnly, setFavouritesOnly] = useState(false);
 
+  // A local edit becomes the shared diary value, so the person page and the next mount agree.
+  const entriesRef = useRef(entries);
+  useEffect(() => {
+    entriesRef.current = entries;
+  }, [entries]);
   const replaceEntry = useCallback((next: DiaryEntry) => {
-    setEntries((current) =>
-      sortEntries([...(current ?? []).filter((entry) => entry.id !== next.id), next]),
-    );
+    const current = entriesRef.current ?? [];
+    writeServerState(DIARY_KEY, {
+      items: sortEntries([...current.filter((entry) => entry.id !== next.id), next]),
+    });
   }, []);
   const removeEntry = useCallback((id: number) => {
-    setEntries((current) => (current ?? []).filter((item) => item.id !== id));
+    const current = entriesRef.current ?? [];
+    writeServerState(DIARY_KEY, { items: current.filter((item) => item.id !== id) });
   }, []);
   const { handlers, dialogs } = useDiaryMutations({
     onReplace: replaceEntry,
@@ -194,6 +168,7 @@ function DiaryPage() {
           }
         />
       )}
+      {stale && <StaleDataNotice onRetry={load} />}
       <DataTable
         columns={columns}
         data={rows}

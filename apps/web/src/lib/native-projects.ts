@@ -55,8 +55,27 @@ export interface ProjectDefinition {
   template: TemplateField[];
   sections: FormSection[];
 }
+/**
+ * "My projects" list: the member's projects, whether they may create one, and
+ * pending invitations, as one cache entry (#1495). `invalidateProjectReads`
+ * drops it after any project mutation.
+ */
+export const MY_PROJECTS_KEY = ["projects", "mine"] as const;
+export interface MyProjectInvite {
+  id: number;
+  projectId: number;
+  name: string;
+  invitedBy: string | null;
+}
+export async function fetchMyProjects(signal?: AbortSignal) {
+  const [mine, pending] = await Promise.all([
+    api.get<{ projects: NativeProject[]; canCreate: boolean }>("/api/me/projects", { signal }),
+    api.get<{ invites: MyProjectInvite[] }>("/api/me/projects/invites", { signal }),
+  ]);
+  return { projects: mine.projects, canCreate: mine.canCreate, invites: pending.invites };
+}
+
 export const nativeProjects = {
-  mine: () => api.get<{ projects: NativeProject[]; canCreate: boolean }>("/api/me/projects"),
   get: (id: number) => api.get<NativeProject>(`/api/me/projects/${id}`),
   create: (name: string) => api.post<NativeProject>("/api/me/projects", { name }),
   saveDraft: (id: number, responses: Record<string, unknown>, revision: number) =>
@@ -91,6 +110,7 @@ export const nativeProjects = {
 /** H20/H21: returning to a saved project must not resurrect a cached revision. */
 export function invalidateProjectReads(id: number): void {
   invalidateServerState(["projects", "management"]);
+  invalidateServerState(MY_PROJECTS_KEY);
   invalidateServerState(["project-challenges"]);
   invalidateServerState(["project-challenges", "staff"]);
   invalidateServerState(["project", String(id), "staff"]);

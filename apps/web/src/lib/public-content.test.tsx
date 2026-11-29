@@ -14,9 +14,11 @@ import { useShirtSizes } from "@/hooks/use-shirt-sizes";
 import { api } from "@/lib/api";
 import {
   fetchPublicApplications,
+  getPublicAnnouncements,
   getPublicApplications,
   getPublicChallenges,
   getPublicEvent,
+  getPublicSchedule,
   PUBLIC_APPLICATIONS_KEY,
 } from "@/lib/public-content";
 import { resetServerStateForTests, setServerStateIdentity } from "@/lib/server-state";
@@ -71,6 +73,15 @@ describe("public feeds share one request per endpoint (#1227)", () => {
     expect(calls("/api/public/challenges")).toBe(1);
   });
 
+  it("reads announcements and the schedule once for concurrent and repeated readers (#1495)", async () => {
+    await Promise.all([getPublicAnnouncements(), getPublicAnnouncements()]);
+    await getPublicAnnouncements();
+    await Promise.all([getPublicSchedule(), getPublicSchedule()]);
+    await getPublicSchedule();
+    expect(calls("/api/announcements/public")).toBe(1);
+    expect(calls("/api/public/activities")).toBe(1);
+  });
+
   it("keeps every other reader off the raw endpoints", () => {
     const root = join(__dirname, "..");
     // The kiosk must always refetch fresh projections, and the gallery runs on the server.
@@ -88,7 +99,7 @@ describe("public feeds share one request per endpoint (#1227)", () => {
           const rel = relative(root, path);
           if (exempt.has(rel)) continue;
           if (
-            /api\.get\b[^;]*"\/api\/public\/(event|challenges|applications)"/.test(
+            /api\.get\b[^;]*"\/api\/(public\/(event|challenges|applications)|announcements\/public)"/.test(
               readFileSync(path, "utf8"),
             )
           )

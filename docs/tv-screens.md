@@ -253,6 +253,11 @@ The TV control page never edits or overrides those credentials. Both the live
 block and full-screen Wi-Fi mode always read the event configuration, keeping a
 single source of truth for the network shown across the venue.
 
+The control page reads the broadcast state and venue config through the browser
+server-state cache (`TV_STATE_KEY`, `TV_CONFIG_KEY`), so the page and its draft
+preview make one request per URL; the embedded `/tv` mirror is a separate
+document and loads its own data (#1495).
+
 Both surfaces render a **join QR** (`WifiQr`, `wifiJoinCode()`): the standard
 `WIFI:T:…;S:…;P:…;;` payload a phone camera joins from, so nobody types a
 password off a wall. It is generated locally with `qrcode.react` — a venue
