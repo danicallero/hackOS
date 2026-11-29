@@ -136,6 +136,17 @@ comparisons. Keep real-clock tests where server TTL expiry is the behavior
 under test; replacing Valkey expiry with fake JavaScript time would remove the
 integration guarantee. Keep timeouts and coverage intact when tuning workers.
 
+## CI image builds
+
+The pull-request `image build (api|web)` jobs (not required checks) only run when a
+change can break the Docker build alone: the Dockerfiles, `.dockerignore`, the
+lockfile and workspace files, `packages/`, patches, per-app `package.json` and
+build-tool config, `apps/web/public` or an unlisted file at an app's top level
+(`.github/scripts/classify-pr-build.sh`). Source changes under `apps/api/src`,
+`db`, `scripts`, `assets` and `apps/web/src` are compiled by the CI jobs (`tsup` in the
+migration upgrade check, `next build` in the browser shards) and by the post-merge
+`Build images` workflow. The two images build in parallel.
+
 ## CI progress logs
 
 Queue-group fixture checks settle all parallel graph reads before returning a
