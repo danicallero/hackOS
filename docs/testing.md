@@ -136,6 +136,22 @@ comparisons. Keep real-clock tests where server TTL expiry is the behavior
 under test; replacing Valkey expiry with fake JavaScript time would remove the
 integration guarantee. Keep timeouts and coverage intact when tuning workers.
 
+## CI path filtering
+
+The `detect build-relevant changes` job in `ci.yml` runs
+`.github/scripts/classify-pr-jobs.sh` and publishes which heavy suites the changed
+paths can affect: API shards (`apps/api`), web unit tests (`apps/web`), browser smoke
+(`apps/web`, `e2e/browser`) and mobile unit tests (`apps/mobile`, `e2e/mobile`).
+`packages/`, the lockfile, workspace/toolchain files, `scripts/`, the CI workflow and
+any unrecognised path run everything; documentation, `plan/`, `deploy/` and other
+workflows run none of them. `lint`, `typecheck` and the container test always run.
+The required status contexts always report: `API integration tests` and
+`browser critical-flow smoke` are aggregate jobs that accept skipped shards only when
+the classification succeeded and said the suite is irrelevant, and `web unit tests`
+and `mobile unit tests` start every time but skip their steps. If the classification
+job itself fails, every suite runs. New top-level directories are covered by the
+catch-all; add a rule to the script when a path should skip a suite.
+
 ## CI progress logs
 
 Queue-group fixture checks settle all parallel graph reads before returning a
