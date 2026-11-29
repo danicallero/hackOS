@@ -4,6 +4,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { describe, expect, it } from "vitest";
 import yauzl from "yauzl";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
+import { readZipMethods } from "../zip-methods.js";
 import { createApplication, createResponse } from "./fixtures.js";
 
 /** Reads a zip buffer (possibly written with streamed/unknown-size entries,
@@ -133,6 +134,8 @@ describe("bulk file export (H56)", () => {
     ]);
     expect(allEntries["consenting@test.local.pdf"]!.toString()).toBe("content for resume.pdf");
     expect(allEntries["declining@test.local.txt"]!.toString()).toBe("content for resume.txt");
+    // Uploads are stored as they are, not deflated again.
+    expect(Object.values(await readZipMethods(all.rawPayload))).toEqual([0, 0]);
 
     const shared = await a.inject({
       method: "GET",

@@ -745,7 +745,9 @@ export function registerApplicationBatchExportRoutes(app: FastifyInstance): void
           try {
             const object = await getObject(document.fileKey);
             if (object.Body)
-              archive.append(object.Body as Readable, { name: document.archivePath });
+              // Uploads are already compressed formats (PDF, images): storing them
+              // skips a pointless level-9 deflate that dominates large exports.
+              archive.append(object.Body as Readable, { name: document.archivePath, store: true });
           } catch (error) {
             req.log.warn(
               { error, fileKey: document.fileKey, responseId: document.responseId },

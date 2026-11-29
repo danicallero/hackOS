@@ -14,6 +14,7 @@ import {
   createUserWithCapabilities,
   truncateAll,
 } from "../helpers.js";
+import { readZipMethods } from "../zip-methods.js";
 
 function readZipEntries(buf: Buffer): Promise<Record<string, Buffer>> {
   return new Promise((resolve, reject) => {
@@ -429,6 +430,12 @@ describe("batch application export (H56)", () => {
         `documents/application-${applicationId}/${decliningResponseId}-declining@test.local/private_doc-id.pdf`,
       ].sort(),
     );
+
+    // The CSV is deflated; uploads are stored instead of re-compressed.
+    const methods = await readZipMethods(all.rawPayload);
+    for (const [name, method] of Object.entries(methods)) {
+      expect(method, name).toBe(name === "applications.csv" ? 8 : 0);
+    }
 
     const shared = await request("shared");
     expect(shared.statusCode).toBe(200);
