@@ -206,3 +206,4 @@ recordable-activity device scenarios remain blocked: tapping the SwiftUI
 "Enter code manually" button shows no text prompt to Detox on this simulator
 (a repeated tap did not help). Restart/replay acceptance and the 503-proxy
 plumbing are therefore unverified. Container runtime checks require Docker, unavailable on this host.
+
