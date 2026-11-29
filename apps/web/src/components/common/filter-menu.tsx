@@ -130,7 +130,7 @@ export function FilterMenu({
             <FunnelIcon aria-hidden="true" />
             {!iconOnly && t("filtersLabel")}
             {active.length > 0 && (
-              <span className="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs tabular-nums">
+              <span className="absolute -top-1.5 -right-1.5 flex size-[18px] items-center justify-center rounded-full bg-primary text-primary-foreground text-[11px] tabular-nums">
                 {activeCount}
               </span>
             )}
