@@ -7,6 +7,7 @@ for (const width of [1440, 393]) {
     page,
   }, info) => {
     test.skip(info.project.name !== "chromium", "Pointer destination regression");
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width, height: 1000 });
     let persistedTemplate: Record<string, unknown>[] | null = null;
     await page.route("**/api/**", async (route) => {
@@ -82,8 +83,6 @@ for (const width of [1440, 393]) {
     const target = (await destination.boundingBox())!;
     await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 20 });
     await page.mouse.up();
-    // Let the shared 200 ms drop animation and sensor click suppression settle.
-    await page.waitForTimeout(250);
     const section = page.getByRole("region", { name: "About you", exact: true });
     await expect(section.getByText("Alpha field", { exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Save questions", exact: true }).click();

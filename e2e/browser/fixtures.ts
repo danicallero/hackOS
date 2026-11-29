@@ -31,15 +31,6 @@ export class SignInPage {
     const cookieNotice = this.page.locator('aside[aria-labelledby="cookie-notice-title"]');
     if (await cookieNotice.isVisible()) await cookieNotice.locator("button").click();
   }
-
-  async fillCredentials(email: string, password: string) {
-    await this.email.fill(email);
-    await this.password.fill(password);
-  }
-
-  async submitCredentials() {
-    await this.submit.click();
-  }
 }
 
 /** Minimal authenticated profile for browser checks of the shared app shell. */

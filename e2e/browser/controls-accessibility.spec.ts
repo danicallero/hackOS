@@ -21,6 +21,7 @@ test("sign-in focuses the invalid password and exposes its inline error", async 
   await expect(signIn.password).toHaveAttribute("aria-invalid", "true");
   const message = page.locator('[data-slot="form-message"]');
   await expect(message).toBeVisible();
+  await expect(signIn.error).toHaveCount(0);
   const messageId = await message.getAttribute("id");
   expect((await signIn.password.getAttribute("aria-describedby"))?.split(" ")).toContain(messageId);
   // The reveal button remains keyboard operable and preserves the input value.
@@ -161,12 +162,12 @@ test("forced colors retain a visible native input outline", async ({ signIn, pag
   await expect(signIn.email).toHaveCSS("outline-width", "2px");
 });
 
-test("toast actions persist and expose independent native controls", async ({ signIn, page }) => {
+test("toast actions persist and expose independent native controls", async ({ page }) => {
+  await page.clock.install();
   await page.addInitScript(() => {
     localStorage.setItem("hackos-language", "en");
     localStorage.setItem("hackos.cookie-notice.dismissed", "true");
   });
-  await signIn.open();
   await page.goto("/design-system");
   await page.getByRole("button", { name: "Show feedback with an action" }).click();
   const toast = page.locator("[data-sileo-toast]");
@@ -174,7 +175,7 @@ test("toast actions persist and expose independent native controls", async ({ si
   const undo = toast.getByRole("button", { name: "Undo", exact: true });
   await expect(undo).toBeVisible();
   // Cross the old 6–8 second expiry and verify keyboard access remains.
-  await page.waitForTimeout(8_100);
+  await page.clock.fastForward(8_100);
   await expect(undo).toBeVisible();
   await undo.focus();
   await page.keyboard.press("Enter");

@@ -141,8 +141,10 @@ test("review modal honours the standard view, view all and personal choices", as
 
   await dialog.getByRole("button", { name: "Choose visible answers" }).click();
   await expect(page.getByRole("checkbox", { name: "Home city" })).toBeVisible();
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: testInfo.outputPath("review-choose-answers.png") });
+  await page.screenshot({
+    animations: "disabled",
+    path: testInfo.outputPath("review-choose-answers.png"),
+  });
   await page.getByRole("checkbox", { name: "Home city" }).click();
   await page.keyboard.press("Escape");
   await expect(dialog.getByText("Home city")).toHaveCount(0);
