@@ -176,6 +176,7 @@ async function doConfirm(
     entityId: resp.id,
     action: "confirmed",
     source: via,
+    actorKind: "user",
     before: { status: "accepted" },
     after: { status: "confirmed", grantedRoleIds },
   });
@@ -226,22 +227,20 @@ async function doDecline(
   return { status: "declined", alreadyDeclined: false, voidedPassIds };
 }
 
-/**
- * Email-link confirm (H15). The token identifies the applicant for this one
- * action; it never becomes a session. On success the caller also gets a scoped
- * wallet credential (issue #369) so the landing page can offer "add to Apple /
- * Google Wallet" to someone who is not — and need not become — signed in.
- */
-export async function confirmByToken(token: string): Promise<EmailConfirmResult> {
+/** The authenticated owner can confirm through the emailed link (H15). */
+export async function confirmByToken(token: string, userId: number): Promise<EmailConfirmResult> {
   return withTransaction(async (client) => {
     await lockRoleGraph(client);
     const resp = await lockVerifiedResponseByToken(client, token, "confirmation");
+    if (resp.user_id !== userId) {
+      throw new ForbiddenError("Not your application");
+    }
     if (resp.status !== "accepted") {
       throw new ConflictError("This confirmation link has already been used", {
         code: "confirmation_used",
       });
     }
-    const result = await doConfirm(client, resp, "email_link", resp.user_id);
+    const result = await doConfirm(client, resp, "email_link", userId);
     const grant = result.ticketToken
       ? await issueWalletAccessToken(client, resp.user_id, "ticket")
       : null;

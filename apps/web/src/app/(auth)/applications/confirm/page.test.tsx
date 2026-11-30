@@ -101,10 +101,12 @@ describe("acceptance confirmation", () => {
     expect(state.signOut).toHaveBeenCalledOnce();
   });
 
-  it("leaves an anonymous visitor without a session", async () => {
+  it("sends a signed-out visitor to sign in before confirming", async () => {
     state.currentUserId = null;
     state.sessionStatus = "unauthenticated";
     await act(async () => root.render(<ConfirmSpotPage />));
+    expect(container.querySelector('a[href="/login?next=%2Fmy-applications"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="ticket-qr"]')).toBeNull();
     expect(state.signOut).not.toHaveBeenCalled();
   });
 });

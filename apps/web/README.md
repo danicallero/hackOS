@@ -824,7 +824,9 @@ Their landing pages clear the fragment and require a deliberate action before
 submitting a token in a request body. Confirmation and decline pages send no
 referrer; email verification sends only the web origin so the browser's native
 POST passes the API's Origin check. None are cached. A scanner's GET therefore
-cannot confirm, decline or verify an account.
+cannot confirm, decline or verify an account. Confirmation also requires the
+applicant's session. Signed-out visitors are sent to My applications after
+sign-in, with no email token in the return URL.
 
 ## Personal profile layout (H6/H7/H8)
 

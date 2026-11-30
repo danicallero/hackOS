@@ -169,6 +169,7 @@ describe("one place, a waitlist and a freed place (H11-H15)", () => {
     const confirmed = await a.inject({
       method: "POST",
       url: "/api/applications/confirm",
+      headers: asUser(late),
       payload: { token: await latestConfirmationToken(late) },
     });
     expect(confirmed.statusCode).toBe(200);
