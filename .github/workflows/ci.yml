@@ -96,7 +96,7 @@ jobs:
     needs: changes
     # Fail open: if the path classification itself failed its output is empty and
     # the suite runs.
-    if: always() && github.event.pull_request.draft != true && needs.changes.outputs.api != 'false'
+    if: ${{ !cancelled() && github.event.pull_request.draft != true && needs.changes.outputs.api != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -201,7 +201,7 @@ jobs:
   migration-upgrade:
     name: API migration upgrade path
     needs: changes
-    if: always() && github.event.pull_request.draft != true && needs.changes.outputs.api != 'false'
+    if: ${{ !cancelled() && github.event.pull_request.draft != true && needs.changes.outputs.api != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -252,7 +252,7 @@ jobs:
   api-test-summary:
     name: API integration tests
     needs: [changes, api-test, migration-upgrade]
-    if: always() && github.event.pull_request.draft != true
+    if: ${{ !cancelled() && github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -275,7 +275,7 @@ jobs:
   web-test:
     name: web unit tests
     needs: changes
-    if: always() && github.event.pull_request.draft != true
+    if: ${{ !cancelled() && github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -300,7 +300,7 @@ jobs:
     name: browser smoke shard ${{ matrix.shard }}/3
     timeout-minutes: 30
     needs: changes
-    if: always() && github.event.pull_request.draft != true && needs.changes.outputs.browser != 'false'
+    if: ${{ !cancelled() && github.event.pull_request.draft != true && needs.changes.outputs.browser != 'false' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -418,7 +418,7 @@ jobs:
   browser-smoke-summary:
     name: browser critical-flow smoke
     needs: [changes, browser-smoke]
-    if: always() && github.event.pull_request.draft != true
+    if: ${{ !cancelled() && github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -437,7 +437,7 @@ jobs:
   mobile-test:
     name: mobile unit tests
     needs: changes
-    if: always() && github.event.pull_request.draft != true
+    if: ${{ !cancelled() && github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:

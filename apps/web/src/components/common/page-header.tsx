@@ -79,7 +79,7 @@ export function PageHeader({
       {headingLevel === 1 && <PageTitle title={tabTitle ?? title} />}
       <div
         className={cn(
-          "flex min-w-0 items-start gap-(--space-related) md:pl-0",
+          "relative flex min-w-0 items-start gap-(--space-related) md:pl-0",
           aside && "md:flex-1",
           // The sidebar control sits beside a shell notice when one is shown, not over the title.
           reserveNavigation && "pl-12 group-has-[[data-shell-notice]]/shell:pl-0 md:pl-0",
@@ -97,7 +97,17 @@ export function PageHeader({
             )}
           >
             <Heading className="type-page-title text-balance">{title}</Heading>
-            {aside && <div className="ml-auto flex items-center gap-2">{aside}</div>}
+            {aside && (
+              <div
+                className={cn(
+                  "ml-auto flex items-center gap-2",
+                  // On phones the actions share the floating sidebar control's row.
+                  context && reserveNavigation && "max-md:absolute max-md:top-0 max-md:right-0",
+                )}
+              >
+                {aside}
+              </div>
+            )}
           </div>
           {(state || meta) && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
