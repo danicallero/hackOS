@@ -338,6 +338,7 @@ Table applications {
   description text
   event_key text [not null, default: `current_edition()`]
   id integer [pk, increment, not null]
+  last_decision_wave integer [not null, default: `1`]
   name text [not null]
   open_at "timestamp with time zone"
   review_hidden_fields "text[]" [not null, default: `'{}'::text[]`]

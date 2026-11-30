@@ -57,9 +57,8 @@ export function FunnelSummary({
       value: f.acceptedTotal,
       unsent: f.acceptedUnsent,
       waves: f.internalDecisionsByWave.filter((entry) => entry.status === "accepted_internal"),
-      lines: lines([
-        f.acceptedSent > 0 ? `${f.acceptedSent} ${t("funnelAwaiting").toLowerCase()}` : null,
-      ]),
+      awaitingReply: f.acceptedSent,
+      lines: [],
     },
     {
       key: "confirmed",
@@ -189,15 +188,28 @@ export function FunnelSummary({
             <dd className="text-2xl font-semibold tabular-nums">{item.value}</dd>
             {Boolean(item.unsent) && (
               <div className="text-muted-foreground flex items-center gap-1 text-xs">
-                <span>{t("statUnsentCount", { n: item.unsent ?? 0 })}</span>
+                <span className="relative">
+                  {item.key === "accepted" && (
+                    <FunnelSwatches colors={item.waves?.map(({ wave }) => waveColors.get(wave))} />
+                  )}
+                  {t("statUnsentCount", { n: item.unsent ?? 0 })}
+                </span>
                 {item.waves && item.waves.length > 0 && (
                   <WaveCountTooltip
                     label={`${item.label} · ${t("pendingDecisionsByWave")}`}
                     waves={item.waves}
-                    waveColors={waveColors}
+                    waveColors={item.key === "accepted" ? waveColors : undefined}
                   />
                 )}
               </div>
+            )}
+            {Boolean(item.awaitingReply) && (
+              <p className="text-muted-foreground text-xs">
+                <span className="relative">
+                  <FunnelSwatches awaitingReply />
+                  {item.awaitingReply} {t("funnelAwaiting").toLowerCase()}
+                </span>
+              </p>
             )}
             {item.lines.map((line) => (
               <p key={line} className="text-muted-foreground text-xs">
@@ -211,6 +223,34 @@ export function FunnelSummary({
   );
 }
 
+function FunnelSwatches({
+  colors,
+  awaitingReply = false,
+}: {
+  colors?: Array<string | undefined>;
+  awaitingReply?: boolean;
+}) {
+  const swatches = colors?.length ? colors : [undefined];
+  return (
+    <span
+      aria-hidden="true"
+      data-slot="funnel-swatches"
+      className="pointer-events-none absolute end-full top-1/2 me-1.5 flex -translate-y-1/2"
+    >
+      {swatches.map((backgroundColor) => (
+        <span
+          key={backgroundColor ?? "default"}
+          className={cn(
+            "ring-background -ms-0.5 size-1.5 shrink-0 rounded-full ring-1 first:ms-0",
+            awaitingReply ? "bg-success/55" : "bg-warning",
+          )}
+          style={{ backgroundColor }}
+        />
+      ))}
+    </span>
+  );
+}
+
 function WaveCountTooltip({
   label,
   waves,
@@ -218,7 +258,7 @@ function WaveCountTooltip({
 }: {
   label: string;
   waves: Array<{ wave: number; count: number }>;
-  waveColors: Map<number, string>;
+  waveColors?: Map<number, string>;
 }) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
@@ -242,11 +282,13 @@ function WaveCountTooltip({
         <ul className="space-y-0.5">
           {waves.map(({ wave, count }) => (
             <li key={wave} className="flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="size-1.5 shrink-0 rounded-full bg-warning"
-                style={{ backgroundColor: waveColors.get(wave) }}
-              />
+              {waveColors && (
+                <span
+                  aria-hidden="true"
+                  className="size-1.5 shrink-0 rounded-full bg-warning"
+                  style={{ backgroundColor: waveColors.get(wave) }}
+                />
+              )}
               <span>{t("decisionWave", { wave })}</span>
               <strong className="ms-auto ps-2 tabular-nums">{count}</strong>
             </li>

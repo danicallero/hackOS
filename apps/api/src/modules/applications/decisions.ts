@@ -279,7 +279,7 @@ export async function sendDecision(
     const token = await sendOne(client, actorId, resp, app);
     if (resp.decision_wave === app.active_decision_wave) {
       const completed = await client.query(
-        `UPDATE applications SET active_decision_wave = active_decision_wave + 1
+        `UPDATE applications SET active_decision_wave = last_decision_wave + 1
           WHERE id = $1 AND NOT EXISTS (
             SELECT 1 FROM application_responses
              WHERE application_id = $1 AND decision_wave = $2
@@ -295,7 +295,7 @@ export async function sendDecision(
           entityId: app.id,
           action: "decision_wave_completed",
           before: { active_decision_wave: app.active_decision_wave },
-          after: { active_decision_wave: app.active_decision_wave + 1 },
+          after: { active_decision_wave: app.last_decision_wave + 1 },
         });
       }
     }
@@ -319,7 +319,7 @@ export async function sendDecisionsBatch(
   // guard a typo/removed application looked like a successful empty batch.
   const form = await requireApplication(pool, applicationId);
   const wave = include.wave ?? form.active_decision_wave;
-  if (wave > form.active_decision_wave) throw new NotFoundError("Decision wave not found");
+  if (wave > form.last_decision_wave) throw new NotFoundError("Decision wave not found");
 
   // Do not hold response locks while discovering the batch. Each individual
   // sendDecision() reacquires the target user first, then the response, so an
