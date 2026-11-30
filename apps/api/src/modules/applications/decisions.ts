@@ -275,8 +275,30 @@ export async function sendDecision(
     if (resp.decision_sent_at) {
       throw new ConflictError("Decision already sent", { code: "already_sent" });
     }
-    const app = await requireApplication(client, resp.application_id);
+    const app = await lockApplication(client, resp.application_id);
     const token = await sendOne(client, actorId, resp, app);
+    if (resp.decision_wave === app.active_decision_wave) {
+      const completed = await client.query(
+        `UPDATE applications SET active_decision_wave = active_decision_wave + 1
+          WHERE id = $1 AND NOT EXISTS (
+            SELECT 1 FROM application_responses
+             WHERE application_id = $1 AND decision_wave = $2
+               AND status IN ('accepted_internal', 'rejected_internal', 'waitlist_internal')
+               AND decision_sent_at IS NULL
+          )`,
+        [app.id, app.active_decision_wave],
+      );
+      if (completed.rowCount) {
+        await audit(client, {
+          actorId,
+          entityType: "application",
+          entityId: app.id,
+          action: "decision_wave_completed",
+          before: { active_decision_wave: app.active_decision_wave },
+          after: { active_decision_wave: app.active_decision_wave + 1 },
+        });
+      }
+    }
     const { rows } = await client.query(`SELECT * FROM application_responses WHERE id = $1`, [
       responseId,
     ]);

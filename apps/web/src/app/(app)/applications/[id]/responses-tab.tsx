@@ -157,8 +157,17 @@ export function ResponsesTab({
   const [waveBusy, setWaveBusy] = useState(false);
   const [sendWave, setSendWave] = useState<number | null>(null);
   const activeWave = responsesData?.active_decision_wave ?? 1;
-  const wave = selectedWave ?? activeWave;
-  const waves = Array.from({ length: activeWave }, (_, index) => index + 1);
+  const waves = useMemo(
+    () =>
+      [
+        ...new Set([
+          activeWave,
+          ...rowsForWorkspace(allRows, "outbox").map((row) => row.decision_wave ?? 1),
+        ]),
+      ].sort((a, b) => a - b),
+    [activeWave, allRows],
+  );
+  const wave = selectedWave !== null && waves.includes(selectedWave) ? selectedWave : activeWave;
   // A new snapshot clears optimistic decisions and keeps the reviewer's
   // selection, dropping rows that no longer exist (#1012).
   const [syncedResponses, setSyncedResponses] = useState(responsesData);

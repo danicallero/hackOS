@@ -59,6 +59,27 @@ export async function moveDecisionWave(
     if (rows.length !== ids.length) {
       throw new ConflictError("Some decisions moved or are no longer awaiting communication");
     }
+    // Serialize destination validation with the final send, after locking the
+    // responses so sends and moves acquire locks in the same order (H14).
+    const {
+      rows: [lockedForm],
+    } = await client.query<{ active_decision_wave: number }>(
+      "SELECT active_decision_wave FROM applications WHERE id = $1 FOR UPDATE",
+      [applicationId],
+    );
+    if (toWave !== lockedForm?.active_decision_wave) {
+      const pending = await client.query(
+        `SELECT 1 FROM application_responses
+          WHERE application_id = $1 AND decision_wave = $2 AND NOT (id = ANY($3::integer[]))
+            AND status IN ('accepted_internal', 'rejected_internal', 'waitlist_internal')
+            AND decision_sent_at IS NULL
+          LIMIT 1`,
+        [applicationId, toWave, ids],
+      );
+      if (!pending.rowCount)
+        throw new ConflictError("The destination wave has no pending decisions");
+    }
+
     await auditMany(
       client,
       rows.map(({ id }) => ({

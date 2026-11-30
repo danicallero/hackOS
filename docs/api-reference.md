@@ -242,7 +242,9 @@ recorded from then on. Changing an already pending decision keeps its wave.
 Staff with `applications:decide` can move pending responses between existing
 waves. Sending a wave processes only its selected outcomes, and rechecks the
 wave on each locked response before sending. Outbox readers can switch between
-waves. The form-wide send endpoint defaults to the active wave if none is given.
+waves with pending decisions. Communicating the last decision in the active
+wave starts the next wave automatically. The form-wide send endpoint defaults
+to the active wave if none is given.
 
 **Waitlist (H11–H14).** Staff switch a form's `waitlist_enabled` by hand to
 turn applying into joining a waitlist; a closed window still closes the form

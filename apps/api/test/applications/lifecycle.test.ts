@@ -2136,6 +2136,34 @@ describe("decision waves (H14)", () => {
     expect((await getResponse(first)).status).toBe("accepted");
     expect((await getResponse(second)).status).toBe("accepted");
     expect((await getResponse(third)).status).toBe("accepted_internal");
+    const final = await a.inject({
+      method: "POST",
+      url: `/api/responses/${third}/send-decision`,
+      headers,
+    });
+    expect(final.statusCode, final.body).toBe(200);
+    const next = await a.inject({
+      method: "GET",
+      url: `/api/applications/${appId}/responses`,
+      headers,
+    });
+    expect(next.json().active_decision_wave).toBe(3);
+    const fresh = await createResponse(await createUser(), appId, { status: "accepted_internal" });
+    const reopen = await a.inject({
+      method: "POST",
+      url: `/api/applications/${appId}/decision-waves/move`,
+      headers,
+      payload: { response_ids: [fresh], from_wave: 3, to_wave: 2 },
+    });
+    expect(reopen.statusCode).toBe(409);
+    const list = await a.inject({
+      method: "GET",
+      url: `/api/applications/${appId}/responses`,
+      headers,
+    });
+    expect(list.json().responses).toContainEqual(
+      expect.objectContaining({ id: fresh, status: "accepted_internal", decision_wave: 3 }),
+    );
   });
 });
 
