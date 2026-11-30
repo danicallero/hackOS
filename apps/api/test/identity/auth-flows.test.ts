@@ -2,7 +2,7 @@ import "./env.js";
 import { describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { createApplication } from "../applications/fixtures.js";
-import { buildTestApp, ensureApplicationFormVersion, useTestApp } from "../helpers.js";
+import { asUser, buildTestApp, ensureApplicationFormVersion, useTestApp } from "../helpers.js";
 
 /**
  * Better Auth integration (H1-H5): real sign-up/sign-in/sign-out against
@@ -313,6 +313,7 @@ describe("H1 verified-email transaction boundary", () => {
     const blockedConfirm = await a.inject({
       method: "POST",
       url: "/api/applications/confirm",
+      headers: asUser(userId),
       payload: { token: confirmation.token },
     });
     expect(blockedConfirm.statusCode).toBe(403);
@@ -351,6 +352,7 @@ describe("H1 verified-email transaction boundary", () => {
     const confirmed = await a.inject({
       method: "POST",
       url: "/api/applications/confirm",
+      headers: asUser(userId),
       payload: { token: confirmation.token },
     });
     expect(confirmed.statusCode).toBe(200);

@@ -282,13 +282,13 @@ required shirt size from optional dietary information. Wallet-pass conventions:
   pasted into either box fills both — parsing lives in
   `apps/web/src/lib/coords.ts`; the API itself only speaks signed decimals.
 
-## 4. Getting a pass without a session — the confirmation flow (issue #369)
+## 4. Getting a pass after confirming a place (H15)
 
 The acceptance email's "Accept my spot" link (H15) lands on
 `apps/web/src/app/(auth)/applications/confirm/page.tsx`, which POSTs the token
-to the public `POST /api/applications/confirm`. That token is an **identity
-assertion for one action, never a session**, and the landing page is built
-around that rule:
+to `POST /api/applications/confirm` after an explicit click. The endpoint
+requires a verified session belonging to the applicant. Visitors without
+a session sign in to My applications and confirm from their application.
 
 - The confirm response carries `wallet_token` (plus `user_id` and a masked
   email). It is a row in `wallet_access_tokens`
@@ -306,9 +306,8 @@ around that rule:
   at the door.
 - The page shows the holder’s name and masked email, Wallet buttons and the
   ticket QR together. A session belonging to the holder is preserved and
-  "Go to app" opens the schedule. A different account is signed out with an
-  explicit notice; anonymous visitors continue through `/login`. The token
-  itself never creates a session, and scoped pass requests always use its owner.
+  the onboarding button opens the onboarding journey. Scoped pass requests
+  always use the credential’s owner.
 
 `WalletButtons` (`apps/web/src/components/common/wallet-buttons.tsx`) is shared
 by this page and the Wallet section of My profile (`/settings/profile?tab=wallet`); passing `accessToken` switches it to

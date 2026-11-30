@@ -79,6 +79,8 @@ export const applicationExportBody = z
       .max(APPLICATION_EXPORT_STATUSES.length),
     fields: z.array(applicationExportFieldSchema).min(1).max(200),
     application_ids: z.array(z.coerce.number().int().positive()).min(1).max(200).optional(),
+    response_ids: z.array(z.coerce.number().int().positive()).min(1).max(5000).optional(),
+    exclude_personal_data: z.boolean().default(false),
     documents: z.enum(["none", "all", "shared"]).default("none"),
     language: z.enum(["es", "gl", "en"]).default("es"),
   })

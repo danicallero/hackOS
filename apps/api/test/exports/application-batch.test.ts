@@ -446,6 +446,68 @@ describe("batch application export (H56)", () => {
     ]);
   });
 
+  it("narrows the export to the given response ids and exports waitlisted responses (H56)", async () => {
+    const staff = await createUserWithCapabilities([CAPABILITIES.EXPORTS_RUN]);
+    const applicationId = await createApplication({ name: "Main form" });
+    const first = await createUser({ email: "first@test.local" });
+    const second = await createUser({ email: "second@test.local" });
+    const firstId = await createResponse(first, applicationId, { status: "waitlist" });
+    await createResponse(second, applicationId, { status: "waitlist" });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/exports/applications.zip",
+      headers: { ...asUser(staff), "content-type": "application/json" },
+      payload: {
+        statuses: ["waitlist"],
+        fields: [{ source: "profile", key: "email" }],
+        response_ids: [firstId],
+      },
+    });
+    expect(response.statusCode).toBe(200);
+    const csv = (await readZipEntries(response.rawPayload))["applications.csv"]?.toString();
+    expect(csv).toContain("first@test.local");
+    expect(csv).not.toContain("second@test.local");
+  });
+
+  it("refuses personal columns and anonymizes archived file names without personal data (H56)", async () => {
+    const staff = await createUserWithCapabilities([CAPABILITIES.EXPORTS_RUN]);
+    const applicationId = await createApplication({
+      name: "Documents form",
+      template: fileTemplate,
+    });
+    const applicant = await createUser({ email: "someone@test.local" });
+    const key = await putUpload(applicationId, applicant, "cv", "Jane_Doe_CV.pdf");
+    const responseId = await createResponse(applicant, applicationId, {
+      status: "accepted",
+      responses: { cv: key },
+    });
+    const post = (fields: unknown[]) =>
+      app.inject({
+        method: "POST",
+        url: "/api/exports/applications.zip",
+        headers: { ...asUser(staff), "content-type": "application/json" },
+        payload: {
+          statuses: ["accepted"],
+          fields,
+          documents: "all",
+          exclude_personal_data: true,
+        },
+      });
+
+    const refused = await post([{ source: "profile", key: "email" }]);
+    expect(refused.statusCode).toBe(400);
+
+    const ok = await post([{ source: "metadata", key: "status" }]);
+    expect(ok.statusCode).toBe(200);
+    const entries = await readZipEntries(ok.rawPayload);
+    expect(Object.keys(entries).sort()).toEqual([
+      "applications.csv",
+      `documents/application-${applicationId}/${responseId}/cv.pdf`,
+    ]);
+    expect(Object.keys(entries).join()).not.toContain("someone@test.local");
+  });
+
   it("rejects an answer field that does not belong to the selected application", async () => {
     const staff = await createUserWithCapabilities([CAPABILITIES.EXPORTS_RUN]);
     const response = await app.inject({

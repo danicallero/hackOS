@@ -69,7 +69,6 @@ describe("final route-policy ledger", () => {
       "GET /api/wallet/apple/v1/passes/:passTypeIdentifier/:serialNumber",
       "GET /api/wallet/scoped/apple/:purpose.pkpass",
       "GET /api/wallet/scoped/google/:purpose",
-      "POST /api/applications/confirm",
       "POST /api/applications/decline",
       "POST /api/applications/duplicate-merges/decide",
       "POST /api/applications/duplicate-merges/lookup",
@@ -89,11 +88,11 @@ describe("final route-policy ledger", () => {
     expect(verificationRequired).toContain("POST /api/queue/rooms/:roomId/call-next");
     expect(verificationRequired).toContain("POST /api/accreditation/check-in");
     expect(verificationRequired).not.toContain("PUT /api/applications/:id/response");
-    expect(verificationRequired).not.toContain("POST /api/applications/confirm");
+    expect(verificationRequired).toContain("POST /api/applications/confirm");
 
     expect(
       rows.find((row) => row.method === "POST" && row.url === "/api/applications/confirm")?.policy,
-    ).toMatchObject({ emailVerification: "target" });
+    ).toMatchObject({ kind: "authenticated", emailVerification: "caller" });
     expect(
       rows.find((row) => row.method === "POST" && row.url === "/api/applications/decline")?.policy,
     ).toMatchObject({ emailVerification: "target" });

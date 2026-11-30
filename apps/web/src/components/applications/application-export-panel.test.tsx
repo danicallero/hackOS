@@ -17,11 +17,13 @@ vi.mock("@/lib/api", () => ({
   api: {
     get: vi.fn(async () => ({
       profile: [{ key: "email", label: { en: "Email", es: "Email", gl: "Email" } }],
-      metadata: [],
+      metadata: [{ key: "status", label: { en: "Status", es: "Estado", gl: "Estado" } }],
       applications: [],
     })),
   },
-  apiDownload: vi.fn(() => new Promise<Headers>((resolve) => (mocks.download = resolve))),
+  apiDownload: vi.fn(
+    (..._args: unknown[]) => new Promise<Headers>((resolve) => (mocks.download = resolve)),
+  ),
   parseExportFailures: () => null,
 }));
 
@@ -75,4 +77,38 @@ it("spins the trigger while the export is being built, even after the panel clos
   expect(container.textContent).toContain("idle");
   expect(seen.at(-1)).toBe(false);
   expect(spinner()).toBeNull();
+});
+
+it("exports the current list without personal data and offers waitlist", async () => {
+  const { apiDownload } = await import("@/lib/api");
+  await act(async () =>
+    root.render(
+      <ApplicationExportPanel
+        applicationId={1}
+        responseIds={[4, 5]}
+        open
+        onOpenChange={() => undefined}
+        trigger={false}
+      />,
+    ),
+  );
+  const submit = getByRole(document.body, "button", { name: "export" }) as HTMLButtonElement;
+  await waitFor(() => expect(submit.disabled).toBe(false));
+  expect(document.body.textContent).toContain("applicationExportScopeList");
+
+  await act(async () =>
+    userEvent.click(
+      getByRole(document.body, "switch", { name: /applicationExportWithoutPersonalData/ }),
+    ),
+  );
+  const email = document.getElementById(
+    `application-export-field-${encodeURIComponent("profile::email")}`,
+  ) as HTMLButtonElement;
+  expect(email.disabled).toBe(true);
+  await act(async () => userEvent.click(submit));
+  const body = (vi.mocked(apiDownload).mock.calls.at(-1)?.[2] as { body: Record<string, unknown> })
+    .body;
+  expect(body.response_ids).toEqual([4, 5]);
+  expect(body.exclude_personal_data).toBe(true);
+  expect(body.statuses).toContain("waitlist");
 });

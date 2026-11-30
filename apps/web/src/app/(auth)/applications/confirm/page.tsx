@@ -20,15 +20,6 @@ import { withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
 import { isConfirmExpiredError, useTokenAction } from "../lib";
 
-// Public spot-confirmation landing page (H15). The acceptance email links here
-// with #token=…. The visitor deliberately POSTs the token to confirm; GET
-// and link-scanner visits are read-only.
-//
-// The email token is an identity assertion, never a session (issue #369): the
-// page offers the ticket in Apple/Google Wallet using the scoped credential
-// the confirm hands back. The holder's current session remains active;
-// a session belonging to another account is closed.
-
 interface ConfirmResult {
   status: string;
   already_confirmed: boolean;
@@ -108,6 +99,23 @@ function ConfirmInner() {
       setNavigating(false);
     }
   }, [sessionStatus, me, result, refresh, router]);
+
+  if (sessionStatus === "loading") return <ConfirmLoadingCard />;
+
+  if (sessionStatus !== "authenticated") {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("confirmPlace")}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Button asChild>
+            <Link href={withReturnPath("/login", "/my-applications")}>{t("signIn")}</Link>
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
 
   if (state === "ready" || state === "used") {
     return (
@@ -253,7 +261,7 @@ function ConfirmInner() {
             <Button
               type="button"
               className="w-full sm:w-auto"
-              disabled={navigating || sessionStatus === "loading"}
+              disabled={navigating}
               loading={navigating}
               onClick={() => void goToApp()}
             >

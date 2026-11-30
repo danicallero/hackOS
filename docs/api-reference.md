@@ -270,9 +270,12 @@ already accepted, confirms deleting the other account); see
 
 Acceptance email links carry their bearer token in a URL fragment so the web
 server, referrer and request logs do not receive it. Landing pages do not act on
-load: a deliberate button submits the token in a body to the public confirmation
-or decline route. Each route checks purpose, unused state, expiry, association
-with the response, owner and current email while holding user, response and
+load. The confirmation button requires a signed-in applicant, and the API checks
+that the session belongs to the response owner. Signed-out visitors sign in to
+My applications, where they can confirm from their own response. The decline
+route still accepts the email token directly. Each route checks purpose, unused
+state, expiry, association with the response, owner and current email while
+holding user, response and
 token locks. Successful use consumes the token. A repeated request with the same
 idempotency key replays its response; another use reports `confirmation_used`
 without issuing another Wallet credential. Expired and invalid links have
@@ -590,7 +593,11 @@ meals, applications, staff scan stats and activity attendance) remain gated by
   metadata, and fields from current plus immutable historical form versions.
 - `POST /api/exports/applications.zip` accepts a multi-select `statuses` list,
   an ordered `fields` list (`profile`, `metadata`, or a form `answer`), and a
-  document scope of `none`, `all`, or `shared`.
+  document scope of `none`, `all`, or `shared`. `response_ids` narrows the
+  export to specific responses (the review list's selection or filter), and
+  `exclude_personal_data` refuses name, surname, email, DNI and note columns
+  and names archived files by response ID; free-text answers are exported as
+  written. Statuses include the sent `waitlist` state.
 - `GET /api/exports/activities/catalog` lists all meal and `requires_scan`
   activities with their schedule and live attendance counts.
 - `POST /api/exports/activities.csv` accepts `activity_ids`, `mode=people|scans`

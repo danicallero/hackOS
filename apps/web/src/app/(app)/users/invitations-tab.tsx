@@ -1,5 +1,6 @@
 "use client";
 
+import { ChecksIcon } from "@phosphor-icons/react/dist/csr/Checks";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
 import { LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
@@ -8,23 +9,18 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { IconButton } from "@/components/common/icon-button";
+import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageHeader } from "@/components/common/page-header";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useRoles } from "@/hooks/use-roles";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { type Translate, useLocale } from "@/lib/i18n";
+import { normalizeSearchText } from "@/lib/search-text";
 import { toast } from "@/lib/toast";
 import type { EnterpriseInviteLink, InviteListItem, UserInviteLink } from "@/lib/types";
 import { InviteUserDialog } from "./invite-dialog";
@@ -87,6 +83,7 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
   const [enterpriseLinks, setEnterpriseLinks] = useState<EnterpriseInviteLink[]>([]);
   const { roles, error: rolesError, reload: reloadRoles } = useRoles({ enabled: !sponsorOnly });
   const [statusFilter, setStatusFilter] = useState<InviteStatus | "all">("active");
+  const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Record | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -194,10 +191,14 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
     [emails, links, enterpriseLinks],
   );
 
-  const visibleRows = useMemo(
-    () => (statusFilter === "all" ? rows : rows.filter((row) => row.status === statusFilter)),
-    [rows, statusFilter],
-  );
+  const visibleRows = useMemo(() => {
+    const query = normalizeSearchText(search);
+    return rows.filter(
+      (row) =>
+        (statusFilter === "all" || row.status === statusFilter) &&
+        (!query || normalizeSearchText(`${row.label} ${row.enterprise ?? ""}`).includes(query)),
+    );
+  }, [rows, statusFilter, search]);
 
   const columns: Column<Record>[] = [
     {
@@ -317,25 +318,37 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
         title={t("invitationManagement")}
         actions={<InviteUserDialog onChanged={load} sponsorOnly={sponsorOnly} />}
       />
-      <Select
-        value={statusFilter}
-        onValueChange={(value) => {
-          setStatusFilter(value as InviteStatus | "all");
-          setSelected(null);
+      <ListToolbar
+        search={{
+          id: "invitation-search",
+          label: t("searchByEmailType"),
+          placeholder: t("searchByEmailType"),
+          value: search,
+          onValueChange: setSearch,
         }}
-      >
-        <SelectTrigger aria-label={t("filterByStatus")}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="active">{t("linkStatusActive")}</SelectItem>
-          <SelectItem value="expired">{t("linkStatusExpired")}</SelectItem>
-          <SelectItem value="used">{t("inviteStatusUsed")}</SelectItem>
-          <SelectItem value="withdrawn">{t("linkStatusWithdrawn")}</SelectItem>
-          <SelectItem value="exhausted">{t("linkStatusExhausted")}</SelectItem>
-          <SelectItem value="all">{t("allStatuses")}</SelectItem>
-        </SelectContent>
-      </Select>
+        filters={[
+          {
+            id: "status",
+            label: t("statusColumn"),
+            icon: ChecksIcon,
+            type: "single",
+            value: statusFilter,
+            resetValue: "all",
+            onChange: (value) => {
+              setStatusFilter(value as InviteStatus | "all");
+              setSelected(null);
+            },
+            options: [
+              { value: "active", label: t("linkStatusActive"), tone: "success" },
+              { value: "expired", label: t("linkStatusExpired"), tone: "neutral" },
+              { value: "used", label: t("inviteStatusUsed"), tone: "info" },
+              { value: "withdrawn", label: t("linkStatusWithdrawn"), tone: "neutral" },
+              { value: "exhausted", label: t("linkStatusExhausted"), tone: "warning" },
+              { value: "all", label: t("allStatuses") },
+            ],
+          },
+        ]}
+      />
       <DataTable
         columns={columns}
         data={visibleRows}
@@ -344,8 +357,6 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
         onRowClick={setSelected}
         loading={loading}
         error={loadFailure ? { message: loadFailure, onRetry: retryLoad } : undefined}
-        searchable={(row) => `${row.label} ${row.enterprise ?? ""}`}
-        searchPlaceholder={t("searchByEmailType")}
         empty={{ title: t("noActiveInvitations") }}
       />
       <SidePanelEditor
