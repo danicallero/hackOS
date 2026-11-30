@@ -190,7 +190,20 @@ interface ApplicationExportRequest {
   application_ids?: number[];
   documents: ExportDocumentScope;
   language: ExportLanguage;
+  response_ids?: number[];
+  exclude_personal_data: boolean;
 }
+
+/** Profile/metadata columns that identify a person; refused when exporting without personal data. */
+const PERSONAL_DATA_FIELDS = new Set([
+  "profile:name",
+  "profile:surname",
+  "profile:email",
+  "profile:dni",
+  "profile:food_intolerance_notes",
+  "profile:notes",
+  "metadata:staff_notes",
+]);
 
 function asTemplate(value: unknown): TemplateField[] {
   return Array.isArray(value) ? (value as TemplateField[]) : [];
@@ -504,6 +517,7 @@ async function loadApplicationRows(
   statuses: readonly string[],
   language: ExportLanguage,
   applicationIds?: number[],
+  responseIds?: number[],
 ): Promise<ApplicationExportRow[]> {
   const { rows } = await pool.query<ApplicationExportRow>(
     `SELECT r.id AS response_id,
@@ -548,12 +562,13 @@ async function loadApplicationRows(
        JOIN users u ON u.id = r.user_id
       WHERE r.status = ANY($1::app_response_status[])
         AND ($3::integer[] IS NULL OR r.application_id = ANY($3))
+        AND ($4::integer[] IS NULL OR r.id = ANY($4))
         AND app.event_key = current_edition()
         AND u.account_state = 'active'
         AND u.anonymized_at IS NULL
         AND u.is_test_account = false
       ORDER BY r.id`,
-    [statuses, language, applicationIds ?? null],
+    [statuses, language, applicationIds ?? null, responseIds ?? null],
   );
   return rows;
 }
@@ -578,6 +593,7 @@ async function buildRows(
 function documentsForRows(
   rows: ApplicationExportRow[],
   scope: Exclude<ExportDocumentScope, "none">,
+  anonymous: boolean,
 ): DocumentCandidate[] {
   const candidates: DocumentCandidate[] = [];
   for (const row of rows) {
@@ -592,10 +608,14 @@ function documentsForRows(
       const fileKey = row.responses[field.key];
       if (typeof fileKey !== "string" || fileKey.length === 0) continue;
       const originalName = safeSegment(fileNameFromKey(fileKey));
-      const archivePath =
-        `documents/application-${row.application_id}/` +
-        `${row.response_id}-${safeSegment(row.email)}/` +
-        `${safeSegment(field.key)}-${originalName}`;
+      // Uploaded file names often carry the applicant's name, so they are dropped too.
+      const extension = originalName.includes(".") ? `.${originalName.split(".").pop()}` : "";
+      const archivePath = anonymous
+        ? `documents/application-${row.application_id}/${row.response_id}/` +
+          `${safeSegment(field.key)}${safeSegment(extension)}`
+        : `documents/application-${row.application_id}/` +
+          `${row.response_id}-${safeSegment(row.email)}/` +
+          `${safeSegment(field.key)}-${originalName}`;
       candidates.push({
         fileKey,
         responseId: row.response_id,
@@ -655,7 +675,7 @@ export function registerApplicationBatchExportRoutes(app: FastifyInstance): void
       schema: {
         summary: "Export selected application responses and documents",
         description:
-          "Streams a ZIP containing applications.csv with the requested statuses and columns. CSV headers use field keys, with numeric suffixes for repeated keys in selection order. Library-backed university and degree answers are exported as their catalog names, not stored IDs. `documents=all` includes every saved file from each response's immutable form snapshot. `documents=shared` includes only file fields marked shareable_with_sponsors where the applicant explicitly consented with the corresponding sponsor-share response value (H13/H14/H54/H56). Missing objects are omitted, audited per response, and reported in x-export-file-failures.",
+          "Streams a ZIP containing applications.csv with the requested statuses and columns. CSV headers use field keys, with numeric suffixes for repeated keys in selection order. Library-backed university and degree answers are exported as their catalog names, not stored IDs. `response_ids` narrows the export to those responses (the review list's current selection or filter). `exclude_personal_data` refuses name, surname, email, DNI and note columns and names archived files by response id instead of email and original file name; free-text answers are still exported as written. `documents=all` includes every saved file from each response's immutable form snapshot. `documents=shared` includes only file fields marked shareable_with_sponsors where the applicant explicitly consented with the corresponding sponsor-share response value (H13/H14/H54/H56). Missing objects are omitted, audited per response, and reported in x-export-file-failures.",
         body: applicationExportBody,
       },
     },
@@ -675,13 +695,33 @@ export function registerApplicationBatchExportRoutes(app: FastifyInstance): void
         throw new BadRequestError("Application selections cannot be duplicated");
       }
 
+      const responseIds = body.response_ids && [...new Set(body.response_ids)];
+      if (body.exclude_personal_data) {
+        const personal = body.fields.find((field) =>
+          PERSONAL_DATA_FIELDS.has(`${field.source}:${field.key}`),
+        );
+        if (personal) {
+          throw new BadRequestError(
+            `Field '${personal.key}' holds personal data and cannot be exported without personal data`,
+          );
+        }
+      }
+
       const applications = await loadApplicationDefinitions(applicationIds);
       const fields = normalizeFields(body.fields, applications);
-      const rows = await loadApplicationRows(uniqueStatuses, body.language, applicationIds);
+      const rows = await loadApplicationRows(
+        uniqueStatuses,
+        body.language,
+        applicationIds,
+        responseIds,
+      );
       const csvRows = await buildRows(rows, fields, body.language, body.documents);
       const headers = fields.map((field) => field.header);
 
-      const documents = body.documents === "none" ? [] : documentsForRows(rows, body.documents);
+      const documents =
+        body.documents === "none"
+          ? []
+          : documentsForRows(rows, body.documents, body.exclude_personal_data);
       const readableDocuments: DocumentCandidate[] = [];
       const failures: ExportFailure[] = [];
       for (const document of documents) {
@@ -718,6 +758,8 @@ export function registerApplicationBatchExportRoutes(app: FastifyInstance): void
           application_ids: applicationIds,
           fields: body.fields,
           documents: body.documents,
+          response_ids: responseIds,
+          exclude_personal_data: body.exclude_personal_data,
           response_count: rows.length,
           document_count: readableDocuments.length,
           failed_document_count: failures.length,

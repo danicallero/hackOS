@@ -590,7 +590,11 @@ meals, applications, staff scan stats and activity attendance) remain gated by
   metadata, and fields from current plus immutable historical form versions.
 - `POST /api/exports/applications.zip` accepts a multi-select `statuses` list,
   an ordered `fields` list (`profile`, `metadata`, or a form `answer`), and a
-  document scope of `none`, `all`, or `shared`.
+  document scope of `none`, `all`, or `shared`. `response_ids` narrows the
+  export to specific responses (the review list's selection or filter), and
+  `exclude_personal_data` refuses name, surname, email, DNI and note columns
+  and names archived files by response ID; free-text answers are exported as
+  written. Statuses include the sent `waitlist` state.
 - `GET /api/exports/activities/catalog` lists all meal and `requires_scan`
   activities with their schedule and live attendance counts.
 - `POST /api/exports/activities.csv` accepts `activity_ids`, `mode=people|scans`

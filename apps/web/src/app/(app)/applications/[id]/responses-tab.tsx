@@ -303,6 +303,14 @@ export function ResponsesTab({
     [rows, selectedIds],
   );
 
+  // The export offers what the person is looking at: the selection, else a filtered list.
+  const exportResponseIds =
+    selectedArr.length > 0
+      ? selectedArr.map((r) => Number(r.id))
+      : rows.length > 0 && rows.length < scopeRows.length
+        ? rows.map((r) => Number(r.id))
+        : undefined;
+
   return (
     <div className="space-y-4">
       <ListToolbar
@@ -787,6 +795,7 @@ export function ResponsesTab({
       {canExportFiles && (
         <ApplicationExportPanel
           applicationId={id}
+          responseIds={exportResponseIds}
           open={exportOpen}
           onOpenChange={setExportOpen}
           onExportingChange={setPanelExporting}
