@@ -1,4 +1,5 @@
 import type { StatisticsVisualization } from "@hackos/shared/forms";
+import type { InternalDecisionWaveCount } from "@hackos/shared/statistics";
 import type { PublicEvent } from "@/components/public/public-types";
 import { apiErrorText } from "@/lib/api-error-text";
 import type { I18nText, MessageKey, Translate } from "@/lib/i18n";
@@ -114,7 +115,7 @@ export interface ApplicationStats {
     average_confirmation_time_hours: number | null;
   };
   counts_by_status?: Record<string, number>;
-  accepted_internal_by_wave?: Array<{ wave: number; count: number }>;
+  internal_decisions_by_wave?: InternalDecisionWaveCount[];
   time_series?: {
     submissions_by_day: Array<{ bucket: string; n: number }>;
     confirmations_by_day: Array<{ bucket: string; n: number }>;

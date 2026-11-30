@@ -244,8 +244,8 @@ waves. Sending a wave processes only its selected outcomes, and rechecks the
 wave on each locked response before sending. Outbox readers can switch between
 waves with pending decisions. Communicating the last decision in the active
 wave starts the next wave automatically. The form-wide send endpoint defaults
-to the active wave if none is given. Single-form statistics include accepted
-internal counts by wave in the overview, alongside the full status totals.
+to the active wave if none is given. Single-form statistics include pending acceptances,
+rejections and waitlist decisions by wave in the overview, alongside the full status totals.
 
 **Waitlist (H11–H14).** Staff switch a form's `waitlist_enabled` by hand to
 turn applying into joining a waitlist; a closed window still closes the form

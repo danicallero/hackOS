@@ -1,4 +1,7 @@
-import type { StatisticsParticipantStatus } from "@hackos/shared/statistics";
+import type {
+  InternalDecisionWaveCount,
+  StatisticsParticipantStatus,
+} from "@hackos/shared/statistics";
 import { pool } from "../../db/pool.js";
 import { NotFoundError } from "../../lib/errors.js";
 import { STATISTICS_BASE_PANEL_KEYS } from "../statistics/catalog.js";
@@ -123,19 +126,27 @@ export async function applicationStats(
 
   const statusCounts = await pool.query<{ status: string; wave: number | null; n: number }>(
     `SELECT r.status,
-            CASE WHEN r.status = 'accepted_internal' THEN r.decision_wave END AS wave,
+            CASE WHEN r.status IN ('accepted_internal', 'rejected_internal', 'waitlist_internal')
+                     AND r.decision_sent_at IS NULL THEN r.decision_wave END AS wave,
             count(*)::int AS n
      FROM application_responses r
      JOIN users u ON u.id = r.user_id AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
      WHERE r.application_id = $1 AND r.status <> 'draft'
-     GROUP BY r.status, wave ORDER BY wave`,
+     GROUP BY r.status, wave ORDER BY wave, r.status`,
     [applicationId],
   );
   const byStatus: Counts = {};
-  const acceptedInternalByWave: Array<{ wave: number; count: number }> = [];
+  const internalDecisionsByWave: InternalDecisionWaveCount[] = [];
   for (const { status, wave, n } of statusCounts.rows) {
     byStatus[status] = (byStatus[status] ?? 0) + n;
-    if (wave !== null) acceptedInternalByWave.push({ wave, count: n });
+    if (
+      wave !== null &&
+      (status === "accepted_internal" ||
+        status === "rejected_internal" ||
+        status === "waitlist_internal")
+    ) {
+      internalDecisionsByWave.push({ wave, status, count: n });
+    }
   }
 
   const draftCount = await pool.query(
@@ -242,7 +253,7 @@ export async function applicationStats(
       capacity: app.capacity,
     },
     counts_by_status: byStatus,
-    accepted_internal_by_wave: acceptedInternalByWave,
+    internal_decisions_by_wave: internalDecisionsByWave,
     draft_count: Number(draftCount.rows[0]?.n ?? 0),
     overview: {
       submitted: Object.entries(byStatus).reduce(
@@ -301,7 +312,7 @@ function filterStatisticsPanels(result: Record<string, unknown>, allowed: Set<st
   if (!allowed.has("overview")) {
     delete result.overview;
     delete result.counts_by_status;
-    delete result.accepted_internal_by_wave;
+    delete result.internal_decisions_by_wave;
     delete result.draft_count;
     delete result.time_to_confirm_hours;
   }

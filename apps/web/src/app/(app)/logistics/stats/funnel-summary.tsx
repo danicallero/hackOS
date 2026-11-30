@@ -18,13 +18,37 @@ export function FunnelSummary({
 }) {
   const { t } = useLocale();
   const lines = (parts: Array<string | null>) => parts.filter((p): p is string => p !== null);
+  const waves = [...new Set(f.internalDecisionsByWave.map(({ wave }) => wave))].sort(
+    (a, b) => a - b,
+  );
+  const waveColors = new Map(
+    waves.map((wave, index) => {
+      const strength = 100 - (30 * index) / Math.max(waves.length - 1, 1);
+      return [wave, `color-mix(in oklch, var(--warning) ${strength}%, var(--background))`];
+    }),
+  );
+  function segmentsFor(status: (typeof f.internalDecisionsByWave)[number]["status"]) {
+    return f.internalDecisionsByWave
+      .filter((entry) => entry.status === status)
+      .map(({ wave, count }) => ({
+        key: `wave-${wave}`,
+        label: t("decisionWave", { wave }),
+        n: count,
+        color: "bg-warning",
+        backgroundColor: waveColors.get(wave),
+      }));
+  }
+  const acceptedWaves = segmentsFor("accepted_internal");
   const items = [
     { key: "review", label: t("funnelInReview"), value: f.inReview, lines: [] },
     {
       key: "waitlist",
       label: t("waitlist"),
       value: f.waitlist,
+      waveSegments: segmentsFor("waitlist_internal"),
+      waveLabel: t("waitlistUnsentStatus"),
       lines: lines([
+        f.waitlistUnsent > 0 ? t("statUnsentCount", { n: f.waitlistUnsent }) : null,
         f.leftWaitlist > 0 ? `${f.leftWaitlist} ${t("funnelLeftWaitlist").toLowerCase()}` : null,
       ]),
     },
@@ -32,6 +56,8 @@ export function FunnelSummary({
       key: "accepted",
       label: t("funnelAccepted"),
       value: f.acceptedTotal,
+      waveSegments: acceptedWaves,
+      waveLabel: t("funnelAcceptedUnsent"),
       lines: lines([
         f.acceptedUnsent > 0 ? t("statUnsentCount", { n: f.acceptedUnsent }) : null,
         f.acceptedSent > 0 ? `${f.acceptedSent} ${t("funnelAwaiting").toLowerCase()}` : null,
@@ -47,6 +73,8 @@ export function FunnelSummary({
       key: "rejected",
       label: t("funnelRejected"),
       value: f.rejectedTotal,
+      waveSegments: segmentsFor("rejected_internal"),
+      waveLabel: t("rejectedUnsentStatus"),
       lines: lines([f.rejectedUnsent > 0 ? t("statUnsentCount", { n: f.rejectedUnsent }) : null]),
     },
     {
@@ -59,17 +87,7 @@ export function FunnelSummary({
       ]),
     },
   ];
-  const waveSegments = f.acceptedInternalByWave.map(({ wave, count }, index, waves) => {
-    const strength = 100 - (30 * index) / Math.max(waves.length - 1, 1);
-    return {
-      key: `wave-${wave}`,
-      label: t("decisionWave", { wave }),
-      n: count,
-      color: "bg-warning",
-      backgroundColor: `color-mix(in oklch, var(--warning) ${strength}%, var(--background))`,
-    };
-  });
-  const ungrouped = f.acceptedUnsent - waveSegments.reduce((sum, segment) => sum + segment.n, 0);
+  const ungrouped = f.acceptedUnsent - acceptedWaves.reduce((sum, segment) => sum + segment.n, 0);
   // H27: sent acceptances and confirmations are green. Internal decisions
   // reserve capacity too, with amber segments for the pending waves.
   const places: Array<{
@@ -81,7 +99,7 @@ export function FunnelSummary({
   }> = [
     { key: "confirmed", label: t("funnelConfirmed"), n: f.confirmed, color: "bg-success" },
     { key: "awaiting", label: t("funnelAwaiting"), n: f.acceptedSent, color: "bg-success/55" },
-    ...waveSegments,
+    ...acceptedWaves,
     { key: "unsent", label: t("funnelAcceptedUnsent"), n: ungrouped, color: "bg-warning" },
   ];
   const scale = Math.max(f.capacity ?? 0, f.placesTaken, 1);
@@ -176,9 +194,9 @@ export function FunnelSummary({
                 {line}
               </p>
             ))}
-            {item.key === "accepted" && waveSegments.length > 0 && (
-              <ul aria-label={t("funnelAcceptedUnsent")} className="mt-1 space-y-0.5">
-                {waveSegments.map((segment) => (
+            {item.waveSegments && item.waveSegments.length > 0 && (
+              <ul aria-label={item.waveLabel} className="mt-1 space-y-0.5">
+                {item.waveSegments.map((segment) => (
                   <li
                     key={segment.key}
                     className="text-muted-foreground flex items-center gap-1.5 text-xs"

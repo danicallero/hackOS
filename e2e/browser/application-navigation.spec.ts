@@ -76,10 +76,19 @@ test("sorted review tables can navigate and use the shared statistics query", as
       return route.fulfill({
         json: {
           application: { capacity: 100 },
-          counts_by_status: { review: 2, accepted_internal: 24, accepted: 14, confirmed: 42 },
-          accepted_internal_by_wave: [
-            { wave: 1, count: 16 },
-            { wave: 2, count: 8 },
+          counts_by_status: {
+            review: 2,
+            accepted_internal: 24,
+            accepted: 14,
+            confirmed: 42,
+            rejected_internal: 3,
+            waitlist_internal: 5,
+          },
+          internal_decisions_by_wave: [
+            { wave: 1, status: "accepted_internal", count: 16 },
+            { wave: 2, status: "accepted_internal", count: 8 },
+            { wave: 2, status: "rejected_internal", count: 3 },
+            { wave: 1, status: "waitlist_internal", count: 5 },
           ],
         },
       });
@@ -108,6 +117,10 @@ test("sorted review tables can navigate and use the shared statistics query", as
   const waveTwo = page.locator('[data-segment="wave-2"]');
   await expect(waveOne).toBeVisible();
   await expect(waveTwo).toBeVisible();
+  await expect(page.getByRole("list", { name: "rejected (unsent)" })).toContainText("Wave 2 · 3");
+  await expect(page.getByRole("list", { name: "reserve list (unsent)" })).toContainText(
+    "Wave 1 · 5",
+  );
   expect(
     await waveOne.evaluate((segment) => getComputedStyle(segment).backgroundColor),
   ).not.toEqual(await waveTwo.evaluate((segment) => getComputedStyle(segment).backgroundColor));
