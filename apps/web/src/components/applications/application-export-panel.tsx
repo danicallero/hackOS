@@ -11,32 +11,56 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { api, apiDownload, parseExportFailures } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type I18nText, type MessageKey, pickText, useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
 import { toast } from "@/lib/toast";
 
-const EXPORT_STATUSES = [
-  "draft",
-  "review",
-  "accepted_internal",
-  "rejected_internal",
-  "waitlist_internal",
-  "accepted",
-  "rejected",
-  "confirmed",
-  "declined",
-  "expired",
-] as const;
+/** Statuses by where an application is in the funnel; the group order is the funnel order. */
+const STATUS_GROUPS = [
+  { key: "progress", label: "applicationExportStatusGroupProgress", statuses: ["draft", "review"] },
+  {
+    key: "internal",
+    label: "applicationExportStatusGroupInternal",
+    statuses: ["accepted_internal", "rejected_internal", "waitlist_internal"],
+  },
+  {
+    key: "sent",
+    label: "applicationExportStatusGroupSent",
+    statuses: ["accepted", "rejected", "waitlist"],
+  },
+  {
+    key: "confirmation",
+    label: "applicationExportStatusGroupConfirmation",
+    statuses: ["confirmed", "declined", "expired"],
+  },
+] as const satisfies readonly { key: string; label: MessageKey; statuses: readonly string[] }[];
 
-type ExportStatus = (typeof EXPORT_STATUSES)[number];
+const EXPORT_STATUSES = STATUS_GROUPS.flatMap((group) => group.statuses);
+
+type ExportStatus = (typeof STATUS_GROUPS)[number]["statuses"][number];
+
+/** Mirrors the API's personal-data columns; the API refuses them in a personal-data-free export. */
+const PERSONAL_FIELD_IDS = new Set(
+  [
+    "profile::name",
+    "profile::surname",
+    "profile::email",
+    "profile::dni",
+    "profile::food_intolerance_notes",
+    "profile::notes",
+    "metadata::staff_notes",
+  ].map((id) => id),
+);
 type DocumentScope = "none" | "all" | "shared";
 
 const STATUS_LABEL_KEYS: Record<ExportStatus, MessageKey> = {
   draft: "dataStatusDraft",
   review: "dataStatusReview",
   waitlist_internal: "waitlistUnsentStatus",
+  waitlist: "waitlist",
   accepted_internal: "acceptedUnsentStatus",
   rejected_internal: "rejectedUnsentStatus",
   accepted: "dataStatusAccepted",
@@ -124,6 +148,7 @@ export function ApplicationExportPanel({
   onOpenChange: controlledOnOpenChange,
   onCloseAutoFocus,
   onExportingChange,
+  responseIds,
 }: {
   /** The trigger, or a function of the export state so it can show the spinner while a download is being built. */
   trigger?: ReactNode | ((state: { exporting: boolean }) => ReactNode);
@@ -133,6 +158,8 @@ export function ApplicationExportPanel({
   onCloseAutoFocus?: React.ComponentProps<typeof SidePanelEditor>["onCloseAutoFocus"];
   /** Reports while an export is being built, also after the panel was closed. */
   onExportingChange?: (exporting: boolean) => void;
+  /** The responses the person is looking at (selection or filtered list); offered as the default scope. */
+  responseIds?: number[];
 }) {
   const { language, t } = useLocale();
   const [internalOpen, setInternalOpen] = useState(false);
@@ -144,6 +171,11 @@ export function ApplicationExportPanel({
   const [selectedStatuses, setSelectedStatuses] = useState<ExportStatus[]>([...EXPORT_STATUSES]);
   const [selectedFields, setSelectedFields] = useState<string[]>([]);
   const [documents, setDocuments] = useState<DocumentScope>("none");
+  const [withoutPersonalData, setWithoutPersonalData] = useState(false);
+  const [useList, setUseList] = useState(true);
+  const listCount = responseIds?.length ?? 0;
+  const byList = listCount > 0 && useList;
+  const storageKey = `hackos:application-export:${applicationId ?? "all"}`;
   const [fieldSearch, setFieldSearch] = useState("");
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [exportError, setExportError] = useState<string | null>(null);
@@ -161,7 +193,19 @@ export function ApplicationExportPanel({
         query: applicationId ? { application_id: applicationId } : undefined,
       });
       setCatalog(next);
-      setSelectedFields(allFieldIds(next));
+      const all = allFieldIds(next);
+      // Reopen on the last choice; fields that no longer exist are dropped.
+      let remembered: { fields?: string[]; noPii?: boolean; documents?: DocumentScope } | null =
+        null;
+      try {
+        remembered = JSON.parse(localStorage.getItem(storageKey) ?? "null");
+      } catch {
+        remembered = null;
+      }
+      const kept = remembered?.fields?.filter((id) => all.includes(id)) ?? [];
+      setSelectedFields(kept.length > 0 ? kept : all);
+      setWithoutPersonalData(remembered?.noPii === true);
+      if (remembered?.documents) setDocuments(remembered.documents);
     } catch (error) {
       const message = apiErrorText(error, t, t("applicationExportCatalogFailed"));
       setCatalogError(message);
@@ -169,7 +213,7 @@ export function ApplicationExportPanel({
     } finally {
       setCatalogLoading(false);
     }
-  }, [applicationId, t]);
+  }, [applicationId, storageKey, t]);
 
   useEffect(() => {
     if (controlledOpen && !catalog && !catalogLoading && !catalogError) void loadCatalog();
@@ -264,6 +308,13 @@ export function ApplicationExportPanel({
     );
   };
 
+  const isLocked = (id: string) => withoutPersonalData && PERSONAL_FIELD_IDS.has(id);
+
+  const togglePersonalData = (hide: boolean) => {
+    setWithoutPersonalData(hide);
+    if (hide) setSelectedFields((current) => current.filter((id) => !PERSONAL_FIELD_IDS.has(id)));
+  };
+
   const toggleField = (id: string, checked: boolean) => {
     setSelectedFields((current) =>
       checked
@@ -278,7 +329,7 @@ export function ApplicationExportPanel({
     event.preventDefault();
     setExportError(null);
     setMissingFiles(null);
-    if (selectedStatuses.length === 0) {
+    if (!byList && selectedStatuses.length === 0) {
       setExportError(t("applicationExportNoStatusesSelected"));
       return;
     }
@@ -300,14 +351,24 @@ export function ApplicationExportPanel({
         {
           method: "POST",
           body: {
-            statuses: selectedStatuses,
+            statuses: byList ? EXPORT_STATUSES : selectedStatuses,
             fields: selected.map((option) => option.selection),
             ...(applicationId ? { application_ids: [applicationId] } : {}),
+            ...(byList ? { response_ids: responseIds } : {}),
+            exclude_personal_data: withoutPersonalData,
             documents,
             language,
           },
         },
       );
+      try {
+        localStorage.setItem(
+          storageKey,
+          JSON.stringify({ fields: selectedFields, noPii: withoutPersonalData, documents }),
+        );
+      } catch {
+        // Remembering the choice is a convenience; storage may be unavailable.
+      }
       const report = parseExportFailures<MissingFileReport>(headers);
       setMissingFiles(report);
       toast.success(t("applicationExportDownloaded"), {
@@ -398,48 +459,135 @@ export function ApplicationExportPanel({
           <>
             <fieldset className="space-y-3">
               <legend className="type-meta font-medium text-foreground">
-                {t("applicationExportStatuses")}
+                {t("applicationExportScope")}
               </legend>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-muted-foreground text-sm" role="status" aria-live="polite">
-                  {t("selectedCount", { count: selectedStatuses.length })}
-                </span>
-                <div className="flex gap-1">
+              {listCount > 0 && (
+                <div
+                  className="flex gap-2"
+                  role="radiogroup"
+                  aria-label={t("applicationExportScope")}
+                >
                   <Button
                     type="button"
-                    variant="ghost"
                     size="sm"
-                    onClick={() => setSelectedStatuses([...EXPORT_STATUSES])}
+                    role="radio"
+                    aria-checked={byList}
+                    variant={byList ? "secondary" : "outline"}
+                    onClick={() => setUseList(true)}
                   >
-                    {t("allStatuses")}
+                    {t("applicationExportScopeList", { count: listCount })}
                   </Button>
                   <Button
                     type="button"
-                    variant="ghost"
                     size="sm"
-                    onClick={() => setSelectedStatuses([])}
+                    role="radio"
+                    aria-checked={!byList}
+                    variant={byList ? "outline" : "secondary"}
+                    onClick={() => setUseList(false)}
                   >
-                    {t("clear")}
+                    {t("applicationExportScopeStatuses")}
                   </Button>
                 </div>
-              </div>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {EXPORT_STATUSES.map((status) => (
-                  <label
-                    key={status}
-                    htmlFor={`application-export-status-${status}`}
-                    className="flex min-h-9 items-center gap-2 rounded-control px-2 py-1.5 hover:bg-muted/50"
-                  >
-                    <Checkbox
-                      id={`application-export-status-${status}`}
-                      checked={selectedStatuses.includes(status)}
-                      onCheckedChange={(checked) => toggleStatus(status, checked === true)}
-                    />
-                    <span>{t(STATUS_LABEL_KEYS[status])}</span>
-                  </label>
-                ))}
-              </div>
+              )}
+              {!byList && (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span
+                      className="text-muted-foreground text-sm"
+                      role="status"
+                      aria-live="polite"
+                    >
+                      {t("selectedCount", { count: selectedStatuses.length })}
+                    </span>
+                    <div className="flex gap-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setSelectedStatuses([...EXPORT_STATUSES])}
+                      >
+                        {t("allStatuses")}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setSelectedStatuses([])}
+                      >
+                        {t("clear")}
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
+                    {STATUS_GROUPS.map((group) => {
+                      const chosen = group.statuses.filter((status) =>
+                        selectedStatuses.includes(status),
+                      ).length;
+                      return (
+                        <div key={group.key} className="space-y-1">
+                          <label
+                            htmlFor={`application-export-status-group-${group.key}`}
+                            className="flex min-h-9 items-center gap-2 px-2 text-sm font-medium"
+                          >
+                            <Checkbox
+                              id={`application-export-status-group-${group.key}`}
+                              checked={
+                                chosen === group.statuses.length
+                                  ? true
+                                  : chosen > 0
+                                    ? "indeterminate"
+                                    : false
+                              }
+                              onCheckedChange={(checked) =>
+                                setSelectedStatuses((current) => [
+                                  ...current.filter(
+                                    (status) =>
+                                      !(group.statuses as readonly string[]).includes(status),
+                                  ),
+                                  ...(checked === true ? group.statuses : []),
+                                ])
+                              }
+                            />
+                            {t(group.label)}
+                          </label>
+                          {group.statuses.map((status) => (
+                            <label
+                              key={status}
+                              htmlFor={`application-export-status-${status}`}
+                              className="flex min-h-9 items-center gap-2 rounded-control ps-8 pe-2 py-1.5 text-sm hover:bg-muted/50"
+                            >
+                              <Checkbox
+                                id={`application-export-status-${status}`}
+                                checked={selectedStatuses.includes(status)}
+                                onCheckedChange={(checked) =>
+                                  toggleStatus(status, checked === true)
+                                }
+                              />
+                              <span>{t(STATUS_LABEL_KEYS[status])}</span>
+                            </label>
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
             </fieldset>
+
+            <div className="flex items-start gap-3 rounded-control border border-border px-3 py-2.5">
+              <Switch
+                id="application-export-no-pii"
+                checked={withoutPersonalData}
+                onCheckedChange={togglePersonalData}
+                className="mt-0.5"
+              />
+              <Label htmlFor="application-export-no-pii" className="flex-col items-start gap-0.5">
+                <span className="font-medium">{t("applicationExportWithoutPersonalData")}</span>
+                <span className="text-muted-foreground text-sm font-normal text-pretty">
+                  {t("applicationExportWithoutPersonalDataDesc")}
+                </span>
+              </Label>
+            </div>
 
             <fieldset className="space-y-3">
               <legend className="type-meta font-medium text-foreground">
@@ -454,7 +602,11 @@ export function ApplicationExportPanel({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    onClick={() => setSelectedFields(fieldOptions.map((option) => option.id))}
+                    onClick={() =>
+                      setSelectedFields(
+                        fieldOptions.map((option) => option.id).filter((id) => !isLocked(id)),
+                      )
+                    }
                   >
                     {t("selectAll")}
                   </Button>
@@ -511,7 +663,11 @@ export function ApplicationExportPanel({
                                 }
                                 className="[&[data-state=indeterminate]_svg]:invisible data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground"
                                 onCheckedChange={(checked) => {
-                                  const ids = new Set(group.options.map((option) => option.id));
+                                  const ids = new Set(
+                                    group.options
+                                      .map((option) => option.id)
+                                      .filter((id) => !isLocked(id)),
+                                  );
                                   setSelectedFields((current) =>
                                     checked === true
                                       ? [...new Set([...current, ...ids])]
@@ -576,6 +732,7 @@ export function ApplicationExportPanel({
                               <Checkbox
                                 id={`application-export-field-${encodeURIComponent(option.id)}`}
                                 checked={selectedFields.includes(option.id)}
+                                disabled={isLocked(option.id)}
                                 onCheckedChange={(checked) =>
                                   toggleField(option.id, checked === true)
                                 }
