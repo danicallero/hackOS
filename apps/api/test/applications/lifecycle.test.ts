@@ -256,6 +256,7 @@ describe("review + decide (H13, H14)", () => {
         await a.inject({
           method: "POST",
           url: "/api/applications/confirm",
+          headers: asUser(userId),
           payload: { token: firstToken },
         })
       ).statusCode,
@@ -287,6 +288,7 @@ describe("review + decide (H13, H14)", () => {
     await a.inject({
       method: "POST",
       url: "/api/applications/confirm",
+      headers: asUser(userId),
       payload: { token: secondToken },
     });
     const revoked = await a.inject({
@@ -699,6 +701,7 @@ describe("confirm / decline (H15)", () => {
     const confirmation = await (await getApp()).inject({
       method: "POST",
       url: "/api/applications/confirm",
+      headers: asUser(userId),
       payload: { token },
     });
     expect(confirmation.statusCode).toBe(200);
@@ -714,6 +717,7 @@ describe("confirm / decline (H15)", () => {
     const confirmation = await a.inject({
       method: "POST",
       url: "/api/applications/confirm",
+      headers: asUser(userId),
       payload: { token },
     });
     expect(confirmation.statusCode).toBe(200);
@@ -750,16 +754,32 @@ describe("confirm / decline (H15)", () => {
     expect(rows).toHaveLength(0);
   });
 
-  it("confirms via the public token, issues a permanent ticket, same-key retry is idempotent", async () => {
+  it("confirms via the signed-in owner’s token, issues a permanent ticket, same-key retry is idempotent", async () => {
     const a = await getApp();
     const appId = await createApplication();
     const { userId, responseId } = await toAcceptedSent(appId);
     const token = await latestConfirmationToken(userId);
 
+    const anonymous = await a.inject({
+      method: "POST",
+      url: "/api/applications/confirm",
+      payload: { token },
+    });
+    expect(anonymous.statusCode).toBe(401);
+
+    const otherAccount = await a.inject({
+      method: "POST",
+      url: "/api/applications/confirm",
+      headers: asUser(decider),
+      payload: { token },
+    });
+    expect(otherAccount.statusCode).toBe(403);
+    expect((await getResponse(responseId)).status).toBe("accepted");
+
     const first = await a.inject({
       method: "POST",
       url: "/api/applications/confirm",
-      headers: { "idempotency-key": "confirm-once" },
+      headers: { ...asUser(userId), "idempotency-key": "confirm-once" },
       payload: { token },
     });
     expect(first.statusCode).toBe(200);
@@ -777,7 +797,7 @@ describe("confirm / decline (H15)", () => {
     const second = await a.inject({
       method: "POST",
       url: "/api/applications/confirm",
-      headers: { "idempotency-key": "confirm-once" },
+      headers: { ...asUser(userId), "idempotency-key": "confirm-once" },
       payload: { token },
     });
     expect(second.statusCode).toBe(200);
@@ -788,6 +808,7 @@ describe("confirm / decline (H15)", () => {
     const used = await a.inject({
       method: "POST",
       url: "/api/applications/confirm",
+      headers: asUser(userId),
       payload: { token },
     });
     expect(used.statusCode).toBe(409);
@@ -803,6 +824,7 @@ describe("confirm / decline (H15)", () => {
     const res = await a.inject({
       method: "POST",
       url: "/api/applications/confirm",
+      headers: asUser(userId),
       payload: { token },
     });
     expect(res.statusCode).toBe(200);
@@ -834,7 +856,7 @@ describe("confirm / decline (H15)", () => {
         entity_type: "application_response",
         action: "confirmed",
         actor_id: userId,
-        actor_kind: "token",
+        actor_kind: "user",
       },
     ]);
 
@@ -842,6 +864,7 @@ describe("confirm / decline (H15)", () => {
     const again = await a.inject({
       method: "POST",
       url: "/api/applications/confirm",
+      headers: asUser(userId),
       payload: { token },
     });
     expect(again.statusCode).toBe(409);
@@ -860,6 +883,7 @@ describe("confirm / decline (H15)", () => {
     const wrongPurpose = await a.inject({
       method: "POST",
       url: "/api/applications/confirm",
+      headers: asUser(first.userId),
       payload: { token: firstToken },
     });
     expect(wrongPurpose.statusCode).toBe(404);
@@ -874,6 +898,7 @@ describe("confirm / decline (H15)", () => {
     const mismatch = await a.inject({
       method: "POST",
       url: "/api/applications/confirm",
+      headers: asUser(first.userId),
       payload: { token: firstToken },
     });
     expect(mismatch.statusCode).toBe(404);
@@ -885,6 +910,7 @@ describe("confirm / decline (H15)", () => {
     const confirmed = await a.inject({
       method: "POST",
       url: "/api/applications/confirm",
+      headers: asUser(first.userId),
       payload: { token: firstToken },
     });
     expect(confirmed.statusCode).toBe(200);
@@ -908,6 +934,7 @@ describe("confirm / decline (H15)", () => {
     const confirmAfterDecline = await a.inject({
       method: "POST",
       url: "/api/applications/confirm",
+      headers: asUser(second.userId),
       payload: { token: secondToken },
     });
     expect(confirmAfterDecline.statusCode).toBe(409);
@@ -1031,6 +1058,7 @@ describe("confirm / decline (H15)", () => {
     const expired = await a.inject({
       method: "POST",
       url: "/api/applications/confirm",
+      headers: asUser(userId),
       payload: { token },
     });
     expect(expired.statusCode).toBe(409);
@@ -1048,6 +1076,7 @@ describe("confirm / decline (H15)", () => {
     const ok = await a.inject({
       method: "POST",
       url: "/api/applications/confirm",
+      headers: asUser(userId),
       payload: { token: fresh },
     });
     expect(ok.statusCode).toBe(200);
@@ -1143,7 +1172,12 @@ describe("confirm / decline (H15)", () => {
 
     const results = await Promise.all(
       Array.from({ length: 5 }, () =>
-        a.inject({ method: "POST", url: "/api/applications/confirm", payload: { token } }),
+        a.inject({
+          method: "POST",
+          url: "/api/applications/confirm",
+          headers: asUser(userId),
+          payload: { token },
+        }),
       ),
     );
     expect(results.filter((r) => r.statusCode === 200)).toHaveLength(1);
@@ -1372,6 +1406,7 @@ describe("re-accept (admin)", () => {
     const confirm = await a.inject({
       method: "POST",
       url: "/api/applications/confirm",
+      headers: asUser(userId),
       payload: { token },
     });
     expect(confirm.statusCode).toBe(200);
@@ -1443,6 +1478,7 @@ describe("re-accept (admin)", () => {
     const confirmation = await a.inject({
       method: "POST",
       url: "/api/applications/confirm",
+      headers: asUser(userId),
       payload: { token },
     });
     expect(confirmation.statusCode).toBe(200);
@@ -1459,7 +1495,12 @@ describe("re-accept (admin)", () => {
     );
     const { userId, responseId } = await toAcceptedSent(appId);
     const token = await latestConfirmationToken(userId);
-    await a.inject({ method: "POST", url: "/api/applications/confirm", payload: { token } });
+    await a.inject({
+      method: "POST",
+      url: "/api/applications/confirm",
+      headers: asUser(userId),
+      payload: { token },
+    });
     expect(
       (
         await pool.query(`SELECT 1 FROM user_roles WHERE user_id = $1 AND role_id = $2`, [
@@ -1854,7 +1895,12 @@ describe("revoke spot + batch actions (M2)", () => {
   async function confirm(userId: number): Promise<void> {
     const a = await getApp();
     const token = await latestConfirmationToken(userId);
-    await a.inject({ method: "POST", url: "/api/applications/confirm", payload: { token } });
+    await a.inject({
+      method: "POST",
+      url: "/api/applications/confirm",
+      headers: asUser(userId),
+      payload: { token },
+    });
   }
 
   it("revokes an already-CONFIRMED spot back to rejected and keeps sensitive data (in case of re-accept)", async () => {

@@ -29,26 +29,22 @@ import {
 export function registerConfirmRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
 
-  // ── public via email link ───────────────────────────────────────────────────
+  // ── authenticated owner via email link ───────────────────────────────────────────────────
   r.post(
     "/api/applications/confirm",
     {
-      preHandler: idempotencyGuard,
-      config: routeAccess({
-        kind: "token",
-        policy: "application-confirmation",
-        emailVerification: "target",
-      }),
+      preHandler: [requireAuth, idempotencyGuard],
+      config: routeAccess({ kind: "authenticated", emailVerification: "caller" }),
       schema: {
         body: confirmTokenSchema,
         summary: "Confirm a spot from the acceptance email",
         description:
-          "Public single-use confirm for the acceptance-email token (H15). A deliberate POST validates token purpose, expiry, unused state, response association, target user and current email under transaction locks; GET never mutates. The token is not a session. Confirmation assigns configured roles and returns a ticket and a one-hour, owner-scoped wallet credential when event access exists. Same-key retries replay the first result; a new request with a used token fails with confirmation_used and never reissues a credential. The response includes the owner ID and masked email for safe session handling.",
+          "Authenticated owner confirms a spot with a single-use acceptance-email token (H15). A deliberate POST validates token purpose, expiry, unused state, response association, target user and current email under transaction locks; GET never mutates. The token is not a session. Confirmation assigns configured roles and returns a ticket and a one-hour, owner-scoped wallet credential when event access exists. Same-key retries replay the first result; a new request with a used token fails with confirmation_used and never reissues a credential. The response includes the owner ID and masked email.",
         response: { 200: confirmByEmailResponseSchema },
       },
     },
     async (req) => {
-      const res = await confirmByToken(req.body.token);
+      const res = await confirmByToken(req.body.token, req.userId as number);
       return {
         status: res.status,
         already_confirmed: res.alreadyConfirmed,

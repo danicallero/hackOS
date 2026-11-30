@@ -107,11 +107,9 @@ can upload (PDF, 5 MB), replace and remove the CV through
 On web, confirming a spot (H15) or creating an invited account (H9/H10)
 leads to a second onboarding step for the personal networking profile. Invited
 accounts sign in after creation; a failed sign-in retains the existing login
-recovery. The authenticated shell shows the step once event access is granted,
-including when confirmation happened through an anonymous email link and the
-person signs in later. A matching session on the public confirmation page sees
-the step before returning to its ticket; the email token alone never authorizes
-profile access.
+recovery. The authenticated shell shows the step once event access is granted.
+The signed-in applicant can also open onboarding from the confirmation page
+after confirming via the email link.
 
 The step explains networking during the event and badge-scan visibility, reuses
 the profile editor (photo, sharing choices, bio, links and CV), and offers

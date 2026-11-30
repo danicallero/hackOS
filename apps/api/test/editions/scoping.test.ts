@@ -179,7 +179,7 @@ describe("application by-id lookups (bug 2)", () => {
     const confirmed = await a.inject({
       method: "POST",
       url: "/api/applications/confirm",
-      headers: { "idempotency-key": crypto.randomUUID() },
+      headers: { ...asUser(response.user), "idempotency-key": crypto.randomUUID() },
       payload: { token },
     });
     expect(confirmed.statusCode).toBe(200);
