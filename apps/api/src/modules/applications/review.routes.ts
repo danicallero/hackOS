@@ -2,6 +2,7 @@ import type { Capability } from "@hackos/shared/capabilities";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { z } from "zod";
 import { pool } from "../../db/pool.js";
 import {
   getRequestAuthorizationContext,
@@ -13,6 +14,7 @@ import { idempotencyGuard } from "../../lib/idempotency.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
 import { previousRejectionsSql } from "./application-reads.js";
+import { createDecisionWave, moveDecisionWave } from "./decision-waves.js";
 import { requireApplication } from "./forms.js";
 import {
   batchDecideSchema,
@@ -20,6 +22,7 @@ import {
   batchRevertDecisionSchema,
   batchSendDecisionsSchema,
   decideSchema,
+  decisionWaveSchema,
   idParamSchema,
   listResponsesQuerySchema,
   rejectionReasonSchema,
@@ -96,7 +99,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
         getRequestAuthorizationContext(req),
         CAPABILITIES.APPLICATIONS_MANAGE,
       );
-      await requireApplication(pool, req.params.id);
+      const form = await requireApplication(pool, req.params.id);
       const params: unknown[] = [req.params.id];
       let reviewFilter = "ar.author_id IS NOT NULL";
       if (!canViewAllReviews) {
@@ -119,7 +122,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
                 u.name AS first_name, u.surname AS last_name,
                 u.email, u.language AS user_language, u.shirt_size,
                 u.food_intolerances, u.food_intolerance_notes, u.dietary_data_state,
-                r.status, r.responses, r.rejection_reason, r.return_on_send,
+                r.status, r.responses, r.rejection_reason, r.return_on_send, r.decision_wave,
                 ${previousRejectionsSql("r")} AS previous_rejections,
                 u.notes AS staff_notes, r.submitted_at, r.decision_sent_at,
                 r.confirmed_at, r.declined_at, t.expires_at AS confirmation_expires_at,
@@ -148,7 +151,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
          ORDER BY r.id`,
         params,
       );
-      return { responses: rows };
+      return { responses: rows, active_decision_wave: form.active_decision_wave };
     },
   );
 
@@ -259,16 +262,55 @@ export function registerReviewRoutes(app: FastifyInstance): void {
     async (req) => sendDecision(req.userId as number, req.params.responseId),
   );
 
-  // ── H14: batch send all unsent decisions for a form ─────────────────────────
+  r.post(
+    "/api/applications/:id/decision-waves",
+    {
+      preHandler: [requireCapability(CAPABILITIES.APPLICATIONS_DECIDE), idempotencyGuard],
+      config: capability(CAPABILITIES.APPLICATIONS_DECIDE),
+      schema: {
+        summary: "Start a new decision wave",
+        description:
+          "Makes a new wave active for upcoming internal decisions without sending any (H14).",
+        params: idParamSchema,
+        body: z.object({ active_wave: decisionWaveSchema }),
+      },
+    },
+    (req) => createDecisionWave(req.userId as number, req.params.id, req.body.active_wave),
+  );
+
+  r.post(
+    "/api/applications/:id/decision-waves/move",
+    {
+      preHandler: [requireCapability(CAPABILITIES.APPLICATIONS_DECIDE), idempotencyGuard],
+      config: capability(CAPABILITIES.APPLICATIONS_DECIDE),
+      schema: {
+        summary: "Move unsent decisions between waves",
+        description:
+          "Moves selected internal decisions to another existing wave in the same form (H14). Fails atomically if any selected decision is no longer in the source wave.",
+        params: idParamSchema,
+        body: batchIdsSchema.extend({ from_wave: decisionWaveSchema, to_wave: decisionWaveSchema }),
+      },
+    },
+    (req) =>
+      moveDecisionWave(
+        req.userId as number,
+        req.params.id,
+        req.body.response_ids,
+        req.body.from_wave,
+        req.body.to_wave,
+      ),
+  );
+
+  // ── H14: batch send one decision wave ─────────────────────────
   r.post(
     "/api/applications/:id/send-decisions",
     {
-      preHandler: requireCapability(CAPABILITIES.APPLICATIONS_DECIDE),
+      preHandler: [requireCapability(CAPABILITIES.APPLICATIONS_DECIDE), idempotencyGuard],
       config: capability(CAPABILITIES.APPLICATIONS_DECIDE),
       schema: {
-        summary: "Send all unsent decisions for a form",
+        summary: "Send unsent decisions in one wave",
         description:
-          "Sends the applicant-facing email for every response with an unsent internal decision (H14); `include_accepted` (default on), `include_rejected` and `include_waitlisted` (default off) choose which kinds of decision are sent.",
+          "Sends the applicant-facing email for every response with an unsent internal decision in the chosen wave (H14). Defaults to the active wave; `include_accepted` (default on), `include_rejected` and `include_waitlisted` (default off) choose which kinds of decision are sent.",
         params: idParamSchema,
         body: sendDecisionsSchema,
       },
@@ -278,6 +320,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
         accepted: req.body.include_accepted,
         rejected: req.body.include_rejected,
         waitlisted: req.body.include_waitlisted,
+        wave: req.body.wave,
       }),
   );
 
@@ -523,11 +566,11 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Batch send never-sent decisions",
         description:
-          "Sends the applicant-facing decision email for each response id, only for responses with an unsent internal decision (H14).",
+          "Sends the applicant-facing decision email for each response id, only for responses with an unsent internal decision (H14). When wave is provided, membership is checked before sending.",
         body: batchSendDecisionsSchema,
       },
     },
-    async (req) => batchSendDecisions(req.userId as number, req.body.response_ids),
+    async (req) => batchSendDecisions(req.userId as number, req.body.response_ids, req.body.wave),
   );
 
   // ── H14/H15: batch re-send already-sent decisions (accepted/rejected/expired) ─

@@ -675,7 +675,7 @@ describe("review fixture regeneration", () => {
       headers: asUser(admin),
     });
     expect(hiddenApplicationResponses.statusCode).toBe(200);
-    expect(hiddenApplicationResponses.json()).toEqual({ responses: [] });
+    expect(hiddenApplicationResponses.json()).toEqual({ responses: [], active_decision_wave: 1 });
 
     const hiddenResponseDetail = await a.inject({
       method: "GET",

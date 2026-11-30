@@ -2099,6 +2099,74 @@ describe("revoke spot + batch actions (M2)", () => {
   });
 });
 
+describe("decision waves (H14)", () => {
+  it("keeps decisions internal until their wave is sent and supports moving them", async () => {
+    const a = await getApp();
+    const appId = await createApplication();
+    const headers = asUser(decider);
+    const first = await createResponse(await createUser(), appId, { status: "accepted_internal" });
+    const create = await a.inject({
+      method: "POST",
+      url: `/api/applications/${appId}/decision-waves`,
+      headers,
+      payload: { active_wave: 1 },
+    });
+    expect(create.statusCode, create.body).toBe(200);
+    expect(create.json()).toEqual({ active_decision_wave: 2 });
+
+    const second = await createResponse(await createUser(), appId, { status: "accepted_internal" });
+    const third = await createResponse(await createUser(), appId, { status: "accepted_internal" });
+    const move = await a.inject({
+      method: "POST",
+      url: `/api/applications/${appId}/decision-waves/move`,
+      headers,
+      payload: { response_ids: [second], from_wave: 2, to_wave: 1 },
+    });
+    expect(move.statusCode, move.body).toBe(200);
+    expect(move.json()).toEqual({ processed: 1 });
+
+    const sent = await a.inject({
+      method: "POST",
+      url: `/api/applications/${appId}/send-decisions`,
+      headers,
+      payload: { wave: 1 },
+    });
+    expect(sent.statusCode, sent.body).toBe(200);
+    expect(sent.json().sent).toBe(2);
+    expect((await getResponse(first)).status).toBe("accepted");
+    expect((await getResponse(second)).status).toBe("accepted");
+    expect((await getResponse(third)).status).toBe("accepted_internal");
+    const final = await a.inject({
+      method: "POST",
+      url: `/api/responses/${third}/send-decision`,
+      headers,
+    });
+    expect(final.statusCode, final.body).toBe(200);
+    const next = await a.inject({
+      method: "GET",
+      url: `/api/applications/${appId}/responses`,
+      headers,
+    });
+    expect(next.json().active_decision_wave).toBe(3);
+    const fresh = await createResponse(await createUser(), appId, { status: "accepted_internal" });
+    const reopen = await a.inject({
+      method: "POST",
+      url: `/api/applications/${appId}/decision-waves/move`,
+      headers,
+      payload: { response_ids: [fresh], from_wave: 3, to_wave: 2 },
+    });
+    expect(reopen.statusCode).toBe(409);
+    const list = await a.inject({
+      method: "GET",
+      url: `/api/applications/${appId}/responses`,
+      headers,
+    });
+    expect(list.json().responses).toContainEqual(
+      expect.objectContaining({ id: fresh, status: "accepted_internal", decision_wave: 3 }),
+    );
+  });
+});
+
 describe("decision batches at scale (H14, H15)", () => {
   async function decideAndSend(responseId: number, decision: "accepted" | "rejected") {
     const a = await getApp();

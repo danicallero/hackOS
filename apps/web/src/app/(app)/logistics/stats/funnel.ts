@@ -1,6 +1,9 @@
+import type { InternalDecisionWaveCount } from "@hackos/shared/statistics";
+
 interface FunnelSource {
   application?: { capacity: number | null } | null;
   counts_by_status?: Record<string, number>;
+  internal_decisions_by_wave?: InternalDecisionWaveCount[];
   draft_count?: number;
   overview?: { left_waitlist?: number };
 }
@@ -15,7 +18,9 @@ export interface ApplicationFunnel {
   drafts: number;
   inReview: number;
   waitlist: number;
+  waitlistUnsent: number;
   acceptedUnsent: number;
+  internalDecisionsByWave: InternalDecisionWaveCount[];
   acceptedSent: number;
   confirmed: number;
   /** Gave up a place they had been offered. */
@@ -49,7 +54,9 @@ export function applicationFunnel(stats: FunnelSource): ApplicationFunnel {
     drafts: stats.draft_count ?? 0,
     inReview: n("review"),
     waitlist: n("waitlist") + n("waitlist_internal"),
+    waitlistUnsent: n("waitlist_internal"),
     acceptedUnsent,
+    internalDecisionsByWave: stats.internal_decisions_by_wave ?? [],
     acceptedSent,
     confirmed,
     declined: n("declined") - leftWaitlist,

@@ -15,6 +15,7 @@ export interface ApplicationRow {
   template: TemplateField[];
   sections: FormSection[];
   current_form_version: number;
+  active_decision_wave: number;
   description: string | null;
   open_at: Date | null;
   close_at: Date | null;
@@ -39,6 +40,7 @@ export interface ResponseRow {
   confirmed_at: Date | null;
   declined_at: Date | null;
   decision_sent_at: Date | null;
+  decision_wave: number | null;
   rejection_reason: string | null;
   submitted_at: Date | null;
   allow_resubmit_after_close: boolean;
