@@ -120,19 +120,37 @@ test("sorted review tables can navigate and use the shared statistics query", as
   expect(
     await waveOne.evaluate((segment) => getComputedStyle(segment).backgroundColor),
   ).not.toEqual(await waveTwo.evaluate((segment) => getComputedStyle(segment).backgroundColor));
-  const waveDetails = page.getByRole("button", { name: "Pending decisions by wave", exact: true });
-  await expect(waveDetails.locator("..")).toContainText("24 unsent");
-  const waveTable = page.getByRole("table", { name: "Pending decisions by wave" });
-  await expect(waveTable).toBeHidden();
-  if (process.env.HACKOS_WAVE_SCREENSHOTS && !isMobile)
-    await page.screenshot({ path: "/tmp/hackos-wave-stats.png", animations: "disabled" });
-  await waveDetails.click();
-  await expect(waveTable.getByRole("row", { name: "Wave 1 16 0 5" })).toBeVisible();
-  await expect(waveTable.getByRole("row", { name: "Wave 2 8 3 0" })).toBeVisible();
-  if (process.env.HACKOS_WAVE_SCREENSHOTS && !isMobile)
-    await page.screenshot({ path: "/tmp/hackos-wave-stats-expanded.png", animations: "disabled" });
-  await page.keyboard.press("Escape");
-  await expect(waveTable).toBeHidden();
+  const tooltip = page.getByRole("tooltip");
+  for (const { outcome, unsent, counts, excluded } of [
+    {
+      outcome: "Accepted",
+      unsent: 24,
+      counts: ["Wave 1 16", "Wave 2 8"],
+      excluded: ["Wave 1 5", "Wave 2 3"],
+    },
+    { outcome: "Reserve list", unsent: 5, counts: ["Wave 1 5"], excluded: ["Wave 2"] },
+    { outcome: "Rejected", unsent: 3, counts: ["Wave 2 3"], excluded: ["Wave 1"] },
+  ]) {
+    const info = page.getByRole("button", {
+      name: `${outcome} · Pending decisions by wave`,
+      exact: true,
+    });
+    await expect(info.locator("..")).toContainText(`${unsent} unsent`);
+    if (isMobile) await info.tap();
+    else await info.hover();
+    for (const count of counts)
+      await expect(tooltip).toContainText(new RegExp(count.split(" ").join("\\s*")));
+    for (const value of excluded)
+      await expect(tooltip).not.toContainText(new RegExp(value.split(" ").join("\\s*")));
+    if (process.env.HACKOS_WAVE_SCREENSHOTS && !isMobile) {
+      await page.screenshot({
+        path: `/tmp/hackos-wave-stats-${outcome.toLowerCase().replaceAll(" ", "-")}.png`,
+        animations: "disabled",
+      });
+    }
+    await page.keyboard.press("Escape");
+    await expect(tooltip).toBeHidden();
+  }
   await sortByApplicant(false);
   await expect(firstRow).toContainText("Ada");
   await sortByApplicant(true);

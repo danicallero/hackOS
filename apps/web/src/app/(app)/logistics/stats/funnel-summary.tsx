@@ -1,7 +1,7 @@
 import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { ApplicationFunnel } from "./funnel";
@@ -30,8 +30,6 @@ export function FunnelSummary({
       return [wave, `color-mix(in oklch, var(--warning) ${strength}%, var(--background))`];
     }),
   );
-  const waveInfoItem =
-    f.acceptedUnsent > 0 ? "accepted" : f.waitlistUnsent > 0 ? "waitlist" : "rejected";
   const acceptedWaves = f.internalDecisionsByWave
     .filter(({ status }) => status === "accepted_internal")
     .map(({ wave, count }) => ({
@@ -41,11 +39,6 @@ export function FunnelSummary({
       color: "bg-warning",
       backgroundColor: waveColors.get(wave),
     }));
-  const waveColumns = [
-    { status: "accepted_internal", label: t("funnelAccepted") },
-    { status: "rejected_internal", label: t("funnelRejected") },
-    { status: "waitlist_internal", label: t("waitlist") },
-  ] as const;
   const items = [
     { key: "review", label: t("funnelInReview"), value: f.inReview, lines: [] },
     {
@@ -53,6 +46,7 @@ export function FunnelSummary({
       label: t("waitlist"),
       value: f.waitlist,
       unsent: f.waitlistUnsent,
+      waves: f.internalDecisionsByWave.filter((entry) => entry.status === "waitlist_internal"),
       lines: lines([
         f.leftWaitlist > 0 ? `${f.leftWaitlist} ${t("funnelLeftWaitlist").toLowerCase()}` : null,
       ]),
@@ -62,6 +56,7 @@ export function FunnelSummary({
       label: t("funnelAccepted"),
       value: f.acceptedTotal,
       unsent: f.acceptedUnsent,
+      waves: f.internalDecisionsByWave.filter((entry) => entry.status === "accepted_internal"),
       lines: lines([
         f.acceptedSent > 0 ? `${f.acceptedSent} ${t("funnelAwaiting").toLowerCase()}` : null,
       ]),
@@ -77,6 +72,7 @@ export function FunnelSummary({
       label: t("funnelRejected"),
       value: f.rejectedTotal,
       unsent: f.rejectedUnsent,
+      waves: f.internalDecisionsByWave.filter((entry) => entry.status === "rejected_internal"),
       lines: [],
     },
     {
@@ -194,70 +190,12 @@ export function FunnelSummary({
             {Boolean(item.unsent) && (
               <div className="text-muted-foreground flex items-center gap-1 text-xs">
                 <span>{t("statUnsentCount", { n: item.unsent ?? 0 })}</span>
-                {waves.length > 0 && item.key === waveInfoItem && (
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        className="text-muted-foreground -my-1"
-                        aria-label={t("pendingDecisionsByWave")}
-                      >
-                        <InfoIcon className="size-4" aria-hidden="true" />
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent
-                      align="start"
-                      aria-label={t("pendingDecisionsByWave")}
-                      className="w-80 max-w-[calc(100vw-2rem)]"
-                    >
-                      <PopoverTitle>{t("pendingDecisionsByWave")}</PopoverTitle>
-                      <table
-                        aria-label={t("pendingDecisionsByWave")}
-                        className="mt-2 w-full max-w-lg text-sm"
-                      >
-                        <thead className="text-muted-foreground border-b text-xs">
-                          <tr>
-                            <th scope="col" className="py-2 pe-2 text-start font-medium">
-                              {t("decisionWaves")}
-                            </th>
-                            {waveColumns.map(({ status, label }) => (
-                              <th
-                                key={status}
-                                scope="col"
-                                className="px-1 py-2 text-end font-medium"
-                              >
-                                {label}
-                              </th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y tabular-nums">
-                          {waves.map((wave) => (
-                            <tr key={wave}>
-                              <th scope="row" className="py-2 pe-2 text-start font-medium">
-                                <span className="flex items-center gap-2">
-                                  <span
-                                    aria-hidden="true"
-                                    className="size-2 shrink-0 rounded-full bg-warning"
-                                    style={{ backgroundColor: waveColors.get(wave) }}
-                                  />
-                                  {t("decisionWave", { wave })}
-                                </span>
-                              </th>
-                              {waveColumns.map(({ status }) => (
-                                <td key={status} className="px-1 py-2 text-end">
-                                  {f.internalDecisionsByWave.find(
-                                    (entry) => entry.wave === wave && entry.status === status,
-                                  )?.count ?? 0}
-                                </td>
-                              ))}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </PopoverContent>
-                  </Popover>
+                {item.waves && item.waves.length > 0 && (
+                  <WaveCountTooltip
+                    label={`${item.label} · ${t("pendingDecisionsByWave")}`}
+                    waves={item.waves}
+                    waveColors={waveColors}
+                  />
                 )}
               </div>
             )}
@@ -270,5 +208,51 @@ export function FunnelSummary({
         ))}
       </dl>
     </div>
+  );
+}
+
+function WaveCountTooltip({
+  label,
+  waves,
+  waveColors,
+}: {
+  label: string;
+  waves: Array<{ wave: number; count: number }>;
+  waveColors: Map<number, string>;
+}) {
+  const { t } = useLocale();
+  const [open, setOpen] = useState(false);
+  return (
+    <Tooltip open={open} onOpenChange={setOpen}>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="text-muted-foreground -my-1"
+          aria-label={label}
+          onClick={(event) => {
+            event.preventDefault();
+            setOpen(true);
+          }}
+        >
+          <InfoIcon className="size-3" aria-hidden="true" />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent sideOffset={4}>
+        <ul className="space-y-0.5">
+          {waves.map(({ wave, count }) => (
+            <li key={wave} className="flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="size-1.5 shrink-0 rounded-full bg-warning"
+                style={{ backgroundColor: waveColors.get(wave) }}
+              />
+              <span>{t("decisionWave", { wave })}</span>
+              <strong className="ms-auto ps-2 tabular-nums">{count}</strong>
+            </li>
+          ))}
+        </ul>
+      </TooltipContent>
+    </Tooltip>
   );
 }
