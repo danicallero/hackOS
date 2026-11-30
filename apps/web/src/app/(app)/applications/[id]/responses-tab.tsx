@@ -857,7 +857,6 @@ export function ResponsesTab({
           </div>
         )}
         columns={columns}
-        tableClassName={workspace === "sent" ? "min-w-[64rem]" : undefined}
         data={rows}
         getRowId={(r) => String(r.id)}
         loading={loading}
