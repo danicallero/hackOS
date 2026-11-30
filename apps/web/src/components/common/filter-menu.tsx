@@ -169,7 +169,10 @@ export function FilterMenu({
                   filter.type === "single"
                     ? (filter.options.find((option) => option.value === filter.value)?.label ??
                       filter.value)
-                    : String(values.length);
+                    : values.length === 1
+                      ? (filter.options.find((option) => option.value === values[0])?.label ??
+                        values[0])
+                      : String(values.length);
                 const label = (
                   <>
                     <Icon aria-hidden="true" />
@@ -366,6 +369,17 @@ function FilterOptions({ filter }: { filter: FilterDefinition }) {
   return (
     <>
       {search}
+      {filter.value.length > 0 && (
+        <DropdownMenuItem
+          onSelect={(event) => {
+            event.preventDefault();
+            filter.onChange([]);
+          }}
+        >
+          <XIcon aria-hidden="true" />
+          {t("clear")}
+        </DropdownMenuItem>
+      )}
       {options.map((option) => {
         const checked = filter.value.includes(option.value);
         return (
