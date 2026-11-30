@@ -342,6 +342,10 @@ server substring searches use parameterized `unaccent(column) ILIKE unaccent($n)
 - Show selected values as removable chips next to the button. Removing a chip
   clears only that value and returns focus to the trigger. The trigger count
   represents selected values; **Clear filters** resets all categories.
+  A multiple-choice category row names its value when one is selected (a count
+  otherwise), and its panel starts with **Clear** to reset just that category.
+  A list's status dropdown, if it has one, is a `FilterMenu` category too, not a
+  standalone `Select` (Invitations).
 - Use localized category/option labels, Phosphor category icons, and the shared
   shadcn dropdown, button and semantic theme tokens. Menus support keyboard
   navigation and scroll when options exceed the available space.
