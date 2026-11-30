@@ -8,9 +8,13 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => true }));
 vi.mock("@/components/common/filter-menu", () => ({
-  FilterMenu: ({ chipsClassName }: { chipsClassName?: string }) => (
-    <div data-testid="filters" data-chips={chipsClassName} />
-  ),
+  FilterMenu: ({
+    chipsClassName,
+    buttonClassName,
+  }: {
+    chipsClassName?: string;
+    buttonClassName?: string;
+  }) => <div data-testid="filters" data-chips={chipsClassName} data-button={buttonClassName} />,
 }));
 
 import { ListToolbar } from "./list-toolbar";
@@ -51,5 +55,26 @@ describe("ListToolbar", () => {
     expect(container.querySelector("[data-testid=filters]")?.getAttribute("data-chips")).toContain(
       "@max-2xl:row-start-3",
     );
+  });
+
+  it("shares one row between the scope tabs and the actions, with chips spanning below", () => {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    act(() =>
+      createRoot(container).render(
+        <ListToolbar
+          scope={<div data-testid="scope" />}
+          search={{ label: "Search", value: "", onValueChange: () => {} }}
+          filters={[{ id: "kind" } as never]}
+          actions={<button type="button">Export</button>}
+        />,
+      ),
+    );
+    const toolbar = container.querySelector("[data-slot=page-toolbar]");
+    expect(toolbar?.querySelector("[data-testid=scope]")).not.toBeNull();
+    expect(toolbar?.querySelector("button")?.parentElement?.className).toContain("col-start-2");
+    const filters = container.querySelector("[data-testid=filters]");
+    expect(filters?.getAttribute("data-button")).toContain("col-start-2");
+    expect(filters?.getAttribute("data-chips")).toContain("col-span-full");
   });
 });

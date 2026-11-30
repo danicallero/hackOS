@@ -16,7 +16,7 @@ export function ListToolbar({
   searchOwnRowWhenNarrow = false,
   scope,
 }: {
-  /** What the list shows (segmented tabs); leads the row, so no extra row is spent on it. */
+  /** What the list shows (segmented tabs); leads the row and shares it with the actions. */
   scope?: React.ReactNode;
   search: SearchFieldProps;
   filters?: readonly FilterDefinition[];
@@ -29,6 +29,38 @@ export function ListToolbar({
 }) {
   const { t } = useLocale();
   const hasFilters = Boolean(filters?.length);
+  if (scope) {
+    // Tabs, search, filter and actions share one grid so the filter chips span the
+    // full width below the tab row, and no extra row is spent on the actions.
+    return (
+      <div className="@container space-y-3">
+        <PageToolbar
+          label={t("pageDataControls")}
+          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 @2xl:grid-cols-[auto_minmax(0,1fr)_auto_auto]"
+        >
+          <div className="col-start-1 row-start-1 min-w-0 max-w-full">{scope}</div>
+          <SearchField
+            {...search}
+            className={cn(
+              "col-start-1 row-start-2 @2xl:col-start-2 @2xl:row-start-1",
+              search.className,
+            )}
+          />
+          {hasFilters && (
+            <FilterMenu
+              filters={filters!}
+              iconOnly
+              className="contents"
+              buttonClassName="col-start-2 row-start-2 @2xl:col-start-3 @2xl:row-start-1"
+              chipsClassName="col-span-full row-start-3 flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain pb-1 @2xl:row-start-2"
+            />
+          )}
+          {actions && <div className="col-start-2 row-start-1 @2xl:col-start-4">{actions}</div>}
+        </PageToolbar>
+        {feedback}
+      </div>
+    );
+  }
   const toolbar = (
     <PageToolbar
       label={t("pageDataControls")}
@@ -66,14 +98,7 @@ export function ListToolbar({
   );
   return (
     <div className="@container space-y-3">
-      {scope ? (
-        <div className="flex flex-wrap items-start gap-2">
-          <div className="max-w-full shrink-0">{scope}</div>
-          <div className="min-w-0 flex-1 basis-80">{toolbar}</div>
-        </div>
-      ) : (
-        toolbar
-      )}
+      {toolbar}
       {feedback}
     </div>
   );
