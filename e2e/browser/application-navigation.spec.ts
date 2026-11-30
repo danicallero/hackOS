@@ -120,6 +120,21 @@ test("sorted review tables can navigate and use the shared statistics query", as
   expect(
     await waveOne.evaluate((segment) => getComputedStyle(segment).backgroundColor),
   ).not.toEqual(await waveTwo.evaluate((segment) => getComputedStyle(segment).backgroundColor));
+  const acceptedTotal = page
+    .locator("dl > div")
+    .filter({ has: page.getByText("Accepted", { exact: true }) });
+  const unsentLine = acceptedTotal.getByText("24 unsent", { exact: true });
+  const awaitingLine = acceptedTotal.getByText("14 awaiting reply", { exact: true });
+  const pendingSwatches = unsentLine.locator('[data-slot="funnel-swatches"] > span');
+  await expect(pendingSwatches).toHaveCount(2);
+  await expect(awaitingLine.locator('[data-slot="funnel-swatches"] > span')).toHaveCount(1);
+  const unsentBox = await unsentLine.boundingBox();
+  const awaitingBox = await awaitingLine.boundingBox();
+  const swatchBox = await pendingSwatches.last().boundingBox();
+  expect(unsentBox!.x).toBeCloseTo(awaitingBox!.x, 0);
+  expect(swatchBox!.x + swatchBox!.width).toBeLessThan(unsentBox!.x);
+  if (process.env.HACKOS_WAVE_SCREENSHOTS && !isMobile)
+    await page.screenshot({ path: "/tmp/hackos-wave-swatch-stats.png", animations: "disabled" });
   const tooltip = page.getByRole("tooltip");
   for (const { outcome, unsent, counts, excluded } of [
     {

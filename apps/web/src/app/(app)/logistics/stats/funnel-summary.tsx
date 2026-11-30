@@ -57,9 +57,8 @@ export function FunnelSummary({
       value: f.acceptedTotal,
       unsent: f.acceptedUnsent,
       waves: f.internalDecisionsByWave.filter((entry) => entry.status === "accepted_internal"),
-      lines: lines([
-        f.acceptedSent > 0 ? `${f.acceptedSent} ${t("funnelAwaiting").toLowerCase()}` : null,
-      ]),
+      awaitingReply: f.acceptedSent,
+      lines: [],
     },
     {
       key: "confirmed",
@@ -189,7 +188,10 @@ export function FunnelSummary({
             <dd className="text-2xl font-semibold tabular-nums">{item.value}</dd>
             {Boolean(item.unsent) && (
               <div className="text-muted-foreground flex items-center gap-1 text-xs">
-                <span>{t("statUnsentCount", { n: item.unsent ?? 0 })}</span>
+                <span className="relative">
+                  <FunnelSwatches colors={item.waves?.map(({ wave }) => waveColors.get(wave))} />
+                  {t("statUnsentCount", { n: item.unsent ?? 0 })}
+                </span>
                 {item.waves && item.waves.length > 0 && (
                   <WaveCountTooltip
                     label={`${item.label} · ${t("pendingDecisionsByWave")}`}
@@ -198,6 +200,14 @@ export function FunnelSummary({
                   />
                 )}
               </div>
+            )}
+            {Boolean(item.awaitingReply) && (
+              <p className="text-muted-foreground text-xs">
+                <span className="relative">
+                  <FunnelSwatches awaitingReply />
+                  {item.awaitingReply} {t("funnelAwaiting").toLowerCase()}
+                </span>
+              </p>
             )}
             {item.lines.map((line) => (
               <p key={line} className="text-muted-foreground text-xs">
@@ -208,6 +218,34 @@ export function FunnelSummary({
         ))}
       </dl>
     </div>
+  );
+}
+
+function FunnelSwatches({
+  colors,
+  awaitingReply = false,
+}: {
+  colors?: Array<string | undefined>;
+  awaitingReply?: boolean;
+}) {
+  const swatches = colors?.length ? colors : [undefined];
+  return (
+    <span
+      aria-hidden="true"
+      data-slot="funnel-swatches"
+      className="pointer-events-none absolute end-full top-1/2 me-1.5 flex -translate-y-1/2"
+    >
+      {swatches.map((backgroundColor) => (
+        <span
+          key={backgroundColor ?? "default"}
+          className={cn(
+            "ring-background -ms-0.5 size-1.5 shrink-0 rounded-full ring-1 first:ms-0",
+            awaitingReply ? "bg-success/55" : "bg-warning",
+          )}
+          style={{ backgroundColor }}
+        />
+      ))}
+    </span>
   );
 }
 
