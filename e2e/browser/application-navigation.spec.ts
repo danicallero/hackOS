@@ -120,7 +120,7 @@ test("sorted review tables can navigate and use the shared statistics query", as
   expect(
     await waveOne.evaluate((segment) => getComputedStyle(segment).backgroundColor),
   ).not.toEqual(await waveTwo.evaluate((segment) => getComputedStyle(segment).backgroundColor));
-  const waveDetails = page.getByText("Pending decisions by wave", { exact: true });
+  const waveDetails = page.getByRole("button", { name: "Pending decisions by wave", exact: true });
   const waveTable = page.getByRole("table", { name: "Pending decisions by wave" });
   await expect(waveTable).toBeHidden();
   if (process.env.HACKOS_WAVE_SCREENSHOTS && !isMobile)
@@ -130,7 +130,8 @@ test("sorted review tables can navigate and use the shared statistics query", as
   await expect(waveTable.getByRole("row", { name: "Wave 2 8 3 0" })).toBeVisible();
   if (process.env.HACKOS_WAVE_SCREENSHOTS && !isMobile)
     await page.screenshot({ path: "/tmp/hackos-wave-stats-expanded.png", animations: "disabled" });
-  await waveDetails.click();
+  await page.keyboard.press("Escape");
+  await expect(waveTable).toBeHidden();
   await sortByApplicant(false);
   await expect(firstRow).toContainText("Ada");
   await sortByApplicant(true);

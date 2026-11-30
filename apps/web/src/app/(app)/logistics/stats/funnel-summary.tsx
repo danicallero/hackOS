@@ -1,4 +1,7 @@
+import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { ApplicationFunnel } from "./funnel";
@@ -133,7 +136,70 @@ export function FunnelSummary({
               <span className="text-muted-foreground font-normal"> / {f.capacity}</span>
             )}
           </div>
-          <div className="text-muted-foreground text-sm">{t("funnelPlaces")}</div>
+          <div className="text-muted-foreground flex items-center gap-1 text-sm sm:justify-end">
+            {t("funnelPlaces")}
+            {waves.length > 0 && (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    className="text-muted-foreground"
+                    aria-label={t("pendingDecisionsByWave")}
+                  >
+                    <InfoIcon className="size-4" aria-hidden="true" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  align="end"
+                  aria-label={t("pendingDecisionsByWave")}
+                  className="w-80 max-w-[calc(100vw-2rem)]"
+                >
+                  <PopoverTitle>{t("pendingDecisionsByWave")}</PopoverTitle>
+                  <table
+                    aria-label={t("pendingDecisionsByWave")}
+                    className="mt-2 w-full max-w-lg text-sm"
+                  >
+                    <thead className="text-muted-foreground border-b text-xs">
+                      <tr>
+                        <th scope="col" className="py-2 pe-2 text-start font-medium">
+                          {t("decisionWaves")}
+                        </th>
+                        {waveColumns.map(({ status, label }) => (
+                          <th key={status} scope="col" className="px-1 py-2 text-end font-medium">
+                            {label}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y tabular-nums">
+                      {waves.map((wave) => (
+                        <tr key={wave}>
+                          <th scope="row" className="py-2 pe-2 text-start font-medium">
+                            <span className="flex items-center gap-2">
+                              <span
+                                aria-hidden="true"
+                                className="size-2 shrink-0 rounded-full bg-warning"
+                                style={{ backgroundColor: waveColors.get(wave) }}
+                              />
+                              {t("decisionWave", { wave })}
+                            </span>
+                          </th>
+                          {waveColumns.map(({ status }) => (
+                            <td key={status} className="px-1 py-2 text-end">
+                              {f.internalDecisionsByWave.find(
+                                (entry) => entry.wave === wave && entry.status === status,
+                              )?.count ?? 0}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </PopoverContent>
+              </Popover>
+            )}
+          </div>
         </div>
       </div>
       <div
@@ -193,50 +259,6 @@ export function FunnelSummary({
           </div>
         ))}
       </dl>
-      {waves.length > 0 && (
-        <details className="border-t pt-2">
-          <summary className="text-muted-foreground hover:text-foreground min-h-8 w-fit cursor-pointer py-1 text-sm font-medium">
-            {t("pendingDecisionsByWave")}
-          </summary>
-          <table aria-label={t("pendingDecisionsByWave")} className="mt-2 w-full max-w-lg text-sm">
-            <thead className="text-muted-foreground border-b text-xs">
-              <tr>
-                <th scope="col" className="py-2 pe-2 text-start font-medium">
-                  {t("decisionWaves")}
-                </th>
-                {waveColumns.map(({ status, label }) => (
-                  <th key={status} scope="col" className="px-1 py-2 text-end font-medium">
-                    {label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y tabular-nums">
-              {waves.map((wave) => (
-                <tr key={wave}>
-                  <th scope="row" className="py-2 pe-2 text-start font-medium">
-                    <span className="flex items-center gap-2">
-                      <span
-                        aria-hidden="true"
-                        className="size-2 shrink-0 rounded-full bg-warning"
-                        style={{ backgroundColor: waveColors.get(wave) }}
-                      />
-                      {t("decisionWave", { wave })}
-                    </span>
-                  </th>
-                  {waveColumns.map(({ status }) => (
-                    <td key={status} className="px-1 py-2 text-end">
-                      {f.internalDecisionsByWave.find(
-                        (entry) => entry.wave === wave && entry.status === status,
-                      )?.count ?? 0}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </details>
-      )}
     </div>
   );
 }
