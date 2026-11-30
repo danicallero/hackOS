@@ -182,7 +182,10 @@ describe("pre-event stats (H27)", () => {
     expect(body.time_to_confirm_hours.median).toBeGreaterThan(4);
 
     await createResponse(await createUser(), appId, { status: "accepted_internal" });
-    await pool.query("UPDATE applications SET active_decision_wave = 2 WHERE id = $1", [appId]);
+    await pool.query(
+      "UPDATE applications SET active_decision_wave = 2, last_decision_wave = 2 WHERE id = $1",
+      [appId],
+    );
     await createResponse(await createUser(), appId, { status: "accepted_internal" });
     await createResponse(await createUser(), appId, { status: "accepted_internal" });
     await createResponse(await createUser(), appId, { status: "rejected_internal" });

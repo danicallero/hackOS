@@ -16,6 +16,7 @@ export interface ApplicationRow {
   sections: FormSection[];
   current_form_version: number;
   active_decision_wave: number;
+  last_decision_wave: number;
   description: string | null;
   open_at: Date | null;
   close_at: Date | null;

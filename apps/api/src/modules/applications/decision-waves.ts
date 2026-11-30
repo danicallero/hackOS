@@ -11,7 +11,7 @@ export async function createDecisionWave(
   return withTransaction(async (client) => {
     await requireApplication(client, applicationId);
     const { rows } = await client.query<{ active_decision_wave: number }>(
-      `UPDATE applications SET active_decision_wave = active_decision_wave + 1
+      `UPDATE applications SET active_decision_wave = last_decision_wave + 1
         WHERE id = $1 AND active_decision_wave = $2
         RETURNING active_decision_wave`,
       [applicationId, activeWave],
@@ -30,6 +30,48 @@ export async function createDecisionWave(
   });
 }
 
+export async function activateDecisionWave(
+  actorId: number,
+  applicationId: number,
+  wave: number,
+  expectedActiveWave: number,
+) {
+  return withTransaction(async (client) => {
+    await requireApplication(client, applicationId);
+    const {
+      rows: [form],
+    } = await client.query<{ active_decision_wave: number; last_decision_wave: number }>(
+      "SELECT active_decision_wave FROM applications WHERE id = $1 FOR UPDATE",
+      [applicationId],
+    );
+    if (!form || form.active_decision_wave !== expectedActiveWave) {
+      throw new ConflictError("The active decision wave changed");
+    }
+    if (wave === form.active_decision_wave) return { active_decision_wave: wave };
+    const result = await client.query(
+      `UPDATE applications SET active_decision_wave = $2
+        WHERE id = $1 AND $2 <= last_decision_wave AND EXISTS (
+          SELECT 1 FROM application_responses r JOIN users u ON u.id = r.user_id
+           WHERE r.application_id = $1 AND r.decision_wave = $2
+             AND r.status IN ('accepted_internal', 'rejected_internal', 'waitlist_internal')
+             AND r.decision_sent_at IS NULL AND u.account_state = 'active'
+             AND u.anonymized_at IS NULL AND NOT u.is_test_account
+        )`,
+      [applicationId, wave],
+    );
+    if (!result.rowCount) throw new ConflictError("The destination wave has no pending decisions");
+    await audit(client, {
+      actorId,
+      entityType: "application",
+      entityId: applicationId,
+      action: "decision_wave_activated",
+      before: { active_decision_wave: expectedActiveWave },
+      after: { active_decision_wave: wave },
+    });
+    return { active_decision_wave: wave };
+  });
+}
+
 export async function moveDecisionWave(
   actorId: number,
   applicationId: number,
@@ -39,7 +81,7 @@ export async function moveDecisionWave(
 ) {
   return withTransaction(async (client) => {
     const form = await requireApplication(client, applicationId);
-    if (toWave === fromWave || toWave > form.active_decision_wave) {
+    if (toWave === fromWave || toWave > form.last_decision_wave) {
       throw new ConflictError("Choose a different existing decision wave");
     }
     const ids = [...new Set(responseIds)];
