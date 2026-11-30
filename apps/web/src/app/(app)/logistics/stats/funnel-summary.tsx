@@ -189,14 +189,16 @@ export function FunnelSummary({
             {Boolean(item.unsent) && (
               <div className="text-muted-foreground flex items-center gap-1 text-xs">
                 <span className="relative">
-                  <FunnelSwatches colors={item.waves?.map(({ wave }) => waveColors.get(wave))} />
+                  {item.key === "accepted" && (
+                    <FunnelSwatches colors={item.waves?.map(({ wave }) => waveColors.get(wave))} />
+                  )}
                   {t("statUnsentCount", { n: item.unsent ?? 0 })}
                 </span>
                 {item.waves && item.waves.length > 0 && (
                   <WaveCountTooltip
                     label={`${item.label} · ${t("pendingDecisionsByWave")}`}
                     waves={item.waves}
-                    waveColors={waveColors}
+                    waveColors={item.key === "accepted" ? waveColors : undefined}
                   />
                 )}
               </div>
@@ -256,7 +258,7 @@ function WaveCountTooltip({
 }: {
   label: string;
   waves: Array<{ wave: number; count: number }>;
-  waveColors: Map<number, string>;
+  waveColors?: Map<number, string>;
 }) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
@@ -280,11 +282,13 @@ function WaveCountTooltip({
         <ul className="space-y-0.5">
           {waves.map(({ wave, count }) => (
             <li key={wave} className="flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="size-1.5 shrink-0 rounded-full bg-warning"
-                style={{ backgroundColor: waveColors.get(wave) }}
-              />
+              {waveColors && (
+                <span
+                  aria-hidden="true"
+                  className="size-1.5 shrink-0 rounded-full bg-warning"
+                  style={{ backgroundColor: waveColors.get(wave) }}
+                />
+              )}
               <span>{t("decisionWave", { wave })}</span>
               <strong className="ms-auto ps-2 tabular-nums">{count}</strong>
             </li>

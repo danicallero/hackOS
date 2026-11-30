@@ -150,7 +150,10 @@ test("sorted review tables can navigate and use the shared statistics query", as
       name: `${outcome} · Pending decisions by wave`,
       exact: true,
     });
-    await expect(info.locator("..")).toContainText(`${unsent} unsent`);
+    const subtotal = info.locator("..");
+    await expect(subtotal).toContainText(`${unsent} unsent`);
+    if (outcome !== "Accepted")
+      await expect(subtotal.locator('[data-slot="funnel-swatches"]')).toHaveCount(0);
     if (isMobile) await info.tap();
     else await info.hover();
     for (const count of counts)
