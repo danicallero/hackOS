@@ -78,11 +78,13 @@ export function FilterMenu({
   className,
   iconOnly = false,
   chipsClassName,
+  buttonClassName,
 }: {
   filters: readonly FilterDefinition[];
   className?: string;
   iconOnly?: boolean;
   chipsClassName?: string;
+  buttonClassName?: string;
 }) {
   const { t } = useLocale();
   const isMobile = useIsMobile();
@@ -125,7 +127,7 @@ export function FilterMenu({
             type="button"
             size={iconOnly ? "icon" : "default"}
             aria-label={iconOnly ? t("filtersLabel") : undefined}
-            className="relative"
+            className={cn("relative", buttonClassName)}
           >
             <FunnelIcon aria-hidden="true" />
             {!iconOnly && t("filtersLabel")}

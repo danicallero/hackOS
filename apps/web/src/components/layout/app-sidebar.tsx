@@ -441,5 +441,13 @@ function SidebarToggle(props: ComponentProps<typeof SidebarTrigger>) {
 export function NotificationSidebarTrigger({ className }: { className?: string }) {
   const unreadCount = useUnreadCount();
 
-  return <SidebarToggle className={className} hasUnreadNotifications={unreadCount > 0} />;
+  // Same outline icon button as the page header actions beside it.
+  return (
+    <SidebarToggle
+      className={className}
+      variant="outline"
+      size="icon"
+      hasUnreadNotifications={unreadCount > 0}
+    />
+  );
 }
