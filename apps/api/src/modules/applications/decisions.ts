@@ -253,9 +253,16 @@ export async function revertDecision(
 export async function sendDecision(
   actorId: number,
   responseId: number,
+  expected?: { wave: number; statuses: string[] },
 ): Promise<{ response: ResponseRow; confirmationToken: string | null }> {
   return withTransaction(async (client) => {
     const resp = await lockResponse(client, responseId, actorId);
+    if (
+      expected &&
+      (resp.decision_wave !== expected.wave || !expected.statuses.includes(resp.status))
+    ) {
+      throw new ConflictError("The decision wave or outcome changed before sending");
+    }
     if (
       resp.status !== "accepted_internal" &&
       resp.status !== "rejected_internal" &&
@@ -280,7 +287,7 @@ export async function sendDecision(
 export async function sendDecisionsBatch(
   actorId: number,
   applicationId: number,
-  include: { accepted: boolean; rejected: boolean; waitlisted: boolean },
+  include: { accepted: boolean; rejected: boolean; waitlisted: boolean; wave?: number },
 ): Promise<{
   sent: number;
   tokens: Array<{ responseId: number; token: string | null }>;
@@ -288,7 +295,9 @@ export async function sendDecisionsBatch(
 }> {
   // Validate the requested form before discovering candidates. Without this
   // guard a typo/removed application looked like a successful empty batch.
-  await requireApplication(pool, applicationId);
+  const form = await requireApplication(pool, applicationId);
+  const wave = include.wave ?? form.active_decision_wave;
+  if (wave > form.active_decision_wave) throw new NotFoundError("Decision wave not found");
 
   // Do not hold response locks while discovering the batch. Each individual
   // sendDecision() reacquires the target user first, then the response, so an
@@ -304,15 +313,15 @@ export async function sendDecisionsBatch(
        JOIN users u ON u.id = r.user_id
       WHERE r.application_id = $1 AND u.account_state = 'active'
         AND u.anonymized_at IS NULL AND u.is_test_account = false
-        AND r.status = ANY($2) AND r.decision_sent_at IS NULL
+        AND r.status = ANY($2) AND r.decision_sent_at IS NULL AND r.decision_wave = $3
       ORDER BY r.id`,
-    [applicationId, statuses],
+    [applicationId, statuses, wave],
   );
   const tokens: Array<{ responseId: number; token: string | null }> = [];
   const skipped: Array<{ id: number; code: string; reason: string }> = [];
   for (const row of rows as Array<{ id: number }>) {
     try {
-      const result = await sendDecision(actorId, Number(row.id));
+      const result = await sendDecision(actorId, Number(row.id), { wave, statuses });
       tokens.push({ responseId: Number(row.id), token: result.confirmationToken });
     } catch (err) {
       if (err instanceof NotFoundError) {

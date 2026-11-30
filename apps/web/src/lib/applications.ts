@@ -185,6 +185,7 @@ export interface ApplicationForm {
 
 /** A response as returned by GET /api/applications/:id/responses (review list). */
 export interface ResponseRow {
+  decision_wave?: number | null;
   id: number;
   user_id: number;
   name: string | null;

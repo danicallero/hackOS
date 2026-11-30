@@ -1,0 +1,75 @@
+import { withTransaction } from "../../db/pool.js";
+import { audit, auditMany } from "../../lib/audit.js";
+import { ConflictError } from "../../lib/errors.js";
+import { requireApplication } from "./forms.js";
+
+export async function createDecisionWave(
+  actorId: number,
+  applicationId: number,
+  activeWave: number,
+) {
+  return withTransaction(async (client) => {
+    await requireApplication(client, applicationId);
+    const { rows } = await client.query<{ active_decision_wave: number }>(
+      `UPDATE applications SET active_decision_wave = active_decision_wave + 1
+        WHERE id = $1 AND active_decision_wave = $2
+        RETURNING active_decision_wave`,
+      [applicationId, activeWave],
+    );
+    const wave = rows[0]?.active_decision_wave;
+    if (!wave) throw new ConflictError("The active decision wave changed");
+    await audit(client, {
+      actorId,
+      entityType: "application",
+      entityId: applicationId,
+      action: "decision_wave_created",
+      before: { active_decision_wave: activeWave },
+      after: { active_decision_wave: wave },
+    });
+    return { active_decision_wave: wave };
+  });
+}
+
+export async function moveDecisionWave(
+  actorId: number,
+  applicationId: number,
+  responseIds: number[],
+  fromWave: number,
+  toWave: number,
+) {
+  return withTransaction(async (client) => {
+    const form = await requireApplication(client, applicationId);
+    if (toWave === fromWave || toWave > form.active_decision_wave) {
+      throw new ConflictError("Choose a different existing decision wave");
+    }
+    const ids = [...new Set(responseIds)];
+    const { rows } = await client.query<{ id: number }>(
+      `WITH candidates AS (
+         SELECT r.id FROM application_responses r JOIN users u ON u.id = r.user_id
+          WHERE r.application_id = $1 AND r.id = ANY($2::integer[]) AND r.decision_wave = $3
+            AND r.status IN ('accepted_internal', 'rejected_internal', 'waitlist_internal')
+            AND r.decision_sent_at IS NULL AND u.account_state = 'active'
+            AND u.anonymized_at IS NULL AND NOT u.is_test_account
+          ORDER BY r.id FOR UPDATE OF r
+       )
+       UPDATE application_responses r SET decision_wave = $4
+        FROM candidates WHERE r.id = candidates.id RETURNING r.id`,
+      [applicationId, ids, fromWave, toWave],
+    );
+    if (rows.length !== ids.length) {
+      throw new ConflictError("Some decisions moved or are no longer awaiting communication");
+    }
+    await auditMany(
+      client,
+      rows.map(({ id }) => ({
+        actorId,
+        entityType: "application_response",
+        entityId: id,
+        action: "decision_wave_moved",
+        before: { decision_wave: fromWave },
+        after: { decision_wave: toWave },
+      })),
+    );
+    return { processed: rows.length };
+  });
+}

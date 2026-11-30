@@ -15,11 +15,13 @@ import { toast } from "@/lib/toast";
 
 export function SendDecisionsModal({
   id,
+  wave,
   open,
   onOpenChange,
   onSent,
 }: {
   id: number;
+  wave: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSent: () => void | Promise<void>;
@@ -34,16 +36,20 @@ export function SendDecisionsModal({
     setBusy(true);
     try {
       // POST /api/applications/:id/send-decisions (APPLICATIONS_DECIDE) — sends
-      // every selected kind of unsent internal decision (accepted, rejected,
-      // waitlist; H14). Returns { sent, tokens }.
+      // selected internal decisions in this wave (H14).
       const { sent, tokens } = await api.post<{
         sent: number;
         tokens: Array<{ responseId: number; token: string | null }>;
-      }>(`/api/applications/${id}/send-decisions`, {
-        include_accepted: includeAccepted,
-        include_rejected: includeRejected,
-        include_waitlisted: includeWaitlisted,
-      });
+      }>(
+        `/api/applications/${id}/send-decisions`,
+        {
+          wave,
+          include_accepted: includeAccepted,
+          include_rejected: includeRejected,
+          include_waitlisted: includeWaitlisted,
+        },
+        { headers: { "Idempotency-Key": crypto.randomUUID() } },
+      );
       await onSent();
       const tokenCount = tokens.filter((tok) => tok.token).length;
       const msg =
@@ -68,8 +74,8 @@ export function SendDecisionsModal({
       open={open}
       onOpenChange={onOpenChange}
       icon={PaperPlaneTiltIcon}
-      title={t("sendDecisions")}
-      description={t("sendDecisionsDesc")}
+      title={t("sendDecisionWave", { wave })}
+      description={t("sendDecisionWaveDescription", { wave })}
       footer={
         <>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

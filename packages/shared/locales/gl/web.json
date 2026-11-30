@@ -1,4 +1,13 @@
 {
+  "decisionWaves": "Ondas de decisións",
+  "decisionWave": "Onda {wave}",
+  "activeDecisionWave": "Onda {wave} (activa)",
+  "newDecisionWave": "Nova onda",
+  "sendDecisionWave": "Comunicar a onda {wave}",
+  "sendDecisionWaveDescription": "Comunicaranse as decisións seleccionadas da onda {wave}.",
+  "decisionWaveCreateFailed": "Non se puido crear a onda",
+  "moveToDecisionWave": "Mover a outra onda",
+  "decisionsMovedToWave": "Decisións movidas á onda {wave}",
   "rowsPerPage": "Filas por páxina",
   "statsChartData": "Datos e filtros do gráfico",
   "eventReminderTitle": "Recordatorio por correo",

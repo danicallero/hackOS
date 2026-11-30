@@ -1,4 +1,13 @@
 {
+  "decisionWaves": "Oleadas de decisiones",
+  "decisionWave": "Oleada {wave}",
+  "activeDecisionWave": "Oleada {wave} (activa)",
+  "newDecisionWave": "Nueva oleada",
+  "sendDecisionWave": "Comunicar oleada {wave}",
+  "sendDecisionWaveDescription": "Se comunicarán las decisiones seleccionadas de la oleada {wave}.",
+  "decisionWaveCreateFailed": "No se pudo crear la oleada",
+  "moveToDecisionWave": "Mover a otra oleada",
+  "decisionsMovedToWave": "Decisiones movidas a la oleada {wave}",
   "rowsPerPage": "Filas por página",
   "statsChartData": "Datos y filtros del gráfico",
   "eventReminderTitle": "Recordatorio por correo",
