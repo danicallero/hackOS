@@ -30,6 +30,8 @@ export function FunnelSummary({
       return [wave, `color-mix(in oklch, var(--warning) ${strength}%, var(--background))`];
     }),
   );
+  const waveInfoItem =
+    f.acceptedUnsent > 0 ? "accepted" : f.waitlistUnsent > 0 ? "waitlist" : "rejected";
   const acceptedWaves = f.internalDecisionsByWave
     .filter(({ status }) => status === "accepted_internal")
     .map(({ wave, count }) => ({
@@ -50,8 +52,8 @@ export function FunnelSummary({
       key: "waitlist",
       label: t("waitlist"),
       value: f.waitlist,
+      unsent: f.waitlistUnsent,
       lines: lines([
-        f.waitlistUnsent > 0 ? t("statUnsentCount", { n: f.waitlistUnsent }) : null,
         f.leftWaitlist > 0 ? `${f.leftWaitlist} ${t("funnelLeftWaitlist").toLowerCase()}` : null,
       ]),
     },
@@ -59,8 +61,8 @@ export function FunnelSummary({
       key: "accepted",
       label: t("funnelAccepted"),
       value: f.acceptedTotal,
+      unsent: f.acceptedUnsent,
       lines: lines([
-        f.acceptedUnsent > 0 ? t("statUnsentCount", { n: f.acceptedUnsent }) : null,
         f.acceptedSent > 0 ? `${f.acceptedSent} ${t("funnelAwaiting").toLowerCase()}` : null,
       ]),
     },
@@ -74,7 +76,8 @@ export function FunnelSummary({
       key: "rejected",
       label: t("funnelRejected"),
       value: f.rejectedTotal,
-      lines: lines([f.rejectedUnsent > 0 ? t("statUnsentCount", { n: f.rejectedUnsent }) : null]),
+      unsent: f.rejectedUnsent,
+      lines: [],
     },
     {
       key: "dropped",
@@ -136,70 +139,7 @@ export function FunnelSummary({
               <span className="text-muted-foreground font-normal"> / {f.capacity}</span>
             )}
           </div>
-          <div className="text-muted-foreground flex items-center gap-1 text-sm sm:justify-end">
-            {t("funnelPlaces")}
-            {waves.length > 0 && (
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    className="text-muted-foreground"
-                    aria-label={t("pendingDecisionsByWave")}
-                  >
-                    <InfoIcon className="size-4" aria-hidden="true" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent
-                  align="end"
-                  aria-label={t("pendingDecisionsByWave")}
-                  className="w-80 max-w-[calc(100vw-2rem)]"
-                >
-                  <PopoverTitle>{t("pendingDecisionsByWave")}</PopoverTitle>
-                  <table
-                    aria-label={t("pendingDecisionsByWave")}
-                    className="mt-2 w-full max-w-lg text-sm"
-                  >
-                    <thead className="text-muted-foreground border-b text-xs">
-                      <tr>
-                        <th scope="col" className="py-2 pe-2 text-start font-medium">
-                          {t("decisionWaves")}
-                        </th>
-                        {waveColumns.map(({ status, label }) => (
-                          <th key={status} scope="col" className="px-1 py-2 text-end font-medium">
-                            {label}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y tabular-nums">
-                      {waves.map((wave) => (
-                        <tr key={wave}>
-                          <th scope="row" className="py-2 pe-2 text-start font-medium">
-                            <span className="flex items-center gap-2">
-                              <span
-                                aria-hidden="true"
-                                className="size-2 shrink-0 rounded-full bg-warning"
-                                style={{ backgroundColor: waveColors.get(wave) }}
-                              />
-                              {t("decisionWave", { wave })}
-                            </span>
-                          </th>
-                          {waveColumns.map(({ status }) => (
-                            <td key={status} className="px-1 py-2 text-end">
-                              {f.internalDecisionsByWave.find(
-                                (entry) => entry.wave === wave && entry.status === status,
-                              )?.count ?? 0}
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </PopoverContent>
-              </Popover>
-            )}
-          </div>
+          <div className="text-muted-foreground text-sm">{t("funnelPlaces")}</div>
         </div>
       </div>
       <div
@@ -251,6 +191,76 @@ export function FunnelSummary({
           <div key={item.key} className="min-w-0">
             <dt className="text-muted-foreground text-sm">{item.label}</dt>
             <dd className="text-2xl font-semibold tabular-nums">{item.value}</dd>
+            {Boolean(item.unsent) && (
+              <div className="text-muted-foreground flex items-center gap-1 text-xs">
+                <span>{t("statUnsentCount", { n: item.unsent ?? 0 })}</span>
+                {waves.length > 0 && item.key === waveInfoItem && (
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        className="text-muted-foreground -my-1"
+                        aria-label={t("pendingDecisionsByWave")}
+                      >
+                        <InfoIcon className="size-4" aria-hidden="true" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent
+                      align="start"
+                      aria-label={t("pendingDecisionsByWave")}
+                      className="w-80 max-w-[calc(100vw-2rem)]"
+                    >
+                      <PopoverTitle>{t("pendingDecisionsByWave")}</PopoverTitle>
+                      <table
+                        aria-label={t("pendingDecisionsByWave")}
+                        className="mt-2 w-full max-w-lg text-sm"
+                      >
+                        <thead className="text-muted-foreground border-b text-xs">
+                          <tr>
+                            <th scope="col" className="py-2 pe-2 text-start font-medium">
+                              {t("decisionWaves")}
+                            </th>
+                            {waveColumns.map(({ status, label }) => (
+                              <th
+                                key={status}
+                                scope="col"
+                                className="px-1 py-2 text-end font-medium"
+                              >
+                                {label}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y tabular-nums">
+                          {waves.map((wave) => (
+                            <tr key={wave}>
+                              <th scope="row" className="py-2 pe-2 text-start font-medium">
+                                <span className="flex items-center gap-2">
+                                  <span
+                                    aria-hidden="true"
+                                    className="size-2 shrink-0 rounded-full bg-warning"
+                                    style={{ backgroundColor: waveColors.get(wave) }}
+                                  />
+                                  {t("decisionWave", { wave })}
+                                </span>
+                              </th>
+                              {waveColumns.map(({ status }) => (
+                                <td key={status} className="px-1 py-2 text-end">
+                                  {f.internalDecisionsByWave.find(
+                                    (entry) => entry.wave === wave && entry.status === status,
+                                  )?.count ?? 0}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </PopoverContent>
+                  </Popover>
+                )}
+              </div>
+            )}
             {item.lines.map((line) => (
               <p key={line} className="text-muted-foreground text-xs">
                 {line}

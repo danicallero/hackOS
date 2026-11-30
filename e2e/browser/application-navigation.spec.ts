@@ -121,6 +121,7 @@ test("sorted review tables can navigate and use the shared statistics query", as
     await waveOne.evaluate((segment) => getComputedStyle(segment).backgroundColor),
   ).not.toEqual(await waveTwo.evaluate((segment) => getComputedStyle(segment).backgroundColor));
   const waveDetails = page.getByRole("button", { name: "Pending decisions by wave", exact: true });
+  await expect(waveDetails.locator("..")).toContainText("24 unsent");
   const waveTable = page.getByRole("table", { name: "Pending decisions by wave" });
   await expect(waveTable).toBeHidden();
   if (process.env.HACKOS_WAVE_SCREENSHOTS && !isMobile)
