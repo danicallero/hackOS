@@ -129,6 +129,7 @@ test("mobile responses use readable rows and one export menu opens a persistent 
   expect(search).not.toBeNull();
   expect(filter).not.toBeNull();
   expect(exportControl).not.toBeNull();
+  expect(exportControl!.width).toBeGreaterThanOrEqual(96);
   expect(
     Math.abs(filter!.x + filter!.width - exportControl!.x - exportControl!.width),
   ).toBeLessThan(2);

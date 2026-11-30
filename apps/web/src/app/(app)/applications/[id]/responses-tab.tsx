@@ -598,7 +598,7 @@ export function ResponsesTab({
                   <DropdownMenuTrigger asChild>
                     <Button
                       variant="outline"
-                      className="max-sm:gap-1 max-sm:px-2 max-sm:text-xs max-sm:has-[>svg:first-child]:pl-2"
+                      className="min-w-24"
                       aria-label={t("export")}
                       loading={panelExporting || exportingKey !== null}
                       ref={exportTriggerRef}

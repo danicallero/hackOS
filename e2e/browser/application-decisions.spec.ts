@@ -79,7 +79,11 @@ test("outbox sends only the selected decision types with a stubbed API", async (
     .check();
   await page.getByRole("button", { name: "Move to another wave" }).click();
   if (process.env.HACKOS_WAVE_SCREENSHOTS)
-    await page.screenshot({ path: "/tmp/hackos-wave-move.png", animations: "disabled" });
+    await page.screenshot({
+      path: "/tmp/hackos-wave-move.png",
+      animations: "disabled",
+      style: "[data-sonner-toaster] { visibility: hidden }",
+    });
   const [move] = await Promise.all([
     page.waitForRequest(
       (request) => new URL(request.url()).pathname === "/api/applications/1/decision-waves/move",
