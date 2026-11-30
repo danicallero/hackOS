@@ -1,4 +1,5 @@
 {
+  "reviewActiveDecisionWave": "New decisions go to wave {wave}",
   "decisionWaves": "Decision waves",
   "decisionWave": "Wave {wave}",
   "activeDecisionWave": "Wave {wave} (active)",

@@ -121,6 +121,18 @@ test("mobile responses use readable rows and one export menu opens a persistent 
   await expect(record.locator("dl")).not.toContainText("Score");
   await expect(record.locator("dl")).not.toContainText("Confirmation deadline");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const search = await page.getByRole("searchbox").boundingBox();
+  const filter = await page.getByRole("button", { name: "Filters", exact: true }).boundingBox();
+  const exportControl = await page
+    .getByRole("button", { name: "Export", exact: true })
+    .boundingBox();
+  expect(search).not.toBeNull();
+  expect(filter).not.toBeNull();
+  expect(exportControl).not.toBeNull();
+  expect(
+    Math.abs(filter!.x + filter!.width - exportControl!.x - exportControl!.width),
+  ).toBeLessThan(2);
+  expect(filter!.x - search!.x - search!.width).toBeLessThan(12);
   await page.screenshot({
     path: `artifacts/surfaces/application-mobile-${info.project.name}.png`,
     style: "nextjs-portal { visibility: hidden }",

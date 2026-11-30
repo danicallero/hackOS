@@ -72,7 +72,9 @@ describe("ListToolbar", () => {
     );
     const toolbar = container.querySelector("[data-slot=page-toolbar]");
     expect(toolbar?.querySelector("[data-testid=scope]")).not.toBeNull();
-    expect(toolbar?.querySelector("button")?.parentElement?.className).toContain("col-start-2");
+    const scope = toolbar?.querySelector("[data-testid=scope]");
+    const action = toolbar?.querySelector("button");
+    expect(scope?.parentElement?.parentElement).toBe(action?.parentElement?.parentElement);
     const filters = container.querySelector("[data-testid=filters]");
     expect(filters?.getAttribute("data-button")).toContain("col-start-2");
     expect(filters?.getAttribute("data-chips")).toContain("col-span-full");

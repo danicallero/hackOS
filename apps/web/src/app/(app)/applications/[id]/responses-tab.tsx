@@ -10,6 +10,7 @@ import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
+import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Link from "next/link";
@@ -373,6 +374,83 @@ export function ResponsesTab({
     <div className="space-y-4">
       <ListToolbar
         scope={scope}
+        feedback={
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              {workspace === "outbox" && responsesData && (
+                <Select
+                  value={String(wave)}
+                  onValueChange={(value) => {
+                    setSelectedWave(Number(value));
+                    setSelectedIds(new Set());
+                  }}
+                >
+                  <SelectTrigger aria-label={t("decisionWaves")} className="w-auto">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {waves.map((number) => (
+                      <SelectItem key={number} value={String(number)}>
+                        {t(number === activeWave ? "activeDecisionWave" : "decisionWave", {
+                          wave: number,
+                        })}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+              <span
+                role="status"
+                aria-live="polite"
+                className="text-muted-foreground text-xs tabular-nums"
+              >
+                {t("tableResultCount", { count: rows.length })}
+              </span>
+              {workspace === "review" && canDecide && responsesData && (
+                <span className="text-muted-foreground text-xs">
+                  {t("reviewActiveDecisionWave", { wave: activeWave })}
+                </span>
+              )}
+            </div>
+            {workspace === "outbox" && canDecide && responsesData && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  loading={waveBusy}
+                  disabled={batchBusy || waveBusy}
+                  onClick={() => void startWave()}
+                >
+                  <PlusIcon aria-hidden="true" />
+                  {t("newDecisionWave")}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={
+                    batchBusy ||
+                    waveBusy ||
+                    !scopeRows.some((row) => (row.decision_wave ?? 1) === wave)
+                  }
+                  onClick={() => setSendWave(wave)}
+                >
+                  <PaperPlaneTiltIcon aria-hidden="true" />
+                  {t("sendDecisionWave", { wave })}
+                </Button>
+                <SendDecisionsModal
+                  id={id}
+                  wave={sendWave ?? wave}
+                  open={sendWave !== null}
+                  onOpenChange={(open) => {
+                    if (!open) setSendWave(null);
+                  }}
+                  onSent={() => void refetch()}
+                />
+              </div>
+            )}
+          </div>
+        }
         searchOwnRowWhenNarrow
         search={{
           id: "response-search",
@@ -570,67 +648,6 @@ export function ResponsesTab({
           )
         }
       />
-      {workspace === "outbox" && responsesData && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Select
-            value={String(wave)}
-            onValueChange={(value) => {
-              setSelectedWave(Number(value));
-              setSelectedIds(new Set());
-            }}
-          >
-            <SelectTrigger aria-label={t("decisionWaves")} className="w-auto min-w-36">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {waves.map((number) => (
-                <SelectItem key={number} value={String(number)}>
-                  {t(number === activeWave ? "activeDecisionWave" : "decisionWave", {
-                    wave: number,
-                  })}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {canDecide && (
-            <>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                loading={waveBusy}
-                disabled={batchBusy || waveBusy}
-                onClick={() => void startWave()}
-              >
-                {t("newDecisionWave")}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={
-                  batchBusy ||
-                  waveBusy ||
-                  !scopeRows.some((row) => (row.decision_wave ?? 1) === wave)
-                }
-                onClick={() => setSendWave(wave)}
-              >
-                <PaperPlaneTiltIcon aria-hidden="true" />
-                {t("sendDecisionWave", { wave })}
-              </Button>
-              <SendDecisionsModal
-                id={id}
-                wave={sendWave ?? wave}
-                open={sendWave !== null}
-                onOpenChange={(open) => {
-                  if (!open) setSendWave(null);
-                }}
-                onSent={() => void refetch()}
-              />
-            </>
-          )}
-        </div>
-      )}
       {selectedId !== null && hasLoaded && !selected && !loadError && (
         <Alert>
           <AlertTitle>{t("responseLinkUnavailable")}</AlertTitle>
@@ -640,9 +657,6 @@ export function ResponsesTab({
         </Alert>
       )}
       {stale && <StaleDataNotice onRetry={() => refetch()} />}
-      <span role="status" aria-live="polite" className="text-muted-foreground text-xs tabular-nums">
-        {t("tableResultCount", { count: rows.length })}
-      </span>
 
       {canDecide && selectedIds.size > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border p-3">

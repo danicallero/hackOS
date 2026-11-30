@@ -87,4 +87,8 @@ test("outbox sends only the selected decision types with a stubbed API", async (
     page.getByRole("menuitem", { name: "Wave 2", exact: true }).click(),
   ]);
   expect(move.postDataJSON()).toEqual({ response_ids: [21], from_wave: 1, to_wave: 2 });
+  await page.getByRole("tab", { name: "Review", exact: true }).click();
+  await expect(page.getByText("New decisions go to wave 2", { exact: true })).toBeVisible();
+  if (process.env.HACKOS_WAVE_SCREENSHOTS)
+    await page.screenshot({ path: "/tmp/hackos-wave-review.png", animations: "disabled" });
 });
