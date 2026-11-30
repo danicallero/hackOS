@@ -73,7 +73,16 @@ test("sorted review tables can navigate and use the shared statistics query", as
         panel_keys: ["overview"],
       });
       queryCount += 1;
-      return route.fulfill({ json: { counts_by_status: { review: 2 } } });
+      return route.fulfill({
+        json: {
+          application: { capacity: 100 },
+          counts_by_status: { review: 2, accepted_internal: 24, accepted: 14, confirmed: 42 },
+          accepted_internal_by_wave: [
+            { wave: 1, count: 16 },
+            { wave: 2, count: 8 },
+          ],
+        },
+      });
     }
     if (path === "/api/users") return route.fulfill({ json: { users: [], total: 0 } });
     return route.fulfill({ json: {} });
@@ -81,7 +90,7 @@ test("sorted review tables can navigate and use the shared statistics query", as
   // Narrow lists have no column headers: the same sort is a field picker plus a
   // direction toggle (data-table.tsx), so the spec drives whichever the layout shows.
   const firstRow = isMobile
-    ? page.getByRole("list").locator("li").first()
+    ? page.getByRole("list").filter({ hasText: "Grace" }).locator("li").first()
     : page.locator("tbody tr").first();
   const sortByApplicant = async (reorder: boolean) => {
     if (!isMobile)
@@ -90,10 +99,21 @@ test("sorted review tables can navigate and use the shared statistics query", as
     await page.getByRole("combobox", { name: "Sort" }).click();
     await page.getByRole("option", { name: "Applicant", exact: true }).click();
   };
+  await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
   await page.goto("/applications/1?tab=review");
   const notice = page.locator('aside[aria-labelledby="cookie-notice-title"]');
   if (await notice.isVisible()) await notice.locator("button").click();
   await expect(firstRow).toContainText("Grace");
+  const waveOne = page.locator('[data-segment="wave-1"]');
+  const waveTwo = page.locator('[data-segment="wave-2"]');
+  await expect(waveOne).toBeVisible();
+  await expect(waveTwo).toBeVisible();
+  expect(
+    await waveOne.evaluate((segment) => getComputedStyle(segment).backgroundColor),
+  ).not.toEqual(await waveTwo.evaluate((segment) => getComputedStyle(segment).backgroundColor));
+  if (process.env.HACKOS_WAVE_SCREENSHOTS && !isMobile)
+    await page.screenshot({ path: "/tmp/hackos-wave-stats.png", animations: "disabled" });
+
   await sortByApplicant(false);
   await expect(firstRow).toContainText("Ada");
   await sortByApplicant(true);

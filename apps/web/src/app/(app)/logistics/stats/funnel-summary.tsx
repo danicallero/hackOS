@@ -59,23 +59,45 @@ export function FunnelSummary({
       ]),
     },
   ];
-  // Occupancy: the whole bar is the capacity; segments are the places taken.
-  const places = [
+  const waveSegments = f.acceptedInternalByWave.map(({ wave, count }, index, waves) => {
+    const strength = 100 - (30 * index) / Math.max(waves.length - 1, 1);
+    return {
+      key: `wave-${wave}`,
+      label: t("decisionWave", { wave }),
+      n: count,
+      color: "bg-warning",
+      backgroundColor: `color-mix(in oklch, var(--warning) ${strength}%, var(--background))`,
+    };
+  });
+  const ungrouped = f.acceptedUnsent - waveSegments.reduce((sum, segment) => sum + segment.n, 0);
+  // H27: sent acceptances and confirmations are green. Internal decisions
+  // reserve capacity too, with amber segments for the pending waves.
+  const places: Array<{
+    key: string;
+    label: string;
+    n: number;
+    color: string;
+    backgroundColor?: string;
+  }> = [
     { key: "confirmed", label: t("funnelConfirmed"), n: f.confirmed, color: "bg-success" },
     { key: "awaiting", label: t("funnelAwaiting"), n: f.acceptedSent, color: "bg-success/55" },
-    {
-      key: "unsent",
-      label: t("funnelAcceptedUnsent"),
-      n: f.acceptedUnsent,
-      color: "bg-success/25",
-    },
+    ...waveSegments,
+    { key: "unsent", label: t("funnelAcceptedUnsent"), n: ungrouped, color: "bg-warning" },
   ];
   const scale = Math.max(f.capacity ?? 0, f.placesTaken, 1);
   const free = f.capacity === null ? 0 : Math.max(f.capacity - f.placesTaken, 0);
   const hoverable = [
     ...places,
     ...(free > 0
-      ? [{ key: "free", label: t("funnelFreePlaces"), n: free, color: "bg-muted" }]
+      ? [
+          {
+            key: "free",
+            label: t("funnelFreePlaces"),
+            n: free,
+            color: "bg-muted",
+            backgroundColor: undefined,
+          },
+        ]
       : []),
   ];
   const [hover, setHover] = useState<{ x: number; y: number; key: string } | null>(null);
@@ -117,7 +139,10 @@ export function FunnelSummary({
               key={segment.key}
               className={segment.color}
               data-segment={segment.key}
-              style={{ width: `${(segment.n / scale) * 100}%` }}
+              style={{
+                width: `${(segment.n / scale) * 100}%`,
+                backgroundColor: segment.backgroundColor,
+              }}
             />
           ))}
         {f.capacity !== null && f.placesTaken > f.capacity && (
@@ -133,7 +158,10 @@ export function FunnelSummary({
           className="bg-popover text-popover-foreground pointer-events-none fixed z-50 flex items-center gap-2 rounded-[7px] border px-2.5 py-2 text-[13px] shadow-lg"
           style={{ left: hover.x + 12, top: hover.y + 16 }}
         >
-          <span className={cn("size-2.5 rounded-full", hovered.color)} />
+          <span
+            className={cn("size-2.5 rounded-full", hovered.color)}
+            style={{ backgroundColor: hovered.backgroundColor }}
+          />
           <span>{hovered.label}</span>
           <strong className="tabular-nums">{hovered.n}</strong>
         </div>
@@ -148,6 +176,25 @@ export function FunnelSummary({
                 {line}
               </p>
             ))}
+            {item.key === "accepted" && waveSegments.length > 0 && (
+              <ul aria-label={t("funnelAcceptedUnsent")} className="mt-1 space-y-0.5">
+                {waveSegments.map((segment) => (
+                  <li
+                    key={segment.key}
+                    className="text-muted-foreground flex items-center gap-1.5 text-xs"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn("size-2 shrink-0 rounded-full", segment.color)}
+                      style={{ backgroundColor: segment.backgroundColor }}
+                    />
+                    <span>
+                      {segment.label} · <span className="tabular-nums">{segment.n}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         ))}
       </dl>

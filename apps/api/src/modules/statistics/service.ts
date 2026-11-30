@@ -372,6 +372,9 @@ export function mergeApplicationSnapshots(
   return {
     application: snapshots.length === 1 ? first.application : null,
     counts_by_status: counts,
+    ...(snapshots.length === 1 && Array.isArray(first.accepted_internal_by_wave)
+      ? { accepted_internal_by_wave: first.accepted_internal_by_wave }
+      : {}),
     draft_count: snapshots.reduce(
       (total, snapshot) => total + Number(snapshot.draft_count ?? 0),
       0,
@@ -596,6 +599,7 @@ export async function queryStatistics(
   if (!allowedPanelSet.has("overview")) {
     delete result.overview;
     delete result.counts_by_status;
+    delete result.accepted_internal_by_wave;
     delete result.draft_count;
     delete result.time_to_confirm_hours;
   }

@@ -137,6 +137,8 @@ describe("pre-event stats (H27)", () => {
     expect(res.statusCode).toBe(200);
     const body = res.json();
 
+    expect(body.accepted_internal_by_wave).toEqual([]);
+
     expect(body.counts_by_status.confirmed).toBe(2);
     expect(body.counts_by_status.declined).toBe(1);
     expect(body.counts_by_status.review).toBe(1);
@@ -178,6 +180,23 @@ describe("pre-event stats (H27)", () => {
     // time-to-confirm computed for u1 (~5h)
     expect(body.time_to_confirm_hours.avg).toBeGreaterThan(4);
     expect(body.time_to_confirm_hours.median).toBeGreaterThan(4);
+
+    await createResponse(await createUser(), appId, { status: "accepted_internal" });
+    await pool.query("UPDATE applications SET active_decision_wave = 2 WHERE id = $1", [appId]);
+    await createResponse(await createUser(), appId, { status: "accepted_internal" });
+    await createResponse(await createUser(), appId, { status: "accepted_internal" });
+    const waves = await a.inject({
+      method: "POST",
+      url: "/api/statistics/query",
+      headers: asUser(statsUser),
+      payload: { scopes: [`application:${appId}`], panel_keys: ["overview"] },
+    });
+    expect(waves.statusCode).toBe(200);
+    expect(waves.json().counts_by_status.accepted_internal).toBe(3);
+    expect(waves.json().accepted_internal_by_wave).toEqual([
+      { wave: 1, count: 1 },
+      { wave: 2, count: 2 },
+    ]);
   });
 
   it("counts an unsent waitlist decision with the other submitted responses (H13, H27)", async () => {
