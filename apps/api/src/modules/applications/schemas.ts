@@ -129,7 +129,10 @@ export const rejectionReasonSchema = z.object({
   reason: z.string().trim().max(1000).nullish(),
 });
 
+export const decisionWaveSchema = z.number().int().positive().max(2147483647);
+
 export const sendDecisionsSchema = z.object({
+  wave: decisionWaveSchema.optional(),
   include_accepted: z.boolean().default(true),
   include_rejected: z.boolean().default(false),
   include_waitlisted: z.boolean().default(false),
@@ -176,7 +179,9 @@ export const batchDecideSchema = batchIdsSchema.extend({
   return_to_draft: returnToDraftFlag,
 });
 
-export const batchSendDecisionsSchema = batchIdsSchema;
+export const batchSendDecisionsSchema = batchIdsSchema.extend({
+  wave: decisionWaveSchema.optional(),
+});
 
 export const batchRevertDecisionSchema = batchIdsSchema.extend({
   decision: z.enum(["accepted", "rejected", "review"]),

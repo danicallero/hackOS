@@ -73,7 +73,25 @@ test("sorted review tables can navigate and use the shared statistics query", as
         panel_keys: ["overview"],
       });
       queryCount += 1;
-      return route.fulfill({ json: { counts_by_status: { review: 2 } } });
+      return route.fulfill({
+        json: {
+          application: { capacity: 100 },
+          counts_by_status: {
+            review: 2,
+            accepted_internal: 24,
+            accepted: 14,
+            confirmed: 42,
+            rejected_internal: 3,
+            waitlist_internal: 5,
+          },
+          internal_decisions_by_wave: [
+            { wave: 1, status: "accepted_internal", count: 16 },
+            { wave: 2, status: "accepted_internal", count: 8 },
+            { wave: 2, status: "rejected_internal", count: 3 },
+            { wave: 1, status: "waitlist_internal", count: 5 },
+          ],
+        },
+      });
     }
     if (path === "/api/users") return route.fulfill({ json: { users: [], total: 0 } });
     return route.fulfill({ json: {} });
@@ -81,8 +99,8 @@ test("sorted review tables can navigate and use the shared statistics query", as
   // Narrow lists have no column headers: the same sort is a field picker plus a
   // direction toggle (data-table.tsx), so the spec drives whichever the layout shows.
   const firstRow = isMobile
-    ? page.getByRole("list").locator("li").first()
-    : page.locator("tbody tr").first();
+    ? page.getByRole("list").filter({ hasText: "Grace" }).locator("li").first()
+    : page.locator('table:not([aria-label="Pending decisions by wave"]) tbody tr').first();
   const sortByApplicant = async (reorder: boolean) => {
     if (!isMobile)
       return page.getByRole("button", { name: "Sort by Applicant", exact: true }).click();
@@ -90,10 +108,49 @@ test("sorted review tables can navigate and use the shared statistics query", as
     await page.getByRole("combobox", { name: "Sort" }).click();
     await page.getByRole("option", { name: "Applicant", exact: true }).click();
   };
+  await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
   await page.goto("/applications/1?tab=review");
   const notice = page.locator('aside[aria-labelledby="cookie-notice-title"]');
   if (await notice.isVisible()) await notice.locator("button").click();
   await expect(firstRow).toContainText("Grace");
+  const waveOne = page.locator('[data-segment="wave-1"]');
+  const waveTwo = page.locator('[data-segment="wave-2"]');
+  await expect(waveOne).toBeVisible();
+  await expect(waveTwo).toBeVisible();
+  expect(
+    await waveOne.evaluate((segment) => getComputedStyle(segment).backgroundColor),
+  ).not.toEqual(await waveTwo.evaluate((segment) => getComputedStyle(segment).backgroundColor));
+  const tooltip = page.getByRole("tooltip");
+  for (const { outcome, unsent, counts, excluded } of [
+    {
+      outcome: "Accepted",
+      unsent: 24,
+      counts: ["Wave 1 16", "Wave 2 8"],
+      excluded: ["Wave 1 5", "Wave 2 3"],
+    },
+    { outcome: "Reserve list", unsent: 5, counts: ["Wave 1 5"], excluded: ["Wave 2"] },
+    { outcome: "Rejected", unsent: 3, counts: ["Wave 2 3"], excluded: ["Wave 1"] },
+  ]) {
+    const info = page.getByRole("button", {
+      name: `${outcome} · Pending decisions by wave`,
+      exact: true,
+    });
+    await expect(info.locator("..")).toContainText(`${unsent} unsent`);
+    if (isMobile) await info.tap();
+    else await info.hover();
+    for (const count of counts)
+      await expect(tooltip).toContainText(new RegExp(count.split(" ").join("\\s*")));
+    for (const value of excluded)
+      await expect(tooltip).not.toContainText(new RegExp(value.split(" ").join("\\s*")));
+    if (process.env.HACKOS_WAVE_SCREENSHOTS && !isMobile) {
+      await page.screenshot({
+        path: `/tmp/hackos-wave-stats-${outcome.toLowerCase().replaceAll(" ", "-")}.png`,
+        animations: "disabled",
+      });
+    }
+    await page.keyboard.press("Escape");
+    await expect(tooltip).toBeHidden();
+  }
   await sortByApplicant(false);
   await expect(firstRow).toContainText("Ada");
   await sortByApplicant(true);

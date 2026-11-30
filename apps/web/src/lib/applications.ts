@@ -10,6 +10,7 @@
 // (plan/07 §2).
 
 import type { StatisticsVisualization } from "@hackos/shared/forms";
+import type { InternalDecisionWaveCount } from "@hackos/shared/statistics";
 import { fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
 import type { Translate } from "@/lib/i18n";
 import type { Tone } from "@/lib/tones";
@@ -185,6 +186,7 @@ export interface ApplicationForm {
 
 /** A response as returned by GET /api/applications/:id/responses (review list). */
 export interface ResponseRow {
+  decision_wave?: number | null;
   id: number;
   user_id: number;
   name: string | null;
@@ -248,6 +250,7 @@ export interface ApplicationStats {
     capacity: number | null;
   };
   counts_by_status?: Record<string, number>;
+  internal_decisions_by_wave?: InternalDecisionWaveCount[];
   draft_count?: number;
 }
 

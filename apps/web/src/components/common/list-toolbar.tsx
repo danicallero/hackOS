@@ -38,11 +38,15 @@ export function ListToolbar({
           label={t("pageDataControls")}
           className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 @2xl:grid-cols-[auto_minmax(0,1fr)_auto_auto]"
         >
-          <div className="col-start-1 row-start-1 min-w-0 max-w-full">{scope}</div>
+          <div className="col-span-full row-start-1 flex min-w-0 items-center justify-between gap-2 @2xl:contents">
+            <div className="min-w-0 max-w-full @2xl:col-start-1 @2xl:row-start-1">{scope}</div>
+            {actions && <div className="shrink-0 @2xl:col-start-4 @2xl:row-start-1">{actions}</div>}
+          </div>
           <SearchField
             {...search}
             className={cn(
               "col-start-1 row-start-2 @2xl:col-start-2 @2xl:row-start-1",
+              !hasFilters && "col-span-full @2xl:col-span-1",
               search.className,
             )}
           />
@@ -55,7 +59,6 @@ export function ListToolbar({
               chipsClassName="col-span-full row-start-3 flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain pb-1 @2xl:row-start-2"
             />
           )}
-          {actions && <div className="col-start-2 row-start-1 @2xl:col-start-4">{actions}</div>}
         </PageToolbar>
         {feedback}
       </div>

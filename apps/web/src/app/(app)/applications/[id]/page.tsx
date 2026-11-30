@@ -24,7 +24,6 @@ import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
 import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
-import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -59,14 +58,12 @@ import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
-import { cn } from "@/lib/utils";
 import { applicationFunnel } from "../../logistics/stats/funnel";
 import { FunnelSummary } from "../../logistics/stats/funnel-summary";
 import { DuplicatesTab } from "./duplicates-tab";
 import { ApplicationDangerZone, MetadataCard } from "./metadata-card";
 import { useSharedResponseFilters } from "./response-filters";
 import { ResponsesTab } from "./responses-tab";
-import { SendDecisionsModal } from "./send-decisions-modal";
 
 export default function ApplicationDetailPage() {
   const { t } = useLocale();
@@ -133,7 +130,6 @@ export default function ApplicationDetailPage() {
     { enabled: canStats && Number.isFinite(id), resourceKey: ["application", id, "overview"] },
   );
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [sendOpen, setSendOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   // The builder (Form settings + Questions) is the only tab with local
@@ -264,11 +260,6 @@ export default function ApplicationDetailPage() {
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
-              {canDecide && tab === "outbox" && (
-                <IconButton label={t("sendDecisions")} onClick={() => setSendOpen(true)}>
-                  <PaperPlaneTiltIcon aria-hidden="true" />
-                </IconButton>
-              )}
             </>
           ) : undefined
         }
@@ -285,15 +276,6 @@ export default function ApplicationDetailPage() {
         pending={deleting}
         onConfirm={() => void deleteForm()}
       />
-
-      {canDecide && (
-        <SendDecisionsModal
-          id={id}
-          open={sendOpen}
-          onOpenChange={setSendOpen}
-          onSent={() => void refetchStats()}
-        />
-      )}
 
       {canStats && Boolean(statsError) && (
         <ContextualError

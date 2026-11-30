@@ -1,4 +1,7 @@
+import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { ApplicationFunnel } from "./funnel";
@@ -18,12 +21,32 @@ export function FunnelSummary({
 }) {
   const { t } = useLocale();
   const lines = (parts: Array<string | null>) => parts.filter((p): p is string => p !== null);
+  const waves = [...new Set(f.internalDecisionsByWave.map(({ wave }) => wave))].sort(
+    (a, b) => a - b,
+  );
+  const waveColors = new Map(
+    waves.map((wave, index) => {
+      const strength = 100 - (30 * index) / Math.max(waves.length - 1, 1);
+      return [wave, `color-mix(in oklch, var(--warning) ${strength}%, var(--background))`];
+    }),
+  );
+  const acceptedWaves = f.internalDecisionsByWave
+    .filter(({ status }) => status === "accepted_internal")
+    .map(({ wave, count }) => ({
+      key: `wave-${wave}`,
+      label: t("decisionWave", { wave }),
+      n: count,
+      color: "bg-warning",
+      backgroundColor: waveColors.get(wave),
+    }));
   const items = [
     { key: "review", label: t("funnelInReview"), value: f.inReview, lines: [] },
     {
       key: "waitlist",
       label: t("waitlist"),
       value: f.waitlist,
+      unsent: f.waitlistUnsent,
+      waves: f.internalDecisionsByWave.filter((entry) => entry.status === "waitlist_internal"),
       lines: lines([
         f.leftWaitlist > 0 ? `${f.leftWaitlist} ${t("funnelLeftWaitlist").toLowerCase()}` : null,
       ]),
@@ -32,8 +55,9 @@ export function FunnelSummary({
       key: "accepted",
       label: t("funnelAccepted"),
       value: f.acceptedTotal,
+      unsent: f.acceptedUnsent,
+      waves: f.internalDecisionsByWave.filter((entry) => entry.status === "accepted_internal"),
       lines: lines([
-        f.acceptedUnsent > 0 ? t("statUnsentCount", { n: f.acceptedUnsent }) : null,
         f.acceptedSent > 0 ? `${f.acceptedSent} ${t("funnelAwaiting").toLowerCase()}` : null,
       ]),
     },
@@ -47,7 +71,9 @@ export function FunnelSummary({
       key: "rejected",
       label: t("funnelRejected"),
       value: f.rejectedTotal,
-      lines: lines([f.rejectedUnsent > 0 ? t("statUnsentCount", { n: f.rejectedUnsent }) : null]),
+      unsent: f.rejectedUnsent,
+      waves: f.internalDecisionsByWave.filter((entry) => entry.status === "rejected_internal"),
+      lines: [],
     },
     {
       key: "dropped",
@@ -59,23 +85,35 @@ export function FunnelSummary({
       ]),
     },
   ];
-  // Occupancy: the whole bar is the capacity; segments are the places taken.
-  const places = [
+  const ungrouped = f.acceptedUnsent - acceptedWaves.reduce((sum, segment) => sum + segment.n, 0);
+  // H27: sent acceptances and confirmations are green. Internal decisions
+  // reserve capacity too, with amber segments for the pending waves.
+  const places: Array<{
+    key: string;
+    label: string;
+    n: number;
+    color: string;
+    backgroundColor?: string;
+  }> = [
     { key: "confirmed", label: t("funnelConfirmed"), n: f.confirmed, color: "bg-success" },
     { key: "awaiting", label: t("funnelAwaiting"), n: f.acceptedSent, color: "bg-success/55" },
-    {
-      key: "unsent",
-      label: t("funnelAcceptedUnsent"),
-      n: f.acceptedUnsent,
-      color: "bg-success/25",
-    },
+    ...acceptedWaves,
+    { key: "unsent", label: t("funnelAcceptedUnsent"), n: ungrouped, color: "bg-warning" },
   ];
   const scale = Math.max(f.capacity ?? 0, f.placesTaken, 1);
   const free = f.capacity === null ? 0 : Math.max(f.capacity - f.placesTaken, 0);
   const hoverable = [
     ...places,
     ...(free > 0
-      ? [{ key: "free", label: t("funnelFreePlaces"), n: free, color: "bg-muted" }]
+      ? [
+          {
+            key: "free",
+            label: t("funnelFreePlaces"),
+            n: free,
+            color: "bg-muted",
+            backgroundColor: undefined,
+          },
+        ]
       : []),
   ];
   const [hover, setHover] = useState<{ x: number; y: number; key: string } | null>(null);
@@ -117,7 +155,10 @@ export function FunnelSummary({
               key={segment.key}
               className={segment.color}
               data-segment={segment.key}
-              style={{ width: `${(segment.n / scale) * 100}%` }}
+              style={{
+                width: `${(segment.n / scale) * 100}%`,
+                backgroundColor: segment.backgroundColor,
+              }}
             />
           ))}
         {f.capacity !== null && f.placesTaken > f.capacity && (
@@ -133,7 +174,10 @@ export function FunnelSummary({
           className="bg-popover text-popover-foreground pointer-events-none fixed z-50 flex items-center gap-2 rounded-[7px] border px-2.5 py-2 text-[13px] shadow-lg"
           style={{ left: hover.x + 12, top: hover.y + 16 }}
         >
-          <span className={cn("size-2.5 rounded-full", hovered.color)} />
+          <span
+            className={cn("size-2.5 rounded-full", hovered.color)}
+            style={{ backgroundColor: hovered.backgroundColor }}
+          />
           <span>{hovered.label}</span>
           <strong className="tabular-nums">{hovered.n}</strong>
         </div>
@@ -143,6 +187,18 @@ export function FunnelSummary({
           <div key={item.key} className="min-w-0">
             <dt className="text-muted-foreground text-sm">{item.label}</dt>
             <dd className="text-2xl font-semibold tabular-nums">{item.value}</dd>
+            {Boolean(item.unsent) && (
+              <div className="text-muted-foreground flex items-center gap-1 text-xs">
+                <span>{t("statUnsentCount", { n: item.unsent ?? 0 })}</span>
+                {item.waves && item.waves.length > 0 && (
+                  <WaveCountTooltip
+                    label={`${item.label} · ${t("pendingDecisionsByWave")}`}
+                    waves={item.waves}
+                    waveColors={waveColors}
+                  />
+                )}
+              </div>
+            )}
             {item.lines.map((line) => (
               <p key={line} className="text-muted-foreground text-xs">
                 {line}
@@ -152,5 +208,51 @@ export function FunnelSummary({
         ))}
       </dl>
     </div>
+  );
+}
+
+function WaveCountTooltip({
+  label,
+  waves,
+  waveColors,
+}: {
+  label: string;
+  waves: Array<{ wave: number; count: number }>;
+  waveColors: Map<number, string>;
+}) {
+  const { t } = useLocale();
+  const [open, setOpen] = useState(false);
+  return (
+    <Tooltip open={open} onOpenChange={setOpen}>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="text-muted-foreground -my-1"
+          aria-label={label}
+          onClick={(event) => {
+            event.preventDefault();
+            setOpen(true);
+          }}
+        >
+          <InfoIcon className="size-3" aria-hidden="true" />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent sideOffset={4}>
+        <ul className="space-y-0.5">
+          {waves.map(({ wave, count }) => (
+            <li key={wave} className="flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="size-1.5 shrink-0 rounded-full bg-warning"
+                style={{ backgroundColor: waveColors.get(wave) }}
+              />
+              <span>{t("decisionWave", { wave })}</span>
+              <strong className="ms-auto ps-2 tabular-nums">{count}</strong>
+            </li>
+          ))}
+        </ul>
+      </TooltipContent>
+    </Tooltip>
   );
 }

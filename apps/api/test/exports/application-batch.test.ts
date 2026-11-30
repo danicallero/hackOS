@@ -236,6 +236,76 @@ describe("batch application export (H56)", () => {
     }
   });
 
+  it("combines recorded field renames without losing snapshot answers", async () => {
+    const staff = await createUserWithCapabilities([
+      CAPABILITIES.EXPORTS_RUN,
+      CAPABILITIES.APPLICATIONS_MANAGE,
+    ]);
+    const field = {
+      key: "old_studies",
+      kind: "text" as const,
+      label: { en: "Studies", es: "Estudios", gl: "Estudos" },
+      required: false,
+    };
+    const applicationId = await createApplication({ template: [field] });
+    const oldApplicant = await createUser();
+    const oldResponse = await createResponse(oldApplicant, applicationId, {
+      status: "confirmed",
+      responses: { old_studies: "Historical answer" },
+    });
+
+    for (const [from, to] of [
+      ["old_studies", "studies"],
+      ["studies", "degree_name"],
+    ] as const) {
+      const renamed = await app.inject({
+        method: "PATCH",
+        url: `/api/applications/${applicationId}`,
+        headers: asUser(staff),
+        payload: { template: [{ ...field, key: to }], field_renames: [{ from, to }] },
+      });
+      expect(renamed.statusCode, renamed.body).toBe(200);
+    }
+
+    // Exercise the fallback for a response that has only the snapshot key.
+    await pool.query(
+      "UPDATE application_responses SET responses = responses - 'studies' - 'degree_name' WHERE id = $1",
+      [oldResponse],
+    );
+    const newApplicant = await createUser();
+    await createResponse(newApplicant, applicationId, {
+      status: "confirmed",
+      responses: { degree_name: "Current answer" },
+    });
+
+    const catalog = await app.inject({
+      method: "GET",
+      url: `/api/exports/applications/catalog?application_id=${applicationId}`,
+      headers: asUser(staff),
+    });
+    expect(catalog.statusCode, catalog.body).toBe(200);
+    expect(
+      catalog.json().applications[0].fields.map((option: { key: string }) => option.key),
+    ).toEqual(["degree_name"]);
+
+    const exported = await app.inject({
+      method: "POST",
+      url: "/api/exports/applications.zip",
+      headers: asUser(staff),
+      payload: {
+        statuses: ["confirmed"],
+        application_ids: [applicationId],
+        fields: [{ source: "answer", application_id: applicationId, key: "degree_name" }],
+        documents: "none",
+      },
+    });
+    expect(exported.statusCode).toBe(200);
+    const entries = await readZipEntries(exported.rawPayload);
+    const [header, ...rows] = parse(entries["applications.csv"]!, { bom: true });
+    expect(header).toEqual(["degree_name"]);
+    expect(rows).toEqual(expect.arrayContaining([["Historical answer"], ["Current answer"]]));
+  });
+
   it("omits university_id from profile export fields and rejects it when requested", async () => {
     const staff = await createUserWithCapabilities([CAPABILITIES.EXPORTS_RUN]);
     const catalog = await app.inject({

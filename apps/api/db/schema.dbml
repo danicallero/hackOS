@@ -304,6 +304,7 @@ Table application_responses {
   confirmed_at "timestamp with time zone"
   created_at "timestamp with time zone" [not null, default: `now()`]
   decision_sent_at "timestamp with time zone"
+  decision_wave integer
   declined_at "timestamp with time zone"
   draft_reminded_at "timestamp with time zone"
   draft_reminders_sent smallint [not null, default: `0`]
@@ -325,6 +326,7 @@ Table application_responses {
 }
 
 Table applications {
+  active_decision_wave integer [not null, default: `1`]
   ask_food_intolerances boolean [not null, default: `false`]
   ask_shirt_size boolean [not null, default: `false`]
   attendance_kind text [not null, default: `'participant'::text`]

@@ -10,6 +10,7 @@ import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
+import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Link from "next/link";
@@ -32,6 +33,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -56,6 +64,7 @@ import {
   type SharedResponseFilters,
 } from "./response-filters";
 import { ScoreSelection } from "./score-selection";
+import { SendDecisionsModal } from "./send-decisions-modal";
 import { useCatalogueNames } from "./use-catalogue-names";
 import { useResponseSelection } from "./use-response-selection";
 
@@ -119,7 +128,10 @@ export function ResponsesTab({
     refetch,
   } = useLiveQuery(
     (signal) =>
-      api.get<{ responses: ResponseRow[] }>(`/api/applications/${id}/responses`, { signal }),
+      api.get<{ responses: ResponseRow[]; active_decision_wave: number }>(
+        `/api/applications/${id}/responses`,
+        { signal },
+      ),
     domainScope(SSE_TOPICS.APPLICATIONS),
     [EVENTS.DOMAIN_CHANGED],
     { resourceKey: ["applications", id, "responses"] },
@@ -141,13 +153,32 @@ export function ResponsesTab({
     {},
   );
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [selectedWave, setSelectedWave] = useState<number | null>(null);
+  const [waveBusy, setWaveBusy] = useState(false);
+  const [sendWave, setSendWave] = useState<number | null>(null);
+  const activeWave = responsesData?.active_decision_wave ?? 1;
+  const waves = useMemo(
+    () =>
+      [
+        ...new Set([
+          activeWave,
+          ...rowsForWorkspace(allRows, "outbox").map((row) => row.decision_wave ?? 1),
+        ]),
+      ].sort((a, b) => a - b),
+    [activeWave, allRows],
+  );
+  const wave = selectedWave !== null && waves.includes(selectedWave) ? selectedWave : activeWave;
   // A new snapshot clears optimistic decisions and keeps the reviewer's
   // selection, dropping rows that no longer exist (#1012).
   const [syncedResponses, setSyncedResponses] = useState(responsesData);
   if (responsesData !== syncedResponses) {
     setSyncedResponses(responsesData);
     setDecisionStatusOverrides({});
-    const remaining = new Set(allRows.map((row) => String(row.id)));
+    const remaining = new Set(
+      allRows
+        .filter((row) => workspace !== "outbox" || (row.decision_wave ?? 1) === wave)
+        .map((row) => String(row.id)),
+    );
     setSelectedIds((current) => {
       const next = new Set([...current].filter((rowId) => remaining.has(rowId)));
       return next.size === current.size ? current : next;
@@ -173,6 +204,7 @@ export function ResponsesTab({
   const rows = useMemo(() => {
     return scopeRows.filter(
       (row) =>
+        (workspace !== "outbox" || (row.decision_wave ?? 1) === wave) &&
         (statusFilter.length === 0 || statusFilter.includes(row.status)) &&
         matchesResponseSearch(row, search) &&
         (myReviewFilter.length === 0 ||
@@ -195,7 +227,17 @@ export function ResponsesTab({
             ).some((value) => values.includes(value)),
         ),
     );
-  }, [scopeRows, statusFilter, search, dietaryFilter, answerFilters, myReviewFilter, me?.id]);
+  }, [
+    scopeRows,
+    workspace,
+    wave,
+    statusFilter,
+    search,
+    dietaryFilter,
+    answerFilters,
+    myReviewFilter,
+    me?.id,
+  ]);
 
   // Keep the table snapshot stable while a response modal is open: accepting a
   // review moves it out of this workspace, and the reviewer should still be
@@ -270,7 +312,13 @@ export function ResponsesTab({
       .map((row) => row.id)
       .sort((a, b) => (position.get(a) ?? Infinity) - (position.get(b) ?? Infinity));
     const result = await runChunkedBatch(ids, (response_ids) =>
-      api.post<BatchResponse>(path, { ...extra, response_ids }),
+      api.post<BatchResponse>(
+        path,
+        { ...extra, response_ids },
+        {
+          headers: { "Idempotency-Key": crypto.randomUUID() },
+        },
+      ),
     );
     const applicantName = (id: number) => {
       const row = allRows.find((candidate) => candidate.id === id);
@@ -311,10 +359,107 @@ export function ResponsesTab({
         ? rows.map((r) => Number(r.id))
         : undefined;
 
+  async function startWave() {
+    setWaveBusy(true);
+    try {
+      await api.post(
+        `/api/applications/${id}/decision-waves`,
+        { active_wave: activeWave },
+        {
+          headers: { "Idempotency-Key": crypto.randomUUID() },
+        },
+      );
+      setSelectedIds(new Set());
+      setSelectedWave(null);
+    } catch (error) {
+      toast.error(apiErrorText(error, t, t("decisionWaveCreateFailed")));
+    } finally {
+      void refetch();
+      setWaveBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-4">
       <ListToolbar
         scope={scope}
+        feedback={
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              {workspace === "outbox" && responsesData && (
+                <Select
+                  value={String(wave)}
+                  onValueChange={(value) => {
+                    setSelectedWave(Number(value));
+                    setSelectedIds(new Set());
+                  }}
+                >
+                  <SelectTrigger aria-label={t("decisionWaves")} className="w-auto">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {waves.map((number) => (
+                      <SelectItem key={number} value={String(number)}>
+                        {t(number === activeWave ? "activeDecisionWave" : "decisionWave", {
+                          wave: number,
+                        })}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+              <span
+                role="status"
+                aria-live="polite"
+                className="text-muted-foreground text-xs tabular-nums"
+              >
+                {t("tableResultCount", { count: rows.length })}
+              </span>
+              {workspace === "review" && canDecide && responsesData && (
+                <span className="text-muted-foreground text-xs">
+                  {t("reviewActiveDecisionWave", { wave: activeWave })}
+                </span>
+              )}
+            </div>
+            {workspace === "outbox" && canDecide && responsesData && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  loading={waveBusy}
+                  disabled={batchBusy || waveBusy}
+                  onClick={() => void startWave()}
+                >
+                  <PlusIcon aria-hidden="true" />
+                  {t("newDecisionWave")}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={
+                    batchBusy ||
+                    waveBusy ||
+                    !scopeRows.some((row) => (row.decision_wave ?? 1) === wave)
+                  }
+                  onClick={() => setSendWave(wave)}
+                >
+                  <PaperPlaneTiltIcon aria-hidden="true" />
+                  {t("sendDecisionWave", { wave })}
+                </Button>
+                <SendDecisionsModal
+                  id={id}
+                  wave={sendWave ?? wave}
+                  open={sendWave !== null}
+                  onOpenChange={(open) => {
+                    if (!open) setSendWave(null);
+                  }}
+                  onSent={() => void refetch()}
+                />
+              </div>
+            )}
+          </div>
+        }
         searchOwnRowWhenNarrow
         search={{
           id: "response-search",
@@ -462,7 +607,7 @@ export function ResponsesTab({
                   <DropdownMenuTrigger asChild>
                     <Button
                       variant="outline"
-                      className="max-sm:gap-1 max-sm:px-2 max-sm:text-xs max-sm:has-[>svg:first-child]:pl-2"
+                      className="min-w-24"
                       aria-label={t("export")}
                       loading={panelExporting || exportingKey !== null}
                       ref={exportTriggerRef}
@@ -521,9 +666,6 @@ export function ResponsesTab({
         </Alert>
       )}
       {stale && <StaleDataNotice onRetry={() => refetch()} />}
-      <span role="status" aria-live="polite" className="text-muted-foreground text-xs tabular-nums">
-        {t("tableResultCount", { count: rows.length })}
-      </span>
 
       {canDecide && selectedIds.size > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border p-3">
@@ -577,13 +719,40 @@ export function ResponsesTab({
                 variant="outline"
                 disabled={batchBusy}
                 onClick={() =>
-                  batchAction(t("decisionsSent"), "/api/responses/batch/send-decision")
+                  batchAction(t("decisionsSent"), "/api/responses/batch/send-decision", { wave })
                 }
                 loading={batchBusy}
               >
                 <PaperPlaneTiltIcon aria-hidden="true" />
                 {t("send")}
               </Button>
+            )}
+            {workspace === "outbox" && waves.length > 1 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="sm" variant="outline" disabled={batchBusy || waveBusy}>
+                    {t("moveToDecisionWave")}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {waves
+                    .filter((number) => number !== wave)
+                    .map((number) => (
+                      <DropdownMenuItem
+                        key={number}
+                        onSelect={() =>
+                          void batchAction(
+                            t("decisionsMovedToWave", { wave: number }),
+                            `/api/applications/${id}/decision-waves/move`,
+                            { from_wave: wave, to_wave: number },
+                          )
+                        }
+                      >
+                        {t("decisionWave", { wave: number })}
+                      </DropdownMenuItem>
+                    ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
             {workspace === "sent" && (
               <Button

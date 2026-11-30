@@ -181,6 +181,7 @@ export async function batchRevokeSpots(
 export async function batchSendDecisions(
   actorId: number,
   responseIds: number[],
+  wave?: number,
 ): Promise<{
   sent: number;
   tokens: Array<{ responseId: number; token: string | null }>;
@@ -209,7 +210,11 @@ export async function batchSendDecisions(
         status === "rejected_internal" ||
         status === "waitlist_internal"
       ) {
-        const result = await sendDecision(actorId, id);
+        const result = await sendDecision(
+          actorId,
+          id,
+          wave === undefined ? undefined : { wave, statuses: [status] },
+        );
         tokens.push({ responseId: id, token: result.confirmationToken });
       } else {
         skipped.push({

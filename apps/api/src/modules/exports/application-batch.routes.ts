@@ -38,6 +38,7 @@ interface ApplicationDefinition {
   id: number;
   name: string;
   fields: Map<string, TemplateField>;
+  aliases: Map<string, string>;
 }
 
 interface CatalogField {
@@ -54,6 +55,7 @@ interface NormalizedField {
   label: LocalizedText;
   applicationName?: string;
   definition?: TemplateField;
+  previousKeys?: string[];
   header: string;
 }
 
@@ -225,8 +227,20 @@ function responseTemplate(row: ApplicationExportRow): TemplateField[] {
   return asTemplate(row.response_template);
 }
 
-function fieldFromResponse(row: ApplicationExportRow, key: string): TemplateField | undefined {
-  return responseTemplate(row).find((field) => field.key === key);
+function fieldFromResponse(row: ApplicationExportRow, field: NormalizedField) {
+  const snapshot = responseTemplate(row);
+  const current = snapshot.find((candidate) => candidate.key === field.key) ?? field.definition;
+  if (row.application_id !== field.applicationId || !field.previousKeys?.length) return current;
+
+  const previous = field.previousKeys
+    .map((key) => snapshot.find((candidate) => candidate.key === key))
+    .find((candidate) => candidate && Object.hasOwn(row.responses, candidate.key));
+
+  // File sharing and option labels are tied to the submitted form snapshot.
+  if (previous?.kind === "file" || !Object.hasOwn(row.responses, field.key)) {
+    return previous ?? current;
+  }
+  return current;
 }
 
 function hasSponsorConsent(row: ApplicationExportRow, fieldKey: string): boolean {
@@ -372,9 +386,9 @@ async function loadLibraryValues(
   for (const row of rows) {
     for (const field of fields) {
       if (field.source !== "answer") continue;
-      const definition = fieldFromResponse(row, field.key) ?? field.definition;
+      const definition = fieldFromResponse(row, field);
       if (!definition) continue;
-      const id = libraryId(row.responses[field.key]);
+      const id = libraryId(row.responses[definition.key]);
       if (id === null) continue;
       if (definition.kind === "university") universityIds.add(id);
       if (definition.kind === "degree") degreeIds.add(id);
@@ -416,21 +430,85 @@ async function loadApplicationDefinitions(
     id: application.id,
     name: application.name,
     fields: new Map(asTemplate(application.template).map((field) => [field.key, field])),
+    aliases: new Map<string, string>(),
   }));
   const byId = new Map(definitions.map((definition) => [definition.id, definition]));
 
-  const { rows: versions } = await pool.query<{ application_id: number; template: unknown }>(
-    `SELECT application_id, template
-       FROM application_form_versions
-      ORDER BY application_id, version DESC`,
-  );
+  const ids = definitions.map(({ id }) => id);
+  const [{ rows: versions }, { rows: renames }] = await Promise.all([
+    pool.query<{ application_id: number; version: number; template: unknown }>(
+      `SELECT application_id, version, template
+         FROM application_form_versions
+        WHERE application_id = ANY($1::integer[])
+        ORDER BY application_id, version DESC`,
+      [ids],
+    ),
+    pool.query<{
+      entity_id: string;
+      version: string;
+      changes: Array<{ from: string; to: string }>;
+    }>(
+      `SELECT entity_id, "after" ->> 'formVersion' AS version,
+              "after" -> 'fieldRenames' AS changes
+         FROM audit_log
+        WHERE entity_type = 'application' AND action = 'updated'
+          AND entity_id = ANY($1::text[])
+          AND jsonb_typeof("after" -> 'fieldRenames') = 'array'
+        ORDER BY id DESC`,
+      [ids.map(String)],
+    ),
+  ]);
+  const snapshots = new Map<number, Array<{ version: number; fields: TemplateField[] }>>();
   for (const version of versions) {
     const definition = byId.get(version.application_id);
     if (!definition) continue;
-    for (const field of asTemplate(version.template)) {
-      // The current template wins for labels/kinds; old fields remain
-      // selectable so a form edit never makes historical answers unreachable.
+    const fields = asTemplate(version.template);
+    const history = snapshots.get(definition.id) ?? [];
+    history.push({ version: version.version, fields });
+    snapshots.set(definition.id, history);
+    for (const field of fields) {
       if (!definition.fields.has(field.key)) definition.fields.set(field.key, field);
+    }
+  }
+
+  for (const event of renames) {
+    const definition = byId.get(Number(event.entity_id));
+    const history = snapshots.get(Number(event.entity_id));
+    if (!definition || !history) continue;
+    const version = Number(event.version);
+    const before = history.find((snapshot) => snapshot.version === version - 1)?.fields;
+    const after = history.find((snapshot) => snapshot.version === version)?.fields;
+    if (!before || !after) continue;
+
+    const removed = before.filter((old) => !after.some(({ key }) => key === old.key));
+    const added = after.filter((next) => !before.some(({ key }) => key === next.key));
+    for (const change of event.changes) {
+      // H56: older audits redacted the pair. A single recorded rename can
+      // still be resolved when the snapshots have exactly one removed and added key.
+      const canResolveRedacted =
+        event.changes.length === 1 &&
+        removed.length === 1 &&
+        added.length === 1 &&
+        change?.from === "[private]" &&
+        change?.to === "[private]";
+      const oldField = canResolveRedacted
+        ? removed[0]
+        : removed.find(({ key }) => key === change?.from);
+      const newField = canResolveRedacted ? added[0] : added.find(({ key }) => key === change?.to);
+      if (!oldField || !newField || oldField.kind !== newField.kind) continue;
+      // A reused key can represent a different question. Keep both columns then.
+      if (
+        history.some((snapshot) =>
+          snapshot.fields.some(
+            ({ key }) =>
+              (key === oldField.key && snapshot.version >= version) ||
+              (key === newField.key && snapshot.version < version),
+          ),
+        )
+      )
+        continue;
+      const canonical = definition.aliases.get(newField.key) ?? newField.key;
+      definition.aliases.set(oldField.key, canonical);
     }
   }
   return definitions;
@@ -501,6 +579,9 @@ function normalizeFields(
       applicationName: application.name,
       label: definition.label,
       definition,
+      previousKeys: [...application.aliases]
+        .filter(([, canonical]) => canonical === requested.key)
+        .map(([previous]) => previous),
       header: requested.key,
     };
   });
@@ -584,7 +665,7 @@ async function buildRows(
     fields.map((field) => {
       if (field.source === "profile") return fieldValueForProfile(row, field.key);
       if (field.source === "metadata") return fieldValueForMetadata(row, field.key);
-      const definition = fieldFromResponse(row, field.key) ?? field.definition;
+      const definition = fieldFromResponse(row, field);
       return definition ? formatAnswer(row, definition, language, documents, libraryValues) : "";
     }),
   );
@@ -644,7 +725,7 @@ export function registerApplicationBatchExportRoutes(app: FastifyInstance): void
       schema: {
         summary: "List fields available to the batch application export",
         description:
-          "Returns profile fields (the university comes from the university form answer), response metadata, and every field from the current or immutable historical form versions. Pass application_id to list one form's columns. The endpoint is gated by exports:run because it exposes the export shape, including fields whose files may be shareable with sponsors (H54/H56).",
+          "Returns profile fields (the university comes from the university form answer), response metadata, and fields from current and immutable historical form versions. Recorded renames share one column under the latest key. Pass application_id to list one form's columns. The endpoint is gated by exports:run because it exposes the export shape, including fields whose files may be shareable with sponsors (H54/H56).",
         querystring: applicationExportCatalogQuery,
       },
     },
@@ -657,7 +738,9 @@ export function registerApplicationBatchExportRoutes(app: FastifyInstance): void
         applications: applications.map((application) => ({
           id: application.id,
           name: application.name,
-          fields: [...application.fields.values()].map(catalogField),
+          fields: [...application.fields.values()]
+            .filter((field) => !application.aliases.has(field.key))
+            .map(catalogField),
         })),
       });
     },
