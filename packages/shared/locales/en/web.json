@@ -1,4 +1,6 @@
 {
+  "activateDecisionWave": "Make wave active",
+  "decisionWaveActivateFailed": "Could not activate this wave",
   "pendingDecisionsByWave": "Pending decisions by wave",
   "reviewActiveDecisionWave": "New decisions go to wave {wave}",
   "decisionWaves": "Decision waves",

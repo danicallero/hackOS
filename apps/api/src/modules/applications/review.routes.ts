@@ -14,7 +14,7 @@ import { idempotencyGuard } from "../../lib/idempotency.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
 import { previousRejectionsSql } from "./application-reads.js";
-import { createDecisionWave, moveDecisionWave } from "./decision-waves.js";
+import { activateDecisionWave, createDecisionWave, moveDecisionWave } from "./decision-waves.js";
 import { requireApplication } from "./forms.js";
 import {
   batchDecideSchema,
@@ -276,6 +276,28 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       },
     },
     (req) => createDecisionWave(req.userId as number, req.params.id, req.body.active_wave),
+  );
+
+  r.post(
+    "/api/applications/:id/decision-waves/activate",
+    {
+      preHandler: [requireCapability(CAPABILITIES.APPLICATIONS_DECIDE), idempotencyGuard],
+      config: capability(CAPABILITIES.APPLICATIONS_DECIDE),
+      schema: {
+        summary: "Make an existing decision wave active",
+        description:
+          "Directs new internal decisions to a wave that still has pending decisions without moving or sending existing decisions (H14).",
+        params: idParamSchema,
+        body: z.object({ wave: decisionWaveSchema, active_wave: decisionWaveSchema }),
+      },
+    },
+    (req) =>
+      activateDecisionWave(
+        req.userId as number,
+        req.params.id,
+        req.body.wave,
+        req.body.active_wave,
+      ),
   );
 
   r.post(

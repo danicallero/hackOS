@@ -2165,6 +2165,60 @@ describe("decision waves (H14)", () => {
       expect.objectContaining({ id: fresh, status: "accepted_internal", decision_wave: 3 }),
     );
   });
+
+  it("can resume an earlier wave and still allocate a new number", async () => {
+    const a = await getApp();
+    const appId = await createApplication();
+    const route = `/api/applications/${appId}`;
+    const headers = asUser(decider);
+    const earlier = await createResponse(await createUser(), appId, {
+      status: "accepted_internal",
+    });
+    const create = async (active_wave: number) =>
+      a.inject({
+        method: "POST",
+        url: `${route}/decision-waves`,
+        headers,
+        payload: { active_wave },
+      });
+    expect((await create(1)).json().active_decision_wave).toBe(2);
+    const later = await createResponse(await createUser(), appId, { status: "accepted_internal" });
+    const reactivated = await a.inject({
+      method: "POST",
+      url: `${route}/decision-waves/activate`,
+      headers,
+      payload: { active_wave: 2, wave: 1 },
+    });
+    expect(reactivated.statusCode, reactivated.body).toBe(200);
+    const candidate = await createResponse(await createUser(), appId, { status: "review" });
+    const reject = await a.inject({
+      method: "POST",
+      url: `/api/responses/${candidate}/decide`,
+      headers,
+      payload: { decision: "rejected" },
+    });
+    expect(reject.statusCode, reject.body).toBe(200);
+    const listed = await a.inject({ method: "GET", url: `${route}/responses`, headers });
+    expect(listed.json().active_decision_wave).toBe(1);
+    expect(listed.json().responses).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: earlier, decision_wave: 1 }),
+        expect.objectContaining({ id: later, decision_wave: 2 }),
+        expect.objectContaining({ id: candidate, decision_wave: 1, status: "rejected_internal" }),
+      ]),
+    );
+
+    const sent = await a.inject({
+      method: "POST",
+      url: `${route}/send-decisions`,
+      headers,
+      payload: { wave: 2 },
+    });
+    expect(sent.statusCode, sent.body).toBe(200);
+    expect(sent.json().sent).toBe(1);
+    expect((await getResponse(candidate)).status).toBe("rejected_internal");
+    expect((await create(1)).json().active_decision_wave).toBe(3);
+  });
 });
 
 describe("decision batches at scale (H14, H15)", () => {

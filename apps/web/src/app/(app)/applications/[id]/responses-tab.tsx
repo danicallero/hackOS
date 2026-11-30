@@ -359,20 +359,24 @@ export function ResponsesTab({
         ? rows.map((r) => Number(r.id))
         : undefined;
 
-  async function startWave() {
+  async function changeActiveWave(destination?: number) {
     setWaveBusy(true);
     try {
       await api.post(
-        `/api/applications/${id}/decision-waves`,
-        { active_wave: activeWave },
-        {
-          headers: { "Idempotency-Key": crypto.randomUUID() },
-        },
+        `/api/applications/${id}/decision-waves${destination === undefined ? "" : "/activate"}`,
+        { active_wave: activeWave, ...(destination === undefined ? {} : { wave: destination }) },
+        { headers: { "Idempotency-Key": crypto.randomUUID() } },
       );
       setSelectedIds(new Set());
       setSelectedWave(null);
     } catch (error) {
-      toast.error(apiErrorText(error, t, t("decisionWaveCreateFailed")));
+      toast.error(
+        apiErrorText(
+          error,
+          t,
+          t(destination === undefined ? "decisionWaveCreateFailed" : "decisionWaveActivateFailed"),
+        ),
+      );
     } finally {
       void refetch();
       setWaveBusy(false);
@@ -423,13 +427,24 @@ export function ResponsesTab({
             </div>
             {workspace === "outbox" && canDecide && responsesData && (
               <div className="flex flex-wrap items-center gap-2">
+                {wave !== activeWave && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={batchBusy || waveBusy}
+                    onClick={() => void changeActiveWave(wave)}
+                  >
+                    {t("activateDecisionWave")}
+                  </Button>
+                )}
                 <Button
                   type="button"
                   size="sm"
                   variant="outline"
                   loading={waveBusy}
                   disabled={batchBusy || waveBusy}
-                  onClick={() => void startWave()}
+                  onClick={() => void changeActiveWave()}
                 >
                   <PlusIcon aria-hidden="true" />
                   {t("newDecisionWave")}
