@@ -591,6 +591,10 @@ meals, applications, staff scan stats and activity attendance) remain gated by
 
 - `GET /api/exports/applications/catalog` returns profile fields, response
   metadata, and fields from current plus immutable historical form versions.
+  Recorded field renames share a column under their latest key. If the latest
+  key is absent from a response, the export reads the earlier answer from the
+  response’s form snapshot. Historical fields without a recorded rename
+  remain selectable.
 - `POST /api/exports/applications.zip` accepts a multi-select `statuses` list,
   an ordered `fields` list (`profile`, `metadata`, or a form `answer`), and a
   document scope of `none`, `all`, or `shared`. `response_ids` narrows the
