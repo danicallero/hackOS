@@ -27,26 +27,26 @@ export function FunnelSummary({
       return [wave, `color-mix(in oklch, var(--warning) ${strength}%, var(--background))`];
     }),
   );
-  function segmentsFor(status: (typeof f.internalDecisionsByWave)[number]["status"]) {
-    return f.internalDecisionsByWave
-      .filter((entry) => entry.status === status)
-      .map(({ wave, count }) => ({
-        key: `wave-${wave}`,
-        label: t("decisionWave", { wave }),
-        n: count,
-        color: "bg-warning",
-        backgroundColor: waveColors.get(wave),
-      }));
-  }
-  const acceptedWaves = segmentsFor("accepted_internal");
+  const acceptedWaves = f.internalDecisionsByWave
+    .filter(({ status }) => status === "accepted_internal")
+    .map(({ wave, count }) => ({
+      key: `wave-${wave}`,
+      label: t("decisionWave", { wave }),
+      n: count,
+      color: "bg-warning",
+      backgroundColor: waveColors.get(wave),
+    }));
+  const waveColumns = [
+    { status: "accepted_internal", label: t("funnelAccepted") },
+    { status: "rejected_internal", label: t("funnelRejected") },
+    { status: "waitlist_internal", label: t("waitlist") },
+  ] as const;
   const items = [
     { key: "review", label: t("funnelInReview"), value: f.inReview, lines: [] },
     {
       key: "waitlist",
       label: t("waitlist"),
       value: f.waitlist,
-      waveSegments: segmentsFor("waitlist_internal"),
-      waveLabel: t("waitlistUnsentStatus"),
       lines: lines([
         f.waitlistUnsent > 0 ? t("statUnsentCount", { n: f.waitlistUnsent }) : null,
         f.leftWaitlist > 0 ? `${f.leftWaitlist} ${t("funnelLeftWaitlist").toLowerCase()}` : null,
@@ -56,8 +56,6 @@ export function FunnelSummary({
       key: "accepted",
       label: t("funnelAccepted"),
       value: f.acceptedTotal,
-      waveSegments: acceptedWaves,
-      waveLabel: t("funnelAcceptedUnsent"),
       lines: lines([
         f.acceptedUnsent > 0 ? t("statUnsentCount", { n: f.acceptedUnsent }) : null,
         f.acceptedSent > 0 ? `${f.acceptedSent} ${t("funnelAwaiting").toLowerCase()}` : null,
@@ -73,8 +71,6 @@ export function FunnelSummary({
       key: "rejected",
       label: t("funnelRejected"),
       value: f.rejectedTotal,
-      waveSegments: segmentsFor("rejected_internal"),
-      waveLabel: t("rejectedUnsentStatus"),
       lines: lines([f.rejectedUnsent > 0 ? t("statUnsentCount", { n: f.rejectedUnsent }) : null]),
     },
     {
@@ -194,28 +190,53 @@ export function FunnelSummary({
                 {line}
               </p>
             ))}
-            {item.waveSegments && item.waveSegments.length > 0 && (
-              <ul aria-label={item.waveLabel} className="mt-1 space-y-0.5">
-                {item.waveSegments.map((segment) => (
-                  <li
-                    key={segment.key}
-                    className="text-muted-foreground flex items-center gap-1.5 text-xs"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={cn("size-2 shrink-0 rounded-full", segment.color)}
-                      style={{ backgroundColor: segment.backgroundColor }}
-                    />
-                    <span>
-                      {segment.label} · <span className="tabular-nums">{segment.n}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
         ))}
       </dl>
+      {waves.length > 0 && (
+        <details className="border-t pt-2">
+          <summary className="text-muted-foreground hover:text-foreground min-h-8 w-fit cursor-pointer py-1 text-sm font-medium">
+            {t("pendingDecisionsByWave")}
+          </summary>
+          <table aria-label={t("pendingDecisionsByWave")} className="mt-2 w-full max-w-lg text-sm">
+            <thead className="text-muted-foreground border-b text-xs">
+              <tr>
+                <th scope="col" className="py-2 pe-2 text-start font-medium">
+                  {t("decisionWaves")}
+                </th>
+                {waveColumns.map(({ status, label }) => (
+                  <th key={status} scope="col" className="px-1 py-2 text-end font-medium">
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y tabular-nums">
+              {waves.map((wave) => (
+                <tr key={wave}>
+                  <th scope="row" className="py-2 pe-2 text-start font-medium">
+                    <span className="flex items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className="size-2 shrink-0 rounded-full bg-warning"
+                        style={{ backgroundColor: waveColors.get(wave) }}
+                      />
+                      {t("decisionWave", { wave })}
+                    </span>
+                  </th>
+                  {waveColumns.map(({ status }) => (
+                    <td key={status} className="px-1 py-2 text-end">
+                      {f.internalDecisionsByWave.find(
+                        (entry) => entry.wave === wave && entry.status === status,
+                      )?.count ?? 0}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
     </div>
   );
 }

@@ -100,7 +100,7 @@ test("sorted review tables can navigate and use the shared statistics query", as
   // direction toggle (data-table.tsx), so the spec drives whichever the layout shows.
   const firstRow = isMobile
     ? page.getByRole("list").filter({ hasText: "Grace" }).locator("li").first()
-    : page.locator("tbody tr").first();
+    : page.locator('table:not([aria-label="Pending decisions by wave"]) tbody tr').first();
   const sortByApplicant = async (reorder: boolean) => {
     if (!isMobile)
       return page.getByRole("button", { name: "Sort by Applicant", exact: true }).click();
@@ -117,16 +117,20 @@ test("sorted review tables can navigate and use the shared statistics query", as
   const waveTwo = page.locator('[data-segment="wave-2"]');
   await expect(waveOne).toBeVisible();
   await expect(waveTwo).toBeVisible();
-  await expect(page.getByRole("list", { name: "rejected (unsent)" })).toContainText("Wave 2 · 3");
-  await expect(page.getByRole("list", { name: "reserve list (unsent)" })).toContainText(
-    "Wave 1 · 5",
-  );
   expect(
     await waveOne.evaluate((segment) => getComputedStyle(segment).backgroundColor),
   ).not.toEqual(await waveTwo.evaluate((segment) => getComputedStyle(segment).backgroundColor));
+  const waveDetails = page.getByText("Pending decisions by wave", { exact: true });
+  const waveTable = page.getByRole("table", { name: "Pending decisions by wave" });
+  await expect(waveTable).toBeHidden();
   if (process.env.HACKOS_WAVE_SCREENSHOTS && !isMobile)
     await page.screenshot({ path: "/tmp/hackos-wave-stats.png", animations: "disabled" });
-
+  await waveDetails.click();
+  await expect(waveTable.getByRole("row", { name: "Wave 1 16 0 5" })).toBeVisible();
+  await expect(waveTable.getByRole("row", { name: "Wave 2 8 3 0" })).toBeVisible();
+  if (process.env.HACKOS_WAVE_SCREENSHOTS && !isMobile)
+    await page.screenshot({ path: "/tmp/hackos-wave-stats-expanded.png", animations: "disabled" });
+  await waveDetails.click();
   await sortByApplicant(false);
   await expect(firstRow).toContainText("Ada");
   await sortByApplicant(true);

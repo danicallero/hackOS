@@ -1,4 +1,5 @@
 {
+  "pendingDecisionsByWave": "Pending decisions by wave",
   "reviewActiveDecisionWave": "New decisions go to wave {wave}",
   "decisionWaves": "Decision waves",
   "decisionWave": "Wave {wave}",

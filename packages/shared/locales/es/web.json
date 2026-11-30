@@ -1,4 +1,5 @@
 {
+  "pendingDecisionsByWave": "Decisiones pendientes por oleada",
   "reviewActiveDecisionWave": "Las nuevas decisiones entran en la oleada {wave}",
   "decisionWaves": "Oleadas de decisiones",
   "decisionWave": "Oleada {wave}",
