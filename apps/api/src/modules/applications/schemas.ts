@@ -128,7 +128,10 @@ export const decideSchema = z.object({
 });
 
 /** H14: optional destination wave for a reserve-list decision. */
-export const waitlistSchema = z.object({ wave: decisionWaveSchema.optional() }).optional();
+export const waitlistSchema = z.preprocess(
+  (body) => body ?? {},
+  z.object({ wave: decisionWaveSchema.optional() }),
+);
 
 /** H14: optional reason for an unsent internal rejection; null/blank clears it. */
 export const rejectionReasonSchema = z.object({

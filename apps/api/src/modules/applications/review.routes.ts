@@ -365,7 +365,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
         body: waitlistSchema,
       },
     },
-    async (req) => moveToWaitlist(req.userId as number, req.params.responseId, req.body?.wave),
+    async (req) => moveToWaitlist(req.userId as number, req.params.responseId, req.body.wave),
   );
 
   // ── H15: resend (second chance for the expired) ─────────────────────────────
