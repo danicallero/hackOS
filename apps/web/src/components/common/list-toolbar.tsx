@@ -38,9 +38,15 @@ export function ListToolbar({
           label={t("pageDataControls")}
           className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 @2xl:grid-cols-[auto_minmax(0,1fr)_auto_auto]"
         >
-          <div className="col-span-full row-start-1 flex min-w-0 items-center justify-between gap-2 @2xl:contents">
-            <div className="min-w-0 max-w-full @2xl:col-start-1 @2xl:row-start-1">{scope}</div>
-            {actions && <div className="shrink-0 @2xl:col-start-4 @2xl:row-start-1">{actions}</div>}
+          <div className="col-span-full row-start-1 flex min-w-0 items-start justify-between gap-2 @2xl:contents">
+            <div className="min-w-0 max-w-full @2xl:col-start-1 @2xl:row-start-1 @2xl:self-center">
+              {scope}
+            </div>
+            {actions && (
+              <div className="shrink-0 @2xl:col-start-4 @2xl:row-start-1 @2xl:self-center">
+                {actions}
+              </div>
+            )}
           </div>
           <SearchField
             {...search}
