@@ -109,6 +109,18 @@ export function DecisionMenu({
     }
   }
 
+  function returnToDraft(allowLate: boolean, autoAccept: boolean) {
+    void run(
+      t("returnedToDraft"),
+      () =>
+        api.post(`/api/responses/${responseId}/return-to-draft`, {
+          allow_resubmit_after_close: allowLate,
+          auto_accept_on_resubmit: autoAccept,
+        }),
+      { refresh: false, nextStatus: "draft" },
+    );
+  }
+
   const items = (
     <>
       <DropdownMenuLabel>{t("decisionLabel")}</DropdownMenuLabel>
@@ -215,7 +227,13 @@ export function DecisionMenu({
         <>
           <DropdownMenuSeparator />
           <DropdownMenuSub>
-            <DropdownMenuSubTrigger disabled={busy}>
+            <DropdownMenuSubTrigger
+              disabled={busy}
+              onClick={() => {
+                returnToDraft(false, false);
+                setOpen(false);
+              }}
+            >
               <FileTextIcon aria-hidden="true" />
               {t("returnToDraft")}
             </DropdownMenuSubTrigger>
@@ -226,49 +244,19 @@ export function DecisionMenu({
             >
               <DropdownMenuItem
                 className="whitespace-normal leading-snug"
-                onSelect={() =>
-                  void run(
-                    t("returnedToDraft"),
-                    () =>
-                      api.post(`/api/responses/${responseId}/return-to-draft`, {
-                        allow_resubmit_after_close: false,
-                        auto_accept_on_resubmit: false,
-                      }),
-                    { refresh: false, nextStatus: "draft" },
-                  )
-                }
+                onSelect={() => returnToDraft(false, false)}
               >
                 {t("returnToDraftOpen")}
               </DropdownMenuItem>
               <DropdownMenuItem
                 className="whitespace-normal leading-snug"
-                onSelect={() =>
-                  void run(
-                    t("returnedToDraft"),
-                    () =>
-                      api.post(`/api/responses/${responseId}/return-to-draft`, {
-                        allow_resubmit_after_close: true,
-                        auto_accept_on_resubmit: false,
-                      }),
-                    { refresh: false, nextStatus: "draft" },
-                  )
-                }
+                onSelect={() => returnToDraft(true, false)}
               >
                 {t("returnToDraftLate")}
               </DropdownMenuItem>
               <DropdownMenuItem
                 className="whitespace-normal leading-snug"
-                onSelect={() =>
-                  void run(
-                    t("returnedToDraft"),
-                    () =>
-                      api.post(`/api/responses/${responseId}/return-to-draft`, {
-                        allow_resubmit_after_close: true,
-                        auto_accept_on_resubmit: true,
-                      }),
-                    { refresh: false, nextStatus: "draft" },
-                  )
-                }
+                onSelect={() => returnToDraft(true, true)}
               >
                 {t("returnToDraftAutoAccept")}
               </DropdownMenuItem>
