@@ -4,6 +4,7 @@
 // response modal's decision menu (H14). Clicking a choice files it in the
 // active decision wave; hovering opens the earlier waves it could go to.
 
+import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
 import {
   DropdownMenuItem,
   DropdownMenuSub,
@@ -82,4 +83,55 @@ export function DecisionChoiceItems({
       </DropdownMenuSub>
     );
   });
+}
+
+/** Return to draft: click for the plain return, hover for the late-submission and auto-accept variants. */
+export function ReturnToDraftItems({
+  disabled,
+  onChoose,
+  onClose,
+}: {
+  disabled?: boolean;
+  onChoose: (allowLate: boolean, autoAccept: boolean) => void;
+  onClose: () => void;
+}) {
+  const { t } = useLocale();
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger
+        disabled={disabled}
+        onClick={() => {
+          onChoose(false, false);
+          onClose();
+        }}
+      >
+        <FileTextIcon aria-hidden="true" />
+        {t("returnToDraft")}
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent
+        align="start"
+        className="w-72 max-w-[calc(100vw-2rem)]"
+        style={{ direction: "ltr" }}
+      >
+        <DropdownMenuItem
+          className="whitespace-normal leading-snug"
+          onSelect={() => onChoose(false, false)}
+        >
+          {t("returnToDraftOpen")}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className="whitespace-normal leading-snug"
+          onSelect={() => onChoose(true, false)}
+        >
+          {t("returnToDraftLate")}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className="whitespace-normal leading-snug"
+          onSelect={() => onChoose(true, true)}
+        >
+          {t("returnToDraftAutoAccept")}
+        </DropdownMenuItem>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
+  );
 }

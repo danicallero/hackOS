@@ -18,7 +18,10 @@ import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ApplicationExportPanel } from "@/components/applications/application-export-panel";
-import { DecisionChoiceItems } from "@/components/applications/decision-choices";
+import {
+  DecisionChoiceItems,
+  ReturnToDraftItems,
+} from "@/components/applications/decision-choices";
 import { ReviewModal } from "@/components/applications/review-modal";
 import { ActionGroup } from "@/components/common/action-group";
 import { AlertModal } from "@/components/common/alert-modal";
@@ -753,6 +756,20 @@ export function ResponsesTab({
                         });
                       }
                     }}
+                  />
+                  <DropdownMenuSeparator />
+                  <ReturnToDraftItems
+                    onClose={() => setDecideOpen(false)}
+                    onChoose={(allowLate, autoAccept) =>
+                      void batchAction(
+                        t("returnedToDraft"),
+                        "/api/responses/batch/return-to-draft",
+                        {
+                          allow_resubmit_after_close: allowLate,
+                          auto_accept_on_resubmit: autoAccept,
+                        },
+                      )
+                    }
                   />
                 </DropdownMenuContent>
               </DropdownMenu>

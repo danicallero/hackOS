@@ -19,6 +19,7 @@ import { requireApplication } from "./forms.js";
 import {
   batchDecideSchema,
   batchIdsSchema,
+  batchReturnToDraftSchema,
   batchRevertDecisionSchema,
   batchSendDecisionsSchema,
   batchWaitlistSchema,
@@ -41,6 +42,7 @@ import {
   batchMoveToWaitlist,
   batchReAccept,
   batchResendDecisions,
+  batchReturnToDraft,
   batchRevertDecisions,
   batchRevokeSpots,
   batchSendDecisions,
@@ -618,6 +620,25 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => batchResendDecisions(req.userId as number, req.body.response_ids),
+  );
+
+  r.post(
+    "/api/responses/batch/return-to-draft",
+    {
+      preHandler: [requireCapability(CAPABILITIES.APPLICATIONS_DECIDE), idempotencyGuard],
+      config: capability(CAPABILITIES.APPLICATIONS_DECIDE),
+      schema: {
+        summary: "Batch return responses to their applicants as drafts",
+        description:
+          "Applies the single return-to-draft action (H12, H14) to each response id with the same late-submission and auto-accept options. Per-row failures are collected with a stable `code` rather than aborting the batch. An Idempotency-Key replays the completed batch.",
+        body: batchReturnToDraftSchema,
+      },
+    },
+    async (req) =>
+      batchReturnToDraft(req.userId as number, req.body.response_ids, {
+        allow_resubmit_after_close: req.body.allow_resubmit_after_close,
+        auto_accept_on_resubmit: req.body.auto_accept_on_resubmit,
+      }),
   );
 
   r.post(

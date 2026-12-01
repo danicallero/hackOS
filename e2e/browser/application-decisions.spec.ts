@@ -229,6 +229,9 @@ test("wave screens with statistics", async ({ page }) => {
   await page.getByRole("menuitem", { name: "Accept", exact: true }).hover();
   await expect(page.getByRole("menuitem", { name: /^Wave 1/ })).toBeVisible();
   await shot("2-decide-hover-waves");
+  await page.getByRole("menuitem", { name: "Return to draft", exact: true }).hover();
+  await expect(page.getByRole("menuitem", { name: /allow late submission/ })).toBeVisible();
+  await shot("2b-decide-return-to-draft");
   await page.getByRole("menuitem", { name: "Accept", exact: true }).click();
   await expect(page.getByText("Decisions applied.").first()).toBeVisible();
   await shot("3-after-decision");

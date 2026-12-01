@@ -10,6 +10,7 @@ import {
   type DecisionChoice,
   DecisionChoiceItems,
   type DecisionWaves,
+  ReturnToDraftItems,
 } from "@/components/applications/decision-choices";
 import { IconButton } from "@/components/common/icon-button";
 import {
@@ -226,42 +227,11 @@ export function DecisionMenu({
       {status !== "draft" && (
         <>
           <DropdownMenuSeparator />
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger
-              disabled={busy}
-              onClick={() => {
-                returnToDraft(false, false);
-                setOpen(false);
-              }}
-            >
-              <FileTextIcon aria-hidden="true" />
-              {t("returnToDraft")}
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent
-              align="start"
-              className="w-72 max-w-[calc(100vw-2rem)]"
-              style={{ direction: "ltr" }}
-            >
-              <DropdownMenuItem
-                className="whitespace-normal leading-snug"
-                onSelect={() => returnToDraft(false, false)}
-              >
-                {t("returnToDraftOpen")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="whitespace-normal leading-snug"
-                onSelect={() => returnToDraft(true, false)}
-              >
-                {t("returnToDraftLate")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="whitespace-normal leading-snug"
-                onSelect={() => returnToDraft(true, true)}
-              >
-                {t("returnToDraftAutoAccept")}
-              </DropdownMenuItem>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
+          <ReturnToDraftItems
+            disabled={busy}
+            onChoose={returnToDraft}
+            onClose={() => setOpen(false)}
+          />
         </>
       )}
       {sentActions && (

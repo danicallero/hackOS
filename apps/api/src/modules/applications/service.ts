@@ -17,6 +17,7 @@ export {
   batchMoveToWaitlist,
   batchReAccept,
   batchResendDecisions,
+  batchReturnToDraft,
   batchRevertDecisions,
   batchRevokeSpots,
   batchSendDecisions,

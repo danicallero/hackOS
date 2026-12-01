@@ -207,3 +207,5 @@ export const returnToDraftSchema = z.object({
   /** On the next valid submit, send a fresh acceptance + confirmation link. */
   auto_accept_on_resubmit: z.boolean().default(false),
 });
+
+export const batchReturnToDraftSchema = batchIdsSchema.extend(returnToDraftSchema.shape);

@@ -15,6 +15,7 @@ import {
   sendDecision,
 } from "./decisions.js";
 
+import { returnToDraft } from "./review.js";
 import { moveToWaitlist } from "./waitlist.js";
 
 // ── decision pool (review dashboard) ─────────────────────────────────────────
@@ -273,4 +274,13 @@ export async function getConfirmLink(
   );
   if (!rows[0]) return null;
   return { token: rows[0].token, expiresAt: rows[0].expires_at };
+}
+
+/** Batch return responses to their owners as drafts (H12, H14). */
+export async function batchReturnToDraft(
+  actorId: number,
+  responseIds: number[],
+  input: { allow_resubmit_after_close: boolean; auto_accept_on_resubmit: boolean },
+): Promise<BatchResult> {
+  return runBatch(responseIds, (id) => returnToDraft(actorId, id, input));
 }

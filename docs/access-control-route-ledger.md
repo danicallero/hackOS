@@ -472,6 +472,7 @@ Public/token snapshot: public rows are health, telemetry, public content/announc
 | POST | `/api/responses/batch/decide` | capability:applications:decide + email-verification:caller |
 | POST | `/api/responses/batch/re-accept` | capability:applications:decide + email-verification:caller |
 | POST | `/api/responses/batch/resend-decision` | capability:applications:decide + email-verification:caller |
+| POST | `/api/responses/batch/return-to-draft` | capability:applications:decide |
 | POST | `/api/responses/batch/revert-decision` | capability:applications:decide + email-verification:caller |
 | POST | `/api/responses/batch/revoke-spot` | capability:applications:decide + email-verification:caller |
 | POST | `/api/responses/batch/send-decision` | capability:applications:decide + email-verification:caller |
