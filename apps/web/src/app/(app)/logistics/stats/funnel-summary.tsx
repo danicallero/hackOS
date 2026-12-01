@@ -188,7 +188,7 @@ export function FunnelSummary({
             <dd className="text-2xl font-semibold tabular-nums">{item.value}</dd>
             {Boolean(item.unsent) && (
               <div className="text-muted-foreground flex items-center gap-1 text-xs">
-                <span className="inline-flex items-center">
+                <span className="relative">
                   {item.key === "accepted" && (
                     <FunnelSwatches colors={item.waves?.map(({ wave }) => waveColors.get(wave))} />
                   )}
@@ -205,7 +205,7 @@ export function FunnelSummary({
             )}
             {Boolean(item.awaitingReply) && (
               <p className="text-muted-foreground text-xs">
-                <span className="inline-flex items-center">
+                <span className="relative">
                   <FunnelSwatches awaitingReply />
                   {item.awaitingReply} {t("funnelAwaiting").toLowerCase()}
                 </span>
@@ -230,18 +230,19 @@ function FunnelSwatches({
   colors?: Array<string | undefined>;
   awaitingReply?: boolean;
 }) {
-  const swatches = colors?.length ? colors : [undefined];
+  // Capped so the hanging dots stay inside the card padding.
+  const swatches = colors?.length ? colors.slice(0, 3) : [undefined];
   return (
     <span
       aria-hidden="true"
       data-slot="funnel-swatches"
-      className="me-1.5 inline-flex shrink-0 items-center align-middle"
+      className="pointer-events-none absolute end-full top-1/2 me-1 flex -translate-y-1/2"
     >
       {swatches.map((backgroundColor) => (
         <span
           key={backgroundColor ?? "default"}
           className={cn(
-            "ring-background -ms-0.5 size-1.5 shrink-0 rounded-full ring-1 first:ms-0",
+            "ring-background -ms-1 size-1.5 shrink-0 rounded-full ring-1 first:ms-0",
             awaitingReply ? "bg-success/55" : "bg-warning",
           )}
           style={{ backgroundColor }}

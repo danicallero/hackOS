@@ -690,13 +690,13 @@ export function ResponsesTab({
                   <DropdownMenuTrigger asChild>
                     <Button
                       variant="outline"
-                      className="min-w-24"
+                      className="min-w-24 @max-2xl:w-(--control-height-default) @max-2xl:min-w-0 @max-2xl:px-0"
                       aria-label={t("export")}
                       loading={panelExporting || exportingKey !== null}
                       ref={exportTriggerRef}
                     >
                       <DownloadSimpleIcon aria-hidden="true" />
-                      {t("export")}
+                      <span className="@max-2xl:sr-only">{t("export")}</span>
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent
