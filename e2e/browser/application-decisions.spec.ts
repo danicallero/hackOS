@@ -250,4 +250,6 @@ test("wave screens with statistics", async ({ page }) => {
   await page.getByRole("button", { name: "Send wave 1", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await shot("8-send-modal");
+  await page.getByRole("dialog").getByRole("combobox", { name: "Decision waves" }).click();
+  await shot("9-send-modal-wave-picker");
 });

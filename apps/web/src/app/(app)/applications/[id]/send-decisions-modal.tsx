@@ -7,6 +7,13 @@ import { useState } from "react";
 import { Modal } from "@/components/common/modal";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -15,13 +22,15 @@ import { toast } from "@/lib/toast";
 
 export function SendDecisionsModal({
   id,
-  wave,
+  wave: defaultWave,
+  waves,
   open,
   onOpenChange,
   onSent,
 }: {
   id: number;
   wave: number;
+  waves: number[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSent: () => void | Promise<void>;
@@ -31,6 +40,13 @@ export function SendDecisionsModal({
   const [includeRejected, setIncludeRejected] = useState(false);
   const [includeWaitlisted, setIncludeWaitlisted] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [chosenWave, setChosenWave] = useState<number | null>(null);
+  const wave = chosenWave !== null && waves.includes(chosenWave) ? chosenWave : defaultWave;
+
+  function changeOpen(next: boolean) {
+    if (!next) setChosenWave(null);
+    onOpenChange(next);
+  }
 
   async function send() {
     setBusy(true);
@@ -59,7 +75,7 @@ export function SendDecisionsModal({
             ? t("sentDecisionsWithLinks", { sent, tokenCount })
             : t("sentDecisions", { sent });
       toast.success(msg, { compactTitle: t("sendDecisions") });
-      onOpenChange(false);
+      changeOpen(false);
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotSendDecisions")), t("sendDecisions"));
       // Rows before the failure were already sent; show the real state.
@@ -72,13 +88,13 @@ export function SendDecisionsModal({
   return (
     <Modal
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={changeOpen}
       icon={PaperPlaneTiltIcon}
       title={t("sendDecisionWave", { wave })}
       description={t("sendDecisionWaveDescription", { wave })}
       footer={
         <>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <Button type="button" variant="outline" onClick={() => changeOpen(false)}>
             {t("cancel")}
           </Button>
           <Button
@@ -92,6 +108,20 @@ export function SendDecisionsModal({
       }
     >
       <div className="space-y-3">
+        {waves.length > 1 && (
+          <Select value={String(wave)} onValueChange={(value) => setChosenWave(Number(value))}>
+            <SelectTrigger aria-label={t("decisionWaves")} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {waves.map((number) => (
+                <SelectItem key={number} value={String(number)}>
+                  {t("decisionWave", { wave: number })}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
         {[
           ["send-accepted", "sendAcceptedLabel", includeAccepted, setIncludeAccepted],
           ["send-rejected", "sendRejectedLabel", includeRejected, setIncludeRejected],

@@ -108,7 +108,7 @@ export function ResponsesTab({
   /** Outbox: the wave the header's send button would send, null when nothing is pending. */
   /** Bumped by the page after sending a wave so the list reloads. */
   reloadToken?: number;
-  onSendTarget?: (target: { wave: number; canSend: boolean } | null) => void;
+  onSendTarget?: (target: { wave: number; canSend: boolean; waves: number[] } | null) => void;
 }) {
   const { t, language } = useLocale();
   const me = useMe();
@@ -206,9 +206,9 @@ export function ResponsesTab({
   const canSendWave = scopeRows.some((row) => (row.decision_wave ?? 1) === wave);
   useEffect(() => {
     if (workspace !== "outbox" || !onSendTarget) return;
-    onSendTarget(responsesData ? { wave, canSend: canSendWave } : null);
+    onSendTarget(responsesData ? { wave, canSend: canSendWave, waves } : null);
     return () => onSendTarget(null);
-  }, [workspace, onSendTarget, responsesData, wave, canSendWave]);
+  }, [workspace, onSendTarget, responsesData, wave, canSendWave, waves]);
   const countBy = (values: (row: ResponseRow) => string[], value: string) =>
     scopeRows.filter((row) => values(row).includes(value)).length;
 

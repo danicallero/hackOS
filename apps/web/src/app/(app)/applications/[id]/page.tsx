@@ -136,7 +136,11 @@ export default function ApplicationDetailPage() {
   const [deleting, setDeleting] = useState(false);
   const [sendOpen, setSendOpen] = useState(false);
   const [responsesReload, setResponsesReload] = useState(0);
-  const [sendTarget, setSendTarget] = useState<{ wave: number; canSend: boolean } | null>(null);
+  const [sendTarget, setSendTarget] = useState<{
+    wave: number;
+    canSend: boolean;
+    waves: number[];
+  } | null>(null);
 
   // The builder (Form settings + Questions) is the only tab with local
   // unsaved edits — track both cards' dirtiness so leaving the page (or
@@ -306,6 +310,7 @@ export default function ApplicationDetailPage() {
         <SendDecisionsModal
           id={id}
           wave={sendTarget.wave}
+          waves={sendTarget.waves}
           open={sendOpen}
           onOpenChange={setSendOpen}
           onSent={() => {
