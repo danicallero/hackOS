@@ -13,6 +13,7 @@ import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Link from "next/link";
@@ -203,6 +204,8 @@ export function ResponsesTab({
     lastReload.current = reloadToken;
     void refetch();
   }, [reloadToken, refetch]);
+  const hasPending = (number: number) =>
+    scopeRows.some((row) => (row.decision_wave ?? 1) === number);
   const canSendWave = scopeRows.some((row) => (row.decision_wave ?? 1) === wave);
   useEffect(() => {
     if (workspace !== "outbox" || !onSendTarget) return;
@@ -369,11 +372,11 @@ export function ResponsesTab({
         ? rows.map((r) => Number(r.id))
         : undefined;
 
-  async function changeActiveWave(destination?: number) {
+  async function changeActiveWave(destination?: number, remove = false) {
     setWaveBusy(true);
     try {
       await api.post(
-        `/api/applications/${id}/decision-waves${destination === undefined ? "" : "/activate"}`,
+        `/api/applications/${id}/decision-waves${remove ? "/delete" : destination === undefined ? "" : "/activate"}`,
         { active_wave: activeWave, ...(destination === undefined ? {} : { wave: destination }) },
         { headers: { "Idempotency-Key": crypto.randomUUID() } },
       );
@@ -384,7 +387,13 @@ export function ResponsesTab({
         apiErrorText(
           error,
           t,
-          t(destination === undefined ? "decisionWaveCreateFailed" : "decisionWaveActivateFailed"),
+          t(
+            remove
+              ? "decisionWaveDeleteFailed"
+              : destination === undefined
+                ? "decisionWaveCreateFailed"
+                : "decisionWaveActivateFailed",
+          ),
         ),
       );
     } finally {
@@ -433,51 +442,83 @@ export function ResponsesTab({
                     align="start"
                     className="min-w-(--radix-dropdown-menu-trigger-width)"
                   >
-                    {waves.map((number) => (
-                      <DropdownMenuItem
-                        key={number}
-                        className={number === wave ? "bg-accent font-medium" : undefined}
-                        onSelect={() => {
-                          setSelectedWave(number);
-                          setSelectedIds(new Set());
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key === "ArrowRight" && canDecide && number !== activeWave) {
-                            event.preventDefault();
-                            void changeActiveWave(number);
-                          }
-                        }}
-                      >
-                        {t("decisionWave", { wave: number })}
-                        {canDecide ? (
-                          <button
-                            type="button"
-                            tabIndex={-1}
-                            aria-label={t("activateDecisionWave", { wave: number })}
-                            aria-pressed={number === activeWave}
-                            title={t("activateDecisionWave", { wave: number })}
-                            disabled={batchBusy || waveBusy}
-                            className="ml-auto rounded-sm p-0.5 text-muted-foreground hover:text-foreground aria-pressed:text-primary"
-                            onPointerDown={(event) => event.stopPropagation()}
-                            onPointerUp={(event) => event.stopPropagation()}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              setWaveMenuOpen(false);
-                              if (number !== activeWave) void changeActiveWave(number);
-                            }}
-                          >
-                            <StarIcon
-                              aria-hidden="true"
-                              weight={number === activeWave ? "fill" : "regular"}
-                            />
-                          </button>
-                        ) : (
-                          number === activeWave && (
-                            <StarIcon aria-hidden="true" weight="fill" className="ml-auto" />
-                          )
-                        )}
-                      </DropdownMenuItem>
-                    ))}
+                    {waves.map((number) => {
+                      const canRemove =
+                        canDecide &&
+                        number === activeWave &&
+                        waves.length > 1 &&
+                        !hasPending(number);
+                      return (
+                        <DropdownMenuItem
+                          key={number}
+                          className={number === wave ? "bg-accent font-medium" : undefined}
+                          onSelect={() => {
+                            setSelectedWave(number);
+                            setSelectedIds(new Set());
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key === "ArrowRight" && canDecide && number !== activeWave) {
+                              event.preventDefault();
+                              void changeActiveWave(number);
+                            }
+                          }}
+                        >
+                          {t("decisionWave", { wave: number })}
+                          {canDecide &&
+                            number === activeWave &&
+                            waves.length > 1 &&
+                            !hasPending(number) && (
+                              <button
+                                type="button"
+                                tabIndex={-1}
+                                aria-label={t("deleteDecisionWave", { wave: number })}
+                                title={t("deleteDecisionWave", { wave: number })}
+                                disabled={batchBusy || waveBusy}
+                                className="ml-auto rounded-sm p-0.5 text-muted-foreground hover:text-destructive"
+                                onPointerDown={(event) => event.stopPropagation()}
+                                onPointerUp={(event) => event.stopPropagation()}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  setWaveMenuOpen(false);
+                                  void changeActiveWave(number, true);
+                                }}
+                              >
+                                <TrashIcon aria-hidden="true" />
+                              </button>
+                            )}
+                          {canDecide ? (
+                            <button
+                              type="button"
+                              tabIndex={-1}
+                              aria-label={t("activateDecisionWave", { wave: number })}
+                              aria-pressed={number === activeWave}
+                              title={t("activateDecisionWave", { wave: number })}
+                              disabled={batchBusy || waveBusy}
+                              className={cn(
+                                "rounded-sm p-0.5 text-muted-foreground hover:text-foreground aria-pressed:text-primary",
+                                canRemove ? "ml-1" : "ml-auto",
+                              )}
+                              onPointerDown={(event) => event.stopPropagation()}
+                              onPointerUp={(event) => event.stopPropagation()}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setWaveMenuOpen(false);
+                                if (number !== activeWave) void changeActiveWave(number);
+                              }}
+                            >
+                              <StarIcon
+                                aria-hidden="true"
+                                weight={number === activeWave ? "fill" : "regular"}
+                              />
+                            </button>
+                          ) : (
+                            number === activeWave && (
+                              <StarIcon aria-hidden="true" weight="fill" className="ml-auto" />
+                            )
+                          )}
+                        </DropdownMenuItem>
+                      );
+                    })}
                     {canDecide && (
                       <>
                         <DropdownMenuSeparator />

@@ -2229,6 +2229,39 @@ describe("decision waves (H14)", () => {
     expect((await getResponse(second)).status).toBe("draft");
   });
 
+  it("deletes the empty active wave and releases its number", async () => {
+    const a = await getApp();
+    const appId = await createApplication();
+    const headers = asUser(decider);
+    const url = `/api/applications/${appId}/decision-waves`;
+    await createResponse(await createUser(), appId, { status: "accepted_internal" });
+    const before = await a.inject({
+      method: "POST",
+      url: `${url}/delete`,
+      headers,
+      payload: { wave: 1, active_wave: 1 },
+    });
+    expect(before.statusCode).toBe(409);
+    await a.inject({ method: "POST", url, headers, payload: { active_wave: 1 } });
+    const full = await a.inject({
+      method: "POST",
+      url: `${url}/delete`,
+      headers,
+      payload: { wave: 1, active_wave: 2 },
+    });
+    expect(full.statusCode).toBe(409);
+    const gone = await a.inject({
+      method: "POST",
+      url: `${url}/delete`,
+      headers,
+      payload: { wave: 2, active_wave: 2 },
+    });
+    expect(gone.statusCode, gone.body).toBe(200);
+    expect(gone.json()).toEqual({ active_decision_wave: 1 });
+    const again = await a.inject({ method: "POST", url, headers, payload: { active_wave: 1 } });
+    expect(again.json()).toEqual({ active_decision_wave: 2 });
+  });
+
   it("can resume an earlier wave and still allocate a new number", async () => {
     const a = await getApp();
     const appId = await createApplication();
