@@ -4,7 +4,7 @@ import { expect, test } from "./fixtures";
 // H14 covers sending selected pending decisions in a batch.
 test("outbox sends only the selected decision types with a stubbed API", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await installApplicationReviewFixture(page.context(), { decide: true });
+  await installApplicationReviewFixture(page.context(), { decide: true, stats: true });
   let waveSent = false;
   let activeWave = 2;
   await page.route("**/api/applications/1/responses", (route) =>
@@ -128,7 +128,7 @@ test("outbox sends only the selected decision types with a stubbed API", async (
 test("review decisions default to the active wave and can target an earlier one", async ({
   page,
 }) => {
-  await installApplicationReviewFixture(page.context(), { decide: true });
+  await installApplicationReviewFixture(page.context(), { decide: true, stats: true });
   const row = (id: number, status: string, wave: number | null) => ({
     id,
     user_id: id,
@@ -181,4 +181,70 @@ test("review decisions default to the active wave and can target an earlier one"
   await page.getByRole("menuitem", { name: "Wave 1", exact: true }).click();
   await expect.poll(() => bodies.length).toBe(2);
   expect(bodies[1]).toMatchObject({ decision: "accepted", wave: 1, response_ids: [31] });
+});
+
+// Screenshot tour of the wave UI, written to /tmp when HACKOS_WAVE_SCREENSHOTS is set.
+test("wave screens with statistics", async ({ page }) => {
+  test.skip(!process.env.HACKOS_WAVE_SCREENSHOTS, "screenshots only");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await installApplicationReviewFixture(page.context(), { decide: true, stats: true });
+  const row = (id: number, status: string, wave: number | null) => ({
+    id,
+    user_id: id,
+    name: `Applicant ${id}`,
+    email: `applicant${id}@example.test`,
+    status,
+    decision_wave: wave,
+    responses: {},
+    reviews: [],
+    review_count: 0,
+  });
+  await page.route("**/api/applications/1/responses", (route) =>
+    route.fulfill({
+      json: {
+        active_decision_wave: 2,
+        responses: [
+          row(31, "review", null),
+          row(32, "accepted_internal", 1),
+          row(33, "accepted_internal", 2),
+          row(34, "rejected_internal", 2),
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/responses/batch/decide", (route) =>
+    route.fulfill({ json: { processed: 1, skipped: [] } }),
+  );
+  await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
+  const shot = (name: string) =>
+    page.screenshot({ path: `/tmp/hackos-tour-${name}.png`, animations: "disabled" });
+
+  await page.goto("/applications/1?tab=review");
+  await page
+    .getByRole("row", { name: /Applicant 31/ })
+    .getByRole("checkbox")
+    .check();
+  await shot("1-review-selected");
+  await page.getByRole("button", { name: "Decide", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Accept", exact: true }).hover();
+  await expect(page.getByRole("menuitem", { name: "Wave 1", exact: true })).toBeVisible();
+  await shot("2-decide-hover-waves");
+  await page.getByRole("menuitem", { name: "Accept", exact: true }).click();
+  await expect(page.getByText("Decisions applied.").first()).toBeVisible();
+  await shot("3-after-decision");
+
+  await page.getByRole("tab", { name: "Outbox", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Decision waves" })).toBeVisible();
+  await shot("4-outbox");
+  await page.getByRole("button", { name: "Decision waves" }).click();
+  await shot("5-wave-dropdown-active");
+  await page.getByRole("menuitem", { name: "Wave 1", exact: true }).click();
+  await page.getByRole("button", { name: "Decision waves" }).click();
+  await shot("6-wave-dropdown-other-selected");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Send wave 1", exact: true }).hover();
+  await shot("7-send-tooltip");
+  await page.getByRole("button", { name: "Send wave 1", exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await shot("8-send-modal");
 });
