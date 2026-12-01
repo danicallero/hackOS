@@ -51,6 +51,7 @@ import type { FormSection, ResponseRow, TemplateField } from "@/lib/applications
 import { pickText, useLocale } from "@/lib/i18n";
 import { useCan, useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 import { type BatchResponse, groupSkips, runChunkedBatch, skipReasonText } from "./chunked-batch";
 import { buildResponseColumns, ResponseStatus } from "./response-columns";
 import {
@@ -406,12 +407,29 @@ export function ResponsesTab({
                       className="inline-flex h-(--control-height-default) items-center gap-1.5 rounded-lg bg-secondary p-1 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
                     >
                       <span className="inline-flex h-full items-center gap-1.5 rounded-md bg-background px-2 text-foreground shadow-sm">
-                        {t(wave === activeWave ? "activeDecisionWave" : "decisionWave", { wave })}
+                        {/* Every wave's label stacked invisibly keeps the width fixed. */}
+                        <span className="inline-grid">
+                          {waves.map((number) => (
+                            <span
+                              key={number}
+                              aria-hidden={number !== wave}
+                              className={cn(
+                                "col-start-1 row-start-1",
+                                number !== wave && "invisible",
+                              )}
+                            >
+                              {t("decisionWave", { wave: number })}
+                            </span>
+                          ))}
+                        </span>
                         <CaretDownIcon aria-hidden="true" className="size-4" />
                       </span>
                     </button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start">
+                  <DropdownMenuContent
+                    align="start"
+                    className="min-w-(--radix-dropdown-menu-trigger-width)"
+                  >
                     {waves.map((number) => (
                       <DropdownMenuItem
                         key={number}

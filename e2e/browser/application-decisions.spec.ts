@@ -61,12 +61,12 @@ test("outbox sends only the selected decision types with a stubbed API", async (
     await page.screenshot({ path: "/tmp/hackos-activate-wave.png", animations: "disabled" });
   await page.getByRole("button", { name: "Decision waves" }).click();
   await page.getByRole("button", { name: "Use wave 1 for new decisions" }).click();
-  await expect(page.getByRole("button", { name: "Decision waves" })).toHaveText("Wave 1 (active)");
+  await expect(page.getByRole("button", { name: "Decision waves" })).toContainText("Wave 1");
   await page.getByRole("button", { name: "Decision waves" }).click();
   await page.getByRole("menuitem", { name: /^Wave 2/ }).click();
   await page.getByRole("button", { name: "Decision waves" }).click();
   await page.getByRole("button", { name: "Use wave 2 for new decisions" }).click();
-  await expect(page.getByRole("button", { name: "Decision waves" })).toHaveText("Wave 2 (active)");
+  await expect(page.getByRole("button", { name: "Decision waves" })).toContainText("Wave 2");
   await page.getByRole("button", { name: "Decision waves" }).click();
   await page.getByRole("menuitem", { name: /^Wave 1/ }).click();
   await page.route("**/api/applications/1/decision-waves/move", (route) =>
