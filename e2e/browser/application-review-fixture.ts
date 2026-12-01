@@ -5,7 +5,11 @@ import { expect, shellUser } from "./fixtures";
 /** Shared application and response data for review (H13) and Outbox (H14) checks. */
 export async function installApplicationReviewFixture(
   context: BrowserContext,
-  { navigation = false, decide = false }: { navigation?: boolean; decide?: boolean } = {},
+  {
+    navigation = false,
+    decide = false,
+    stats = false,
+  }: { navigation?: boolean; decide?: boolean; stats?: boolean } = {},
 ) {
   const application = {
     id: 1,
@@ -59,6 +63,36 @@ export async function installApplicationReviewFixture(
           capabilities: [
             CAPABILITIES.APPLICATIONS_REVIEW,
             ...(decide ? [CAPABILITIES.APPLICATIONS_DECIDE] : []),
+            ...(stats ? [CAPABILITIES.LOGISTICS_STATS] : []),
+          ],
+        },
+      });
+    } else if (stats && path === "/api/statistics/query") {
+      await route.fulfill({
+        json: {
+          application: {
+            id: 1,
+            name: "Participant form",
+            granted_role_name: "Participant",
+            capacity: 120,
+          },
+          draft_count: 14,
+          counts_by_status: {
+            review: 31,
+            accepted_internal: 12,
+            accepted: 40,
+            confirmed: 28,
+            rejected_internal: 9,
+            rejected: 22,
+            waitlist_internal: 4,
+            declined: 3,
+            expired: 2,
+          },
+          internal_decisions_by_wave: [
+            { status: "accepted_internal", wave: 1, count: 4 },
+            { status: "accepted_internal", wave: 2, count: 8 },
+            { status: "rejected_internal", wave: 2, count: 9 },
+            { status: "waitlist_internal", wave: 2, count: 4 },
           ],
         },
       });

@@ -25,6 +25,7 @@ import {
   StaffNotesCard,
 } from "@/components/applications/answers-section";
 import { applicationFiles } from "@/components/applications/application-files";
+import type { DecisionWaves } from "@/components/applications/decision-choices";
 import { DecisionMenu, type RunOptions } from "@/components/applications/decision-menu";
 import { type ReviewAction, ReviewActions } from "@/components/applications/review-actions";
 import {
@@ -183,9 +184,12 @@ export function ReviewModal({
   onDecisionStatusChange,
   canGoPrev = false,
   canGoNext = false,
+  decisionWaves,
 }: {
   response: ResponseRow;
   applicationId: number;
+  /** Waves a decision can be filed in; omitted where only the active one exists. */
+  decisionWaves?: DecisionWaves;
   template: TemplateField[] | null;
   /** The form's named sections (H11), so answers group the same way the
    *  builder and applicant form do. */
@@ -614,6 +618,7 @@ export function ReviewModal({
       onRequestRevoke={() => setConfirmRevoke(true)}
       onRequestReaccept={() => setConfirmReaccept(true)}
       onAccepted={showApplicantAcceptedToast}
+      waves={decisionWaves}
     />
   ) : undefined;
   const mobileActions: ReviewAction[] = [

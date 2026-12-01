@@ -2,10 +2,18 @@
 
 // Batch send decisions (H14).
 
+import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { useState } from "react";
 import { Modal } from "@/components/common/modal";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { api } from "@/lib/api";
@@ -15,13 +23,15 @@ import { toast } from "@/lib/toast";
 
 export function SendDecisionsModal({
   id,
-  wave,
+  wave: defaultWave,
+  waves,
   open,
   onOpenChange,
   onSent,
 }: {
   id: number;
   wave: number;
+  waves: number[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSent: () => void | Promise<void>;
@@ -31,6 +41,13 @@ export function SendDecisionsModal({
   const [includeRejected, setIncludeRejected] = useState(false);
   const [includeWaitlisted, setIncludeWaitlisted] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [chosenWave, setChosenWave] = useState<number | null>(null);
+  const wave = chosenWave !== null && waves.includes(chosenWave) ? chosenWave : defaultWave;
+
+  function changeOpen(next: boolean) {
+    if (!next) setChosenWave(null);
+    onOpenChange(next);
+  }
 
   async function send() {
     setBusy(true);
@@ -59,7 +76,7 @@ export function SendDecisionsModal({
             ? t("sentDecisionsWithLinks", { sent, tokenCount })
             : t("sentDecisions", { sent });
       toast.success(msg, { compactTitle: t("sendDecisions") });
-      onOpenChange(false);
+      changeOpen(false);
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotSendDecisions")), t("sendDecisions"));
       // Rows before the failure were already sent; show the real state.
@@ -72,15 +89,37 @@ export function SendDecisionsModal({
   return (
     <Modal
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={changeOpen}
       icon={PaperPlaneTiltIcon}
       title={t("sendDecisionWave", { wave })}
       description={t("sendDecisionWaveDescription", { wave })}
       footer={
         <>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <Button type="button" variant="outline" onClick={() => changeOpen(false)}>
             {t("cancel")}
           </Button>
+          {waves.length > 1 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="outline" aria-label={t("decisionWaves")}>
+                  {t("decisionWave", { wave })}
+                  <CaretDownIcon aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuRadioGroup
+                  value={String(wave)}
+                  onValueChange={(value) => setChosenWave(Number(value))}
+                >
+                  {waves.map((number) => (
+                    <DropdownMenuRadioItem key={number} value={String(number)}>
+                      {t("decisionWave", { wave: number })}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           <Button
             disabled={busy || !(includeAccepted || includeRejected || includeWaitlisted)}
             onClick={send}

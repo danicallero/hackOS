@@ -4,6 +4,7 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { ChecksIcon } from "@phosphor-icons/react/dist/csr/Checks";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
@@ -11,11 +12,16 @@ import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimpl
 import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
+import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ApplicationExportPanel } from "@/components/applications/application-export-panel";
+import {
+  DecisionChoiceItems,
+  ReturnToDraftItems,
+} from "@/components/applications/decision-choices";
 import { ReviewModal } from "@/components/applications/review-modal";
 import { ActionGroup } from "@/components/common/action-group";
 import { AlertModal } from "@/components/common/alert-modal";
@@ -33,13 +39,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -55,6 +54,7 @@ import type { FormSection, ResponseRow, TemplateField } from "@/lib/applications
 import { pickText, useLocale } from "@/lib/i18n";
 import { useCan, useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 import { type BatchResponse, groupSkips, runChunkedBatch, skipReasonText } from "./chunked-batch";
 import { buildResponseColumns, ResponseStatus } from "./response-columns";
 import {
@@ -64,15 +64,8 @@ import {
   type SharedResponseFilters,
 } from "./response-filters";
 import { ScoreSelection } from "./score-selection";
-import { SendDecisionsModal } from "./send-decisions-modal";
 import { useCatalogueNames } from "./use-catalogue-names";
 import { useResponseSelection } from "./use-response-selection";
-
-interface DurableBatchResult {
-  label: string;
-  processed: number;
-  skipped: Array<{ id: number; reason: string; applicant: string }>;
-}
 
 interface ExportFileFailure {
   responseId: number;
@@ -98,6 +91,8 @@ export function ResponsesTab({
   workspace,
   shared,
   scope,
+  onSendTarget,
+  reloadToken = 0,
 }: {
   id: number;
   template: TemplateField[] | null;
@@ -110,6 +105,10 @@ export function ResponsesTab({
   shared: SharedResponseFilters;
   /** The workspace tabs; they share the toolbar row with search and filters. */
   scope?: React.ReactNode;
+  /** Outbox: the wave the header's send button would send, null when nothing is pending. */
+  /** Bumped by the page after sending a wave so the list reloads. */
+  reloadToken?: number;
+  onSendTarget?: (target: { wave: number; canSend: boolean; waves: number[] } | null) => void;
 }) {
   const { t, language } = useLocale();
   const me = useMe();
@@ -155,7 +154,8 @@ export function ResponsesTab({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [selectedWave, setSelectedWave] = useState<number | null>(null);
   const [waveBusy, setWaveBusy] = useState(false);
-  const [sendWave, setSendWave] = useState<number | null>(null);
+  const [decideOpen, setDecideOpen] = useState(false);
+  const [waveMenuOpen, setWaveMenuOpen] = useState(false);
   const activeWave = responsesData?.active_decision_wave ?? 1;
   const waves = useMemo(
     () =>
@@ -187,7 +187,6 @@ export function ResponsesTab({
   const [exportOpen, setExportOpen] = useState(false);
   const exportTriggerRef = useRef<HTMLButtonElement>(null);
   const [batchBusy, setBatchBusy] = useState(false);
-  const [batchResult, setBatchResult] = useState<DurableBatchResult | null>(null);
   const [confirmBatchRevoke, setConfirmBatchRevoke] = useState(false);
   const [confirmBatchResend, setConfirmBatchResend] = useState(false);
   const [confirmBatchReaccept, setConfirmBatchReaccept] = useState(false);
@@ -198,6 +197,18 @@ export function ResponsesTab({
   const [visibleRows, setVisibleRows] = useState<ResponseRow[]>([]);
 
   const scopeRows = useMemo(() => rowsForWorkspace(allRows, workspace), [allRows, workspace]);
+  const lastReload = useRef(reloadToken);
+  useEffect(() => {
+    if (lastReload.current === reloadToken) return;
+    lastReload.current = reloadToken;
+    void refetch();
+  }, [reloadToken, refetch]);
+  const canSendWave = scopeRows.some((row) => (row.decision_wave ?? 1) === wave);
+  useEffect(() => {
+    if (workspace !== "outbox" || !onSendTarget) return;
+    onSendTarget(responsesData ? { wave, canSend: canSendWave, waves } : null);
+    return () => onSendTarget(null);
+  }, [workspace, onSendTarget, responsesData, wave, canSendWave, waves]);
   const countBy = (values: (row: ResponseRow) => string[], value: string) =>
     scopeRows.filter((row) => values(row).includes(value)).length;
 
@@ -329,12 +340,6 @@ export function ResponsesTab({
       reason: skipReasonText(item.code, t),
       applicant: applicantName(item.id),
     }));
-    const done = ids.length - result.unsent.length;
-    setBatchResult({
-      label,
-      processed: result.processed ?? Math.max(0, done - skipped.length),
-      skipped,
-    });
     // Rows a failed chunk never reached stay selected so staff can retry them.
     setSelectedIds(new Set(result.unsent.map(String)));
     reloadUnlessModalOpen();
@@ -342,6 +347,11 @@ export function ResponsesTab({
       toast.error(apiErrorText(result.error, t, t("batchActionFailed")), t("toastDecisions"));
     } else if (skipped.length === 0) {
       toast.success(label, { compactTitle: t("toastDecisions") });
+    } else {
+      const reasons = groupSkips(skipped)
+        .map((group) => `${group.applicants.join(", ")}: ${group.reason}`)
+        .join("; ");
+      toast.error(`${t("batchSkippedTitle", { count: skipped.length })}. ${reasons}`, label);
     }
     setBatchBusy(false);
   }
@@ -386,92 +396,119 @@ export function ResponsesTab({
   return (
     <div className="space-y-4">
       <ListToolbar
-        scope={scope}
-        feedback={
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        scope={
+          scope && (
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              {scope}
               {workspace === "outbox" && responsesData && (
-                <Select
-                  value={String(wave)}
-                  onValueChange={(value) => {
-                    setSelectedWave(Number(value));
-                    setSelectedIds(new Set());
-                  }}
-                >
-                  <SelectTrigger aria-label={t("decisionWaves")} className="w-auto">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
+                <DropdownMenu open={waveMenuOpen} onOpenChange={setWaveMenuOpen}>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label={t("decisionWaves")}
+                      disabled={waveBusy}
+                      className="inline-flex h-(--control-height-default) items-center gap-1.5 rounded-lg bg-secondary p-1 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
+                    >
+                      <span className="inline-flex h-full items-center gap-1.5 rounded-md bg-background px-2 text-foreground shadow-sm">
+                        {/* Every wave's label stacked invisibly keeps the width fixed. */}
+                        <span className="inline-grid">
+                          {waves.map((number) => (
+                            <span
+                              key={number}
+                              aria-hidden={number !== wave}
+                              className={cn(
+                                "col-start-1 row-start-1",
+                                number !== wave && "invisible",
+                              )}
+                            >
+                              {t("decisionWave", { wave: number })}
+                            </span>
+                          ))}
+                        </span>
+                        <CaretDownIcon aria-hidden="true" className="size-4" />
+                      </span>
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="start"
+                    className="min-w-(--radix-dropdown-menu-trigger-width)"
+                  >
                     {waves.map((number) => (
-                      <SelectItem key={number} value={String(number)}>
-                        {t(number === activeWave ? "activeDecisionWave" : "decisionWave", {
-                          wave: number,
-                        })}
-                      </SelectItem>
+                      <DropdownMenuItem
+                        key={number}
+                        className={number === wave ? "bg-accent font-medium" : undefined}
+                        onSelect={() => {
+                          setSelectedWave(number);
+                          setSelectedIds(new Set());
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "ArrowRight" && canDecide && number !== activeWave) {
+                            event.preventDefault();
+                            void changeActiveWave(number);
+                          }
+                        }}
+                      >
+                        {t("decisionWave", { wave: number })}
+                        {canDecide ? (
+                          <button
+                            type="button"
+                            tabIndex={-1}
+                            aria-label={t("activateDecisionWave", { wave: number })}
+                            aria-pressed={number === activeWave}
+                            title={t("activateDecisionWave", { wave: number })}
+                            disabled={batchBusy || waveBusy}
+                            className="ml-auto rounded-sm p-0.5 text-muted-foreground hover:text-foreground aria-pressed:text-primary"
+                            onPointerDown={(event) => event.stopPropagation()}
+                            onPointerUp={(event) => event.stopPropagation()}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setWaveMenuOpen(false);
+                              if (number !== activeWave) void changeActiveWave(number);
+                            }}
+                          >
+                            <StarIcon
+                              aria-hidden="true"
+                              weight={number === activeWave ? "fill" : "regular"}
+                            />
+                          </button>
+                        ) : (
+                          number === activeWave && (
+                            <StarIcon aria-hidden="true" weight="fill" className="ml-auto" />
+                          )
+                        )}
+                      </DropdownMenuItem>
                     ))}
-                  </SelectContent>
-                </Select>
-              )}
-              <span
-                role="status"
-                aria-live="polite"
-                className="text-muted-foreground text-xs tabular-nums"
-              >
-                {t("tableResultCount", { count: rows.length })}
-              </span>
-              {workspace === "review" && canDecide && responsesData && (
-                <span className="text-muted-foreground text-xs">
-                  {t("reviewActiveDecisionWave", { wave: activeWave })}
-                </span>
+                    {canDecide && (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          disabled={batchBusy || waveBusy}
+                          onSelect={() => void changeActiveWave()}
+                        >
+                          <PlusIcon aria-hidden="true" />
+                          {t("newDecisionWave")}
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
               )}
             </div>
-            {workspace === "outbox" && canDecide && responsesData && (
-              <div className="flex flex-wrap items-center gap-2">
-                {wave !== activeWave && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={batchBusy || waveBusy}
-                    onClick={() => void changeActiveWave(wave)}
-                  >
-                    {t("activateDecisionWave")}
-                  </Button>
-                )}
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  loading={waveBusy}
-                  disabled={batchBusy || waveBusy}
-                  onClick={() => void changeActiveWave()}
-                >
-                  <PlusIcon aria-hidden="true" />
-                  {t("newDecisionWave")}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={
-                    batchBusy ||
-                    waveBusy ||
-                    !scopeRows.some((row) => (row.decision_wave ?? 1) === wave)
-                  }
-                  onClick={() => setSendWave(wave)}
-                >
-                  <PaperPlaneTiltIcon aria-hidden="true" />
-                  {t("sendDecisionWave", { wave })}
-                </Button>
-                <SendDecisionsModal
-                  id={id}
-                  wave={sendWave ?? wave}
-                  open={sendWave !== null}
-                  onOpenChange={(open) => {
-                    if (!open) setSendWave(null);
-                  }}
-                  onSent={() => void refetch()}
-                />
-              </div>
+          )
+        }
+        feedback={
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span
+              role="status"
+              aria-live="polite"
+              className="text-muted-foreground text-xs tabular-nums"
+            >
+              {t("tableResultCount", { count: rows.length })}
+            </span>
+            {workspace === "review" && canDecide && responsesData && (
+              <span className="text-muted-foreground text-xs">
+                {t("reviewActiveDecisionWave", { wave: activeWave })}
+              </span>
             )}
           </div>
         }
@@ -683,48 +720,57 @@ export function ResponsesTab({
       {stale && <StaleDataNotice onRetry={() => refetch()} />}
 
       {canDecide && selectedIds.size > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border p-3">
-          <span className="text-sm font-medium">
+        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-secondary px-3 py-1.5">
+          <span className="text-xs font-medium tabular-nums">
             {t("selectedCount", { count: selectedIds.size })}
           </span>
           <ActionGroup className="ml-auto justify-end">
             {/* Primary action per workspace (decide / send / resend). Everything
                 else lives under "More" to keep the bar uncluttered. */}
             {workspace === "review" && (
-              <DropdownMenu>
+              <DropdownMenu open={decideOpen} onOpenChange={setDecideOpen} dir="ltr">
                 <DropdownMenuTrigger asChild>
                   <Button size="sm" variant="outline" disabled={batchBusy}>
                     <ChecksIcon aria-hidden="true" />
                     {t("decide")}
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    onClick={() =>
-                      batchAction(t("decisionsApplied"), "/api/responses/batch/decide", {
-                        decision: "accepted",
-                      })
-                    }
-                  >
-                    {t("accept")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() =>
-                      batchAction(t("decisionsApplied"), "/api/responses/batch/decide", {
-                        decision: "rejected",
-                      })
-                    }
-                  >
-                    {t("reject")}
-                  </DropdownMenuItem>
+                <DropdownMenuContent align="end" style={{ direction: "ltr" }}>
+                  <DecisionChoiceItems
+                    choices={["accepted", "rejected", "rejected_resubmit", "waitlist"]}
+                    waves={{ active: activeWave, all: waves }}
+                    onClose={() => setDecideOpen(false)}
+                    onChoose={(choice, destination) => {
+                      const placed = destination === undefined ? {} : { wave: destination };
+                      if (choice === "waitlist") {
+                        void batchAction(
+                          t("movedToWaitlistToast"),
+                          "/api/responses/batch/waitlist",
+                          placed,
+                        );
+                      } else {
+                        void batchAction(t("decisionsApplied"), "/api/responses/batch/decide", {
+                          decision: choice === "accepted" ? "accepted" : "rejected",
+                          ...(choice === "rejected_resubmit" ? { return_to_draft: true } : {}),
+                          ...placed,
+                        });
+                      }
+                    }}
+                  />
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() =>
-                      batchAction(t("movedToWaitlistToast"), "/api/responses/batch/waitlist")
+                  <ReturnToDraftItems
+                    onClose={() => setDecideOpen(false)}
+                    onChoose={(allowLate, autoAccept) =>
+                      void batchAction(
+                        t("returnedToDraft"),
+                        "/api/responses/batch/return-to-draft",
+                        {
+                          allow_resubmit_after_close: allowLate,
+                          auto_accept_on_resubmit: autoAccept,
+                        },
+                      )
                     }
-                  >
-                    {t("moveToWaitlist")}
-                  </DropdownMenuItem>
+                  />
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
@@ -889,40 +935,6 @@ export function ResponsesTab({
               size="sm"
               variant="outline"
               onClick={() => setExportFailures(null)}
-            >
-              {t("dismissResult")}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {batchResult && (
-        <Alert variant={batchResult.skipped.length > 0 ? "destructive" : "default"}>
-          <WarningCircleIcon aria-hidden="true" />
-          <AlertTitle>
-            {t("batchResultTitle")}: {batchResult.label}
-          </AlertTitle>
-          <AlertDescription>
-            <p>{t("batchProcessed", { count: batchResult.processed })}</p>
-            {batchResult.skipped.length > 0 && (
-              <div className="mt-2">
-                <p className="font-medium">
-                  {t("batchSkippedTitle", { count: batchResult.skipped.length })}
-                </p>
-                <ul className="mt-1 list-disc space-y-1 pl-5">
-                  {groupSkips(batchResult.skipped).map((group) => (
-                    <li key={group.reason}>
-                      {group.applicants.join(", ")}: {group.reason}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            <Button
-              className="mt-3"
-              size="sm"
-              variant="outline"
-              onClick={() => setBatchResult(null)}
             >
               {t("dismissResult")}
             </Button>
@@ -1102,6 +1114,7 @@ export function ResponsesTab({
         <ReviewModal
           response={selected}
           applicationId={id}
+          decisionWaves={{ active: activeWave, all: waves }}
           template={template}
           sections={sections}
           askShirtSize={askShirtSize}

@@ -2166,6 +2166,69 @@ describe("decision waves (H14)", () => {
     );
   });
 
+  it("places a decision in an earlier wave directly", async () => {
+    const a = await getApp();
+    const appId = await createApplication();
+    const headers = asUser(decider);
+    await createResponse(await createUser(), appId, { status: "accepted_internal" });
+    await a.inject({
+      method: "POST",
+      url: `/api/applications/${appId}/decision-waves`,
+      headers,
+      payload: { active_wave: 1 },
+    });
+    const accepted = await createResponse(await createUser(), appId, { status: "review" });
+    const reserved = await createResponse(await createUser(), appId, { status: "review" });
+    const rejected = await createResponse(await createUser(), appId, { status: "review" });
+
+    const decide = await a.inject({
+      method: "POST",
+      url: `/api/responses/${accepted}/decide`,
+      headers,
+      payload: { decision: "accepted", wave: 1 },
+    });
+    expect(decide.statusCode, decide.body).toBe(200);
+    expect(decide.json()).toMatchObject({ status: "accepted_internal", decision_wave: 1 });
+    const waitlist = await a.inject({
+      method: "POST",
+      url: `/api/responses/${reserved}/waitlist`,
+      headers,
+      payload: { wave: 1 },
+    });
+    expect(waitlist.json()).toMatchObject({ status: "waitlist_internal", decision_wave: 1 });
+    const plain = await a.inject({
+      method: "POST",
+      url: `/api/responses/${rejected}/decide`,
+      headers,
+      payload: { decision: "rejected" },
+    });
+    expect(plain.json()).toMatchObject({ decision_wave: 2 });
+    const missing = await a.inject({
+      method: "POST",
+      url: `/api/responses/batch/decide`,
+      headers,
+      payload: { response_ids: [rejected], decision: "accepted", wave: 9 },
+    });
+    expect(missing.json().skipped ?? missing.json().failed).toBeTruthy();
+  });
+
+  it("returns several responses to draft in one batch", async () => {
+    const a = await getApp();
+    const appId = await createApplication();
+    const first = await createResponse(await createUser(), appId, { status: "review" });
+    const second = await createResponse(await createUser(), appId, { status: "review" });
+    const res = await a.inject({
+      method: "POST",
+      url: "/api/responses/batch/return-to-draft",
+      headers: { ...asUser(decider), "idempotency-key": "batch-draft-1" },
+      payload: { response_ids: [first, second], allow_resubmit_after_close: true },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toMatchObject({ processed: 2, skipped: [] });
+    expect((await getResponse(first)).status).toBe("draft");
+    expect((await getResponse(second)).status).toBe("draft");
+  });
+
   it("can resume an earlier wave and still allocate a new number", async () => {
     const a = await getApp();
     const appId = await createApplication();

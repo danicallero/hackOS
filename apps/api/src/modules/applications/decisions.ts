@@ -17,6 +17,7 @@ import {
   loadUserComms,
   sendOne,
 } from "./decision-delivery.js";
+import { placeInDecisionWave } from "./decision-waves.js";
 import { requireApplication } from "./forms.js";
 import {
   assertCapacityAvailable,
@@ -46,6 +47,7 @@ export async function decide(
   responseId: number,
   decision: "accepted" | "rejected",
   returnToDraft = false,
+  wave?: number,
 ): Promise<ResponseRow> {
   if (returnToDraft && decision !== "rejected") {
     throw new ConflictError("Only a rejection can return the response as a draft");
@@ -92,7 +94,7 @@ export async function decide(
       },
       reason: "internal decision (unsent)",
     });
-    return updated.rows[0];
+    return (await placeInDecisionWave(client, app, responseId, wave)) ?? updated.rows[0];
   });
 }
 
