@@ -36,13 +36,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -69,12 +62,6 @@ import {
 import { ScoreSelection } from "./score-selection";
 import { useCatalogueNames } from "./use-catalogue-names";
 import { useResponseSelection } from "./use-response-selection";
-
-interface DurableBatchResult {
-  label: string;
-  processed: number;
-  skipped: Array<{ id: number; reason: string; applicant: string }>;
-}
 
 interface ExportFileFailure {
   responseId: number;
@@ -195,7 +182,6 @@ export function ResponsesTab({
   const [exportOpen, setExportOpen] = useState(false);
   const exportTriggerRef = useRef<HTMLButtonElement>(null);
   const [batchBusy, setBatchBusy] = useState(false);
-  const [batchResult, setBatchResult] = useState<DurableBatchResult | null>(null);
   const [confirmBatchRevoke, setConfirmBatchRevoke] = useState(false);
   const [confirmBatchResend, setConfirmBatchResend] = useState(false);
   const [confirmBatchReaccept, setConfirmBatchReaccept] = useState(false);
@@ -349,12 +335,6 @@ export function ResponsesTab({
       reason: skipReasonText(item.code, t),
       applicant: applicantName(item.id),
     }));
-    const done = ids.length - result.unsent.length;
-    setBatchResult({
-      label,
-      processed: result.processed ?? Math.max(0, done - skipped.length),
-      skipped,
-    });
     // Rows a failed chunk never reached stay selected so staff can retry them.
     setSelectedIds(new Set(result.unsent.map(String)));
     reloadUnlessModalOpen();
@@ -362,6 +342,11 @@ export function ResponsesTab({
       toast.error(apiErrorText(result.error, t, t("batchActionFailed")), t("toastDecisions"));
     } else if (skipped.length === 0) {
       toast.success(label, { compactTitle: t("toastDecisions") });
+    } else {
+      const reasons = groupSkips(skipped)
+        .map((group) => `${group.applicants.join(", ")}: ${group.reason}`)
+        .join("; ");
+      toast.error(`${t("batchSkippedTitle", { count: skipped.length })}. ${reasons}`, label);
     }
     setBatchBusy(false);
   }
@@ -891,40 +876,6 @@ export function ResponsesTab({
               size="sm"
               variant="outline"
               onClick={() => setExportFailures(null)}
-            >
-              {t("dismissResult")}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {batchResult && batchResult.skipped.length > 0 && (
-        <Alert variant={batchResult.skipped.length > 0 ? "destructive" : "default"}>
-          <WarningCircleIcon aria-hidden="true" />
-          <AlertTitle>
-            {t("batchResultTitle")}: {batchResult.label}
-          </AlertTitle>
-          <AlertDescription>
-            <p>{t("batchProcessed", { count: batchResult.processed })}</p>
-            {batchResult.skipped.length > 0 && (
-              <div className="mt-2">
-                <p className="font-medium">
-                  {t("batchSkippedTitle", { count: batchResult.skipped.length })}
-                </p>
-                <ul className="mt-1 list-disc space-y-1 pl-5">
-                  {groupSkips(batchResult.skipped).map((group) => (
-                    <li key={group.reason}>
-                      {group.applicants.join(", ")}: {group.reason}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            <Button
-              className="mt-3"
-              size="sm"
-              variant="outline"
-              onClick={() => setBatchResult(null)}
             >
               {t("dismissResult")}
             </Button>
