@@ -85,6 +85,12 @@ export function DecisionChoiceItems({
   });
 }
 
+const RETURN_VARIANTS = [
+  ["returnToDraftOpen", false, false],
+  ["returnToDraftLate", true, false],
+  ["returnToDraftAutoAccept", true, true],
+] as const;
+
 /** Return to draft: click for the plain return, hover for the late-submission and auto-accept variants. */
 export function ReturnToDraftItems({
   disabled,
@@ -113,24 +119,15 @@ export function ReturnToDraftItems({
         className="w-72 max-w-[calc(100vw-2rem)]"
         style={{ direction: "ltr" }}
       >
-        <DropdownMenuItem
-          className="whitespace-normal leading-snug"
-          onSelect={() => onChoose(false, false)}
-        >
-          {t("returnToDraftOpen")}
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          className="whitespace-normal leading-snug"
-          onSelect={() => onChoose(true, false)}
-        >
-          {t("returnToDraftLate")}
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          className="whitespace-normal leading-snug"
-          onSelect={() => onChoose(true, true)}
-        >
-          {t("returnToDraftAutoAccept")}
-        </DropdownMenuItem>
+        {RETURN_VARIANTS.map(([key, allowLate, autoAccept]) => (
+          <DropdownMenuItem
+            key={key}
+            className="whitespace-normal leading-snug"
+            onSelect={() => onChoose(allowLate, autoAccept)}
+          >
+            {t(key)}
+          </DropdownMenuItem>
+        ))}
       </DropdownMenuSubContent>
     </DropdownMenuSub>
   );
