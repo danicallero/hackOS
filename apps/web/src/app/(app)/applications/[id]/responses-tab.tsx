@@ -6,13 +6,13 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
-import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { ChecksIcon } from "@phosphor-icons/react/dist/csr/Checks";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
+import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Link from "next/link";
@@ -151,6 +151,7 @@ export function ResponsesTab({
   const [selectedWave, setSelectedWave] = useState<number | null>(null);
   const [waveBusy, setWaveBusy] = useState(false);
   const [decideOpen, setDecideOpen] = useState(false);
+  const [waveMenuOpen, setWaveMenuOpen] = useState(false);
   const activeWave = responsesData?.active_decision_wave ?? 1;
   const waves = useMemo(
     () =>
@@ -396,7 +397,7 @@ export function ResponsesTab({
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               {scope}
               {workspace === "outbox" && responsesData && (
-                <DropdownMenu>
+                <DropdownMenu open={waveMenuOpen} onOpenChange={setWaveMenuOpen}>
                   <DropdownMenuTrigger asChild>
                     <button
                       type="button"
@@ -414,15 +415,46 @@ export function ResponsesTab({
                     {waves.map((number) => (
                       <DropdownMenuItem
                         key={number}
+                        className={number === wave ? "bg-accent font-medium" : undefined}
                         onSelect={() => {
                           setSelectedWave(number);
                           setSelectedIds(new Set());
                         }}
+                        onKeyDown={(event) => {
+                          if (event.key === "ArrowRight" && canDecide && number !== activeWave) {
+                            event.preventDefault();
+                            void changeActiveWave(number);
+                          }
+                        }}
                       >
-                        {t(number === activeWave ? "activeDecisionWave" : "decisionWave", {
-                          wave: number,
-                        })}
-                        {number === wave && <CheckIcon aria-hidden="true" className="ml-auto" />}
+                        {t("decisionWave", { wave: number })}
+                        {canDecide ? (
+                          <button
+                            type="button"
+                            tabIndex={-1}
+                            aria-label={t("activateDecisionWave", { wave: number })}
+                            aria-pressed={number === activeWave}
+                            title={t("activateDecisionWave", { wave: number })}
+                            disabled={batchBusy || waveBusy}
+                            className="ml-auto rounded-sm p-0.5 text-muted-foreground hover:text-foreground aria-pressed:text-primary"
+                            onPointerDown={(event) => event.stopPropagation()}
+                            onPointerUp={(event) => event.stopPropagation()}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setWaveMenuOpen(false);
+                              if (number !== activeWave) void changeActiveWave(number);
+                            }}
+                          >
+                            <StarIcon
+                              aria-hidden="true"
+                              weight={number === activeWave ? "fill" : "regular"}
+                            />
+                          </button>
+                        ) : (
+                          number === activeWave && (
+                            <StarIcon aria-hidden="true" weight="fill" className="ml-auto" />
+                          )
+                        )}
                       </DropdownMenuItem>
                     ))}
                     {canDecide && (
@@ -435,14 +467,6 @@ export function ResponsesTab({
                           <PlusIcon aria-hidden="true" />
                           {t("newDecisionWave")}
                         </DropdownMenuItem>
-                        {wave !== activeWave && (
-                          <DropdownMenuItem
-                            disabled={batchBusy || waveBusy}
-                            onSelect={() => void changeActiveWave(wave)}
-                          >
-                            {t("activateDecisionWave")}
-                          </DropdownMenuItem>
-                        )}
                       </>
                     )}
                   </DropdownMenuContent>
@@ -675,8 +699,8 @@ export function ResponsesTab({
       {stale && <StaleDataNotice onRetry={() => refetch()} />}
 
       {canDecide && selectedIds.size > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border p-3">
-          <span className="text-sm font-medium">
+        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-secondary px-3 py-1.5">
+          <span className="text-xs font-medium tabular-nums">
             {t("selectedCount", { count: selectedIds.size })}
           </span>
           <ActionGroup className="ml-auto justify-end">
