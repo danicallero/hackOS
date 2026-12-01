@@ -5,16 +5,11 @@
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { useState } from "react";
 import { Modal } from "@/components/common/modal";
+import { TabBar } from "@/components/common/tab-bar";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -109,18 +104,15 @@ export function SendDecisionsModal({
     >
       <div className="space-y-3">
         {waves.length > 1 && (
-          <Select value={String(wave)} onValueChange={(value) => setChosenWave(Number(value))}>
-            <SelectTrigger aria-label={t("decisionWaves")} className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
+          <Tabs value={String(wave)} onValueChange={(value) => setChosenWave(Number(value))}>
+            <TabBar width="content" aria-label={t("decisionWaves")} className="max-w-full">
               {waves.map((number) => (
-                <SelectItem key={number} value={String(number)}>
+                <TabsTrigger key={number} value={String(number)}>
                   {t("decisionWave", { wave: number })}
-                </SelectItem>
+                </TabsTrigger>
               ))}
-            </SelectContent>
-          </Select>
+            </TabBar>
+          </Tabs>
         )}
         {[
           ["send-accepted", "sendAcceptedLabel", includeAccepted, setIncludeAccepted],
