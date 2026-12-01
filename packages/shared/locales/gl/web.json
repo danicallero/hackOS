@@ -1,5 +1,5 @@
 {
-  "activateDecisionWave": "Activar onda",
+  "activateDecisionWave": "Usar a onda {wave} para novas decisións",
   "decisionWaveActivateFailed": "Non se puido activar a onda",
   "pendingDecisionsByWave": "Decisións pendentes por onda",
   "reviewActiveDecisionWave": "As novas decisións entran na onda {wave}",

@@ -1,7 +1,9 @@
+import type pg from "pg";
 import { withTransaction } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
 import { ConflictError } from "../../lib/errors.js";
 import { requireApplication } from "./forms.js";
+import type { ResponseRow } from "./types.js";
 
 export async function createDecisionWave(
   actorId: number,
@@ -135,4 +137,32 @@ export async function moveDecisionWave(
     );
     return { processed: rows.length };
   });
+}
+
+/**
+ * H14: place a response that just got an internal decision in an earlier wave
+ * instead of the active one. The caller holds the application row lock.
+ */
+export async function placeInDecisionWave(
+  client: pg.PoolClient,
+  app: { id: number; active_decision_wave: number; last_decision_wave: number },
+  responseId: number,
+  wave: number | undefined,
+): Promise<ResponseRow | null> {
+  if (wave === undefined || wave === app.active_decision_wave) return null;
+  if (wave > app.last_decision_wave) throw new ConflictError("Choose an existing decision wave");
+  const pending = await client.query(
+    `SELECT 1 FROM application_responses
+      WHERE application_id = $1 AND decision_wave = $2 AND id <> $3
+        AND status IN ('accepted_internal', 'rejected_internal', 'waitlist_internal')
+        AND decision_sent_at IS NULL
+      LIMIT 1`,
+    [app.id, wave, responseId],
+  );
+  if (!pending.rowCount) throw new ConflictError("The destination wave has no pending decisions");
+  const { rows } = await client.query(
+    "UPDATE application_responses SET decision_wave = $2 WHERE id = $1 RETURNING *",
+    [responseId, wave],
+  );
+  return rows[0] as ResponseRow;
 }

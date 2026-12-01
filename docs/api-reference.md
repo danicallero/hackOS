@@ -238,7 +238,7 @@ reads, so the re-review shows when, by whom and why it was rejected.
 
 Decision waves (H14) group unsent internal decisions per form. Existing pending
 decisions start in wave 1. Starting a new wave makes it active for decisions
-recorded from then on. Staff can also make an existing wave with pending
+recorded from then on. `decide`, `waitlist` and their batch variants accept an optional `wave` to file the decision directly in an earlier wave that still has pending decisions. Staff can also make an existing wave with pending
 decisions active again. Changing an already pending decision keeps its wave.
 Staff with `applications:decide` can move pending responses between existing
 waves. Sending a wave processes only its selected outcomes, and rechecks the

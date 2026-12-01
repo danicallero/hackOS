@@ -4,6 +4,7 @@ import { audit } from "../../lib/audit.js";
 import { assertVerifiedPrimaryEmail } from "../../lib/email-verification.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 
+import { placeInDecisionWave } from "./decision-waves.js";
 import { invalidateConfirmationToken, lockResponse } from "./internal.js";
 
 import type { ApplicationRow, ResponseRow } from "./types.js";
@@ -22,9 +23,17 @@ export function isWaitlistActive(app: Pick<ApplicationRow, "waitlist_enabled">):
  * this is an unsent internal decision (`waitlist_internal`): the applicant is
  * told only when staff send decisions (`sendOne`).
  */
-export async function moveToWaitlist(actorId: number, responseId: number): Promise<ResponseRow> {
+export async function moveToWaitlist(
+  actorId: number,
+  responseId: number,
+  wave?: number,
+): Promise<ResponseRow> {
   return withTransaction(async (client) => {
     const resp = await lockResponse(client, responseId, actorId);
+    const { rows: appRows } = await client.query(
+      "SELECT * FROM applications WHERE id = $1 FOR UPDATE",
+      [resp.application_id],
+    );
     if (
       resp.status !== "review" &&
       resp.status !== "accepted_internal" &&
@@ -53,7 +62,10 @@ export async function moveToWaitlist(actorId: number, responseId: number): Promi
       after: { status: "waitlist_internal", decision_sent_at: null },
       reason: "internal decision (unsent)",
     });
-    return rows[0] as ResponseRow;
+    return (
+      (await placeInDecisionWave(client, appRows[0] as ApplicationRow, responseId, wave)) ??
+      (rows[0] as ResponseRow)
+    );
   });
 }
 

@@ -1,5 +1,5 @@
 {
-  "activateDecisionWave": "Make wave active",
+  "activateDecisionWave": "Use wave {wave} for new decisions",
   "decisionWaveActivateFailed": "Could not activate this wave",
   "pendingDecisionsByWave": "Pending decisions by wave",
   "reviewActiveDecisionWave": "New decisions go to wave {wave}",
@@ -2320,7 +2320,7 @@
   "backToReview": "Back to review",
   "returnToDraft": "Return to draft",
   "returnToDraftOpen": "Return to draft",
-  "returnToDraftLate": "Return to draft (allow late submission)",
+  "returnToDraftLate": "Return to draft (Allow late submission)",
   "returnToDraftAutoAccept": "Return to draft (Confirm on submission)",
   "returnedToDraft": "Returned to draft.",
   "deleteApplication": "Delete application",

@@ -5,6 +5,13 @@
 import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
 import { GavelIcon } from "@phosphor-icons/react/dist/csr/Gavel";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
+import { useState } from "react";
+import {
+  type DecisionChoice,
+  DecisionChoiceItems,
+  type DecisionWaves,
+  ReturnToDraftItems,
+} from "@/components/applications/decision-choices";
 import { IconButton } from "@/components/common/icon-button";
 import {
   DropdownMenu,
@@ -43,6 +50,7 @@ export function DecisionMenu({
   onRequestRevoke,
   onRequestReaccept,
   onAccepted,
+  waves,
 }: {
   status: ResponseRow["status"];
   returnOnSend: boolean;
@@ -54,8 +62,10 @@ export function DecisionMenu({
   /** Both send an email at once, so the caller confirms first. */
   onRequestReaccept: () => void;
   onAccepted: () => void;
+  waves?: DecisionWaves;
 }) {
   const { t } = useLocale();
+  const [open, setOpen] = useState(false);
   const reviewActions =
     status === "review" || status === "waitlist" || status === "waitlist_internal";
   const canWaitlist =
@@ -67,6 +77,51 @@ export function DecisionMenu({
   const sentActions = ["accepted", "rejected", "confirmed", "declined", "expired"].includes(status);
   const hasAvailableActions = reviewActions || outboxActions || sentActions;
 
+  function choose(choice: DecisionChoice, wave?: number) {
+    const placed = wave === undefined ? {} : { wave };
+    if (choice === "waitlist") {
+      void run(
+        t("movedToWaitlistToast"),
+        () => api.post(`/api/responses/${responseId}/waitlist`, placed),
+        { refresh: false, nextStatus: "waitlist_internal" },
+      );
+    } else if (choice === "accepted") {
+      void run(
+        t("acceptedUnsentToast"),
+        () => api.post(`/api/responses/${responseId}/decide`, { decision: "accepted", ...placed }),
+        { refresh: false, nextStatus: "accepted_internal", notify: onAccepted },
+      );
+    } else {
+      const resubmit = choice === "rejected_resubmit";
+      void run(
+        t(resubmit ? "rejectedForResubmissionToast" : "rejectedUnsentToast"),
+        () =>
+          api.post(`/api/responses/${responseId}/decide`, {
+            decision: "rejected",
+            ...(resubmit ? { return_to_draft: true } : {}),
+            ...placed,
+          }),
+        {
+          refresh: false,
+          nextStatus: "rejected_internal",
+          ...(resubmit ? { nextReturnOnSend: true } : {}),
+        },
+      );
+    }
+  }
+
+  function returnToDraft(allowLate: boolean, autoAccept: boolean) {
+    void run(
+      t("returnedToDraft"),
+      () =>
+        api.post(`/api/responses/${responseId}/return-to-draft`, {
+          allow_resubmit_after_close: allowLate,
+          auto_accept_on_resubmit: autoAccept,
+        }),
+      { refresh: false, nextStatus: "draft" },
+    );
+  }
+
   const items = (
     <>
       <DropdownMenuLabel>{t("decisionLabel")}</DropdownMenuLabel>
@@ -74,54 +129,18 @@ export function DecisionMenu({
       {!hasAvailableActions && (
         <DropdownMenuItem disabled>{t("noDecisionActions")}</DropdownMenuItem>
       )}
+      <DecisionChoiceItems
+        choices={[
+          ...(reviewActions ? (["accepted", "rejected", "rejected_resubmit"] as const) : []),
+          ...(canWaitlist ? (["waitlist"] as const) : []),
+        ]}
+        waves={waves}
+        disabled={busy}
+        onChoose={choose}
+        onClose={() => setOpen(false)}
+      />
       {reviewActions && (
         <>
-          <DropdownMenuItem
-            disabled={busy}
-            onSelect={() =>
-              void run(
-                t("acceptedUnsentToast"),
-                () => api.post(`/api/responses/${responseId}/decide`, { decision: "accepted" }),
-                {
-                  refresh: false,
-                  nextStatus: "accepted_internal",
-                  notify: onAccepted,
-                },
-              )
-            }
-          >
-            {t("accept")}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            variant="destructive"
-            disabled={busy}
-            onSelect={() =>
-              void run(
-                t("rejectedUnsentToast"),
-                () => api.post(`/api/responses/${responseId}/decide`, { decision: "rejected" }),
-                { refresh: false, nextStatus: "rejected_internal" },
-              )
-            }
-          >
-            {t("reject")}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            variant="destructive"
-            disabled={busy}
-            onSelect={() =>
-              void run(
-                t("rejectedForResubmissionToast"),
-                () =>
-                  api.post(`/api/responses/${responseId}/decide`, {
-                    decision: "rejected",
-                    return_to_draft: true,
-                  }),
-                { refresh: false, nextStatus: "rejected_internal", nextReturnOnSend: true },
-              )
-            }
-          >
-            {t("rejectAllowResubmit")}
-          </DropdownMenuItem>
           {status === "waitlist" && (
             <DropdownMenuItem
               disabled={busy}
@@ -140,20 +159,6 @@ export function DecisionMenu({
             </DropdownMenuItem>
           )}
         </>
-      )}
-      {canWaitlist && (
-        <DropdownMenuItem
-          disabled={busy}
-          onSelect={() =>
-            void run(
-              t("movedToWaitlistToast"),
-              () => api.post(`/api/responses/${responseId}/waitlist`),
-              { refresh: false, nextStatus: "waitlist_internal" },
-            )
-          }
-        >
-          {t("moveToWaitlist")}
-        </DropdownMenuItem>
       )}
       {outboxActions && (
         <>
@@ -222,66 +227,11 @@ export function DecisionMenu({
       {status !== "draft" && (
         <>
           <DropdownMenuSeparator />
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger disabled={busy}>
-              <FileTextIcon aria-hidden="true" />
-              {t("returnToDraft")}
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent
-              align="start"
-              className="w-72 max-w-[calc(100vw-2rem)]"
-              style={{ direction: "ltr" }}
-            >
-              <DropdownMenuItem
-                className="whitespace-normal leading-snug"
-                onSelect={() =>
-                  void run(
-                    t("returnedToDraft"),
-                    () =>
-                      api.post(`/api/responses/${responseId}/return-to-draft`, {
-                        allow_resubmit_after_close: false,
-                        auto_accept_on_resubmit: false,
-                      }),
-                    { refresh: false, nextStatus: "draft" },
-                  )
-                }
-              >
-                {t("returnToDraftOpen")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="whitespace-normal leading-snug"
-                onSelect={() =>
-                  void run(
-                    t("returnedToDraft"),
-                    () =>
-                      api.post(`/api/responses/${responseId}/return-to-draft`, {
-                        allow_resubmit_after_close: true,
-                        auto_accept_on_resubmit: false,
-                      }),
-                    { refresh: false, nextStatus: "draft" },
-                  )
-                }
-              >
-                {t("returnToDraftLate")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="whitespace-normal leading-snug"
-                onSelect={() =>
-                  void run(
-                    t("returnedToDraft"),
-                    () =>
-                      api.post(`/api/responses/${responseId}/return-to-draft`, {
-                        allow_resubmit_after_close: true,
-                        auto_accept_on_resubmit: true,
-                      }),
-                    { refresh: false, nextStatus: "draft" },
-                  )
-                }
-              >
-                {t("returnToDraftAutoAccept")}
-              </DropdownMenuItem>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
+          <ReturnToDraftItems
+            disabled={busy}
+            onChoose={returnToDraft}
+            onClose={() => setOpen(false)}
+          />
         </>
       )}
       {sentActions && (
@@ -364,7 +314,7 @@ export function DecisionMenu({
   // H12/H14: keep the submenu and its chevron on the same (trailing) side of
   // the decision menu. Radix flips it automatically when the viewport is tight.
   return (
-    <DropdownMenu dir="ltr">
+    <DropdownMenu dir="ltr" open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <IconButton
           type="button"
