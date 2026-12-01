@@ -405,137 +405,127 @@ export function ResponsesTab({
   return (
     <div className="space-y-4">
       <ListToolbar
-        scope={
-          scope && (
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              {scope}
-              {workspace === "outbox" && responsesData && (
-                <DropdownMenu open={waveMenuOpen} onOpenChange={setWaveMenuOpen}>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      type="button"
-                      aria-label={t("decisionWaves")}
-                      disabled={waveBusy}
-                      className="inline-flex h-(--control-height-default) items-center gap-1.5 rounded-lg bg-secondary p-1 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
-                    >
-                      <span className="inline-flex h-full items-center gap-1.5 rounded-md bg-background px-2 text-foreground shadow-sm">
-                        {/* Every wave's label stacked invisibly keeps the width fixed. */}
-                        <span className="inline-grid">
-                          {waves.map((number) => (
-                            <span
-                              key={number}
-                              aria-hidden={number !== wave}
-                              className={cn(
-                                "col-start-1 row-start-1",
-                                number !== wave && "invisible",
-                              )}
-                            >
-                              {t("decisionWave", { wave: number })}
-                            </span>
-                          ))}
-                        </span>
-                        <CaretDownIcon aria-hidden="true" className="size-4" />
-                      </span>
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    align="start"
-                    className="min-w-(--radix-dropdown-menu-trigger-width)"
-                  >
-                    {waves.map((number) => {
-                      const canRemove =
-                        canDecide &&
-                        number === activeWave &&
-                        waves.length > 1 &&
-                        !hasPending(number);
-                      return (
-                        <DropdownMenuItem
+        scope={scope}
+        scopeSelector={
+          workspace === "outbox" && responsesData ? (
+            <DropdownMenu open={waveMenuOpen} onOpenChange={setWaveMenuOpen}>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={t("decisionWaves")}
+                  disabled={waveBusy}
+                  className="inline-flex h-(--control-height-default) items-center gap-1.5 rounded-lg bg-secondary p-1 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
+                >
+                  <span className="inline-flex h-full items-center gap-1.5 rounded-md bg-background px-2 text-foreground shadow-sm">
+                    {/* Every wave's label stacked invisibly keeps the width fixed. */}
+                    <span className="inline-grid">
+                      {waves.map((number) => (
+                        <span
                           key={number}
-                          className={number === wave ? "bg-accent font-medium" : undefined}
-                          onSelect={() => {
-                            setSelectedWave(number);
-                            setSelectedIds(new Set());
-                          }}
-                          onKeyDown={(event) => {
-                            if (event.key === "ArrowRight" && canDecide && number !== activeWave) {
-                              event.preventDefault();
-                              void changeActiveWave(number);
-                            }
-                          }}
+                          aria-hidden={number !== wave}
+                          className={cn("col-start-1 row-start-1", number !== wave && "invisible")}
                         >
                           {t("decisionWave", { wave: number })}
-                          {canDecide &&
-                            number === activeWave &&
-                            waves.length > 1 &&
-                            !hasPending(number) && (
-                              <button
-                                type="button"
-                                tabIndex={-1}
-                                aria-label={t("deleteDecisionWave", { wave: number })}
-                                title={t("deleteDecisionWave", { wave: number })}
-                                disabled={batchBusy || waveBusy}
-                                className="ml-auto rounded-sm p-0.5 text-muted-foreground hover:text-destructive"
-                                onPointerDown={(event) => event.stopPropagation()}
-                                onPointerUp={(event) => event.stopPropagation()}
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  setWaveMenuOpen(false);
-                                  void changeActiveWave(number, true);
-                                }}
-                              >
-                                <TrashIcon aria-hidden="true" />
-                              </button>
-                            )}
-                          {canDecide ? (
-                            <button
-                              type="button"
-                              tabIndex={-1}
-                              aria-label={t("activateDecisionWave", { wave: number })}
-                              aria-pressed={number === activeWave}
-                              title={t("activateDecisionWave", { wave: number })}
-                              disabled={batchBusy || waveBusy}
-                              className={cn(
-                                "rounded-sm p-0.5 text-muted-foreground hover:text-foreground aria-pressed:text-primary",
-                                canRemove ? "ml-1" : "ml-auto",
-                              )}
-                              onPointerDown={(event) => event.stopPropagation()}
-                              onPointerUp={(event) => event.stopPropagation()}
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                setWaveMenuOpen(false);
-                                if (number !== activeWave) void changeActiveWave(number);
-                              }}
-                            >
-                              <StarIcon
-                                aria-hidden="true"
-                                weight={number === activeWave ? "fill" : "regular"}
-                              />
-                            </button>
-                          ) : (
-                            number === activeWave && (
-                              <StarIcon aria-hidden="true" weight="fill" className="ml-auto" />
-                            )
-                          )}
-                        </DropdownMenuItem>
-                      );
-                    })}
-                    {canDecide && (
-                      <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
+                        </span>
+                      ))}
+                    </span>
+                    <CaretDownIcon aria-hidden="true" className="size-4" />
+                  </span>
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                className="min-w-(--radix-dropdown-menu-trigger-width)"
+              >
+                {waves.map((number) => {
+                  const canRemove =
+                    canDecide && number === activeWave && waves.length > 1 && !hasPending(number);
+                  return (
+                    <DropdownMenuItem
+                      key={number}
+                      className={number === wave ? "bg-accent font-medium" : undefined}
+                      onSelect={() => {
+                        setSelectedWave(number);
+                        setSelectedIds(new Set());
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "ArrowRight" && canDecide && number !== activeWave) {
+                          event.preventDefault();
+                          void changeActiveWave(number);
+                        }
+                      }}
+                    >
+                      {t("decisionWave", { wave: number })}
+                      {canDecide &&
+                        number === activeWave &&
+                        waves.length > 1 &&
+                        !hasPending(number) && (
+                          <button
+                            type="button"
+                            tabIndex={-1}
+                            aria-label={t("deleteDecisionWave", { wave: number })}
+                            title={t("deleteDecisionWave", { wave: number })}
+                            disabled={batchBusy || waveBusy}
+                            className="ml-auto rounded-sm p-0.5 text-muted-foreground hover:text-destructive"
+                            onPointerDown={(event) => event.stopPropagation()}
+                            onPointerUp={(event) => event.stopPropagation()}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setWaveMenuOpen(false);
+                              void changeActiveWave(number, true);
+                            }}
+                          >
+                            <TrashIcon aria-hidden="true" />
+                          </button>
+                        )}
+                      {canDecide ? (
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          aria-label={t("activateDecisionWave", { wave: number })}
+                          aria-pressed={number === activeWave}
+                          title={t("activateDecisionWave", { wave: number })}
                           disabled={batchBusy || waveBusy}
-                          onSelect={() => void changeActiveWave()}
+                          className={cn(
+                            "rounded-sm p-0.5 text-muted-foreground hover:text-foreground aria-pressed:text-primary",
+                            canRemove ? "ml-1" : "ml-auto",
+                          )}
+                          onPointerDown={(event) => event.stopPropagation()}
+                          onPointerUp={(event) => event.stopPropagation()}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setWaveMenuOpen(false);
+                            if (number !== activeWave) void changeActiveWave(number);
+                          }}
                         >
-                          <PlusIcon aria-hidden="true" />
-                          {t("newDecisionWave")}
-                        </DropdownMenuItem>
-                      </>
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-            </div>
-          )
+                          <StarIcon
+                            aria-hidden="true"
+                            weight={number === activeWave ? "fill" : "regular"}
+                          />
+                        </button>
+                      ) : (
+                        number === activeWave && (
+                          <StarIcon aria-hidden="true" weight="fill" className="ml-auto" />
+                        )
+                      )}
+                    </DropdownMenuItem>
+                  );
+                })}
+                {canDecide && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      disabled={batchBusy || waveBusy}
+                      onSelect={() => void changeActiveWave()}
+                    >
+                      <PlusIcon aria-hidden="true" />
+                      {t("newDecisionWave")}
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : undefined
         }
         feedback={
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
