@@ -119,17 +119,21 @@ export const staffNotesSchema = z.object({ staff_notes: z.string().nullish() });
 /** H14: a rejection may instead return the response as a draft when sent. */
 const returnToDraftFlag = z.boolean().default(false);
 
+export const decisionWaveSchema = z.number().int().positive().max(2147483647);
+
 export const decideSchema = z.object({
   decision: z.enum(["accepted", "rejected"]),
   return_to_draft: returnToDraftFlag,
+  wave: decisionWaveSchema.optional(),
 });
+
+/** H14: optional destination wave for a reserve-list decision. */
+export const waitlistSchema = z.object({ wave: decisionWaveSchema.optional() }).optional();
 
 /** H14: optional reason for an unsent internal rejection; null/blank clears it. */
 export const rejectionReasonSchema = z.object({
   reason: z.string().trim().max(1000).nullish(),
 });
-
-export const decisionWaveSchema = z.number().int().positive().max(2147483647);
 
 export const sendDecisionsSchema = z.object({
   wave: decisionWaveSchema.optional(),
@@ -177,7 +181,10 @@ export const batchIdsSchema = z.object({
 export const batchDecideSchema = batchIdsSchema.extend({
   decision: z.enum(["accepted", "rejected"]),
   return_to_draft: returnToDraftFlag,
+  wave: decisionWaveSchema.optional(),
 });
+
+export const batchWaitlistSchema = batchIdsSchema.extend({ wave: decisionWaveSchema.optional() });
 
 export const batchSendDecisionsSchema = batchIdsSchema.extend({
   wave: decisionWaveSchema.optional(),

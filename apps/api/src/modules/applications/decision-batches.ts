@@ -146,16 +146,18 @@ export async function batchDecide(
   responseIds: number[],
   decision: "accepted" | "rejected",
   returnToDraft = false,
+  wave?: number,
 ): Promise<BatchResult> {
-  return runBatch(responseIds, (id) => decide(actorId, id, decision, returnToDraft));
+  return runBatch(responseIds, (id) => decide(actorId, id, decision, returnToDraft, wave));
 }
 
 /** Batch move reviewed responses to the unsent waitlist decision (H13, H14). */
 export async function batchMoveToWaitlist(
   actorId: number,
   responseIds: number[],
+  wave?: number,
 ): Promise<BatchResult> {
-  return runBatch(responseIds, (id) => moveToWaitlist(actorId, id));
+  return runBatch(responseIds, (id) => moveToWaitlist(actorId, id, wave));
 }
 
 /** Batch re-accept declined/rejected/expired responses (M2). */

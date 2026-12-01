@@ -125,3 +125,62 @@ test("outbox sends only the selected decision types with a stubbed API", async (
   if (process.env.HACKOS_WAVE_SCREENSHOTS)
     await page.screenshot({ path: "/tmp/hackos-wave-review.png", animations: "disabled" });
 });
+
+// H14: a decision lands in the active wave on click and in an earlier one from the hover menu.
+test("review decisions default to the active wave and can target an earlier one", async ({
+  page,
+}) => {
+  await installApplicationReviewFixture(page.context(), { decide: true });
+  const row = (id: number, status: string, wave: number | null) => ({
+    id,
+    user_id: id,
+    name: `Applicant ${id}`,
+    email: `applicant${id}@example.test`,
+    status,
+    decision_wave: wave,
+    responses: {},
+    reviews: [],
+    review_count: 0,
+  });
+  await page.route("**/api/applications/1/responses", (route) =>
+    route.fulfill({
+      json: {
+        active_decision_wave: 2,
+        responses: [
+          row(31, "review", null),
+          row(32, "accepted_internal", 1),
+          row(33, "accepted_internal", 2),
+        ],
+      },
+    }),
+  );
+  const bodies: unknown[] = [];
+  await page.route("**/api/responses/batch/decide", (route) => {
+    bodies.push(route.request().postDataJSON());
+    return route.fulfill({ json: { processed: 1, skipped: [] } });
+  });
+  await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
+  await page.goto("/applications/1?tab=review");
+  await page
+    .getByRole("row", { name: /Applicant 31/ })
+    .getByRole("checkbox")
+    .check();
+  await page.getByRole("button", { name: "Decide", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Accept", exact: true }).click();
+  await expect.poll(() => bodies.length).toBe(1);
+  expect(bodies[0]).toMatchObject({ decision: "accepted", response_ids: [31] });
+  expect(bodies[0]).not.toHaveProperty("wave");
+
+  await page
+    .getByRole("row", { name: /Applicant 31/ })
+    .getByRole("checkbox")
+    .check();
+  await page.getByRole("button", { name: "Decide", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Accept", exact: true }).hover();
+  await expect(page.getByRole("menuitem", { name: "Wave 2 (active)" })).toBeVisible();
+  if (process.env.HACKOS_WAVE_SCREENSHOTS)
+    await page.screenshot({ path: "/tmp/hackos-decide-hover.png", animations: "disabled" });
+  await page.getByRole("menuitem", { name: "Wave 1", exact: true }).click();
+  await expect.poll(() => bodies.length).toBe(2);
+  expect(bodies[1]).toMatchObject({ decision: "accepted", wave: 1, response_ids: [31] });
+});

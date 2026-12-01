@@ -16,6 +16,7 @@ import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ApplicationExportPanel } from "@/components/applications/application-export-panel";
+import { DecisionChoiceItems } from "@/components/applications/decision-choices";
 import { ReviewModal } from "@/components/applications/review-modal";
 import { ActionGroup } from "@/components/common/action-group";
 import { AlertModal } from "@/components/common/alert-modal";
@@ -155,6 +156,7 @@ export function ResponsesTab({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [selectedWave, setSelectedWave] = useState<number | null>(null);
   const [waveBusy, setWaveBusy] = useState(false);
+  const [decideOpen, setDecideOpen] = useState(false);
   const [sendWave, setSendWave] = useState<number | null>(null);
   const activeWave = responsesData?.active_decision_wave ?? 1;
   const waves = useMemo(
@@ -691,40 +693,35 @@ export function ResponsesTab({
             {/* Primary action per workspace (decide / send / resend). Everything
                 else lives under "More" to keep the bar uncluttered. */}
             {workspace === "review" && (
-              <DropdownMenu>
+              <DropdownMenu open={decideOpen} onOpenChange={setDecideOpen} dir="ltr">
                 <DropdownMenuTrigger asChild>
                   <Button size="sm" variant="outline" disabled={batchBusy}>
                     <ChecksIcon aria-hidden="true" />
                     {t("decide")}
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    onClick={() =>
-                      batchAction(t("decisionsApplied"), "/api/responses/batch/decide", {
-                        decision: "accepted",
-                      })
-                    }
-                  >
-                    {t("accept")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() =>
-                      batchAction(t("decisionsApplied"), "/api/responses/batch/decide", {
-                        decision: "rejected",
-                      })
-                    }
-                  >
-                    {t("reject")}
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() =>
-                      batchAction(t("movedToWaitlistToast"), "/api/responses/batch/waitlist")
-                    }
-                  >
-                    {t("moveToWaitlist")}
-                  </DropdownMenuItem>
+                <DropdownMenuContent align="end" style={{ direction: "ltr" }}>
+                  <DecisionChoiceItems
+                    choices={["accepted", "rejected", "rejected_resubmit", "waitlist"]}
+                    waves={{ active: activeWave, all: waves }}
+                    onClose={() => setDecideOpen(false)}
+                    onChoose={(choice, destination) => {
+                      const placed = destination === undefined ? {} : { wave: destination };
+                      if (choice === "waitlist") {
+                        void batchAction(
+                          t("movedToWaitlistToast"),
+                          "/api/responses/batch/waitlist",
+                          placed,
+                        );
+                      } else {
+                        void batchAction(t("decisionsApplied"), "/api/responses/batch/decide", {
+                          decision: choice === "accepted" ? "accepted" : "rejected",
+                          ...(choice === "rejected_resubmit" ? { return_to_draft: true } : {}),
+                          ...placed,
+                        });
+                      }
+                    }}
+                  />
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
@@ -1102,6 +1099,7 @@ export function ResponsesTab({
         <ReviewModal
           response={selected}
           applicationId={id}
+          decisionWaves={{ active: activeWave, all: waves }}
           template={template}
           sections={sections}
           askShirtSize={askShirtSize}
