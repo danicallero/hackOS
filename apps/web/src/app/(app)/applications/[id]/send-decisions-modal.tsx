@@ -2,14 +2,20 @@
 
 // Batch send decisions (H14).
 
+import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { useState } from "react";
 import { Modal } from "@/components/common/modal";
-import { TabBar } from "@/components/common/tab-bar";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -92,6 +98,28 @@ export function SendDecisionsModal({
           <Button type="button" variant="outline" onClick={() => changeOpen(false)}>
             {t("cancel")}
           </Button>
+          {waves.length > 1 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="outline" aria-label={t("decisionWaves")}>
+                  {t("decisionWave", { wave })}
+                  <CaretDownIcon aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuRadioGroup
+                  value={String(wave)}
+                  onValueChange={(value) => setChosenWave(Number(value))}
+                >
+                  {waves.map((number) => (
+                    <DropdownMenuRadioItem key={number} value={String(number)}>
+                      {t("decisionWave", { wave: number })}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           <Button
             disabled={busy || !(includeAccepted || includeRejected || includeWaitlisted)}
             onClick={send}
@@ -103,17 +131,6 @@ export function SendDecisionsModal({
       }
     >
       <div className="space-y-3">
-        {waves.length > 1 && (
-          <Tabs value={String(wave)} onValueChange={(value) => setChosenWave(Number(value))}>
-            <TabBar width="content" aria-label={t("decisionWaves")} className="max-w-full">
-              {waves.map((number) => (
-                <TabsTrigger key={number} value={String(number)}>
-                  {t("decisionWave", { wave: number })}
-                </TabsTrigger>
-              ))}
-            </TabBar>
-          </Tabs>
-        )}
         {[
           ["send-accepted", "sendAcceptedLabel", includeAccepted, setIncludeAccepted],
           ["send-rejected", "sendRejectedLabel", includeRejected, setIncludeRejected],
