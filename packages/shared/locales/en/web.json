@@ -1,5 +1,7 @@
 {
   "activateDecisionWave": "Use wave {wave} for new decisions",
+  "deleteDecisionWave": "Delete wave {wave}",
+  "decisionWaveDeleteFailed": "Could not delete this wave",
   "decisionWaveActivateFailed": "Could not activate this wave",
   "pendingDecisionsByWave": "Pending decisions by wave",
   "reviewActiveDecisionWave": "New decisions go to wave {wave}",
