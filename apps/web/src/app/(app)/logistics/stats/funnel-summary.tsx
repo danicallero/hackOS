@@ -188,7 +188,7 @@ export function FunnelSummary({
             <dd className="text-2xl font-semibold tabular-nums">{item.value}</dd>
             {Boolean(item.unsent) && (
               <div className="text-muted-foreground flex items-center gap-1 text-xs">
-                <span className="relative">
+                <span className="inline-flex items-center">
                   {item.key === "accepted" && (
                     <FunnelSwatches colors={item.waves?.map(({ wave }) => waveColors.get(wave))} />
                   )}
@@ -205,7 +205,7 @@ export function FunnelSummary({
             )}
             {Boolean(item.awaitingReply) && (
               <p className="text-muted-foreground text-xs">
-                <span className="relative">
+                <span className="inline-flex items-center">
                   <FunnelSwatches awaitingReply />
                   {item.awaitingReply} {t("funnelAwaiting").toLowerCase()}
                 </span>
@@ -235,7 +235,7 @@ function FunnelSwatches({
     <span
       aria-hidden="true"
       data-slot="funnel-swatches"
-      className="pointer-events-none absolute end-full top-1/2 me-1.5 flex -translate-y-1/2"
+      className="me-1.5 inline-flex shrink-0 items-center align-middle"
     >
       {swatches.map((backgroundColor) => (
         <span
