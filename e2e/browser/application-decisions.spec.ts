@@ -51,26 +51,24 @@ test("outbox sends only the selected decision types with a stubbed API", async (
   await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
   await page.goto("/applications/1?tab=outbox");
   await expect(page.getByText("Blair Applicant", { exact: true })).toBeVisible();
-  await page.getByRole("combobox", { name: "Decision waves" }).click();
-  await page.getByRole("option", { name: "Wave 1", exact: true }).click();
+  await page.getByRole("button", { name: "Decision waves" }).click();
+  await page.getByRole("menuitem", { name: "Wave 1", exact: true }).click();
   await expect(page.getByText("Avery Applicant", { exact: true })).toBeVisible();
   await expect(page.getByText("Blair Applicant", { exact: true })).toBeHidden();
   if (process.env.HACKOS_WAVE_SCREENSHOTS)
     await page.screenshot({ path: "/tmp/hackos-wave-outbox.png", animations: "disabled" });
   if (process.env.HACKOS_WAVE_SCREENSHOTS)
     await page.screenshot({ path: "/tmp/hackos-activate-wave.png", animations: "disabled" });
-  await page.getByRole("button", { name: "Make wave active" }).click();
-  await expect(page.getByRole("combobox", { name: "Decision waves" })).toHaveText(
-    "Wave 1 (active)",
-  );
-  await page.getByRole("combobox", { name: "Decision waves" }).click();
-  await page.getByRole("option", { name: "Wave 2", exact: true }).click();
-  await page.getByRole("button", { name: "Make wave active" }).click();
-  await expect(page.getByRole("combobox", { name: "Decision waves" })).toHaveText(
-    "Wave 2 (active)",
-  );
-  await page.getByRole("combobox", { name: "Decision waves" }).click();
-  await page.getByRole("option", { name: "Wave 1", exact: true }).click();
+  await page.getByRole("button", { name: "Decision waves" }).click();
+  await page.getByRole("menuitem", { name: "Make wave active" }).click();
+  await expect(page.getByRole("button", { name: "Decision waves" })).toHaveText("Wave 1 (active)");
+  await page.getByRole("button", { name: "Decision waves" }).click();
+  await page.getByRole("menuitem", { name: "Wave 2", exact: true }).click();
+  await page.getByRole("button", { name: "Decision waves" }).click();
+  await page.getByRole("menuitem", { name: "Make wave active" }).click();
+  await expect(page.getByRole("button", { name: "Decision waves" })).toHaveText("Wave 2 (active)");
+  await page.getByRole("button", { name: "Decision waves" }).click();
+  await page.getByRole("menuitem", { name: "Wave 1", exact: true }).click();
   await page.route("**/api/applications/1/decision-waves/move", (route) =>
     route.fulfill({ json: { processed: 1 } }),
   );
@@ -115,8 +113,8 @@ test("outbox sends only the selected decision types with a stubbed API", async (
   });
   await expect(dialog).toBeHidden();
   await expect(page.getByText("Blair Applicant", { exact: true })).toBeVisible();
-  await page.getByRole("combobox", { name: "Decision waves" }).click();
-  await expect(page.getByRole("option", { name: "Wave 1", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Decision waves" }).click();
+  await expect(page.getByRole("menuitem", { name: "Wave 1", exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
   if (process.env.HACKOS_WAVE_SCREENSHOTS)
     await page.screenshot({ path: "/tmp/hackos-wave-completed.png", animations: "disabled" });

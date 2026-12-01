@@ -24,6 +24,7 @@ import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
 import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
+import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -46,6 +47,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import {
   confirmDiscardUnsavedChanges,
@@ -64,6 +66,7 @@ import { DuplicatesTab } from "./duplicates-tab";
 import { ApplicationDangerZone, MetadataCard } from "./metadata-card";
 import { useSharedResponseFilters } from "./response-filters";
 import { ResponsesTab } from "./responses-tab";
+import { SendDecisionsModal } from "./send-decisions-modal";
 
 export default function ApplicationDetailPage() {
   const { t } = useLocale();
@@ -131,6 +134,9 @@ export default function ApplicationDetailPage() {
   );
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [sendOpen, setSendOpen] = useState(false);
+  const [responsesReload, setResponsesReload] = useState(0);
+  const [sendTarget, setSendTarget] = useState<{ wave: number; canSend: boolean } | null>(null);
 
   // The builder (Form settings + Questions) is the only tab with local
   // unsaved edits — track both cards' dirtiness so leaving the page (or
@@ -260,6 +266,25 @@ export default function ApplicationDetailPage() {
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
+              {canDecide && tab === "outbox" && sendTarget && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span>
+                      <IconButton
+                        label={t("sendDecisionWave", { wave: sendTarget.wave })}
+                        variant="outline"
+                        disabled={!sendTarget.canSend}
+                        onClick={() => setSendOpen(true)}
+                      >
+                        <PaperPlaneTiltIcon aria-hidden="true" />
+                      </IconButton>
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {t("sendDecisionWave", { wave: sendTarget.wave })}
+                  </TooltipContent>
+                </Tooltip>
+              )}
             </>
           ) : undefined
         }
@@ -276,6 +301,19 @@ export default function ApplicationDetailPage() {
         pending={deleting}
         onConfirm={() => void deleteForm()}
       />
+
+      {canDecide && sendTarget && (
+        <SendDecisionsModal
+          id={id}
+          wave={sendTarget.wave}
+          open={sendOpen}
+          onOpenChange={setSendOpen}
+          onSent={() => {
+            setResponsesReload((n) => n + 1);
+            void refetchStats();
+          }}
+        />
+      )}
 
       {canStats && Boolean(statsError) && (
         <ContextualError
@@ -340,6 +378,8 @@ export default function ApplicationDetailPage() {
                 workspace="outbox"
                 shared={sharedFilters}
                 scope={scopeTabs}
+                onSendTarget={setSendTarget}
+                reloadToken={responsesReload}
               />
             </TabsContent>
           )}
