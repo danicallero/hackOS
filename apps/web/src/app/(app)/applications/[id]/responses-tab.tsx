@@ -413,15 +413,17 @@ export function ResponsesTab({
               {workspace === "outbox" && responsesData && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="outline"
+                    <button
+                      type="button"
                       aria-label={t("decisionWaves")}
-                      loading={waveBusy}
                       disabled={waveBusy}
+                      className="inline-flex h-(--control-height-default) items-center gap-1.5 rounded-lg bg-secondary p-1 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
                     >
-                      {t(wave === activeWave ? "activeDecisionWave" : "decisionWave", { wave })}
-                      <CaretDownIcon aria-hidden="true" />
-                    </Button>
+                      <span className="inline-flex h-full items-center gap-1.5 rounded-md bg-background px-2 text-foreground shadow-sm">
+                        {t(wave === activeWave ? "activeDecisionWave" : "decisionWave", { wave })}
+                        <CaretDownIcon aria-hidden="true" className="size-4" />
+                      </span>
+                    </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start">
                     {waves.map((number) => (
@@ -896,7 +898,7 @@ export function ResponsesTab({
         </Alert>
       )}
 
-      {batchResult && (
+      {batchResult && batchResult.skipped.length > 0 && (
         <Alert variant={batchResult.skipped.length > 0 ? "destructive" : "default"}>
           <WarningCircleIcon aria-hidden="true" />
           <AlertTitle>
