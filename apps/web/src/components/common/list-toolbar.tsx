@@ -15,9 +15,12 @@ export function ListToolbar({
   feedback,
   searchOwnRowWhenNarrow = false,
   scope,
+  scopeSelector,
 }: {
   /** What the list shows (segmented tabs); leads the row and shares it with the actions. */
   scope?: React.ReactNode;
+  /** A compact selector for the scope (e.g. a wave); shares the search row so the toolbar stays at two rows. */
+  scopeSelector?: React.ReactNode;
   search: SearchFieldProps;
   filters?: readonly FilterDefinition[];
   actions?: React.ReactNode;
@@ -36,17 +39,40 @@ export function ListToolbar({
       <div className="@container space-y-3">
         <PageToolbar
           label={t("pageDataControls")}
-          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 @2xl:grid-cols-[auto_minmax(0,1fr)_auto_auto]"
+          className={cn(
+            "grid items-center gap-2",
+            scopeSelector
+              ? "grid-cols-[auto_minmax(0,1fr)_auto] @2xl:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto]"
+              : "grid-cols-[minmax(0,1fr)_auto] @2xl:grid-cols-[auto_minmax(0,1fr)_auto_auto]",
+          )}
         >
-          <div className="col-span-full row-start-1 flex min-w-0 items-center justify-between gap-2 @2xl:contents">
-            <div className="min-w-0 max-w-full @2xl:col-start-1 @2xl:row-start-1">{scope}</div>
-            {actions && <div className="shrink-0 @2xl:col-start-4 @2xl:row-start-1">{actions}</div>}
+          <div className="col-span-full row-start-1 flex min-w-0 items-start justify-between gap-2 @2xl:contents">
+            <div className="min-w-0 max-w-full @2xl:col-start-1 @2xl:row-start-1 @2xl:self-center">
+              {scope}
+            </div>
+            {actions && (
+              <div
+                className={cn(
+                  "shrink-0 @2xl:row-start-1 @2xl:self-center",
+                  scopeSelector ? "@2xl:col-start-5" : "@2xl:col-start-4",
+                )}
+              >
+                {actions}
+              </div>
+            )}
           </div>
+          {scopeSelector && (
+            <div className="col-start-1 row-start-2 min-w-0 @2xl:col-start-2 @2xl:row-start-1">
+              {scopeSelector}
+            </div>
+          )}
           <SearchField
             {...search}
             className={cn(
-              "col-start-1 row-start-2 @2xl:col-start-2 @2xl:row-start-1",
-              !hasFilters && "col-span-full @2xl:col-span-1",
+              scopeSelector
+                ? "col-start-2 row-start-2 @2xl:col-start-3 @2xl:row-start-1"
+                : "col-start-1 row-start-2 @2xl:col-start-2 @2xl:row-start-1",
+              !hasFilters && !scopeSelector && "col-span-full @2xl:col-span-1",
               search.className,
             )}
           />
@@ -55,7 +81,11 @@ export function ListToolbar({
               filters={filters!}
               iconOnly
               className="contents"
-              buttonClassName="col-start-2 row-start-2 @2xl:col-start-3 @2xl:row-start-1"
+              buttonClassName={
+                scopeSelector
+                  ? "col-start-3 row-start-2 @2xl:col-start-4 @2xl:row-start-1"
+                  : "col-start-2 row-start-2 @2xl:col-start-3 @2xl:row-start-1"
+              }
               chipsClassName="col-span-full row-start-3 flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain pb-1 @2xl:row-start-2"
             />
           )}

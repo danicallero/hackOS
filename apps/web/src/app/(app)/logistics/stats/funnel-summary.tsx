@@ -230,18 +230,19 @@ function FunnelSwatches({
   colors?: Array<string | undefined>;
   awaitingReply?: boolean;
 }) {
-  const swatches = colors?.length ? colors : [undefined];
+  // Capped so the hanging dots stay inside the card padding.
+  const swatches = colors?.length ? colors.slice(0, 3) : [undefined];
   return (
     <span
       aria-hidden="true"
       data-slot="funnel-swatches"
-      className="pointer-events-none absolute end-full top-1/2 me-1.5 flex -translate-y-1/2"
+      className="pointer-events-none absolute end-full top-1/2 me-1 flex -translate-y-1/2"
     >
       {swatches.map((backgroundColor) => (
         <span
           key={backgroundColor ?? "default"}
           className={cn(
-            "ring-background -ms-0.5 size-1.5 shrink-0 rounded-full ring-1 first:ms-0",
+            "ring-background -ms-1 size-1.5 shrink-0 rounded-full ring-1 first:ms-0",
             awaitingReply ? "bg-success/55" : "bg-warning",
           )}
           style={{ backgroundColor }}
