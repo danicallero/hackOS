@@ -9,6 +9,7 @@ import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { ChecksIcon } from "@phosphor-icons/react/dist/csr/Checks";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
+import { ExportIcon } from "@phosphor-icons/react/dist/csr/Export";
 import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
@@ -695,7 +696,7 @@ export function ResponsesTab({
                       loading={panelExporting || exportingKey !== null}
                       ref={exportTriggerRef}
                     >
-                      <DownloadSimpleIcon aria-hidden="true" />
+                      <ExportIcon aria-hidden="true" />
                       <span className="@max-2xl:sr-only">{t("export")}</span>
                     </Button>
                   </DropdownMenuTrigger>
