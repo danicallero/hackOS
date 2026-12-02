@@ -241,3 +241,39 @@ test("wave screens with statistics", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "Send wave 2" })).toBeVisible();
   await shot("9-send-modal-wave-picker");
 });
+
+// H14: only the empty active wave offers deletion.
+test("an empty active wave can be deleted from the wave menu", async ({ page }) => {
+  await installApplicationReviewFixture(page.context(), { decide: true });
+  await page.route("**/api/applications/1/responses", (route) =>
+    route.fulfill({
+      json: {
+        active_decision_wave: 3,
+        responses: [
+          {
+            id: 41,
+            user_id: 41,
+            name: "Applicant 41",
+            email: "applicant41@example.test",
+            status: "accepted_internal",
+            decision_wave: 2,
+            responses: {},
+            reviews: [],
+            review_count: 0,
+          },
+        ],
+      },
+    }),
+  );
+  await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
+  await page.goto("/applications/1?tab=outbox");
+  await page.getByRole("button", { name: "Decision waves" }).click();
+  await expect(page.getByRole("button", { name: "Delete wave 2" })).toHaveCount(0);
+  if (process.env.HACKOS_WAVE_SCREENSHOTS)
+    await page.screenshot({ path: "/tmp/hackos-delete-wave.png", animations: "disabled" });
+  const [request] = await Promise.all([
+    page.waitForRequest((req) => req.url().endsWith("/api/applications/1/decision-waves/delete")),
+    page.getByRole("button", { name: "Delete wave 3" }).click(),
+  ]);
+  expect(request.postDataJSON()).toEqual({ wave: 3, active_wave: 3 });
+});

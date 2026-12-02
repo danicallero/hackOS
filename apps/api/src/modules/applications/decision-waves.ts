@@ -166,3 +166,66 @@ export async function placeInDecisionWave(
   );
   return rows[0] as ResponseRow;
 }
+
+/**
+ * H14: discard the active wave when nothing is pending in it. The previous wave
+ * with pending decisions becomes active again and the wave number is released
+ * for the next "new wave" (never below a number already used by a sent decision).
+ */
+export async function deleteDecisionWave(
+  actorId: number,
+  applicationId: number,
+  wave: number,
+  expectedActiveWave: number,
+) {
+  return withTransaction(async (client) => {
+    await requireApplication(client, applicationId);
+    const {
+      rows: [form],
+    } = await client.query<{ active_decision_wave: number }>(
+      "SELECT active_decision_wave FROM applications WHERE id = $1 FOR UPDATE",
+      [applicationId],
+    );
+    if (!form || form.active_decision_wave !== expectedActiveWave) {
+      throw new ConflictError("The active decision wave changed");
+    }
+    if (wave !== form.active_decision_wave) {
+      throw new ConflictError("Only the active decision wave can be deleted");
+    }
+    const pending = `r.application_id = $1 AND r.status IN ('accepted_internal', 'rejected_internal', 'waitlist_internal') AND r.decision_sent_at IS NULL`;
+    const inWave = await client.query(
+      `SELECT 1 FROM application_responses r WHERE ${pending} AND r.decision_wave = $2 LIMIT 1`,
+      [applicationId, wave],
+    );
+    if (inWave.rowCount) throw new ConflictError("The decision wave still has pending decisions");
+    const {
+      rows: [fallback],
+    } = await client.query<{ wave: number }>(
+      `SELECT max(r.decision_wave) AS wave FROM application_responses r
+        WHERE ${pending} AND r.decision_wave < $2`,
+      [applicationId, wave],
+    );
+    if (!fallback?.wave) throw new ConflictError("There is no earlier wave to return to");
+    await client.query("UPDATE applications SET active_decision_wave = $2 WHERE id = $1", [
+      applicationId,
+      fallback.wave,
+    ]);
+    // Release the number: the counter only needs to cover waves still referenced.
+    await client.query(
+      `UPDATE applications SET last_decision_wave = GREATEST(
+           active_decision_wave,
+           COALESCE((SELECT max(decision_wave) FROM application_responses WHERE application_id = $1), 1)
+         ) WHERE id = $1`,
+      [applicationId],
+    );
+    await audit(client, {
+      actorId,
+      entityType: "application",
+      entityId: applicationId,
+      action: "decision_wave_deleted",
+      before: { active_decision_wave: wave },
+      after: { active_decision_wave: fallback.wave },
+    });
+    return { active_decision_wave: fallback.wave };
+  });
+}

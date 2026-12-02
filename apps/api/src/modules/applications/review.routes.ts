@@ -14,7 +14,12 @@ import { idempotencyGuard } from "../../lib/idempotency.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
 import { previousRejectionsSql } from "./application-reads.js";
-import { activateDecisionWave, createDecisionWave, moveDecisionWave } from "./decision-waves.js";
+import {
+  activateDecisionWave,
+  createDecisionWave,
+  deleteDecisionWave,
+  moveDecisionWave,
+} from "./decision-waves.js";
 import { requireApplication } from "./forms.js";
 import {
   batchDecideSchema,
@@ -303,6 +308,23 @@ export function registerReviewRoutes(app: FastifyInstance): void {
         req.body.wave,
         req.body.active_wave,
       ),
+  );
+
+  r.post(
+    "/api/applications/:id/decision-waves/delete",
+    {
+      preHandler: [requireCapability(CAPABILITIES.APPLICATIONS_DECIDE), idempotencyGuard],
+      config: capability(CAPABILITIES.APPLICATIONS_DECIDE),
+      schema: {
+        summary: "Delete the empty active decision wave",
+        description:
+          "Discards the active wave when it holds no pending decisions and re-activates the latest earlier wave that does (H14). The wave number is released for the next new wave, but never below one already used by a communicated decision. 409 if the wave still has pending decisions, is not the active one, or there is no earlier wave to return to.",
+        params: idParamSchema,
+        body: z.object({ wave: decisionWaveSchema, active_wave: decisionWaveSchema }),
+      },
+    },
+    (req) =>
+      deleteDecisionWave(req.userId as number, req.params.id, req.body.wave, req.body.active_wave),
   );
 
   r.post(

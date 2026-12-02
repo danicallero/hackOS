@@ -1,5 +1,7 @@
 {
   "activateDecisionWave": "Usar la oleada {wave} para nuevas decisiones",
+  "deleteDecisionWave": "Eliminar la oleada {wave}",
+  "decisionWaveDeleteFailed": "No se pudo eliminar la oleada",
   "decisionWaveActivateFailed": "No se pudo activar la oleada",
   "pendingDecisionsByWave": "Decisiones pendientes por oleada",
   "reviewActiveDecisionWave": "Las nuevas decisiones entran en la oleada {wave}",

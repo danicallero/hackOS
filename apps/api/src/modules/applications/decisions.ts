@@ -280,14 +280,20 @@ export async function sendDecision(
     const app = await lockApplication(client, resp.application_id);
     const token = await sendOne(client, actorId, resp, app);
     if (resp.decision_wave === app.active_decision_wave) {
-      const completed = await client.query(
-        `UPDATE applications SET active_decision_wave = last_decision_wave + 1
-          WHERE id = $1 AND NOT EXISTS (
-            SELECT 1 FROM application_responses
-             WHERE application_id = $1 AND decision_wave = $2
-               AND status IN ('accepted_internal', 'rejected_internal', 'waitlist_internal')
-               AND decision_sent_at IS NULL
-          )`,
+      // Sending the last pending decision of the active wave: fall back to the
+      // latest wave that still has pending decisions, and only start a new one
+      // when nothing is left (H14).
+      const completed = await client.query<{ active_decision_wave: number }>(
+        `WITH pending AS (
+           SELECT decision_wave FROM application_responses
+            WHERE application_id = $1
+              AND status IN ('accepted_internal', 'rejected_internal', 'waitlist_internal')
+              AND decision_sent_at IS NULL
+         )
+         UPDATE applications SET active_decision_wave = COALESCE(
+             (SELECT max(decision_wave) FROM pending), last_decision_wave + 1)
+          WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM pending WHERE decision_wave = $2)
+          RETURNING active_decision_wave`,
         [app.id, app.active_decision_wave],
       );
       if (completed.rowCount) {
@@ -297,7 +303,7 @@ export async function sendDecision(
           entityId: app.id,
           action: "decision_wave_completed",
           before: { active_decision_wave: app.active_decision_wave },
-          after: { active_decision_wave: app.last_decision_wave + 1 },
+          after: { active_decision_wave: completed.rows[0]?.active_decision_wave },
         });
       }
     }
