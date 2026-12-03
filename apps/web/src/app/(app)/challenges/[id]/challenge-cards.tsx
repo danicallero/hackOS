@@ -10,7 +10,6 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
-import { DurationInput } from "@/components/common/duration-input";
 import { EmptyState } from "@/components/common/empty-state";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { PublicationFormFields } from "@/components/common/publication-form-fields";
@@ -27,6 +26,7 @@ import { Spinner } from "@/components/common/spinner";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { TabBar } from "@/components/common/tab-bar";
+import { TrackTiming } from "@/components/projects/track-timing";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -63,7 +63,6 @@ const optionalPositiveInt = z
   .refine((v) => v === "" || (/^\d+$/.test(v) && Number(v) > 0), "Must be a positive number");
 
 const editSchema = z.object({
-  maxPresentationSeconds: optionalPositiveInt,
   maxInWaitingArea: optionalPositiveInt,
   visibility: z.enum(["visible", "hidden"]),
   availableFrom: z.string(),
@@ -74,8 +73,6 @@ const CHALLENGE_TABS = ["content", "prizes", "judging", "winners", "publish", "h
 
 function toFormValues(challenge: Challenge): EditValues {
   return {
-    maxPresentationSeconds:
-      challenge.max_presentation_seconds != null ? String(challenge.max_presentation_seconds) : "",
     maxInWaitingArea:
       challenge.max_in_waiting_area != null ? String(challenge.max_in_waiting_area) : "",
     visibility: challenge.visibility,
@@ -95,10 +92,12 @@ function asQuestions(value: Question[] | null): Question[] {
 export function EditCard({
   challenge,
   canAdmin,
+  canEditTiming,
   onSaved,
 }: {
   challenge: Challenge;
   canAdmin: boolean;
+  canEditTiming: boolean;
   onSaved: () => void | Promise<void>;
 }) {
   const { t } = useLocale();
@@ -183,9 +182,6 @@ export function EditCard({
         // and this field is otherwise always present since Content/Judging
         // share one form (issue #423).
         ...(questionsChanged ? { judgingPanelCriteria: normalizeQuestions(questions) } : {}),
-        maxPresentationSeconds: values.maxPresentationSeconds
-          ? Number(values.maxPresentationSeconds)
-          : null,
         maxInWaitingArea: values.maxInWaitingArea ? Number(values.maxInWaitingArea) : null,
         ...(canAdmin
           ? {
@@ -295,19 +291,20 @@ export function EditCard({
             </SectionCard>
             <SectionCard variant="plain" title={t("judgingTimingTitle")}>
               <div className="grid gap-5 sm:grid-cols-2">
-                <FormField
-                  control={form.control}
-                  name="maxPresentationSeconds"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t("maxPresentationTime")}</FormLabel>
-                      <FormControl>
-                        <DurationInput value={field.value} onChange={field.onChange} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <div className="space-y-2">
+                  <p className="type-label">{t("presentationTimePerTeam")}</p>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm tabular-nums">
+                      {t("judgingMinutes", {
+                        // 8 minutes is the queue's default for an unset track (H39).
+                        minutes: String((challenge.target_seconds_per_team ?? 480) / 60),
+                      })}
+                    </span>
+                    {canEditTiming && (
+                      <TrackTiming iconOnly challengeId={challenge.id} onSaved={onSaved} />
+                    )}
+                  </div>
+                </div>
                 <FormField
                   control={form.control}
                   name="maxInWaitingArea"

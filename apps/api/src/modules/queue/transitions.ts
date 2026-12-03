@@ -456,7 +456,7 @@ export async function startPresentation(entryId: number, actorId: number): Promi
         ? pacedSeconds
         : ((
             await client.query<{ seconds: number | null }>(
-              `SELECT LEAST(min(c.target_seconds_per_team), min(c.max_presentation_seconds))::int AS seconds
+              `SELECT min(c.target_seconds_per_team)::int AS seconds
                  FROM queue_group_challenges own
                  JOIN queue_group_challenges sibling ON sibling.queue_group_id = own.queue_group_id
                  JOIN challenges c ON c.id = sibling.challenge_id

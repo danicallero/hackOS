@@ -11,7 +11,6 @@ import { PageLayout } from "@/components/common/page-layout";
 import { VisibilityBadge } from "@/components/common/publication-status";
 import { Spinner } from "@/components/common/spinner";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
-import { TrackTiming } from "@/components/projects/track-timing";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -84,11 +83,6 @@ export default function ChallengeDetailPage() {
       <PageHeader
         context={<BackLink href="/challenges" label={t("challenges")} />}
         title={textForDisplay(challenge.title)}
-        secondaryActions={
-          (canAdmin || me?.isSponsorRep || me?.isEnterpriseJudge) && (
-            <TrackTiming challengeId={id} onSaved={() => refetch()} />
-          )
-        }
         primaryAction={
           canAlert ? (
             <ChallengeAlertDialog challengeId={id} canTargetParticipants={canAdmin} />
@@ -102,7 +96,12 @@ export default function ChallengeDetailPage() {
         }
       />
 
-      <EditCard challenge={challenge} canAdmin={canAdmin} onSaved={() => refetch()} />
+      <EditCard
+        challenge={challenge}
+        canAdmin={canAdmin}
+        canEditTiming={Boolean(canAdmin || me?.isSponsorRep || me?.isEnterpriseJudge)}
+        onSaved={() => refetch()}
+      />
     </PageLayout>
   );
 }

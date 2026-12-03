@@ -54,7 +54,7 @@ const optionalPositiveInt = z
 
 const createSchema = z.object({
   enterpriseId: z.string().min(1, "Required"),
-  maxPresentationSeconds: optionalPositiveInt,
+  targetSeconds: optionalPositiveInt,
   maxInWaitingArea: optionalPositiveInt,
   visibility: z.enum(["visible", "hidden"]),
   availableFrom: z.string(),
@@ -87,7 +87,7 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
     resolver: zodResolver(createSchema),
     defaultValues: {
       enterpriseId: "",
-      maxPresentationSeconds: "",
+      targetSeconds: "",
       maxInWaitingArea: "",
       visibility: "hidden",
       availableFrom: "",
@@ -116,9 +116,7 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
         criteriaI18n: criteriaI18n.en.trim() ? i18nWithEnglishFallback(criteriaI18n) : null,
         prizes: normalizePrizes(prizes),
         judgingPanelCriteria: normalizeQuestions(questions),
-        maxPresentationSeconds: values.maxPresentationSeconds
-          ? Number(values.maxPresentationSeconds)
-          : null,
+        targetSeconds: values.targetSeconds ? Number(values.targetSeconds) : null,
         maxInWaitingArea: values.maxInWaitingArea ? Number(values.maxInWaitingArea) : null,
         mandatory: values.mandatory,
         availableFrom:
@@ -245,10 +243,10 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
               <div className="grid gap-5 sm:grid-cols-2">
                 <FormField
                   control={form.control}
-                  name="maxPresentationSeconds"
+                  name="targetSeconds"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t("maxPresentationTime")}</FormLabel>
+                      <FormLabel>{t("presentationTimePerTeam")}</FormLabel>
                       <FormControl>
                         <DurationInput value={field.value} onChange={field.onChange} />
                       </FormControl>

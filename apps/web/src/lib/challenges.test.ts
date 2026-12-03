@@ -20,7 +20,7 @@ function baseChallenge(overrides: Partial<Challenge> = {}): Challenge {
     judging_panel_criteria: [
       { key: "impact", label: "Impact", kind: "scale", min: 1, max: 5 },
     ] as never,
-    max_presentation_seconds: null,
+    target_seconds_per_team: null,
     max_in_waiting_area: null,
     visibility: "hidden",
     available_from: null,

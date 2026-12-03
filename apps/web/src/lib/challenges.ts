@@ -21,7 +21,8 @@ export interface Challenge {
   criteria_i18n: I18nText | null;
   prizes: Prize[] | null;
   judging_panel_criteria: Question[] | null;
-  max_presentation_seconds: number | null;
+  /** Presentation time per team (H39). */
+  target_seconds_per_team: number | null;
   max_in_waiting_area: number | null;
   mandatory?: boolean;
   visibility: Visibility;

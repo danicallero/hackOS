@@ -38,7 +38,7 @@ function snapshotOf(row: Record<string, unknown>) {
     criteria_i18n: row.criteria_i18n,
     prizes: row.prizes,
     judging_panel_criteria: row.judging_panel_criteria,
-    max_presentation_seconds: row.max_presentation_seconds,
+    target_seconds_per_team: row.target_seconds_per_team,
     max_in_waiting_area: row.max_in_waiting_area,
     mandatory: row.mandatory,
     visibility: row.visibility,
@@ -47,16 +47,16 @@ function snapshotOf(row: Record<string, unknown>) {
 }
 
 const EDITABLE_COLUMNS = `id, title, title_i18n, description, description_i18n, criteria,
-  criteria_i18n, prizes, judging_panel_criteria, max_presentation_seconds,
+  criteria_i18n, prizes, judging_panel_criteria, target_seconds_per_team,
   max_in_waiting_area, mandatory, visibility, available_from, created_at, updated_at`;
 
 const EDITABLE_COLUMNS_FROM_CHALLENGE = `c.id, c.title, c.title_i18n, c.description,
   c.description_i18n, c.criteria, c.criteria_i18n, c.prizes, c.judging_panel_criteria,
-  c.max_presentation_seconds, c.max_in_waiting_area, c.mandatory, c.visibility, c.available_from,
+  c.target_seconds_per_team, c.max_in_waiting_area, c.mandatory, c.visibility, c.available_from,
   c.created_at, c.updated_at`;
 
 const CREATE_RETURNING_COLUMNS = `id, author, title, title_i18n, description, description_i18n,
-  criteria, criteria_i18n, prizes, judging_panel_criteria, max_presentation_seconds,
+  criteria, criteria_i18n, prizes, judging_panel_criteria, target_seconds_per_team,
   max_in_waiting_area, mandatory, visibility, available_from, created_at, updated_at`;
 
 function challengeReadModel(row: Record<string, unknown>) {
@@ -270,7 +270,7 @@ export async function createChallenge(input: CreateChallengeBody, actorId: numbe
     const { rows } = await client.query(
       `INSERT INTO challenges
          (author, title, title_i18n, description, description_i18n, criteria, criteria_i18n,
-          prizes, judging_panel_criteria, max_presentation_seconds, max_in_waiting_area,
+          prizes, judging_panel_criteria, target_seconds_per_team, max_in_waiting_area,
           mandatory, visibility, available_from, is_test_account)
        VALUES ($1, $2, $3::jsonb, $4, $5::jsonb, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10, $11,
                $12, 'hidden', $13, $14)
@@ -287,7 +287,7 @@ export async function createChallenge(input: CreateChallengeBody, actorId: numbe
         input.judgingPanelCriteria === undefined
           ? null
           : JSON.stringify(input.judgingPanelCriteria),
-        input.maxPresentationSeconds ?? null,
+        input.targetSeconds ?? null,
         input.maxInWaitingArea ?? 2,
         input.mandatory ?? false,
         input.availableFrom ?? null,
@@ -564,8 +564,7 @@ export async function updateChallenge(
       put("prizes", patch.prizes === null ? null : JSON.stringify(patch.prizes), "::jsonb");
     if (patch.judgingPanelCriteria !== undefined)
       put("judging_panel_criteria", JSON.stringify(patch.judgingPanelCriteria), "::jsonb");
-    if (patch.maxPresentationSeconds !== undefined)
-      put("max_presentation_seconds", patch.maxPresentationSeconds);
+    if (patch.targetSeconds !== undefined) put("target_seconds_per_team", patch.targetSeconds);
     if (patch.maxInWaitingArea !== undefined) put("max_in_waiting_area", patch.maxInWaitingArea);
     if (patch.mandatory !== undefined) put("mandatory", patch.mandatory);
     if (patch.visibility !== undefined) put("visibility", patch.visibility);

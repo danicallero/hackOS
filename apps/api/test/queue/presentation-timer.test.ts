@@ -137,11 +137,8 @@ describe("presentation clock #926/#927", () => {
     ).toBe(2);
   });
 
-  it("captures the capped and squeezed room goal once at start", async () => {
-    await pool.query(
-      "UPDATE challenges SET target_seconds_per_team=600,max_presentation_seconds=300 WHERE id=$1",
-      [challenge],
-    );
+  it("captures the squeezed room goal once at start", async () => {
+    await pool.query("UPDATE challenges SET target_seconds_per_team=300 WHERE id=$1", [challenge]);
     await pool.query("UPDATE repos SET eligibility_override=true");
     const waiting = await createRepoWithTeam();
     await pool.query("UPDATE repos SET eligibility_override=true WHERE id=$1", [waiting.repoId]);
@@ -244,10 +241,7 @@ describe("presentation clock #926/#927", () => {
     expect((await action("resume-timer")).statusCode).toBe(409);
   });
   it("starts with the group target when the room pace cannot be computed", async () => {
-    await pool.query(
-      "UPDATE challenges SET target_seconds_per_team=420,max_presentation_seconds=360 WHERE id=$1",
-      [challenge],
-    );
+    await pool.query("UPDATE challenges SET target_seconds_per_team=360 WHERE id=$1", [challenge]);
     expect((await action("bring-in")).statusCode).toBe(200);
     await pool.query("DELETE FROM room_queue_state WHERE room_id=$1", [room]);
     const started = await action("start");
@@ -256,10 +250,7 @@ describe("presentation clock #926/#927", () => {
   });
 
   it("does not charge the starting team's own preparation against a tight schedule", async () => {
-    await pool.query(
-      "UPDATE challenges SET target_seconds_per_team=600,max_presentation_seconds=600 WHERE id=$1",
-      [challenge],
-    );
+    await pool.query("UPDATE challenges SET target_seconds_per_team=600 WHERE id=$1", [challenge]);
     await pool.query("UPDATE repos SET eligibility_override=true");
     const waiting = await createRepoWithTeam();
     await pool.query("UPDATE repos SET eligibility_override=true WHERE id=$1", [waiting.repoId]);
@@ -344,10 +335,21 @@ describe("presentation clock #926/#927", () => {
       "utf8",
     );
     const backfill = migration.match(/UPDATE queue_entries qe[\s\S]*?;/)?.[0] as string;
-    await pool.query(backfill);
-    const row = (
-      await pool.query("SELECT presentation_total_seconds FROM queue_entries WHERE id=$1", [entry])
-    ).rows[0];
-    expect(row.presentation_total_seconds).toBeNull();
+    // 0410 dropped the ceiling this old backfill reads; restore it for the replay only.
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("ALTER TABLE challenges ADD COLUMN max_presentation_seconds integer");
+      await client.query(backfill);
+      const row = (
+        await client.query("SELECT presentation_total_seconds FROM queue_entries WHERE id=$1", [
+          entry,
+        ])
+      ).rows[0];
+      expect(row.presentation_total_seconds).toBeNull();
+    } finally {
+      await client.query("ROLLBACK");
+      client.release();
+    }
   });
 });

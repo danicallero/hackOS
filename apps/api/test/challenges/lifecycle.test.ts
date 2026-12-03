@@ -318,10 +318,10 @@ describe("challenge lifecycle (H43-H45)", () => {
       method: "PATCH",
       url: `/api/challenges/${challengeId}`,
       headers: asUser(owner),
-      payload: { maxPresentationSeconds: 120 },
+      payload: { targetSeconds: 120 },
     });
     expect(sponsorTimingEdit.statusCode).toBe(200);
-    expect(sponsorTimingEdit.json().max_presentation_seconds).toBe(120);
+    expect(sponsorTimingEdit.json().target_seconds_per_team).toBe(120);
 
     const adminEdit = await server.inject({
       method: "PATCH",
@@ -333,7 +333,7 @@ describe("challenge lifecycle (H43-H45)", () => {
         criteria: "Admin criteria",
         prizes: [{ name: "Admin prize", link: null }],
         judgingPanelCriteria: [],
-        maxPresentationSeconds: 120,
+        targetSeconds: 120,
         maxInWaitingArea: 3,
         visibility: "hidden",
         availableFrom: null,
@@ -343,7 +343,7 @@ describe("challenge lifecycle (H43-H45)", () => {
     expect(adminEdit.json().description).toBe("Admin correction");
     expect(adminEdit.json().title).toBe("Admin title");
     expect(adminEdit.json().visibility).toBe("hidden");
-    expect(adminEdit.json().max_presentation_seconds).toBe(120);
+    expect(adminEdit.json().target_seconds_per_team).toBe(120);
     expect(adminEdit.json().max_in_waiting_area).toBe(3);
     const { rows: versions } = await pool.query(
       `SELECT snapshot FROM challenge_versions WHERE challenge_id = $1 ORDER BY id DESC LIMIT 1`,

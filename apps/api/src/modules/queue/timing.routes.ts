@@ -24,6 +24,7 @@ const access = {
   preHandler: requireChallengeJudgeOrCapability(
     CAPABILITIES.QUEUE_ADMIN,
     CAPABILITIES.CHALLENGES_MANAGE,
+    CAPABILITIES.SPONSORS_MANAGE,
   ),
 };
 export function registerTimingRoutes(app: FastifyInstance) {
