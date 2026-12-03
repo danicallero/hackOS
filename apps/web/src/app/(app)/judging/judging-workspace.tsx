@@ -388,6 +388,14 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
         progress={progress.data}
         pace={pace.data}
         challengeId={effectiveChallengeId}
+        judgingForm={
+          view?.challenge
+            ? {
+                title: view.challenge.title,
+                questions: view.challenge.judging_panel_criteria ?? [],
+              }
+            : null
+        }
         onTimingSaved={refreshLive}
         canJudge={canJudge}
         canOperate={canOperate}

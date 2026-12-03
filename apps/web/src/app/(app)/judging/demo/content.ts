@@ -8,6 +8,7 @@ import { projectDescriptionField } from "@hackos/shared/forms";
 import type { Question } from "@hackos/shared/questions";
 import type { TemplateField } from "@/lib/applications";
 import type { MessageKey, Translate } from "@/lib/i18n";
+import type { JudgingDemoForm } from "@/lib/judging-demo-form";
 import type { NativeProject, ProjectDefinition } from "@/lib/native-projects";
 import type { I18nText } from "@/lib/types";
 import {
@@ -236,15 +237,13 @@ function demoScore(question: Question, t: Translate): unknown {
   }
 }
 
-/** `panel` is a judging form to try; without one, the demo has its own. */
-export function buildDemoContent(
-  t: Translate,
-  panel: Question[] = demoPanel(t),
-): JudgingDemoContent {
+/** `form` is a judging form to try; without one, the demo has its own. */
+export function buildDemoContent(t: Translate, form?: JudgingDemoForm): JudgingDemoContent {
+  const panel = form?.questions ?? demoPanel(t);
   return {
     roomName: t("judgingDemoRoom"),
     otherRoomName: t("judgingDemoOtherRoom"),
-    challengeTitle: t("judgingDemoChallenge"),
+    challengeTitle: form?.title || t("judgingDemoChallenge"),
     enterpriseName: t("judgingDemoEnterprise"),
     panel,
     teams: [
@@ -375,6 +374,7 @@ export function buildDemoProject(
   definition: ProjectDefinition,
   t: Translate,
   origin: string,
+  challengeTitle = t("judgingDemoChallenge"),
 ): NativeProject | null {
   const project = ALL_PROJECTS.find((candidate) => candidate.repoId === repoId);
   if (!project) return null;
@@ -412,7 +412,7 @@ export function buildDemoProject(
       photoUrl: null,
     })),
     challenges: [
-      { id: DEMO_CHALLENGE_ID, title: t("judgingDemoChallenge"), mandatory: false },
+      { id: DEMO_CHALLENGE_ID, title: challengeTitle, mandatory: false },
       ...(project.otherChallenge
         ? [{ id: DEMO_OTHER_CHALLENGE_ID, title: t("judgingDemoOtherChallenge"), mandatory: false }]
         : []),

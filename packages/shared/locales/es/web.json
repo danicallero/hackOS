@@ -4604,7 +4604,7 @@
   "judgingDemoTryForm": "Probar en la demo",
   "judgingDemoBlocked": "El navegador ha bloqueado la pestaña nueva.",
   "judgingDemoFormGone": "Este formulario ya no está aquí",
-  "judgingDemoFormGoneDesc": "Vuelve a abrir la demo desde el editor del formulario.",
+  "judgingDemoFormGoneDesc": "Vuelve a abrir la demo desde el formulario o su sala.",
   "lateGrantAccountColumn": "Cuenta",
   "lateGrantAllow": "Habilitar",
   "lateGrantAutoAccept": "Aceptación automática",

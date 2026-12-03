@@ -68,7 +68,13 @@ export function createDemoSource(
         respond(() => engine.releaseLease(entryId, field)),
       getProject: (repoId) =>
         respond(() => {
-          const project = buildDemoProject(repoId, definition, t, window.location.origin);
+          const project = buildDemoProject(
+            repoId,
+            definition,
+            t,
+            window.location.origin,
+            content.challengeTitle,
+          );
           if (!project) throw new Error(`Unknown demo project ${repoId}`);
           return project;
         }),

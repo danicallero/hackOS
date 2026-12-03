@@ -21,7 +21,11 @@ import { EmptyState } from "@/components/common/empty-state";
 import { MultiSelect } from "@/components/common/multi-select";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { JudgingPanelBuilder, normalizeQuestions } from "@/components/common/questionnaire-builder";
+import {
+  JudgingPanelBuilder,
+  normalizeQuestions,
+  TryJudgingForm,
+} from "@/components/common/questionnaire-builder";
 import { QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { SectionCard } from "@/components/common/section-card";
 import { Spinner } from "@/components/common/spinner";
@@ -519,6 +523,7 @@ export default function QueueDetailPage() {
       {shared && meta && (
         <SectionCard
           title={t("mergedJudgingForm")}
+          action={<TryJudgingForm title={queue.group.display_name} questions={criteria} />}
           description={meta.evaluationStarted ? t("queueCriteriaLocked") : undefined}
           footer={
             !meta.evaluationStarted ? (

@@ -3,7 +3,6 @@
 // The judging workspace over the in-memory simulation (H29-H39,
 // docs/judging-demo.md). Reloading or resetting starts a new one.
 
-import type { Question } from "@hackos/shared/questions";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -18,7 +17,7 @@ import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
-import { readJudgingDemoForm } from "@/lib/judging-demo-form";
+import { isFromBuilder, type JudgingDemoForm, readJudgingDemoForm } from "@/lib/judging-demo-form";
 import { nativeProjects, type ProjectDefinition } from "@/lib/native-projects";
 import { useSessionContext } from "@/lib/session";
 import { JUDGING_ANCHORS, judgingAnchor } from "../judging-anchors";
@@ -54,7 +53,8 @@ export function JudgingDemo({ children }: { children?: React.ReactNode }) {
   const { t, language } = useLocale();
   const canUse = useCanUseJudgingDemo();
   const searchParams = useSearchParams();
-  const [panel] = useState(() => readJudgingDemoForm(searchParams));
+  const [judgingForm] = useState(() => readJudgingDemoForm(searchParams));
+  const [fromBuilder] = useState(() => isFromBuilder(searchParams));
   const form = useServerResource(["project-form"], () => nativeProjects.definition(), {
     enabled: canUse,
   });
@@ -76,7 +76,7 @@ export function JudgingDemo({ children }: { children?: React.ReactNode }) {
         <Spinner />
       </div>
     );
-  if (panel === null)
+  if (judgingForm === null)
     return (
       <EmptyState
         title={t("judgingDemoFormGone")}
@@ -94,7 +94,8 @@ export function JudgingDemo({ children }: { children?: React.ReactNode }) {
       // The invented teams are written in the language on screen.
       key={`${language}-${run}`}
       definition={form.data}
-      panel={panel}
+      judgingForm={judgingForm}
+      fromBuilder={fromBuilder}
       onReset={() => {
         // View project collapses the sidebar; the new run starts without it.
         setSidebarOpen(initialSidebar.current);
@@ -108,18 +109,20 @@ export function JudgingDemo({ children }: { children?: React.ReactNode }) {
 
 function JudgingDemoRun({
   definition,
-  panel,
+  judgingForm,
+  fromBuilder,
   onReset,
   children,
 }: {
   definition: ProjectDefinition;
-  panel: Question[] | undefined;
+  judgingForm: JudgingDemoForm | undefined;
+  fromBuilder: boolean;
   onReset: () => void;
   children?: React.ReactNode;
 }) {
   const { t } = useLocale();
   const { me } = useSessionContext();
-  const [content] = useState(() => buildDemoContent(t, panel));
+  const [content] = useState(() => buildDemoContent(t, judgingForm));
   const [engine] = useState(
     () =>
       new JudgingDemoEngine(content, {
@@ -156,7 +159,7 @@ function JudgingDemoRun({
   return (
     <JudgingDemoContext value={value}>
       <JudgingSourceProvider value={source}>
-        <JudgingWorkspace banner={<DemoBanner fromBuilder={panel !== undefined} />} />
+        <JudgingWorkspace banner={<DemoBanner fromBuilder={fromBuilder} />} />
         {tour > 0 && (
           <JudgingTour
             key={tour}

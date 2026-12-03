@@ -27,7 +27,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
 import { Modal } from "@/components/common/modal";
-import { JudgingPanelBuilder, normalizeQuestions } from "@/components/common/questionnaire-builder";
+import {
+  JudgingPanelBuilder,
+  normalizeQuestions,
+  TryJudgingForm,
+} from "@/components/common/questionnaire-builder";
 import { SectionCard } from "@/components/common/section-card";
 import { Spinner } from "@/components/common/spinner";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
@@ -424,7 +428,10 @@ function EnterpriseQueuesCard({
           <div className="space-y-5 pb-1">
             <h3 className="type-section-title">{t("sharedQueueStepReview")}</h3>
             <div>
-              <Label>{t("mergedJudgingForm")}</Label>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label>{t("mergedJudgingForm")}</Label>
+                <TryJudgingForm title={name} questions={reviewQuestions} />
+              </div>
               <p className="text-muted-foreground mt-1 text-sm text-pretty">
                 {t("sharedQueueReviewDescription")}
               </p>

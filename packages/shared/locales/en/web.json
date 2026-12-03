@@ -4604,7 +4604,7 @@
   "judgingDemoTryForm": "Try in the demo",
   "judgingDemoBlocked": "The browser blocked the new tab.",
   "judgingDemoFormGone": "This form is no longer here",
-  "judgingDemoFormGoneDesc": "Open the demo again from the form's editor.",
+  "judgingDemoFormGoneDesc": "Open the demo again from the form or its room.",
   "lateGrantAccountColumn": "Account",
   "lateGrantAllow": "Allow submission",
   "lateGrantAutoAccept": "Automatic acceptance",

@@ -13,7 +13,6 @@ import { EntityCombobox } from "@/components/common/entity-combobox";
 import { InfoHint } from "@/components/common/info-hint";
 import { PublicationFormFields } from "@/components/common/publication-form-fields";
 import {
-  JudgingPanelBuilder,
   MultilingualInput,
   normalizePrizes,
   normalizeQuestions,
@@ -45,6 +44,7 @@ import { enterprisesResource, fetchListResource } from "@/lib/list-resources";
 import { toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
 import { EditorSection } from "./editor-section";
+import { JudgingPanelSection } from "./judging-panel-section";
 import { MandatoryField } from "./mandatory-field";
 
 const STEPS = ["basics", "judging", "publish"] as const;
@@ -225,9 +225,7 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
           </TabsContent>
 
           <TabsContent value="judging" className="divide-y divide-border/60 pt-2">
-            <EditorSection title={t("judgingPanel")} hint={t("hintJudgingPanel")}>
-              <JudgingPanelBuilder value={questions} onChange={setQuestions} />
-            </EditorSection>
+            <JudgingPanelSection title={titleI18n} questions={questions} onChange={setQuestions} />
             <EditorSection title={t("judgingTimingTitle")}>
               <div className="grid gap-5 sm:grid-cols-2">
                 <FormField

@@ -11,6 +11,7 @@ import { GraduationCapIcon } from "@phosphor-icons/react/dist/csr/GraduationCap"
 import { PauseIcon } from "@phosphor-icons/react/dist/csr/Pause";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AlertModal } from "@/components/common/alert-modal";
 import { IconButton } from "@/components/common/icon-button";
 import { TrackTiming } from "@/components/projects/track-timing";
@@ -31,6 +32,7 @@ import {
 import { Surface } from "@/components/ui/surface";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
+import { type JudgingDemoForm, judgingDemoHref } from "@/lib/judging-demo-form";
 import { type ChallengeProgress, exportUrls, type Room, type RoomPace } from "@/lib/queue";
 import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
 import { useJudgingSource } from "./judging-source";
@@ -44,6 +46,7 @@ export function JudgingTopBar({
   progress,
   pace,
   challengeId,
+  judgingForm,
   onTimingSaved,
   canJudge,
   canOperate,
@@ -64,6 +67,8 @@ export function JudgingTopBar({
   progress: ChallengeProgress | null;
   pace: RoomPace | null;
   challengeId: number | null | undefined;
+  /** The form of the room on screen, for practising with it in the demo. */
+  judgingForm: JudgingDemoForm | null;
   onTimingSaved: () => void;
   canJudge: boolean;
   canOperate: boolean;
@@ -78,6 +83,7 @@ export function JudgingTopBar({
   onResume: () => void;
 }) {
   const { t } = useLocale();
+  const router = useRouter();
   const { api, demo } = useJudgingSource();
   return (
     <Surface padding="none" className="px-5 py-3">
@@ -131,7 +137,15 @@ export function JudgingTopBar({
               title={t("judgingDemoOpen")}
               variant="outline"
             >
-              <Link href="/judging/demo">
+              <Link
+                href="/judging/demo"
+                onNavigate={(event) => {
+                  const href = judgingForm && judgingDemoHref(judgingForm);
+                  if (!href) return;
+                  event.preventDefault();
+                  router.push(href);
+                }}
+              >
                 <GraduationCapIcon aria-hidden="true" className="size-4" />
               </Link>
             </IconButton>

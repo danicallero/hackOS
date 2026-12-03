@@ -15,7 +15,6 @@ import { EntityCombobox } from "@/components/common/entity-combobox";
 import { InfoHint } from "@/components/common/info-hint";
 import { PublicationFormFields } from "@/components/common/publication-form-fields";
 import {
-  JudgingPanelBuilder,
   MultilingualInput,
   normalizePrizes,
   normalizeQuestions,
@@ -56,6 +55,7 @@ import { toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
 import { cn } from "@/lib/utils";
 import { EditorSection } from "../editor-section";
+import { JudgingPanelSection } from "../judging-panel-section";
 import { MandatoryField } from "../mandatory-field";
 import { ChallengePreview } from "./challenge-preview";
 import { VersionHistory } from "./version-history";
@@ -311,9 +311,7 @@ export function EditCard({
           </TabsContent>
 
           <TabsContent value="judging" className="divide-y divide-border/60 pt-2">
-            <EditorSection title={t("judgingPanel")} hint={t("hintJudgingPanel")}>
-              <JudgingPanelBuilder value={questions} onChange={setQuestions} />
-            </EditorSection>
+            <JudgingPanelSection title={titleI18n} questions={questions} onChange={setQuestions} />
             <EditorSection title={t("judgingTimingTitle")}>
               <div className="grid gap-5 sm:grid-cols-2">
                 <div className="space-y-2">
