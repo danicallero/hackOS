@@ -23,8 +23,18 @@ export const fetchPublicEvent = (signal?: AbortSignal) =>
 export const fetchPublicChallenges = <T>(signal?: AbortSignal) =>
   api.get<{ items: T[] }>("/api/public/challenges", { signal });
 
+/** H11: a form whose window has ended, listed without its template. */
+export interface ClosedApplication {
+  id: number;
+  name: string;
+  granted_role_name: string | null;
+  close_at: string;
+}
+
 export const fetchPublicApplications = <T>(signal?: AbortSignal) =>
-  api.get<{ applications: T[] }>("/api/public/applications", { signal });
+  api.get<{ applications: T[]; closed?: ClosedApplication[] }>("/api/public/applications", {
+    signal,
+  });
 
 export const getPublicEvent = () => readServerState(PUBLIC_EVENT_KEY, fetchPublicEvent);
 
