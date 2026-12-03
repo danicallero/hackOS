@@ -1,7 +1,6 @@
 "use client";
 
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -12,10 +11,10 @@ import { HeroBleed } from "@/components/common/hero-bleed";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageTitle } from "@/components/common/page-title";
-import { SectionCard } from "@/components/common/section-card";
 import { Spinner } from "@/components/common/spinner";
-import { SponsorLogo } from "@/components/common/sponsor-logo";
 import { StatusBadge } from "@/components/common/status-badge";
+import { ProjectAsideBlock } from "@/components/projects/project-aside-block";
+import { asPrizes, ChallengeContent, ChallengeHeading } from "@/components/public/challenge-view";
 import {
   displayText,
   type PublicApplicationForm,
@@ -35,18 +34,6 @@ import {
 } from "@/lib/public-content";
 import { withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
-
-interface Prize {
-  name: string;
-  link?: string | null;
-}
-
-function asPrizes(value: unknown): Prize[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter(
-    (p): p is Prize => typeof p === "object" && p !== null && typeof (p as Prize).name === "string",
-  );
-}
 
 export default function PublicChallengePage() {
   const { language, t } = useLocale();
@@ -81,32 +68,20 @@ export default function PublicChallengePage() {
       {challenge && <PageTitle title={displayText(challenge.title, language)} />}
       {challenge ? (
         // Same blurred-logo backdrop as the company's own page (H44, H48).
-        <HeroBleed color={null} ambient={companyAmbient(challenge.enterprise)}>
+        <HeroBleed
+          color={null}
+          ambient={companyAmbient(challenge.enterprise)}
+          contentClassName="max-w-6xl"
+        >
           <BackLink
             href={authenticated ? "/event" : "/"}
             label={t(authenticated ? "eventInformation" : "home")}
           />
-          <header className="space-y-4 pt-4">
-            <h2 className="font-display text-3xl leading-tight text-balance sm:text-5xl">
-              {displayText(challenge.title, language)}
-            </h2>
-            <CompanyLink
-              href={authenticated ? `/companies/${challenge.enterprise.id}` : null}
-              className="flex items-center gap-3"
-            >
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-white p-1.5 shadow-sm dark:bg-card">
-                {challenge.enterprise.logoUrl && (
-                  <SponsorLogo
-                    logoUrl={challenge.enterprise.logoUrl}
-                    logoNegativeUrl={challenge.enterprise.logoNegativeUrl}
-                    alt=""
-                    className="max-h-full max-w-full object-contain"
-                  />
-                )}
-              </span>
-              <span className="text-sm font-medium">{challenge.enterprise.name}</span>
-            </CompanyLink>
-          </header>
+          <ChallengeHeading
+            title={displayText(challenge.title, language)}
+            enterprise={challenge.enterprise}
+            href={authenticated ? `/companies/${challenge.enterprise.id}` : null}
+          />
         </HeroBleed>
       ) : (
         <PageLayout width="reading">
@@ -157,69 +132,33 @@ export default function PublicChallengePage() {
 
         {challenge && (
           <article className="space-y-6">
-            <div
-              className={
-                winners.length > 0 || asPrizes(challenge.prizes).length > 0
-                  ? "grid items-start gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(16rem,2fr)]"
-                  : "max-w-prose"
+            <ChallengeContent
+              description={displayText(challenge.description, language)}
+              criteria={displayText(challenge.criteria, language)}
+              prizes={asPrizes(challenge.prizes)}
+              winners={
+                winners.length > 0 && (
+                  <ProjectAsideBlock title={t("winnersTabLabel")}>
+                    <ol className="divide-y divide-border/60">
+                      {winners.map((winner) => (
+                        <li key={winner.rank} className="space-y-3 py-3 first:pt-0 last:pb-0">
+                          <StatusBadge tone="success" icon={<TrophyIcon aria-hidden="true" />}>
+                            {t("rankLabel", { rank: winner.rank })}
+                          </StatusBadge>
+                          <p className="type-section-title text-balance">{winner.repoName}</p>
+                          <Button asChild variant="outline" size="sm">
+                            <Link href={`/gallery/${winner.repoId}`}>
+                              {t("openProject")}
+                              <ArrowRightIcon aria-hidden="true" />
+                            </Link>
+                          </Button>
+                        </li>
+                      ))}
+                    </ol>
+                  </ProjectAsideBlock>
+                )
               }
-            >
-              <div className="space-y-8">
-                <Lines text={displayText(challenge.description, language)} large />
-                {displayText(challenge.criteria, language) && (
-                  <section className="space-y-3 border-t border-border/60 pt-5">
-                    <h2 className="type-meta font-medium text-muted-foreground">
-                      {t("judgingCriteriaTitle")}
-                    </h2>
-                    <Lines text={displayText(challenge.criteria, language)} />
-                  </section>
-                )}
-              </div>
-              {(winners.length > 0 || asPrizes(challenge.prizes).length > 0) && (
-                <div className="space-y-6">
-                  {winners.length > 0 && (
-                    <SectionCard title={t("winnersTabLabel")}>
-                      <ol className="divide-y divide-border/60">
-                        {winners.map((winner) => (
-                          <li key={winner.rank} className="space-y-3 py-3 first:pt-0 last:pb-0">
-                            <StatusBadge tone="success" icon={<TrophyIcon aria-hidden="true" />}>
-                              {t("rankLabel", { rank: winner.rank })}
-                            </StatusBadge>
-                            <p className="type-section-title text-balance">{winner.repoName}</p>
-                            <Button asChild variant="outline" size="sm">
-                              <Link href={`/gallery/${winner.repoId}`}>
-                                {t("openProject")}
-                                <ArrowRightIcon aria-hidden="true" />
-                              </Link>
-                            </Button>
-                          </li>
-                        ))}
-                      </ol>
-                    </SectionCard>
-                  )}
-                  {asPrizes(challenge.prizes).length > 0 && (
-                    <SectionCard title={t("prizesLabel")}>
-                      <ul className="divide-y divide-border/60">
-                        {asPrizes(challenge.prizes).map((prize) => (
-                          <li key={prize.name} className="py-3 first:pt-0 last:pb-0">
-                            {prize.link ? (
-                              <Button asChild variant="outline" size="sm">
-                                <a href={prize.link} target="_blank" rel="noopener noreferrer">
-                                  {prize.name}
-                                  <ArrowSquareOutIcon aria-hidden="true" />
-                                </a>
-                              </Button>
-                            ) : (
-                              <span className="text-sm">{prize.name}</span>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    </SectionCard>
-                  )}
-                </div>
-              )}
-            </div>
+            />
 
             {!authenticated &&
               (applicationsLoading || applicationsFailed || hasOpenApplications) && (
@@ -259,47 +198,4 @@ export default function PublicChallengePage() {
 /** The hero is full-bleed, so the body sets its own reading width. */
 function Body({ children }: { children: React.ReactNode }) {
   return <PageLayout width="reading">{children}</PageLayout>;
-}
-
-function CompanyLink({
-  href,
-  className,
-  children,
-}: {
-  href: string | null;
-  className: string;
-  children: React.ReactNode;
-}) {
-  return href ? (
-    <Link href={href} className={`${className} row-link w-fit py-1.5`}>
-      {children}
-    </Link>
-  ) : (
-    <div className={className}>{children}</div>
-  );
-}
-
-/** Paragraphs split on blank lines; runs of "- " lines become a bulleted list. */
-function Lines({ text, large = false }: { text: string; large?: boolean }) {
-  const blocks = text.split(/\n{2,}/).map((block) => block.split("\n").filter(Boolean));
-  const textClass = large ? "text-base leading-relaxed" : "text-sm leading-relaxed";
-  return (
-    <div className="space-y-4">
-      {blocks.map((lines) => {
-        const key = lines.join("|");
-        const bullets = lines.every((line) => /^\s*[-•]\s+/.test(line));
-        return bullets ? (
-          <ul key={key} className={`list-disc space-y-1.5 pl-5 text-pretty ${textClass}`}>
-            {lines.map((line) => (
-              <li key={line}>{line.replace(/^\s*[-•]\s+/, "")}</li>
-            ))}
-          </ul>
-        ) : (
-          <p key={key} className={`whitespace-pre-line text-pretty ${textClass}`}>
-            {lines.join("\n")}
-          </p>
-        );
-      })}
-    </div>
-  );
 }

@@ -21,11 +21,19 @@ export interface Challenge {
   criteria_i18n: I18nText | null;
   prizes: Prize[] | null;
   judging_panel_criteria: Question[] | null;
-  max_presentation_seconds: number | null;
+  /** Presentation time per team (H39). */
+  target_seconds_per_team: number | null;
   max_in_waiting_area: number | null;
   mandatory?: boolean;
   visibility: Visibility;
   available_from: string | null;
+  /** Owning enterprise with its logos, on the single-challenge read. */
+  enterprise?: {
+    id: number;
+    name: string;
+    logoUrl: string | null;
+    logoNegativeUrl: string | null;
+  };
   /** Owning enterprise, joined by the list endpoints. */
   enterprise_name?: string | null;
   created_at: string;

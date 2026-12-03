@@ -58,6 +58,7 @@ export function TrackTiming({
     <>
       {iconOnly ? (
         <IconButton
+          type="button"
           ref={triggerRef}
           label={t("judgingTrackTiming")}
           title={t("judgingTrackTiming")}
@@ -68,7 +69,13 @@ export function TrackTiming({
           <PencilSimpleIcon aria-hidden="true" className="size-4" />
         </IconButton>
       ) : (
-        <Button ref={triggerRef} variant="outline" size="sm" onClick={() => setOpen(true)}>
+        <Button
+          type="button"
+          ref={triggerRef}
+          variant="outline"
+          size="sm"
+          onClick={() => setOpen(true)}
+        >
           {t("judgingTrackTiming")}
         </Button>
       )}

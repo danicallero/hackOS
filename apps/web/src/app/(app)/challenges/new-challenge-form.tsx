@@ -10,6 +10,7 @@ import { z } from "zod";
 import { ContextualError } from "@/components/common/contextual-error";
 import { DurationInput } from "@/components/common/duration-input";
 import { EntityCombobox } from "@/components/common/entity-combobox";
+import { InfoHint } from "@/components/common/info-hint";
 import { PublicationFormFields } from "@/components/common/publication-form-fields";
 import {
   JudgingPanelBuilder,
@@ -19,7 +20,6 @@ import {
   PrizeBuilder,
 } from "@/components/common/questionnaire-builder";
 import { SaveStatus } from "@/components/common/save-status";
-import { SectionCard } from "@/components/common/section-card";
 import { Spinner } from "@/components/common/spinner";
 import { SubmitButton } from "@/components/common/submit-button";
 import { TabBar } from "@/components/common/tab-bar";
@@ -33,7 +33,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
@@ -45,8 +44,10 @@ import { EMPTY_I18N } from "@/lib/i18n-text";
 import { enterprisesResource, fetchListResource } from "@/lib/list-resources";
 import { toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
+import { EditorSection } from "./editor-section";
+import { MandatoryField } from "./mandatory-field";
 
-const STEPS = ["basics", "prizes", "judging", "publish"] as const;
+const STEPS = ["basics", "judging", "publish"] as const;
 
 const optionalPositiveInt = z
   .string()
@@ -54,7 +55,7 @@ const optionalPositiveInt = z
 
 const createSchema = z.object({
   enterpriseId: z.string().min(1, "Required"),
-  maxPresentationSeconds: optionalPositiveInt,
+  targetSeconds: optionalPositiveInt,
   maxInWaitingArea: optionalPositiveInt,
   visibility: z.enum(["visible", "hidden"]),
   availableFrom: z.string(),
@@ -87,7 +88,7 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
     resolver: zodResolver(createSchema),
     defaultValues: {
       enterpriseId: "",
-      maxPresentationSeconds: "",
+      targetSeconds: "",
       maxInWaitingArea: "",
       visibility: "hidden",
       availableFrom: "",
@@ -98,7 +99,9 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
 
   async function onSubmit(values: CreateValues) {
     const title = titleI18n.en.trim();
-    if (!title) {
+    // H44: no title at all lets the API name it after the company; a
+    // translation alone still needs the English base.
+    if (!title && (titleI18n.es.trim() || titleI18n.gl.trim())) {
       toast.error(t("englishTitleRequired"), t("toastCreateChallenge"));
       setStep("basics");
       return;
@@ -106,8 +109,7 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
     try {
       const created = await api.post<Challenge>("/api/challenges", {
         enterpriseId: Number(values.enterpriseId),
-        title,
-        titleI18n: i18nWithEnglishFallback(titleI18n),
+        ...(title ? { title, titleI18n: i18nWithEnglishFallback(titleI18n) } : {}),
         description: descriptionI18n.en.trim() || undefined,
         descriptionI18n: descriptionI18n.en.trim()
           ? i18nWithEnglishFallback(descriptionI18n)
@@ -116,9 +118,7 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
         criteriaI18n: criteriaI18n.en.trim() ? i18nWithEnglishFallback(criteriaI18n) : null,
         prizes: normalizePrizes(prizes),
         judgingPanelCriteria: normalizeQuestions(questions),
-        maxPresentationSeconds: values.maxPresentationSeconds
-          ? Number(values.maxPresentationSeconds)
-          : null,
+        targetSeconds: values.targetSeconds ? Number(values.targetSeconds) : null,
         maxInWaitingArea: values.maxInWaitingArea ? Number(values.maxInWaitingArea) : null,
         mandatory: values.mandatory,
         availableFrom:
@@ -166,15 +166,14 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
         ) : null}
 
         <Tabs value={step} onValueChange={(value) => setStep(value)}>
-          <TabBar aria-label={t("challengeCreationSteps")}>
+          <TabBar width="content" aria-label={t("challengeCreationSteps")}>
             <TabsTrigger value="basics">{t("contentTabLabel")}</TabsTrigger>
-            <TabsTrigger value="prizes">{t("prizesTabLabel")}</TabsTrigger>
             <TabsTrigger value="judging">{t("judgingTabLabel")}</TabsTrigger>
             <TabsTrigger value="publish">{t("publishTabLabel")}</TabsTrigger>
           </TabBar>
 
-          <TabsContent value="basics" className="space-y-6 pt-4">
-            <SectionCard variant="plain" title={t("challengeBasicsTitle")}>
+          <TabsContent value="basics" className="divide-y divide-border/60 pt-2">
+            <EditorSection title={t("challengeBasicsTitle")}>
               <div className="space-y-5">
                 <FormField
                   control={form.control}
@@ -198,6 +197,7 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
                 />
                 <MultilingualInput
                   label={t("titleLabel")}
+                  optional
                   value={titleI18n}
                   onChange={setTitleI18n}
                 />
@@ -210,45 +210,37 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
                 />
                 <MultilingualInput
                   label={t("publicCriteria")}
+                  hint={<InfoHint label={t("publicCriteria")}>{t("hintPublicCriteria")}</InfoHint>}
                   optional
                   textarea
                   value={criteriaI18n}
                   onChange={setCriteriaI18n}
                 />
-                <FormField
-                  control={form.control}
-                  name="mandatory"
-                  render={({ field }) => (
-                    <FormItem className="flex items-center justify-between gap-4">
-                      <FormLabel>{t("mandatoryChallengeLabel")}</FormLabel>
-                      <FormControl>
-                        <Switch checked={field.value} onCheckedChange={field.onChange} />
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
               </div>
-            </SectionCard>
-          </TabsContent>
+            </EditorSection>
 
-          <TabsContent value="prizes" className="space-y-6 pt-4">
-            <SectionCard variant="plain" title={t("prizesLabel")}>
+            <EditorSection title={t("prizesLabel")} hint={t("hintPrizes")}>
               <PrizeBuilder value={prizes} onChange={setPrizes} />
-            </SectionCard>
+            </EditorSection>
           </TabsContent>
 
-          <TabsContent value="judging" className="space-y-6 pt-4">
-            <SectionCard variant="plain" title={t("judgingPanel")}>
+          <TabsContent value="judging" className="divide-y divide-border/60 pt-2">
+            <EditorSection title={t("judgingPanel")} hint={t("hintJudgingPanel")}>
               <JudgingPanelBuilder value={questions} onChange={setQuestions} />
-            </SectionCard>
-            <SectionCard variant="plain" title={t("judgingTimingTitle")}>
+            </EditorSection>
+            <EditorSection title={t("judgingTimingTitle")}>
               <div className="grid gap-5 sm:grid-cols-2">
                 <FormField
                   control={form.control}
-                  name="maxPresentationSeconds"
+                  name="targetSeconds"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t("maxPresentationTime")}</FormLabel>
+                      <div className="flex items-center gap-1">
+                        <FormLabel>{t("presentationTimePerTeam")}</FormLabel>
+                        <InfoHint label={t("presentationTimePerTeam")}>
+                          {t("hintPresentationTime")}
+                        </InfoHint>
+                      </div>
                       <FormControl>
                         <DurationInput value={field.value} onChange={field.onChange} />
                       </FormControl>
@@ -261,7 +253,12 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
                   name="maxInWaitingArea"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t("waitingRoomCapacity")}</FormLabel>
+                      <div className="flex items-center gap-1">
+                        <FormLabel>{t("waitingRoomCapacity")}</FormLabel>
+                        <InfoHint label={t("waitingRoomCapacity")}>
+                          {t("hintWaitingCapacity")}
+                        </InfoHint>
+                      </div>
                       <FormControl>
                         <Input type="number" min={0} {...field} />
                       </FormControl>
@@ -270,18 +267,21 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
                   )}
                 />
               </div>
-            </SectionCard>
+            </EditorSection>
           </TabsContent>
 
-          <TabsContent value="publish" className="space-y-6 pt-4">
-            <SectionCard variant="plain" title={t("publicationTitle")}>
+          <TabsContent value="publish" className="divide-y divide-border/60 pt-2">
+            <EditorSection title={t("publicationTitle")} hint={t("hintPublication")}>
               <PublicationFormFields
                 id="challenge-publication"
                 form={form}
                 scheduled={scheduledPublish}
                 setScheduled={setScheduledPublish}
               />
-            </SectionCard>
+            </EditorSection>
+            <EditorSection title={t("participationTitle")}>
+              <MandatoryField control={form.control} />
+            </EditorSection>
           </TabsContent>
         </Tabs>
 

@@ -38,7 +38,7 @@ function snapshotOf(row: Record<string, unknown>) {
     criteria_i18n: row.criteria_i18n,
     prizes: row.prizes,
     judging_panel_criteria: row.judging_panel_criteria,
-    max_presentation_seconds: row.max_presentation_seconds,
+    target_seconds_per_team: row.target_seconds_per_team,
     max_in_waiting_area: row.max_in_waiting_area,
     mandatory: row.mandatory,
     visibility: row.visibility,
@@ -47,16 +47,16 @@ function snapshotOf(row: Record<string, unknown>) {
 }
 
 const EDITABLE_COLUMNS = `id, title, title_i18n, description, description_i18n, criteria,
-  criteria_i18n, prizes, judging_panel_criteria, max_presentation_seconds,
+  criteria_i18n, prizes, judging_panel_criteria, target_seconds_per_team,
   max_in_waiting_area, mandatory, visibility, available_from, created_at, updated_at`;
 
 const EDITABLE_COLUMNS_FROM_CHALLENGE = `c.id, c.title, c.title_i18n, c.description,
   c.description_i18n, c.criteria, c.criteria_i18n, c.prizes, c.judging_panel_criteria,
-  c.max_presentation_seconds, c.max_in_waiting_area, c.mandatory, c.visibility, c.available_from,
+  c.target_seconds_per_team, c.max_in_waiting_area, c.mandatory, c.visibility, c.available_from,
   c.created_at, c.updated_at`;
 
 const CREATE_RETURNING_COLUMNS = `id, author, title, title_i18n, description, description_i18n,
-  criteria, criteria_i18n, prizes, judging_panel_criteria, max_presentation_seconds,
+  criteria, criteria_i18n, prizes, judging_panel_criteria, target_seconds_per_team,
   max_in_waiting_area, mandatory, visibility, available_from, created_at, updated_at`;
 
 function challengeReadModel(row: Record<string, unknown>) {
@@ -93,7 +93,13 @@ function panelIsLocked(challengeId: number): Promise<boolean> {
 
 export async function getChallenge(challengeId: number, fixtureMarker = false) {
   const { rows } = await pool.query(
-    `SELECT ${EDITABLE_COLUMNS} FROM challenges WHERE id = $1 AND is_test_account = $2`,
+    `SELECT ${EDITABLE_COLUMNS_FROM_CHALLENGE},
+            jsonb_build_object('id', ent.id, 'name', ent.name, 'logoUrl', ent.logo_url,
+              'logoNegativeUrl', COALESCE(ent.logo_negative_url, ent.logo_url)) AS enterprise
+       FROM challenges c
+       JOIN sponsors author ON author.id = c.author
+       JOIN enterprises ent ON ent.id = author.enterprise_id
+      WHERE c.id = $1 AND c.is_test_account = $2`,
     [challengeId, fixtureMarker],
   );
   if (!rows[0]) throw new NotFoundError("Challenge not found", { challengeId });
@@ -260,7 +266,21 @@ export async function createChallenge(input: CreateChallengeBody, actorId: numbe
     const authorId = await ensureEnterpriseSponsorAnchor(client, input.enterpriseId);
     // title/criteria stay in sync with their i18n .en so plain-string consumers
     // (queue, projects, exports) keep working.
-    const title = input.titleI18n?.en.trim() || input.title;
+    let titleI18n = input.titleI18n;
+    let title = titleI18n?.en.trim() || input.title;
+    if (!title) {
+      const { rows: named } = await client.query<{ name: string }>(
+        `SELECT name FROM enterprises WHERE id = $1`,
+        [input.enterpriseId],
+      );
+      const name = named[0]!.name;
+      titleI18n = {
+        en: `${name} challenge`,
+        es: `Reto de ${name}`,
+        gl: `Reto de ${name}`,
+      };
+      title = titleI18n.en;
+    }
     const description = input.descriptionI18n
       ? input.descriptionI18n.en
       : (input.description ?? "");
@@ -270,7 +290,7 @@ export async function createChallenge(input: CreateChallengeBody, actorId: numbe
     const { rows } = await client.query(
       `INSERT INTO challenges
          (author, title, title_i18n, description, description_i18n, criteria, criteria_i18n,
-          prizes, judging_panel_criteria, max_presentation_seconds, max_in_waiting_area,
+          prizes, judging_panel_criteria, target_seconds_per_team, max_in_waiting_area,
           mandatory, visibility, available_from, is_test_account)
        VALUES ($1, $2, $3::jsonb, $4, $5::jsonb, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10, $11,
                $12, 'hidden', $13, $14)
@@ -278,7 +298,7 @@ export async function createChallenge(input: CreateChallengeBody, actorId: numbe
       [
         authorId,
         title,
-        input.titleI18n ? JSON.stringify(input.titleI18n) : null,
+        titleI18n ? JSON.stringify(titleI18n) : null,
         description,
         input.descriptionI18n ? JSON.stringify(input.descriptionI18n) : null,
         criteria,
@@ -287,7 +307,7 @@ export async function createChallenge(input: CreateChallengeBody, actorId: numbe
         input.judgingPanelCriteria === undefined
           ? null
           : JSON.stringify(input.judgingPanelCriteria),
-        input.maxPresentationSeconds ?? null,
+        input.targetSeconds ?? null,
         input.maxInWaitingArea ?? 2,
         input.mandatory ?? false,
         input.availableFrom ?? null,
@@ -509,6 +529,11 @@ export async function updateChallenge(
         challengeId,
       });
     }
+    if (access === "owner" && patch.mandatory !== undefined) {
+      throw new ForbiddenError("Only staff can make a challenge mandatory", {
+        challengeId,
+      });
+    }
     if (access === "owner" && patch.visibility !== undefined) {
       throw new ForbiddenError("Challenge visibility can only be edited by admins", {
         challengeId,
@@ -559,8 +584,7 @@ export async function updateChallenge(
       put("prizes", patch.prizes === null ? null : JSON.stringify(patch.prizes), "::jsonb");
     if (patch.judgingPanelCriteria !== undefined)
       put("judging_panel_criteria", JSON.stringify(patch.judgingPanelCriteria), "::jsonb");
-    if (patch.maxPresentationSeconds !== undefined)
-      put("max_presentation_seconds", patch.maxPresentationSeconds);
+    if (patch.targetSeconds !== undefined) put("target_seconds_per_team", patch.targetSeconds);
     if (patch.maxInWaitingArea !== undefined) put("max_in_waiting_area", patch.maxInWaitingArea);
     if (patch.mandatory !== undefined) put("mandatory", patch.mandatory);
     if (patch.visibility !== undefined) put("visibility", patch.visibility);

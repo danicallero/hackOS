@@ -223,11 +223,9 @@ export default function MyApplicationsPage() {
             >
               <div className="min-w-0 space-y-0.5">
                 <div className="text-muted-foreground text-pretty font-medium">{f.name}</div>
-                <div className="text-muted-foreground text-xs">
-                  {[f.granted_role_name, formatEventDate(f.close_at, language, "dateTime")]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </div>
+                {f.granted_role_name && (
+                  <div className="text-muted-foreground text-xs">{f.granted_role_name}</div>
+                )}
               </div>
               <StatusBadge className="shrink-0" tone="neutral">
                 {t("applicationClosed")}

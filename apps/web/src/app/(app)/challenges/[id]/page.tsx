@@ -6,16 +6,16 @@ import { useParams } from "next/navigation";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { PageHeader } from "@/components/common/page-header";
-import { PageLayout } from "@/components/common/page-layout";
+import { HeroBleed } from "@/components/common/hero-bleed";
+import { PageTitle } from "@/components/common/page-title";
 import { VisibilityBadge } from "@/components/common/publication-status";
 import { Spinner } from "@/components/common/spinner";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
-import { TrackTiming } from "@/components/projects/track-timing";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type Challenge, textForDisplay } from "@/lib/challenges";
+import { companyAmbient } from "@/lib/company";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 import { ChallengeAlertDialog } from "./challenge-alert-dialog";
@@ -78,31 +78,44 @@ export default function ChallengeDetailPage() {
     );
   }
 
-  return (
-    <PageLayout width="reading">
-      {stale && <StaleDataNotice onRetry={() => refetch()} />}
-      <PageHeader
-        context={<BackLink href="/challenges" label={t("challenges")} />}
-        title={textForDisplay(challenge.title)}
-        secondaryActions={
-          (canAdmin || me?.isSponsorRep || me?.isEnterpriseJudge) && (
-            <TrackTiming challengeId={id} onSaved={() => refetch()} />
-          )
-        }
-        primaryAction={
-          canAlert ? (
-            <ChallengeAlertDialog challengeId={id} canTargetParticipants={canAdmin} />
-          ) : undefined
-        }
-        state={
-          <VisibilityBadge
-            visibility={challenge.visibility}
-            availableFrom={challenge.available_from}
-          />
-        }
-      />
+  const title = textForDisplay(challenge.title);
 
-      <EditCard challenge={challenge} canAdmin={canAdmin} onSaved={() => refetch()} />
-    </PageLayout>
+  return (
+    <EditCard
+      challenge={challenge}
+      canAdmin={canAdmin}
+      canEditTiming={Boolean(canAdmin || me?.isSponsorRep || me?.isEnterpriseJudge)}
+      onSaved={() => refetch()}
+      renderHeader={(preview) => (
+        <HeroBleed
+          color={null}
+          ambient={challenge.enterprise && companyAmbient(challenge.enterprise)}
+        >
+          <BackLink href="/challenges" label={t("challenges")} />
+          {stale && <StaleDataNotice onRetry={() => refetch()} />}
+          <header className="space-y-4 pt-2">
+            <PageTitle title={title} />
+            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+              <h1 className="min-w-0 font-display text-3xl leading-tight text-balance wrap-anywhere sm:text-5xl">
+                {title}
+              </h1>
+              <div className="flex shrink-0 flex-wrap items-center gap-1 sm:pt-2">
+                {preview}
+                {canAlert && (
+                  <ChallengeAlertDialog challengeId={id} canTargetParticipants={canAdmin} />
+                )}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <VisibilityBadge
+                visibility={challenge.visibility}
+                availableFrom={challenge.available_from}
+              />
+              {challenge.enterprise && <p className="type-label">{challenge.enterprise.name}</p>}
+            </div>
+          </header>
+        </HeroBleed>
+      )}
+    />
   );
 }

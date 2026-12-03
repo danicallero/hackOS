@@ -801,8 +801,12 @@ repeats the active state (Today appears only when it moves you somewhere).
   Keep the page header above them. The selected tab already names the panel:
   do not repeat it as an immediate `h2`; give distinct subsections their own
   headings. Statistics phase uses `width="content"` in its control row. Use a route for a different subject/workflow.
-  Record management pages with several distinct views (challenge: Content,
-  Prizes, Judging, Winners, Publish, History; company: Profile, Challenges,
+  The challenge editor (H44) opens with the record hero (`HeroBleed`, as a
+  project does); below it, and in the creation form, it is laid out like
+  Profile and account: content-width tabs (Content, Judging, Winners,
+  Publish) over open sections divided by hairlines, a dot on a tab with
+  unsaved edits.
+  Record management pages with several distinct views (company: Profile, Challenges,
   Judges, Members, Stand tags) keep the header fixed above the `TabBar` and
   render each tab as a single column of open sections (hairlines, no nested
   cards). A tab's only section carries no title; sections that differ from the

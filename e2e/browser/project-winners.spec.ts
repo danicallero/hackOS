@@ -27,7 +27,7 @@ test("organizer schedules private challenge winners", async ({ page }, info) => 
           title_i18n: null,
           description_i18n: null,
           criteria_i18n: null,
-          max_presentation_seconds: 300,
+          target_seconds_per_team: 300,
           max_in_waiting_area: 2,
           visibility: "visible",
           available_from: null,

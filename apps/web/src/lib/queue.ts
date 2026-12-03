@@ -154,8 +154,6 @@ export interface RoomPace {
   exceedsJudgingClose?: boolean;
   roomId: number;
   desiredMinutesPerTeam: number;
-  /** The challenge's own max_presentation_seconds, in minutes; null if unset. */
-  challengeMaxMinutes: number | null;
   /** Rooms (across the event) sharing this challenge's queue. */
   roomCount: number;
   pendingCount: number;
