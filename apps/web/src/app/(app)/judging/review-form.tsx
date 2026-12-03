@@ -606,7 +606,7 @@ export function ReviewForm({
           </div>
         )}
       </div>
-      <footer className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-end gap-2 px-4 pb-3 [&>*]:pointer-events-auto">
+      <footer className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-end gap-2 px-4 pb-3 max-sm:[&>*]:px-3 [&>*]:pointer-events-auto">
         <Button
           {...judgingAnchor(JUDGING_ANCHORS.saveDraft, entryId)}
           variant="outline"
@@ -623,7 +623,7 @@ export function ReviewForm({
             onClick={() => save(true)}
             loading={saving}
           >
-            <CheckCircleIcon aria-hidden="true" className="size-4" />
+            <CheckCircleIcon aria-hidden="true" className="size-4 max-sm:hidden" />
             {t("submitReview")}
           </Button>
         )}
