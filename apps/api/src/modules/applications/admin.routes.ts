@@ -17,6 +17,7 @@ import {
   requireRoleAssignmentAuthorityMany,
 } from "../identity/role-authority.js";
 import { grantedRoleNameSql } from "./granted-role.js";
+import { activeLateGrant, lateGrantedFormIds } from "./late-grants.js";
 import type { TemplateField } from "./schemas.js";
 import {
   createApplicationSchema,
@@ -153,7 +154,7 @@ export function registerAdminRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List open application forms",
         description:
-          "Anonymous read of every application form whose window is open (H11), OR the caller is authenticated and already invited (H10) — the invitee bypass an admin/review capability would otherwise gate. `closed` summarizes (no template) the forms whose window has ended and that the caller cannot apply to.",
+          "Anonymous read of every application form whose window is open (H11), OR the caller is authenticated and already invited or holds a late submission permit for the form (H10) — the bypass an admin/review capability would otherwise gate. `closed` summarizes (no template) the forms whose window has ended and that the caller cannot apply to.",
       },
     },
     async (req) => {
@@ -175,9 +176,21 @@ export function registerAdminRoutes(app: FastifyInstance): void {
           for (const draft of drafts) returnedDraftIds.add(Number(draft.application_id));
         }
       }
-      const open = rows.filter(
-        (form) => isWindowOpen(form) || invited || returnedDraftIds.has(Number(form.id)),
-      );
+      const grantedIds =
+        req.userId != null ? await lateGrantedFormIds(pool, req.userId) : new Set<number>();
+      const open = rows
+        .filter(
+          (form) =>
+            isWindowOpen(form) ||
+            invited ||
+            returnedDraftIds.has(Number(form.id)) ||
+            grantedIds.has(Number(form.id)),
+        )
+        .map((form) =>
+          grantedIds.has(Number(form.id))
+            ? { ...form, late_grant: true, waitlist_enabled: false }
+            : form,
+        );
       const openIds = new Set(open.map((form) => form.id));
       const now = new Date();
       const closed = rows
@@ -199,7 +212,7 @@ export function registerAdminRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Get one open application form",
         description:
-          "Anonymous read of a single form's template (H11), so a client can render it. 404 while the window is closed, unless the caller is an already-invited participant (H10).",
+          "Anonymous read of a single form's template (H11), so a client can render it. 404 while the window is closed, unless the caller is an already-invited participant or holds a late submission permit (H10).",
         params: idParamSchema,
       },
     },
@@ -210,13 +223,16 @@ export function registerAdminRoutes(app: FastifyInstance): void {
       );
       const found = rows[0];
       if (!found) throw new NotFoundError("Application not open");
-      if (!isWindowOpen(found)) {
+      const lateGrant =
+        req.userId != null ? await activeLateGrant(pool, req.params.id, req.userId) : undefined;
+      if (!isWindowOpen(found) && !lateGrant) {
         const invited = req.userId ? await isInvitedParticipant(pool, req.userId) : false;
         if (!invited && !(await hasReturnedDraftAccess(req.params.id, req.userId))) {
           throw new NotFoundError("Application not open");
         }
       }
-      return found;
+      // H10: a permit holder is not applying for a place on the waitlist.
+      return lateGrant ? { ...found, late_grant: true, waitlist_enabled: false } : found;
     },
   );
 

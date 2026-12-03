@@ -33,7 +33,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLiveReload } from "@/hooks/use-live-reload";
-import { canAccessSponsorWorkspace } from "@/lib/challenges";
+import { canAccessSponsorWorkspace, textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import {
   getAssignableRooms,
@@ -63,7 +63,7 @@ export function filterQueueEntriesBySearch(
 }
 
 export default function QueueDetailPage() {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const params = useParams<{ id: string }>();
   const queueGroupId = Number(params.id);
   const { canAny, me } = useSessionContext();
@@ -541,7 +541,7 @@ export default function QueueDetailPage() {
             <ul className="space-y-2">
               {criteria.map((question) => (
                 <li key={question.key} className="rounded-md border px-3 py-2 text-sm">
-                  {question.label.en || question.key}
+                  {textForDisplay(question.label, language) || question.key}
                 </li>
               ))}
             </ul>

@@ -194,6 +194,8 @@ export function PrizeBuilder({
             onChange={(event) => update(index, { link: event.target.value })}
           />
           <IconButton
+            variant="ghost"
+            size="icon-sm"
             label={t("removePrizeAria", { index: index + 1 })}
             onClick={() => remove(index)}
           >
@@ -444,6 +446,8 @@ function JudgingQuestionRow({
     <div className="flex items-center gap-1">
       {dragHandle}
       <IconButton
+        variant="ghost"
+        size="icon-sm"
         label={t("moveFieldUp")}
         className="text-muted-foreground hover:text-foreground"
         disabled={disabled || index === 0}
@@ -452,6 +456,8 @@ function JudgingQuestionRow({
         <ArrowUpIcon aria-hidden="true" className="size-4" />
       </IconButton>
       <IconButton
+        variant="ghost"
+        size="icon-sm"
         label={t("moveFieldDown")}
         className="text-muted-foreground hover:text-foreground"
         disabled={disabled || index === count - 1}
@@ -592,6 +598,8 @@ function JudgingQuestionRow({
 
       <div className="flex flex-wrap items-center gap-1">
         <IconButton
+          variant="ghost"
+          size="icon-sm"
           type="button"
           label={t("duplicateQuestion")}
           onClick={onDuplicate}
@@ -600,6 +608,8 @@ function JudgingQuestionRow({
           <CopyIcon className="size-4" aria-hidden="true" />
         </IconButton>
         <IconButton
+          variant="ghost"
+          size="icon-sm"
           type="button"
           label={t("removeField")}
           className="text-destructive"
@@ -753,6 +763,8 @@ function OptionsBuilder({
                   {open ? t("hideTranslations") : t("addTranslations")}
                 </Button>
                 <IconButton
+                  variant="ghost"
+                  size="icon-sm"
                   label={t("removeOptionAria", { index: index + 1 })}
                   disabled={disabled}
                   onClick={() =>

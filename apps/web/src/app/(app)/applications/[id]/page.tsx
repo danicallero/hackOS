@@ -13,6 +13,8 @@
 //     send/resend/re-accept/revoke/confirm-override action strictly on
 //     applications:decide, so widening tab *visibility* to reviewers doesn't
 //     widen what they can do (H57). Optional stats strip needs logistics:stats.
+//   • Late submissions (applications:decide) — permits for existing accounts to
+//     submit outside the window (H10, H12).
 //   • Duplicates (applications:review) — pairs that look like one person
 //     applying twice; proposing a merge needs applications:edit-response.
 //
@@ -21,6 +23,7 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { ClockCountdownIcon } from "@phosphor-icons/react/dist/csr/ClockCountdown";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
 import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
@@ -63,6 +66,7 @@ import { useUrlTab } from "@/lib/url-tab";
 import { applicationFunnel } from "../../logistics/stats/funnel";
 import { FunnelSummary } from "../../logistics/stats/funnel-summary";
 import { DuplicatesTab } from "./duplicates-tab";
+import { LateGrantsTab } from "./late-grants-tab";
 import { ApplicationDangerZone, MetadataCard } from "./metadata-card";
 import { useSharedResponseFilters } from "./response-filters";
 import { ResponsesTab } from "./responses-tab";
@@ -87,9 +91,11 @@ export default function ApplicationDetailPage() {
     canSeeDecisions ? "outbox" : null,
     canSeeDecisions ? "sent" : null,
     canManage ? "builder" : null,
+    canDecide ? "late" : null,
     canReview ? "duplicates" : null,
   ].filter(
-    (value): value is "builder" | "review" | "outbox" | "sent" | "duplicates" => value !== null,
+    (value): value is "builder" | "review" | "outbox" | "sent" | "late" | "duplicates" =>
+      value !== null,
   );
   // Access to this page already requires one of manage/review/decide (nav.ts),
   // so applicationTabs is never empty — the first gated tab is a safe default.
@@ -244,12 +250,16 @@ export default function ApplicationDetailPage() {
                   unsaved edit visible even while looking at the other card,
                   or after switching away to a different tab. */}
               {builderDirty && tab !== "builder" && <SaveStatus state="unsaved" />}
-              {(canManage || canReview) && (
+              {(canManage || canReview || canDecide) && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <IconButton
                       label={t("applicationSettings")}
-                      variant={tab === "builder" || tab === "duplicates" ? "secondary" : "outline"}
+                      variant={
+                        tab === "builder" || tab === "late" || tab === "duplicates"
+                          ? "secondary"
+                          : "outline"
+                      }
                     >
                       <GearSixIcon aria-hidden="true" />
                     </IconButton>
@@ -259,6 +269,12 @@ export default function ApplicationDetailPage() {
                       <DropdownMenuItem onSelect={() => void changeTab("builder")}>
                         <ListChecksIcon aria-hidden="true" />
                         {t("formTabLabel")}
+                      </DropdownMenuItem>
+                    )}
+                    {canDecide && (
+                      <DropdownMenuItem onSelect={() => void changeTab("late")}>
+                        <ClockCountdownIcon aria-hidden="true" />
+                        {t("lateGrantsTab")}
                       </DropdownMenuItem>
                     )}
                     {canReview && (
@@ -402,6 +418,12 @@ export default function ApplicationDetailPage() {
                 shared={sharedFilters}
                 scope={scopeTabs}
               />
+            </TabsContent>
+          )}
+          {canDecide && (
+            <TabsContent value="late" className="space-y-4 pt-2">
+              {scopeTabs}
+              <LateGrantsTab id={id} />
             </TabsContent>
           )}
           {canReview && (

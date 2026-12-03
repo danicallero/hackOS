@@ -4604,5 +4604,16 @@
   "judgingDemoTryForm": "Probar en la demo",
   "judgingDemoBlocked": "El navegador ha bloqueado la pestaña nueva.",
   "judgingDemoFormGone": "Este formulario ya no está aquí",
-  "judgingDemoFormGoneDesc": "Vuelve a abrir la demo desde el formulario o su sala."
+  "judgingDemoFormGoneDesc": "Vuelve a abrir la demo desde el formulario o su sala.",
+  "lateGrantAccountColumn": "Cuenta",
+  "lateGrantAllow": "Habilitar",
+  "lateGrantAutoAccept": "Aceptación automática",
+  "lateGrantCouldNotLoad": "No se pudieron cargar las habilitaciones",
+  "lateGrantExpired": "Caducada",
+  "lateGrantExpiresColumn": "Válida hasta",
+  "lateGrantNoExpiry": "Sin caducidad",
+  "lateGrantNone": "Ninguna cuenta habilitada",
+  "lateGrantOutcomeColumn": "Al presentar",
+  "lateGrantRevoke": "Revocar",
+  "lateGrantsTab": "Fuera de plazo"
 }

@@ -202,7 +202,7 @@ export default function MyApplicationsPage() {
                     </span>
                   )}
                   {f.granted_role_name && <span>{f.granted_role_name}</span>}
-                  {f.close_at
+                  {f.close_at && !f.late_grant
                     ? t("closesInline", { date: formatEventDate(f.close_at, language, "dateTime") })
                     : ""}
                 </div>

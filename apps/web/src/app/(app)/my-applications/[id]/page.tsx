@@ -135,7 +135,7 @@ export default function MyApplicationDetailPage() {
     // closed form 404s but the applicant may still have a response to view. The
     // intolerance dictionary feeds the dietary field for participant/mentor forms.
     const [formRes, respRes, intolRes] = await Promise.allSettled([
-      api.get<PublicForm>(`/api/public/applications/${id}`),
+      api.get<PublicForm>(`/api/public/applications/${id}`, { credentials: "include" }),
       api.get<MyResponseDetail>(`/api/applications/${id}/response`),
       getFoodIntolerances(),
     ]);

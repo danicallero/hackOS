@@ -31,9 +31,12 @@ export interface ClosedApplication {
   close_at: string;
 }
 
+// H10: the open list depends on the viewer (invites and late submission
+// permits), so it carries the session unlike other public reads.
 export const fetchPublicApplications = <T>(signal?: AbortSignal) =>
   api.get<{ applications: T[]; closed?: ClosedApplication[] }>("/api/public/applications", {
     signal,
+    credentials: "include",
   });
 
 export const getPublicEvent = () => readServerState(PUBLIC_EVENT_KEY, fetchPublicEvent);

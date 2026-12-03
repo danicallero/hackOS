@@ -4604,5 +4604,16 @@
   "judgingDemoTryForm": "Try in the demo",
   "judgingDemoBlocked": "The browser blocked the new tab.",
   "judgingDemoFormGone": "This form is no longer here",
-  "judgingDemoFormGoneDesc": "Open the demo again from the form or its room."
+  "judgingDemoFormGoneDesc": "Open the demo again from the form or its room.",
+  "lateGrantAccountColumn": "Account",
+  "lateGrantAllow": "Allow submission",
+  "lateGrantAutoAccept": "Automatic acceptance",
+  "lateGrantCouldNotLoad": "Could not load late submissions",
+  "lateGrantExpired": "Expired",
+  "lateGrantExpiresColumn": "Valid until",
+  "lateGrantNoExpiry": "No expiry",
+  "lateGrantNone": "No accounts enabled",
+  "lateGrantOutcomeColumn": "On submit",
+  "lateGrantRevoke": "Revoke",
+  "lateGrantsTab": "Late submissions"
 }
