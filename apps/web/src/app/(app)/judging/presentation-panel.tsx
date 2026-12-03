@@ -15,7 +15,6 @@ import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { QueueStatusDot } from "@/components/common/queue-status-badge";
-import { useProjectGithubActivity } from "@/components/projects/github-activity";
 import { ProjectAnswers } from "@/components/projects/project-answers";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -23,7 +22,6 @@ import { Separator } from "@/components/ui/separator";
 import { Surface } from "@/components/ui/surface";
 import { useNow } from "@/hooks/use-now";
 import { useServerResource } from "@/hooks/use-server-resource";
-import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import type { Challenge } from "@/lib/challenges";
 import { API_URL } from "@/lib/env";
@@ -34,11 +32,12 @@ import {
   preparationElapsedSeconds,
   presentationTimerState,
 } from "@/lib/judging-workspace";
-import type { NativeProject } from "@/lib/native-projects";
-import { getRepoChallenges, type QueueEntry } from "@/lib/queue";
+import type { QueueEntry } from "@/lib/queue";
 import { cn } from "@/lib/utils";
 import { challengeName, entryLabel, secondsLabel } from "./helpers";
+import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
 import { JudgingEmptyState } from "./judging-empty-state";
+import { useJudgingSource } from "./judging-source";
 
 /** Opens the link in a new tab, then lets the evaluation window follow so it ends up in front. */
 function openProjectLink(
@@ -96,6 +95,7 @@ export function PresentationPanel({
   ) => void;
 }) {
   const { t } = useLocale();
+  const { projectHref } = useJudgingSource();
   const isPresenting = entry?.status === "presenting";
   const isReady = entry?.status === "in_room";
   // H33 (#59): a team that already reached the room or the stage can be sent
@@ -112,6 +112,7 @@ export function PresentationPanel({
   return (
     <Surface
       padding="none"
+      {...judgingAnchor(JUDGING_ANCHORS.project, entry?.id)}
       className={cn(
         "flex min-h-0 flex-col overflow-hidden xl:h-full",
         entry && "border-primary/30",
@@ -123,11 +124,12 @@ export function PresentationPanel({
             <h2 className="type-section-title truncate">{entryLabel(entry, t)}</h2>
             <Button variant="outline" size="xs" asChild>
               <a
-                href={`/projects/${entry.repo_id}`}
+                {...judgingAnchor(JUDGING_ANCHORS.openProject, entry.id)}
+                href={projectHref(entry.repo_id)}
                 target="_blank"
                 rel="noreferrer"
                 onClick={(event) =>
-                  openProjectLink(event, `/projects/${entry.repo_id}`, onExternalOpen)
+                  openProjectLink(event, projectHref(entry.repo_id), onExternalOpen)
                 }
               >
                 <ArrowSquareOutIcon aria-hidden="true" />
@@ -135,7 +137,7 @@ export function PresentationPanel({
               </a>
             </Button>
           </div>
-          <div className="space-y-1">
+          <div className="space-y-1" {...judgingAnchor(JUDGING_ANCHORS.timers, entry.id)}>
             {(isReady || isPresenting) && (
               <PreparationTimer
                 enteredAt={entry.room_entered_at ?? null}
@@ -164,6 +166,7 @@ export function PresentationPanel({
           <div className="grid grid-cols-[repeat(auto-fit,minmax(15rem,1fr))] gap-2">
             {timerAction ? (
               <Button
+                {...judgingAnchor(JUDGING_ANCHORS.timerToggle, entry.id)}
                 variant="outline"
                 disabled={!canJudge || busy != null}
                 loading={busy === `${timerAction}-${entry.id}`}
@@ -178,6 +181,7 @@ export function PresentationPanel({
               </Button>
             ) : (
               <Button
+                {...judgingAnchor(JUDGING_ANCHORS.start, entry.id)}
                 disabled={!canJudge || !isReady || busy != null}
                 loading={busy === `start-${entry.id}`}
                 onClick={() => onEntryAction(entry, "start", undefined, t("presentationStarted"))}
@@ -203,6 +207,7 @@ export function PresentationPanel({
                 }
                 trigger={
                   <Button
+                    {...judgingAnchor(JUDGING_ANCHORS.sendBack, entry.id)}
                     variant="outline"
                     disabled={!canJudge || busy != null}
                     loading={busy === `send-back-${entry.id}`}
@@ -300,13 +305,14 @@ function ProjectInfo({
   onExternalOpen?: () => void;
 }) {
   const { t, language } = useLocale();
+  const { api, cacheScope, useProjectActivity } = useJudgingSource();
   const members = entry.repo_members ?? [];
   const resource = useServerResource(
-    ["judging-project", entry.repo_id],
+    [`${cacheScope}-project`, entry.repo_id],
     async (signal) => {
       const [project, challenges] = await Promise.all([
-        api.get<NativeProject>(`/api/repos/${entry.repo_id}`, { signal }),
-        getRepoChallenges(entry.repo_id),
+        api.getProject(entry.repo_id, signal),
+        api.getProjectQueues(entry.repo_id),
       ]);
       return { project, challenges };
     },
@@ -342,7 +348,7 @@ function ProjectInfo({
       omitFieldKeys={urlFields.map((field) => field.key)}
     />
   );
-  const activity = useProjectGithubActivity(entry.repo_id)?.totals;
+  const activity = useProjectActivity(entry.repo_id);
 
   // Every challenge the project is queued in, shared queues included. All the ones that
   // share the room's queue are being judged now, so each reads Now.
