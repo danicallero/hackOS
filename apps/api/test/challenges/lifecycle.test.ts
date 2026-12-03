@@ -36,6 +36,24 @@ async function createOwnedChallenge(ownerUserId: number, visibility = "hidden"):
 }
 
 describe("challenge lifecycle (H43-H45)", () => {
+  it("names an untitled challenge after its enterprise", async () => {
+    const server = await getApp();
+    const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
+    const enterpriseId = await createEnterprise("Acme");
+
+    const created = await server.inject({
+      method: "POST",
+      url: "/api/challenges",
+      headers: asUser(admin),
+      payload: { enterpriseId },
+    });
+    expect(created.statusCode).toBe(201);
+    expect(created.json()).toMatchObject({
+      title: "Acme challenge",
+      title_i18n: { es: "Reto de Acme", gl: "Reto de Acme" },
+    });
+  });
+
   it("lets admins create a hidden draft template bound to an enterprise", async () => {
     const server = await getApp();
     const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
@@ -123,6 +141,36 @@ describe("challenge lifecycle (H43-H45)", () => {
     expect(visible.json().items).toHaveLength(1);
     expect(visible.json().items[0].title.en).toBe("Public Prize");
     expect(visible.json().items[0].enterprise.name).toBe("PublicCo");
+  });
+
+  it("only staff can make a challenge mandatory, even before reveal", async () => {
+    const server = await getApp();
+    const rep = await createUser();
+    const admin = await createUserWithCapabilities([CAPABILITIES.CHALLENGES_MANAGE]);
+    const id = await createOwnedChallenge(rep);
+    const request = (userId: number) =>
+      server.inject({
+        method: "PATCH",
+        url: `/api/challenges/${id}`,
+        headers: asUser(userId),
+        payload: { mandatory: true },
+      });
+
+    expect((await request(rep)).statusCode).toBe(403);
+    const { rows } = await pool.query(`SELECT mandatory FROM challenges WHERE id = $1`, [id]);
+    expect(rows[0].mandatory).toBe(false);
+
+    // H44: the single read names the owning company for the editor preview.
+    const read = await server.inject({
+      method: "GET",
+      url: `/api/challenges/${id}`,
+      headers: asUser(rep),
+    });
+    expect(read.json().enterprise).toMatchObject({ logoUrl: null, name: expect.any(String) });
+
+    const allowed = await request(admin);
+    expect(allowed.statusCode).toBe(200);
+    expect(allowed.json().mandatory).toBe(true);
   });
 
   it("scheduled visibility worker flips due hidden challenges and leaves future triggers hidden", async () => {
@@ -296,10 +344,10 @@ describe("challenge lifecycle (H43-H45)", () => {
       method: "PATCH",
       url: `/api/challenges/${challengeId}`,
       headers: asUser(owner),
-      payload: { maxPresentationSeconds: 120 },
+      payload: { targetSeconds: 120 },
     });
     expect(sponsorTimingEdit.statusCode).toBe(200);
-    expect(sponsorTimingEdit.json().max_presentation_seconds).toBe(120);
+    expect(sponsorTimingEdit.json().target_seconds_per_team).toBe(120);
 
     const adminEdit = await server.inject({
       method: "PATCH",
@@ -311,7 +359,7 @@ describe("challenge lifecycle (H43-H45)", () => {
         criteria: "Admin criteria",
         prizes: [{ name: "Admin prize", link: null }],
         judgingPanelCriteria: [],
-        maxPresentationSeconds: 120,
+        targetSeconds: 120,
         maxInWaitingArea: 3,
         visibility: "hidden",
         availableFrom: null,
@@ -321,7 +369,7 @@ describe("challenge lifecycle (H43-H45)", () => {
     expect(adminEdit.json().description).toBe("Admin correction");
     expect(adminEdit.json().title).toBe("Admin title");
     expect(adminEdit.json().visibility).toBe("hidden");
-    expect(adminEdit.json().max_presentation_seconds).toBe(120);
+    expect(adminEdit.json().target_seconds_per_team).toBe(120);
     expect(adminEdit.json().max_in_waiting_area).toBe(3);
     const { rows: versions } = await pool.query(
       `SELECT snapshot FROM challenge_versions WHERE challenge_id = $1 ORDER BY id DESC LIMIT 1`,

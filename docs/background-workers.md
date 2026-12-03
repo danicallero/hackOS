@@ -237,7 +237,8 @@ recovery are in [realtime transport](./realtime-transport.md).
 
 ## Shared track timing and ETA (H32/H38/H39)
 
-Track targets are stored on `challenges.target_seconds_per_team`, not per room.
+The track's presentation time per team (one value, no separate maximum) is stored
+on `challenges.target_seconds_per_team`, not per room.
 The migration backfills the strictest historical serving-room goal into each track.
 All rooms serving a challenge use one target; admins and assigned judges edit it
 before or during judging via `/api/queue/challenges/:challengeId/timing`.

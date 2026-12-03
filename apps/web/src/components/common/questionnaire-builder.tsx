@@ -782,8 +782,10 @@ export function MultilingualInput({
   onOpenChange,
   textarea,
   optional,
+  hint,
 }: {
   label: string;
+  hint?: React.ReactNode;
   value: I18nText;
   onChange: (value: I18nText) => void;
   /** Controlled expansion. Omit both to let the control manage its own state. */
@@ -799,10 +801,13 @@ export function MultilingualInput({
   return (
     <div className="space-y-2">
       <div className="flex min-h-[var(--control-height-compact)] items-center justify-between gap-2">
-        <p className="text-sm font-medium">
-          {label}
-          {optional ? t("optionalSuffix") : ""}
-        </p>
+        <div className="flex items-center gap-1">
+          <p className="text-sm font-medium">
+            {label}
+            {optional ? t("optionalSuffix") : ""}
+          </p>
+          {hint}
+        </div>
         <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(!open)}>
           {open ? t("hideTranslations") : t("addTranslations")}
         </Button>

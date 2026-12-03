@@ -1,4 +1,4 @@
-/** One fact block of a project's aside (team, challenges, GitHub): a small heading, then the list. */
+/** One fact block of a project's aside (team, challenges, prizes): a small heading, then the list. */
 export function ProjectAsideBlock({
   title,
   children,

@@ -1093,12 +1093,10 @@ export async function myQueueStatus(userId: number) {
 /**
  * H39: desired minutes/team vs remaining schedule time vs pending count.
  *
- * The hard ceiling on time/team is the challenge's own
- * `max_presentation_seconds` — the operator's desired pace can never exceed
- * it. That ceiling itself gets squeezed further when the remaining judging
- * window can't fit every pending team, accounting for every room sharing
- * this challenge's queue (they work the queue in parallel, so N rooms means
- * N× the throughput for the same remaining time).
+ * The track's presentation time (`target_seconds_per_team`, the strictest one
+ * in a merged group) is squeezed when the remaining judging window can't fit
+ * every pending team, accounting for every room sharing this queue (N rooms
+ * means N× the throughput for the same remaining time).
  */
 export async function roomPace(
   roomId: number,
@@ -1112,13 +1110,9 @@ export async function roomPace(
   const [roomState, settingsRes, primaryRes] = await Promise.all([
     db.query(`SELECT 1 FROM room_queue_state WHERE room_id = $1`, [roomId]),
     db.query(`SELECT * FROM queue_settings WHERE id = 1`),
-    // H29/H46: the presentation-length ceiling comes from the room's queue_group.
-    // Every group is 1:1 today, so this is that one challenge's own ceiling; for
-    // a merged group the strictest member ceiling is the one that must hold for
-    // every team the group calls.
+    // H29/H46: the track whose queue_group the room is serving right now.
     db.query(
-      `SELECT qgc.challenge_id::int AS id,
-              (SELECT min(sc.max_presentation_seconds) FROM queue_group_challenges sg JOIN challenges sc ON sc.id=sg.challenge_id WHERE sg.queue_group_id=rqg.queue_group_id)::int AS max_presentation_seconds
+      `SELECT qgc.challenge_id::int AS id
          FROM room_queue_groups rqg
          JOIN queue_group_challenges qgc ON qgc.queue_group_id = rqg.queue_group_id
          JOIN challenges c ON c.id = qgc.challenge_id AND c.is_test_account = $3
@@ -1130,9 +1124,7 @@ export async function roomPace(
   ]);
   if (!roomState.rowCount) throw new NotFoundError("Room not found", { roomId });
   const settings = settingsRes.rows[0];
-  const primaryChallenge = primaryRes.rows[0] as
-    | { id: number; max_presentation_seconds: number | null }
-    | undefined;
+  const primaryChallenge = primaryRes.rows[0] as { id: number } | undefined;
 
   if (requestedChallengeId && !primaryChallenge)
     throw new NotFoundError("This room does not judge the requested track");
@@ -1173,7 +1165,7 @@ export async function roomPace(
     hasChallenges
       ? db.query(
           `SELECT COALESCE(max(preparation_seconds), 120) AS preparation_seconds,
-                  LEAST(min(target_seconds_per_team), min(max_presentation_seconds))::int AS presentation_seconds
+                  min(target_seconds_per_team)::int AS presentation_seconds
              FROM challenges WHERE id = ANY($1)`,
           [challengeIds],
         )
@@ -1227,11 +1219,6 @@ export async function roomPace(
     return estimatedPresentationMinutes + Math.max(0, preparationMinutes - elapsed);
   });
   const activeWork = activeMinutes.reduce((total, minutes) => total + minutes, 0);
-  const challengeMaxMinutes = primaryChallenge?.max_presentation_seconds
-    ? primaryChallenge.max_presentation_seconds / 60
-    : null;
-  const baselineMinutesPerTeam =
-    challengeMaxMinutes != null ? Math.min(targetMinutes, challengeMaxMinutes) : targetMinutes;
 
   const remainingMinutes = settings.schedule_end_at
     ? Math.max(0, (new Date(settings.schedule_end_at).getTime() - Date.now()) / 60_000)
@@ -1251,7 +1238,7 @@ export async function roomPace(
   // pending team before schedule_end_at, the effective time per team is
   // squeezed down to what would fit. The learned finish estimate can still
   // exceed the close while judges adapt to that goal. Never
-  // stretches beyond the challenge-capped baseline pace.
+  // stretches beyond the configured time.
   //
   // This is ADVISORY ONLY: `effectiveMinutesPerTeam` is the target the judge's
   // timer counts down from. Going over it never auto-closes or force-ends an
@@ -1259,8 +1246,8 @@ export async function roomPace(
   // Nothing server-side ends a judging session on a clock.
   const autoAdjusted = insufficientTime && suggestedMinutesPerTeam !== null;
   const effectiveMinutesPerTeam = autoAdjusted
-    ? Math.min(baselineMinutesPerTeam, suggestedMinutesPerTeam as number)
-    : baselineMinutesPerTeam;
+    ? Math.min(targetMinutes, suggestedMinutesPerTeam as number)
+    : targetMinutes;
 
   return {
     roomId,
@@ -1284,7 +1271,6 @@ export async function roomPace(
       timing.observed_preparation_minutes == null
         ? null
         : Number(timing.observed_preparation_minutes),
-    challengeMaxMinutes,
     roomCount,
     pendingCount,
     remainingMinutes,

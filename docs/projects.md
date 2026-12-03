@@ -152,6 +152,8 @@ the same transaction.
 Challenge winners stay private until revealed. `GET|PUT
 /api/challenges/:id/winners/publication` read or schedule `{publishAt,publishedAt}`
 and `POST /api/challenges/:id/winners/publish` reveals them now (idempotent).
+Sponsor representatives record winners and may read the schedule, but only staff
+(`sponsors:manage`, `queue:admin` or `challenges:manage`) schedule or publish.
 The scheduled reveal runs in the existing 15 s visibility tick
 (`challenges/visibility-publisher.ts` calling `winner-publication.ts`) using the
 SQL clock. Before reveal, public challenge feed/detail, the native gallery and

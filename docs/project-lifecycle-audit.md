@@ -34,13 +34,12 @@ Before this change a per-room target owned the desired pace, so rooms serving
 one challenge could disagree. This was an audited defect in the old design, not
 the required final behavior; the room target was retired in #997. The state PATCH
 route is gated by `QUEUE_ADMIN`; it does not provide an assigned judge with a
-track-specific target control. `challenges.max_presentation_seconds` is a
-separate presentation ceiling, not an adaptive cycle estimate. It is editable
-as timing configuration even after public challenge fields are frozen.
+track-specific target control. A separate `max_presentation_seconds` ceiling was
+later folded into `target_seconds_per_team` (migration 0410): a track has one
+presentation time per team, editable even after public challenge fields freeze.
 
-`queue/reads.ts::roomPace` caps the room's desired presentation time by that
-ceiling and squeezes the advisory target when pending teams do not fit before
-`queue_settings.schedule_end_at`. It reports insufficient-time warnings and
+`queue/reads.ts::roomPace` squeezes the advisory time when pending teams do not
+fit before `queue_settings.schedule_end_at`. It reports insufficient-time warnings and
 parallel room count. This is advisory: the server never automatically ends a
 presentation or an evaluation when the timer expires. Preserve that behavior.
 

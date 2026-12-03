@@ -3,7 +3,13 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
 import { invalidateSharedCache } from "../../src/lib/shared-cache.js";
-import { asUser, buildTestApp, createUserWithCapabilities, truncateAll } from "../helpers.js";
+import {
+  asUser,
+  buildTestApp,
+  createUser,
+  createUserWithCapabilities,
+  truncateAll,
+} from "../helpers.js";
 import { createChallenge, createRepoWithTeam } from "../queue/fixtures.js";
 
 let app: App;
@@ -49,6 +55,39 @@ const surfaces = () => [
   "/api/tv/rooms",
 ];
 describe("Winner publication H60", () => {
+  it("lets a sponsor rep record winners but only staff publish or schedule them", async () => {
+    const rep = await createUser();
+    await pool.query(
+      `INSERT INTO sponsors (enterprise_id, user_id)
+       SELECT s.enterprise_id, $1 FROM challenges c JOIN sponsors s ON s.id = c.author
+        WHERE c.id = $2`,
+      [rep, challengeId],
+    );
+    const base = `/api/challenges/${challengeId}/winners`;
+    const headers = { ...asUser(rep), "idempotency-key": crypto.randomUUID() };
+    const recorded = await app.inject({
+      method: "PUT",
+      url: `${base}/1`,
+      headers,
+      payload: { repoId },
+    });
+    expect(recorded.statusCode, recorded.body).toBe(200);
+    const scheduled = await app.inject({
+      method: "PUT",
+      url: `${base}/publication`,
+      headers,
+      payload: { publishAt: new Date(Date.now() + 3600_000).toISOString() },
+    });
+    expect(scheduled.statusCode).toBe(403);
+    const published = await app.inject({ method: "POST", url: `${base}/publish`, headers });
+    expect(published.statusCode).toBe(403);
+    const { rows } = await pool.query(
+      `SELECT winners_publish_at, winners_published_at FROM challenges WHERE id = $1`,
+      [challengeId],
+    );
+    expect(rows[0]).toEqual({ winners_publish_at: null, winners_published_at: null });
+  });
+
   it("omits every winner field before publication on all public read surfaces", async () => {
     for (const url of surfaces()) {
       const response = await app.inject({ method: "GET", url });

@@ -27,7 +27,7 @@ export const updateChallengeBody = z
     criteriaI18n: i18nTextSchema.nullish(), // per-language criteria
     prizes: z.array(prizeSchema).nullable().optional(),
     judgingPanelCriteria: questionnaireSchema.optional(),
-    maxPresentationSeconds: z.number().int().positive().nullable().optional(),
+    targetSeconds: z.number().int().min(30).max(7200).nullable().optional(), // presentation time per team
     maxInWaitingArea: z.number().int().min(0).nullable().optional(),
     mandatory: z.boolean().optional(),
     visibility: visibilityEnum.optional(),
@@ -40,7 +40,7 @@ export type UpdateChallengeBody = z.infer<typeof updateChallengeBody>;
 
 /**
  * Public/general fields that are frozen for sponsor owners after reveal. The
- * presentation duration is judging timing configuration and intentionally stays
+ * presentation time is judging timing configuration and intentionally stays
  * sponsor-editable, as does the judging panel until the first evaluation is
  * submitted or a queue entry is completed. See
  * updateChallenge().
@@ -66,7 +66,8 @@ export const CHALLENGE_GENERAL_FIELDS = [
 export const createChallengeBody = z
   .object({
     enterpriseId: z.number().int().positive(),
-    title: z.string().min(1),
+    // Omitted: named after the enterprise, for its representatives to rename (H44).
+    title: z.string().min(1).optional(),
     titleI18n: i18nTextSchema.optional(),
     description: z.string().optional(),
     descriptionI18n: i18nTextSchema.nullish(),
@@ -74,7 +75,7 @@ export const createChallengeBody = z
     criteriaI18n: i18nTextSchema.nullish(),
     prizes: z.array(prizeSchema).nullable().optional(),
     judgingPanelCriteria: questionnaireSchema.optional(),
-    maxPresentationSeconds: z.number().int().positive().nullable().optional(),
+    targetSeconds: z.number().int().min(30).max(7200).nullable().optional(), // presentation time per team
     maxInWaitingArea: z.number().int().min(0).nullable().optional(),
     mandatory: z.boolean().optional(),
     availableFrom: z.coerce.date().nullish(),

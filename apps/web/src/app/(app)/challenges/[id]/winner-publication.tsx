@@ -54,7 +54,7 @@ export function WinnerPublication({ challengeId }: { challengeId: number }) {
     }
   }
   return (
-    <div>
+    <div className="py-8">
       <SectionCard
         variant="plain"
         title={t("projectWinnersPublishAt")}
