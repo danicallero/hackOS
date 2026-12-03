@@ -15,12 +15,10 @@ import { EntityCombobox } from "@/components/common/entity-combobox";
 import { InfoHint } from "@/components/common/info-hint";
 import { PublicationFormFields } from "@/components/common/publication-form-fields";
 import {
-  JudgingPanelBuilder,
   MultilingualInput,
   normalizePrizes,
   normalizeQuestions,
   PrizeBuilder,
-  TryJudgingForm,
 } from "@/components/common/questionnaire-builder";
 import { SaveStatus } from "@/components/common/save-status";
 import { SectionCard } from "@/components/common/section-card";
@@ -57,6 +55,7 @@ import { toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
 import { cn } from "@/lib/utils";
 import { EditorSection } from "../editor-section";
+import { JudgingPanelSection } from "../judging-panel-section";
 import { MandatoryField } from "../mandatory-field";
 import { ChallengePreview } from "./challenge-preview";
 import { VersionHistory } from "./version-history";
@@ -110,7 +109,7 @@ export function EditCard({
   canEditTiming: boolean;
   onSaved: () => void | Promise<void>;
 }) {
-  const { t, language } = useLocale();
+  const { t } = useLocale();
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
   const { tab, setTab } = useUrlTab({
@@ -312,18 +311,7 @@ export function EditCard({
           </TabsContent>
 
           <TabsContent value="judging" className="divide-y divide-border/60 pt-2">
-            <EditorSection
-              title={t("judgingPanel")}
-              hint={t("hintJudgingPanel")}
-              action={
-                <TryJudgingForm
-                  title={titleI18n[language]?.trim() || titleI18n.en}
-                  questions={questions}
-                />
-              }
-            >
-              <JudgingPanelBuilder value={questions} onChange={setQuestions} />
-            </EditorSection>
+            <JudgingPanelSection title={titleI18n} questions={questions} onChange={setQuestions} />
             <EditorSection title={t("judgingTimingTitle")}>
               <div className="grid gap-5 sm:grid-cols-2">
                 <div className="space-y-2">
