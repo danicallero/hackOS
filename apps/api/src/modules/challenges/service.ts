@@ -509,6 +509,11 @@ export async function updateChallenge(
         challengeId,
       });
     }
+    if (access === "owner" && patch.mandatory !== undefined) {
+      throw new ForbiddenError("Only staff can make a challenge mandatory", {
+        challengeId,
+      });
+    }
     if (access === "owner" && patch.visibility !== undefined) {
       throw new ForbiddenError("Challenge visibility can only be edited by admins", {
         challengeId,

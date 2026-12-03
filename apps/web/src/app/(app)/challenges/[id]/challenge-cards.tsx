@@ -332,7 +332,7 @@ export function EditCard({
 
           <TabsContent value="winners" className="space-y-6 pt-4">
             <WinnersCard challengeId={challenge.id} />
-            <WinnerPublication challengeId={challenge.id} />
+            {canAdmin && <WinnerPublication challengeId={challenge.id} />}
           </TabsContent>
 
           <TabsContent value="publish" className="space-y-6 pt-4">

@@ -2,7 +2,7 @@ import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
-import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
+import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { createChallenge } from "./fixtures.js";
 
 /** H21: bulk enroll/withdraw every project on a challenge, idempotently. */
@@ -15,6 +15,26 @@ async function createRepo(name: string): Promise<number> {
 }
 
 describe("POST /api/challenges/:challengeId/repos/bulk-add|bulk-remove (H21)", () => {
+  it("rejects a sponsor representative, even on their own challenge", async () => {
+    const server = await getApp();
+    const challengeId = await createChallenge("Sponsored");
+    const rep = await createUser();
+    await pool.query(
+      `INSERT INTO sponsors (enterprise_id, user_id)
+       SELECT s.enterprise_id, $1 FROM challenges c JOIN sponsors s ON s.id = c.author
+        WHERE c.id = $2`,
+      [rep, challengeId],
+    );
+    for (const action of ["bulk-add", "bulk-remove"]) {
+      const result = await server.inject({
+        method: "POST",
+        url: `/api/challenges/${challengeId}/repos/${action}`,
+        headers: asUser(rep),
+      });
+      expect(result.statusCode).toBe(403);
+    }
+  });
+
   it("enrolls every repo, skipping ones already actively queued, idempotently", async () => {
     const server = await getApp();
     const challengeId = await createChallenge("Bulk Challenge");

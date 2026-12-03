@@ -125,6 +125,28 @@ describe("challenge lifecycle (H43-H45)", () => {
     expect(visible.json().items[0].enterprise.name).toBe("PublicCo");
   });
 
+  it("only staff can make a challenge mandatory, even before reveal", async () => {
+    const server = await getApp();
+    const rep = await createUser();
+    const admin = await createUserWithCapabilities([CAPABILITIES.CHALLENGES_MANAGE]);
+    const id = await createOwnedChallenge(rep);
+    const request = (userId: number) =>
+      server.inject({
+        method: "PATCH",
+        url: `/api/challenges/${id}`,
+        headers: asUser(userId),
+        payload: { mandatory: true },
+      });
+
+    expect((await request(rep)).statusCode).toBe(403);
+    const { rows } = await pool.query(`SELECT mandatory FROM challenges WHERE id = $1`, [id]);
+    expect(rows[0].mandatory).toBe(false);
+
+    const allowed = await request(admin);
+    expect(allowed.statusCode).toBe(200);
+    expect(allowed.json().mandatory).toBe(true);
+  });
+
   it("scheduled visibility worker flips due hidden challenges and leaves future triggers hidden", async () => {
     const due = await createOwnedChallenge(await createUser(), "hidden");
     const future = await createOwnedChallenge(await createUser(), "hidden");

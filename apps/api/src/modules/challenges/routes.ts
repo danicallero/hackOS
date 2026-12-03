@@ -176,7 +176,7 @@ export function registerChallengeRoutes(app: FastifyInstance): void {
         body: updateChallengeBody,
         summary: "Update a challenge",
         description:
-          "Partially updates challenge content, prizes, judging configuration, timing and visibility. Organization admins with sponsors:manage, queue:admin, challenges:manage, or the admin wildcard may update any editable field; a sponsor representative may edit only their own challenge, and public content is locked after reveal. Judging panel criteria remain locked after the first submitted evaluation or completed queue entry in the challenge's queue group. Every successful edit is versioned and audited (H8, H44, H45, H53).",
+          "Partially updates challenge content, prizes, judging configuration, timing and visibility. Organization admins with sponsors:manage, queue:admin, challenges:manage, or the admin wildcard may update any editable field; a sponsor representative may edit only their own challenge, public content is locked after reveal, and only staff may set mandatory, visibility or the scheduled reveal. Judging panel criteria remain locked after the first submitted evaluation or completed queue entry in the challenge's queue group. Every successful edit is versioned and audited (H8, H44, H45, H53).",
       },
     },
     async (req) => {
@@ -356,14 +356,21 @@ export function registerChallengeRoutes(app: FastifyInstance): void {
   r.put(
     "/api/challenges/:id/winners/publication",
     {
-      ...access({ kind: "contextual", policy: "challenge-edit", resource: challengeParam }),
-      preHandler: [requireChallengeEdit(challengeParam), idempotencyGuard],
+      ...access({
+        kind: "capability",
+        anyOf: [
+          CAPABILITIES.SPONSORS_MANAGE,
+          CAPABILITIES.QUEUE_ADMIN,
+          CAPABILITIES.CHALLENGES_MANAGE,
+        ],
+      }),
+      preHandler: [manageChallenges, requireChallengeEdit(challengeParam), idempotencyGuard],
       schema: {
         params: challengeIdParam,
         body: z.object({ publishAt: z.iso.datetime({ offset: true }).nullable() }),
         summary: "Schedule winner publication",
         description:
-          "Audits a future SQL-clock winner reveal time; scheduling emits no public invalidation before publication (H60,H53).",
+          "Staff only (sponsors:manage, queue:admin or challenges:manage). Audits a future SQL-clock winner reveal time; scheduling emits no public invalidation before publication (H60,H53).",
       },
     },
     (q) => scheduleWinners(q.userId as number, q.params.id, q.body.publishAt),
@@ -371,13 +378,20 @@ export function registerChallengeRoutes(app: FastifyInstance): void {
   r.post(
     "/api/challenges/:id/winners/publish",
     {
-      ...access({ kind: "contextual", policy: "challenge-edit", resource: challengeParam }),
-      preHandler: [requireChallengeEdit(challengeParam), idempotencyGuard],
+      ...access({
+        kind: "capability",
+        anyOf: [
+          CAPABILITIES.SPONSORS_MANAGE,
+          CAPABILITIES.QUEUE_ADMIN,
+          CAPABILITIES.CHALLENGES_MANAGE,
+        ],
+      }),
+      preHandler: [manageChallenges, requireChallengeEdit(challengeParam), idempotencyGuard],
       schema: {
         params: challengeIdParam,
         summary: "Publish winners now",
         description:
-          "Serializes an audited publication transition and emits one payload-free invalidation per public topic only after commit (H60).",
+          "Staff only (sponsors:manage, queue:admin or challenges:manage). Serializes an audited publication transition and emits one payload-free invalidation per public topic only after commit (H60).",
       },
     },
     (q) => publishWinnersNow(q.userId as number, q.params.id),
