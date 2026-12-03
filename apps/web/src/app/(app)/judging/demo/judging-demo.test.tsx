@@ -160,8 +160,11 @@ it("evaluates with the form from its builder, also after starting over", async (
   const label = { en: "Impact", es: "Impacto", gl: "Impacto" };
   const panel = [{ key: "impact", kind: "scale", label, min: 1, max: 5, required: true }];
   search.value = "form=builder";
-  vi.stubGlobal("sessionStorage", { getItem: () => JSON.stringify(panel) });
+  vi.stubGlobal("sessionStorage", {
+    getItem: () => JSON.stringify({ title: "Best hack", questions: panel }),
+  });
   await render();
+  expect(demo.engine.roomView().challenge?.title).toBe("Best hack");
   expect(demo.engine.roomView().challenge?.judging_panel_criteria).toEqual(panel);
   const first = demo.engine;
   await act(async () => fireEvent.click(anchor(JUDGING_ANCHORS.demoReset) as HTMLElement));

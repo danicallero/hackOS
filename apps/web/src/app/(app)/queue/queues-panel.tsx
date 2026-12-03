@@ -430,6 +430,7 @@ function EnterpriseQueuesCard({
               </p>
             </div>
             <JudgingPanelBuilder
+              title={name}
               value={reviewQuestions}
               onChange={setReviewQuestions}
               disabled={busy}

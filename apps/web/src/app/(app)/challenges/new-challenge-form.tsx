@@ -66,7 +66,7 @@ type CreateValues = z.infer<typeof createSchema>;
 type EnterpriseSummary = { id: number; name: string };
 
 export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challenge) => void }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const { tab: step, setTab: setStep } = useUrlTab({ values: STEPS, defaultValue: "basics" });
   const [prizes, setPrizes] = useState<Prize[]>([]);
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -226,7 +226,11 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
 
           <TabsContent value="judging" className="divide-y divide-border/60 pt-2">
             <EditorSection title={t("judgingPanel")} hint={t("hintJudgingPanel")}>
-              <JudgingPanelBuilder value={questions} onChange={setQuestions} />
+              <JudgingPanelBuilder
+                title={titleI18n[language]?.trim() || titleI18n.en}
+                value={questions}
+                onChange={setQuestions}
+              />
             </EditorSection>
             <EditorSection title={t("judgingTimingTitle")}>
               <div className="grid gap-5 sm:grid-cols-2">

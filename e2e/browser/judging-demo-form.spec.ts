@@ -47,13 +47,17 @@ test("a sponsor tries an unsaved judging form in the demo (H44)", async ({ page,
     return route.fulfill({ json: { items: [], total: 0 } });
   });
 
+  // In the challenge's header, and under its form while that tab is open.
+  const tryInDemo = page.getByRole("button", { name: "Try in the demo" });
+  await page.goto("/challenges/1");
+  await expect(tryInDemo).toHaveCount(1);
+  for (const action of [tryInDemo, page.getByRole("button", { name: "Send alert" })])
+    await expect(action).toBeInViewport({ ratio: 1 });
   await page.goto("/challenges/1?tab=judging");
+  await expect(tryInDemo).toHaveCount(2);
   await page.getByRole("button", { name: "Add field" }).click();
   await page.getByRole("menuitem").filter({ hasText: "Boolean" }).click();
-  const [demo] = await Promise.all([
-    context.waitForEvent("page"),
-    page.getByRole("button", { name: "Try in the demo" }).click(),
-  ]);
+  const [demo] = await Promise.all([context.waitForEvent("page"), tryInDemo.last().click()]);
   const at = (anchor: (typeof JUDGING_ANCHORS)[keyof typeof JUDGING_ANCHORS], id?: number) =>
     demo.locator(judgingAnchorSelector(anchor, id)).filter({ visible: true });
   // The first visit compiles the route.
@@ -62,6 +66,7 @@ test("a sponsor tries an unsaved judging form in the demo (H44)", async ({ page,
   const evaluate = async () => {
     await at(JUDGING_ANCHORS.bringIn, 1).click();
     await at(JUDGING_ANCHORS.start, 1).click();
+    await expect(at(JUDGING_ANCHORS.project, 1)).toContainText("Best hack");
     const criteria = at(JUDGING_ANCHORS.criteria);
     await expect(criteria).toContainText("Impact");
     await expect(criteria).toContainText("Boolean");
@@ -83,6 +88,11 @@ test("a sponsor tries an unsaved judging form in the demo (H44)", async ({ page,
   ]);
   // The builder keeps its unsaved question.
   await expect(page.getByText("Boolean").first()).toBeVisible();
+
+  const [fromHeader] = await Promise.all([context.waitForEvent("page"), tryInDemo.first().click()]);
+  await expect(fromHeader).toHaveURL(/\/judging\/demo\?form=builder$/);
+  await expect(fromHeader.getByText("Best hack").first()).toBeVisible();
+  await fromHeader.close();
 
   await page.goto("/judging/demo?form=builder");
   await expect(page.getByText("This form is no longer here")).toBeVisible();

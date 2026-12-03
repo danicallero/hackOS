@@ -214,11 +214,45 @@ export function PrizeBuilder({
  *  collapsed preview row that expands into the full editor on click, plus
  *  drag-and-drop reordering, minus that editor's sections feature (a
  *  judging panel is always a flat list, issue #423). */
+/** Opens the demo with the questions as they stand, saved or not (H39, H44). */
+export function TryJudgingForm({
+  title,
+  questions,
+  ...button
+}: {
+  title?: string;
+  questions: Question[];
+} & Pick<React.ComponentProps<typeof Button>, "variant" | "size">) {
+  const { t } = useLocale();
+
+  function open() {
+    let normalized: Question[];
+    try {
+      normalized = normalizeQuestions(questions);
+    } catch {
+      toast.error(t("checkBuilderFields"), t("judgingDemoTryForm"));
+      return;
+    }
+    if (!openJudgingDemo({ title: title?.trim() || undefined, questions: normalized }))
+      toast.error(t("judgingDemoBlocked"), t("judgingDemoTryForm"));
+  }
+
+  return (
+    <Button type="button" onClick={open} {...button}>
+      <GraduationCapIcon aria-hidden="true" className="size-4" />
+      {t("judgingDemoTryForm")}
+    </Button>
+  );
+}
+
 export function JudgingPanelBuilder({
+  title,
   value,
   onChange,
   disabled = false,
 }: {
+  /** The challenge or shared queue the form belongs to. */
+  title?: string;
   value: Question[];
   onChange: (value: Question[]) => void;
   disabled?: boolean;
@@ -255,18 +289,6 @@ export function JudgingPanelBuilder({
     onChange(next);
     setActiveIndex(index + 1);
   };
-
-  // The demo gets the questions as they stand, saved or not.
-  function tryInDemo() {
-    let questions: Question[];
-    try {
-      questions = normalizeQuestions(value);
-    } catch {
-      toast.error(t("checkBuilderFields"), t("judgingDemoTryForm"));
-      return;
-    }
-    if (!openJudgingDemo(questions)) toast.error(t("judgingDemoBlocked"), t("judgingDemoTryForm"));
-  }
 
   function handleDragStart(event: DragStartEvent) {
     setDragId(String(event.active.id));
@@ -371,10 +393,7 @@ export function JudgingPanelBuilder({
       </DndContext>
       <div className="flex flex-wrap items-center justify-between gap-2">
         {addField}
-        <Button type="button" variant="outline" size="sm" onClick={tryInDemo}>
-          <GraduationCapIcon aria-hidden="true" className="size-4" />
-          {t("judgingDemoTryForm")}
-        </Button>
+        <TryJudgingForm title={title} questions={value} variant="outline" size="sm" />
       </div>
     </div>
   );

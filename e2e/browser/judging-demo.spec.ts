@@ -43,7 +43,7 @@ for (const fields of [template, []]) {
     await page.goto("/judging");
     await page.getByRole("link", { name: "Practice with a demo" }).click();
     // The first visit compiles the route.
-    await expect(page).toHaveURL(/\/judging\/demo$/, { timeout: 20_000 });
+    await expect(page).toHaveURL(/\/judging\/demo\?form=room$/, { timeout: 20_000 });
     await expect(at(JUDGING_ANCHORS.demoBanner)).toBeVisible();
     await expect(at(JUDGING_ANCHORS.bringIn)).toHaveCount(2);
     calls.length = 0;
@@ -69,6 +69,8 @@ for (const fields of [template, []]) {
     await at(JUDGING_ANCHORS.timerToggle, 1).click();
     await next("criteria");
 
+    // The room's own form, not the demo's.
+    await expect(at(JUDGING_ANCHORS.criteria)).toContainText("Score");
     for (const score of await at(JUDGING_ANCHORS.criteria)
       .getByRole("button", { name: "8", exact: true })
       .all())

@@ -79,7 +79,7 @@ it("answers any judging form for the evaluated team", () => {
     { ...base, key: "short", kind: "short_text", maxLength: 5 },
     { ...base, key: "long", kind: "long_text", maxLength: 5000 },
   ];
-  for (const content of [buildDemoContent(t), buildDemoContent(t, panel)]) {
+  for (const content of [buildDemoContent(t), buildDemoContent(t, { questions: panel })]) {
     const scores = content.teams.find((team) => team.evaluated)?.evaluated?.scores ?? {};
     expect(validateAnswers(content.panel, scores, { requireAll: content.panel === panel })).toEqual(
       [],

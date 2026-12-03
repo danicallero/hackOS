@@ -2,10 +2,14 @@
 
 `/judging/demo` is the Judging workspace (H29-H39) over invented teams, for
 practising the queue, the waiting room, presentations and evaluations. It is
-opened from the graduation-cap button in Judging's top bar, or from **Try in the
-demo** under a judging form. It is available to anyone who can open Judging or
-write judging forms (sponsor representatives, `sponsors:manage` and
-`challenges:manage`).
+available to anyone who can open Judging or write judging forms (sponsor
+representatives, `sponsors:manage` and `challenges:manage`).
+
+| Opened from | Form | Leave demo |
+|---|---|---|
+| Graduation cap in Judging's top bar, same tab | The room's, saved | Judging |
+| **Try in the demo** in a challenge's header, or under any judging form, new tab | As it stands in the editor, saved or not | Closes the tab |
+| `/judging/demo`, or any of the above while the form has no questions | The demo's own | Judging, or Challenges for who cannot open it |
 
 Everything runs in the browser. The only API read the demo adds is the event's
 project form (`GET /api/projects/form`). It writes nothing, opens no queue stream
@@ -43,14 +47,14 @@ The demo differs from the live workspace only in these points:
 
 ## Trying a judging form
 
-**Try in the demo** in `JudgingPanelBuilder` (challenges, new challenges and
-shared queues) opens `/judging/demo?form=builder` in a new tab, evaluating with
-that form as it stands, saved or not (H44). `lib/judging-demo-form.ts` hands it
-over in the new tab's `sessionStorage`, so nothing is saved or sent and a reload
-keeps it. A form that could not be saved is not opened either. Later edits need
-opening the demo again. **Leave demo** closes the tab.
+`lib/judging-demo-form.ts` hands the form and the name of its challenge or shared
+queue to the demo in the tab's `sessionStorage` (H39, H44), so nothing is saved or
+sent and a reload keeps it. `?form=` says that there is one: `builder` for a tab
+opened from an editor, `room` for Judging. An editor's form that could not be saved is
+not opened either. Later edits need opening the demo again.
 
-A copied link has no form: the page says so instead of showing another one.
+A copied link has no form: the page says so instead of showing another one. Open
+project is another tab, so its page names the demo's own challenge.
 
 ## Engine
 

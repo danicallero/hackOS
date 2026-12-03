@@ -541,7 +541,12 @@ export default function QueueDetailPage() {
               ))}
             </ul>
           ) : (
-            <JudgingPanelBuilder value={criteria} onChange={setCriteria} disabled={criteriaBusy} />
+            <JudgingPanelBuilder
+              title={name}
+              value={criteria}
+              onChange={setCriteria}
+              disabled={criteriaBusy}
+            />
           )}
         </SectionCard>
       )}

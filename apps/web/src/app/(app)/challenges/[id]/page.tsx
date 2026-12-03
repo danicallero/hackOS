@@ -86,7 +86,7 @@ export default function ChallengeDetailPage() {
       canAdmin={canAdmin}
       canEditTiming={Boolean(canAdmin || me?.isSponsorRep || me?.isEnterpriseJudge)}
       onSaved={() => refetch()}
-      renderHeader={(preview) => (
+      renderHeader={(actions) => (
         <HeroBleed
           color={null}
           ambient={challenge.enterprise && companyAmbient(challenge.enterprise)}
@@ -99,8 +99,8 @@ export default function ChallengeDetailPage() {
               <h1 className="min-w-0 font-display text-3xl leading-tight text-balance wrap-anywhere sm:text-5xl">
                 {title}
               </h1>
-              <div className="flex shrink-0 flex-wrap items-center gap-1 sm:pt-2">
-                {preview}
+              <div className="flex min-w-0 flex-wrap items-center gap-1 sm:pt-2">
+                {actions}
                 {canAlert && (
                   <ChallengeAlertDialog challengeId={id} canTargetParticipants={canAdmin} />
                 )}
