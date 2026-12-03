@@ -280,8 +280,8 @@ const LONG_ANSWERS = [
   "judgingDemoLongAnswerC",
 ] as const satisfies readonly MessageKey[];
 
-/** A Creative Commons film by the Blender Foundation, not a participant's video. */
-const DEMO_VIDEO_URL = "https://www.youtube.com/watch?v=aqz-KE-bpKQ";
+/** A rickroll, not a participant's video. */
+const DEMO_VIDEO_URL = "https://www.youtube.com/watch?v=xvFZjo5PgG0";
 const DEMO_PDF = "/judging-demo/presentation.pdf";
 const DEMO_IMAGES = ["/judging-demo/screen-1.png", "/judging-demo/screen-2.png"];
 const IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".webp", ".gif"];

@@ -99,8 +99,7 @@ queue.
 Project answers are generated from the event's project form, one per question
 by kind, so a demo project shows the fields organizers created. With an empty
 form the project shows its description. Links use `example.com`, uploads use the
-files in `apps/web/public/judging-demo/`, and the video is Big Buck Bunny, by the
-Blender Foundation (CC BY).
+files in `apps/web/public/judging-demo/`, and the video is a rickroll on YouTube.
 
 ## Tutorial
 
