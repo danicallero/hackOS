@@ -63,7 +63,7 @@ export function QuestionField({
   };
 
   return (
-    <fieldset aria-labelledby={labelId} className="space-y-2 rounded-md border p-4">
+    <fieldset aria-labelledby={labelId} className="min-w-0 space-y-2 rounded-md border p-4">
       <Label
         id={labelId}
         htmlFor={
@@ -107,6 +107,8 @@ export function QuestionField({
           value={typeof value === "number" ? value : null}
           onChange={(v) => onChange(v ?? "")}
           disabled={disabled}
+          clearSize="xs"
+          className="flex-wrap gap-1 overflow-x-visible pb-0"
         />
       ) : question.kind === "scale" || question.kind === "integer" || question.kind === "float" ? (
         <Input

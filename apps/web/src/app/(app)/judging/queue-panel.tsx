@@ -43,6 +43,7 @@ import type {
 } from "@/lib/queue";
 import { cn } from "@/lib/utils";
 import { entryLabel } from "./helpers";
+import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
 import { JudgingEmptyState } from "./judging-empty-state";
 import { TeamSearch } from "./team-search";
 
@@ -78,7 +79,10 @@ export function JudgingStats({
         )
       : "—";
   return (
-    <div className="order-3 col-span-2 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-x-4 gap-y-3 xl:order-none xl:col-span-1">
+    <div
+      {...judgingAnchor(JUDGING_ANCHORS.stats)}
+      className="order-3 col-span-2 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-x-4 gap-y-3 xl:order-none xl:col-span-1"
+    >
       <Stat primary label={t("queueStatsEvaluated")}>
         {progress ? `${progress.evaluated} / ${total}` : "—"}
       </Stat>
@@ -204,6 +208,7 @@ export function QueuePanel({
     <Surface padding="none" className="flex h-full min-h-0 flex-col overflow-hidden">
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5 scrollbar-none [&::-webkit-scrollbar]:hidden">
         <QueueList
+          {...judgingAnchor(JUDGING_ANCHORS.waitingRoom)}
           title={t("waitingRoomCount", { count: calledEntries.length })}
           entries={calledEntries}
           empty={t("noTeamsWaitingDoor")}
@@ -226,7 +231,10 @@ export function QueuePanel({
 
         <Separator />
 
-        <div className="flex min-h-0 flex-1 flex-col gap-3">
+        <div
+          {...judgingAnchor(JUDGING_ANCHORS.queue)}
+          className="flex min-h-0 flex-1 flex-col gap-3"
+        >
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="type-subheading">
@@ -234,6 +242,7 @@ export function QueuePanel({
               </h2>
             </div>
             <Button
+              {...judgingAnchor(JUDGING_ANCHORS.search)}
               size="icon"
               variant={searchOpen ? "secondary" : "ghost"}
               aria-label={t("searchTeamsAria")}
@@ -288,6 +297,7 @@ export function QueuePanel({
                   ) : null}
                   <div className="flex gap-2">
                     <Button
+                      {...judgingAnchor(JUDGING_ANCHORS.call, entry.id)}
                       size="sm"
                       variant="outline"
                       disabled={busy != null || !canOperate || Boolean(blocked)}
@@ -298,6 +308,7 @@ export function QueuePanel({
                       {t("call")}
                     </Button>
                     <Button
+                      {...judgingAnchor(JUDGING_ANCHORS.skip, entry.id)}
                       size="sm"
                       variant="outline"
                       disabled={busy != null || (!canOperate && !canJudge)}
@@ -362,6 +373,7 @@ function CalledEntryActions({
   return (
     <div className="flex w-full items-center gap-2">
       <Button
+        {...judgingAnchor(JUDGING_ANCHORS.notify, entry.id)}
         size="sm"
         variant="outline"
         className="min-w-0 flex-1"
@@ -373,6 +385,7 @@ function CalledEntryActions({
         {t("callIn")}
       </Button>
       <Button
+        {...judgingAnchor(JUDGING_ANCHORS.bringIn, entry.id)}
         size="sm"
         className="min-w-0 flex-1"
         disabled={busy != null || !canJudge}
@@ -385,6 +398,7 @@ function CalledEntryActions({
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <IconButton
+            {...judgingAnchor(JUDGING_ANCHORS.entryMenu, entry.id)}
             label={t("moreActions")}
             title={t("moreActions")}
             size="icon-sm"
@@ -527,6 +541,7 @@ function QueueList({
   desiredMinutesPerTeam,
   calledTooLongThresholdMinutes,
   renderActions,
+  ...anchor
 }: {
   title: string;
   entries: QueueEntry[];
@@ -538,10 +553,11 @@ function QueueList({
   desiredMinutesPerTeam?: number | null;
   calledTooLongThresholdMinutes?: number | null;
   renderActions: (entry: QueueEntry) => React.ReactNode;
+  "data-judging-anchor"?: string;
 }) {
   const { t } = useLocale();
   return (
-    <div className={cn("flex flex-col gap-3", className)}>
+    <div {...anchor} className={cn("flex flex-col gap-3", className)}>
       {title && <h2 className="type-subheading">{title}</h2>}
       {entries.length === 0 ? (
         <JudgingEmptyState

@@ -399,7 +399,7 @@ association (`enterprise_judges`, sponsor-rep links), so the frontend gate must
 check the same fact or it strands them on a client-side "no access" screen
 despite a working API.
 
-- `apps/web/src/app/(app)/judging/page.tsx` — `canUse`/`canJudge`
+- `apps/web/src/app/(app)/judging/judging-workspace.tsx` — `canUse`/`canJudge`
   (`apps/web/src/lib/judging-workspace.ts#workspaceAccess`) fold in
   `isEnterpriseJudge` alongside `judge:panel`/`queue:operate`/`queue:admin`.
 - `apps/web/src/app/(app)/projects/page.tsx` — `canView` folds in

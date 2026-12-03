@@ -15,17 +15,19 @@ const REVIEW_RETURN_GRACE_MS = 1500;
 
 // Per viewer: while a team is in the room, the queue hides, the sidebar
 // collapses and the project sits beside the form. Off keeps them stacked.
-export function useFocusPreference() {
+export function useFocusPreference(stored = true) {
   const [focusMode, setFocusMode] = useState(false);
   useEffect(() => {
+    if (!stored) return;
     try {
       if (window.localStorage.getItem(FOCUS_MODE_KEY) === "on") setFocusMode(true);
     } catch {
       // Storage can be unavailable; the default applies.
     }
-  }, []);
+  }, [stored]);
   const changeFocusMode = (next: boolean) => {
     setFocusMode(next);
+    if (!stored) return;
     try {
       window.localStorage.setItem(FOCUS_MODE_KEY, next ? "on" : "off");
     } catch {
