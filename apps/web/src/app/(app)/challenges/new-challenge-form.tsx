@@ -10,6 +10,7 @@ import { z } from "zod";
 import { ContextualError } from "@/components/common/contextual-error";
 import { DurationInput } from "@/components/common/duration-input";
 import { EntityCombobox } from "@/components/common/entity-combobox";
+import { InfoHint } from "@/components/common/info-hint";
 import { PublicationFormFields } from "@/components/common/publication-form-fields";
 import {
   JudgingPanelBuilder,
@@ -208,6 +209,7 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
                 />
                 <MultilingualInput
                   label={t("publicCriteria")}
+                  hint={<InfoHint label={t("publicCriteria")}>{t("hintPublicCriteria")}</InfoHint>}
                   optional
                   textarea
                   value={criteriaI18n}
@@ -218,7 +220,12 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
                   name="mandatory"
                   render={({ field }) => (
                     <FormItem className="flex items-center justify-between gap-4">
-                      <FormLabel>{t("mandatoryChallengeLabel")}</FormLabel>
+                      <div className="flex items-center gap-1">
+                        <FormLabel>{t("mandatoryChallengeLabel")}</FormLabel>
+                        <InfoHint label={t("mandatoryChallengeLabel")}>
+                          {t("hintMandatoryChallenge")}
+                        </InfoHint>
+                      </div>
                       <FormControl>
                         <Switch checked={field.value} onCheckedChange={field.onChange} />
                       </FormControl>
@@ -230,13 +237,21 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
           </TabsContent>
 
           <TabsContent value="prizes" className="space-y-6 pt-4">
-            <SectionCard variant="plain" title={t("prizesLabel")}>
+            <SectionCard
+              variant="plain"
+              title={t("prizesLabel")}
+              state={<InfoHint label={t("prizesLabel")}>{t("hintPrizes")}</InfoHint>}
+            >
               <PrizeBuilder value={prizes} onChange={setPrizes} />
             </SectionCard>
           </TabsContent>
 
           <TabsContent value="judging" className="space-y-6 pt-4">
-            <SectionCard variant="plain" title={t("judgingPanel")}>
+            <SectionCard
+              variant="plain"
+              title={t("judgingPanel")}
+              state={<InfoHint label={t("judgingPanel")}>{t("hintJudgingPanel")}</InfoHint>}
+            >
               <JudgingPanelBuilder value={questions} onChange={setQuestions} />
             </SectionCard>
             <SectionCard variant="plain" title={t("judgingTimingTitle")}>
@@ -246,7 +261,12 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
                   name="targetSeconds"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t("presentationTimePerTeam")}</FormLabel>
+                      <div className="flex items-center gap-1">
+                        <FormLabel>{t("presentationTimePerTeam")}</FormLabel>
+                        <InfoHint label={t("presentationTimePerTeam")}>
+                          {t("hintPresentationTime")}
+                        </InfoHint>
+                      </div>
                       <FormControl>
                         <DurationInput value={field.value} onChange={field.onChange} />
                       </FormControl>
@@ -259,7 +279,12 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
                   name="maxInWaitingArea"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t("waitingRoomCapacity")}</FormLabel>
+                      <div className="flex items-center gap-1">
+                        <FormLabel>{t("waitingRoomCapacity")}</FormLabel>
+                        <InfoHint label={t("waitingRoomCapacity")}>
+                          {t("hintWaitingCapacity")}
+                        </InfoHint>
+                      </div>
                       <FormControl>
                         <Input type="number" min={0} {...field} />
                       </FormControl>
@@ -272,7 +297,11 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
           </TabsContent>
 
           <TabsContent value="publish" className="space-y-6 pt-4">
-            <SectionCard variant="plain" title={t("publicationTitle")}>
+            <SectionCard
+              variant="plain"
+              title={t("publicationTitle")}
+              state={<InfoHint label={t("publicationTitle")}>{t("hintPublication")}</InfoHint>}
+            >
               <PublicationFormFields
                 id="challenge-publication"
                 form={form}

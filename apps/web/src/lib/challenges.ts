@@ -27,6 +27,13 @@ export interface Challenge {
   mandatory?: boolean;
   visibility: Visibility;
   available_from: string | null;
+  /** Owning enterprise with its logos, on the single-challenge read. */
+  enterprise?: {
+    id: number;
+    name: string;
+    logoUrl: string | null;
+    logoNegativeUrl: string | null;
+  };
   /** Owning enterprise, joined by the list endpoints. */
   enterprise_name?: string | null;
   created_at: string;

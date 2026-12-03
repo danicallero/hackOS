@@ -12,6 +12,7 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { EntityCombobox } from "@/components/common/entity-combobox";
+import { InfoHint } from "@/components/common/info-hint";
 import { PublicationFormFields } from "@/components/common/publication-form-fields";
 import {
   JudgingPanelBuilder,
@@ -55,6 +56,7 @@ import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
 import { cn } from "@/lib/utils";
+import { ChallengePreview } from "./challenge-preview";
 import { VersionHistory } from "./version-history";
 import { WinnerPublication } from "./winner-publication";
 
@@ -253,6 +255,7 @@ export function EditCard({
                 />
                 <MultilingualInput
                   label={t("publicCriteria")}
+                  hint={<InfoHint label={t("publicCriteria")}>{t("hintPublicCriteria")}</InfoHint>}
                   optional
                   textarea
                   value={criteriaI18n}
@@ -265,7 +268,12 @@ export function EditCard({
                   name="mandatory"
                   render={({ field }) => (
                     <FormItem className="flex items-center justify-between gap-4 border-t pt-5">
-                      <FormLabel>{t("mandatoryChallengeLabel")}</FormLabel>
+                      <div className="flex items-center gap-1">
+                        <FormLabel>{t("mandatoryChallengeLabel")}</FormLabel>
+                        <InfoHint label={t("mandatoryChallengeLabel")}>
+                          {t("hintMandatoryChallenge")}
+                        </InfoHint>
+                      </div>
                       <FormControl>
                         <Switch checked={field.value} onCheckedChange={field.onChange} />
                       </FormControl>
@@ -278,7 +286,11 @@ export function EditCard({
           </TabsContent>
 
           <TabsContent value="prizes" className="space-y-6 pt-4">
-            <SectionCard variant="plain" bodyClassName="pt-0">
+            <SectionCard
+              variant="plain"
+              title={t("prizesLabel")}
+              state={<InfoHint label={t("prizesLabel")}>{t("hintPrizes")}</InfoHint>}
+            >
               <fieldset disabled={generalDisabled} className="disabled:opacity-60">
                 <PrizeBuilder value={prizes} onChange={setPrizes} />
               </fieldset>
@@ -286,13 +298,22 @@ export function EditCard({
           </TabsContent>
 
           <TabsContent value="judging" className="space-y-6 pt-4">
-            <SectionCard variant="plain" title={t("judgingPanel")}>
+            <SectionCard
+              variant="plain"
+              title={t("judgingPanel")}
+              state={<InfoHint label={t("judgingPanel")}>{t("hintJudgingPanel")}</InfoHint>}
+            >
               <JudgingPanelBuilder value={questions} onChange={setQuestions} />
             </SectionCard>
             <SectionCard variant="plain" title={t("judgingTimingTitle")}>
               <div className="grid gap-5 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <p className="type-label">{t("presentationTimePerTeam")}</p>
+                  <div className="flex items-center gap-1">
+                    <p className="type-label">{t("presentationTimePerTeam")}</p>
+                    <InfoHint label={t("presentationTimePerTeam")}>
+                      {t("hintPresentationTime")}
+                    </InfoHint>
+                  </div>
                   <div className="flex items-center gap-2">
                     <span className="text-sm tabular-nums">
                       {t("judgingMinutes", {
@@ -310,7 +331,12 @@ export function EditCard({
                   name="maxInWaitingArea"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t("waitingRoomCapacity")}</FormLabel>
+                      <div className="flex items-center gap-1">
+                        <FormLabel>{t("waitingRoomCapacity")}</FormLabel>
+                        <InfoHint label={t("waitingRoomCapacity")}>
+                          {t("hintWaitingCapacity")}
+                        </InfoHint>
+                      </div>
                       <FormControl>
                         <Input
                           type="number"
@@ -333,7 +359,11 @@ export function EditCard({
           </TabsContent>
 
           <TabsContent value="publish" className="space-y-6 pt-4">
-            <SectionCard variant="plain" bodyClassName="pt-0">
+            <SectionCard
+              variant="plain"
+              title={t("publicationTitle")}
+              state={<InfoHint label={t("publicationTitle")}>{t("hintPublication")}</InfoHint>}
+            >
               <div className="space-y-5">
                 <PublicationFormFields
                   id="challenge-publication"
@@ -410,6 +440,15 @@ export function EditCard({
             }
             className="mr-auto"
           />
+          {challenge.enterprise && (
+            <ChallengePreview
+              enterprise={challenge.enterprise}
+              title={titleI18n}
+              description={descriptionI18n}
+              criteria={criteriaI18n}
+              prizes={normalizePrizes(prizes) ?? []}
+            />
+          )}
           <SubmitButton pending={form.formState.isSubmitting}>{t("saveChanges")}</SubmitButton>
         </div>
       </form>

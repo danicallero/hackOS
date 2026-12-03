@@ -93,7 +93,13 @@ function panelIsLocked(challengeId: number): Promise<boolean> {
 
 export async function getChallenge(challengeId: number, fixtureMarker = false) {
   const { rows } = await pool.query(
-    `SELECT ${EDITABLE_COLUMNS} FROM challenges WHERE id = $1 AND is_test_account = $2`,
+    `SELECT ${EDITABLE_COLUMNS_FROM_CHALLENGE},
+            jsonb_build_object('id', ent.id, 'name', ent.name, 'logoUrl', ent.logo_url,
+              'logoNegativeUrl', COALESCE(ent.logo_negative_url, ent.logo_url)) AS enterprise
+       FROM challenges c
+       JOIN sponsors author ON author.id = c.author
+       JOIN enterprises ent ON ent.id = author.enterprise_id
+      WHERE c.id = $1 AND c.is_test_account = $2`,
     [challengeId, fixtureMarker],
   );
   if (!rows[0]) throw new NotFoundError("Challenge not found", { challengeId });

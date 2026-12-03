@@ -142,6 +142,14 @@ describe("challenge lifecycle (H43-H45)", () => {
     const { rows } = await pool.query(`SELECT mandatory FROM challenges WHERE id = $1`, [id]);
     expect(rows[0].mandatory).toBe(false);
 
+    // H44: the single read names the owning company for the editor preview.
+    const read = await server.inject({
+      method: "GET",
+      url: `/api/challenges/${id}`,
+      headers: asUser(rep),
+    });
+    expect(read.json().enterprise).toMatchObject({ logoUrl: null, name: expect.any(String) });
+
     const allowed = await request(admin);
     expect(allowed.statusCode).toBe(200);
     expect(allowed.json().mandatory).toBe(true);
