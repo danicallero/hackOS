@@ -153,7 +153,7 @@ export function registerAdminRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List open application forms",
         description:
-          "Anonymous read of every application form whose window is open (H11), OR the caller is authenticated and already invited (H10) — the invitee bypass an admin/review capability would otherwise gate.",
+          "Anonymous read of every application form whose window is open (H11), OR the caller is authenticated and already invited (H10) — the invitee bypass an admin/review capability would otherwise gate. `closed` summarizes (no template) the forms whose window has ended and that the caller cannot apply to.",
       },
     },
     async (req) => {
@@ -178,7 +178,17 @@ export function registerAdminRoutes(app: FastifyInstance): void {
       const open = rows.filter(
         (form) => isWindowOpen(form) || invited || returnedDraftIds.has(Number(form.id)),
       );
-      return { applications: open };
+      const openIds = new Set(open.map((form) => form.id));
+      const now = new Date();
+      const closed = rows
+        .filter((form) => !openIds.has(form.id) && form.close_at && form.close_at <= now)
+        .map(({ id, name, granted_role_name, close_at }) => ({
+          id,
+          name,
+          granted_role_name,
+          close_at,
+        }));
+      return { applications: open, closed };
     },
   );
 

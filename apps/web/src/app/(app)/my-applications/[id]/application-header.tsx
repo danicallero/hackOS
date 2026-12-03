@@ -17,6 +17,7 @@ export function ApplicationHeader({
   title,
   description,
   status,
+  closed,
   waitlist,
   canDiscard,
   discarding,
@@ -26,6 +27,8 @@ export function ApplicationHeader({
   title: string;
   description?: string;
   status?: string;
+  /** H12: a draft that can no longer be submitted. */
+  closed?: boolean;
   /** H11: the form is a waitlist, so say so next to the title. */
   waitlist?: boolean;
   canDiscard: boolean;
@@ -68,7 +71,9 @@ export function ApplicationHeader({
           ) : undefined
         }
         state={
-          waitlist ? (
+          closed ? (
+            <StatusBadge tone="neutral">{t("applicationClosed")}</StatusBadge>
+          ) : waitlist ? (
             <StatusBadge tone="warning">{t("waitlist")}</StatusBadge>
           ) : !canDiscard && status ? (
             <StatusBadge tone={statusTone(status)}>{statusLabel(status, t)}</StatusBadge>

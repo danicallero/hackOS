@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   remove: vi.fn(),
   refetch: vi.fn(),
   forms: [] as Array<Record<string, unknown>>,
+  closed: [] as Array<Record<string, unknown>>,
   responses: [
     {
       id: 1,
@@ -46,7 +47,7 @@ vi.mock("@/hooks/use-live-query", () => ({
     data:
       options.resourceKey[0] === "me-applications"
         ? { responses: state.responses }
-        : { applications: state.forms },
+        : { applications: state.forms, closed: state.closed },
     loading: false,
     error: null,
     refetch: state.refetch,
@@ -130,6 +131,32 @@ describe("discard application draft (H12)", () => {
     await act(async () => cancel?.click());
     expect(state.remove).not.toHaveBeenCalled();
     expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+  });
+});
+
+describe("closed applications (H11, H12)", () => {
+  it("marks a closed draft and lists closed forms without an apply action", async () => {
+    state.responses = [
+      {
+        id: 4,
+        application_id: 30,
+        application_name: "Late",
+        status: "draft",
+        submitted_at: null,
+        can_delete_draft: true,
+        closed: true,
+      } as (typeof state.responses)[number],
+    ];
+    state.closed = [{ id: 31, name: "Ended", granted_role_name: null, close_at: null }];
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () => root.render(<MyApplicationsPage />));
+    expect(container.querySelector('a[href="/my-applications/30"]')?.textContent).toContain(
+      "applicationClosed",
+    );
+    expect(container.textContent).toContain("Ended");
+    expect(container.querySelector('a[href="/my-applications/31"]')).toBeNull();
+    act(() => root.unmount());
   });
 });
 

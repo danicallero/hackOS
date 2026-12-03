@@ -230,6 +230,13 @@ export default function MyApplicationDetailPage() {
   // Accepted + decision sent (the API only unmasks to 'accepted' once sent) means
   // the applicant now holds a confirmation window (H15).
   const canConfirm = status === "accepted" && !responseError;
+  // H12: the form endpoint 404s once the window ends and no bypass applies.
+  const closed =
+    status === "draft" &&
+    !form &&
+    !formError &&
+    !!response?.close_at &&
+    new Date(response.close_at) <= new Date();
   // H11/H12: the form has no places left. Staff-returned drafts are not a new
   // application for a place, so they keep the normal wording.
   const joiningWaitlist =
@@ -522,6 +529,7 @@ export default function MyApplicationDetailPage() {
         title={title}
         description={description}
         status={status}
+        closed={closed}
         waitlist={joiningWaitlist}
         canDiscard={response?.can_delete_draft === true && status === "draft"}
         disabled={submitting}
@@ -552,7 +560,7 @@ export default function MyApplicationDetailPage() {
 
       <SectionCard
         title={response?.submitted_at ? t("yourSubmittedAnswers") : t("yourAnswers")}
-        description={editable ? undefined : t("applicationLockedDesc")}
+        description={editable || closed ? undefined : t("applicationLockedDesc")}
         footer={
           editable ? (
             <div className="flex w-full flex-wrap items-center gap-2">

@@ -1,5 +1,6 @@
 import { pool } from "../../db/pool.js";
 
+import { isInvitedParticipant } from "./forms.js";
 import { grantedRoleNameSql } from "./granted-role.js";
 
 // ── read helpers ──────────────────────────────────────────────────────────────
@@ -105,10 +106,14 @@ export async function listMyResponses(userId: number): Promise<
     status: string;
     submitted_at: Date | null;
     can_delete_draft: boolean;
+    closed: boolean;
   }>
 > {
+  const invited = await isInvitedParticipant(pool, userId);
   const { rows } = await pool.query(
     `SELECT r.id, r.application_id, a.name AS application_name, r.status,
+            (r.status = 'draft' AND NOT r.allow_resubmit_after_close
+              AND a.close_at IS NOT NULL AND a.close_at <= now()) AS window_closed,
             r.decision_sent_at, r.submitted_at,
             (r.status = 'draft' AND r.submitted_at IS NULL AND NOT EXISTS (
               SELECT 1 FROM audit_log l
@@ -129,6 +134,7 @@ export async function listMyResponses(userId: number): Promise<
       decision_sent_at: Date | null;
       submitted_at: Date | null;
       can_delete_draft: boolean;
+      window_closed: boolean;
     }) => ({
       id: r.id,
       application_id: r.application_id,
@@ -136,6 +142,7 @@ export async function listMyResponses(userId: number): Promise<
       status: maskStatus(r.status),
       submitted_at: r.submitted_at,
       can_delete_draft: r.can_delete_draft,
+      closed: r.window_closed && !invited,
     }),
   );
 }

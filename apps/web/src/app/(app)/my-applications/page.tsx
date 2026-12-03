@@ -1,12 +1,12 @@
 "use client";
 
 // Participant "My applications" landing (H12, H14): the authenticated user sees
-// every response they've started/submitted (with its masked status) plus the
-// open forms they haven't applied to yet. No capability gate — every user.
+// every response they've started/submitted (with its masked status) plus every
+// open or closed form they haven't applied to. No capability gate — every user.
 //
 // Data:
 //   GET /api/me/applications      → { responses } (my responses, masked status)
-//   GET /api/public/applications  → { applications } (open forms w/ template)
+//   GET /api/public/applications  → { applications, closed } (open forms w/ template)
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import Link from "next/link";
@@ -26,6 +26,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { fetchPublicApplications, PUBLIC_APPLICATIONS_KEY } from "@/lib/public-content";
+import { cn } from "@/lib/utils";
 import { type MyResponseSummary, type PublicForm, statusLabel, statusTone } from "./lib";
 
 export default function MyApplicationsPage() {
@@ -70,9 +71,11 @@ export default function MyApplicationsPage() {
     }
   }
 
-  // Open forms I haven't started a response for yet.
+  // Forms I haven't started a response for yet.
   const applied = new Set(responses.map((r) => r.application_id));
   const openToApply = forms.filter((f) => !applied.has(f.id));
+  const closedForms = (open.data?.closed ?? []).filter((f) => !applied.has(f.id));
+  const formCount = openToApply.length + closedForms.length;
 
   if (loading) {
     return (
@@ -126,7 +129,10 @@ export default function MyApplicationsPage() {
           responses.map((r) => (
             <div
               key={r.id}
-              className="flex min-w-0 flex-wrap items-center gap-3 rounded-lg border px-4 py-3"
+              className={cn(
+                "flex min-w-0 flex-wrap items-center gap-3 rounded-lg border px-4 py-3",
+                r.closed && "bg-muted/50 border-dashed",
+              )}
             >
               <Link
                 href={`/my-applications/${r.application_id}`}
@@ -142,10 +148,16 @@ export default function MyApplicationsPage() {
                       : t("notSubmittedYet")}
                   </div>
                 </div>
-                {!r.can_delete_draft && (
-                  <StatusBadge className="shrink-0" tone={statusTone(r.status)}>
-                    {statusLabel(r.status, t)}
+                {r.closed ? (
+                  <StatusBadge className="shrink-0" tone="neutral">
+                    {t("applicationClosed")}
                   </StatusBadge>
+                ) : (
+                  !r.can_delete_draft && (
+                    <StatusBadge className="shrink-0" tone={statusTone(r.status)}>
+                      {statusLabel(r.status, t)}
+                    </StatusBadge>
+                  )
                 )}
               </Link>
               {r.can_delete_draft && (
@@ -166,13 +178,13 @@ export default function MyApplicationsPage() {
       </SectionCard>
 
       <SectionCard
-        title={t("openToApply")}
-        state={<span className="type-meta tabular-nums">{openToApply.length}</span>}
-        bodyClassName={openToApply.length === 0 && !formsError ? "p-0" : "space-y-2"}
+        title={t("allApplications")}
+        state={<span className="type-meta tabular-nums">{formCount}</span>}
+        bodyClassName={formCount === 0 && !formsError ? "p-0" : "space-y-2"}
       >
         {formsError ? (
           <ContextualError message={formsError} onRetry={() => open.refetch()} />
-        ) : openToApply.length === 0 ? (
+        ) : formCount === 0 ? (
           <EmptyState title={t("noOpenFormsTitle")} description={t("noOpenFormsDesc")} />
         ) : (
           openToApply.map((f) => (
@@ -203,6 +215,25 @@ export default function MyApplicationsPage() {
             </div>
           ))
         )}
+        {!formsError &&
+          closedForms.map((f) => (
+            <div
+              key={f.id}
+              className="bg-muted/50 flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed px-4 py-3"
+            >
+              <div className="min-w-0 space-y-0.5">
+                <div className="text-muted-foreground text-pretty font-medium">{f.name}</div>
+                <div className="text-muted-foreground text-xs">
+                  {[f.granted_role_name, formatEventDate(f.close_at, language, "dateTime")]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </div>
+              </div>
+              <StatusBadge className="shrink-0" tone="neutral">
+                {t("applicationClosed")}
+              </StatusBadge>
+            </div>
+          ))}
       </SectionCard>
     </PageLayout>
   );

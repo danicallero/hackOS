@@ -474,6 +474,10 @@ describe("applications CRUD (H11)", () => {
     expect(forms).toHaveLength(1);
     expect(forms[0].id).toBe(openId);
     expect(Array.isArray(forms[0].template)).toBe(true);
+    // H11: ended forms stay listed as closed summaries; scheduled ones do not.
+    const { closed } = res.json();
+    expect(closed.map((f: { name: string }) => f.name)).toEqual(["Closed"]);
+    expect(closed[0]).not.toHaveProperty("template");
 
     const single = await a.inject({ method: "GET", url: `/api/public/applications/${openId}` });
     expect(single.statusCode).toBe(200);

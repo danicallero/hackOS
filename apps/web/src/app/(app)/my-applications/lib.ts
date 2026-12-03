@@ -40,6 +40,8 @@ export interface MyResponseSummary {
   status: string;
   submitted_at: string | null;
   can_delete_draft: boolean;
+  /** H12: a draft whose window ended, so it can no longer be submitted. */
+  closed?: boolean;
 }
 
 /**
