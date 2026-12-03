@@ -208,20 +208,52 @@ function demoTeam(project: DemoProject): DemoTeam {
   };
 }
 
-export function buildDemoContent(t: Translate): JudgingDemoContent {
+/** Answers a judge could have given to any judging form. */
+function demoScores(panel: Question[], t: Translate): Record<string, unknown> {
+  return Object.fromEntries(
+    panel.map((question) => [question.key, demoScore(question, t)] as const),
+  );
+}
+
+function demoScore(question: Question, t: Translate): unknown {
+  switch (question.kind) {
+    case "scale":
+    case "integer":
+    case "float": {
+      const min = question.min ?? 0;
+      const max = question.max ?? min + 10;
+      return Math.min(max, Math.max(min, Math.round(min + (max - min) * 0.7)));
+    }
+    case "boolean":
+      return true;
+    case "single_choice":
+      return question.options[0]?.value;
+    case "multi_choice":
+      return question.options.slice(0, 1).map((option) => option.value);
+    case "short_text":
+    case "long_text":
+      return t("judgingDemoEvaluatedNotes").slice(0, question.maxLength);
+  }
+}
+
+/** `panel` is a judging form to try; without one, the demo has its own. */
+export function buildDemoContent(
+  t: Translate,
+  panel: Question[] = demoPanel(t),
+): JudgingDemoContent {
   return {
     roomName: t("judgingDemoRoom"),
     otherRoomName: t("judgingDemoOtherRoom"),
     challengeTitle: t("judgingDemoChallenge"),
     enterpriseName: t("judgingDemoEnterprise"),
-    panel: demoPanel(t),
+    panel,
     teams: [
       ...PROJECTS.map(demoTeam),
       {
         ...demoTeam(EVALUATED),
         evaluated: {
           minutesAgo: 12,
-          scores: { innovation: 7, execution: 8, works: true },
+          scores: demoScores(panel, t),
           notes: t("judgingDemoEvaluatedNotes"),
         },
       },

@@ -4600,5 +4600,9 @@
   "judgingTourSubmitTitle": "Submit the evaluation",
   "judgingTourSubmitBody": "Submitting also ends the presentation.",
   "judgingTourNextTitle": "Next team",
-  "judgingTourNextBody": "If a called team doesn't turn up, mark it as a no-show in this menu. It goes back to the end of the queue."
+  "judgingTourNextBody": "If a called team doesn't turn up, mark it as a no-show in this menu. It goes back to the end of the queue.",
+  "judgingDemoTryForm": "Try in the demo",
+  "judgingDemoBlocked": "The browser blocked the new tab.",
+  "judgingDemoFormGone": "This form is no longer here",
+  "judgingDemoFormGoneDesc": "Open the demo again from the form's editor."
 }

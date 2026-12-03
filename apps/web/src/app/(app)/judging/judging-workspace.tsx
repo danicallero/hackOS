@@ -70,7 +70,9 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
     exportData: can(CAPABILITIES.JUDGING_EXPORT),
     isEnterpriseJudge: me?.isEnterpriseJudge ?? false,
   });
-  const { canOperate, canAdmin, canUse } = access;
+  const { canOperate, canAdmin } = access;
+  // The demo's page decides who enters it.
+  const canUse = access.canUse || demo;
   // Anyone who reaches the demo can evaluate in it; there is nothing to export.
   const canJudge = access.canJudge || demo;
   const canExport = access.canExport && !demo;

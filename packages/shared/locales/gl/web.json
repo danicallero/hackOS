@@ -4600,5 +4600,9 @@
   "judgingTourSubmitTitle": "Envía a avaliación",
   "judgingTourSubmitBody": "Ao enviala tamén remata a presentación.",
   "judgingTourNextTitle": "Seguinte equipo",
-  "judgingTourNextBody": "Se un equipo non aparece, márcao como ausente neste menú. Volve ao final da cola."
+  "judgingTourNextBody": "Se un equipo non aparece, márcao como ausente neste menú. Volve ao final da cola.",
+  "judgingDemoTryForm": "Probar na demo",
+  "judgingDemoBlocked": "O navegador bloqueou a lapela nova.",
+  "judgingDemoFormGone": "Este formulario xa non está aquí",
+  "judgingDemoFormGoneDesc": "Abre de novo a demo desde o editor do formulario."
 }

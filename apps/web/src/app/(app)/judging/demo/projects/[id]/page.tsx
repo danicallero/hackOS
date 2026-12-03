@@ -22,12 +22,12 @@ import { textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import { nativeProjects } from "@/lib/native-projects";
 import { buildDemoProject } from "../../content";
-import { canRetry, useCanUseJudging } from "../../use-demo-access";
+import { canRetry, useCanUseJudgingDemo } from "../../use-demo-access";
 
 export default function DemoProjectPage() {
   const id = Number(useParams<{ id: string }>().id);
   const { t, language } = useLocale();
-  const canUse = useCanUseJudging();
+  const canUse = useCanUseJudgingDemo();
   const form = useServerResource(["project-form"], () => nativeProjects.definition(), {
     enabled: canUse,
   });

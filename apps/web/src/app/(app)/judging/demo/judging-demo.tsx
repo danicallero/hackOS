@@ -3,10 +3,13 @@
 // The judging workspace over the in-memory simulation (H29-H39,
 // docs/judging-demo.md). Reloading or resetting starts a new one.
 
+import type { Question } from "@hackos/shared/questions";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
+import { EmptyState } from "@/components/common/empty-state";
 import { Spinner } from "@/components/common/spinner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -15,6 +18,7 @@ import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
+import { readJudgingDemoForm } from "@/lib/judging-demo-form";
 import { nativeProjects, type ProjectDefinition } from "@/lib/native-projects";
 import { useSessionContext } from "@/lib/session";
 import { JUDGING_ANCHORS, judgingAnchor } from "../judging-anchors";
@@ -24,7 +28,7 @@ import { buildDemoContent } from "./content";
 import { createDemoSource } from "./demo-source";
 import { JudgingDemoEngine } from "./engine";
 import { JudgingTour } from "./judging-tour";
-import { canRetry, useCanUseJudging } from "./use-demo-access";
+import { canRetry, useCanUseJudging, useCanUseJudgingDemo } from "./use-demo-access";
 
 /** Same cadence as the API's queue pump. */
 const TICK_MS = 5_000;
@@ -48,7 +52,9 @@ export function useJudgingDemo(): JudgingDemoValue {
 
 export function JudgingDemo({ children }: { children?: React.ReactNode }) {
   const { t, language } = useLocale();
-  const canUse = useCanUseJudging();
+  const canUse = useCanUseJudgingDemo();
+  const searchParams = useSearchParams();
+  const [panel] = useState(() => readJudgingDemoForm(searchParams));
   const form = useServerResource(["project-form"], () => nativeProjects.definition(), {
     enabled: canUse,
   });
@@ -70,11 +76,25 @@ export function JudgingDemo({ children }: { children?: React.ReactNode }) {
         <Spinner />
       </div>
     );
+  if (panel === null)
+    return (
+      <EmptyState
+        title={t("judgingDemoFormGone")}
+        description={t("judgingDemoFormGoneDesc")}
+        action={
+          <Button variant="outline" asChild>
+            {/* A plain link: the page reads its form once. */}
+            <a href="/judging/demo">{t("judgingDemoOpen")}</a>
+          </Button>
+        }
+      />
+    );
   return (
     <JudgingDemoRun
       // The invented teams are written in the language on screen.
       key={`${language}-${run}`}
       definition={form.data}
+      panel={panel}
       onReset={() => {
         // View project collapses the sidebar; the new run starts without it.
         setSidebarOpen(initialSidebar.current);
@@ -88,16 +108,18 @@ export function JudgingDemo({ children }: { children?: React.ReactNode }) {
 
 function JudgingDemoRun({
   definition,
+  panel,
   onReset,
   children,
 }: {
   definition: ProjectDefinition;
+  panel: Question[] | undefined;
   onReset: () => void;
   children?: React.ReactNode;
 }) {
   const { t } = useLocale();
   const { me } = useSessionContext();
-  const [content] = useState(() => buildDemoContent(t));
+  const [content] = useState(() => buildDemoContent(t, panel));
   const [engine] = useState(
     () =>
       new JudgingDemoEngine(content, {
@@ -134,7 +156,7 @@ function JudgingDemoRun({
   return (
     <JudgingDemoContext value={value}>
       <JudgingSourceProvider value={source}>
-        <JudgingWorkspace banner={<DemoBanner />} />
+        <JudgingWorkspace banner={<DemoBanner fromBuilder={panel !== undefined} />} />
         {tour > 0 && (
           <JudgingTour
             key={tour}
@@ -151,8 +173,9 @@ function JudgingDemoRun({
   );
 }
 
-function DemoBanner() {
+function DemoBanner({ fromBuilder }: { fromBuilder: boolean }) {
   const { t } = useLocale();
+  const canUseJudging = useCanUseJudging();
   const { reset, startTour } = useJudgingDemo();
   return (
     <Alert variant="warning" role="note" {...judgingAnchor(JUDGING_ANCHORS.demoBanner)}>
@@ -181,7 +204,17 @@ function DemoBanner() {
             {t("judgingDemoReset")}
           </Button>
           <Button {...judgingAnchor(JUDGING_ANCHORS.demoExit)} size="sm" variant="outline" asChild>
-            <Link href="/judging">{t("judgingDemoExit")}</Link>
+            <Link
+              href={canUseJudging ? "/judging" : "/challenges"}
+              onClick={(event) => {
+                // Back to the builder, still open in the tab this one came from.
+                if (!fromBuilder || !window.opener) return;
+                event.preventDefault();
+                window.close();
+              }}
+            >
+              {t("judgingDemoExit")}
+            </Link>
           </Button>
         </div>
       </AlertDescription>

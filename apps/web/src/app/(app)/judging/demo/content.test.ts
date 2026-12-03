@@ -1,3 +1,4 @@
+import { type Question, validateAnswers } from "@hackos/shared/questions";
 import { describe, expect, it } from "vitest";
 import { FIELD_KINDS, type TemplateField } from "@/lib/applications";
 import type { ProjectDefinition } from "@/lib/native-projects";
@@ -63,6 +64,27 @@ describe("buildDemoProject", () => {
   it("knows no project outside the demo", () => {
     expect(buildDemoProject(999, definition([]), t, ORIGIN)).toBeNull();
   });
+});
+
+it("answers any judging form for the evaluated team", () => {
+  const base = { label: { en: "Q", es: "Q", gl: "Q" }, required: true };
+  const options = [{ value: "a", label: base.label }];
+  const panel: Question[] = [
+    { ...base, key: "scale", kind: "scale", min: 1, max: 5 },
+    { ...base, key: "integer", kind: "integer", max: -5 },
+    { ...base, key: "float", kind: "float", min: 0.2, max: 0.8 },
+    { ...base, key: "boolean", kind: "boolean" },
+    { ...base, key: "single", kind: "single_choice", options },
+    { ...base, key: "multi", kind: "multi_choice", options },
+    { ...base, key: "short", kind: "short_text", maxLength: 5 },
+    { ...base, key: "long", kind: "long_text", maxLength: 5000 },
+  ];
+  for (const content of [buildDemoContent(t), buildDemoContent(t, panel)]) {
+    const scores = content.teams.find((team) => team.evaluated)?.evaluated?.scores ?? {};
+    expect(validateAnswers(content.panel, scores, { requireAll: content.panel === panel })).toEqual(
+      [],
+    );
+  }
 });
 
 it("gives every queued team a project", () => {

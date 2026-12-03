@@ -20,10 +20,11 @@ vi.mock("@/lib/session", () => {
   };
   return { useSessionContext: () => session };
 });
+const search = vi.hoisted(() => ({ value: "" }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/judging/demo",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(search.value),
 }));
 
 let container: HTMLDivElement;
@@ -32,6 +33,7 @@ let requests: string[];
 
 beforeEach(() => {
   requests = [];
+  search.value = "";
   const stored = new Map<string, string>();
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => stored.get(key) ?? null,
@@ -98,7 +100,7 @@ function Probe() {
   return null;
 }
 
-async function render() {
+async function mount() {
   await act(async () =>
     root.render(
       <TooltipProvider>
@@ -110,6 +112,10 @@ async function render() {
       </TooltipProvider>,
     ),
   );
+}
+
+async function render() {
+  await mount();
   await findByText(container, "Orballo");
 }
 
@@ -148,6 +154,27 @@ it("says it is a demo and has no link to itself", async () => {
   await findByRole(container, "note");
   expect(queryByText(container, "judgingDemoNotice", { exact: false })).not.toBeNull();
   expect(container.querySelector('a[href="/judging/demo"]')).toBeNull();
+});
+
+it("evaluates with the form from its builder, also after starting over", async () => {
+  const label = { en: "Impact", es: "Impacto", gl: "Impacto" };
+  const panel = [{ key: "impact", kind: "scale", label, min: 1, max: 5, required: true }];
+  search.value = "form=builder";
+  vi.stubGlobal("sessionStorage", { getItem: () => JSON.stringify(panel) });
+  await render();
+  expect(demo.engine.roomView().challenge?.judging_panel_criteria).toEqual(panel);
+  const first = demo.engine;
+  await act(async () => fireEvent.click(anchor(JUDGING_ANCHORS.demoReset) as HTMLElement));
+  await waitFor(() => expect(demo.engine).not.toBe(first));
+  expect(demo.engine.roomView().challenge?.judging_panel_criteria).toEqual(panel);
+});
+
+it("does not fall back to another form when the builder's is gone", async () => {
+  search.value = "form=builder";
+  vi.stubGlobal("sessionStorage", { getItem: () => null });
+  await mount();
+  await findByText(container, "judgingDemoFormGone");
+  expect(queryByText(container, "Orballo")).toBeNull();
 });
 
 const tourStep = () =>

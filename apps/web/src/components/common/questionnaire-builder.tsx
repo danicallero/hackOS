@@ -18,6 +18,7 @@ import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
 import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
 import { CheckSquareIcon } from "@phosphor-icons/react/dist/csr/CheckSquare";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
+import { GraduationCapIcon } from "@phosphor-icons/react/dist/csr/GraduationCap";
 import { HashIcon } from "@phosphor-icons/react/dist/csr/Hash";
 import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
@@ -62,6 +63,8 @@ import { LOCALES } from "@/lib/application-form";
 import { i18nWithEnglishFallback, type Prize } from "@/lib/challenges";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { EMPTY_I18N } from "@/lib/i18n-text";
+import { openJudgingDemo } from "@/lib/judging-demo-form";
+import { toast } from "@/lib/toast";
 
 type BuilderKind = QuestionKind;
 
@@ -253,6 +256,18 @@ export function JudgingPanelBuilder({
     setActiveIndex(index + 1);
   };
 
+  // The demo gets the questions as they stand, saved or not.
+  function tryInDemo() {
+    let questions: Question[];
+    try {
+      questions = normalizeQuestions(value);
+    } catch {
+      toast.error(t("checkBuilderFields"), t("judgingDemoTryForm"));
+      return;
+    }
+    if (!openJudgingDemo(questions)) toast.error(t("judgingDemoBlocked"), t("judgingDemoTryForm"));
+  }
+
   function handleDragStart(event: DragStartEvent) {
     setDragId(String(event.active.id));
   }
@@ -354,7 +369,13 @@ export function JudgingPanelBuilder({
           )}
         </DragOverlay>
       </DndContext>
-      {addField}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {addField}
+        <Button type="button" variant="outline" size="sm" onClick={tryInDemo}>
+          <GraduationCapIcon aria-hidden="true" className="size-4" />
+          {t("judgingDemoTryForm")}
+        </Button>
+      </div>
     </div>
   );
 }
