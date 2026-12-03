@@ -106,7 +106,10 @@ async function remindDraftApplications(db: Queryable): Promise<number> {
         -- Nothing to nag about once it can no longer be submitted.
         AND ((a.open_at IS NULL OR a.open_at <= now())
              AND (a.close_at IS NULL OR a.close_at > now())
-             OR r.allow_resubmit_after_close)
+             OR r.allow_resubmit_after_close
+             OR EXISTS (SELECT 1 FROM application_late_grants g
+                         WHERE g.application_id = r.application_id AND g.user_id = r.user_id
+                           AND (g.expires_at IS NULL OR g.expires_at > now())))
       ORDER BY r.id
       LIMIT $3
         FOR UPDATE OF r SKIP LOCKED`,

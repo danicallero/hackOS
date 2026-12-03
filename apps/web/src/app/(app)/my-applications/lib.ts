@@ -14,6 +14,8 @@ import type { Tone } from "@/lib/tones";
 /** GET /api/public/applications[/:id] — an open form the applicant can render. */
 export interface PublicForm {
   id: number;
+  /** H10: the caller holds a permit to submit outside the window. */
+  late_grant?: boolean;
   name: string;
   /** H8: name of the form's highest-position granted role, or null
    *  if it grants none — replaces the retired static `type` field. */

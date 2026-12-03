@@ -2,6 +2,7 @@ import { pool } from "../../db/pool.js";
 
 import { isInvitedParticipant } from "./forms.js";
 import { grantedRoleNameSql } from "./granted-role.js";
+import { ACTIVE_LATE_GRANT } from "./late-grants.js";
 
 // ── read helpers ──────────────────────────────────────────────────────────────
 
@@ -113,6 +114,11 @@ export async function listMyResponses(userId: number): Promise<
   const { rows } = await pool.query(
     `SELECT r.id, r.application_id, a.name AS application_name, r.status,
             (r.status = 'draft' AND NOT r.allow_resubmit_after_close
+              AND NOT EXISTS (
+                SELECT 1 FROM application_late_grants g
+                 WHERE g.application_id = r.application_id AND g.user_id = r.user_id
+                   AND ${ACTIVE_LATE_GRANT}
+              )
               AND a.close_at IS NOT NULL AND a.close_at <= now()) AS window_closed,
             r.decision_sent_at, r.submitted_at,
             (r.status = 'draft' AND r.submitted_at IS NULL AND NOT EXISTS (

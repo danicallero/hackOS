@@ -50,6 +50,7 @@ describe("public content catalog (H48, H49)", () => {
       "/api/public/projects",
       "/api/public/challenges/1/winners",
       "/api/public/activities",
+      "/api/public/applications",
     ]) {
       const response = await server.inject({ method: "GET", url: path, headers: { origin } });
       expect(response.headers["access-control-allow-origin"]).toBe(origin);

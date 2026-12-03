@@ -248,6 +248,15 @@ wave re-activates the latest wave that still has pending decisions, and starts a
 to the active wave if none is given. Single-form statistics include pending acceptances,
 rejections and waitlist decisions by wave in the overview, alongside the full status totals.
 
+**Late submission permits (H10, H12).** Staff with `applications:decide` let an
+existing account with no response, or only a draft, submit one form outside its
+window (`GET/PUT/DELETE /api/applications/:id/late-grants[/:userId]`, plus
+`/late-grants/candidates?q=`; web: the form's gear menu). A permit has an optional
+`expires_at` and an `auto_accept` flag (acceptance and confirmation link instead
+of review). It skips the window and the waitlist, applies to that form only, is
+consumed on submit and is audited as `application_late_grant`. The public form
+endpoints return `late_grant: true` to its holder. No notification is sent.
+
 **Waitlist (H11–H14).** Staff switch a form's `waitlist_enabled` by hand to
 turn applying into joining a waitlist; a closed window still closes the form
 completely. Submitting while `waitlist_enabled` requires `waitlist_ack: true` (the applicant
