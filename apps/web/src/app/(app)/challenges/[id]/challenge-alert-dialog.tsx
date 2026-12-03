@@ -72,7 +72,7 @@ export function ChallengeAlertDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <Button variant="outline" onClick={() => setOpen(true)}>
+      <Button variant="ghost" onClick={() => setOpen(true)}>
         <MegaphoneIcon aria-hidden="true" className="size-4" />
         {t("sendChallengeAlert")}
       </Button>

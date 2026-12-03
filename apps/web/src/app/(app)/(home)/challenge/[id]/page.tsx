@@ -11,9 +11,9 @@ import { HeroBleed } from "@/components/common/hero-bleed";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageTitle } from "@/components/common/page-title";
-import { SectionCard } from "@/components/common/section-card";
 import { Spinner } from "@/components/common/spinner";
 import { StatusBadge } from "@/components/common/status-badge";
+import { ProjectAsideBlock } from "@/components/projects/project-aside-block";
 import { asPrizes, ChallengeContent, ChallengeHeading } from "@/components/public/challenge-view";
 import {
   displayText,
@@ -68,7 +68,11 @@ export default function PublicChallengePage() {
       {challenge && <PageTitle title={displayText(challenge.title, language)} />}
       {challenge ? (
         // Same blurred-logo backdrop as the company's own page (H44, H48).
-        <HeroBleed color={null} ambient={companyAmbient(challenge.enterprise)}>
+        <HeroBleed
+          color={null}
+          ambient={companyAmbient(challenge.enterprise)}
+          contentClassName="max-w-6xl"
+        >
           <BackLink
             href={authenticated ? "/event" : "/"}
             label={t(authenticated ? "eventInformation" : "home")}
@@ -134,7 +138,7 @@ export default function PublicChallengePage() {
               prizes={asPrizes(challenge.prizes)}
               winners={
                 winners.length > 0 && (
-                  <SectionCard title={t("winnersTabLabel")}>
+                  <ProjectAsideBlock title={t("winnersTabLabel")}>
                     <ol className="divide-y divide-border/60">
                       {winners.map((winner) => (
                         <li key={winner.rank} className="space-y-3 py-3 first:pt-0 last:pb-0">
@@ -151,7 +155,7 @@ export default function PublicChallengePage() {
                         </li>
                       ))}
                     </ol>
-                  </SectionCard>
+                  </ProjectAsideBlock>
                 )
               }
             />

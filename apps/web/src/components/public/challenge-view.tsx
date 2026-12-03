@@ -2,10 +2,10 @@
 
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import Link from "next/link";
-import { SectionCard } from "@/components/common/section-card";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
-import { Button } from "@/components/ui/button";
+import { ProjectAsideBlock } from "@/components/projects/project-aside-block";
 import { useLocale } from "@/lib/i18n";
+import { initials } from "@/lib/initials";
 import type { PublicChallenge } from "./public-types";
 
 /** The published challenge (H45, H48), shared by the public page and the editor preview. */
@@ -35,13 +35,20 @@ export function ChallengeHeading({
   const company = (
     <>
       <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-white p-1.5 shadow-sm dark:bg-card">
-        {enterprise.logoUrl && (
+        {enterprise.logoUrl ? (
           <SponsorLogo
             logoUrl={enterprise.logoUrl}
             logoNegativeUrl={enterprise.logoNegativeUrl}
             alt=""
             className="max-h-full max-w-full object-contain"
           />
+        ) : (
+          <span
+            aria-hidden="true"
+            className="text-sm font-semibold text-black dark:text-foreground"
+          >
+            {initials(enterprise.name)}
+          </span>
         )}
       </span>
       <span className="text-sm font-medium">{enterprise.name}</span>
@@ -74,17 +81,14 @@ export function ChallengeContent({
   winners?: React.ReactNode;
 }) {
   const { t } = useLocale();
-  const aside = Boolean(winners) || prizes.length > 0;
+  // The same two columns as a project record (H18).
   return (
-    <div
-      className={
-        aside
-          ? "grid items-start gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(16rem,2fr)]"
-          : "max-w-prose"
-      }
-    >
-      <div className="space-y-8">
-        <Lines text={description} large />
+    <div className="grid w-full items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="min-w-0 space-y-8">
+        <section className="space-y-3">
+          <h2 className="type-meta font-medium text-muted-foreground">{t("descriptionLabel")}</h2>
+          <Lines text={description} large />
+        </section>
         {criteria && (
           <section className="space-y-3 border-t border-border/60 pt-5">
             <h2 className="type-meta font-medium text-muted-foreground">
@@ -94,31 +98,37 @@ export function ChallengeContent({
           </section>
         )}
       </div>
-      {aside && (
-        <div className="space-y-6">
-          {winners}
-          {prizes.length > 0 && (
-            <SectionCard title={t("prizesLabel")}>
-              <ul className="divide-y divide-border/60">
-                {prizes.map((prize) => (
-                  <li key={prize.name} className="py-3 first:pt-0 last:pb-0">
-                    {prize.link ? (
-                      <Button asChild variant="outline" size="sm">
-                        <a href={prize.link} target="_blank" rel="noopener noreferrer">
-                          {prize.name}
-                          <ArrowSquareOutIcon aria-hidden="true" />
-                        </a>
-                      </Button>
-                    ) : (
-                      <span className="text-sm">{prize.name}</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </SectionCard>
-          )}
-        </div>
-      )}
+      <aside className="min-w-0 space-y-8 lg:sticky lg:top-6">
+        {winners}
+        {prizes.length > 0 && (
+          <ProjectAsideBlock title={t("prizesLabel")}>
+            <ul className="divide-y divide-border/60">
+              {prizes.map((prize) => (
+                <li key={prize.name} className="py-2">
+                  {prize.link ? (
+                    <a
+                      href={prize.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="row-link flex min-h-10 items-center gap-3 py-2 font-medium"
+                    >
+                      <span className="min-w-0 flex-1 wrap-anywhere">{prize.name}</span>
+                      <ArrowSquareOutIcon
+                        aria-hidden="true"
+                        className="size-4 shrink-0 text-muted-foreground"
+                      />
+                    </a>
+                  ) : (
+                    <span className="flex min-h-10 items-center py-2 font-medium wrap-anywhere">
+                      {prize.name}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </ProjectAsideBlock>
+        )}
+      </aside>
     </div>
   );
 }

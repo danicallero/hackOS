@@ -266,7 +266,21 @@ export async function createChallenge(input: CreateChallengeBody, actorId: numbe
     const authorId = await ensureEnterpriseSponsorAnchor(client, input.enterpriseId);
     // title/criteria stay in sync with their i18n .en so plain-string consumers
     // (queue, projects, exports) keep working.
-    const title = input.titleI18n?.en.trim() || input.title;
+    let titleI18n = input.titleI18n;
+    let title = titleI18n?.en.trim() || input.title;
+    if (!title) {
+      const { rows: named } = await client.query<{ name: string }>(
+        `SELECT name FROM enterprises WHERE id = $1`,
+        [input.enterpriseId],
+      );
+      const name = named[0]!.name;
+      titleI18n = {
+        en: `${name} challenge`,
+        es: `Reto de ${name}`,
+        gl: `Reto de ${name}`,
+      };
+      title = titleI18n.en;
+    }
     const description = input.descriptionI18n
       ? input.descriptionI18n.en
       : (input.description ?? "");
@@ -284,7 +298,7 @@ export async function createChallenge(input: CreateChallengeBody, actorId: numbe
       [
         authorId,
         title,
-        input.titleI18n ? JSON.stringify(input.titleI18n) : null,
+        titleI18n ? JSON.stringify(titleI18n) : null,
         description,
         input.descriptionI18n ? JSON.stringify(input.descriptionI18n) : null,
         criteria,

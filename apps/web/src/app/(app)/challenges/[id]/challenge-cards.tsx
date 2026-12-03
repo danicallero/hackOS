@@ -56,6 +56,7 @@ import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
 import { cn } from "@/lib/utils";
+import { EditorSection } from "../editor-section";
 import { ChallengePreview } from "./challenge-preview";
 import { VersionHistory } from "./version-history";
 import { WinnerPublication } from "./winner-publication";
@@ -71,7 +72,10 @@ const editSchema = z.object({
   mandatory: z.boolean(),
 });
 type EditValues = z.infer<typeof editSchema>;
-const CHALLENGE_TABS = ["content", "prizes", "judging", "winners", "publish", "history"] as const;
+const CHALLENGE_BODY = "mx-auto w-full max-w-(--page-width-reading) space-y-6";
+const CHALLENGE_TABS = ["content", "judging", "winners", "publish"] as const;
+/** Links to the tabs this editor used to have. */
+const CHALLENGE_TAB_ALIASES = { prizes: "content", history: "publish" } as const;
 
 function toFormValues(challenge: Challenge): EditValues {
   return {
@@ -96,8 +100,11 @@ export function EditCard({
   canAdmin,
   canEditTiming,
   onSaved,
+  renderHeader,
 }: {
   challenge: Challenge;
+  /** The page hero; the preview action reads the unsaved values held here. */
+  renderHeader: (preview: React.ReactNode) => React.ReactNode;
   canAdmin: boolean;
   canEditTiming: boolean;
   onSaved: () => void | Promise<void>;
@@ -105,7 +112,11 @@ export function EditCard({
   const { t } = useLocale();
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
-  const { tab, setTab } = useUrlTab({ values: CHALLENGE_TABS, defaultValue: "content" });
+  const { tab, setTab } = useUrlTab({
+    values: CHALLENGE_TABS,
+    defaultValue: "content",
+    aliases: CHALLENGE_TAB_ALIASES,
+  });
   const [prizes, setPrizes] = useState<Prize[]>(asPrizes(challenge.prizes));
   const [questions, setQuestions] = useState<Question[]>(
     asQuestions(challenge.judging_panel_criteria),
@@ -202,41 +213,69 @@ export function EditCard({
   }
 
   const generalDisabled = !canAdmin && challenge.visibility === "visible";
+  const initial = (i18n: unknown, plain: unknown) =>
+    JSON.stringify(asI18n(i18n ?? plain, textForDisplay(plain as never)));
+  const { dirtyFields } = form.formState;
+  const dirtyTabs = {
+    content:
+      JSON.stringify(titleI18n) !== initial(challenge.title_i18n, challenge.title) ||
+      JSON.stringify(descriptionI18n) !==
+        initial(challenge.description_i18n, challenge.description) ||
+      JSON.stringify(criteriaI18n) !== initial(challenge.criteria_i18n, challenge.criteria) ||
+      JSON.stringify(prizes) !== JSON.stringify(asPrizes(challenge.prizes)),
+    judging:
+      Boolean(dirtyFields.maxInWaitingArea) ||
+      JSON.stringify(questions) !== JSON.stringify(asQuestions(challenge.judging_panel_criteria)),
+    publish: Boolean(dirtyFields.visibility || dirtyFields.availableFrom || dirtyFields.mandatory),
+  };
   const hasUnsavedChanges =
-    form.formState.isDirty ||
-    JSON.stringify(titleI18n) !==
-      JSON.stringify(
-        asI18n(challenge.title_i18n ?? challenge.title, textForDisplay(challenge.title)),
-      ) ||
-    JSON.stringify(descriptionI18n) !==
-      JSON.stringify(
-        asI18n(
-          challenge.description_i18n ?? challenge.description,
-          textForDisplay(challenge.description),
-        ),
-      ) ||
-    JSON.stringify(criteriaI18n) !==
-      JSON.stringify(
-        asI18n(challenge.criteria_i18n ?? challenge.criteria, textForDisplay(challenge.criteria)),
-      ) ||
-    JSON.stringify(prizes) !== JSON.stringify(asPrizes(challenge.prizes)) ||
-    JSON.stringify(questions) !== JSON.stringify(asQuestions(challenge.judging_panel_criteria));
+    form.formState.isDirty || dirtyTabs.content || dirtyTabs.judging || dirtyTabs.publish;
+
+  const preview = challenge.enterprise && (
+    <ChallengePreview
+      enterprise={challenge.enterprise}
+      title={titleI18n}
+      description={descriptionI18n}
+      criteria={criteriaI18n}
+      prizes={normalizePrizes(prizes) ?? []}
+    />
+  );
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+      {renderHeader(preview)}
+      <form onSubmit={form.handleSubmit(onSubmit)} className={CHALLENGE_BODY}>
         <Tabs value={tab} onValueChange={setTab}>
-          <TabBar aria-label={t("challengeSections")}>
-            <TabsTrigger value="content">{t("contentTabLabel")}</TabsTrigger>
-            <TabsTrigger value="prizes">{t("prizesTabLabel")}</TabsTrigger>
-            <TabsTrigger value="judging">{t("judgingTabLabel")}</TabsTrigger>
+          <TabBar width="content" aria-label={t("challengeSections")}>
+            <TabsTrigger value="content" className="gap-2">
+              {t("contentTabLabel")}
+              {dirtyTabs.content && (
+                <span className="size-1.5 shrink-0 rounded-full bg-primary">
+                  <span className="sr-only">{t("unsavedChanges")}</span>
+                </span>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="judging" className="gap-2">
+              {t("judgingTabLabel")}
+              {dirtyTabs.judging && (
+                <span className="size-1.5 shrink-0 rounded-full bg-primary">
+                  <span className="sr-only">{t("unsavedChanges")}</span>
+                </span>
+              )}
+            </TabsTrigger>
             <TabsTrigger value="winners">{t("winnersTabLabel")}</TabsTrigger>
-            <TabsTrigger value="publish">{t("publishTabLabel")}</TabsTrigger>
-            <TabsTrigger value="history">{t("historyTabLabel")}</TabsTrigger>
+            <TabsTrigger value="publish" className="gap-2">
+              {t("publishTabLabel")}
+              {dirtyTabs.publish && (
+                <span className="size-1.5 shrink-0 rounded-full bg-primary">
+                  <span className="sr-only">{t("unsavedChanges")}</span>
+                </span>
+              )}
+            </TabsTrigger>
           </TabBar>
 
-          <TabsContent value="content" className="pt-4">
-            <SectionCard variant="plain" bodyClassName="pt-0">
+          <TabsContent value="content" className="divide-y divide-border/60 pt-2">
+            <EditorSection title={t("challengeTextsTitle")}>
               <fieldset disabled={generalDisabled} className="space-y-5 disabled:opacity-60">
                 {generalDisabled && (
                   <p className="text-muted-foreground text-sm">{t("publicContentFrozenDesc")}</p>
@@ -262,50 +301,20 @@ export function EditCard({
                   onChange={setCriteriaI18n}
                 />
               </fieldset>
-              {canAdmin && (
-                <FormField
-                  control={form.control}
-                  name="mandatory"
-                  render={({ field }) => (
-                    <FormItem className="flex items-center justify-between gap-4 border-t pt-5">
-                      <div className="flex items-center gap-1">
-                        <FormLabel>{t("mandatoryChallengeLabel")}</FormLabel>
-                        <InfoHint label={t("mandatoryChallengeLabel")}>
-                          {t("hintMandatoryChallenge")}
-                        </InfoHint>
-                      </div>
-                      <FormControl>
-                        <Switch checked={field.value} onCheckedChange={field.onChange} />
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
-              )}
-            </SectionCard>
-            {canAdmin && <BulkEnrollmentCard challengeId={challenge.id} />}
-          </TabsContent>
+            </EditorSection>
 
-          <TabsContent value="prizes" className="space-y-6 pt-4">
-            <SectionCard
-              variant="plain"
-              title={t("prizesLabel")}
-              state={<InfoHint label={t("prizesLabel")}>{t("hintPrizes")}</InfoHint>}
-            >
+            <EditorSection title={t("prizesLabel")} hint={t("hintPrizes")}>
               <fieldset disabled={generalDisabled} className="disabled:opacity-60">
                 <PrizeBuilder value={prizes} onChange={setPrizes} />
               </fieldset>
-            </SectionCard>
+            </EditorSection>
           </TabsContent>
 
-          <TabsContent value="judging" className="space-y-6 pt-4">
-            <SectionCard
-              variant="plain"
-              title={t("judgingPanel")}
-              state={<InfoHint label={t("judgingPanel")}>{t("hintJudgingPanel")}</InfoHint>}
-            >
+          <TabsContent value="judging" className="divide-y divide-border/60 pt-2">
+            <EditorSection title={t("judgingPanel")} hint={t("hintJudgingPanel")}>
               <JudgingPanelBuilder value={questions} onChange={setQuestions} />
-            </SectionCard>
-            <SectionCard variant="plain" title={t("judgingTimingTitle")}>
+            </EditorSection>
+            <EditorSection title={t("judgingTimingTitle")}>
               <div className="grid gap-5 sm:grid-cols-2">
                 <div className="space-y-2">
                   <div className="flex items-center gap-1">
@@ -350,20 +359,16 @@ export function EditCard({
                   )}
                 />
               </div>
-            </SectionCard>
+            </EditorSection>
           </TabsContent>
 
-          <TabsContent value="winners" className="space-y-6 pt-4">
+          <TabsContent value="winners" className="divide-y divide-border/60 pt-2">
             <WinnersCard challengeId={challenge.id} />
             {canAdmin && <WinnerPublication challengeId={challenge.id} />}
           </TabsContent>
 
-          <TabsContent value="publish" className="space-y-6 pt-4">
-            <SectionCard
-              variant="plain"
-              title={t("publicationTitle")}
-              state={<InfoHint label={t("publicationTitle")}>{t("hintPublication")}</InfoHint>}
-            >
+          <TabsContent value="publish" className="divide-y divide-border/60 pt-2">
+            <EditorSection title={t("publicationTitle")} hint={t("hintPublication")}>
               <div className="space-y-5">
                 <PublicationFormFields
                   id="challenge-publication"
@@ -373,9 +378,34 @@ export function EditCard({
                   disabled={!canAdmin}
                 />
               </div>
-            </SectionCard>
+            </EditorSection>
             {canAdmin && (
-              <SectionCard variant="plain" title={t("dangerZoneTitle")}>
+              <EditorSection title={t("participationTitle")}>
+                <FormField
+                  control={form.control}
+                  name="mandatory"
+                  render={({ field }) => (
+                    <FormItem className="flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-1">
+                        <FormLabel>{t("mandatoryChallengeLabel")}</FormLabel>
+                        <InfoHint label={t("mandatoryChallengeLabel")}>
+                          {t("hintMandatoryChallenge")}
+                        </InfoHint>
+                      </div>
+                      <FormControl>
+                        <Switch checked={field.value} onCheckedChange={field.onChange} />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+                <BulkEnrollment challengeId={challenge.id} />
+              </EditorSection>
+            )}
+            <EditorSection title={t("historyTabLabel")}>
+              <VersionHistory challengeId={challenge.id} />
+            </EditorSection>
+            {canAdmin && (
+              <EditorSection title={t("dangerZoneTitle")}>
                 <div className="flex items-center justify-between gap-4">
                   <p className="text-muted-foreground text-sm">{t("deleteChallengeDesc")}</p>
                   <AlertModal
@@ -409,22 +439,16 @@ export function EditCard({
                     }}
                   />
                 </div>
-              </SectionCard>
+              </EditorSection>
             )}
-          </TabsContent>
-
-          <TabsContent value="history" className="pt-4">
-            <SectionCard variant="plain" bodyClassName="pt-0">
-              <VersionHistory challengeId={challenge.id} />
-            </SectionCard>
           </TabsContent>
         </Tabs>
 
-        {/* Winners and History own their data; the form's save owner only serves the other tabs. */}
+        {/* Winners owns its data; the form's save owner serves the other tabs. */}
         <div
           className={cn(
             "form-action-footer flex flex-wrap items-center justify-end gap-3",
-            (tab === "winners" || tab === "history") && "hidden",
+            tab === "winners" && "hidden",
           )}
         >
           <SaveStatus
@@ -440,15 +464,6 @@ export function EditCard({
             }
             className="mr-auto"
           />
-          {challenge.enterprise && (
-            <ChallengePreview
-              enterprise={challenge.enterprise}
-              title={titleI18n}
-              description={descriptionI18n}
-              criteria={criteriaI18n}
-              prizes={normalizePrizes(prizes) ?? []}
-            />
-          )}
           <SubmitButton pending={form.formState.isSubmitting}>{t("saveChanges")}</SubmitButton>
         </div>
       </form>
@@ -466,7 +481,7 @@ interface BulkChallengeResponse {
   alreadySkipped?: number;
 }
 
-function BulkEnrollmentCard({ challengeId }: { challengeId: number }) {
+function BulkEnrollment({ challengeId }: { challengeId: number }) {
   const { t } = useLocale();
   const [busy, setBusy] = useState<"add" | "remove" | null>(null);
   const [confirming, setConfirming] = useState<"add" | "remove" | null>(null);
@@ -494,7 +509,7 @@ function BulkEnrollmentCard({ challengeId }: { challengeId: number }) {
   const confirmingRemove = confirming === "remove";
 
   return (
-    <SectionCard variant="plain" title={t("bulkEnrollmentTitle")}>
+    <>
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
@@ -528,7 +543,7 @@ function BulkEnrollmentCard({ challengeId }: { challengeId: number }) {
           onConfirm={() => void run(confirming)}
         />
       )}
-    </SectionCard>
+    </>
   );
 }
 
@@ -617,7 +632,7 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
   }
 
   return (
-    <SectionCard variant="plain" title={t("winnersTitle")} description={t("winnersDesc")}>
+    <EditorSection title={t("winnersTitle")} description={t("winnersDesc")}>
       {loadError ? (
         <ContextualError
           message={apiErrorText(loadError, t, t("couldNotLoadWinners"))}
@@ -677,6 +692,6 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
           </div>
         </div>
       )}
-    </SectionCard>
+    </EditorSection>
   );
 }

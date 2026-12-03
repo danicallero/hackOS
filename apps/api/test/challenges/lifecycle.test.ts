@@ -36,6 +36,24 @@ async function createOwnedChallenge(ownerUserId: number, visibility = "hidden"):
 }
 
 describe("challenge lifecycle (H43-H45)", () => {
+  it("names an untitled challenge after its enterprise", async () => {
+    const server = await getApp();
+    const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
+    const enterpriseId = await createEnterprise("Acme");
+
+    const created = await server.inject({
+      method: "POST",
+      url: "/api/challenges",
+      headers: asUser(admin),
+      payload: { enterpriseId },
+    });
+    expect(created.statusCode).toBe(201);
+    expect(created.json()).toMatchObject({
+      title: "Acme challenge",
+      title_i18n: { es: "Reto de Acme", gl: "Reto de Acme" },
+    });
+  });
+
   it("lets admins create a hidden draft template bound to an enterprise", async () => {
     const server = await getApp();
     const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);

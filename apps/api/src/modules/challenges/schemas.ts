@@ -66,7 +66,8 @@ export const CHALLENGE_GENERAL_FIELDS = [
 export const createChallengeBody = z
   .object({
     enterpriseId: z.number().int().positive(),
-    title: z.string().min(1),
+    // Omitted: named after the enterprise, for its representatives to rename (H44).
+    title: z.string().min(1).optional(),
     titleI18n: i18nTextSchema.optional(),
     description: z.string().optional(),
     descriptionI18n: i18nTextSchema.nullish(),

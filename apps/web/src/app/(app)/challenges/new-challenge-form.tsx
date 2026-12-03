@@ -20,7 +20,6 @@ import {
   PrizeBuilder,
 } from "@/components/common/questionnaire-builder";
 import { SaveStatus } from "@/components/common/save-status";
-import { SectionCard } from "@/components/common/section-card";
 import { Spinner } from "@/components/common/spinner";
 import { SubmitButton } from "@/components/common/submit-button";
 import { TabBar } from "@/components/common/tab-bar";
@@ -46,8 +45,9 @@ import { EMPTY_I18N } from "@/lib/i18n-text";
 import { enterprisesResource, fetchListResource } from "@/lib/list-resources";
 import { toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
+import { EditorSection } from "./editor-section";
 
-const STEPS = ["basics", "prizes", "judging", "publish"] as const;
+const STEPS = ["basics", "judging", "publish"] as const;
 
 const optionalPositiveInt = z
   .string()
@@ -99,7 +99,9 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
 
   async function onSubmit(values: CreateValues) {
     const title = titleI18n.en.trim();
-    if (!title) {
+    // H44: no title at all lets the API name it after the company; a
+    // translation alone still needs the English base.
+    if (!title && (titleI18n.es.trim() || titleI18n.gl.trim())) {
       toast.error(t("englishTitleRequired"), t("toastCreateChallenge"));
       setStep("basics");
       return;
@@ -107,8 +109,7 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
     try {
       const created = await api.post<Challenge>("/api/challenges", {
         enterpriseId: Number(values.enterpriseId),
-        title,
-        titleI18n: i18nWithEnglishFallback(titleI18n),
+        ...(title ? { title, titleI18n: i18nWithEnglishFallback(titleI18n) } : {}),
         description: descriptionI18n.en.trim() || undefined,
         descriptionI18n: descriptionI18n.en.trim()
           ? i18nWithEnglishFallback(descriptionI18n)
@@ -165,15 +166,14 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
         ) : null}
 
         <Tabs value={step} onValueChange={(value) => setStep(value)}>
-          <TabBar aria-label={t("challengeCreationSteps")}>
+          <TabBar width="content" aria-label={t("challengeCreationSteps")}>
             <TabsTrigger value="basics">{t("contentTabLabel")}</TabsTrigger>
-            <TabsTrigger value="prizes">{t("prizesTabLabel")}</TabsTrigger>
             <TabsTrigger value="judging">{t("judgingTabLabel")}</TabsTrigger>
             <TabsTrigger value="publish">{t("publishTabLabel")}</TabsTrigger>
           </TabBar>
 
-          <TabsContent value="basics" className="space-y-6 pt-4">
-            <SectionCard variant="plain" title={t("challengeBasicsTitle")}>
+          <TabsContent value="basics" className="divide-y divide-border/60 pt-2">
+            <EditorSection title={t("challengeBasicsTitle")}>
               <div className="space-y-5">
                 <FormField
                   control={form.control}
@@ -197,6 +197,7 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
                 />
                 <MultilingualInput
                   label={t("titleLabel")}
+                  optional
                   value={titleI18n}
                   onChange={setTitleI18n}
                 />
@@ -215,46 +216,19 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
                   value={criteriaI18n}
                   onChange={setCriteriaI18n}
                 />
-                <FormField
-                  control={form.control}
-                  name="mandatory"
-                  render={({ field }) => (
-                    <FormItem className="flex items-center justify-between gap-4">
-                      <div className="flex items-center gap-1">
-                        <FormLabel>{t("mandatoryChallengeLabel")}</FormLabel>
-                        <InfoHint label={t("mandatoryChallengeLabel")}>
-                          {t("hintMandatoryChallenge")}
-                        </InfoHint>
-                      </div>
-                      <FormControl>
-                        <Switch checked={field.value} onCheckedChange={field.onChange} />
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
               </div>
-            </SectionCard>
-          </TabsContent>
+            </EditorSection>
 
-          <TabsContent value="prizes" className="space-y-6 pt-4">
-            <SectionCard
-              variant="plain"
-              title={t("prizesLabel")}
-              state={<InfoHint label={t("prizesLabel")}>{t("hintPrizes")}</InfoHint>}
-            >
+            <EditorSection title={t("prizesLabel")} hint={t("hintPrizes")}>
               <PrizeBuilder value={prizes} onChange={setPrizes} />
-            </SectionCard>
+            </EditorSection>
           </TabsContent>
 
-          <TabsContent value="judging" className="space-y-6 pt-4">
-            <SectionCard
-              variant="plain"
-              title={t("judgingPanel")}
-              state={<InfoHint label={t("judgingPanel")}>{t("hintJudgingPanel")}</InfoHint>}
-            >
+          <TabsContent value="judging" className="divide-y divide-border/60 pt-2">
+            <EditorSection title={t("judgingPanel")} hint={t("hintJudgingPanel")}>
               <JudgingPanelBuilder value={questions} onChange={setQuestions} />
-            </SectionCard>
-            <SectionCard variant="plain" title={t("judgingTimingTitle")}>
+            </EditorSection>
+            <EditorSection title={t("judgingTimingTitle")}>
               <div className="grid gap-5 sm:grid-cols-2">
                 <FormField
                   control={form.control}
@@ -293,22 +267,37 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
                   )}
                 />
               </div>
-            </SectionCard>
+            </EditorSection>
           </TabsContent>
 
-          <TabsContent value="publish" className="space-y-6 pt-4">
-            <SectionCard
-              variant="plain"
-              title={t("publicationTitle")}
-              state={<InfoHint label={t("publicationTitle")}>{t("hintPublication")}</InfoHint>}
-            >
+          <TabsContent value="publish" className="divide-y divide-border/60 pt-2">
+            <EditorSection title={t("publicationTitle")} hint={t("hintPublication")}>
               <PublicationFormFields
                 id="challenge-publication"
                 form={form}
                 scheduled={scheduledPublish}
                 setScheduled={setScheduledPublish}
               />
-            </SectionCard>
+            </EditorSection>
+            <EditorSection title={t("participationTitle")}>
+              <FormField
+                control={form.control}
+                name="mandatory"
+                render={({ field }) => (
+                  <FormItem className="flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-1">
+                      <FormLabel>{t("mandatoryChallengeLabel")}</FormLabel>
+                      <InfoHint label={t("mandatoryChallengeLabel")}>
+                        {t("hintMandatoryChallenge")}
+                      </InfoHint>
+                    </div>
+                    <FormControl>
+                      <Switch checked={field.value} onCheckedChange={field.onChange} />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+            </EditorSection>
           </TabsContent>
         </Tabs>
 

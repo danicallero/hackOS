@@ -122,7 +122,7 @@ export function registerChallengeRoutes(app: FastifyInstance): void {
         body: createChallengeBody,
         summary: "Create a sponsor challenge",
         description:
-          "Creates a hidden challenge template for an enterprise. Requires global sponsor, queue, or challenge administration (H8, H43, H44).",
+          "Creates a hidden challenge template for an enterprise. Without a title it is named after the enterprise, for its representatives to edit. Requires global sponsor, queue, or challenge administration (H8, H43, H44).",
       },
     },
     async (req, reply) => {

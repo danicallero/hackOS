@@ -32,7 +32,7 @@ export function ChallengePreview({
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline">
+        <Button type="button" variant="ghost">
           <EyeIcon aria-hidden="true" />
           {t("previewAction")}
         </Button>
@@ -45,10 +45,10 @@ export function ChallengePreview({
         <DialogTitle className="sr-only">{t("previewAction")}</DialogTitle>
         {/* The app shell's canvas padding, which HeroBleed cancels. */}
         <div className="px-4 py-3 sm:px-6 md:py-6 lg:py-8">
-          <HeroBleed color={null} ambient={companyAmbient(enterprise)}>
+          <HeroBleed color={null} ambient={companyAmbient(enterprise)} contentClassName="max-w-6xl">
             <ChallengeHeading title={text(title)} enterprise={enterprise} />
           </HeroBleed>
-          <PageLayout width="reading">
+          <PageLayout className="max-w-6xl">
             <ChallengeContent
               description={text(description)}
               criteria={text(criteria)}
