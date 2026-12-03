@@ -36,7 +36,7 @@ export function registerMeRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List my application responses",
         description:
-          "Every response the caller has started or submitted, across all forms (H12), with can_delete_draft indicating whether the owner may discard a never-submitted draft.",
+          "Every response the caller has started or submitted, across all forms (H12), with can_delete_draft indicating whether the owner may discard a never-submitted draft and closed marking a draft that can no longer be submitted because its window closed.",
       },
     },
     async (req) => ({

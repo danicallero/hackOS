@@ -50,6 +50,36 @@ describe("discard an application draft (H12)", () => {
     }
   });
 
+  it("marks only drafts that can no longer be submitted as closed", async () => {
+    const app = await getApp();
+    const owner = await createUser();
+    const past = "2020-01-01T00:00:00Z";
+    const closed = await createApplication({ close_at: past });
+    const submitted = await createApplication({ close_at: past });
+    const returned = await createApplication({ close_at: past });
+    await createResponse(owner, closed, { status: "draft" });
+    await createResponse(owner, submitted, { status: "review" });
+    const returnedResponse = await createResponse(owner, returned, { status: "draft" });
+    await pool.query(
+      `UPDATE application_responses SET allow_resubmit_after_close = true WHERE id = $1`,
+      [returnedResponse],
+    );
+    const result = await app.inject({
+      method: "GET",
+      url: "/api/me/applications",
+      headers: asUser(owner),
+    });
+    const flags = Object.fromEntries(
+      result
+        .json()
+        .responses.map((r: { application_id: number; closed: boolean }) => [
+          r.application_id,
+          r.closed,
+        ]),
+    );
+    expect(flags).toEqual({ [closed]: true, [submitted]: false, [returned]: false });
+  });
+
   it("never deletes another person's draft and requires a session", async () => {
     const app = await getApp();
     const owner = await createUser();
