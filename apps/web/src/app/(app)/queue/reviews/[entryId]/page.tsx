@@ -302,7 +302,9 @@ export default function ReviewDetailPage() {
                   {version.authorName || t("judgeFallback")}
                 </span>{" "}
                 · {formatEventDate(version.createdAt, language, "dateTime")} ·{" "}
-                {version.changedFields.map((f) => changedFieldLabel(f, panel, t)).join(", ")}
+                {version.changedFields
+                  .map((f) => changedFieldLabel(f, panel, t, language))
+                  .join(", ")}
               </li>
             ))}
           </ol>

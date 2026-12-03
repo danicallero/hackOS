@@ -1,5 +1,5 @@
 import type { Question } from "@hackos/shared/questions";
-import { fireEvent, getByLabelText, getByRole } from "@testing-library/dom";
+import { fireEvent, getAllByRole, getByLabelText, getByRole } from "@testing-library/dom";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -165,11 +165,11 @@ it("does not reload local edits when the room read model refreshes (H36)", async
   await act(async () => fireEvent.click(getByRole(document.body, "button", { name: "saveDraft" })));
   expect(queue.saveReview).toHaveBeenCalledWith(501, { scores: { score: 6 }, submit: false });
 });
-it("submits displayed numeric defaults without claiming untouched text (H36)", async () => {
+it("submits without inventing scores or claiming untouched text (H36)", async () => {
   await act(async () =>
     fireEvent.click(getByRole(document.body, "button", { name: "submitReview" })),
   );
-  expect(queue.saveReview).toHaveBeenCalledWith(501, { scores: { score: 0 }, submit: true });
+  expect(queue.saveReview).toHaveBeenCalledWith(501, { scores: {}, submit: true });
   expect(queue.acquireReviewFieldLease).not.toHaveBeenCalled();
 });
 
@@ -253,7 +253,7 @@ it("ignores a late review response for a previous entry (#1014)", async () => {
   await act(async () =>
     fireEvent.click(getByRole(document.body, "button", { name: "submitReview" })),
   );
-  expect(queue.saveReview).toHaveBeenCalledWith(503, { scores: { score: 0 }, submit: true });
+  expect(queue.saveReview).toHaveBeenCalledWith(503, { scores: {}, submit: true });
 });
 
 it("keeps a failed autosave visible with a retry until a save succeeds (#1014)", async () => {
@@ -283,4 +283,30 @@ it("keeps a failed autosave visible with a retry until a save succeeds (#1014)",
   expect(queue.saveReview).toHaveBeenLastCalledWith(501, { scores: { score: 7 }, submit: false });
   expect(document.body.querySelector('[role="alert"]')).toBeNull();
   expect(atRisk).toHaveBeenLastCalledWith(false);
+});
+
+it("assumes no score: a required criterion blocks the submission until it is scored (H36)", async () => {
+  const required = panel.map((question) =>
+    question.key === "score" ? { ...question, required: true } : question,
+  );
+  const optional = { ...panel[0], key: "extra" } as Question;
+  await act(async () =>
+    root.render(
+      <ReviewForm
+        onClose={() => undefined}
+        entry={{ id: 502 } as QueueEntry}
+        challenge={null}
+        panel={[...required, optional]}
+        roomId={7}
+        canJudge
+      />,
+    ),
+  );
+  const submit = getByRole<HTMLButtonElement>(document.body, "button", { name: "submitReview" });
+  expect(document.body.querySelector('[aria-pressed="true"]')).toBeNull();
+  expect(submit.disabled).toBe(true);
+  await act(async () => fireEvent.click(getAllByRole(document.body, "button", { name: "0" })[0]));
+  expect(submit.disabled).toBe(false);
+  await act(async () => fireEvent.click(submit));
+  expect(queue.saveReview).toHaveBeenLastCalledWith(502, { scores: { score: 0 }, submit: true });
 });

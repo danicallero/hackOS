@@ -2,13 +2,9 @@ import type { AnswerValue, Question } from "@hackos/shared/questions";
 
 export type Answers = Record<string, AnswerValue>;
 
+/** A number is unanswered until a judge gives one: no score may be assumed (H36). */
 function defaultValue(question: Question): AnswerValue {
   switch (question.kind) {
-    case "scale":
-      return question.min;
-    case "integer":
-    case "float":
-      return question.min ?? 0;
     case "boolean":
       return false;
     case "multi_choice":
@@ -39,7 +35,7 @@ export function normalizeAnswers(
     if (q.kind === "multi_choice") next[q.key] = Array.isArray(current) ? current.map(String) : [];
     else if (q.kind === "boolean") next[q.key] = Boolean(current);
     else if (q.kind === "scale" || q.kind === "integer" || q.kind === "float")
-      next[q.key] = Number(current);
+      next[q.key] = current === "" ? "" : Number(current);
     else next[q.key] = String(current);
   }
   return next;

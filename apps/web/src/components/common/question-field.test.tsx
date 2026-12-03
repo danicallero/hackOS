@@ -1,12 +1,13 @@
-import { getByRole } from "@testing-library/dom";
+import { fireEvent, getByRole, getByText } from "@testing-library/dom";
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { QuestionField } from "./question-field";
 
+const locale = vi.hoisted(() => ({ language: "en" }));
 vi.mock("@/lib/i18n", () => ({
-  useLocale: () => ({ t: (key: string) => key }),
+  useLocale: () => ({ t: (key: string) => key, language: locale.language }),
   getLanguage: () => "en",
 }));
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -14,6 +15,7 @@ vi.mock("@/lib/i18n", () => ({
 let host: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
+  locale.language = "en";
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -123,4 +125,47 @@ it("names checkbox collections by their question and each option by its own labe
     description: "Choose all that apply",
   });
   expect((checkbox as HTMLButtonElement).disabled).toBe(true);
+});
+
+it("reads in the person's language, and in English where it is not translated (H36, H44)", () => {
+  locale.language = "es";
+  act(() =>
+    root.render(
+      <QuestionField
+        question={{
+          key: "areas",
+          kind: "multi_choice",
+          label: { en: "Areas", es: "Áreas", gl: "Áreas" },
+          description: { en: "Pick some", es: " ", gl: "" },
+          options: [{ value: "a", label: { en: "Health", es: "Salud", gl: "Saúde" } }],
+          required: false,
+        }}
+        value={[]}
+        disabled={false}
+        onChange={() => {}}
+      />,
+    ),
+  );
+  for (const text of ["Áreas", "Pick some", "Salud"]) getByText(host, text);
+});
+
+it("leaves a cleared number unanswered instead of scoring zero (H36)", () => {
+  const onChange = vi.fn();
+  act(() =>
+    root.render(
+      <QuestionField
+        question={{
+          key: "users",
+          kind: "integer",
+          label: { en: "Users", es: "Users", gl: "Users" },
+          required: true,
+        }}
+        value={4}
+        disabled={false}
+        onChange={onChange}
+      />,
+    ),
+  );
+  act(() => void fireEvent.change(getByRole(host, "spinbutton"), { target: { value: "" } }));
+  expect(onChange).toHaveBeenLastCalledWith("");
 });

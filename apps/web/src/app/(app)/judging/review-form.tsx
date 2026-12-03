@@ -154,7 +154,10 @@ export function ReviewForm({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [externalUpdate, setExternalUpdate] = useState<string | null>(null);
   const requiredUnansweredCount = requiredUnanswered(panel, scores);
-  const fieldLabel = useCallback((field: string) => changedFieldLabel(field, panel, t), [panel, t]);
+  const fieldLabel = useCallback(
+    (field: string) => changedFieldLabel(field, panel, t, language),
+    [language, panel, t],
+  );
 
   useEffect(() => {
     const markOnline = () => setOnline(true);
@@ -324,8 +327,13 @@ export function ReviewForm({
         const scorePatch: Answers = {};
         if (submit) {
           for (const question of panel) {
-            if (!isTextQuestion(question) && savedScoresRef.current[question.key] === undefined) {
-              scorePatch[question.key] = scores[question.key];
+            const score = scores[question.key];
+            if (
+              !isTextQuestion(question) &&
+              savedScoresRef.current[question.key] === undefined &&
+              score !== ""
+            ) {
+              scorePatch[question.key] = score;
             }
           }
         }

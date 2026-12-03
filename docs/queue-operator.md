@@ -194,3 +194,8 @@ with a short transition, and View project comes back with the next team. A
 project link opens the project in a new tab first and the evaluation follows in its
 own small window (`/judging-popup/:entryId`, Document Picture-in-Picture where
 available); it closes when you return to the judging tab.
+
+Criteria read in the judge's language, or in English where they are not translated.
+Numeric criteria start unanswered and a cleared one is unanswered again, so a
+required one blocks the submission until a judge scores it. An unticked yes/no
+criterion counts as No.

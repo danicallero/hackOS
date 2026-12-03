@@ -15,9 +15,9 @@ const panel = [
 describe("normalizeAnswers", () => {
   it("fills missing and null answers with each kind's neutral default", () => {
     expect(normalizeAnswers(panel, { note: null })).toEqual({
-      fit: 2,
-      count: 0,
-      ratio: 0.5,
+      fit: "",
+      count: "",
+      ratio: "",
       ok: false,
       tags: [],
       note: "",
@@ -36,6 +36,10 @@ describe("normalizeAnswers", () => {
         note: 42,
       }),
     ).toEqual({ fit: 7, count: 3, ratio: 1.25, ok: true, tags: ["1", "b"], note: "42" });
+  });
+
+  it("keeps a cleared number unanswered and a stored zero answered (H36)", () => {
+    expect(normalizeAnswers(panel, { fit: "", count: 0 })).toMatchObject({ fit: "", count: 0 });
   });
 
   it("resets a non-array multi-choice value and drops answers with no question", () => {

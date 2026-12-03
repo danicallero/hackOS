@@ -13,6 +13,7 @@ import type { Question } from "@hackos/shared/questions";
 import { textForDisplay } from "@/lib/challenges";
 import type { Translate } from "@/lib/i18n";
 import { type Answers, answerHasValue } from "@/lib/question-answers";
+import type { Language } from "@/lib/types";
 
 /**
  * How many required questions are still unanswered. Drives the submit gate:
@@ -35,10 +36,15 @@ export function requiredUnanswered(panel: Question[], answers: Answers): number 
  * the challenge's panel; fall back to a generic label for a question that has
  * since been removed from the panel.
  */
-export function changedFieldLabel(field: string, panel: Question[], t: Translate): string {
+export function changedFieldLabel(
+  field: string,
+  panel: Question[],
+  t: Translate,
+  language: Language,
+): string {
   if (field === "notes") return t("notesLabel");
   if (field === "status") return t("evaluationStateLabel");
   const key = field.startsWith("scores.") ? field.slice("scores.".length) : field;
   const question = panel.find((candidate) => candidate.key === key);
-  return question ? textForDisplay(question.label) : t("scoring");
+  return question ? textForDisplay(question.label, language) : t("scoring");
 }
