@@ -39,7 +39,6 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
@@ -57,6 +56,7 @@ import { toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
 import { cn } from "@/lib/utils";
 import { EditorSection } from "../editor-section";
+import { MandatoryField } from "../mandatory-field";
 import { ChallengePreview } from "./challenge-preview";
 import { VersionHistory } from "./version-history";
 import { WinnerPublication } from "./winner-publication";
@@ -381,23 +381,7 @@ export function EditCard({
             </EditorSection>
             {canAdmin && (
               <EditorSection title={t("participationTitle")}>
-                <FormField
-                  control={form.control}
-                  name="mandatory"
-                  render={({ field }) => (
-                    <FormItem className="flex items-center justify-between gap-4">
-                      <div className="flex items-center gap-1">
-                        <FormLabel>{t("mandatoryChallengeLabel")}</FormLabel>
-                        <InfoHint label={t("mandatoryChallengeLabel")}>
-                          {t("hintMandatoryChallenge")}
-                        </InfoHint>
-                      </div>
-                      <FormControl>
-                        <Switch checked={field.value} onCheckedChange={field.onChange} />
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
+                <MandatoryField control={form.control} />
                 <BulkEnrollment challengeId={challenge.id} />
               </EditorSection>
             )}
