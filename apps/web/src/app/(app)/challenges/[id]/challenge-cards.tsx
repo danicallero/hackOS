@@ -104,8 +104,8 @@ export function EditCard({
   renderHeader,
 }: {
   challenge: Challenge;
-  /** The page hero; these actions read the unsaved values held here. */
-  renderHeader: (actions: React.ReactNode) => React.ReactNode;
+  /** The page hero; the preview action reads the unsaved values held here. */
+  renderHeader: (preview: React.ReactNode) => React.ReactNode;
   canAdmin: boolean;
   canEditTiming: boolean;
   onSaved: () => void | Promise<void>;
@@ -232,7 +232,6 @@ export function EditCard({
   const hasUnsavedChanges =
     form.formState.isDirty || dirtyTabs.content || dirtyTabs.judging || dirtyTabs.publish;
 
-  const demoTitle = titleI18n[language]?.trim() || titleI18n.en;
   const preview = challenge.enterprise && (
     <ChallengePreview
       enterprise={challenge.enterprise}
@@ -245,12 +244,7 @@ export function EditCard({
 
   return (
     <Form {...form}>
-      {renderHeader(
-        <>
-          {preview}
-          <TryJudgingForm title={demoTitle} questions={questions} variant="ghost" />
-        </>,
-      )}
+      {renderHeader(preview)}
       <form onSubmit={form.handleSubmit(onSubmit)} className={CHALLENGE_BODY}>
         <Tabs value={tab} onValueChange={setTab}>
           <TabBar width="content" aria-label={t("challengeSections")}>
@@ -318,8 +312,17 @@ export function EditCard({
           </TabsContent>
 
           <TabsContent value="judging" className="divide-y divide-border/60 pt-2">
-            <EditorSection title={t("judgingPanel")} hint={t("hintJudgingPanel")}>
-              <JudgingPanelBuilder title={demoTitle} value={questions} onChange={setQuestions} />
+            <EditorSection
+              title={t("judgingPanel")}
+              hint={t("hintJudgingPanel")}
+              action={
+                <TryJudgingForm
+                  title={titleI18n[language]?.trim() || titleI18n.en}
+                  questions={questions}
+                />
+              }
+            >
+              <JudgingPanelBuilder value={questions} onChange={setQuestions} />
             </EditorSection>
             <EditorSection title={t("judgingTimingTitle")}>
               <div className="grid gap-5 sm:grid-cols-2">

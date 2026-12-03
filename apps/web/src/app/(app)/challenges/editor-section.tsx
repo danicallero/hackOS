@@ -9,11 +9,13 @@ export function EditorSection({
   title,
   hint,
   description,
+  action,
   children,
 }: {
   title: string;
   hint?: string;
   description?: string;
+  action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -24,6 +26,7 @@ export function EditorSection({
         title={title}
         state={hint ? <InfoHint label={title}>{hint}</InfoHint> : undefined}
         description={description}
+        action={action}
       >
         {children}
       </SectionCard>

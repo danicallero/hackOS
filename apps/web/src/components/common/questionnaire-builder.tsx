@@ -209,20 +209,15 @@ export function PrizeBuilder({
   );
 }
 
-/** Judging panel builder (H30/H44) — mirrors the application form editor's
- *  row pattern (`FieldEditor` in components/forms/field-editor/field-editor.tsx): a
- *  collapsed preview row that expands into the full editor on click, plus
- *  drag-and-drop reordering, minus that editor's sections feature (a
- *  judging panel is always a flat list, issue #423). */
 /** Opens the demo with the questions as they stand, saved or not (H39, H44). */
 export function TryJudgingForm({
   title,
   questions,
-  ...button
 }: {
+  /** The challenge or shared queue the form belongs to. */
   title?: string;
   questions: Question[];
-} & Pick<React.ComponentProps<typeof Button>, "variant" | "size">) {
+}) {
   const { t } = useLocale();
 
   function open() {
@@ -238,21 +233,23 @@ export function TryJudgingForm({
   }
 
   return (
-    <Button type="button" onClick={open} {...button}>
+    <Button type="button" variant="outline" size="sm" onClick={open}>
       <GraduationCapIcon aria-hidden="true" className="size-4" />
       {t("judgingDemoTryForm")}
     </Button>
   );
 }
 
+/** Judging panel builder (H30/H44) — mirrors the application form editor's
+ *  row pattern (`FieldEditor` in components/forms/field-editor/field-editor.tsx): a
+ *  collapsed preview row that expands into the full editor on click, plus
+ *  drag-and-drop reordering, minus that editor's sections feature (a
+ *  judging panel is always a flat list, issue #423). */
 export function JudgingPanelBuilder({
-  title,
   value,
   onChange,
   disabled = false,
 }: {
-  /** The challenge or shared queue the form belongs to. */
-  title?: string;
   value: Question[];
   onChange: (value: Question[]) => void;
   disabled?: boolean;
@@ -391,10 +388,7 @@ export function JudgingPanelBuilder({
           )}
         </DragOverlay>
       </DndContext>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {addField}
-        <TryJudgingForm title={title} questions={value} variant="outline" size="sm" />
-      </div>
+      {addField}
     </div>
   );
 }

@@ -18,6 +18,7 @@ import {
   normalizePrizes,
   normalizeQuestions,
   PrizeBuilder,
+  TryJudgingForm,
 } from "@/components/common/questionnaire-builder";
 import { SaveStatus } from "@/components/common/save-status";
 import { Spinner } from "@/components/common/spinner";
@@ -225,12 +226,17 @@ export function NewChallengeForm({ onCreated }: { onCreated: (challenge: Challen
           </TabsContent>
 
           <TabsContent value="judging" className="divide-y divide-border/60 pt-2">
-            <EditorSection title={t("judgingPanel")} hint={t("hintJudgingPanel")}>
-              <JudgingPanelBuilder
-                title={titleI18n[language]?.trim() || titleI18n.en}
-                value={questions}
-                onChange={setQuestions}
-              />
+            <EditorSection
+              title={t("judgingPanel")}
+              hint={t("hintJudgingPanel")}
+              action={
+                <TryJudgingForm
+                  title={titleI18n[language]?.trim() || titleI18n.en}
+                  questions={questions}
+                />
+              }
+            >
+              <JudgingPanelBuilder value={questions} onChange={setQuestions} />
             </EditorSection>
             <EditorSection title={t("judgingTimingTitle")}>
               <div className="grid gap-5 sm:grid-cols-2">

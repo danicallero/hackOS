@@ -8,7 +8,7 @@ representatives, `sponsors:manage` and `challenges:manage`).
 | Opened from | Form | Leave demo |
 |---|---|---|
 | Graduation cap in Judging's top bar, same tab | The room's, saved | Judging |
-| **Try in the demo** in a challenge's header, or under any judging form, new tab | As it stands in the editor, saved or not | Closes the tab |
+| **Try in the demo** in the section of any judging form, new tab | As it stands in the editor, saved or not | Closes the tab |
 | `/judging/demo`, or any of the above while the form has no questions | The demo's own | Judging, or Challenges for who cannot open it |
 
 Everything runs in the browser. The only API read the demo adds is the event's
