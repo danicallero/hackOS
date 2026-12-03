@@ -523,7 +523,6 @@ Table challenges {
   judging_panel_criteria jsonb
   mandatory boolean [not null, default: `false`, note: 'When true, every project is enrolled regardless of manual challenge selection (issue #851).']
   max_in_waiting_area integer [not null, default: `2`]
-  max_presentation_seconds integer
   preparation_seconds integer [not null, default: `120`]
   prizes jsonb
   target_seconds_per_team integer
