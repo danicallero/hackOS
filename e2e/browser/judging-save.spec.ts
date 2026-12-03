@@ -20,6 +20,10 @@ test("saves judging edits and displays save failures once", async ({ page }) => 
   await expect(page.getByText("TypeScript, PostgreSQL", { exact: true })).toBeVisible();
   await page.screenshot({ path: "artifacts/judging-project-details.png", fullPage: true });
   await page.getByRole("button", { name: "View project", exact: true }).click();
+  // No score is assumed: the required criterion starts unanswered.
+  const submit = page.getByRole("button", { name: "Submit review", exact: true });
+  await expect(page.getByText("1 required field unanswered", { exact: false })).toBeVisible();
+  await expect(submit).toBeDisabled();
   await page.getByRole("button", { name: "6", exact: true }).click();
   await expect.poll(() => patches.length).toBe(1);
   expect(patches[0]).toEqual({ scores: { score: 6 }, submit: false });
@@ -46,6 +50,6 @@ test("saves judging edits and displays save failures once", async ({ page }) => 
   await expect(saveError).toHaveCount(0);
   await expect.poll(() => judging.review.scores.score).toBe(7);
   await page.screenshot({ path: "artifacts/judging-save-recovered.png", fullPage: true });
-  await page.getByRole("button", { name: "Submit review", exact: true }).click();
+  await submit.click();
   await expect.poll(() => judging.review.status).toBe("submitted");
 });

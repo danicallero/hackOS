@@ -31,13 +31,13 @@ describe("attempt review shared rules (H36, H46)", () => {
   it("resolves changed_fields keys to human labels", () => {
     const t = ((key: string) => key) as unknown as Parameters<typeof changedFieldLabel>[2];
 
-    expect(changedFieldLabel("scores.score", panel, t)).toBe("Score");
-    expect(changedFieldLabel("notes", panel, t)).toBe("notesLabel");
-    expect(changedFieldLabel("status", panel, t)).toBe("evaluationStateLabel");
+    expect(changedFieldLabel("scores.score", panel, t, "en")).toBe("Score");
+    expect(changedFieldLabel("notes", panel, t, "en")).toBe("notesLabel");
+    expect(changedFieldLabel("status", panel, t, "en")).toBe("evaluationStateLabel");
 
     // A question dropped from the panel since the version was written must not
     // leak its raw storage key into the history.
-    expect(changedFieldLabel("scores.removed_question", panel, t)).toBe("scoring");
-    expect(changedFieldLabel("scores.removed_question", panel, t)).not.toContain("removed");
+    expect(changedFieldLabel("scores.removed_question", panel, t, "en")).toBe("scoring");
+    expect(changedFieldLabel("scores.removed_question", panel, t, "en")).not.toContain("removed");
   });
 });
