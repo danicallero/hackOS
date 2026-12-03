@@ -24,7 +24,6 @@ import { useNow } from "@/hooks/use-now";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
 import type { Challenge } from "@/lib/challenges";
-import { API_URL } from "@/lib/env";
 import { externalUrlHref } from "@/lib/external-url";
 import { useLocale } from "@/lib/i18n";
 import {

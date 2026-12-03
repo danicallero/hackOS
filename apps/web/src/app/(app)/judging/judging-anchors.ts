@@ -29,6 +29,7 @@ export const JUDGING_ANCHORS = {
   saveDraft: "save-draft",
   submitReview: "submit-review",
   demoBanner: "demo-banner",
+  demoTour: "demo-tour",
   demoReset: "demo-reset",
   demoExit: "demo-exit",
 } as const;

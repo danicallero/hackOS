@@ -442,7 +442,7 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
           style={
             {
               "--queue-col": focusing ? "0px" : "380px",
-              "--form-col": focusing ? "34rem" : "0px",
+              "--form-col": focusing ? "35rem" : "0px",
             } as React.CSSProperties
           }
         >
@@ -550,7 +550,7 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
               {formMounted && formEntry && (
                 <div
                   className={cn(
-                    "transition-opacity duration-300 max-xl:mt-5 xl:h-full xl:w-[34rem] xl:pl-5 motion-reduce:transition-none",
+                    "transition-opacity duration-300 max-xl:mt-5 xl:h-full xl:w-[35rem] xl:pl-5 motion-reduce:transition-none",
                     focusing ? "opacity-100" : "opacity-0",
                   )}
                 >

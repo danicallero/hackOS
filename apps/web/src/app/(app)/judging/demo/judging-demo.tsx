@@ -11,6 +11,7 @@ import { Spinner } from "@/components/common/spinner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
+import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -22,6 +23,7 @@ import { JudgingWorkspace } from "../judging-workspace";
 import { buildDemoContent } from "./content";
 import { createDemoSource } from "./demo-source";
 import { JudgingDemoEngine } from "./engine";
+import { JudgingTour } from "./judging-tour";
 import { canRetry, useCanUseJudging } from "./use-demo-access";
 
 /** Same cadence as the API's queue pump. */
@@ -31,6 +33,8 @@ interface JudgingDemoValue {
   engine: JudgingDemoEngine;
   /** Starts the simulation over. */
   reset: () => void;
+  /** Opens the guided tour from its first step. */
+  startTour: () => void;
 }
 
 const JudgingDemoContext = createContext<JudgingDemoValue | null>(null);
@@ -113,12 +117,34 @@ function JudgingDemoRun({
   useEffect(() => {
     onResetRef.current = onReset;
   }, [onReset]);
-  const value = useMemo(() => ({ engine, reset: () => onResetRef.current() }), [engine]);
+  // The tour opens by itself until this person finishes or skips it in this browser.
+  const [tourSeen, setTourSeen] = usePersistedState(`judging-demo-tour:${me?.id ?? 0}`, false, {
+    storage: "local",
+  });
+  const [tour, setTour] = useState(tourSeen ? 0 : 1);
+  const value = useMemo(
+    () => ({
+      engine,
+      reset: () => onResetRef.current(),
+      startTour: () => setTour((current) => current + 1),
+    }),
+    [engine],
+  );
 
   return (
     <JudgingDemoContext value={value}>
       <JudgingSourceProvider value={source}>
         <JudgingWorkspace banner={<DemoBanner />} />
+        {tour > 0 && (
+          <JudgingTour
+            key={tour}
+            engine={engine}
+            onClose={() => {
+              setTour(0);
+              setTourSeen(true);
+            }}
+          />
+        )}
         {children}
       </JudgingSourceProvider>
     </JudgingDemoContext>
@@ -127,7 +153,7 @@ function JudgingDemoRun({
 
 function DemoBanner() {
   const { t } = useLocale();
-  const { reset } = useJudgingDemo();
+  const { reset, startTour } = useJudgingDemo();
   return (
     <Alert variant="warning" role="note" {...judgingAnchor(JUDGING_ANCHORS.demoBanner)}>
       {/* Below md the text leaves room for the sidebar trigger, as page headers do. */}
@@ -136,6 +162,15 @@ function DemoBanner() {
           <span className="font-medium">{t("judgingDemoTitle")}</span> · {t("judgingDemoNotice")}
         </p>
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            {...judgingAnchor(JUDGING_ANCHORS.demoTour)}
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={startTour}
+          >
+            {t("judgingTourOpen")}
+          </Button>
           <Button
             {...judgingAnchor(JUDGING_ANCHORS.demoReset)}
             type="button"

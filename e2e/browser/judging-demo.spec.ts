@@ -48,13 +48,26 @@ for (const fields of [template, []]) {
     await expect(at(JUDGING_ANCHORS.bringIn)).toHaveCount(2);
     calls.length = 0;
 
+    const tour = page.locator("[data-judging-tour]");
+    const followTour = fields.length > 0;
+    const next = async (step: string) => {
+      if (!followTour) return;
+      await tour.getByRole("button", { name: "Next", exact: true }).click();
+      await expect(tour).toHaveAttribute("data-judging-tour", step);
+    };
+    if (!followTour) await tour.getByRole("button", { name: "Skip tutorial" }).click();
+    for (const step of ["waiting", "notify", "queue", "bringIn"]) await next(step);
+
     await at(JUDGING_ANCHORS.bringIn, 1).click();
+    await next("start");
     await at(JUDGING_ANCHORS.start, 1).click();
+    await next("viewProject");
     await at(JUDGING_ANCHORS.viewProject).click();
     await expect(at(JUDGING_ANCHORS.project, 1)).toContainText("Orballo reads the rain gauges");
     if (fields.length > 0)
       await expect(at(JUDGING_ANCHORS.project, 1)).toContainText("What did you learn?");
     await at(JUDGING_ANCHORS.timerToggle, 1).click();
+    await next("criteria");
 
     for (const score of await at(JUDGING_ANCHORS.criteria)
       .getByRole("button", { name: "8", exact: true })
@@ -63,7 +76,13 @@ for (const fields of [template, []]) {
     const notes = at(JUDGING_ANCHORS.notes).getByRole("textbox");
     await notes.click();
     await notes.fill("Clear pitch");
+    await next("submit");
     await at(JUDGING_ANCHORS.submitReview, 1).click();
+    if (followTour) {
+      await expect(tour).toHaveAttribute("data-judging-tour", "next");
+      await tour.getByRole("button", { name: "Done" }).click();
+    }
+    await expect(tour).toHaveCount(0);
     await expect(at(JUDGING_ANCHORS.project, 1)).toHaveCount(0);
 
     await at(JUDGING_ANCHORS.demoReset).click();
@@ -71,7 +90,9 @@ for (const fields of [template, []]) {
     expect(calls.filter((call) => /queue|judging|repos/.test(call))).toEqual([]);
     expect(calls.filter((call) => !call.startsWith("GET "))).toEqual([]);
 
-    // On a phone the last confirmation covers the buttons while it lasts.
+    // On a phone the last confirmations cover the buttons while they last, and
+    // a pointer left over one keeps it open.
+    await page.mouse.move(0, 400);
     await expect(page.locator("[data-sileo-toast]")).toHaveCount(0, { timeout: 15_000 });
     await at(JUDGING_ANCHORS.demoExit).click();
     await expect(page).toHaveURL(/\/judging$/);

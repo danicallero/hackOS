@@ -85,17 +85,21 @@ form the project shows its description. Links use `example.com`, uploads use the
 files in `apps/web/public/judging-demo/`, and the video is Big Buck Bunny, by the
 Blender Foundation (CC BY).
 
-## Guided tour
+## Tutorial
 
-`JudgingDemo` renders its children inside the demo's providers, beside the
-workspace. There, `useJudgingDemo()` returns `{ engine, reset }`. Children
-remount on reset.
+`demo/judging-tour.tsx` is a non-modal popover that points at the real controls.
+It opens by itself until the person finishes or skips it, remembered per account
+in the browser's `localStorage`, and again from **Tutorial** in the demo notice.
 
-```tsx
-<JudgingDemo>
-  <Tour />
-</JudgingDemo>
-```
+Steps are in `demo/tour-steps.ts`. A step with `action` has no Next: it moves on
+when the person uses the control. `resolveTourStep` follows the engine's
+snapshot, so an early submission ends the tour and sending the team back returns
+to bringing one in. Below 1280 px the popover stays at the bottom of the screen
+and the control scrolls into view.
+
+`JudgingDemo` also renders its children inside the demo's providers. There,
+`useJudgingDemo()` returns `{ engine, reset, startTour }`. Children remount on
+reset.
 
 Anchors are `data-judging-anchor` attributes, defined in `judging-anchors.ts`
 and present in both the live and demo workspaces. Use
@@ -114,7 +118,7 @@ carry `data-entry-id`.
 | `review` | Evaluation form | yes |
 | `criteria`, `notes` | Parts of the form | |
 | `save-draft`, `submit-review` | Form actions | yes |
-| `demo-banner`, `demo-reset`, `demo-exit` | Demo notice | |
+| `demo-banner`, `demo-tour`, `demo-reset`, `demo-exit` | Demo notice | |
 
 `view-project` is in the page twice, one for each width; pick the visible one.
 View project hides the waiting room and the queue, and the project's answers

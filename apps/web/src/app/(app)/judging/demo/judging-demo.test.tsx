@@ -32,6 +32,12 @@ let requests: string[];
 
 beforeEach(() => {
   requests = [];
+  const stored = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => void stored.set(key, value),
+    removeItem: (key: string) => void stored.delete(key),
+  });
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -48,6 +54,18 @@ beforeEach(() => {
       constructor() {
         throw new Error("The demo must not open a stream");
       }
+    },
+  );
+  Element.prototype.scrollIntoView = () => undefined;
+  vi.stubGlobal(
+    "DOMRect",
+    class {
+      constructor(
+        public x = 0,
+        public y = 0,
+        public width = 0,
+        public height = 0,
+      ) {}
     },
   );
   vi.stubGlobal("matchMedia", () => ({
@@ -130,4 +148,37 @@ it("says it is a demo and has no link to itself", async () => {
   await findByRole(container, "note");
   expect(queryByText(container, "judgingDemoNotice", { exact: false })).not.toBeNull();
   expect(container.querySelector('a[href="/judging/demo"]')).toBeNull();
+});
+
+const tourStep = () =>
+  document.querySelector("[data-judging-tour]")?.getAttribute("data-judging-tour");
+const press = async (name: string) => {
+  const panel = document.querySelector<HTMLElement>("[data-judging-tour]");
+  await act(async () =>
+    fireEvent.click(await findByRole(panel as HTMLElement, "button", { name })),
+  );
+};
+
+it("opens the tutorial the first time only, and again on request", async () => {
+  await render();
+  expect(tourStep()).toBe("welcome");
+  await press("judgingTourSkip");
+  expect(tourStep()).toBeUndefined();
+
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await render();
+  expect(tourStep()).toBeUndefined();
+  await act(async () => fireEvent.click(anchor(JUDGING_ANCHORS.demoTour) as HTMLElement));
+  expect(tourStep()).toBe("welcome");
+});
+
+it("moves the tutorial on with what the person does", async () => {
+  await render();
+  for (const step of ["waiting", "notify", "queue", "bringIn"]) {
+    await press("next");
+    expect(tourStep()).toBe(step);
+  }
+  await act(async () => fireEvent.click(anchor(JUDGING_ANCHORS.bringIn, 1) as HTMLElement));
+  await waitFor(() => expect(tourStep()).toBe("project"));
 });

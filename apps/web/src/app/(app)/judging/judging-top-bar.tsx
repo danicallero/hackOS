@@ -84,14 +84,18 @@ export function JudgingTopBar({
       {/* Fluid header (H29, issue #61): room, live numbers and actions share one row and
           wrap under tight widths (tiling WMs, tablet/mobile) instead of overflowing the card.
           The numbers live here so they stay visible in View project. */}
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-3 xl:grid-cols-[12rem_minmax(0,1fr)_auto]">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-3 xl:grid-cols-[12rem_minmax(0,1fr)_auto] 2xl:grid-cols-[14rem_minmax(0,1fr)_auto] 2xl:gap-x-8">
         <div {...judgingAnchor(JUDGING_ANCHORS.room)} className="min-w-0 sm:max-w-64 xl:max-w-none">
           <Select
             value={activeRoomId ? String(activeRoomId) : ""}
             onValueChange={(value) => onSelectRoom(Number(value))}
             disabled={roomsLoading || rooms.length === 0}
           >
-            <SelectTrigger id="queue-room" aria-label={t("roomLabel")} className="w-full">
+            <SelectTrigger
+              id="queue-room"
+              aria-label={t("roomLabel")}
+              className="w-full *:data-[slot=select-value]:block *:data-[slot=select-value]:text-left"
+            >
               <SelectValue placeholder={t("selectRoomPlaceholder")} />
             </SelectTrigger>
             <SelectContent>
