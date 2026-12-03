@@ -375,6 +375,10 @@ export async function scrubRelationships(
   await client.query(`UPDATE user_invite_links SET created_by = NULL WHERE created_by = $1`, [
     userId,
   ]);
+  await client.query(`DELETE FROM application_late_grants WHERE user_id = $1`, [userId]);
+  await client.query(`UPDATE application_late_grants SET created_by = NULL WHERE created_by = $1`, [
+    userId,
+  ]);
   await client.query(`UPDATE room_queue_groups SET assigned_by = NULL WHERE assigned_by = $1`, [
     userId,
   ]);
