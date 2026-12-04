@@ -146,7 +146,7 @@ it("starts over with the initial queue", async () => {
   });
   await act(async () => fireEvent.click(anchor(JUDGING_ANCHORS.demoReset) as HTMLElement));
   await waitFor(() => expect(demo.engine).not.toBe(first));
-  expect(demo.engine.getSnapshot()).toMatchObject({ calledIds: [1, 2], lastAction: null });
+  expect(demo.engine.getSnapshot()).toMatchObject({ calledIds: [1, 2], finishedOne: false });
 });
 
 it("says it is a demo and has no link to itself", async () => {
@@ -211,4 +211,20 @@ it("moves the tutorial on with what the person does", async () => {
   }
   await act(async () => fireEvent.click(anchor(JUDGING_ANCHORS.bringIn, 1) as HTMLElement));
   await waitFor(() => expect(tourStep()).toBe("project"));
+});
+
+it("stops gliding when the next step points at the same control", async () => {
+  await render();
+  // With nobody called, "waiting" and "notify" both point at the waiting room.
+  await act(async () => {
+    demo.engine.entryAction(1, "no-show");
+    demo.engine.entryAction(2, "no-show");
+  });
+  const gliding = () => document.querySelector("[data-judging-tour-ring][data-gliding]");
+  await press("next");
+  await waitFor(() => expect(gliding()).toBeNull(), { timeout: 2000 });
+  await press("next");
+  expect(tourStep()).toBe("notify");
+  expect(gliding()).not.toBeNull();
+  await waitFor(() => expect(gliding()).toBeNull(), { timeout: 2000 });
 });

@@ -33,6 +33,25 @@ it("ends from any step when the evaluation is submitted early", () => {
   expect(from("project")).toBe("next");
 });
 
+it("skips what the person did before being asked", () => {
+  engine.entryAction(1, "bring-in");
+  engine.entryAction(1, "start");
+  expect(from("bringIn")).toBe("project");
+  expect(from("start")).toBe("timer");
+  engine.saveReview(1, { scores: { innovation: 8, execution: 7 }, submit: true });
+  expect(from("bringIn")).toBe("next");
+  expect(from("welcome")).toBe("welcome");
+});
+
+it("keeps to the end once a team is finished", () => {
+  engine.entryAction(1, "bring-in");
+  engine.entryAction(1, "start");
+  engine.entryAction(1, "complete");
+  engine.entryAction(2, "bring-in");
+  engine.entryAction(2, "send-back");
+  expect(from("criteria")).toBe("next");
+});
+
 it("goes back when the team leaves the room", () => {
   engine.entryAction(1, "bring-in");
   engine.entryAction(1, "start");
