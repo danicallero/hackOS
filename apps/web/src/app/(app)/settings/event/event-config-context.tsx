@@ -6,10 +6,11 @@
 // unchanged, so one category's save can never clobber another's edits).
 
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveReload } from "@/hooks/use-live-reload";
+import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { setEventTimeZone } from "@/lib/event-time";
@@ -27,6 +28,18 @@ interface EventConfigContextValue {
 
 const EventConfigContext = createContext<EventConfigContextValue | null>(null);
 
+export function useEventSettingsResource(enabled = true) {
+  const resource = useServerResource(
+    ["event", "settings"],
+    (signal) => api.get<EventConfig>("/api/event", { signal }),
+    { enabled },
+  );
+  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], resource.reload, {
+    enabled,
+  });
+  return resource;
+}
+
 export function EventConfigProvider({
   children,
   enabled = true,
@@ -35,54 +48,18 @@ export function EventConfigProvider({
   enabled?: boolean;
 }) {
   const { t } = useLocale();
-  const [config, setConfig] = useState<EventConfig | null>(null);
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
-  const [error, setError] = useState<string | null>(null);
-  const mountedRef = useRef(false);
-  const requestIdRef = useRef(0);
+  const {
+    data: config,
+    error: cause,
+    reload: retry,
+    mutate: applyConfig,
+  } = useEventSettingsResource(enabled);
+  const status = cause ? "error" : config ? "ready" : "loading";
+  const error = cause ? apiErrorText(cause, t, t("couldNotLoadEventSettings")) : null;
 
   useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
-
-  const load = useCallback(async () => {
-    if (!enabled) return;
-    const requestId = requestIdRef.current + 1;
-    requestIdRef.current = requestId;
-    setStatus("loading");
-    setError(null);
-    try {
-      const cfg = await api.get<EventConfig>("/api/event");
-      if (!mountedRef.current || requestId !== requestIdRef.current) return;
-      setEventTimeZone(cfg.timezone);
-      setConfig(cfg);
-      setStatus("ready");
-    } catch (err) {
-      if (!mountedRef.current || requestId !== requestIdRef.current) return;
-      setError(apiErrorText(err, t, t("couldNotLoadEventSettings")));
-      setStatus("error");
-    }
-  }, [t, enabled]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  // Content changes reach the browser as the payload-free public invalidation; the legacy
-  // `/api/events/stream` path is not a realtime scope and the multiplexed stream rejects it.
-  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], () => void load(), {
-    enabled,
-  });
-
-  const applyConfig = useCallback((next: EventConfig) => {
-    requestIdRef.current += 1;
-    setConfig(next);
-    setEventTimeZone(next.timezone);
-  }, []);
-  const retry = useCallback(() => void load(), [load]);
+    if (config) setEventTimeZone(config.timezone);
+  }, [config]);
 
   return (
     <EventConfigContext.Provider value={{ config, status, error, retry, applyConfig }}>

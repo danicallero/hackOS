@@ -4,12 +4,15 @@
 // eligibility decision; this component only explains and confirms that
 // decision, then clears browser-held data after the authenticated operation.
 
+import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useLiveReload } from "@/hooks/use-live-reload";
+import { useServerResource } from "@/hooks/use-server-resource";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -30,8 +33,6 @@ import { toast } from "@/lib/toast";
 export function DangerZone() {
   const { t } = useLocale();
   const me = useMe();
-  const [loading, setLoading] = useState(true);
-  const [eligibility, setEligibility] = useState<AccountRemovalEligibility | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [pinSent, setPinSent] = useState(false);
@@ -41,23 +42,15 @@ export function DangerZone() {
   const [reauthenticationPassword, setReauthenticationPassword] = useState("");
   const [reauthenticationError, setReauthenticationError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    api
-      .get<AccountRemovalEligibility>("/api/me/removal-eligibility")
-      .then((result) => {
-        if (active) setEligibility(result);
-      })
-      .catch(() => {
-        if (active) setEligibility(null);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+  const {
+    data: eligibility,
+    loading,
+    reload,
+  } = useServerResource(["me", "removal-eligibility"], (signal) =>
+    api.get<AccountRemovalEligibility>("/api/me/removal-eligibility", { signal }),
+  );
+
+  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], reload);
 
   async function finishLocalAccountClosure(
     action: AccountRemovalProgress["action"],

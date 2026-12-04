@@ -30,6 +30,7 @@ import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
+import { expireServerStatePrefix } from "@/lib/server-state";
 import { toast } from "@/lib/toast";
 import { LibraryToolbar } from "./library-toolbar";
 
@@ -78,6 +79,7 @@ export function KnowledgeManager() {
     setSaving(true);
     try {
       await action();
+      expireServerStatePrefix(["helpdesk", "topics"]);
       toast.success(success, { compactTitle: toastTitle });
       load();
       return true;

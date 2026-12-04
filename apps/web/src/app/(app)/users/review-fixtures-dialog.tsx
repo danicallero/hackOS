@@ -2,11 +2,12 @@
 
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { ShieldCheckIcon } from "@phosphor-icons/react/dist/csr/ShieldCheck";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { Modal } from "@/components/common/modal";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
+import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
@@ -58,28 +59,15 @@ export function ReviewFixturesDialog({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<RegenerateResponse | null>(null);
-  const [status, setStatus] = useState<FixtureStatusResponse | null>(null);
-  const [statusLoading, setStatusLoading] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-    let active = true;
-    setStatusLoading(true);
-    api
-      .get<FixtureStatusResponse>("/api/admin/review-fixtures")
-      .then((response) => {
-        if (active) setStatus(response);
-      })
-      .catch(() => {
-        if (active) setStatus(null);
-      })
-      .finally(() => {
-        if (active) setStatusLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [open]);
+  const {
+    data: status,
+    loading: statusLoading,
+    mutate: setStatus,
+  } = useServerResource(
+    ["review-fixtures"],
+    (signal) => api.get<FixtureStatusResponse>("/api/admin/review-fixtures", { signal }),
+    { enabled: open },
+  );
 
   function openFlow() {
     setResult(null);

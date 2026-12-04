@@ -2,40 +2,38 @@
 
 // Accreditation QR / badge (H22-H23, H28).
 
-import { useEffect, useState } from "react";
+import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { EmptyState } from "@/components/common/empty-state";
 import { QrCode } from "@/components/common/qr-code";
 import { SectionCard } from "@/components/common/section-card";
 import { Spinner } from "@/components/common/spinner";
+import { useLiveReload } from "@/hooks/use-live-reload";
+import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
-import { logisticsApi, type TicketQrPayload } from "@/lib/logistics";
+import { logisticsApi } from "@/lib/logistics";
+import { useCan } from "@/lib/session";
 import type { UserDetail } from "@/lib/types";
 
 export function QrTab({ user }: { user: UserDetail }) {
   const { t } = useLocale();
-  const [payload, setPayload] = useState<TicketQrPayload | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    let alive = true;
-    setLoading(true);
-    logisticsApi
-      .userTicket(user.id)
-      .then((data) => {
-        if (alive) setPayload(data);
-      })
-      .catch((err) => {
-        if (alive) setError(apiErrorText(err, t, t("couldNotLoadQrPayloads")));
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [user.id, t]);
+  const canAccredit = useCan(CAPABILITIES.ACCREDIT_SCAN);
+  const {
+    data: payload,
+    loading,
+    error,
+    reload,
+  } = useServerResource(["users", user.id, "ticket", user.badgeId], (signal) =>
+    logisticsApi.userTicket(user.id, signal),
+  );
+  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], reload);
+  useLiveReload(
+    domainScope(SSE_TOPICS.LOGISTICS),
+    [EVENTS.LOGISTICS_ACCREDITED, EVENTS.LOGISTICS_BADGE_ROTATED],
+    reload,
+    { enabled: canAccredit },
+  );
 
   if (loading) {
     return (
@@ -46,7 +44,12 @@ export function QrTab({ user }: { user: UserDetail }) {
   }
 
   if (error) {
-    return <EmptyState title={t("couldNotLoadQrCodes")} description={error} />;
+    return (
+      <EmptyState
+        title={t("couldNotLoadQrCodes")}
+        description={apiErrorText(error, t, t("couldNotLoadQrPayloads"))}
+      />
+    );
   }
 
   return (

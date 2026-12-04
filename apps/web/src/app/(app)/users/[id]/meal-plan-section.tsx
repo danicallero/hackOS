@@ -4,12 +4,15 @@
 // with users:read, editable with meal-plans:manage (audited server-side).
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { useCallback, useEffect, useState } from "react";
+import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { SectionCard } from "@/components/common/section-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useLiveReload } from "@/hooks/use-live-reload";
+import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -22,51 +25,29 @@ import { toast } from "@/lib/toast";
 export function MealPlanSection({ userId }: { userId: number }) {
   const { t, language } = useLocale();
   const canManage = useCan(CAPABILITIES.MEAL_PLANS_MANAGE);
-  const [plan, setPlan] = useState<MealPlan | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [reload, setReload] = useState(0);
+  const {
+    data: plan,
+    error,
+    reload,
+    mutate,
+  } = useServerResource(["users", userId, "meal-plan"], (signal) =>
+    api.get<MealPlan>(`/api/users/${userId}/meal-plan`, { signal }),
+  );
+  useLiveReload(
+    domainScope(SSE_TOPICS.LOGISTICS),
+    [EVENTS.LOGISTICS_MEAL_PLAN_UPDATED, EVENTS.DOMAIN_CHANGED],
+    reload,
+  );
   // Only explicit answers: an unanswered meal stays absent until staff tick
   // it, so saving never turns "no answer" into "not attending".
-  const [draft, setDraft] = useState<Record<number, boolean>>({});
+  const [edits, setEdits] = useState<{ userId: number; meals: Record<number, boolean> }>();
+  const draft = edits?.userId === userId ? edits.meals : {};
   const [saving, setSaving] = useState(false);
 
-  const apply = useCallback((next: MealPlan) => {
-    setPlan(next);
-    setDraft(
-      Object.fromEntries(
-        next.meals.flatMap((m) => (m.attending === null ? [] : [[m.activityId, m.attending]])),
-      ),
-    );
-  }, []);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reload is a retry nonce, intentionally added to retrigger this effect.
-  useEffect(() => {
-    let cancelled = false;
-    setPlan(null);
-    setDraft({});
-    setLoadFailed(false);
-    api
-      .get<MealPlan>(`/api/users/${userId}/meal-plan`)
-      .then((next) => {
-        if (!cancelled) apply(next);
-      })
-      .catch((err) => {
-        // Not a sponsor representative: no section.
-        if (cancelled || apiErrorReason(err) === "meal_plan_not_eligible") return;
-        setLoadFailed(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [userId, apply, reload]);
-
-  if (loadFailed) {
+  if (error && !plan && apiErrorReason(error) !== "meal_plan_not_eligible") {
     return (
       <SectionCard variant="plain" title={t("meals")}>
-        <ContextualError
-          message={t("couldNotLoadUserMealPlan")}
-          onRetry={() => setReload((n) => n + 1)}
-        />
+        <ContextualError message={t("couldNotLoadUserMealPlan")} onRetry={reload} />
       </SectionCard>
     );
   }
@@ -85,7 +66,8 @@ export function MealPlanSection({ userId }: { userId: number }) {
       const next = await api.put<MealPlan>(`/api/users/${userId}/meal-plan`, {
         meals: edited.map((m) => ({ activityId: m.activityId, attending: draft[m.activityId] })),
       });
-      apply(next);
+      mutate(next);
+      setEdits(undefined);
       toast.success(t("mealPlanSaved"), { compactTitle: t("toastSaveUserMealPlan") });
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotSaveUserMealPlan")), t("toastSaveUserMealPlan"));
@@ -113,10 +95,10 @@ export function MealPlanSection({ userId }: { userId: number }) {
             <li key={meal.activityId} className="flex items-center gap-3 py-2">
               <Checkbox
                 id={id}
-                checked={draft[meal.activityId] === true}
+                checked={(draft[meal.activityId] ?? meal.attending) === true}
                 disabled={!editable(meal)}
                 onCheckedChange={(checked) =>
-                  setDraft((current) => ({ ...current, [meal.activityId]: checked === true }))
+                  setEdits({ userId, meals: { ...draft, [meal.activityId]: checked === true } })
                 }
               />
               <label htmlFor={id} className="min-w-0 flex-1 text-sm">
@@ -125,7 +107,7 @@ export function MealPlanSection({ userId }: { userId: number }) {
                   {formatEventDate(meal.startsAt, language, "dateTime")}
                 </span>
               </label>
-              {!(meal.activityId in draft) ? (
+              {!(meal.activityId in draft) && meal.attending === null ? (
                 <StatusBadge tone="neutral">{t("columnUnanswered")}</StatusBadge>
               ) : null}
               {meal.locked ? <StatusBadge tone="neutral">{t("mealPlanClosed")}</StatusBadge> : null}
