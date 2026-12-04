@@ -206,6 +206,8 @@ export interface RouterTabsProps {
   overflow?: ReactNode;
   /** The same overflow for the system side column, which draws its own tab and menu. */
   systemOverflow?: SystemTabBarOverflow;
+  /** Takes the bar away on screens that are a task of their own, such as a finder. */
+  hidden?: boolean;
   /** Side effects for ordinary direct-tab presses, such as haptics. */
   onTabPress?: (tab: RouterTabItem, wasSelected: boolean) => void;
   /** Side effects after a direct tab release, including a scrub selection. */
@@ -238,6 +240,7 @@ export function RouterTabs({
   onTabSelect,
   overflow,
   systemOverflow,
+  hidden = false,
   routes,
   tabs,
   fallbackTheme,
@@ -275,18 +278,20 @@ export function RouterTabs({
         <View style={{ flex: 1, ...slotPadding }}>
           <TabSlot style={{ flex: 1 }} />
         </View>
-        <RouterTabsContent
-          colorScheme={colorScheme}
-          directTabs={directTabs}
-          liquidGlass={liquidGlass}
-          onTabPress={onTabPress}
-          onTabSelect={onTabSelect}
-          overflow={overflow}
-          systemOverflow={systemOverflow}
-          surfaceComponent={surfaceComponent}
-          testID={testID}
-          theme={resolvedTheme}
-        />
+        {hidden ? null : (
+          <RouterTabsContent
+            colorScheme={colorScheme}
+            directTabs={directTabs}
+            liquidGlass={liquidGlass}
+            onTabPress={onTabPress}
+            onTabSelect={onTabSelect}
+            overflow={overflow}
+            systemOverflow={systemOverflow}
+            surfaceComponent={surfaceComponent}
+            testID={testID}
+            theme={resolvedTheme}
+          />
+        )}
         <TabList style={{ display: "none" }}>
           {registeredRoutes.map(({ href, name }) => (
             <TabTrigger key={name} href={href} name={name} />

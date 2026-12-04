@@ -415,6 +415,8 @@ export function OpaqueRouterTabs({ capabilities, hasQueueItems, account }: Opaqu
           ) : null
         }
         systemOverflow={systemOverflow}
+        // H55: finding a person is a task of its own; the search and Back lead out of it.
+        hidden={pathname.endsWith("/people")}
         maxDirectTabs={directTabLimit}
         maxTabsWithoutOverflow={maxTabsWithoutOverflow}
         fallbackTheme={fallbackTheme}

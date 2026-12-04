@@ -498,6 +498,13 @@ or a fold posture, only on the window the app has right now (`lib/window-size.ts
   leading column. Native navigation bars in foldable tab screens span the full window,
   so the system moves their icon items (back, bell, add, edit) into the same column,
   above the tab bar; custom views in a toolbar (the filter) stay horizontal.
+- **No tab bar while finding a person.** The people finder (`scan/people`,
+  `activities/people`, `others/people`) hides the bar; Back restores it. The embedded
+  finder pane beside the scanner keeps it.
+- **Closing a search.** The iOS 26 close button dismisses the search controller and
+  empties the field without a cancel or text-change event, so lists stayed filtered.
+  `patches/react-native-screens@4.26.2.patch` reports the empty text when editing ends;
+  keep it when upgrading until upstream does.
 - **System behavior kept.** `MainActivity` already declares
   `configChanges="...|screenSize|screenLayout|smallestScreenSize|orientation"`, so
   resizing never recreates the activity, and `windowSoftInputMode="adjustResize"`.

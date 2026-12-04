@@ -109,6 +109,13 @@ describe("system tab bar", () => {
     expect(screen.queryByTestId("system-bar")).toBeNull();
   });
 
+  it("takes the bar away when the screen is a task of its own", async () => {
+    await renderMobile(<RouterTabs hidden tabs={tabs} testID="bar" theme={routerTabsTheme} />);
+
+    expect(screen.queryByTestId("system-bar")).toBeNull();
+    expect(screen.queryAllByRole("tab")).toHaveLength(0);
+  });
+
   it("keeps the JS cells when a tab has nothing the system bar can draw", async () => {
     await renderMobile(
       <RouterTabs

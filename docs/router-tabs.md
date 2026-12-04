@@ -207,6 +207,7 @@ inactive/active rendering.
 | `routes` | no | Complete hidden + direct route registry. Defaults to descriptors derived from `tabs`. |
 | `overflow` | no | Ready-to-render overflow control placed in its own perfect circle. |
 | `systemOverflow` | no | The overflow as data (`title`, `symbol`, `testID`, `selected`, `items`, `onSelect`) for the system side column. |
+| `hidden` | no | Removes the bar while a screen is a task of its own; hackOS hides it on the people finder (`…/people`). |
 | `maxDirectTabs` | no | Direct-cell budget when `overflow` exists. Defaults to 4. |
 | `maxTabsWithoutOverflow` | no | Direct-cell budget when `overflow` is absent. Defaults to 5. |
 | `fallbackTheme` | no | Partial theme used only by the opaque fallback when the screen's scheme differs from the system scheme. |
