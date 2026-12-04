@@ -286,6 +286,7 @@ export function OpaqueRouterTabs({ capabilities, hasQueueItems, account }: Opaqu
           />
         ),
         isActive: isAccountPath,
+        keepsIconColors: true,
         label: t(definition.labelKey),
         name: definition.triggerName,
         selectedIcon: (
