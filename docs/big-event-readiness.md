@@ -174,17 +174,23 @@ after every limit edit.
    `/etc/hackos/hackos.env` (mode `0600`), while staging keeps
    `/etc/hackos/hackos.env` plus `/etc/hackos/hackos.secrets` — so a boot-time
    zod validation failure surfaces early.
-2. **Load-test the hot paths**, not the whole API surface — the two places
-   that take Postgres row locks and see real event-day bursts:
-   - Badge scanning (`idempotencyGuard`-guarded scan routes) — simulate the
-     doors-open rush.
-   - Queue transitions (`call_next` and friends) — simulate judging/queue
-     churn.
-   A quick way to do this without adding new tooling: point
-   [`autocannon`](https://github.com/mcollina/autocannon) or `k6` (either run
-   via `npx`/`pnpm dlx`, no need to vendor it into the repo) at a staging
-   deploy with realistic concurrency (a few dozen in-flight requests is
-   already more than a real scanning line produces at once).
+2. **Qualify scanner limits and queue capacity.**
+   - Record the roster size, the maximum concurrent devices on the busiest
+     staff account, scan throughput at doors and meal stations, snapshot
+     cadence, and the per-device backlog after a plausible outage. Compute each
+     account's busiest window, including retries, initial snapshot fetches and
+     synchronized reconnects. Compare those counts to the configured caps and
+     window lengths in [Rate limiting](./rate-limiting.md#scanner-capacity-560).
+   - Run the scanner workload on a disposable local stack with those counts
+     and the planned limits. Require zero scanner 429s and limiter store errors,
+     successful queue drain, and acceptable request latency. The reference
+     harness uses a 2 s p95 budget per operation. If one staff account exhausts
+     its budget, spread the devices across staff accounts or retest an override
+     for the affected bucket after confirming Postgres and Valkey have headroom.
+     Record the measured peak, chosen settings, and result alongside the
+     event's `DB_POOL_MAX` qualification.
+   - Exercise judging and queue transitions (`call_next` and friends) with
+     the representative event-day harness below.
 3. **Warm up before doors open.** Hit `/healthz` and a couple of real routes
    right after deploy so the Node process has JIT-warmed the hot paths and
    the `pg` pool has established its connections, instead of doing that cold
