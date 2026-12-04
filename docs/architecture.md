@@ -230,7 +230,7 @@ truth; everything else is derivable or ephemeral.**
 | Store | Owns | Durable? | If it's lost |
 |---|---|---|---|
 | **Postgres** | All domain state, the notification outbox (the *real* queue), audit log, sessions | Yes — back it up | Total loss; restore from snapshot |
-| **Valkey** | BullMQ scheduling, SSE pub/sub + seven-day sequence counters, distributed rate limits and ephemeral TV state | No (by design) | Transient; ticks re-run, clients refetch; expiring rate-limit keys may be evicted under the bounded `volatile-lru` policy |
+| **Valkey** | BullMQ scheduling, SSE pub/sub + seven-day sequence counters, distributed rate limits and ephemeral TV state | No (by design) | Transient; ticks re-run, clients refetch; bounded by `maxmemory` with `noeviction` |
 | **MinIO** | Uploaded files + public logos | Yes — back it up | Files gone; DB rows dangle until re-upload |
 
 This is why the worker subsystem doesn't use BullMQ's own retry/DLQ: durability
@@ -418,8 +418,8 @@ Headroom, in order of reach-for:
 **Valkey / MinIO.** Valkey is single-node and ephemeral — a hackathon never
 needs a cluster at this scale; if it dies, restart and ticks resume. Its
 production container has 2 GiB RAM, 1 GiB swap, `maxmemory=1536mb` and
-`volatile-lru`, so only expiring cache/rate-limit keys are eviction candidates;
-BullMQ coordination keys are protected. MinIO is single-node;
+`noeviction` (a BullMQ requirement, #1367): nothing is evicted, and writes fail at
+the ceiling. MinIO is single-node;
 swap it for managed S3/R2/Spaces by repointing `S3_ENDPOINT` + `S3_PUBLIC_URL`
 when object durability/scale matters more than self-hosting.
 

@@ -183,6 +183,20 @@ export const browserRefetchStormWindowSeconds = new client.Histogram({
   registers: [register],
 });
 
+export const jobFailures = new client.Counter({
+  name: "hackos_bullmq_job_failures_total",
+  help: "Background jobs that threw, by queue",
+  labelNames: ["queue"],
+  registers: [register],
+});
+
+export const queueJobs = new client.Gauge({
+  name: "hackos_bullmq_jobs",
+  help: "BullMQ jobs by queue and state",
+  labelNames: ["queue", "state"],
+  registers: [register],
+});
+
 export const notificationOutboxRows = new client.Gauge({
   name: "hackos_notification_outbox_rows",
   help: "Notification outbox rows by channel and durable status",

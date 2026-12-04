@@ -1,5 +1,6 @@
 import { EDITION_HEADER } from "@hackos/shared/editions";
 import { isMaintenanceError, maintenancePhaseOf } from "@hackos/shared/maintenance";
+import { REQUEST_TIMEOUT_MS, withRequestTimeout } from "@hackos/shared/request-timeout";
 import { saveBlob } from "./download";
 import { API_URL } from "./env";
 import { intentKey, settleIntentKey } from "./intent-key";
@@ -222,35 +223,12 @@ async function performFetch<T>(path: string, options: RequestOptions): Promise<T
   return payload as T;
 }
 
-// End a stalled browser read before the live query's 15-second fallback poll (H55).
-const READ_TIMEOUT_MS = 12_000;
-
+/** Every browser request ends: a stalled API becomes an error, not a spinner (#1367, H55). */
 async function performRead<T>(path: string, options: RequestOptions): Promise<T> {
   if (typeof window === "undefined") return performFetch<T>(path, options);
-  const { signal } = options;
-  if (signal?.aborted) throw abortError(signal);
-  const controller = new AbortController();
-  const forwardAbort = () => controller.abort(signal?.reason);
-  signal?.addEventListener("abort", forwardAbort, { once: true });
-  let deadline: ReturnType<typeof setTimeout> | undefined;
-  // Settle the UI even if a stalled browser transport delays acknowledging abort.
-  const interruption = new Promise<never>((_, reject) => {
-    controller.signal.addEventListener("abort", () => reject(abortError(controller.signal)), {
-      once: true,
-    });
-    deadline = setTimeout(() => {
-      controller.abort(new ApiError(0, "client_read_timeout", "The request timed out."));
-    }, READ_TIMEOUT_MS);
-  });
-  try {
-    return await Promise.race([
-      performFetch<T>(path, { ...options, signal: controller.signal }),
-      interruption,
-    ]);
-  } finally {
-    clearTimeout(deadline);
-    signal?.removeEventListener("abort", forwardAbort);
-  }
+  return withRequestTimeout(REQUEST_TIMEOUT_MS.read, options.signal, (signal) =>
+    performFetch<T>(path, { ...options, signal }),
+  );
 }
 
 export function apiFetch<T = unknown>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -258,7 +236,11 @@ export function apiFetch<T = unknown>(path: string, options: RequestOptions = {}
   if (isGet && options.body === undefined && !options.headers) {
     return coalescedGet<T>(path, options);
   }
-  return isGet ? performRead<T>(path, options) : performFetch<T>(path, options);
+  if (isGet) return performRead<T>(path, options);
+  // A timeout throws before the intent key settles, so a retry replays safely.
+  return withRequestTimeout(REQUEST_TIMEOUT_MS.write, options.signal, (signal) =>
+    performFetch<T>(path, { ...options, signal }),
+  );
 }
 
 /**
@@ -273,19 +255,22 @@ export async function apiUpload<T = unknown>(path: string, body: FormData): Prom
         : `${name}:${value}`,
     )
     .join("|")}`;
-  const res = await fetch(buildUrl(path), {
-    method: "POST",
-    credentials: "include",
-    headers: { "Idempotency-Key": intentKey(intent), ...editionHeaders() },
-    body,
+  return withRequestTimeout(REQUEST_TIMEOUT_MS.transfer, null, async (signal) => {
+    const res = await fetch(buildUrl(path), {
+      method: "POST",
+      credentials: "include",
+      headers: { "Idempotency-Key": intentKey(intent), ...editionHeaders() },
+      body,
+      signal,
+    });
+    settleIntentKey(intent, res.status);
+
+    if (res.status === 204) return undefined as T;
+
+    const payload = await readJson(res);
+    if (!res.ok) throwApiError(res, payload);
+    return payload as T;
   });
-  settleIntentKey(intent, res.status);
-
-  if (res.status === 204) return undefined as T;
-
-  const payload = await readJson(res);
-  if (!res.ok) throwApiError(res, payload);
-  return payload as T;
 }
 
 interface DownloadOptions {
@@ -307,22 +292,25 @@ export async function apiDownload(
 ): Promise<Headers> {
   const { method = "GET", body } = options;
   const intent = method === "POST" ? `POST ${path} ${JSON.stringify(body ?? null)}` : null;
-  const res = await fetch(buildUrl(path), {
-    method,
-    credentials: "include",
-    headers: {
-      ...(body !== undefined ? { "content-type": "application/json" } : {}),
-      ...(intent ? { "Idempotency-Key": intentKey(intent) } : {}),
-      ...editionHeaders(),
-    },
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  return withRequestTimeout(REQUEST_TIMEOUT_MS.transfer, null, async (signal) => {
+    const res = await fetch(buildUrl(path), {
+      method,
+      credentials: "include",
+      headers: {
+        ...(body !== undefined ? { "content-type": "application/json" } : {}),
+        ...(intent ? { "Idempotency-Key": intentKey(intent) } : {}),
+        ...editionHeaders(),
+      },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      signal,
+    });
+    if (intent) settleIntentKey(intent, res.status);
+    if (!res.ok) throwApiError(res, await readJson(res), "Download failed");
+    const name =
+      /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? fallbackName;
+    saveBlob(await res.blob(), name);
+    return res.headers;
   });
-  if (intent) settleIntentKey(intent, res.status);
-  if (!res.ok) throwApiError(res, await readJson(res), "Download failed");
-  const name =
-    /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? fallbackName;
-  saveBlob(await res.blob(), name);
-  return res.headers;
 }
 
 /**

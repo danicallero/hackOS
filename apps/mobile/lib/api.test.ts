@@ -6,6 +6,7 @@ jest.mock("./env", () => ({
   API_URL: "https://api.hackudc.com/",
 }));
 
+import { REQUEST_TIMEOUT_MS, RequestTimeoutError } from "@hackos/shared/request-timeout";
 import { type ApiError, apiFetch } from "./api";
 import { authClient } from "./auth-client";
 import { resetViewedEdition, selectViewedEdition } from "./edition";
@@ -148,5 +149,19 @@ describe("apiFetch", () => {
     const call = mockFetch.mock.calls[0]![1];
     expect(call.headers["x-edition"]).toBeUndefined();
     expect(call).not.toHaveProperty("currentEdition");
+  });
+
+  it("ends a stalled read and aborts its transport (#1367)", async () => {
+    jest.useFakeTimers();
+    try {
+      mockFetch.mockReturnValue(new Promise(() => {}));
+      const assertion = expect(apiFetch("/api/me")).rejects.toBeInstanceOf(RequestTimeoutError);
+      await jest.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS.read);
+      await assertion;
+      const options = mockFetch.mock.calls[0][1] as { signal: AbortSignal };
+      expect(options.signal.aborted).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

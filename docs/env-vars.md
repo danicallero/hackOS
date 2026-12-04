@@ -75,6 +75,7 @@ siguiente especifica cada variable individualmente.
 | `BACKUPS_ENABLED` | configuración | no | `false` por defecto; con `true`, el despliegue ejecuta `backup.sh` antes de `migrate`. |
 | `BACKUP_FREQUENCY` | configuración | no | Frecuencia del timer gestionado por infraestructura: `disabled` (por defecto), `daily`, `weekly` o `monthly`. Requiere `BACKUPS_ENABLED=true` salvo `disabled`. |
 | `BACKUP_S3_REGION`, `BACKUP_S3_BUCKET`, `BACKUP_S3_PREFIX` | configuración | si los backups están activos | Región AWS, bucket privado y prefijo para las copias. |
+| `BACKUP_STATUS_METRICS_FILE` | configuración | no | Ruta donde `backup.sh production status` escribe las métricas de estado para el textfile collector de node_exporter ([observability.md](./observability.md)). |
 | `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | secreto | si los backups están activos | Clave IAM limitada al bucket (sin `s3:DeleteObject`); nunca se pasan a `api`, `worker` ni `web`. |
 | `MAIL_PROVIDER` | configuración | no | `smtp`; el transporte se mantiene explícito para el despliegue. |
 | `MAIL_FROM_ADDRESS` | configuración | sí\* | Remitente de los correos. \*Basta con definir esta o `MAIL_AUTH_FROM_ADDRESS`: si falta una, se usa la otra; en producción el worker se niega a enviar correo si no hay ninguna (el `api` no recibe estas variables). |
@@ -203,7 +204,7 @@ Además de las variables de las dependencias anteriores, `api` recibe:
 |---|---|
 | Auth y origen | `BETTER_AUTH_URL`, `WEB_URL`, `BETTER_AUTH_SECRET`, `MOBILE_APP_SCHEME`, `CORS_ORIGINS`, `TRUST_PROXY=true` |
 | Secreto de auth (#537) | `BETTER_AUTH_SECRET`: con `NODE_ENV=production` el API y el worker no arrancan si está vacío, tiene menos de 32 caracteres, es el valor de desarrollo o un marcador (`CHANGE_ME`) o es casi un único carácter repetido. Genéralo con `openssl rand -base64 32` (`deploy/scripts/gen-secrets.sh`); `check-env.sh` también exige 32 caracteres. |
-| Base del proceso | `NODE_ENV=production`, `WORKERS_INLINE=false`, `LOG_LEVEL` |
+| Base del proceso | `NODE_ENV=production`, `WORKERS_INLINE=false`, `LOG_LEVEL`, `APP_ENVIRONMENT`, `APP_RELEASE` (estampados en cada log; Compose los deriva de `COMPOSE_PROJECT_NAME` y del tag desplegado, [observability.md](./observability.md)) |
 | Pool PostgreSQL | `DB_POOL_MAX`, `DB_IDLE_TIMEOUT_MS`, `DB_CONNECTION_TIMEOUT_MS`, `DB_STATEMENT_TIMEOUT_MS`, `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS` |
 | Admisión (#1367) | `REQUEST_ADMISSION_MAX_HOLD_MS` (por defecto `300000`: tiempo máximo que una petición puede retener un hueco de admisión; pasado ese plazo se libera una sola vez y se registra un `warn` con método, ruta y carril), `REQUEST_ADMISSION_MAX_WAIT_MS` (por defecto `10000`: tiempo máximo en la cola de admisión; pasado ese plazo la petición recibe `503` con `Retry-After: 2`), `REQUEST_ADMISSION_MAX_CONCURRENT` (por defecto `4 × DB_POOL_MAX`, `96` en Compose: peticiones admitidas a la vez; el acceso a Postgres lo ordena aparte la compuerta de conexiones del pool). Ver `docs/request-admission.md`. |
 | SSE | `SSE_MAX_CONNECTIONS_GLOBAL`, `SSE_MAX_CONNECTIONS_PER_TOPIC`, `SSE_MAX_CONNECTIONS_PER_CLIENT`, `SSE_WRITE_TIMEOUT_MS` |
@@ -224,7 +225,7 @@ El API no recibe variables de correo ni la cuenta root de MinIO.
 
 | Grupo | Variables |
 |---|---|
-| Proceso | `NODE_ENV=production`, `WORKERS_INLINE=false`, `LOG_LEVEL`, `LOG_EXPO_PUSH_TICKETS`, `LOG_EXPO_PUSH_UNSAFE_DEBUG`, `METRICS_PORT=9464`, `METRICS_HOST` (opcional, por defecto `0.0.0.0`) |
+| Proceso | `NODE_ENV=production`, `WORKERS_INLINE=false`, `LOG_LEVEL`, `APP_ENVIRONMENT`, `APP_RELEASE`, `LOG_EXPO_PUSH_TICKETS`, `LOG_EXPO_PUSH_UNSAFE_DEBUG`, `METRICS_PORT=9464`, `METRICS_HOST` (opcional, por defecto `0.0.0.0`) |
 | Pool y outbox | `DB_POOL_MAX`, `DB_IDLE_TIMEOUT_MS`, `DB_CONNECTION_TIMEOUT_MS`, `DB_STATEMENT_TIMEOUT_MS`, `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS`, `NOTIFICATION_OUTBOX_BATCH_SIZE` |
 | Correo | `MAIL_PROVIDER`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `MAIL_AUTH_FROM_ADDRESS`, `MAIL_AUTH_FROM_NAME`, `MAIL_REPLY_TO`, `MAIL_SES_CONFIGURATION_SET`, `SMTP_HOST`, `SMTP_TLS_SERVERNAME`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`, `SMTP_REQUIRE_TLS` |
 | Wallet | El mismo bloque de Wallet que usa API, porque el worker empuja sincronizaciones de pases. |

@@ -35,38 +35,44 @@ jobs:
       - name: Run lint
         env:
           CI_PROGRESS_LABEL: "Run lint"
-          CI_PROGRESS_REMAINING: "Run shared contract tests -> Test memory collector -> Test deployment script release-tag handling -> Validate deployment shell syntax -> Validate combined production environment contract -> Test deployment rollback and failed-migration handling"
+          CI_PROGRESS_REMAINING: "Run shared contract tests -> Test memory collector -> Test deployment script release-tag handling -> Validate deployment shell syntax -> Validate combined production environment contract -> Validate alert rules and monitoring examples -> Test deployment rollback and failed-migration handling"
         run: pnpm lint
 
       - name: Run shared contract tests
         env:
           CI_PROGRESS_LABEL: "Run shared contract tests"
-          CI_PROGRESS_REMAINING: "Test memory collector -> Test deployment script release-tag handling -> Validate deployment shell syntax -> Validate combined production environment contract -> Test deployment rollback and failed-migration handling"
+          CI_PROGRESS_REMAINING: "Test memory collector -> Test deployment script release-tag handling -> Validate deployment shell syntax -> Validate combined production environment contract -> Validate alert rules and monitoring examples -> Test deployment rollback and failed-migration handling"
         run: pnpm --filter @hackos/shared test
 
       - name: Test memory collector
         env:
           CI_PROGRESS_LABEL: "Test memory collector"
-          CI_PROGRESS_REMAINING: "Test deployment script release-tag handling -> Validate deployment shell syntax -> Validate combined production environment contract -> Test deployment rollback and failed-migration handling"
+          CI_PROGRESS_REMAINING: "Test deployment script release-tag handling -> Validate deployment shell syntax -> Validate combined production environment contract -> Validate alert rules and monitoring examples -> Test deployment rollback and failed-migration handling"
         run: go test deploy/metrics/main.go deploy/metrics/main_test.go
 
       - name: Test deployment script release-tag handling
         env:
           CI_PROGRESS_LABEL: "Test deployment script release-tag handling"
-          CI_PROGRESS_REMAINING: "Validate deployment shell syntax -> Validate combined production environment contract -> Test deployment rollback and failed-migration handling"
+          CI_PROGRESS_REMAINING: "Validate deployment shell syntax -> Validate combined production environment contract -> Validate alert rules and monitoring examples -> Test deployment rollback and failed-migration handling"
         run: bash deploy/test-services-image-tags.sh
 
       - name: Validate deployment shell syntax
         env:
           CI_PROGRESS_LABEL: "Validate deployment shell syntax"
-          CI_PROGRESS_REMAINING: "Validate combined production environment contract -> Test deployment rollback and failed-migration handling"
+          CI_PROGRESS_REMAINING: "Validate combined production environment contract -> Validate alert rules and monitoring examples -> Test deployment rollback and failed-migration handling"
         run: bash deploy/test-shell-syntax.sh
 
       - name: Validate combined production environment contract
         env:
           CI_PROGRESS_LABEL: "Validate combined production environment contract"
-          CI_PROGRESS_REMAINING: "Test deployment rollback and failed-migration handling"
+          CI_PROGRESS_REMAINING: "Validate alert rules and monitoring examples -> Test deployment rollback and failed-migration handling"
         run: bash deploy/test-combined-env.sh
+
+      - name: Validate alert rules and monitoring examples
+        env:
+          CI_PROGRESS_LABEL: "Validate alert rules and monitoring examples"
+          CI_PROGRESS_REMAINING: "Test deployment rollback and failed-migration handling"
+        run: bash deploy/test-alert-rules.sh
 
       - name: Test deployment rollback and failed-migration handling
         env:

@@ -1,0 +1,91 @@
+# promtool unit tests: bash deploy/test-alert-rules.sh
+rule_files:
+  - hackos-alerts.rules.yml
+
+evaluation_interval: 1m
+
+tests:
+  # The 2026-11-17 incident: slots leak, then P3 requests queue and never end.
+  - interval: 1m
+    input_series:
+      - series: 'hackos_http_requests_in_flight{job="hackos-api"}'
+        values: "8x40"
+      - series: 'hackos_http_request_admission_queue_size{lane="P3"}'
+        values: "20x40"
+      - series: 'hackos_http_requests_total{lane="P3",method="GET"}'
+        values: "0+60x40"
+      - series: 'hackos_http_responses_total{lane="P3",method="GET",route="/x",status_class="2xx"}'
+        values: "100x40"
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: HackosRequestSlotsLeaking
+        exp_alerts:
+          - exp_labels: { severity: page, owner: hackos-operations, job: hackos-api }
+            exp_annotations:
+              summary: In-flight requests have not dropped below 6 for 30 minutes
+              runbook_url: https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackosrequestslotsleaking
+      - eval_time: 35m
+        alertname: HackosAdmissionQueueing
+        exp_alerts:
+          - exp_labels: { severity: page, owner: hackos-operations }
+            exp_annotations:
+              summary: Requests are waiting for an admission slot
+              runbook_url: https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackosadmissionqueueing
+      - eval_time: 35m
+        alertname: HackosParticipantRequestsStalled
+        exp_alerts:
+          - exp_labels: { severity: page, owner: hackos-operations }
+            exp_annotations:
+              summary: P3 requests arrive and none complete
+              runbook_url: https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackosparticipantrequestsstalled
+
+  # A healthy system raises none of them.
+  - interval: 1m
+    input_series:
+      - series: 'hackos_http_requests_in_flight{job="hackos-api"}'
+        values: "1x40"
+      - series: 'hackos_http_request_admission_queue_size{lane="P3"}'
+        values: "0x40"
+      - series: 'hackos_http_requests_total{lane="P3",method="GET"}'
+        values: "0+60x40"
+      - series: 'hackos_http_responses_total{lane="P3",method="GET",route="/x",status_class="2xx"}'
+        values: "0+60x40"
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: HackosRequestSlotsLeaking
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: HackosParticipantRequestsStalled
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: HackosServerErrorRate
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      - series: 'probe_success{job="hackos-probe",instance="https://api.example/api/public/event"}'
+        values: "0x10"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: HackosPublicProbeFailing
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              owner: hackos-operations
+              job: hackos-probe
+              instance: https://api.example/api/public/event
+            exp_annotations:
+              summary: https://api.example/api/public/event fails through the public proxy
+              runbook_url: https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackospublicprobefailing
+
+  # Valkey with no maxmemory (local dev) must not divide by zero into an alert.
+  - interval: 1m
+    input_series:
+      - series: "hackos_valkey_used_memory_bytes"
+        values: "100x10"
+      - series: "hackos_valkey_maxmemory_bytes"
+        values: "0x10"
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: HackosValkeyMemoryHigh
+        exp_alerts: []

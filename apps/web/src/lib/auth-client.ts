@@ -1,3 +1,4 @@
+import { REQUEST_TIMEOUT_MS } from "@hackos/shared/request-timeout";
 import { inferAdditionalFields } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import { API_URL } from "./env";
@@ -18,7 +19,8 @@ import { notifySignOut } from "./sign-out-events";
  */
 export const authClient = createAuthClient({
   baseURL: API_URL,
-  fetchOptions: { credentials: "include" },
+  // Sign-in and sign-up must not spin forever against a stalled API (#1367).
+  fetchOptions: { credentials: "include", timeout: REQUEST_TIMEOUT_MS.write },
   plugins: [
     inferAdditionalFields({
       user: {

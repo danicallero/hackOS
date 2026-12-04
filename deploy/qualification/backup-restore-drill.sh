@@ -123,6 +123,7 @@ BACKUP_FREQUENCY=daily
 BACKUP_S3_REGION=eu-west-1
 BACKUP_S3_BUCKET=hackos-backups
 BACKUP_S3_PREFIX=hackos
+BACKUP_STATUS_METRICS_FILE=$work/backup.prom
 BACKUP_S3_ACCESS_KEY_ID=drilladmin
 BACKUP_S3_SECRET_ACCESS_KEY=drillminio123
 ENV
@@ -178,6 +179,7 @@ backup create >/dev/null
 expect "one snapshot listed" "$(backup list | grep -c '^[0-9]\{8\}T')" 1
 expect "list shows date, age and size" "$(backup list | grep -c 'CREATED (UTC)')" 1
 backup status >/dev/null; expect "status healthy" "$?" 0
+expect "status metric" "$(grep -c '^hackos_backup_status_ok 1$' "$work/backup.prom")" 1
 backup verify latest | tail -n 1
 
 step "live data drifts after the snapshot"

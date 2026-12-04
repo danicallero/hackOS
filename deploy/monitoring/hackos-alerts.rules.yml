@@ -1,0 +1,152 @@
+# hackOS alert rules (#539, #1367). Runbooks: docs/observability.md.
+# Expects scrape jobs hackos-api, hackos-worker and hackos-probe
+# (prometheus-scrape.example.yml). `owner` is a role, mapped to people in the
+# Alertmanager routing.
+groups:
+  - name: hackos-api
+    rules:
+      - alert: HackosTargetDown
+        expr: 'up{job=~"hackos-.*"} == 0'
+        for: 2m
+        labels: { severity: page, owner: hackos-operations }
+        annotations:
+          summary: "{{ $labels.job }} is not being scraped"
+          runbook_url: "https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackostargetdown"
+      - alert: HackosPublicProbeFailing
+        expr: 'probe_success{job="hackos-probe"} == 0'
+        for: 2m
+        labels: { severity: page, owner: hackos-operations }
+        annotations:
+          summary: "{{ $labels.instance }} fails through the public proxy"
+          runbook_url: "https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackospublicprobefailing"
+      - alert: HackosPublicProbeMissing
+        expr: 'absent(probe_success{job="hackos-probe"})'
+        for: 10m
+        labels: { severity: ticket, owner: hackos-operations }
+        annotations:
+          summary: "No external probe is reporting"
+          runbook_url: "https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackospublicprobemissing"
+      - alert: HackosRequestSlotsLeaking
+        expr: 'min_over_time(hackos_http_requests_in_flight[30m]) > 5'
+        labels: { severity: page, owner: hackos-operations }
+        annotations:
+          summary: "In-flight requests have not dropped below 6 for 30 minutes"
+          runbook_url: "https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackosrequestslotsleaking"
+      - alert: HackosAdmissionQueueing
+        expr: 'sum(hackos_http_request_admission_queue_size) > 0'
+        for: 2m
+        labels: { severity: page, owner: hackos-operations }
+        annotations:
+          summary: "Requests are waiting for an admission slot"
+          runbook_url: "https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackosadmissionqueueing"
+      - alert: HackosParticipantRequestsStalled
+        expr: |-
+          sum(rate(hackos_http_requests_total{lane="P3"}[5m])) > 0
+          unless sum(rate(hackos_http_responses_total{lane="P3"}[5m])) > 0
+        for: 2m
+        labels: { severity: page, owner: hackos-operations }
+        annotations:
+          summary: "P3 requests arrive and none complete"
+          runbook_url: "https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackosparticipantrequestsstalled"
+      - alert: HackosAdmissionLeaseExpired
+        expr: 'sum(increase(hackos_http_request_admission_lease_expired_total[15m])) > 0'
+        labels: { severity: ticket, owner: hackos-operations }
+        annotations:
+          summary: "An admission slot had to be force-released"
+          runbook_url: "https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackosadmissionleaseexpired"
+      - alert: HackosServerErrorRate
+        expr: |-
+          sum(rate(hackos_http_responses_total{status_class="5xx"}[5m]))
+          / sum(rate(hackos_http_responses_total[5m])) > 0.05
+          and sum(rate(hackos_http_responses_total{status_class="5xx"}[5m])) > 0.1
+        for: 5m
+        labels: { severity: page, owner: hackos-operations }
+        annotations:
+          summary: "More than 5% of responses are 5xx"
+          runbook_url: "https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackosservererrorrate"
+      - alert: HackosUnexpectedErrors
+        expr: 'sum by (source) (increase(hackos_errors_total[10m])) > 5'
+        labels: { severity: ticket, owner: hackos-operations }
+        annotations:
+          summary: "Unexpected errors from {{ $labels.source }}"
+          runbook_url: "https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackosunexpectederrors"
+  - name: hackos-dependencies
+    rules:
+      - alert: HackosPostgresUnavailable
+        expr: 'hackos_operational_collection_success{dependency="postgres"} == 0'
+        for: 2m
+        labels: { severity: page, owner: hackos-operations }
+        annotations:
+          summary: "The API cannot query PostgreSQL"
+          runbook_url: "https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackospostgresunavailable"
+      - alert: HackosDatabasePoolSaturated
+        expr: 'hackos_db_pool_waiting > 0'
+        for: 5m
+        labels: { severity: ticket, owner: hackos-operations }
+        annotations:
+          summary: "Queries are waiting for a database connection"
+          runbook_url: "https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackosdatabasepoolsaturated"
+      - alert: HackosValkeyUnavailable
+        expr: 'hackos_operational_collection_success{dependency="valkey"} == 0'
+        for: 2m
+        labels: { severity: page, owner: hackos-operations }
+        annotations:
+          summary: "The API cannot reach Valkey"
+          runbook_url: "https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackosvalkeyunavailable"
+      - alert: HackosValkeyMemoryHigh
+        expr: 'hackos_valkey_used_memory_bytes / (hackos_valkey_maxmemory_bytes > 0) > 0.8'
+        for: 5m
+        labels: { severity: page, owner: hackos-operations }
+        annotations:
+          summary: "Valkey is above 80% of maxmemory; writes fail when it is full"
+          runbook_url: "https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackosvalkeymemoryhigh"
+      - alert: HackosObjectStorageUnavailable
+        expr: 'hackos_operational_collection_success{dependency="storage"} == 0'
+        for: 2m
+        labels: { severity: page, owner: hackos-operations }
+        annotations:
+          summary: "The API cannot reach object storage"
+          runbook_url: "https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackosobjectstorageunavailable"
+  - name: hackos-background
+    rules:
+      - alert: HackosQueueCountsUnavailable
+        expr: 'hackos_operational_collection_success{dependency="bullmq"} == 0'
+        for: 5m
+        labels: { severity: ticket, owner: hackos-operations }
+        annotations:
+          summary: "Job queue counts cannot be read"
+          runbook_url: "https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackosqueuecountsunavailable"
+      - alert: HackosJobBacklog
+        expr: 'sum by (queue) (hackos_bullmq_jobs{state=~"waiting|prioritized"}) > 50'
+        for: 5m
+        labels: { severity: page, owner: hackos-operations }
+        annotations:
+          summary: "Queue {{ $labels.queue }} is backing up"
+          runbook_url: "https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackosjobbacklog"
+      - alert: HackosJobFailures
+        expr: 'sum by (queue) (increase(hackos_bullmq_job_failures_total[15m])) > 3'
+        labels: { severity: ticket, owner: hackos-operations }
+        annotations:
+          summary: "Jobs on {{ $labels.queue }} keep failing"
+          runbook_url: "https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackosjobfailures"
+      - alert: HackosNotificationOutboxStuck
+        expr: 'max by (channel) (hackos_notification_outbox_overdue_seconds) > 600'
+        for: 5m
+        labels: { severity: page, owner: hackos-operations }
+        annotations:
+          summary: "Due {{ $labels.channel }} notifications are not being sent"
+          runbook_url: "https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackosnotificationoutboxstuck"
+  - name: hackos-backups
+    rules:
+      - alert: HackosBackupStatusFailing
+        expr: 'hackos_backup_status_ok == 0'
+        labels: { severity: page, owner: hackos-operations }
+        annotations:
+          summary: "backup.sh status reports a problem"
+          runbook_url: "https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackosbackupstatusfailing"
+      - alert: HackosBackupStatusStale
+        expr: 'time() - hackos_backup_status_timestamp_seconds > 7200'
+        labels: { severity: ticket, owner: hackos-operations }
+        annotations:
+          summary: "The backup status check has stopped running"
+          runbook_url: "https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackosbackupstatusstale"

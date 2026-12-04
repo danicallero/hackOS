@@ -2,6 +2,7 @@ import { EDITION_CLOSED_CODE } from "@hackos/shared/editions";
 import { errorDetailsReason, errorReasonCopyKey } from "@hackos/shared/error-reasons";
 import { SCAN_REPLAY_EXPIRED, SCANNER_REPLAY_MAX_AGE_DAYS } from "@hackos/shared/idempotency";
 import commonEn from "@hackos/shared/locales/en/common.json";
+import { RequestTimeoutError } from "@hackos/shared/request-timeout";
 import { ApiError } from "./api";
 import type { MessageKey } from "./i18n";
 
@@ -21,6 +22,7 @@ export function apiErrorReason(err: unknown): string | null {
  * neither. Never returns `ApiError.message` (English server copy, #1013).
  */
 export function apiErrorCopy(err: unknown, t: Translate): string | null {
+  if (err instanceof RequestTimeoutError) return t("apiErrorTimeout");
   if (!(err instanceof ApiError)) return null;
   const reason = apiErrorReason(err);
   if (reason === EDITION_CLOSED_CODE) return t("editionClosedError");
@@ -45,7 +47,9 @@ export function apiErrorText(err: unknown, t: Translate, fallback: string): stri
  * localized) `Error`s: those keep their message, API errors never do.
  */
 export function errorText(err: unknown, t: Translate, fallback: string): string {
-  if (err instanceof ApiError) return apiErrorText(err, t, fallback);
+  if (err instanceof ApiError || err instanceof RequestTimeoutError) {
+    return apiErrorText(err, t, fallback);
+  }
   return err instanceof Error ? err.message : fallback;
 }
 

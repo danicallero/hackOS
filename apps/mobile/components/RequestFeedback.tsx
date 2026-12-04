@@ -1,3 +1,4 @@
+import { RequestTimeoutError } from "@hackos/shared/request-timeout";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { ErrorNotice, OfflineNotice } from "@/components/status-notice";
@@ -57,6 +58,11 @@ export function RequestFeedback({
   }
 
   if (!error) return null;
+
+  // #1367: the device is online but the server did not answer in time.
+  if (error instanceof RequestTimeoutError) {
+    return <ErrorNotice message={t("apiErrorTimeout")} onRetry={onRetry} />;
+  }
 
   // Offline (no status): the device, not the server, is the problem.
   if (isOfflineError(error)) return <OfflineNotice onReconnect={onRetry} />;

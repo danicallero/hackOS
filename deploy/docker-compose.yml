@@ -129,6 +129,8 @@ x-api-env: &api-env
   CORS_ORIGINS: "${CORS_ORIGINS}"
   TRUST_PROXY: "true"
   LOG_LEVEL: "${LOG_LEVEL:-info}"
+  APP_ENVIRONMENT: "${COMPOSE_PROJECT_NAME:-hackos}"
+  APP_RELEASE: "${API_IMAGE_TAG:-${IMAGE_TAG:-}}"
   LOG_EXPO_PUSH_TICKETS: "${LOG_EXPO_PUSH_TICKETS:-false}"
   LOG_EXPO_PUSH_TOKENS: "${LOG_EXPO_PUSH_TOKENS:-false}"
   LOG_EXPO_PUSH_UNSAFE_DEBUG: "${LOG_EXPO_PUSH_UNSAFE_DEBUG:-false}"
@@ -168,6 +170,8 @@ x-worker-env: &worker-env
   NODE_ENV: production
   WORKERS_INLINE: "false"
   LOG_LEVEL: "${LOG_LEVEL:-info}"
+  APP_ENVIRONMENT: "${COMPOSE_PROJECT_NAME:-hackos}"
+  APP_RELEASE: "${API_IMAGE_TAG:-${IMAGE_TAG:-}}"
   LOG_EXPO_PUSH_TICKETS: "${LOG_EXPO_PUSH_TICKETS:-false}"
   LOG_EXPO_PUSH_UNSAFE_DEBUG: "${LOG_EXPO_PUSH_UNSAFE_DEBUG:-false}"
   DB_POOL_MAX: "${DB_POOL_MAX:-24}"
@@ -260,7 +264,7 @@ services:
       - --maxmemory
       - 1536mb
       - --maxmemory-policy
-      - volatile-lru
+      - noeviction
       - --lazyfree-lazy-eviction
       - "yes"
       - --lazyfree-lazy-expire

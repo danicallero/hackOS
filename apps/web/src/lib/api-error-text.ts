@@ -1,5 +1,6 @@
 import { errorReasonCopyKey } from "@hackos/shared/error-reasons";
 import commonEn from "@hackos/shared/locales/en/common.json";
+import { RequestTimeoutError } from "@hackos/shared/request-timeout";
 import { ApiError } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import type { MessageKey, Translate } from "@/lib/i18n";
@@ -9,6 +10,7 @@ import type { MessageKey, Translate } from "@/lib/i18n";
  * has neither. Never returns `ApiError.message` (English server copy, #1013).
  */
 export function apiErrorCopy(err: unknown, t: Translate): string | null {
+  if (err instanceof RequestTimeoutError) return t("apiErrorTimeout");
   if (!(err instanceof ApiError)) return null;
   const reason = apiErrorReason(err);
   if (reason) {
@@ -32,6 +34,8 @@ export function apiErrorText(err: unknown, t: Translate, fallback: string): stri
  * localized) `Error`s: those keep their message, API errors never do.
  */
 export function errorText(err: unknown, t: Translate, fallback: string): string {
-  if (err instanceof ApiError) return apiErrorText(err, t, fallback);
+  if (err instanceof ApiError || err instanceof RequestTimeoutError) {
+    return apiErrorText(err, t, fallback);
+  }
   return err instanceof Error ? err.message : fallback;
 }

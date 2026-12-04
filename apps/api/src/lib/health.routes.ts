@@ -83,6 +83,8 @@ export function registerHealthRoutes(app: FastifyInstance): void {
           "best-effort queue depth, #1367 oldest admission waiter age and " +
           "force-released leases, SSE connection counts by lane/topic, " +
           "participant invalidation outcomes, browser refetch observations, " +
+          "#539 BullMQ jobs and failures, dependency reachability (PostgreSQL, " +
+          "Valkey, job queues, object storage), captured errors, " +
           "and Node process defaults.",
       },
     },

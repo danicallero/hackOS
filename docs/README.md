@@ -115,6 +115,7 @@ route schemas. Root [`README.md`](../README.md) covers local setup,
 | [Environment variables](./env-vars.md) | Which variable reaches which Compose service |
 | [Backups and restore](./backup-restore.md) | S3 backups, restore flow, the maintenance lock |
 | [Email with Amazon SES](./email-ses.md) | Sender subdomains, DNS, SES setup |
+| [Observability and incidents](./observability.md) | Alerts and their runbooks, public probe, error logs, fault drills, launch checklist |
 | [Production capacity](./production-capacity.md) | The 500-connection model, RAM ceilings, Grafana signals |
 | [Big-event readiness](./big-event-readiness.md) | Pre-event checklist for ~600 concurrent identities |
 

@@ -768,6 +768,12 @@ with neither image reports that state and returns to the menu. The selected
 images are validated again before confirmation. Staging latest stays
 target-dependent and finds the newest published SHA for the selected units.
 
+### Alerts and incidents
+
+Alert rules, the external probe, the Alertmanager example and the runbooks are in
+[`docs/observability.md`](../docs/observability.md) (#539, #1367). They are
+loaded by the monitoring infrastructure, not by a deployment.
+
 ### Container resource metrics
 
 The production Compose file collects cgroup v2 RAM/swap/OOM data inside each
