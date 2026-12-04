@@ -92,13 +92,13 @@ describe("TV control reads each URL once (#1495)", () => {
     expect(calls("/api/public/sponsors?kind=sponsor")).toBe(1);
   });
 
-  it("remounting within the reuse window refetches only the operator state", async () => {
+  it("remounting within the reuse window reuses operator state and preview data", async () => {
     await mount();
     act(() => root.unmount());
     root = createRoot(container);
     await mount();
-    expect(calls("/api/tv/mode")).toBe(2);
-    expect(calls("/api/tv/config")).toBe(2);
+    expect(calls("/api/tv/mode")).toBe(1);
+    expect(calls("/api/tv/config")).toBe(1);
     expect(calls("/api/public/event")).toBe(1);
     expect(calls("/api/public/activities")).toBe(1);
     expect(calls("/api/public/sponsors?kind=sponsor")).toBe(1);

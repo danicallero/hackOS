@@ -9,6 +9,7 @@
 
 import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import {
   LIVE_ACTIVITY_LEAD_MINUTES_MAX,
   LIVE_ACTIVITY_LEAD_MINUTES_MIN,
@@ -24,7 +25,7 @@ import {
 import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
 import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
 import { DrilldownBackButton } from "@/components/common/drilldown-back-button";
@@ -45,7 +46,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Section } from "@/components/ui/surface";
 import { Switch } from "@/components/ui/switch";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
+import { useLiveReload } from "@/hooks/use-live-reload";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { capabilityDescription, prettifyCapability } from "@/lib/capability-presentation";
@@ -149,8 +152,6 @@ const samePayload = (a: Draft, b: Draft) =>
 export function LiveActivitiesTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const { t } = useLocale();
   const isMobile = useIsMobile();
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
-  const [loadError, setLoadError] = useState<string | null>(null);
   // The settings response carries every assignable role, so a manager without
   // roles-manager access can still target them (#966, H8).
   const [roles, setRoles] = useState<LiveActivityRole[]>([]);
@@ -166,25 +167,21 @@ export function LiveActivitiesTab({ onDirtyChange }: { onDirtyChange: (dirty: bo
       LIVE_ACTIVITY_TIMING_KEYS.some((k) => draft.timings[k] === null));
   const [saveState, setSaveState] = useCategorySaveState(isDirty, onDirtyChange);
 
-  const load = useCallback(async () => {
-    setStatus("loading");
-    setLoadError(null);
-    try {
-      const settings = await api.get<LiveActivitySettings>("/api/live-activities/settings");
-      const next = toDraft(settings);
-      setRoles(settings.roles);
-      setSaved(next);
-      setDraft(next);
-      setStatus("ready");
-    } catch (err) {
-      setLoadError(apiErrorText(err, t, t("couldNotLoadLiveActivities")));
-      setStatus("error");
-    }
-  }, [t]);
+  const resource = useServerResource(["/api/live-activities/settings"], (signal) =>
+    api.get<LiveActivitySettings>("/api/live-activities/settings", { signal }),
+  );
 
+  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], resource.reload);
+  const previous = useRef<Draft | null>(null);
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (!resource.data) return;
+    const before = previous.current;
+    const next = toDraft(resource.data);
+    setRoles(resource.data.roles);
+    setSaved(next);
+    previous.current = next;
+    setDraft((current) => (current && before && !samePayload(before, current) ? current : next));
+  }, [resource.data]);
 
   function updateKind(kind: LiveActivityConfigKind, patch: Partial<DraftKind>) {
     setDraft((prev) =>
@@ -215,6 +212,7 @@ export function LiveActivitiesTab({ onDirtyChange }: { onDirtyChange: (dirty: bo
         "/api/live-activities/settings",
         toPayload(draft),
       );
+      resource.mutate(settings);
       const next = toDraft(settings);
       setRoles(settings.roles);
       setSaved(next);
@@ -229,15 +227,15 @@ export function LiveActivitiesTab({ onDirtyChange }: { onDirtyChange: (dirty: bo
     }
   }
 
-  if (status === "error") {
+  if (resource.error) {
     return (
       <ContextualError
-        message={loadError ?? t("couldNotLoadLiveActivities")}
-        onRetry={() => void load()}
+        message={apiErrorText(resource.error, t, t("couldNotLoadLiveActivities"))}
+        onRetry={resource.reload}
       />
     );
   }
-  if (status === "loading" || !draft) {
+  if (!draft) {
     return (
       <div className="space-y-4" role="status" aria-busy="true" aria-label={t("loading")}>
         <Skeleton className="h-[var(--control-height-default)] w-40" />

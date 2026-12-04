@@ -16,7 +16,7 @@ import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
 import { rectSortingStrategy, SortableContext } from "@dnd-kit/sortable";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -33,6 +33,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import type { EventConfig } from "@/lib/types";
+import { useEventSettingsResource } from "../event/event-config-context";
 import { LibraryAddButton } from "./library-add-button";
 
 const NOOP_DIRTY_CHANGE = () => {};
@@ -51,9 +52,7 @@ type Values = z.infer<typeof schema>;
 
 export function ShirtSizesManager() {
   const { t } = useLocale();
-  const [config, setConfig] = useState<EventConfig | null>(null);
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
-  const [error, setError] = useState<string | null>(null);
+  const { data: config, loading, error, reload, mutate } = useEventSettingsResource();
   const form = useForm<Values>({
     mode: "onBlur",
     reValidateMode: "onBlur",
@@ -66,18 +65,13 @@ export function ShirtSizesManager() {
   const [saveState, setSaveState] = useCategorySaveState(formState.isDirty, NOOP_DIRTY_CHANGE);
 
   useEffect(() => {
-    api
-      .get<EventConfig>("/api/event")
-      .then((cfg) => {
-        setConfig(cfg);
-        reset({ shirtSizes: cfg.shirtSizes.map((value) => ({ value, saved: true })) });
-        setStatus("ready");
-      })
-      .catch((err) => {
-        setError(apiErrorText(err, t, t("couldNotLoadEventSettings")));
-        setStatus("error");
-      });
-  }, [reset, t]);
+    if (config) {
+      reset(
+        { shirtSizes: config.shirtSizes.map((value) => ({ value, saved: true })) },
+        { keepDirtyValues: true },
+      );
+    }
+  }, [config, reset]);
 
   function handleDragEnd({ active, over }: DragEndEvent) {
     if (!over || active.id === over.id) return;
@@ -92,7 +86,7 @@ export function ShirtSizesManager() {
       const next = await api.put<EventConfig>("/api/event", {
         shirtSizes: values.shirtSizes.map((s) => s.value.trim()),
       });
-      setConfig(next);
+      mutate(next);
       reset({ shirtSizes: next.shirtSizes.map((value) => ({ value, saved: true })) });
       setSaveState("saved");
     } catch (err) {
@@ -113,7 +107,7 @@ export function ShirtSizesManager() {
     }
   }
 
-  if (status === "loading") {
+  if (loading) {
     return (
       <div className="space-y-4" role="status" aria-busy="true" aria-label={t("loading")}>
         <Skeleton className="h-[var(--control-height-default)] w-full" />
@@ -121,11 +115,11 @@ export function ShirtSizesManager() {
       </div>
     );
   }
-  if (status === "error" || !config) {
+  if (error || !config) {
     return (
       <ContextualError
-        message={error ?? t("couldNotLoadEventSettings")}
-        onRetry={() => window.location.reload()}
+        message={apiErrorText(error, t, t("couldNotLoadEventSettings"))}
+        onRetry={reload}
       />
     );
   }

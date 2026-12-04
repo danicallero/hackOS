@@ -3,12 +3,13 @@
 // Profile identity header and the account-removal action it exposes (H10).
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { IdentificationCardIcon } from "@phosphor-icons/react/dist/csr/IdentificationCard";
 import { UserMinusIcon } from "@phosphor-icons/react/dist/csr/UserMinus";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
 import { IconButton } from "@/components/common/icon-button";
@@ -22,7 +23,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useLiveReload } from "@/hooks/use-live-reload";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -31,6 +34,7 @@ import {
   accountRemovalIdempotencyKey,
   accountRemovalRequest,
 } from "@/lib/privacy-removal";
+import { invalidateServerState } from "@/lib/server-state";
 import { useCan, useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import type { UserDetail } from "@/lib/types";
@@ -140,30 +144,25 @@ function useAccountRemoval(user: UserDetail) {
   const canDelete = useCan(CAPABILITIES.ADMIN_ALL) && me?.id !== user.id;
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [eligibility, setEligibility] = useState<AccountRemovalEligibility | null>(null);
-  const [eligibilityError, setEligibilityError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!canDelete) return;
-    let active = true;
-    setLoading(true);
-    setEligibilityError(null);
-    api
-      .get<AccountRemovalEligibility>(`/api/users/${user.id}/removal-eligibility`)
-      .then((result) => {
-        if (active) setEligibility(result);
-      })
-      .catch(() => {
-        if (active) setEligibilityError(t("removalEligibilityUnavailable"));
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [canDelete, t, user.id]);
+  const eligibilityKey = ["users", user.id, "removal-eligibility"] as const;
+  const {
+    data: eligibility,
+    loading,
+    error,
+    reload,
+  } = useServerResource(
+    eligibilityKey,
+    (signal) =>
+      api.get<AccountRemovalEligibility>(`/api/users/${user.id}/removal-eligibility`, { signal }),
+    { enabled: canDelete },
+  );
+  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], reload, {
+    enabled: canDelete,
+  });
+  useLiveReload(domainScope(SSE_TOPICS.LOGISTICS), [EVENTS.LOGISTICS_PRESENCE_SCAN], reload, {
+    enabled: canDelete,
+  });
+  const eligibilityError = error ? t("removalEligibilityUnavailable") : null;
 
   async function remove() {
     if (!eligibility) return;
@@ -190,6 +189,7 @@ function useAccountRemoval(user: UserDetail) {
       if (result.status !== "completed")
         toast.info(message, { compactTitle: t("toastCloseAccount") });
       else toast.success(message, { compactTitle: t("toastCloseAccount") });
+      invalidateServerState(eligibilityKey);
       router.push("/users");
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotRemoveAccount")), t("toastCloseAccount"));

@@ -1,10 +1,11 @@
 "use client";
 
+import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
 import { LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
 import { UserPlusIcon } from "@phosphor-icons/react/dist/csr/UserPlus";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { MultiSelect } from "@/components/common/multi-select";
@@ -15,18 +16,15 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
+import { useLiveReload } from "@/hooks/use-live-reload";
+import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { fromDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
+import { PERMISSIONS_RESOURCES } from "@/lib/permissions-resources";
 import { rolesApi } from "@/lib/roles-api";
-import type {
-  EnterpriseSummary,
-  Invite,
-  InviteKind,
-  RoleSummary,
-  UserInviteLink,
-} from "@/lib/types";
+import type { EnterpriseSummary, Invite, InviteKind, UserInviteLink } from "@/lib/types";
 
 type Method = "email" | "link";
 type Uses = "unlimited" | "limited";
@@ -56,7 +54,7 @@ export function InviteUserDialog({
   onChanged,
   sponsorOnly = false,
 }: {
-  onChanged?: () => void | Promise<void>;
+  onChanged?: (method: Method) => void;
   /** Sponsor managers without invites:manage create sponsor links only (#929). */
   sponsorOnly?: boolean;
 }) {
@@ -73,55 +71,44 @@ export function InviteUserDialog({
   const [maxUses, setMaxUses] = useState("10");
   const [expiration, setExpiration] = useState<Expiration>("week");
   const [customExpiresAt, setCustomExpiresAt] = useState("");
-  const [enterprises, setEnterprises] = useState<EnterpriseSummary[]>([]);
-  const [roles, setRoles] = useState<RoleSummary[]>([]);
-  const [rolesLoading, setRolesLoading] = useState(false);
-  const [rolesError, setRolesError] = useState<string | null>(null);
-  const [enterprisesLoading, setEnterprisesLoading] = useState(false);
-  const [enterprisesError, setEnterprisesError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<{ email?: string; url?: string; summary: string } | null>(
     null,
   );
   const [error, setError] = useState<string | null>(null);
 
-  const loadRoles = useCallback(async () => {
-    setRolesLoading(true);
-    setRolesError(null);
-    try {
-      const roleData = await rolesApi.list();
-      setRoles(
-        roleData.filter((role) => !role.isProtected && role.name.toLowerCase() !== "sponsor"),
-      );
-    } catch (cause) {
-      setRoles([]);
-      setRolesError(apiErrorText(cause, t, t("couldNotLoadRoles")));
-    } finally {
-      setRolesLoading(false);
-    }
-  }, [t]);
+  const roleOptions = useServerResource(
+    PERMISSIONS_RESOURCES.roles,
+    (signal) => rolesApi.list(signal),
+    { enabled: open && !sponsorOnly },
+  );
+  const roles = (roleOptions.data ?? []).filter(
+    (role) => !role.isProtected && role.name.toLowerCase() !== "sponsor",
+  );
+  const { loading: rolesLoading, error: roleError, reload: loadRoles } = roleOptions;
+  const rolesError = roleError ? apiErrorText(roleError, t, t("couldNotLoadRoles")) : null;
+  const enterpriseOptions = useServerResource(
+    ["invites", "enterprise-options"],
+    (signal) =>
+      api.get<{ enterprises: EnterpriseSummary[] }>("/api/invites/enterprise-options", { signal }),
+    { enabled: open },
+  );
+  const {
+    loading: enterprisesLoading,
+    error: enterpriseError,
+    reload: loadEnterprises,
+  } = enterpriseOptions;
+  const enterprises = enterpriseOptions.data?.enterprises ?? [];
+  const enterprisesError = enterpriseError
+    ? apiErrorText(enterpriseError, t, t("couldNotLoadEnterprises"))
+    : null;
 
-  const loadEnterprises = useCallback(async () => {
-    setEnterprisesLoading(true);
-    setEnterprisesError(null);
-    try {
-      const data = await api.get<{ enterprises: EnterpriseSummary[] }>(
-        "/api/invites/enterprise-options",
-      );
-      setEnterprises(data.enterprises);
-    } catch (cause) {
-      setEnterprises([]);
-      setEnterprisesError(apiErrorText(cause, t, t("couldNotLoadEnterprises")));
-    } finally {
-      setEnterprisesLoading(false);
-    }
-  }, [t]);
-
-  useEffect(() => {
-    if (!open) return;
-    if (!sponsorOnly) void loadRoles();
-    void loadEnterprises();
-  }, [loadEnterprises, loadRoles, open, sponsorOnly]);
+  useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], loadEnterprises, {
+    enabled: open,
+  });
+  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], loadRoles, {
+    enabled: open && !sponsorOnly,
+  });
 
   function reset() {
     setMethod(initialMethod);
@@ -191,7 +178,7 @@ export function InviteUserDialog({
             .join(" · "),
         });
       }
-      await onChanged?.();
+      onChanged?.(method);
     } catch (cause) {
       setError(apiErrorText(cause, t, t("couldNotCreateInvite")));
     } finally {

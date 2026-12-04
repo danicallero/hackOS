@@ -2,6 +2,8 @@ import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "@/lib/api";
+import { resetServerStateForTests } from "@/lib/server-state";
 import type { RoleGrantRule } from "@/lib/types";
 import { GrantRulesOverviewModal } from "./grant-rules-overview";
 
@@ -76,6 +78,8 @@ describe("GrantRulesOverviewModal row navigation", () => {
   let onOpenChange: (open: boolean) => void;
 
   beforeEach(async () => {
+    resetServerStateForTests();
+    vi.mocked(api.get).mockClear();
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
@@ -96,6 +100,17 @@ describe("GrantRulesOverviewModal row navigation", () => {
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
+  });
+
+  it("reuses the settled rule list across modal remounts (#1503)", async () => {
+    act(() => root.unmount());
+    root = createRoot(container);
+    await act(async () => {
+      root.render(
+        <GrantRulesOverviewModal open onOpenChange={onOpenChange} onSelectRule={onSelectRule} />,
+      );
+    });
+    expect(api.get).toHaveBeenCalledTimes(1);
   });
 
   it("names the grant-rule search independently of its placeholder", () => {

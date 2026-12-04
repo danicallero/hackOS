@@ -112,6 +112,11 @@ refuses the rest. Closed only blocks creating: `useHelpdeskSchedule`
 and Request help is disabled (header action and form) with one line,
 `HelpdeskClosedNotice`. Only an explicit `open: false` closes.
 
+The request form reuses the challenge and topic reads across opens. Public
+content invalidations refresh the challenge options. Help desk domain events
+refresh the current topic search for subscribers, and catalog edits expire
+cached topic searches so reopening the form reads the updated catalog (#1503).
+
 ## Verification
 
 `schedule.test.ts` covers grouping, adjacent, overlapping, invalid and overlong

@@ -1,5 +1,6 @@
 "use client";
 
+import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import {
   WALLET_ARTWORK_DIMENSIONS,
   WALLET_ARTWORK_SLOTS,
@@ -9,7 +10,7 @@ import {
   type WalletSettings,
 } from "@hackos/shared/wallet-settings";
 import Image from "next/image";
-import { useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useId, useState } from "react";
 import { SectionCard } from "@/components/common/section-card";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,9 +26,12 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { useLiveReload } from "@/hooks/use-live-reload";
+import { useServerResource } from "@/hooks/use-server-resource";
 import { api, apiUpload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import { invalidateServerState, revalidateServerState } from "@/lib/server-state";
 import { toast } from "@/lib/toast";
 import { ApplePassOptions, GooglePassOptions } from "./wallet-guided-options";
 
@@ -219,7 +223,7 @@ export function WalletRuntimeEditor({
   const [alert, setAlert] = useState<WalletAlert>(blankAlert);
   const [confirm, setConfirm] = useState(false);
   const [operation, setOperation] = useState<Operation | null>(null);
-  const [reload, setReload] = useState(0);
+
   const options = {
     appleOptions: parsedOptions(optionText.appleOptions),
     googleClassOptions: parsedOptions(optionText.googleClassOptions),
@@ -227,31 +231,43 @@ export function WalletRuntimeEditor({
   };
   const changeOptions = (key: OptionKey, value: Record<string, unknown>) =>
     setOptionText((current) => ({ ...current, [key]: JSON.stringify(value, null, 2) }));
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reload is the explicit retry trigger.
-  useEffect(() => {
-    let active = true;
-    void api
-      .get<WalletSettings>("/api/event/wallet")
-      .then((value) => {
-        if (!active) return;
-        setSettings(value);
-        setSavedSnapshot(JSON.stringify({ ...value, artwork: null, artworkDefaults: null }));
-        setError(null);
-        setOptionText(optionsToText(value));
-      })
-      .catch((err) => {
-        if (active) setError(apiErrorText(err, t, t("couldNotLoadEventSettings")));
-      });
-    return () => {
-      active = false;
-    };
-  }, [reload, t]);
+  const {
+    data,
+    error: loadError,
+    reload,
+    mutate,
+  } = useServerResource(["event", "wallet"], (signal) =>
+    api.get<WalletSettings>("/api/event/wallet", { signal }),
+  );
+  const dirty =
+    !!settings &&
+    (JSON.stringify({ ...settings, artwork: null, artworkDefaults: null }) !== savedSnapshot ||
+      OPTION_KEYS.some((key) => optionText[key] !== optionsToText(settings)[key]));
+
+  const applySettings = useCallback((value: WalletSettings) => {
+    setError(null);
+    setSettings(value);
+    setOptionText(optionsToText(value));
+    setSavedSnapshot(JSON.stringify({ ...value, artwork: null, artworkDefaults: null }));
+  }, []);
+
+  const applyRead = useEffectEvent((value: WalletSettings | null) => {
+    if (!value) {
+      setSettings(null);
+      return;
+    }
+    if (!dirty) applySettings(value);
+  });
+  useEffect(() => applyRead(data), [data]);
+  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], reload);
+
   useEffect(() => {
     if (!operation?.queued) return;
     let active = true;
     const timer = setInterval(() => {
-      void api
-        .get<Operation>(`/api/event/wallet/operations/${operation.id}`)
+      void revalidateServerState(["event", "wallet", "operation", operation.id], (signal) =>
+        api.get<Operation>(`/api/event/wallet/operations/${operation.id}`, { signal }),
+      )
         .then((value) => {
           if (active) setOperation(value);
         })
@@ -270,10 +286,6 @@ export function WalletRuntimeEditor({
     toast.error(apiErrorText(err, t, t("walletOperationError")), t("toastWalletSettings"));
   // H28: the Wallet category owns one Save; artwork and delivery retain their distinct lifecycle.
   useEffect(() => {
-    const dirty =
-      !!settings &&
-      (JSON.stringify({ ...settings, artwork: null, artworkDefaults: null }) !== savedSnapshot ||
-        OPTION_KEYS.some((key) => optionText[key] !== optionsToText(settings)[key]));
     onDirtyChange(dirty);
     registerSave(
       settings
@@ -290,8 +302,8 @@ export function WalletRuntimeEditor({
               throw new Error(t("walletInvalidOptions"));
             }
             const next = await api.put<WalletSettings>("/api/event/wallet", { ...body, ...parsed });
-            setSettings(next);
-            setSavedSnapshot(JSON.stringify({ ...next, artwork: null, artworkDefaults: null }));
+            mutate(next);
+            applySettings(next);
           }
         : null,
     );
@@ -299,14 +311,13 @@ export function WalletRuntimeEditor({
       registerSave(null);
       onDirtyChange(false);
     };
-  }, [settings, savedSnapshot, optionText, registerSave, onDirtyChange, t]);
+  }, [applySettings, dirty, settings, optionText, registerSave, onDirtyChange, t, mutate]);
   async function restoreDefaults() {
     setBusy(true);
     try {
       const value = await api.delete<WalletSettings>("/api/event/wallet");
-      setSettings(value);
-      setSavedSnapshot(JSON.stringify({ ...value, artwork: null, artworkDefaults: null }));
-      setOptionText(optionsToText(value));
+      mutate(value);
+      applySettings(value);
       toast.success(t("saved"), { compactTitle: t("toastWalletSettings") });
     } catch (err) {
       report(err);
@@ -321,6 +332,7 @@ export function WalletRuntimeEditor({
       for (const [scale, file] of Object.entries(files))
         form.append(Number(scale) === 1 ? "file" : `file${scale}x`, file);
       const next = await apiUpload<WalletSettings>(`/api/event/wallet/artwork/${slot}`, form);
+      invalidateServerState(["event", "wallet"]);
       setSettings((value) => (value ? { ...value, artwork: next.artwork } : next));
       return true;
     } catch (err) {
@@ -334,6 +346,7 @@ export function WalletRuntimeEditor({
     setBusy(true);
     try {
       const next = await api.delete<WalletSettings>(`/api/event/wallet/artwork/${slot}`);
+      invalidateServerState(["event", "wallet"]);
       setSettings((value) => (value ? { ...value, artwork: next.artwork } : next));
     } catch (err) {
       report(err);
@@ -358,11 +371,11 @@ export function WalletRuntimeEditor({
       setBusy(false);
     }
   }
-  if (error && !settings)
+  if (loadError && !settings)
     return (
       <div role="alert" className="space-y-3">
-        <p>{error}</p>
-        <Button onClick={() => setReload((value) => value + 1)}>{t("retry")}</Button>
+        <p>{apiErrorText(loadError, t, t("couldNotLoadEventSettings"))}</p>
+        <Button onClick={reload}>{t("retry")}</Button>
       </div>
     );
   if (!settings) return <p role="status">{t("loading")}</p>;

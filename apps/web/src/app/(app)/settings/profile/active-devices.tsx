@@ -5,7 +5,7 @@ import commonEn from "@hackos/shared/locales/en/common.json";
 import { DesktopIcon } from "@phosphor-icons/react/dist/csr/Desktop";
 import { DeviceMobileIcon } from "@phosphor-icons/react/dist/csr/DeviceMobile";
 import { SignOutIcon } from "@phosphor-icons/react/dist/csr/SignOut";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { IconButton } from "@/components/common/icon-button";
@@ -13,6 +13,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useServerResource } from "@/hooks/use-server-resource";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { authClient } from "@/lib/auth-client";
@@ -90,32 +91,23 @@ type Revocation = { url: string; token?: string; success: string };
 /** The sessions signed in to this account: this one first, each other one can be closed. */
 export function ActiveDevices() {
   const { t, language } = useLocale();
-  const [sessions, setSessions] = useState<DeviceSession[] | null>(null);
-  const [current, setCurrent] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   // H28: a session older than a day re-authenticates before signing others out.
   const [reauth, setReauth] = useState<Revocation | null>(null);
   const [password, setPassword] = useState("");
   const [passwordError, setPasswordError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoadError(null);
-    try {
-      const [list, active] = await Promise.all([
-        api.get<DeviceSession[]>("/api/auth/list-sessions", { cache: "no-store" }),
-        authClient.getSession(),
-      ]);
-      setCurrent(active.data?.session.token ?? null);
-      setSessions(list);
-    } catch (error) {
-      setLoadError(error);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const {
+    data,
+    error: loadError,
+    reload,
+  } = useServerResource(["auth", "devices"], async (signal) => {
+    const [sessions, active] = await Promise.all([
+      api.get<DeviceSession[]>("/api/auth/list-sessions", { cache: "no-store", signal }),
+      authClient.getSession(),
+    ]);
+    return { sessions, current: active.data?.session.token ?? null };
+  });
 
   async function revoke(revocation: Revocation, withPassword?: string) {
     setBusy(true);
@@ -126,7 +118,7 @@ export function ActiveDevices() {
       });
       closeReauth();
       toast.success(revocation.success, { compactTitle: t("activeDevicesTitle") });
-      await load();
+      reload();
     } catch (error) {
       const reason = apiErrorReason(error);
       if (reason === "session_revoke_reauthentication_required") {
@@ -153,10 +145,11 @@ export function ActiveDevices() {
     return (
       <ContextualError
         message={t("couldNotLoadDevicesBecause", { reason: failureReason(loadError, t) })}
-        onRetry={isRetryable(loadError) ? () => void load() : undefined}
+        onRetry={isRetryable(loadError) ? reload : undefined}
       />
     );
-  if (!sessions) return null;
+  if (!data) return null;
+  const { sessions, current } = data;
   const ordered = [...sessions].sort(
     (a, b) => Number(b.token === current) - Number(a.token === current),
   );

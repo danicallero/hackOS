@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
+import { resetServerStateForTests } from "@/lib/server-state";
 import { LiveActivitiesTab } from "./live-activities-tab";
 
 // #966: the Live Activities category — priority is list order, every kind is
@@ -104,6 +105,7 @@ const lastPutBody = () =>
   };
 
 beforeEach(() => {
+  resetServerStateForTests();
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -304,4 +306,12 @@ describe("LiveActivitiesTab", () => {
     await act(async () => user.click(button("liveActivitiesTitle")));
     expect(rowNames()).toHaveLength(KINDS.length);
   });
+});
+
+it("reuses the settled read across a screen remount (#1503)", async () => {
+  await render();
+  act(() => root.unmount());
+  root = createRoot(container);
+  await render();
+  expect(vi.mocked(api.get)).toHaveBeenCalledTimes(1);
 });

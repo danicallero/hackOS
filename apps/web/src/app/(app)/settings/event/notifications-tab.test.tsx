@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
+import { resetServerStateForTests } from "@/lib/server-state";
 import { NotificationsTab } from "./notifications-tab";
 
 // H45, H51: the automatic schedule reminder's switch and lead are event
@@ -56,6 +57,7 @@ function button(label: string): HTMLButtonElement {
 const lastPutBody = () => vi.mocked(api.put).mock.calls.at(-1)?.[1] as Record<string, unknown>;
 
 beforeEach(() => {
+  resetServerStateForTests();
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -140,4 +142,12 @@ describe("NotificationsTab", () => {
     await act(async () => user.click(button("retry")));
     expect(container.querySelector("#schedule-reminder-lead")).not.toBeNull();
   });
+});
+
+it("reuses the settled read across a screen remount (#1503)", async () => {
+  await render();
+  act(() => root.unmount());
+  root = createRoot(container);
+  await render();
+  expect(vi.mocked(api.get)).toHaveBeenCalledTimes(1);
 });

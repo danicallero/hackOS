@@ -11,4 +11,9 @@ export const DIARY_KEY = ["me", "diary"] as const;
 export const fetchDiary = <T>(signal?: AbortSignal) =>
   api.get<{ items: T[] }>("/api/me/diary", { signal });
 
-export const invalidateDiary = () => invalidateServerState(DIARY_KEY);
+export const DIARY_SPONSORS_KEY = ["me", "diary", "sponsors"] as const;
+
+export function invalidateDiary() {
+  invalidateServerState(DIARY_KEY);
+  invalidateServerState(DIARY_SPONSORS_KEY);
+}

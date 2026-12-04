@@ -1,11 +1,12 @@
 "use client";
 
+import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { ChecksIcon } from "@phosphor-icons/react/dist/csr/Checks";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
 import { LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
 import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { IconButton } from "@/components/common/icon-button";
@@ -15,7 +16,9 @@ import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
+import { useLiveReload } from "@/hooks/use-live-reload";
 import { useRoles } from "@/hooks/use-roles";
+import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
@@ -78,46 +81,52 @@ function statusLabel(status: InviteStatus, t: Translate): string {
 export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boolean }) {
   const { t, language } = useLocale();
   const copy = useCopyToClipboard();
-  const [emails, setEmails] = useState<InviteListItem[]>([]);
-  const [links, setLinks] = useState<UserInviteLink[]>([]);
-  const [enterpriseLinks, setEnterpriseLinks] = useState<EnterpriseInviteLink[]>([]);
   const { roles, error: rolesError, reload: reloadRoles } = useRoles({ enabled: !sponsorOnly });
   const [statusFilter, setStatusFilter] = useState<InviteStatus | "all">("active");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Record | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [expiring, setExpiring] = useState(false);
   const [resending, setResending] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [nextEmails, nextLinks, nextEnterpriseLinks] = await Promise.all([
-        sponsorOnly
-          ? Promise.resolve([])
-          : api.get<InviteListItem[]>("/api/invites", { query: { status: "all" } }),
-        api.get<UserInviteLink[]>("/api/invites/user-links"),
-        api.get<EnterpriseInviteLink[]>("/api/invites/enterprise-links"),
-      ]);
-      setEmails(nextEmails);
-      setLinks(nextLinks);
-      setEnterpriseLinks(nextEnterpriseLinks);
-    } catch (cause) {
-      setError(apiErrorText(cause, t, t("couldNotLoadInvitations")));
-    } finally {
-      setLoading(false);
-    }
-  }, [sponsorOnly, t]);
-  useEffect(() => void load(), [load]);
+  const emailResource = useServerResource(
+    ["invites", "email"],
+    (signal) => api.get<InviteListItem[]>("/api/invites", { signal, query: { status: "all" } }),
+    { enabled: !sponsorOnly },
+  );
+  const userLinkResource = useServerResource(["invites", "user-links"], (signal) =>
+    api.get<UserInviteLink[]>("/api/invites/user-links", { signal }),
+  );
+  const enterpriseLinkResource = useServerResource(["invites", "enterprise-links"], (signal) =>
+    api.get<EnterpriseInviteLink[]>("/api/invites/enterprise-links", { signal }),
+  );
+  const { reload: reloadEmails } = emailResource;
+  const emails = sponsorOnly ? null : emailResource.data;
+  const { data: links, reload: reloadUserLinks } = userLinkResource;
+  const { data: enterpriseLinks, reload: reloadEnterpriseLinks } = enterpriseLinkResource;
+  const loading =
+    emailResource.loading || userLinkResource.loading || enterpriseLinkResource.loading;
+  const error = emailResource.error ?? userLinkResource.error ?? enterpriseLinkResource.error;
+  const loadFailure = error
+    ? apiErrorText(error, t, t("couldNotLoadInvitations"))
+    : rolesError
+      ? apiErrorText(rolesError, t, t("couldNotLoadRoles"))
+      : null;
+  const load = useCallback(() => {
+    if (!sponsorOnly) reloadEmails();
+    reloadUserLinks();
+    reloadEnterpriseLinks();
+  }, [sponsorOnly, reloadEmails, reloadUserLinks, reloadEnterpriseLinks]);
 
-  const loadFailure =
-    error ?? (rolesError ? apiErrorText(rolesError, t, t("couldNotLoadRoles")) : null);
+  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], () => {
+    if (!sponsorOnly) reloadEmails();
+    reloadUserLinks();
+  });
+  useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], reloadEnterpriseLinks);
+
   const retryLoad = useCallback(() => {
-    void load();
-    reloadRoles();
-  }, [load, reloadRoles]);
+    load();
+    if (!sponsorOnly) reloadRoles();
+  }, [load, sponsorOnly, reloadRoles]);
 
   const roleNames = useMemo(
     () => new Map(roles.map((role) => [role.id, role.name] as const)),
@@ -127,7 +136,7 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
   const rows = useMemo<Record[]>(
     () =>
       [
-        ...emails.map((item) => ({
+        ...(emails ?? []).map((item) => ({
           key: `email:${item.id}`,
           id: item.id,
           source: "email" as const,
@@ -147,7 +156,7 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
           redemptions: [],
           token: item.token,
         })),
-        ...links.map((item) => ({
+        ...(links ?? []).map((item) => ({
           key: `user-link:${item.id}`,
           id: item.id,
           source: "user-link" as const,
@@ -167,7 +176,7 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
           redemptions: item.redemptions,
           token: null,
         })),
-        ...enterpriseLinks.map((item) => ({
+        ...(enterpriseLinks ?? []).map((item) => ({
           key: `enterprise-link:${item.id}`,
           id: item.id,
           source: "enterprise-link" as const,
@@ -291,7 +300,9 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
         await api.post(`/api/invites/user-links/${selected.id}/withdraw`);
       else await api.post(`/api/invites/enterprise-links/${selected.id}/withdraw`);
       setSelected(null);
-      await load();
+      if (selected.source === "email") reloadEmails();
+      else if (selected.source === "user-link") reloadUserLinks();
+      else reloadEnterpriseLinks();
     } catch (cause) {
       toast.error(apiErrorText(cause, t, t("couldNotWithdrawLink")), t("toastWithdrawInvite"));
     } finally {
@@ -316,7 +327,12 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
     <div className="space-y-6">
       <PageHeader
         title={t("invitationManagement")}
-        actions={<InviteUserDialog onChanged={load} sponsorOnly={sponsorOnly} />}
+        actions={
+          <InviteUserDialog
+            onChanged={(method) => (method === "email" ? reloadEmails() : reloadUserLinks())}
+            sponsorOnly={sponsorOnly}
+          />
+        }
       />
       <ListToolbar
         search={{

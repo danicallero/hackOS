@@ -23,6 +23,7 @@ vi.mock("@/lib/i18n", () => ({
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 import { ApiError } from "@/lib/api";
+import { resetServerStateForTests } from "@/lib/server-state";
 import { ActiveDevices, failureReason } from "./active-devices";
 
 const SESSIONS = [
@@ -50,6 +51,7 @@ const byText = (text: string) =>
   [...document.body.querySelectorAll("button")].find((b) => b.textContent === text);
 
 beforeEach(() => {
+  resetServerStateForTests();
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -115,5 +117,15 @@ describe("Active devices (H28)", () => {
       token: "phone",
       password: "secret-pass",
     });
+    expect(calls.get).toHaveBeenCalledTimes(2);
   });
+});
+
+it("reuses the settled read across a screen remount (#1503)", async () => {
+  calls.get.mockResolvedValue(SESSIONS);
+  await render();
+  act(() => root.unmount());
+  root = createRoot(container);
+  await render();
+  expect(calls.get).toHaveBeenCalledTimes(1);
 });
