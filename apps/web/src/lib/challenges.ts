@@ -1,5 +1,6 @@
 import type { I18nText, Question } from "@hackos/shared/questions";
 import type { Tone } from "@/lib/tones";
+import type { Language } from "@/lib/types";
 
 export type Visibility = "visible" | "hidden";
 
@@ -44,9 +45,15 @@ export function visibilityTone(v: Visibility): Tone {
   return v === "visible" ? "success" : "neutral";
 }
 
-export function textForDisplay(value: TranslatedText | null | undefined): string {
+/** In `language` when given and translated; otherwise English first. */
+export function textForDisplay(
+  value: TranslatedText | null | undefined,
+  language?: Language,
+): string {
   if (!value) return "";
   if (typeof value === "string") return value;
+  const preferred = language && value[language]?.trim();
+  if (preferred) return preferred;
   return value.en || value.es || value.gl || Object.values(value)[0] || "";
 }
 

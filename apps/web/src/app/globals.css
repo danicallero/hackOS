@@ -421,6 +421,31 @@ html[data-locale-ready="false"] body {
   background: var(--hackos-toast-close-background-active);
 }
 
+/* The control the judging demo's tour is pointing at (H39). */
+[data-judging-tour-target] {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Regions without a surface of their own. */
+[data-judging-tour-target]:is(
+  [data-judging-anchor="waiting-room"],
+  [data-judging-anchor="queue"],
+  [data-judging-anchor="criteria"]
+) {
+  outline-offset: 6px;
+  border-radius: var(--radius-md);
+}
+
+/* Surfaces at the edge of the workspace, which clips what is outside them. */
+[data-judging-tour-target]:is(
+  [data-judging-anchor="demo-banner"],
+  [data-judging-anchor="project"],
+  [data-judging-anchor="review"]
+) {
+  outline-offset: -2px;
+}
+
 [data-hackos-toast-close]:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;

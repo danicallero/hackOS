@@ -212,3 +212,18 @@ export const returnToDraftSchema = z.object({
 });
 
 export const batchReturnToDraftSchema = batchIdsSchema.extend(returnToDraftSchema.shape);
+
+/** H10: let one existing account submit one form outside its window. */
+export const lateGrantSchema = z.object({
+  /** On submit, send the acceptance and confirmation link without review. */
+  auto_accept: z.boolean().default(false),
+  expires_at: z.iso.datetime({ offset: true }).nullable().default(null),
+});
+
+export const lateGrantParamsSchema = idParamSchema.extend({
+  userId: z.coerce.number().int().positive(),
+});
+
+export const lateGrantCandidatesQuerySchema = z.object({
+  q: z.string().trim().max(100).default(""),
+});

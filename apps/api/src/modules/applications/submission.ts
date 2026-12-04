@@ -29,6 +29,7 @@ import {
 } from "./forms.js";
 
 import { assertCapacityAvailable } from "./internal.js";
+import { activeLateGrant } from "./late-grants.js";
 import type { ApplicationRow, ResponseRow } from "./types.js";
 import { isWaitlistActive } from "./waitlist.js";
 
@@ -62,8 +63,13 @@ export async function saveDraft(
 
     if (!existing) {
       // 409 if the window is closed for a brand-new draft (H12), unless the
-      // user is an invited participant (E: they can always create drafts).
-      if (!isWindowOpen(app) && !invited) {
+      // user is an invited participant (E: they can always create drafts) or
+      // holds a late submission permit for this form (H10, H12).
+      if (
+        !isWindowOpen(app) &&
+        !invited &&
+        !(await activeLateGrant(client, applicationId, userId))
+      ) {
         throw new ConflictError("Applications are closed for this form", { applicationId });
       }
       const inserted = await client.query(
@@ -81,7 +87,12 @@ export async function saveDraft(
         status: existing.status,
       });
     }
-    if (!isWindowOpen(app) && !invited && !existing.allow_resubmit_after_close) {
+    if (
+      !isWindowOpen(app) &&
+      !invited &&
+      !existing.allow_resubmit_after_close &&
+      !(await activeLateGrant(client, applicationId, userId))
+    ) {
       throw new ConflictError("Applications are closed for this form", { applicationId });
     }
     if (existing.application_form_version_id == null) {
@@ -202,7 +213,8 @@ export async function submitResponse(
         status: existing.status,
       });
     }
-    if (!isWindowOpen(app) && !invited && !existing.allow_resubmit_after_close) {
+    const lateGrant = await activeLateGrant(client, applicationId, userId);
+    if (!isWindowOpen(app) && !invited && !existing.allow_resubmit_after_close && !lateGrant) {
       throw new ConflictError("Applications are closed for this form", { applicationId });
     }
 
@@ -287,7 +299,8 @@ export async function submitResponse(
       [userId, foodIntolerances, foodNotes, shirtSize ?? null, dni, app.ask_food_intolerances],
     );
 
-    const autoAccept = !invited && existing.auto_accept_on_resubmit;
+    const autoAccept =
+      !invited && (existing.auto_accept_on_resubmit || lateGrant?.auto_accept === true);
     if (autoAccept) {
       const { rows: appRows } = await client.query(
         `SELECT * FROM applications WHERE id = $1 FOR UPDATE`,
@@ -297,10 +310,16 @@ export async function submitResponse(
       if (app.capacity != null) await assertCapacityAvailable(client, applicationId, app.capacity);
     }
     // H11/H12: a form in waitlist mode holds no place for this applicant, who
-    // must have been told so before submitting. Invited participants and
-    // responses staff returned for a fix are not applying for a place.
+    // must have been told so before submitting. Invited participants, late
+    // permit holders and responses staff returned for a fix skip it.
     let waitlisted = false;
-    if (!invited && !autoAccept && !existing.allow_resubmit_after_close && app.waitlist_enabled) {
+    if (
+      !invited &&
+      !autoAccept &&
+      !lateGrant &&
+      !existing.allow_resubmit_after_close &&
+      app.waitlist_enabled
+    ) {
       const { rows: appRows } = await client.query(
         `SELECT * FROM applications WHERE id = $1 FOR UPDATE`,
         [applicationId],
@@ -331,6 +350,12 @@ export async function submitResponse(
            auto_accept_on_resubmit = false
        WHERE id = $1 AND user_id = $2 RETURNING *`,
       [existing.id, userId, JSON.stringify(canonicalCityAnswers(storedResponses)), nextStatus],
+    );
+
+    // H10: the permit is good for one submission.
+    await client.query(
+      `DELETE FROM application_late_grants WHERE application_id = $1 AND user_id = $2`,
+      [applicationId, userId],
     );
 
     if (autoAccept) {
@@ -373,6 +398,7 @@ export async function submitResponse(
       action: "submitted",
       source: "web",
       after: {
+        ...(lateGrant ? { lateGrant: true } : {}),
         status: invited
           ? "confirmed"
           : autoAccept

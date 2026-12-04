@@ -46,9 +46,9 @@ export function QuestionField({
   lockedMessage?: string | null;
   onChange: (value: AnswerValue) => void;
 }) {
-  const { t } = useLocale();
-  const label = textForDisplay(question.label);
-  const description = textForDisplay(question.description);
+  const { t, language } = useLocale();
+  const label = textForDisplay(question.label, language);
+  const description = textForDisplay(question.description, language);
   const uniqueId = useId();
   const id = `question-${question.key}-${uniqueId}`;
   const labelId = `${id}-label`;
@@ -63,7 +63,7 @@ export function QuestionField({
   };
 
   return (
-    <fieldset aria-labelledby={labelId} className="space-y-2 rounded-md border p-4">
+    <fieldset aria-labelledby={labelId} className="min-w-0 space-y-2 rounded-md border p-4">
       <Label
         id={labelId}
         htmlFor={
@@ -107,6 +107,8 @@ export function QuestionField({
           value={typeof value === "number" ? value : null}
           onChange={(v) => onChange(v ?? "")}
           disabled={disabled}
+          clearSize="xs"
+          className="flex-wrap gap-1 overflow-x-visible pb-0"
         />
       ) : question.kind === "scale" || question.kind === "integer" || question.kind === "float" ? (
         <Input
@@ -121,7 +123,9 @@ export function QuestionField({
           readOnly={readOnly}
           onFocus={onFocus}
           onBlur={onBlur}
-          onChange={(event) => onChange(Number(event.target.value))}
+          onChange={(event) =>
+            onChange(event.target.value === "" ? "" : Number(event.target.value))
+          }
         />
       ) : question.kind === "boolean" ? (
         <div className="flex items-center gap-2">
@@ -148,7 +152,7 @@ export function QuestionField({
           <SelectContent>
             {question.options.map((option) => (
               <SelectItem key={option.value} value={option.value}>
-                {textForDisplay(option.label)}
+                {textForDisplay(option.label, language)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -174,7 +178,7 @@ export function QuestionField({
                   }}
                 />
                 <Label htmlFor={`${id}-${option.value}`} className="font-normal">
-                  {textForDisplay(option.label)}
+                  {textForDisplay(option.label, language)}
                 </Label>
               </div>
             );

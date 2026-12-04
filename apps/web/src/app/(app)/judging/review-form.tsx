@@ -4,7 +4,7 @@
 // conflict reconciliation, judge presence and offline handling. The rules it
 // shares with the reviews-overview detail live in lib/attempt-review.ts.
 
-import { EVENTS, reviewScope } from "@hackos/shared/events";
+import { EVENTS } from "@hackos/shared/events";
 import type { Question } from "@hackos/shared/questions";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
@@ -30,25 +30,18 @@ import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { collaborationState } from "@/lib/judging-workspace";
 import { type Answers, normalizeAnswers } from "@/lib/question-answers";
-import {
-  type AttemptReviewVersion,
-  acquireReviewFieldLease,
-  closeSession,
-  getReview,
-  getReviewFieldLeases,
-  getReviewVersions,
-  getSessions,
-  type JudgingSession,
-  openSession,
-  type QueueEntry,
-  type ReviewFieldLease,
-  releaseReviewFieldLease,
-  saveReview,
+import type {
+  AttemptReviewVersion,
+  JudgingSession,
+  QueueEntry,
+  ReviewFieldLease,
 } from "@/lib/queue";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { EMPTY_PANEL, entryLabel } from "./helpers";
+import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
 import { JudgingEmptyState } from "./judging-empty-state";
+import { type JudgingApi, useJudgingSource } from "./judging-source";
 
 /** Quiet period after the last edit before a draft is saved (H36). */
 const AUTOSAVE_DEBOUNCE_MS = 800;
@@ -74,23 +67,24 @@ function leasedFields(pending: Map<string, unknown>, panel: Question[]): string[
  * another judge rejects it, and the caller reports that instead of retrying.
  */
 async function flushPendingEdits(
+  api: JudgingApi,
   entryId: number,
   pending: Map<string, unknown>,
   panel: Question[],
 ) {
   const textFields = leasedFields(pending, panel);
-  for (const field of textFields) await acquireReviewFieldLease(entryId, field);
+  for (const field of textFields) await api.acquireReviewFieldLease(entryId, field);
   const scores: Answers = {};
   for (const [field, value] of pending) {
     if (field.startsWith("scores.")) scores[field.slice(7)] = value as Answers[string];
   }
-  await saveReview(entryId, {
+  await api.saveReview(entryId, {
     scores,
     ...(pending.has("notes") ? { notes: pending.get("notes") } : {}),
     submit: false,
   });
   for (const field of textFields) {
-    await releaseReviewFieldLease(entryId, field).catch(() => undefined);
+    await api.releaseReviewFieldLease(entryId, field).catch(() => undefined);
   }
 }
 
@@ -126,6 +120,7 @@ export function ReviewForm({
   onUnsavedEditsAtRisk?: (atRisk: boolean) => void;
 }) {
   const { t, language } = useLocale();
+  const { api, reviewScope } = useJudgingSource();
   const entryId = entry.id;
   const panel = roomPanel ?? challenge?.judging_panel_criteria ?? EMPTY_PANEL;
   const [scores, setScores] = useState<Answers>({});
@@ -154,7 +149,10 @@ export function ReviewForm({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [externalUpdate, setExternalUpdate] = useState<string | null>(null);
   const requiredUnansweredCount = requiredUnanswered(panel, scores);
-  const fieldLabel = useCallback((field: string) => changedFieldLabel(field, panel, t), [panel, t]);
+  const fieldLabel = useCallback(
+    (field: string) => changedFieldLabel(field, panel, t, language),
+    [language, panel, t],
+  );
 
   useEffect(() => {
     const markOnline = () => setOnline(true);
@@ -171,10 +169,10 @@ export function ReviewForm({
     async (external = false) => {
       if (!entryId) return;
       const [review, activeSessions, reviewVersions, activeLeases] = await Promise.all([
-        getReview(entryId),
-        getSessions(entryId),
-        getReviewVersions(entryId),
-        getReviewFieldLeases(entryId),
+        api.getReview(entryId),
+        api.getSessions(entryId),
+        api.getReviewVersions(entryId),
+        api.getReviewFieldLeases(entryId),
       ]);
       if (currentEntryRef.current !== entryId) return;
       setSessions(activeSessions);
@@ -202,7 +200,7 @@ export function ReviewForm({
         );
       }
     },
-    [fieldLabel, entryId, panel, t],
+    [api, fieldLabel, entryId, panel, t],
   );
 
   const loadInitialReview = useEffectEvent(() => loadRemote());
@@ -222,7 +220,7 @@ export function ReviewForm({
     void Promise.all([
       loadInitialReview(),
       canJudge
-        ? openSession(entryId, roomId ?? undefined).catch(() => null)
+        ? api.openSession(entryId, roomId ?? undefined).catch(() => null)
         : Promise.resolve(null),
     ])
       .catch((err) => {
@@ -241,25 +239,28 @@ export function ReviewForm({
       dirtyRef.current = false;
       const flushed =
         canJudge && pending.size > 0
-          ? flushPendingEdits(entryId, pending, panelRef.current).catch(() => {
+          ? flushPendingEdits(api, entryId, pending, panelRef.current).catch(() => {
               toast.error(t("couldNotSaveReview"), { compactTitle: t("saveReview") });
             })
           : Promise.resolve();
-      if (canJudge) void flushed.then(() => closeSession(entryId)).catch(() => undefined);
+      if (canJudge) void flushed.then(() => api.closeSession(entryId)).catch(() => undefined);
     };
-  }, [entryId, canJudge, roomId, t]);
+  }, [api, entryId, canJudge, roomId, t]);
 
-  const refreshLeases = useCallback(async (id: number) => {
-    const activeLeases = await getReviewFieldLeases(id).catch(() => null);
-    if (activeLeases && currentEntryRef.current === id) setLeases(activeLeases);
-  }, []);
+  const refreshLeases = useCallback(
+    async (id: number) => {
+      const activeLeases = await api.getReviewFieldLeases(id).catch(() => null);
+      if (activeLeases && currentEntryRef.current === id) setLeases(activeLeases);
+    },
+    [api],
+  );
 
   const acquireField = useCallback(
     async (field: string) => {
       if (!entryId || !canJudge) return;
       setFocusedField(field);
       try {
-        const lease = await acquireReviewFieldLease(entryId, field);
+        const lease = await api.acquireReviewFieldLease(entryId, field);
         if (currentEntryRef.current !== entryId) return;
         setLeases((current) => [...current.filter((item) => item.field !== field), lease]);
         setOwnedFields((current) => new Set(current).add(field));
@@ -273,7 +274,7 @@ export function ReviewForm({
         void refreshLeases(entryId);
       }
     },
-    [canJudge, entryId, refreshLeases],
+    [api, canJudge, entryId, refreshLeases],
   );
 
   const releaseField = useCallback(
@@ -288,12 +289,12 @@ export function ReviewForm({
         return next;
       });
       try {
-        await releaseReviewFieldLease(entryId, field);
+        await api.releaseReviewFieldLease(entryId, field);
       } finally {
         void refreshLeases(entryId);
       }
     },
-    [entryId, refreshLeases],
+    [api, entryId, refreshLeases],
   );
 
   // Refresh only the focused lease. PostgreSQL owns expiry, so this stops on
@@ -324,17 +325,22 @@ export function ReviewForm({
         const scorePatch: Answers = {};
         if (submit) {
           for (const question of panel) {
-            if (!isTextQuestion(question) && savedScoresRef.current[question.key] === undefined) {
-              scorePatch[question.key] = scores[question.key];
+            const score = scores[question.key];
+            if (
+              !isTextQuestion(question) &&
+              savedScoresRef.current[question.key] === undefined &&
+              score !== ""
+            ) {
+              scorePatch[question.key] = score;
             }
           }
         }
         const textFields = leasedFields(pending, panel);
-        for (const field of textFields) await acquireReviewFieldLease(entryId, field);
+        for (const field of textFields) await api.acquireReviewFieldLease(entryId, field);
         for (const [field, value] of pending) {
           if (field.startsWith("scores.")) scorePatch[field.slice(7)] = value as Answers[string];
         }
-        const review = await saveReview(entryId, {
+        const review = await api.saveReview(entryId, {
           scores: scorePatch,
           ...(pending.has("notes") ? { notes: pending.get("notes") } : {}),
           submit,
@@ -352,7 +358,7 @@ export function ReviewForm({
         for (const field of textFields) {
           if (field !== focusedField) await releaseField(field);
         }
-        const reviewVersions = await getReviewVersions(entryId);
+        const reviewVersions = await api.getReviewVersions(entryId);
         if (currentEntryRef.current !== entryId) return;
         setVersions(reviewVersions);
         if (announce)
@@ -369,7 +375,7 @@ export function ReviewForm({
         setSaving(false);
       }
     },
-    [entryId, focusedField, online, panel, releaseField, scores, t],
+    [api, entryId, focusedField, online, panel, releaseField, scores, t],
   );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: H36 notes edits restart the debounce while already dirty.
@@ -410,6 +416,7 @@ export function ReviewForm({
   // the evaluation docked beside it on wide screens, below it on narrow ones.
   const renderPanel = (floating: boolean, fill = false, column = false) => (
     <aside
+      {...judgingAnchor(JUDGING_ANCHORS.review, entryId)}
       aria-label={t("scoring")}
       data-dialog-floating={floating ? "" : undefined}
       className={cn(
@@ -532,36 +539,38 @@ export function ReviewForm({
                 </p>
               </div>
             )}
-            {panel.map((question) => (
-              <QuestionField
-                key={question.key}
-                question={question}
-                value={scores[question.key]}
-                disabled={!canJudge}
-                readOnly={isTextQuestion(question) && textFieldReadOnly(`scores.${question.key}`)}
-                lockedMessage={
-                  isTextQuestion(question) ? lockedMessage(`scores.${question.key}`) : null
-                }
-                onFocus={
-                  isTextQuestion(question)
-                    ? () => void acquireField(`scores.${question.key}`)
-                    : undefined
-                }
-                onBlur={
-                  isTextQuestion(question)
-                    ? () => void releaseField(`scores.${question.key}`)
-                    : undefined
-                }
-                onChange={(value) => {
-                  setScores((current) => ({ ...current, [question.key]: value }));
-                  pendingFieldsRef.current.set(`scores.${question.key}`, value);
-                  dirtyRef.current = true;
-                  setDirty(true);
-                  setExternalUpdate(null);
-                }}
-              />
-            ))}
-            <div className="space-y-2">
+            <div className="space-y-5" {...judgingAnchor(JUDGING_ANCHORS.criteria)}>
+              {panel.map((question) => (
+                <QuestionField
+                  key={question.key}
+                  question={question}
+                  value={scores[question.key]}
+                  disabled={!canJudge}
+                  readOnly={isTextQuestion(question) && textFieldReadOnly(`scores.${question.key}`)}
+                  lockedMessage={
+                    isTextQuestion(question) ? lockedMessage(`scores.${question.key}`) : null
+                  }
+                  onFocus={
+                    isTextQuestion(question)
+                      ? () => void acquireField(`scores.${question.key}`)
+                      : undefined
+                  }
+                  onBlur={
+                    isTextQuestion(question)
+                      ? () => void releaseField(`scores.${question.key}`)
+                      : undefined
+                  }
+                  onChange={(value) => {
+                    setScores((current) => ({ ...current, [question.key]: value }));
+                    pendingFieldsRef.current.set(`scores.${question.key}`, value);
+                    dirtyRef.current = true;
+                    setDirty(true);
+                    setExternalUpdate(null);
+                  }}
+                />
+              ))}
+            </div>
+            <div className="space-y-2" {...judgingAnchor(JUDGING_ANCHORS.notes)}>
               <Label htmlFor="review-notes">{t("notesLabel")}</Label>
               <Textarea
                 id="review-notes"
@@ -605,8 +614,9 @@ export function ReviewForm({
           </div>
         )}
       </div>
-      <footer className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-end gap-2 px-4 pb-3 [&>*]:pointer-events-auto">
+      <footer className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-end gap-2 px-4 pb-3 max-sm:[&>*]:px-3 [&>*]:pointer-events-auto">
         <Button
+          {...judgingAnchor(JUDGING_ANCHORS.saveDraft, entryId)}
           variant="outline"
           disabled={!canJudge || !online || saving || loading}
           onClick={() => save(false)}
@@ -616,11 +626,12 @@ export function ReviewForm({
         </Button>
         {status !== "submitted" && (
           <Button
+            {...judgingAnchor(JUDGING_ANCHORS.submitReview, entryId)}
             disabled={!canJudge || !online || saving || loading || requiredUnansweredCount > 0}
             onClick={() => save(true)}
             loading={saving}
           >
-            <CheckCircleIcon aria-hidden="true" className="size-4" />
+            <CheckCircleIcon aria-hidden="true" className="size-4 max-sm:hidden" />
             {t("submitReview")}
           </Button>
         )}

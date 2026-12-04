@@ -7,6 +7,7 @@ import { registerConfirmRoutes } from "./confirm.routes.js";
 import { registerDuplicateRoutes } from "./duplicates.routes.js";
 import { scheduleExpirer } from "./expirer.js";
 import { registerFilesExportRoutes } from "./files-export.routes.js";
+import { registerLateGrantRoutes } from "./late-grants.routes.js";
 import { registerMeRoutes } from "./me.routes.js";
 import { registerReviewRoutes } from "./review.routes.js";
 import { registerUploadRoutes } from "./upload.routes.js";
@@ -19,6 +20,7 @@ import { registerUploadRoutes } from "./upload.routes.js";
  */
 export async function registerApplicationsModule(app: FastifyInstance): Promise<void> {
   registerAdminRoutes(app);
+  registerLateGrantRoutes(app);
   registerMeRoutes(app);
   registerReviewRoutes(app);
   registerConfirmRoutes(app);

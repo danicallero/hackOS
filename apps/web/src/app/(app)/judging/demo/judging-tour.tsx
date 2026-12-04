@@ -1,0 +1,165 @@
+"use client";
+
+// The guided tour of the judging demo (H29-H39): a popover that points at the
+// real controls and follows what the person does with them.
+
+import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
+import { useLocale } from "@/lib/i18n";
+import { judgingAnchorSelector } from "../judging-anchors";
+import type { JudgingDemoEngine, JudgingDemoSnapshot } from "./engine";
+import { resolveTourStep, TOUR_STEPS, type TourStep } from "./tour-steps";
+
+/** Marks the control the tour is on; globals.css outlines it. */
+const TARGET_ATTRIBUTE = "data-judging-tour-target";
+/** From this width the workspace fits the screen and the popover sits by the control. */
+const WIDE_QUERY = "(min-width: 1280px)";
+
+function selectors(step: TourStep, snapshot: JudgingDemoSnapshot): string {
+  const team = step.team === "called" ? snapshot.calledIds[0] : snapshot.activeId;
+  const entryId = step.team ? (team ?? undefined) : undefined;
+  // `|` separates alternatives in order; only the first anchor is a team's own.
+  return step.anchors
+    .map((anchor, index) => judgingAnchorSelector(anchor, index === 0 ? entryId : undefined))
+    .join("|");
+}
+
+function isOnScreen(element: HTMLElement): boolean {
+  const { width, height } = element.getBoundingClientRect();
+  return width > 0 && height > 0 && !element.closest(".pointer-events-none.opacity-0");
+}
+
+function findTarget(candidates: string): HTMLElement | null {
+  for (const selector of candidates.split("|")) {
+    const found = [...document.querySelectorAll<HTMLElement>(selector)].find(isOnScreen);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** The element a step points at, followed as the workspace re-renders. */
+function useTourTarget(candidates: string): HTMLElement | null {
+  const [target, setTarget] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    let frame = 0;
+    const look = () => {
+      frame = 0;
+      setTarget(findTarget(candidates));
+    };
+    const schedule = () => {
+      frame ||= requestAnimationFrame(look);
+    };
+    look();
+    const observer = new MutationObserver(schedule);
+    observer.observe(document.body, {
+      attributes: true,
+      attributeFilter: ["class"],
+      childList: true,
+      subtree: true,
+    });
+    window.addEventListener("resize", schedule);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", schedule);
+      cancelAnimationFrame(frame);
+    };
+  }, [candidates]);
+  useEffect(() => {
+    target?.setAttribute(TARGET_ATTRIBUTE, "");
+    return () => target?.removeAttribute(TARGET_ATTRIBUTE);
+  }, [target]);
+  return target;
+}
+
+function useIsWide(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia(WIDE_QUERY);
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(WIDE_QUERY).matches,
+    () => false,
+  );
+}
+
+/** Narrow screens: above the bottom edge, clear of the toasts at the top. */
+const SCREEN_BOTTOM = {
+  getBoundingClientRect: () => new DOMRect(window.innerWidth / 2, window.innerHeight, 0, 0),
+};
+
+export function JudgingTour({
+  engine,
+  onClose,
+}: {
+  engine: JudgingDemoEngine;
+  onClose: () => void;
+}) {
+  const { t } = useLocale();
+  const snapshot = useSyncExternalStore(engine.subscribe, engine.getSnapshot, engine.getSnapshot);
+  const [index, setIndex] = useState(0);
+  const resolved = resolveTourStep(index, snapshot);
+  if (resolved !== index) setIndex(resolved);
+  const step = TOUR_STEPS[resolved] ?? TOUR_STEPS[0]!;
+  const isLast = resolved === TOUR_STEPS.length - 1;
+
+  const target = useTourTarget(selectors(step, snapshot));
+  const wide = useIsWide();
+  useEffect(() => {
+    target?.scrollIntoView({ block: wide ? "nearest" : "center" });
+  }, [target, wide]);
+  const anchorRef = useMemo(
+    () => ({ current: wide && target ? target : SCREEN_BOTTOM }),
+    [target, wide],
+  );
+
+  const titleId = useId();
+  return (
+    // Not modal: the steps are done on the page itself.
+    <Popover open onOpenChange={(open) => !open && onClose()}>
+      <PopoverAnchor virtualRef={anchorRef} />
+      {/* Room to scroll the last controls of the page above the popover. */}
+      <div aria-hidden="true" className="h-56 shrink-0 xl:hidden" />
+      <PopoverContent
+        data-judging-tour={step.id}
+        aria-labelledby={titleId}
+        side={wide && target ? step.side : "top"}
+        align="center"
+        sideOffset={12}
+        collisionPadding={16}
+        className="w-80 max-w-[calc(100vw-2rem)] space-y-3"
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        onInteractOutside={(event) => event.preventDefault()}
+      >
+        <div aria-live="polite" className="space-y-1">
+          <h2 id={titleId} className="type-subheading">
+            {t(step.title)}
+          </h2>
+          <p className="text-sm text-pretty">{t(step.body)}</p>
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-muted-foreground text-xs tabular-nums">
+            {resolved + 1} / {TOUR_STEPS.length}
+          </span>
+          <div className="flex items-center gap-2">
+            {!isLast && (
+              <Button type="button" size="sm" variant="ghost" onClick={onClose}>
+                {t("judgingTourSkip")}
+              </Button>
+            )}
+            {!step.action && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => (isLast ? onClose() : setIndex(resolved + 1))}
+              >
+                {t(isLast ? "done" : "next")}
+              </Button>
+            )}
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
