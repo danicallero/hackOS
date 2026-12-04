@@ -489,14 +489,12 @@ function OverflowTriggerIcon({
   activeOverflowId,
   circleSize,
   iconColor,
-  iconSize = 22,
 }: {
   account: OpaqueOverflowMenuProps["account"];
   activeIconColor: string;
   activeOverflowId: OverflowTabKey | null;
   circleSize: number;
   iconColor: string;
-  iconSize?: number;
 }) {
   if (activeOverflowId === "account" && account) {
     // The circle is large, so the ringed photo sits inset in it rather than
@@ -514,7 +512,7 @@ function OverflowTriggerIcon({
   return (
     <SymbolView
       name={activeOverflowId ? OVERFLOW_TAB_ICON[activeOverflowId] : "ellipsis"}
-      size={iconSize}
+      size={22}
       tintColor={activeOverflowId ? activeIconColor : iconColor}
       weight="semibold"
       accessible={false}
@@ -583,8 +581,7 @@ function NativeOverflowMenu({
   const { t } = useLocale();
   const { tabBarHeight: horizontalBarHeight, vertical } = useRouterTabBarInsets();
   // In the vertical bar the overflow circle is as wide as the bar cells.
-  // H55 (#1360): beside the system bar the circle takes its glass height and a
-  // lighter symbol, closer to the weight of the bar's own.
+  // H55 (#1360): beside the system bar the circle takes its glass height.
   const glassHeight = useSystemTabBarGlassHeight();
   const systemHeight = vertical ? null : glassHeight;
   const tabBarHeight = vertical
@@ -624,7 +621,6 @@ function NativeOverflowMenu({
           activeOverflowId={activeOverflowId}
           circleSize={tabBarHeight}
           iconColor={iconColor}
-          iconSize={systemHeight ? 17 : undefined}
         />
       </View>
     </MenuView>
