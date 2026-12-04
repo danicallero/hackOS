@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { Spinner } from "@/components/common/spinner";
 import { PublicFooter } from "@/components/layout/public-footer";
-import { PublicTopBar } from "@/components/layout/public-top-bar";
+import { PublicTopBar, syncPublicHeaderHeight } from "@/components/layout/public-top-bar";
 import { ChallengeCard } from "@/components/public/challenge-card";
 import { HomeOverview } from "@/components/public/home-overview";
 import type {
@@ -423,6 +423,7 @@ function jumpToSection(event: React.MouseEvent<HTMLAnchorElement>, id: string) {
   event.preventDefault();
   window.history.pushState(null, "", `#${id}`);
   heading.focus({ preventScroll: true });
+  syncPublicHeaderHeight();
   heading.scrollIntoView({ block: "start" });
 }
 
