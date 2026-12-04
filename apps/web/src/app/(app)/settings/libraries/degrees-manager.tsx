@@ -1,11 +1,6 @@
 "use client";
 
-import { ArrowsMergeIcon } from "@phosphor-icons/react/dist/csr/ArrowsMerge";
-// Curated degree directory: same self-service proposal limits as universities,
-// with staff create, rename and deletion controls in the shared Libraries area.
 import { GraduationCapIcon } from "@phosphor-icons/react/dist/csr/GraduationCap";
-import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
-import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import type { Column } from "@/components/common/data-table";
@@ -23,6 +18,9 @@ import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
+// Curated degree directory: same self-service proposal limits as universities,
+// with staff create, rename and deletion controls in the shared Libraries area.
+import { libraryRowActions } from "./library-row-actions";
 import { LibraryToolbar } from "./library-toolbar";
 
 interface Degree {
@@ -145,31 +143,20 @@ export function DegreesManager() {
         filteredEmpty={{ active: search.trim().length > 0, onClear: () => setSearch("") }}
         error={error ? { message: error, onRetry: () => load() } : undefined}
         empty={{ title: t("noDegreesYetTitle") }}
-        rowActions={(row) => [
-          {
-            id: "rename",
-            label: t("rename"),
-            icon: <PencilIcon aria-hidden="true" />,
-            onSelect: () => openEditor(row),
-          },
-          {
-            id: "normalize",
-            label: t("normalizeDegree"),
-            icon: <ArrowsMergeIcon aria-hidden="true" />,
-            onSelect: () => {
-              setNormalizationSource(row);
-              setNormalizationTargetId("");
-              setNormalizationError(null);
+        rowActions={(row) =>
+          libraryRowActions(t, {
+            onEdit: () => openEditor(row),
+            merge: {
+              label: t("normalizeDegree"),
+              onSelect: () => {
+                setNormalizationSource(row);
+                setNormalizationTargetId("");
+                setNormalizationError(null);
+              },
             },
-          },
-          {
-            id: "delete",
-            label: t("deleteAction"),
-            icon: <TrashIcon aria-hidden="true" />,
-            onSelect: () => setDeleting(row),
-            destructive: true,
-          },
-        ]}
+            onDelete: () => setDeleting(row),
+          })
+        }
       />
       <SidePanelEditor
         open={editing !== undefined}

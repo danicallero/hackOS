@@ -261,6 +261,7 @@ export function DuplicatesTab({
               return [
                 {
                   id: "cancel",
+                  showLabel: true,
                   label: dismissed ? t("duplicateUndoDismiss") : t("duplicateWithdraw"),
                   icon: <ArrowCounterClockwiseIcon aria-hidden="true" />,
                   loading: busyCase === row.id,

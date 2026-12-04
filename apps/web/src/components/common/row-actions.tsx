@@ -2,6 +2,7 @@
 
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { IconButton } from "@/components/common/icon-button";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,6 +21,11 @@ export interface RowAction {
   /** Opens in a new tab instead of running `onSelect`. */
   href?: string;
   destructive?: boolean;
+  /**
+   * Visible text instead of an icon button. Only for a row's single action that
+   * takes effect at once and that no icon names on its own (revoke, undo).
+   */
+  showLabel?: boolean;
   disabled?: boolean;
   loading?: boolean;
 }
@@ -49,6 +55,22 @@ export function RowActions({
   return (
     <div className="flex items-center justify-end gap-0.5">
       {inline.map((action) => {
+        if (action.showLabel) {
+          return (
+            <Button
+              key={action.id}
+              type="button"
+              variant="outline"
+              size="sm"
+              className={cn(action.destructive && "text-destructive")}
+              disabled={action.disabled}
+              loading={action.loading}
+              onClick={action.onSelect}
+            >
+              {action.label}
+            </Button>
+          );
+        }
         const shared = {
           variant: "ghost" as const,
           size: "icon-sm" as const,

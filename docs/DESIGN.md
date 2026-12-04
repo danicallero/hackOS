@@ -1117,8 +1117,9 @@ Tables and lists:
 - Row context actions go through `DataTable` `rowActions`, which renders
   `RowActions`: icon buttons with their name on hover, at most three slots,
   and beyond three actions two buttons plus a "⋯" menu. The column is sized
-  from the busiest row. Don't put labelled buttons or hand-rolled menus there;
-  a drag handle or a primary claim button uses `rowControl`, which declares
+  from the busiest row. Text (`showLabel`) is only for a row's single action
+  that applies at once and has no self-explanatory icon (revoke, undo). Don't
+  hand-roll buttons or menus there; a drag handle or a primary claim button uses `rowControl`, which declares
   its width.
 - Sibling tables with the same columns (grouped lists) declare column widths,
   so they line up.

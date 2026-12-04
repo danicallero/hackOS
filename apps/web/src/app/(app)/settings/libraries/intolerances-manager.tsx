@@ -8,8 +8,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ForkKnifeIcon } from "@phosphor-icons/react/dist/csr/ForkKnife";
-import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
-import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -37,6 +35,7 @@ import { pickText, useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
 import { toast } from "@/lib/toast";
 import type { Intolerance } from "@/lib/types";
+import { libraryRowActions } from "./library-row-actions";
 import { LibraryToolbar } from "./library-toolbar";
 
 const FORM_ID = "intolerance-form";
@@ -222,21 +221,13 @@ export function IntolerancesManager() {
         empty={{
           title: t("noIntolerancesYetTitle"),
         }}
-        rowActions={(row) => [
-          {
-            id: "edit",
-            label: t("edit"),
-            icon: <PencilIcon aria-hidden="true" />,
-            onSelect: () => setEditing(row),
-          },
-          {
-            id: "delete",
-            label: t("deleteAction"),
-            icon: <TrashIcon aria-hidden="true" />,
-            onSelect: () => setDeleteTarget(row),
-            destructive: true,
-          },
-        ]}
+        rowActions={(row) =>
+          libraryRowActions(t, {
+            editLabel: t("edit"),
+            onEdit: () => setEditing(row),
+            onDelete: () => setDeleteTarget(row),
+          })
+        }
       />
 
       {/* Create / edit */}

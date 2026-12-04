@@ -139,6 +139,7 @@ export function LateGrantsTab({ id }: { id: number }) {
       label: t("lateGrantRevoke"),
       icon: <ProhibitIcon aria-hidden="true" />,
       destructive: true,
+      showLabel: true,
       loading: revoking === row.user_id,
       disabled: revoking !== null,
       onSelect: () => void revoke(row.user_id),

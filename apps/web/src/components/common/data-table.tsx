@@ -207,6 +207,8 @@ const ACTIONS_WIDTH = [
   { className: "w-20", rem: 5 },
   { className: "w-28", rem: 7 },
 ] as const;
+/** Fits the longest translated label of a `showLabel` action. */
+const LABELLED_ACTION_WIDTH = { className: "w-48", rem: 12 } as const;
 
 const alignClass = { left: "text-left", right: "text-right", center: "text-center" } as const;
 
@@ -465,10 +467,10 @@ export function DataTable<T>({
   const colCount =
     columns.length + checkboxCol + rowInteractionCol + (rowActions ? 1 : 0) + (rowControl ? 1 : 0);
   // Every row of the data, not only the page, so paging never moves columns.
-  const actionsWidth =
-    ACTIONS_WIDTH[
-      rowActions ? Math.max(0, ...data.map((row) => rowActionSlots(rowActions(row).length))) : 0
-    ];
+  const allRowActions = rowActions ? data.map(rowActions) : [];
+  const actionsWidth = allRowActions.some((actions) => actions.some((a) => a.showLabel))
+    ? LABELLED_ACTION_WIDTH
+    : ACTIONS_WIDTH[Math.max(0, ...allRowActions.map((a) => rowActionSlots(a.length)))];
 
   const allSelected =
     selectable && selectedIds && data.length > 0 && data.every((r) => selectedIds.has(getRowId(r)));
@@ -575,7 +577,6 @@ export function DataTable<T>({
                         minWidth: fixedLayoutMinWidth(
                           columns,
                           (selectable ? 4 : 0) +
-                            (rowInteractionCol ? 3 : 0) +
                             (rowActions ? actionsWidth.rem : 0) +
                             // Tailwind spacing: w-12 is 3rem.
                             (rowControl ? Number(rowControl.width.replace("w-", "")) / 4 : 0),

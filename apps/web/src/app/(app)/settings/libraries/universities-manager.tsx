@@ -7,10 +7,7 @@
 // guarded POST/DELETE /api/universities (capability INTOLERANCES_MANAGE).
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowsMergeIcon } from "@phosphor-icons/react/dist/csr/ArrowsMerge";
 import { GraduationCapIcon } from "@phosphor-icons/react/dist/csr/GraduationCap";
-import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
-import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -37,6 +34,7 @@ import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
+import { libraryRowActions } from "./library-row-actions";
 import { LibraryToolbar } from "./library-toolbar";
 
 interface University {
@@ -196,31 +194,20 @@ export function UniversitiesManager() {
         empty={{
           title: search.trim() ? t("noMatchesTitle") : t("noUniversitiesYetTitle"),
         }}
-        rowActions={(row) => [
-          {
-            id: "rename",
-            label: t("rename"),
-            icon: <PencilIcon aria-hidden="true" />,
-            onSelect: () => setEditing(row),
-          },
-          {
-            id: "normalize",
-            label: t("normalizeUniversity"),
-            icon: <ArrowsMergeIcon aria-hidden="true" />,
-            onSelect: () => {
-              setNormalizationSource(row);
-              setNormalizationTargetId("");
-              setNormalizationError(null);
+        rowActions={(row) =>
+          libraryRowActions(t, {
+            onEdit: () => setEditing(row),
+            merge: {
+              label: t("normalizeUniversity"),
+              onSelect: () => {
+                setNormalizationSource(row);
+                setNormalizationTargetId("");
+                setNormalizationError(null);
+              },
             },
-          },
-          {
-            id: "delete",
-            label: t("deleteAction"),
-            icon: <TrashIcon aria-hidden="true" />,
-            onSelect: () => setDeleteTarget(row),
-            destructive: true,
-          },
-        ]}
+            onDelete: () => setDeleteTarget(row),
+          })
+        }
       />
 
       {/* Create / rename */}

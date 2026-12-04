@@ -1,9 +1,6 @@
 "use client";
 
-import { ArrowsMergeIcon } from "@phosphor-icons/react/dist/csr/ArrowsMerge";
 import { BrainIcon } from "@phosphor-icons/react/dist/csr/Brain";
-import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
-import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import type { Column } from "@/components/common/data-table";
@@ -27,6 +24,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
 import { toast } from "@/lib/toast";
+import { libraryRowActions } from "./library-row-actions";
 import { LibraryToolbar } from "./library-toolbar";
 
 interface Area {
@@ -152,37 +150,22 @@ export function KnowledgeManager() {
         filteredEmpty={{ active: search.trim().length > 0, onClear: () => setSearch("") }}
         error={error ? { message: error, onRetry: () => load() } : undefined}
         empty={{ title: t("noKnowledgeYetTitle") }}
-        rowActions={(row) => [
-          {
-            id: "rename",
-            label: t("rename"),
-            icon: <PencilIcon aria-hidden="true" />,
-            onSelect: () => {
+        rowActions={(row) =>
+          libraryRowActions(t, {
+            onEdit: () => {
               setEditing(row);
               setName(row.name);
             },
-          },
-          {
-            id: "merge",
-            label: t("mergeKnowledge"),
-            icon: <ArrowsMergeIcon aria-hidden="true" />,
-            onSelect: () => {
-              setMerging(row);
-              setTarget("");
+            merge: {
+              label: t("mergeKnowledge"),
+              onSelect: () => {
+                setMerging(row);
+                setTarget("");
+              },
             },
-          },
-          ...(row.helpers + row.requests === 0
-            ? [
-                {
-                  id: "delete",
-                  label: t("deleteAction"),
-                  icon: <TrashIcon aria-hidden="true" />,
-                  onSelect: () => setDeleting(row),
-                  destructive: true,
-                },
-              ]
-            : []),
-        ]}
+            onDelete: row.helpers + row.requests === 0 ? () => setDeleting(row) : undefined,
+          })
+        }
       />
       <SidePanelEditor
         open={editing !== undefined}
