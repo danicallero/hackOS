@@ -146,7 +146,7 @@ it("starts over with the initial queue", async () => {
   });
   await act(async () => fireEvent.click(anchor(JUDGING_ANCHORS.demoReset) as HTMLElement));
   await waitFor(() => expect(demo.engine).not.toBe(first));
-  expect(demo.engine.getSnapshot()).toMatchObject({ calledIds: [1, 2], lastAction: null });
+  expect(demo.engine.getSnapshot()).toMatchObject({ calledIds: [1, 2], finishedOne: false });
 });
 
 it("says it is a demo and has no link to itself", async () => {
