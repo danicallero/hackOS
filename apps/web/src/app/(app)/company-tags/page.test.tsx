@@ -221,7 +221,9 @@ describe("Stands page (#935)", () => {
     await act(async () => user.click(menuItem("standsExportCodes")));
     expect(download).toHaveBeenCalledWith("/api/enterprises/stands/codes.csv", "company-tags.csv");
 
-    await openMenu(user, "standActionsFor(name=Acme)");
+    // The page header's menu comes first; then Acme's row overflow.
+    const [, acme] = document.querySelectorAll<HTMLElement>('[aria-label="moreActions"]');
+    await act(async () => user.click(acme!));
     await act(async () => user.click(menuItem("standDownloadQrSvg")));
     expect(download).toHaveBeenLastCalledWith(
       "/api/enterprises/1/stand-tags/11/qr.svg",
@@ -241,8 +243,8 @@ describe("Stands page (#935)", () => {
     );
     await render();
     const user = userEvent.setup();
-    await openMenu(user, "standActionsFor(name=Beta)");
-    await act(async () => user.click(menuItem("standTagLinkNfc")));
+    const [, beta] = document.querySelectorAll<HTMLElement>('[aria-label="standTagLinkNfc"]');
+    await act(async () => user.click(beta!));
     const input = document.querySelector('[role="dialog"] input') as HTMLInputElement;
     await act(async () => user.type(input, "04a1"));
     await act(async () => user.click(button("standTagLinkNfc")));

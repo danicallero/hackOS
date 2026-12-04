@@ -25,7 +25,7 @@ export function buildEnterpriseColumns(
       header: t("enterprises"),
       sortValue: (e) => e.name.toLowerCase(),
       cell: (e) => (
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <Avatar size="sm">
             {e.logo_url ? (
               <SponsorLogo
@@ -38,16 +38,17 @@ export function buildEnterpriseColumns(
               <AvatarFallback>{initials(e.name)}</AvatarFallback>
             )}
           </Avatar>
-          <span className="font-medium">{e.name}</span>
+          <span className="truncate font-medium">{e.name}</span>
         </div>
       ),
     },
     {
       id: "website",
+      width: "w-40",
       header: t("colWebsite"),
       cell: (e) =>
         e.website ? (
-          <span className="text-muted-foreground text-sm">
+          <span className="text-muted-foreground block truncate text-sm">
             {e.website.replace(/^https?:\/\//, "")}
           </span>
         ) : (
@@ -56,18 +57,21 @@ export function buildEnterpriseColumns(
     },
     {
       id: "visibility",
+      width: "w-28",
       header: t("colVisibility"),
       sortValue: (e) => e.visibility,
       cell: (e) => <VisibilityBadge visibility={e.visibility} />,
     },
     {
       id: "reveal",
+      width: "w-32",
       header: t("colReveal"),
       sortValue: (e) => e.available_from ?? "",
       cell: (e) => <RevealCell visibility={e.visibility} availableFrom={e.available_from} />,
     },
     {
       id: "kind",
+      width: "w-44",
       header: t("enterpriseKindLabel"),
       sortValue: (e) => e.kind,
       cell: (e) => (
@@ -91,6 +95,7 @@ export function buildEnterpriseColumns(
     },
     {
       id: "priority",
+      width: "w-24",
       header: t("priorityLabel"),
       align: "right",
       sortValue: (e) => e.priority ?? Number.POSITIVE_INFINITY,

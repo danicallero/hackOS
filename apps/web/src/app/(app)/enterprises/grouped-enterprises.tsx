@@ -149,7 +149,7 @@ export function GroupedEnterprises({
                 getRowId={(e) => String(e.id)}
                 getRowHref={(e) => `/enterprises/${e.id}`}
                 getRowLabel={(e) => e.name}
-                rowActions={(e) => <RowHandle name={e.name} />}
+                rowControl={{ width: "w-12", cell: (e) => <RowHandle name={e.name} /> }}
                 renderRow={(e, props, cells) => (
                   <SortableEnterpriseRow key={e.id} id={String(e.id)} props={props}>
                     {cells}

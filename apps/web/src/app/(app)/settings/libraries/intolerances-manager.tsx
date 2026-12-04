@@ -7,7 +7,6 @@
 // POST/PATCH/DELETE /api/food-intolerances (capability INTOLERANCES_MANAGE).
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { ForkKnifeIcon } from "@phosphor-icons/react/dist/csr/ForkKnife";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -19,12 +18,6 @@ import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   Form,
   FormControl,
@@ -42,6 +35,7 @@ import { pickText, useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
 import { toast } from "@/lib/toast";
 import type { Intolerance } from "@/lib/types";
+import { libraryRowActions } from "./library-row-actions";
 import { LibraryToolbar } from "./library-toolbar";
 
 const FORM_ID = "intolerance-form";
@@ -227,22 +221,13 @@ export function IntolerancesManager() {
         empty={{
           title: t("noIntolerancesYetTitle"),
         }}
-        rowActions={(row) => (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm">
-                <DotsThreeIcon aria-hidden="true" />
-                <span className="sr-only">{t("openMenuAria")}</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => setEditing(row)}>{t("edit")}</DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onSelect={() => setDeleteTarget(row)}>
-                {t("deleteAction")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+        rowActions={(row) =>
+          libraryRowActions(t, {
+            editLabel: t("edit"),
+            onEdit: () => setEditing(row),
+            onDelete: () => setDeleteTarget(row),
+          })
+        }
       />
 
       {/* Create / edit */}

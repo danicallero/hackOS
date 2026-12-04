@@ -223,33 +223,28 @@ export default function AnnouncementsPage() {
         searchable={(a) => `${a.title} ${a.body}`}
         searchPlaceholder={t("searchAnnouncementsPlaceholder")}
         pageSize={15}
-        rowActions={(a) => (
-          <div className="flex justify-end gap-1">
-            {announcementStatus(a) === "scheduled" && (
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={t("editAnnouncement")}
-                onClick={() => openEdit(a)}
-              >
-                <span className="sr-only">{t("editAnnouncement")}</span>
-                <PencilIcon className="size-4" aria-hidden="true" />
-              </Button>
-            )}
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t("deleteAnnouncementAria")}
-              className="text-destructive"
-              onClick={() => {
-                setDeleteError(null);
-                setDeleting(a);
-              }}
-            >
-              <TrashIcon aria-hidden="true" className="size-4" />
-            </Button>
-          </div>
-        )}
+        rowActions={(a) => [
+          ...(announcementStatus(a) === "scheduled"
+            ? [
+                {
+                  id: "edit",
+                  label: t("editAnnouncement"),
+                  icon: <PencilIcon aria-hidden="true" />,
+                  onSelect: () => openEdit(a),
+                },
+              ]
+            : []),
+          {
+            id: "delete",
+            label: t("deleteAnnouncementAria"),
+            icon: <TrashIcon aria-hidden="true" />,
+            onSelect: () => {
+              setDeleteError(null);
+              setDeleting(a);
+            },
+            destructive: true,
+          },
+        ]}
         empty={{
           title: t("noAnnouncementsYet"),
           description: t("publishFirstOne"),

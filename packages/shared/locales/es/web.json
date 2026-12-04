@@ -3745,7 +3745,6 @@
   "standScannable": "Escaneable",
   "standNotScannable": "No escaneable",
   "standScannableFor": "Escaneable: {name}",
-  "standActionsFor": "Acciones de {name}",
   "standCodes": "Códigos",
   "standDownloadQrSvg": "Descargar QR (SVG)",
   "standOpenEnterprise": "Abrir empresa",

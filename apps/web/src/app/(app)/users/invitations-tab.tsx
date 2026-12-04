@@ -9,7 +9,6 @@ import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { useCallback, useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { type Column, DataTable } from "@/components/common/data-table";
-import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageHeader } from "@/components/common/page-header";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
@@ -269,26 +268,6 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
         </span>
       ),
     },
-    {
-      id: "copy",
-      header: <span className="sr-only">{t("copyInviteLink")}</span>,
-      align: "right",
-      width: "w-12",
-      cell: (row) =>
-        row.url ? (
-          <IconButton
-            variant="ghost"
-            size="icon-sm"
-            label={t("copyInviteLink")}
-            onClick={(event) => {
-              event.stopPropagation();
-              void copy(row.url as string);
-            }}
-          >
-            <CopyIcon className="size-4" aria-hidden="true" />
-          </IconButton>
-        ) : null,
-    },
   ];
 
   async function expire() {
@@ -367,6 +346,18 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
       />
       <DataTable
         columns={columns}
+        rowActions={(row) =>
+          row.url
+            ? [
+                {
+                  id: "copy",
+                  label: t("copyInviteLink"),
+                  icon: <CopyIcon aria-hidden="true" />,
+                  onSelect: () => void copy(row.url as string),
+                },
+              ]
+            : []
+        }
         data={visibleRows}
         getRowId={(row) => row.key}
         getRowLabel={(row) => row.label}

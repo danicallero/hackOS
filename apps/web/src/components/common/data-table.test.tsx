@@ -177,6 +177,9 @@ describe("DataTable accessibility and interactions", () => {
     expect(cell?.getAttribute("tabindex")).toBe("0");
     expect(cell?.getAttribute("aria-label")).toBeNull();
     expect(cell?.textContent).toBe("Ada");
+    // Hover shows it too, on the same <td> the overflow was measured on.
+    expect(cell?.getAttribute("title")).toBe("Ada");
+    expect(cell?.isConnected).toBe(true);
     act(() => cell?.focus());
     expect(document.querySelector('[role="tooltip"]')?.textContent).toBe("Ada");
     const descriptionId = cell?.getAttribute("aria-describedby");
@@ -345,11 +348,7 @@ describe("DataTable accessibility and interactions", () => {
         selectable
         selectedIds={new Set()}
         onSelectionChange={select}
-        rowActions={() => (
-          <button type="button" onClick={nested}>
-            More
-          </button>
-        )}
+        rowActions={() => [{ id: "more", label: "More", icon: null, onSelect: nested }]}
       />,
     );
 
@@ -361,7 +360,7 @@ describe("DataTable accessibility and interactions", () => {
     expect(action?.type).toBe("button");
     expect(action?.getAttribute("data-size")).toBe("icon-lg");
     const nestedButton = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent === "More",
+      (button) => button.getAttribute("aria-label") === "More",
     );
     act(() => nestedButton?.click());
     expect(nested).toHaveBeenCalledOnce();
