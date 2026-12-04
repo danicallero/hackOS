@@ -15,6 +15,22 @@ import { withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
+const HEADER_HEIGHT_PROPERTY = "--public-header-height";
+
+/**
+ * H55: publishes the bar's current height for anchor scroll offsets. The observer
+ * below reports a resize only at the next rendering update, so anything scrolling
+ * in response to input calls this first to avoid a stale offset (#1504).
+ */
+export function syncPublicHeaderHeight() {
+  const header = document.querySelector("[data-public-top-bar]");
+  if (!header) return;
+  document.documentElement.style.setProperty(
+    HEADER_HEIGHT_PROPERTY,
+    `${header.getBoundingClientRect().height}px`,
+  );
+}
+
 /**
  * The one top bar of every public surface (landing, schedule, gallery, legal,
  * certificate verification, auth). Sticky, hackOS wordmark at the leading edge
@@ -36,23 +52,18 @@ export function PublicTopBar({
   useEffect(() => {
     const element = header.current;
     if (!element) return;
-    const updateHeight = () => {
-      document.documentElement.style.setProperty(
-        "--public-header-height",
-        `${element.getBoundingClientRect().height}px`,
-      );
-    };
-    updateHeight();
-    const observer = new ResizeObserver(updateHeight);
+    syncPublicHeaderHeight();
+    const observer = new ResizeObserver(syncPublicHeaderHeight);
     observer.observe(element);
     return () => {
       observer.disconnect();
-      document.documentElement.style.removeProperty("--public-header-height");
+      document.documentElement.style.removeProperty(HEADER_HEIGHT_PROPERTY);
     };
   }, []);
   return (
     <header
       ref={header}
+      data-public-top-bar
       className={cn(
         "bg-background/55 sticky top-0 z-40 shrink-0 border-b border-border/40 backdrop-blur-xl supports-[backdrop-filter]:bg-background/45",
         className,

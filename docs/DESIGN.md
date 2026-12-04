@@ -466,7 +466,9 @@ landing, sign-in/sign-up flows) shares one `PublicTopBar`
 
 - **Sticky, at least 64 px, hairline bottom border.** The header wraps at narrow
   widths and enlarged text, and publishes its measured height for unobscured
-  skip/section targets. `sticky top-0` with a blurred
+  skip/section targets; a script that scrolls to a section calls
+  `syncPublicHeaderHeight()` first, because the observer behind that value
+  runs a frame late. `sticky top-0` with a blurred
   `background` wash so content scrolls beneath it; it never hides on scroll.
   Pages that own the viewport (certificate PDF) keep it as a fixed row.
 - **Wordmark leading, controls trailing.** `Brand` at the default size, always
