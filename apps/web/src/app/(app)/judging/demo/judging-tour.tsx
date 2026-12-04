@@ -101,10 +101,13 @@ function clippingAncestors(element: HTMLElement): HTMLElement[] {
  * to the next control, and the popover with it, while the page scrolls there.
  */
 function TourRing({
+  step,
   target,
   gliding,
   onSettled,
 }: {
+  /** Two steps can share a control, and each one's glide has to end. */
+  step: string;
   target: HTMLElement | null;
   gliding: boolean;
   /** The glide to this control is over. */
@@ -112,6 +115,7 @@ function TourRing({
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new step restarts the timer
   useEffect(() => {
     const ring = ref.current;
     const settle = window.setTimeout(onSettled, GLIDE_MS);
@@ -156,7 +160,7 @@ function TourRing({
       window.clearTimeout(settle);
       cancelAnimationFrame(frame);
     };
-  }, [target, onSettled]);
+  }, [step, target, onSettled]);
 
   return createPortal(
     <div
@@ -228,7 +232,7 @@ export function JudgingTour({
     // Not modal: the steps are done on the page itself.
     <Popover open onOpenChange={(open) => !open && onClose()}>
       <PopoverAnchor virtualRef={anchorRef} />
-      <TourRing target={target} gliding={gliding} onSettled={stopGliding} />
+      <TourRing step={step.id} target={target} gliding={gliding} onSettled={stopGliding} />
       {/* Room to scroll the last controls of the page above the popover. */}
       <div aria-hidden="true" className="h-56 shrink-0 xl:hidden" />
       <PopoverContent
