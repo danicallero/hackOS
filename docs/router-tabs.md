@@ -13,11 +13,13 @@ available on every platform:
 - The overflow circle is a real menu control, not a fake fifth tab: while an
   overflow destination is active it keeps the same Liquid Glass/opaque surface
   and swaps the ellipsis for that destination's selected icon.
+- On iOS 26+ the horizontal direct group is a standalone system `UITabBar`
+  (the local `modules/system-tab-bar` Expo module, #1360) when every direct tab
+  provides `system`; the scrub and lens described below are the JS path used
+  otherwise.
 - The direct surface is one continuous scrub area. Native Liquid Glass uses a
-  `clear` outer surface; on iOS 26+ the pressed lens is the native
-  `modules/tab-lens` view (#1360, see [`mobile.md`](./mobile.md)), with a JS
-  `regular` glass pill when the binary lacks it; opaque fallbacks use the
-  matching theme lens.
+  `clear` outer surface and a separate interactive `regular` frosted pill that
+  follows the finger; opaque fallbacks use the matching theme lens.
   Navigation commits to the cell under the finger when the gesture ends.
 - The shell publishes its geometry to route content, so scrollable screens can
   finish above the floating bar without copying device-specific constants.
@@ -68,9 +70,8 @@ The shell is designed for an Expo Router app with these runtime peers:
 - `expo-router` with the `expo-router/ui` headless tabs primitives;
 - `react-native-gesture-handler` for the horizontal scrub gesture;
 - `react-native-reanimated` for the UI-thread selection lens;
-- `react-native-safe-area-context` for the published bottom clearance;
-- `expo-glass-effect` for the built-in Liquid Glass renderer; and
-- optionally the local `modules/tab-lens` Expo module for the native lens.
+- `react-native-safe-area-context` for the published bottom clearance; and
+- `expo-glass-effect` for the built-in Liquid Glass renderer.
 
 With Expo, install the versions matched to the app's SDK rather than copying
 the versions from another project:
@@ -162,7 +163,7 @@ boundary.
 | `icon` | `ReactNode` | Inactive icon node. The caller owns its size and color. |
 | `selectedIcon` | `ReactNode?` | Optional selected icon node. `icon` is reused when omitted. |
 | `testID` | `string?` | Optional stable test identifier for the direct button. |
-| `keepsIconColors` | `boolean?` | The icon is a picture; the native pressed lens does not tint it. |
+| `system` | `{ symbol, selectedSymbol, picture? }?` | What the system tab bar draws on iOS 26+, since it cannot render `icon`. `picture` is a round image (`uri`, `headers`, `fallbackUri`). |
 
 The shell intentionally accepts `ReactNode`, rather than a symbol name or an
 icon library type. This keeps icon rendering portable and lets a consumer use
@@ -189,8 +190,8 @@ not change as capability or overflow state changes.
 | `shadow?` | Optional React Native `boxShadow` value applied to the bar and lens. |
 
 On iOS 26+, `surface` and `selectedSurface` are not painted as opaque fills;
-the native Liquid Glass surfaces provide the clear outer material and the
-pressed lens (tinted with `selectedLabel`). They remain required so the same theme has a complete fallback.
+the native Liquid Glass surfaces provide the clear outer material and regular
+frosted active pill. They remain required so the same theme has a complete fallback.
 Icon colors are intentionally not in the theme: `RouterTabItem` accepts
 arbitrary React nodes, so the consumer can use any icon library and own its
 inactive/active rendering.
@@ -364,8 +365,8 @@ invokes the registered `TabTrigger` press for taps, while cell pressables stand
 down to avoid duplicate navigation. VoiceOver and keyboard activation still
 reach those pressables directly. During a scrub:
 
-1. the native lens (Core Animation), or the JS pill on a Reanimated worklet
-   elsewhere, follows the finger continuously;
+1. the native regular frosted selection pill, or opaque fallback lens, follows the
+   finger continuously on a Reanimated worklet;
 2. no route changes while the finger is moving;
 3. the final x-coordinate is converted to a direct-cell index on release; and
 4. navigation commits once to the tab under the finger.
@@ -378,8 +379,8 @@ marks delayed callback execution; it is not an animation-completion signal.
 
 The pill/lens is inset evenly on all four sides of its cell. The full cell
 remains the hit target, so the visual padding does not make a tab harder to
-touch. With the native lens the resting selection is a flat wash and the glass
-only appears while pressed.
+touch. The outer Liquid Glass surface uses the clear treatment while the active
+pill uses the regular frosted treatment.
 The overflow circle is outside this gesture and opens its native menu.
 
 ### Selection and route changes
@@ -490,7 +491,7 @@ the usual cause of lists ending too high.
 
 | Platform | Material | Navigation/menu | Consumer responsibility |
 | --- | --- | --- | --- |
-| iOS 26+ | Native Liquid Glass: a clear outer surface plus the native pressed lens | Expo Router triggers + native `MenuView` overflow | Keep content edge-to-edge and use the inset hook for reachable endings. |
+| iOS 26+ | Native Liquid Glass: a clear outer surface plus a regular frosted interactive selection pill | Expo Router triggers + native `MenuView` overflow | Keep content edge-to-edge and use the inset hook for reachable endings. |
 | iOS <26 | Opaque color-scheme-aware surface with matching geometry | Same | Supply `fallbackTheme` for screens with an explicit dark surface. |
 | Android | Opaque color-scheme-aware surface with matching geometry | Same trigger contract; hackOS's `OpaqueRouterTabs` adapter renders a hand-rolled card menu here instead of `MenuView`'s Compose `DropdownMenu` fallback, to match the iOS card look (see `navigation.md`) | Ensure the app has Gesture Handler/Reanimated configured; use the inset hook for navigation-bar clearance. |
 | iPad / regular tablet width | Up to six direct cells; leading rail in landscape, thinner horizontal bar in portrait | Same | Treat window size and orientation as layout policy, preserving the selected route across rotation. |

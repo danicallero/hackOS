@@ -6,6 +6,7 @@ import { StatusBar } from "expo-status-bar";
 import type { SFSymbol } from "expo-symbols";
 import { useEffect, useRef, useState } from "react";
 import {
+  Image,
   Modal,
   Platform,
   Pressable,
@@ -21,11 +22,14 @@ import {
   RouterTabs,
   type RouterTabsSurfaceProps,
   type RouterTabsTheme,
+  systemTabBarGlassHeight,
 } from "@/components/router-tabs";
 import { SymbolView } from "@/components/symbol";
 import { UserAvatar } from "@/components/user-avatar";
+import { apiImageSource } from "@/lib/directory";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
+import { mascotAvatar } from "@/lib/mascot-avatar";
 import {
   operationsSectionFromPathname,
   resolveOperationsNavigationAction,
@@ -149,6 +153,17 @@ export interface OpaqueRouterTabsProps {
   hasQueueItems: boolean;
   /** The signed-in person; their account photo replaces the Account symbol (#934). */
   account?: { userId?: number; name: string; image: string | null };
+}
+
+/** The system bar draws images, not views: the photo (session-authenticated) and its mascot. */
+function accountPicture(account: NonNullable<OpaqueRouterTabsProps["account"]>) {
+  const source = account.image ? apiImageSource(account.image) : null;
+  const fallback = Image.resolveAssetSource(mascotAvatar(account.userId, account.name));
+  return {
+    fallbackUri: fallback?.uri ?? "",
+    headers: source?.headers ?? {},
+    uri: source?.uri ?? "",
+  };
 }
 
 /** Matches the 22pt tab symbols; the ring adds a 1pt gap and a 2pt stroke. */
@@ -286,8 +301,12 @@ export function OpaqueRouterTabs({ capabilities, hasQueueItems, account }: Opaqu
           />
         ),
         isActive: isAccountPath,
-        keepsIconColors: true,
         label: t(definition.labelKey),
+        system: {
+          picture: accountPicture(account),
+          selectedSymbol: definition.selectedIcon ?? icon,
+          symbol: icon,
+        },
         name: definition.triggerName,
         selectedIcon: (
           <AccountTabAvatar
@@ -315,6 +334,7 @@ export function OpaqueRouterTabs({ capabilities, hasQueueItems, account }: Opaqu
       isActive: key === "account" ? isAccountPath : undefined,
       label: t(definition.labelKey),
       name: definition.triggerName,
+      system: { selectedSymbol: selectedIcon ?? icon, symbol: icon },
       selectedIcon: (
         <SymbolView
           name={selectedIcon ?? icon}
@@ -441,12 +461,14 @@ function OverflowTriggerIcon({
   activeOverflowId,
   circleSize,
   iconColor,
+  iconSize = 22,
 }: {
   account: OpaqueOverflowMenuProps["account"];
   activeIconColor: string;
   activeOverflowId: OverflowTabKey | null;
   circleSize: number;
   iconColor: string;
+  iconSize?: number;
 }) {
   if (activeOverflowId === "account" && account) {
     // The circle is large, so the ringed photo sits inset in it rather than
@@ -464,7 +486,7 @@ function OverflowTriggerIcon({
   return (
     <SymbolView
       name={activeOverflowId ? OVERFLOW_TAB_ICON[activeOverflowId] : "ellipsis"}
-      size={22}
+      size={iconSize}
       tintColor={activeOverflowId ? activeIconColor : iconColor}
       weight="semibold"
       accessible={false}
@@ -505,7 +527,12 @@ function NativeOverflowMenu({
   const { t } = useLocale();
   const { tabBarHeight: horizontalBarHeight, vertical } = useRouterTabBarInsets();
   // In the vertical bar the overflow circle is as wide as the bar cells.
-  const tabBarHeight = vertical ? ROUTER_TAB_BAR_VERTICAL_WIDTH : horizontalBarHeight;
+  // H55 (#1360): beside the system bar the circle takes its glass height and a
+  // lighter symbol, closer to the weight of the bar's own.
+  const systemHeight = vertical ? null : systemTabBarGlassHeight();
+  const tabBarHeight = vertical
+    ? ROUTER_TAB_BAR_VERTICAL_WIDTH
+    : (systemHeight ?? horizontalBarHeight);
   const pathname = usePathname();
   const router = useRouter();
   const focusedSection = operationsSectionFromPathname(pathname);
@@ -558,6 +585,7 @@ function NativeOverflowMenu({
           activeOverflowId={activeOverflowId}
           circleSize={tabBarHeight}
           iconColor={iconColor}
+          iconSize={systemHeight ? 19 : undefined}
         />
       </View>
     </MenuView>

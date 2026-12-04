@@ -1120,7 +1120,18 @@ they are not device screenshots or proof of native toolbar behavior.
   Android and earlier iOS). In light mode the hackOS adapter uses the native
   interactive `regular` material for the outer tab surface, preserving the
   visible liquid-glass rim used by the app's other floating controls; dark
-  mode keeps the clearer material. Its direct surface is one native gesture
+  mode keeps the clearer material. On iOS 26+ the horizontal bar's direct group is a standalone system `UITabBar`
+  (`modules/system-tab-bar`, #1360), so the glass, the pressed lens, drag,
+  long press, large content viewer and tab accessibility are UIKit's own; the
+  overflow circle stays a separate control 8 pt to its right, as tall as the
+  bar's glass, and without overflow the system bar stands alone. A system
+  selection runs the same `TabTrigger` press as a tap on a JS cell (reselect
+  actions and haptics included), and the selected item follows the route (none
+  while an overflow destination is open). The account tab shows the photo, or
+  the mascot, as a round untinted image. It needs a native rebuild. The rest of
+  this paragraph describes the JS bar used on Android, iOS < 26 and binaries
+  built before the module; the vertical side bar is unchanged.
+  Its direct surface is one native gesture
   surface: it owns every touch from touch-down (the cells' Pressables still
   receive the touch, so they ignore press and long press while the lens is
   shown; VoiceOver and keyboard activation still use them). The lens swells slightly with the bar while a finger is down, glides to the
@@ -1128,16 +1139,7 @@ they are not device screenshots or proof of native toolbar behavior.
   finger; a tap on a distant tab travels the same way. Lift, travel and
   landing run on the UI thread from shared values. The tab switches on release
   (tap or drag) and the lens settles alongside; the animation never holds the
-  navigation back. On iOS 26+ (horizontal bar) the pressed lens is native (`modules/tab-lens`,
-  #1360): it watches the touch on the direct group without claiming it, so the
-  JS gesture still owns navigation, and Core Animation runs the lift, drag and
-  landing without a JS or React frame. The lens is `clear` glass (refraction at
-  the rim) carrying a 1.15x copy of the cells painted in the selection tint
-  (the account photo keeps its colors), while a mask hides the real cells under
-  it so the center stays sharp; the resting selection is then a flat wash.
-  Android, iOS < 26 and binaries built before the module keep the JS lens
-  described above. It ships in the native binary, so it needs a rebuild.
-  A tap or held press
+  navigation back. A tap or held press
   without movement runs that cell's normal press, a drag only switches, while
   the
   separate Others circle remains its own menu (native `MenuView` on iOS; a

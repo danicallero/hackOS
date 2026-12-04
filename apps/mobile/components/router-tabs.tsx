@@ -47,7 +47,7 @@ import {
   useRouterTabBarInsets,
 } from "@/lib/router-tabs-inset";
 import { useSideRegion } from "@/lib/side-region";
-import { TabLensView } from "@/modules/tab-lens";
+import { type SystemTabBarItem, SystemTabBarView } from "@/modules/system-tab-bar";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, CHROME_MIN_FONT_SCALE } from "@/theme/dynamic-type";
 import { type } from "@/theme/tokens";
 
@@ -88,6 +88,10 @@ const PRESS_LENS_GROWTH = { x: 0.12, y: 0.06 };
 const PRESS_BAR_GROWTH = 0.04;
 /** Horizontal travel that turns a press into a scrub. */
 const TAB_SCRUB_SLOP = 8;
+/** A UITabBar draws its glass 21 pt in from each side, 62 pt tall, in an 83 pt frame. */
+const SYSTEM_BAR_INSET = 21;
+const SYSTEM_BAR_PLATTER_HEIGHT = 62;
+const SYSTEM_BAR_HEIGHT = 83;
 
 export type RouterTabsSurfaceMode = "liquid-glass" | "opaque";
 export type RouterTabsColorScheme = "auto" | "light" | "dark";
@@ -118,6 +122,14 @@ export function isRouterTabsLiquidGlassAvailable(): boolean {
   return (Platform.OS === "ios" || Platform.OS === "macos") && isLiquidGlassAvailable();
 }
 
+/**
+ * H55 (#1360): the height of the system bar's glass when the horizontal bar uses
+ * it, so an overflow control can match; null when the shell draws its own cells.
+ */
+export function systemTabBarGlassHeight(): number | null {
+  return SystemTabBarView && isRouterTabsLiquidGlassAvailable() ? SYSTEM_BAR_PLATTER_HEIGHT : null;
+}
+
 /** A direct cell in the visual tab bar. The caller owns icon rendering. */
 export interface RouterTabItem {
   /** Expo Router destination for this direct tab. */
@@ -138,8 +150,11 @@ export interface RouterTabItem {
   isActive?: (pathname: string) => boolean;
   /** Optional stable selector for native UI tests. */
   testID?: string;
-  /** The icon is a picture, so the native pressed lens must not tint it. */
-  keepsIconColors?: boolean;
+  /**
+   * What the system tab bar draws for this cell, since it cannot render `icon`.
+   * iOS 26 uses the system bar only when every direct tab has one.
+   */
+  system?: Pick<SystemTabBarItem, "symbol" | "selectedSymbol" | "picture">;
 }
 
 /** A route registered with Expo Router, including hidden overflow routes. */
@@ -311,10 +326,6 @@ function RouterTabsContent({
   // 1 from touch-down until the lens has landed.
   const pressing = useSharedValue(0);
   const directTabCellWidth = directTabCount > 0 ? directGroupWidth / directTabCount : 0;
-  // H55 (#1360): iOS 26 draws the pressed lens natively; the JS blob is then only
-  // the resting selection and stands down while a finger is on the bar.
-  const NativeLens = liquidGlass ? TabLensView : null;
-  const cellsTestID = `${testID}-cells`;
   const tabItemHeight = tabBarHeight - tabBarVerticalPadding;
   const tabItemVerticalInset = (tabBarHeight - tabItemHeight) / 2;
 
@@ -463,6 +474,20 @@ function RouterTabsContent({
     transform: [{ scale: 1 + PRESS_BAR_GROWTH * lift.value }],
   }));
 
+  // H55 (#1360): on iOS 26 the direct group is a real UITabBar, so the lens, the
+  // drag and its accessibility are the system's. The cells stay mounted, hidden,
+  // because their TabTrigger press is what a system selection runs.
+  const NativeTabBar =
+    liquidGlass && directTabs.every((tab) => tab.system) ? SystemTabBarView : null;
+  const overflowSize = NativeTabBar ? SYSTEM_BAR_PLATTER_HEIGHT : tabBarHeight;
+  const nativeGesture = useMemo(
+    () =>
+      NativeTabBar
+        ? Gesture.Native().blocksExternalGesture(...(dockBackGesture ? [dockBackGesture] : []))
+        : null,
+    [NativeTabBar, dockBackGesture],
+  );
+
   const sideEdge = sideRegion.edge;
   if (sideEdge) {
     return (
@@ -485,6 +510,33 @@ function RouterTabsContent({
     );
   }
 
+  const cells = directTabs.map((tab, index) => (
+    <TabTrigger key={tab.name} asChild name={tab.name}>
+      <RouterTabButton
+        activeOverride={tab.isActive ? isTabActive(pathname, tab) : undefined}
+        icon={tab.icon}
+        label={tab.label}
+        registerPress={(press) => {
+          tabPresses.current[index] = press;
+        }}
+        gestureOwnsTouch={() => pressing.value === 1}
+        onTabPress={(fromGesture) => {
+          // The bar gesture already moves the lens; this path is VoiceOver and keyboards.
+          const targetOffset = index * directTabCellWidth;
+          if (!fromGesture)
+            selectionOffset.value = reducedMotion
+              ? targetOffset
+              : withSpring(targetOffset, TAB_SELECTION_SPRING);
+          onTabPress?.(tab, index === selectedDirectTabIndex);
+        }}
+        selectedIcon={tab.selectedIcon}
+        itemHeight={tabItemHeight}
+        testID={tab.testID ?? `${testID}-${tab.name}`}
+        theme={theme}
+      />
+    </TabTrigger>
+  ));
+
   return (
     <View
       style={{
@@ -494,91 +546,77 @@ function RouterTabsContent({
         gap: 8,
         left: 0,
         paddingBottom: bottomPadding,
-        paddingHorizontal: Math.max(ROUTER_TAB_BAR_HORIZONTAL_PADDING, bottomPadding),
+        paddingHorizontal: NativeTabBar
+          ? SYSTEM_BAR_INSET
+          : Math.max(ROUTER_TAB_BAR_HORIZONTAL_PADDING, bottomPadding),
         paddingTop: tabBarVerticalPadding,
         position: "absolute",
         right: 0,
         zIndex: 10,
       }}
     >
-      <GestureDetector gesture={tabScrubGesture}>
-        <Animated.View
-          testID={`${testID}-direct-group`}
-          onLayout={({ nativeEvent }) => {
-            const width = nativeEvent.layout.width;
-            setDirectGroupWidth((current) => (current === width ? current : width));
-          }}
-          style={[{ flex: 1, height: tabBarHeight }, barGrowthStyle]}
-        >
-          <TabSurface
-            colorScheme={colorScheme}
-            liquidGlass={liquidGlass}
-            reducedMotion={reducedMotion}
-            surfaceComponent={surfaceComponent}
-            style={{ borderRadius: tabBarHeight / 2, flex: 1 }}
-            theme={theme}
+      {NativeTabBar && nativeGesture ? (
+        <GestureDetector gesture={nativeGesture}>
+          <View
+            collapsable={false}
+            style={{ flex: 1, height: tabBarHeight }}
+            testID={`${testID}-direct-group`}
           >
-            <TabSelectionBlob
-              nativeLensPressing={NativeLens ? pressing : undefined}
-              cellWidth={directTabCellWidth}
+            <NativeTabBar
               colorScheme={colorScheme}
-              itemHeight={tabItemHeight}
-              liquidGlass={liquidGlass}
-              selectionInset={tabItemVerticalInset}
-              offset={selectionOffset}
-              lift={lift}
-              selected={selectedDirectTabIndex >= 0}
-              theme={theme}
-            />
-            <View
-              collapsable={false}
-              style={{ flex: 1, flexDirection: "row" }}
-              testID={cellsTestID}
-            >
-              {directTabs.map((tab, index) => (
-                <TabTrigger key={tab.name} asChild name={tab.name}>
-                  <RouterTabButton
-                    activeOverride={tab.isActive ? isTabActive(pathname, tab) : undefined}
-                    icon={tab.icon}
-                    label={tab.label}
-                    registerPress={(press) => {
-                      tabPresses.current[index] = press;
-                    }}
-                    gestureOwnsTouch={() => pressing.value === 1}
-                    onTabPress={(fromGesture) => {
-                      // The bar gesture already moves the lens; this path is VoiceOver and keyboards.
-                      const targetOffset = index * directTabCellWidth;
-                      if (!fromGesture)
-                        selectionOffset.value = reducedMotion
-                          ? targetOffset
-                          : withSpring(targetOffset, TAB_SELECTION_SPRING);
-                      onTabPress?.(tab, index === selectedDirectTabIndex);
-                    }}
-                    selectedIcon={tab.selectedIcon}
-                    itemHeight={tabItemHeight}
-                    testID={tab.testID ?? `${testID}-${tab.name}`}
-                    theme={theme}
-                  />
-                </TabTrigger>
-              ))}
-            </View>
-          </TabSurface>
-          {NativeLens ? (
-            <NativeLens
-              cellCount={directTabCount}
-              cellsTestID={cellsTestID}
-              itemHeight={tabItemHeight}
-              pointerEvents="none"
+              items={directTabs.map((tab) => ({
+                ...(tab.system as NonNullable<RouterTabItem["system"]>),
+                testID: tab.testID ?? `${testID}-${tab.name}`,
+                title: tab.label,
+              }))}
+              onTabPress={({ nativeEvent }) => pressTab(nativeEvent.index)}
               selectedIndex={selectedDirectTabIndex}
-              style={{ bottom: 0, left: 0, position: "absolute", right: 0, top: 0 }}
+              style={{
+                height: SYSTEM_BAR_HEIGHT,
+                left: -SYSTEM_BAR_INSET,
+                position: "absolute",
+                right: -SYSTEM_BAR_INSET,
+                top: (tabBarHeight - SYSTEM_BAR_PLATTER_HEIGHT) / 2,
+              }}
               tint={theme.selectedLabel}
-              untintedCells={directTabs.flatMap((tab, index) =>
-                tab.keepsIconColors ? [index] : [],
-              )}
             />
-          ) : null}
-        </Animated.View>
-      </GestureDetector>
+            <View style={{ display: "none" }}>{cells}</View>
+          </View>
+        </GestureDetector>
+      ) : (
+        <GestureDetector gesture={tabScrubGesture}>
+          <Animated.View
+            testID={`${testID}-direct-group`}
+            onLayout={({ nativeEvent }) => {
+              const width = nativeEvent.layout.width;
+              setDirectGroupWidth((current) => (current === width ? current : width));
+            }}
+            style={[{ flex: 1, height: tabBarHeight }, barGrowthStyle]}
+          >
+            <TabSurface
+              colorScheme={colorScheme}
+              liquidGlass={liquidGlass}
+              reducedMotion={reducedMotion}
+              surfaceComponent={surfaceComponent}
+              style={{ borderRadius: tabBarHeight / 2, flex: 1 }}
+              theme={theme}
+            >
+              <TabSelectionBlob
+                cellWidth={directTabCellWidth}
+                colorScheme={colorScheme}
+                itemHeight={tabItemHeight}
+                liquidGlass={liquidGlass}
+                selectionInset={tabItemVerticalInset}
+                offset={selectionOffset}
+                lift={lift}
+                selected={selectedDirectTabIndex >= 0}
+                theme={theme}
+              />
+              {cells}
+            </TabSurface>
+          </Animated.View>
+        </GestureDetector>
+      )}
 
       {overflow ? (
         <TabSurface
@@ -587,9 +625,10 @@ function RouterTabsContent({
           reducedMotion={reducedMotion}
           surfaceComponent={surfaceComponent}
           style={{
-            borderRadius: tabBarHeight / 2,
-            height: tabBarHeight,
-            width: tabBarHeight,
+            borderRadius: overflowSize / 2,
+            height: overflowSize,
+            marginTop: (tabBarHeight - overflowSize) / 2,
+            width: overflowSize,
           }}
           testID={`${testID}-overflow-group`}
           theme={theme}
@@ -918,7 +957,6 @@ function TabSelectionBlob({
   itemHeight,
   lift,
   liquidGlass,
-  nativeLensPressing,
   selected,
   selectionInset,
   offset,
@@ -930,30 +968,19 @@ function TabSelectionBlob({
   /** Shows the lens while a touch scrubs a bar with no selected direct tab. */
   lift: SharedValue<number>;
   liquidGlass: boolean;
-  /** Set when the native lens exists: 1 while it is on screen. */
-  nativeLensPressing?: SharedValue<number>;
   selected: boolean;
   selectionInset: number;
   offset: SharedValue<number>;
   theme: RouterTabsTheme;
 }) {
-  const native = nativeLensPressing !== undefined;
-  const animatedStyle = useAnimatedStyle(() => {
-    if (nativeLensPressing) {
-      return {
-        opacity: selected && nativeLensPressing.value === 0 ? 1 : 0,
-        transform: [{ translateX: offset.value }, { scaleX: 1 }, { scaleY: 1 }],
-      };
-    }
-    return {
-      opacity: selected ? 1 : Math.min(1, lift.value * 2),
-      transform: [
-        { translateX: offset.value },
-        { scaleX: 1 + PRESS_LENS_GROWTH.x * lift.value },
-        { scaleY: 1 + PRESS_LENS_GROWTH.y * lift.value },
-      ],
-    };
-  });
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: selected ? 1 : Math.min(1, lift.value * 2),
+    transform: [
+      { translateX: offset.value },
+      { scaleX: 1 + PRESS_LENS_GROWTH.x * lift.value },
+      { scaleY: 1 + PRESS_LENS_GROWTH.y * lift.value },
+    ],
+  }));
 
   if (cellWidth <= 0) return null;
 
@@ -973,18 +1000,7 @@ function TabSelectionBlob({
         animatedStyle,
       ]}
     >
-      {native ? (
-        // The system bar's resting selection is a flat wash, not a second glass.
-        <View
-          style={{
-            backgroundColor:
-              colorScheme === "dark" ? "rgba(255, 255, 255, 0.14)" : "rgba(0, 0, 0, 0.07)",
-            borderCurve: "continuous",
-            borderRadius: itemHeight / 2,
-            flex: 1,
-          }}
-        />
-      ) : liquidGlass ? (
+      {liquidGlass ? (
         <ExpoGlassView
           colorScheme={colorScheme}
           glassEffectStyle="regular"

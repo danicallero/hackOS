@@ -1,16 +1,16 @@
 /**
- * H55 (#1360): on iOS with Liquid Glass the pressed lens is the native view; the
- * tab cells stay the same accessible Pressables it only draws over.
+ * H55 (#1360): with Liquid Glass the direct group is the system tab bar; a system
+ * selection runs the same press as the hidden TabTrigger cell.
  */
 
 import type React from "react";
 
-jest.mock("@/modules/tab-lens", () => {
+jest.mock("@/modules/system-tab-bar", () => {
   const ReactLib = require("react");
   const Native = jest.requireActual("react-native");
   return {
-    TabLensView: (props: object) =>
-      ReactLib.createElement(Native.View, { ...props, testID: "native-lens" }),
+    SystemTabBarView: (props: object) =>
+      ReactLib.createElement(Native.View, { ...props, testID: "system-bar" }),
   };
 });
 jest.mock("expo-router", () => ({ usePathname: () => "/(tabs)/schedule" }));
@@ -51,14 +51,14 @@ jest.mock("react-native-gesture-handler", () => {
   return {
     GestureHandlerRootView: ({ children }: { children: unknown }) =>
       ReactLib.createElement(Native.View, null, children),
-    Gesture: { Manual: () => chainable(), Pan: () => chainable() },
+    Gesture: { Manual: () => chainable(), Native: () => chainable(), Pan: () => chainable() },
     GestureDetector: ({ children }: { children: unknown }) =>
       ReactLib.createElement(Native.View, null, children),
   };
 });
 jest.mock("react-native-reanimated", () => require("./reanimated-mock").reanimatedMock());
 
-import { screen } from "@testing-library/react-native";
+import { act, screen } from "@testing-library/react-native";
 import type { Href } from "expo-router";
 import { View } from "react-native";
 import { RouterTabs } from "@/components/router-tabs";
@@ -71,28 +71,38 @@ const theme = {
   surface: "#ffffff",
   transparent: "transparent",
 };
-const tabs = ["Schedule", "Scanner", "Account"].map((label) => ({
+const tabs = ["Schedule", "Scanner"].map((label) => ({
   href: `/(tabs)/${label.toLowerCase()}` as Href,
   icon: <View />,
-  keepsIconColors: label === "Account",
   label,
   name: label.toLowerCase(),
+  system: { selectedSymbol: "calendar", symbol: "calendar" },
 }));
 
-describe("native tab lens", () => {
-  it("covers the cells it magnifies and leaves picture icons untinted", async () => {
-    await renderMobile(<RouterTabs tabs={tabs} testID="bar" theme={theme} />);
+describe("system tab bar", () => {
+  it("gets the direct tabs and reports a selection as that tab's press", async () => {
+    const onTabPress = jest.fn();
+    await renderMobile(
+      <RouterTabs onTabPress={onTabPress} tabs={tabs} testID="bar" theme={theme} />,
+    );
 
-    const lens = screen.getByTestId("native-lens");
-    expect(lens.props).toMatchObject({
-      cellCount: 3,
-      cellsTestID: "bar-cells",
-      pointerEvents: "none",
-      selectedIndex: 0,
-      tint: theme.selectedLabel,
-      untintedCells: [2],
-    });
-    expect(screen.getByTestId("bar-cells")).toBeTruthy();
-    expect(screen.getAllByRole("tab")).toHaveLength(3);
+    const bar = screen.getByTestId("system-bar");
+    expect(bar.props.selectedIndex).toBe(0);
+    expect(bar.props.items.map((item: { title: string }) => item.title)).toEqual([
+      "Schedule",
+      "Scanner",
+    ]);
+
+    await act(async () => bar.props.onTabPress({ nativeEvent: { index: 1 } }));
+    expect(onTabPress).toHaveBeenCalledWith(expect.objectContaining({ name: "scanner" }), false);
+  });
+
+  it("keeps the JS cells when a tab has nothing the system bar can draw", async () => {
+    await renderMobile(
+      <RouterTabs tabs={[{ ...tabs[0]!, system: undefined }]} testID="bar" theme={theme} />,
+    );
+
+    expect(screen.queryByTestId("system-bar")).toBeNull();
+    expect(screen.getByRole("tab")).toBeTruthy();
   });
 });
