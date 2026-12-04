@@ -1,7 +1,6 @@
 import {
   ANDROID_RAIL_COLUMN_SIZE,
   effectiveSideInsets,
-  isTabletRailWindow,
   NO_SIDE_REGION,
   navigationSideInsets,
   SIDE_REGION_MIN_SIZE,
@@ -26,16 +25,6 @@ describe("side region", () => {
 
 describe("landscape tablet navigation", () => {
   const noInsets = { left: 0, right: 0 };
-
-  it("reserves a left rail in landscape and restores the bottom bar in portrait", () => {
-    expect(navigationSideInsets(noInsets, null, { width: 1366, height: 1032 }, "ios")).toEqual({
-      left: 200,
-      right: 0,
-    });
-    expect(navigationSideInsets(noInsets, null, { width: 1032, height: 1366 }, "ios")).toEqual(
-      noInsets,
-    );
-  });
 
   it("keeps the Duo inner window on its compact rail", () => {
     expect(navigationSideInsets(noInsets, null, { width: 951, height: 669 }, "ios")).toEqual({
@@ -85,14 +74,15 @@ describe("Android rail column", () => {
   });
 });
 
-describe("isTabletRailWindow", () => {
-  const none = { left: 0, right: 0 };
-  it("flags only wide iOS landscape windows without a system column", () => {
-    expect(isTabletRailWindow(none, null, { width: 1366, height: 1032 }, "ios")).toBe(true);
-    expect(isTabletRailWindow(none, null, { width: 951, height: 669 }, "ios")).toBe(false);
-    expect(isTabletRailWindow(none, null, { width: 1032, height: 1366 }, "ios")).toBe(false);
-    expect(isTabletRailWindow(none, "right", { width: 1366, height: 1032 }, "ios")).toBe(false);
-    expect(isTabletRailWindow(none, null, { width: 1366, height: 1032 }, "android")).toBe(false);
+describe("iPad landscape", () => {
+  it("reserves no side column, so the tabs stay along the bottom (#1360)", () => {
+    const none = { left: 0, right: 0 };
+    for (const window of [
+      { width: 1366, height: 1032 },
+      { width: 1032, height: 1366 },
+    ]) {
+      expect(navigationSideInsets(none, null, window, "ios", true)).toEqual(none);
+    }
   });
 });
 

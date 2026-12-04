@@ -68,8 +68,6 @@ export function routerTabBarVerticalBudget(
   windowHeight: number,
   bottomPadding: number,
   windowWidth = 0,
-  /** The labeled tablet rail lists every destination: height is the only limit. */
-  tabletRail = false,
 ): { direct: number; withoutOverflow: number } {
   const room =
     windowHeight -
@@ -77,7 +75,6 @@ export function routerTabBarVerticalBudget(
     bottomPadding -
     ROUTER_TAB_BAR_VERTICAL_GAP;
   const cells = Math.floor(room / (ROUTER_TAB_BAR_VERTICAL_CELL + 4));
-  if (tabletRail) return { direct: Math.max(2, cells), withoutOverflow: Math.max(2, cells) };
   return {
     direct: Math.min(routerTabBarDirectTabsForWidth(windowWidth), Math.max(2, cells - 1)),
     withoutOverflow: Math.min(

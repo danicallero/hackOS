@@ -4,7 +4,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-cont
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { bookCrease, useDivisionRegion } from "@/lib/fold-region";
 import { SideRegionProvider, sideRegionForInsets } from "@/lib/side-region";
-import { useSideInsets, useTabletRail } from "@/lib/vertical-bar-edge";
+import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { isTabletLandscapeWindow } from "@/lib/window-size";
 import { colors } from "@/theme/colors";
 import { readableContentWidth } from "@/theme/layout";
@@ -36,7 +36,6 @@ export function AdaptiveFrame({
 }) {
   const safeInsets = useSafeAreaInsets();
   const windowSideInsets = useSideInsets();
-  const tabletRail = useTabletRail();
   // The root frame (`padSides` false) lays out beside the system's column and fold. Every other
   // frame is a sheet or modal: its own presentation, whose safe area is already right, so it
   // must not inherit the window's vertical-bar column or fold.
@@ -71,9 +70,7 @@ export function AdaptiveFrame({
           width: "100%",
         }}
       >
-        <SideRegionProvider
-          value={{ ...sideRegionForInsets(insets), tabletRail: root && tabletRail }}
-        >
+        <SideRegionProvider value={sideRegionForInsets(insets)}>
           {padSides ? (
             <SafeAreaProvider
               initialMetrics={{

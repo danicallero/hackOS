@@ -411,9 +411,8 @@ or a fold posture, only on the window the app has right now (`lib/window-size.ts
 - **Other breakpoints.** All live in `lib/window-size.ts`, named, each with the verified
   layout that keeps it off 600/840: `TABLET_TAB_BAR_MIN_WIDTH` (700, so the portrait Fold
   inner display at ~673 dp keeps the phone tab bar), `TABLET_LANDSCAPE_MIN_*` (1100 × 800,
-  the labeled tablet rail; a Duo book at 951 dp keeps the 64 dp column) and
+  the navigator takes the whole window; a Duo book at 951 dp does not) and
   `ANDROID_LIST_DETAIL_MIN_*` (640 × 600, two panes on the Fold inner display in portrait).
-  `SideRegion.tabletRail` marks the labeled rail; nothing infers it from the column width.
   Android has no reserved-region API, so it reserves `ANDROID_RAIL_COLUMN_SIZE` (76 dp,
   the whole symbol bar plus a gap) in route content.
 - **Hardware keyboard.** `modules/hardware-shortcuts` (iOS: iPad keyboard, Mac Designed for
@@ -466,9 +465,8 @@ or a fold posture, only on the window the app has right now (`lib/window-size.ts
   a plain `ScrollView` never insets for them. Foreground content is padded per edge:
   root screens through `contentStyle` in `app/_layout.tsx`, each tab's Stack through
   `useTabStackScreenOptions` (`lib/navigation.ts`; the foldable `TabSlot` stays
-  unpadded so the system can move its native bars into the column). The large
-  tablet sidebar instead pads `TabSlot` itself, keeping native headers aligned
-  with their content without double-padding screens, sheets through `SheetFrame` (which measures the
+  unpadded so the system can move its native bars into the column; Android pads
+  `TabSlot` itself), sheets through `SheetFrame` (which measures the
   sheet's own safe area). Backgrounds still fill the display. The DEV badge clears the
   same side.
 - **Auth and status screens.** `AuthScreen` (`components/auth-ui.tsx`) centers its form with
@@ -485,23 +483,28 @@ or a fold posture, only on the window the app has right now (`lib/window-size.ts
   `test/ui/auth-frame-layout.test.tsx` lays out both variants for book, flat, iPad and phone windows.
 - **Vertical tab bar.** Apple moves bars to the side wherever it reserves a column
   (outer display, inner display in landscape, the outer edge of a Split View half) and
-  keeps horizontal bars on the inner display in portrait. The system only moves bars it
-  owns, so the custom tab bar does it itself: a horizontal inset of at least 56 pt
-  (`lib/side-region.ts`) puts `VerticalTabBar` in that column, on the same side,
-  bottom-aligned below the indicators, symbol only (labels stay the accessibility
-  names), with the overflow circle underneath; the number of direct tabs follows the
-  height left below the indicators (`routerTabBarVerticalBudget`). Landscape iOS
-  windows with at least 600 pt of height also reserve a leading rail. Large
-  landscape windows (at least 1100 × 800 dp) use a 200 dp sidebar with labeled
-  destinations; smaller windows keep the 64 dp symbol rail.
-  Portrait and narrow split-screen windows restore the bottom bar without
-  remounting the screen. A system-owned foldable column takes precedence.
-  The rail is top-aligned below the title band on large landscape windows;
-  smaller foldable windows keep the system-aligned bottom rail.
-  iPad retains its native horizontal header controls; native navigation bars in foldable tab
-  screens span the full window, so the system moves their icon items (back, bell,
-  add, edit) into the same column, above the tab bar; custom views in a toolbar (the
-  filter) stay horizontal.
+  keeps horizontal bars on the inner display in portrait. On a foldable iPhone with
+  Liquid Glass, `modules/system-tab-bar`'s `SystemSideBar` hosts a `UITabBarController`
+  over the whole window, so UIKit places the column around the camera: the direct tabs
+  are `UITab`s, and the overflow is a separate prominent tab (iOS 27) whose `UIMenu`
+  opens from it. It takes touches only on its tabs. The overflow's menu button must
+  already stand over that tab before the touch: a button moved there on press opens its
+  menu in the window's top corner. It is used only while the system reports a vertical
+  bar edge. Android, older systems and binaries without the module use the JS
+  `VerticalTabBar` (symbol only, overflow circle underneath); the number of direct tabs
+  follows the height left below the indicators (`routerTabBarVerticalBudget`).
+  iPad never has a side column: its tabs stay along the bottom in both orientations.
+  Other iOS landscape windows at least 600 pt tall without a system column keep a 64 pt
+  leading column. Native navigation bars in foldable tab screens span the full window,
+  so the system moves their icon items (back, bell, add, edit) into the same column,
+  above the tab bar; custom views in a toolbar (the filter) stay horizontal.
+- **No tab bar while finding a person.** The people finder (`scan/people`,
+  `activities/people`, `others/people`) hides the bar; Back restores it. The embedded
+  finder pane beside the scanner keeps it.
+- **Closing a search.** The iOS 26 close button dismisses the search controller and
+  empties the field without a cancel or text-change event, so lists stayed filtered.
+  `patches/react-native-screens@4.26.2.patch` reports the empty text when editing ends;
+  keep it when upgrading until upstream does.
 - **System behavior kept.** `MainActivity` already declares
   `configChanges="...|screenSize|screenLayout|smallestScreenSize|orientation"`, so
   resizing never recreates the activity, and `windowSoftInputMode="adjustResize"`.
@@ -538,7 +541,7 @@ insets, not by a device model, so they apply wherever the platform reports those
 The iOS 26 toolbar items (`EntryBackToolbar`, symbol buttons) are iOS-only; Android keeps its
 own headers. Untested on a device or emulator so far (no Android foldable run yet).
 
-Not built: native `UITabBarController` tabs (the system would move them itself; the custom Liquid Glass shell is kept), a Jetpack WindowManager fold feature for Android (React Native exposes none; it would need a
+Not built: a Jetpack WindowManager fold feature for Android (React Native exposes none; it would need a
 native module over Jetpack WindowManager `FoldingFeature`), two-pane list/detail
 layouts for expanded windows, and dual-screen devices that span a hinge (Surface Duo).
 The iPhone Duo guidance in the third-party skills is iOS 27.1-specific and was used
@@ -1120,7 +1123,20 @@ they are not device screenshots or proof of native toolbar behavior.
   Android and earlier iOS). In light mode the hackOS adapter uses the native
   interactive `regular` material for the outer tab surface, preserving the
   visible liquid-glass rim used by the app's other floating controls; dark
-  mode keeps the clearer material. Its direct surface is one native gesture
+  mode keeps the clearer material. On iOS 26+ the horizontal bar's direct group is a standalone system `UITabBar`
+  (`modules/system-tab-bar`, #1360), so the glass, the pressed lens, drag,
+  long press, large content viewer and tab accessibility are UIKit's own; the
+  overflow circle stays a separate control 8 pt to its right, as tall as the
+  bar's glass (62 pt on iPhone, 44 pt on iPad, where the bar and the circle are
+  centered together; the view reports the glass through `onGlassLayout`), and
+  without overflow the system bar stands alone. A system
+  selection runs the same `TabTrigger` press as a tap on a JS cell (reselect
+  actions and haptics included), and the selected item follows the route (none
+  while an overflow destination is open). The account tab shows the photo, or
+  the mascot, as a round untinted image. It needs a native rebuild. The rest of
+  this paragraph describes the JS bar used on Android, iOS < 26 and binaries
+  built before the module; the side column is described under "Vertical tab bar".
+  Its direct surface is one native gesture
   surface: it owns every touch from touch-down (the cells' Pressables still
   receive the touch, so they ignore press and long press while the lens is
   shown; VoiceOver and keyboard activation still use them). The lens swells slightly with the bar while a finger is down, glides to the
@@ -1128,9 +1144,7 @@ they are not device screenshots or proof of native toolbar behavior.
   finger; a tap on a distant tab travels the same way. Lift, travel and
   landing run on the UI thread from shared values. The tab switches on release
   (tap or drag) and the lens settles alongside; the animation never holds the
-  navigation back. A refracting "lifted" lens like the system
-  bar's is not reachable with `expo-glass-effect` (its clear glass blurs the
-  center); a native lens is tracked in #1360. A tap or held press
+  navigation back. A tap or held press
   without movement runs that cell's normal press, a drag only switches, while
   the
   separate Others circle remains its own menu (native `MenuView` on iOS; a

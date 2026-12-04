@@ -1,0 +1,16 @@
+diff --git a/ios/RNSSearchBar.mm b/ios/RNSSearchBar.mm
+index 2345734..6c255b0 100644
+--- a/ios/RNSSearchBar.mm
++++ b/ios/RNSSearchBar.mm
+@@ -265,6 +265,11 @@ namespace react = facebook::react;
+ 
+ - (void)searchBarTextDidEndEditing:(UISearchBar *)searchBar
+ {
++  // H55: the iOS 26 close button dismisses the controller and empties the field without
++  // `searchBarCancelButtonClicked:` or `textDidChange:`, which left lists filtered.
++  if (searchBar.text.length == 0) {
++    [self emitOnChangeTextEventWithText:@""];
++  }
+   [self emitOnBlurEvent];
+   [self hideCancelButton];
+ }

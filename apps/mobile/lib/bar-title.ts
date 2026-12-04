@@ -9,8 +9,7 @@ import { SCREEN_TITLE } from "@/theme/screen-title";
  */
 export function useBarTitleOptions(title: string) {
   const side = useSideRegion();
-  // A tablet rail is a side column too: the title shares the bar row with the other tabs' titles.
-  const compact = Boolean(side.edge) || side.tabletRail;
+  const compact = Boolean(side.edge);
   return compact
     ? ({
         title,

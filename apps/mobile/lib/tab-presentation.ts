@@ -37,12 +37,7 @@ export function useTabPresentation(capabilities: string[], context: PersonalTabC
   const { bottom } = useSafeAreaInsets();
   const side = useSideRegion();
   const budget = side.edge
-    ? routerTabBarVerticalBudget(
-        height,
-        routerTabBarBottomPadding(bottom),
-        width,
-        side.tabletRail === true,
-      )
+    ? routerTabBarVerticalBudget(height, routerTabBarBottomPadding(bottom), width)
     : null;
   return tabPresentation(
     capabilities,

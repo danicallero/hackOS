@@ -10,9 +10,11 @@ import {
 } from "expo-router/ui";
 import {
   type ComponentType,
+  createContext,
   forwardRef,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -47,6 +49,14 @@ import {
   useRouterTabBarInsets,
 } from "@/lib/router-tabs-inset";
 import { useSideRegion } from "@/lib/side-region";
+import { useVerticalBarEdge } from "@/lib/vertical-bar-edge";
+import {
+  type SystemOverflow,
+  SystemSideBarView,
+  type SystemTabBarGlass,
+  type SystemTabBarItem,
+  SystemTabBarView,
+} from "@/modules/system-tab-bar";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, CHROME_MIN_FONT_SCALE } from "@/theme/dynamic-type";
 import { type } from "@/theme/tokens";
 
@@ -87,6 +97,16 @@ const PRESS_LENS_GROWTH = { x: 0.12, y: 0.06 };
 const PRESS_BAR_GROWTH = 0.04;
 /** Horizontal travel that turns a press into a scrub. */
 const TAB_SCRUB_SLOP = 8;
+/**
+ * The system bar's glass before it has reported its own (62 pt on iPhone, 21 pt in from
+ * each side of an 83 pt frame; narrower and 44 pt tall on iPad).
+ */
+const SYSTEM_BAR_INSET = 21;
+const SYSTEM_BAR_PHONE_GLASS_HEIGHT = 62;
+const SYSTEM_BAR_HEIGHT = 83;
+const SYSTEM_BAR_ACCESSORY_GAP = 8;
+/** The system bar's glass height, for an overflow control standing beside it. */
+const SystemGlassHeightContext = createContext<number | null>(null);
 
 export type RouterTabsSurfaceMode = "liquid-glass" | "opaque";
 export type RouterTabsColorScheme = "auto" | "light" | "dark";
@@ -117,6 +137,14 @@ export function isRouterTabsLiquidGlassAvailable(): boolean {
   return (Platform.OS === "ios" || Platform.OS === "macos") && isLiquidGlassAvailable();
 }
 
+/**
+ * H55 (#1360): the height of the system bar's glass when the horizontal bar uses
+ * it, so an overflow control can match; null when the shell draws its own cells.
+ */
+export function useSystemTabBarGlassHeight(): number | null {
+  return useContext(SystemGlassHeightContext);
+}
+
 /** A direct cell in the visual tab bar. The caller owns icon rendering. */
 export interface RouterTabItem {
   /** Expo Router destination for this direct tab. */
@@ -137,7 +165,14 @@ export interface RouterTabItem {
   isActive?: (pathname: string) => boolean;
   /** Optional stable selector for native UI tests. */
   testID?: string;
+  /**
+   * What the system tab bar draws for this cell, since it cannot render `icon`.
+   * iOS 26 uses the system bar only when every direct tab has one.
+   */
+  system?: Pick<SystemTabBarItem, "symbol" | "selectedSymbol" | "picture">;
 }
+
+export type SystemTabBarOverflow = SystemOverflow & { onSelect: (id: string) => void };
 
 /** A route registered with Expo Router, including hidden overflow routes. */
 export interface RouterTabRoute {
@@ -169,6 +204,10 @@ export interface RouterTabsProps {
   routes?: RouterTabRoute[];
   /** Ready-to-render overflow control; it is placed in its own circle. */
   overflow?: ReactNode;
+  /** The same overflow for the system side column, which draws its own tab and menu. */
+  systemOverflow?: SystemTabBarOverflow;
+  /** Takes the bar away on screens that are a task of their own, such as a finder. */
+  hidden?: boolean;
   /** Side effects for ordinary direct-tab presses, such as haptics. */
   onTabPress?: (tab: RouterTabItem, wasSelected: boolean) => void;
   /** Side effects after a direct tab release, including a scrub selection. */
@@ -200,6 +239,8 @@ export function RouterTabs({
   onTabPress,
   onTabSelect,
   overflow,
+  systemOverflow,
+  hidden = false,
   routes,
   tabs,
   fallbackTheme,
@@ -216,13 +257,13 @@ export function RouterTabs({
   const directTabs = tabs.slice(0, directTabLimit);
   const registeredRoutes = routes ?? tabs.map(({ href, name }) => ({ href, name }));
   const sideRegion = useSideRegion();
-  const tabletSidebar =
-    sideRegion.tabletRail === true || (Platform.OS === "android" && sideRegion.edge !== null);
-  const slotPadding = tabletSidebar
-    ? sideRegion.edge === "right"
-      ? { paddingRight: sideRegion.size }
-      : { paddingLeft: sideRegion.size }
-    : {};
+  // Android reserves the column itself, so its content stands beside the bar.
+  const slotPadding =
+    Platform.OS === "android" && sideRegion.edge !== null
+      ? sideRegion.edge === "right"
+        ? { paddingRight: sideRegion.size }
+        : { paddingLeft: sideRegion.size }
+      : {};
 
   if (__DEV__ && tabs.length > directTabLimit) {
     console.warn(
@@ -237,17 +278,20 @@ export function RouterTabs({
         <View style={{ flex: 1, ...slotPadding }}>
           <TabSlot style={{ flex: 1 }} />
         </View>
-        <RouterTabsContent
-          colorScheme={colorScheme}
-          directTabs={directTabs}
-          liquidGlass={liquidGlass}
-          onTabPress={onTabPress}
-          onTabSelect={onTabSelect}
-          overflow={overflow}
-          surfaceComponent={surfaceComponent}
-          testID={testID}
-          theme={resolvedTheme}
-        />
+        {hidden ? null : (
+          <RouterTabsContent
+            colorScheme={colorScheme}
+            directTabs={directTabs}
+            liquidGlass={liquidGlass}
+            onTabPress={onTabPress}
+            onTabSelect={onTabSelect}
+            overflow={overflow}
+            systemOverflow={systemOverflow}
+            surfaceComponent={surfaceComponent}
+            testID={testID}
+            theme={resolvedTheme}
+          />
+        )}
         <TabList style={{ display: "none" }}>
           {registeredRoutes.map(({ href, name }) => (
             <TabTrigger key={name} href={href} name={name} />
@@ -265,6 +309,7 @@ interface RouterTabsContentProps {
   onTabPress?: (tab: RouterTabItem, wasSelected: boolean) => void;
   onTabSelect?: (index: number) => void;
   overflow?: ReactNode;
+  systemOverflow?: SystemTabBarOverflow;
   surfaceComponent: RouterTabsSurfaceComponent;
   testID: string;
   theme: RouterTabsTheme;
@@ -277,12 +322,14 @@ function RouterTabsContent({
   onTabPress,
   onTabSelect,
   overflow,
+  systemOverflow,
   surfaceComponent,
   testID,
   theme,
 }: RouterTabsContentProps) {
   const pathname = usePathname();
   const sideRegion = useSideRegion();
+  const systemBarEdge = useVerticalBarEdge();
   const {
     tabBarBottomPadding: bottomPadding,
     tabBarHeight,
@@ -456,8 +503,36 @@ function RouterTabsContent({
     transform: [{ scale: 1 + PRESS_BAR_GROWTH * lift.value }],
   }));
 
+  // H55 (#1360): on iOS 26 the direct group is a real UITabBar, so the lens, the
+  // drag and its accessibility are the system's. The cells stay mounted, hidden,
+  // because their TabTrigger press is what a system selection runs.
+  const NativeTabBar =
+    liquidGlass && directTabs.every((tab) => tab.system) ? SystemTabBarView : null;
+  const [glass, setGlass] = useState<SystemTabBarGlass | null>(null);
+  const glassHeight = glass?.height ?? SYSTEM_BAR_PHONE_GLASS_HEIGHT;
+  const overflowSize = NativeTabBar ? glassHeight : tabBarHeight;
+  const systemItems = () =>
+    directTabs.map((tab) => ({
+      ...(tab.system as NonNullable<RouterTabItem["system"]>),
+      testID: tab.testID ?? `${testID}-${tab.name}`,
+      title: tab.label,
+    }));
+  const nativeGesture = useMemo(
+    () =>
+      NativeTabBar
+        ? Gesture.Native().blocksExternalGesture(...(dockBackGesture ? [dockBackGesture] : []))
+        : null,
+    [NativeTabBar, dockBackGesture],
+  );
+
   const sideEdge = sideRegion.edge;
-  if (sideEdge) {
+  // Only where the system itself keeps a vertical bar (a foldable iPhone): elsewhere its
+  // tab bar controller would draw a horizontal one.
+  const NativeSideBar =
+    NativeTabBar && systemBarEdge !== null && (!overflow || systemOverflow)
+      ? SystemSideBarView
+      : null;
+  if (sideEdge && !NativeSideBar) {
     return (
       <VerticalTabBar
         colorScheme={colorScheme}
@@ -470,13 +545,91 @@ function RouterTabsContent({
         edge={sideEdge}
         size={sideRegion.size}
         surfaceComponent={surfaceComponent}
-        tabletRail={sideRegion.tabletRail === true}
         testID={testID}
         theme={theme}
         bottomPadding={bottomPadding}
       />
     );
   }
+
+  const cells = directTabs.map((tab, index) => (
+    <TabTrigger key={tab.name} asChild name={tab.name}>
+      <RouterTabButton
+        activeOverride={tab.isActive ? isTabActive(pathname, tab) : undefined}
+        icon={tab.icon}
+        label={tab.label}
+        registerPress={(press) => {
+          tabPresses.current[index] = press;
+        }}
+        gestureOwnsTouch={() => pressing.value === 1}
+        onTabPress={(fromGesture) => {
+          // The bar gesture already moves the lens; this path is VoiceOver and keyboards.
+          const targetOffset = index * directTabCellWidth;
+          if (!fromGesture)
+            selectionOffset.value = reducedMotion
+              ? targetOffset
+              : withSpring(targetOffset, TAB_SELECTION_SPRING);
+          onTabPress?.(tab, index === selectedDirectTabIndex);
+        }}
+        selectedIcon={tab.selectedIcon}
+        itemHeight={tabItemHeight}
+        testID={tab.testID ?? `${testID}-${tab.name}`}
+        theme={theme}
+      />
+    </TabTrigger>
+  ));
+
+  if (sideEdge && NativeSideBar) {
+    return (
+      <View
+        pointerEvents="box-none"
+        style={{ bottom: 0, left: 0, position: "absolute", right: 0, top: 0, zIndex: 10 }}
+        testID={`${testID}-vertical`}
+      >
+        <NativeSideBar
+          colorScheme={colorScheme}
+          items={systemItems()}
+          onOverflowSelect={({ nativeEvent }) => systemOverflow?.onSelect(nativeEvent.id)}
+          onTabPress={({ nativeEvent }) => pressTab(nativeEvent.index)}
+          overflow={systemOverflow ?? null}
+          selectedIndex={selectedDirectTabIndex}
+          style={{ flex: 1 }}
+          tint={theme.selectedLabel}
+        />
+        <View style={{ display: "none" }}>{cells}</View>
+      </View>
+    );
+  }
+
+  const overflowControl = overflow ? (
+    <TabSurface
+      colorScheme={colorScheme}
+      liquidGlass={liquidGlass}
+      reducedMotion={reducedMotion}
+      surfaceComponent={surfaceComponent}
+      style={{
+        borderRadius: overflowSize / 2,
+        height: overflowSize,
+        width: overflowSize,
+        // Beside the system glass, wherever it centered itself.
+        ...(NativeTabBar
+          ? {
+              position: "absolute",
+              top: (tabBarHeight - overflowSize) / 2,
+              ...(glass
+                ? { left: glass.x + glass.width + SYSTEM_BAR_ACCESSORY_GAP }
+                : { right: SYSTEM_BAR_INSET }),
+            }
+          : null),
+      }}
+      testID={`${testID}-overflow-group`}
+      theme={theme}
+    >
+      <SystemGlassHeightContext.Provider value={NativeTabBar ? glassHeight : null}>
+        {overflow}
+      </SystemGlassHeightContext.Provider>
+    </TabSurface>
+  ) : null;
 
   return (
     <View
@@ -487,88 +640,78 @@ function RouterTabsContent({
         gap: 8,
         left: 0,
         paddingBottom: bottomPadding,
-        paddingHorizontal: Math.max(ROUTER_TAB_BAR_HORIZONTAL_PADDING, bottomPadding),
+        paddingHorizontal: NativeTabBar
+          ? 0
+          : Math.max(ROUTER_TAB_BAR_HORIZONTAL_PADDING, bottomPadding),
         paddingTop: tabBarVerticalPadding,
         position: "absolute",
         right: 0,
         zIndex: 10,
       }}
     >
-      <GestureDetector gesture={tabScrubGesture}>
-        <Animated.View
-          testID={`${testID}-direct-group`}
-          onLayout={({ nativeEvent }) => {
-            const width = nativeEvent.layout.width;
-            setDirectGroupWidth((current) => (current === width ? current : width));
-          }}
-          style={[{ flex: 1, height: tabBarHeight }, barGrowthStyle]}
-        >
-          <TabSurface
-            colorScheme={colorScheme}
-            liquidGlass={liquidGlass}
-            reducedMotion={reducedMotion}
-            surfaceComponent={surfaceComponent}
-            style={{ borderRadius: tabBarHeight / 2, flex: 1 }}
-            theme={theme}
+      {NativeTabBar && nativeGesture ? (
+        <GestureDetector gesture={nativeGesture}>
+          <View
+            collapsable={false}
+            style={{ flex: 1, height: tabBarHeight }}
+            testID={`${testID}-direct-group`}
           >
-            <TabSelectionBlob
-              cellWidth={directTabCellWidth}
+            <NativeTabBar
               colorScheme={colorScheme}
-              itemHeight={tabItemHeight}
-              liquidGlass={liquidGlass}
-              selectionInset={tabItemVerticalInset}
-              offset={selectionOffset}
-              lift={lift}
-              selected={selectedDirectTabIndex >= 0}
-              theme={theme}
+              hasAccessory={Boolean(overflow)}
+              items={systemItems()}
+              onGlassLayout={({ nativeEvent }) => setGlass(nativeEvent)}
+              onTabPress={({ nativeEvent }) => pressTab(nativeEvent.index)}
+              selectedIndex={selectedDirectTabIndex}
+              style={{
+                height: SYSTEM_BAR_HEIGHT,
+                left: 0,
+                position: "absolute",
+                right: 0,
+                top: (tabBarHeight - glassHeight) / 2 - (glass?.y ?? 0),
+              }}
+              tint={theme.selectedLabel}
             />
-            {directTabs.map((tab, index) => (
-              <TabTrigger key={tab.name} asChild name={tab.name}>
-                <RouterTabButton
-                  activeOverride={tab.isActive ? isTabActive(pathname, tab) : undefined}
-                  icon={tab.icon}
-                  label={tab.label}
-                  registerPress={(press) => {
-                    tabPresses.current[index] = press;
-                  }}
-                  gestureOwnsTouch={() => pressing.value === 1}
-                  onTabPress={(fromGesture) => {
-                    // The bar gesture already moves the lens; this path is VoiceOver and keyboards.
-                    const targetOffset = index * directTabCellWidth;
-                    if (!fromGesture)
-                      selectionOffset.value = reducedMotion
-                        ? targetOffset
-                        : withSpring(targetOffset, TAB_SELECTION_SPRING);
-                    onTabPress?.(tab, index === selectedDirectTabIndex);
-                  }}
-                  selectedIcon={tab.selectedIcon}
-                  itemHeight={tabItemHeight}
-                  testID={tab.testID ?? `${testID}-${tab.name}`}
-                  theme={theme}
-                />
-              </TabTrigger>
-            ))}
-          </TabSurface>
-        </Animated.View>
-      </GestureDetector>
+            {overflowControl}
+            <View style={{ display: "none" }}>{cells}</View>
+          </View>
+        </GestureDetector>
+      ) : (
+        <GestureDetector gesture={tabScrubGesture}>
+          <Animated.View
+            testID={`${testID}-direct-group`}
+            onLayout={({ nativeEvent }) => {
+              const width = nativeEvent.layout.width;
+              setDirectGroupWidth((current) => (current === width ? current : width));
+            }}
+            style={[{ flex: 1, height: tabBarHeight }, barGrowthStyle]}
+          >
+            <TabSurface
+              colorScheme={colorScheme}
+              liquidGlass={liquidGlass}
+              reducedMotion={reducedMotion}
+              surfaceComponent={surfaceComponent}
+              style={{ borderRadius: tabBarHeight / 2, flex: 1 }}
+              theme={theme}
+            >
+              <TabSelectionBlob
+                cellWidth={directTabCellWidth}
+                colorScheme={colorScheme}
+                itemHeight={tabItemHeight}
+                liquidGlass={liquidGlass}
+                selectionInset={tabItemVerticalInset}
+                offset={selectionOffset}
+                lift={lift}
+                selected={selectedDirectTabIndex >= 0}
+                theme={theme}
+              />
+              {cells}
+            </TabSurface>
+          </Animated.View>
+        </GestureDetector>
+      )}
 
-      {overflow ? (
-        <TabSurface
-          colorScheme={colorScheme}
-          liquidGlass={liquidGlass}
-          reducedMotion={reducedMotion}
-          surfaceComponent={surfaceComponent}
-          style={{
-            borderRadius: tabBarHeight / 2,
-            height: tabBarHeight,
-            width: tabBarHeight,
-          }}
-          testID={`${testID}-overflow-group`}
-          theme={theme}
-        >
-          {overflow}
-        </TabSurface>
-      ) : null}
+      {NativeTabBar ? null : overflowControl}
     </View>
   );
 }
@@ -592,7 +735,6 @@ function VerticalTabBar({
   edge,
   size,
   surfaceComponent,
-  tabletRail,
   testID,
   theme,
 }: {
@@ -607,15 +749,14 @@ function VerticalTabBar({
   edge: "left" | "right";
   size: number;
   surfaceComponent: RouterTabsSurfaceComponent;
-  tabletRail: boolean;
   testID: string;
   theme: RouterTabsTheme;
 }) {
   const cell = ROUTER_TAB_BAR_VERTICAL_CELL;
   // The system's own column (its back, bell and add controls) is 44 pt wide, 20 pt in from the
   // display's edge. The bar's cells match that, in a pill with a 4 pt rim, centered on the same line.
-  const barWidth = tabletRail ? size - 24 : ROUTER_TAB_BAR_VERTICAL_WIDTH;
-  const columnInset = tabletRail ? 12 : 20 - (barWidth - cell) / 2;
+  const barWidth = ROUTER_TAB_BAR_VERTICAL_WIDTH;
+  const columnInset = 20 - (barWidth - cell) / 2;
   return (
     <View
       pointerEvents="box-none"
@@ -623,8 +764,7 @@ function VerticalTabBar({
         alignItems: edge === "right" ? "flex-end" : "flex-start",
         bottom: 0,
         gap: 8,
-        justifyContent: tabletRail ? "flex-start" : "flex-end",
-        paddingTop: tabletRail ? 88 : 0,
+        justifyContent: "flex-end",
         paddingBottom: bottomPadding,
         ...(edge === "right" ? { paddingRight: columnInset } : { paddingLeft: columnInset }),
         position: "absolute",
@@ -642,10 +782,9 @@ function VerticalTabBar({
         surfaceComponent={surfaceComponent}
         style={{
           alignItems: "center",
-          borderRadius: tabletRail ? 20 : barWidth / 2,
+          borderRadius: barWidth / 2,
           flexDirection: "column",
           gap: 4,
-          paddingHorizontal: tabletRail ? 4 : 0,
           paddingVertical: 4,
           width: barWidth,
         }}
@@ -664,7 +803,6 @@ function VerticalTabBar({
               testID={tab.testID ?? `${testID}-${tab.name}`}
               theme={theme}
               vertical
-              labelled={tabletRail}
             />
           </TabTrigger>
         ))}
@@ -748,7 +886,6 @@ type RouterTabButtonProps = Omit<TabTriggerSlotProps, "children"> & {
   gestureOwnsTouch?: () => boolean;
   /** Symbol only, with its own selection lens: the bar stands in a narrow side column. */
   vertical?: boolean;
-  labelled?: boolean;
 };
 
 const RouterTabButton = forwardRef<View, RouterTabButtonProps>(function RouterTabButton(
@@ -768,7 +905,6 @@ const RouterTabButton = forwardRef<View, RouterTabButtonProps>(function RouterTa
     selectedIcon,
     theme,
     vertical = false,
-    labelled = false,
     ...props
   },
   ref,
@@ -780,7 +916,7 @@ const RouterTabButton = forwardRef<View, RouterTabButtonProps>(function RouterTa
     onPress?.(GESTURE_PRESS_EVENT);
   });
   if (vertical) {
-    // Foldable columns keep symbols; the wider tablet sidebar can show the labels.
+    // Side columns keep symbols; the labels stay the accessibility names.
     return (
       <Pressable
         ref={ref}
@@ -799,34 +935,14 @@ const RouterTabButton = forwardRef<View, RouterTabButtonProps>(function RouterTa
           alignItems: "center",
           backgroundColor: isFocused ? theme.selectedSurface : theme.transparent,
           borderCurve: "continuous",
-          borderRadius: labelled ? 16 : itemHeight / 2,
-          flexDirection: labelled ? "row" : "column",
-          gap: labelled ? 12 : 0,
+          borderRadius: itemHeight / 2,
           minHeight: itemHeight,
-          justifyContent: labelled ? "flex-start" : "center",
-          paddingHorizontal: labelled ? 12 : 0,
-          paddingVertical: labelled ? 10 : 0,
+          justifyContent: "center",
           opacity: pressed ? 0.65 : 1,
-          width: labelled ? "100%" : itemHeight,
+          width: itemHeight,
         })}
       >
         {isFocused ? (selectedIcon ?? icon) : icon}
-        {labelled ? (
-          <Text
-            maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-            adjustsFontSizeToFit
-            minimumFontScale={CHROME_MIN_FONT_SCALE}
-            numberOfLines={1}
-            style={{
-              color: theme.label,
-              flex: 1,
-              fontSize: type.callout.fontSize,
-              fontWeight: isFocused ? "600" : "400",
-            }}
-          >
-            {label}
-          </Text>
-        ) : null}
       </Pressable>
     );
   }
