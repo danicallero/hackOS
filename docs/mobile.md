@@ -1128,9 +1128,16 @@ they are not device screenshots or proof of native toolbar behavior.
   finger; a tap on a distant tab travels the same way. Lift, travel and
   landing run on the UI thread from shared values. The tab switches on release
   (tap or drag) and the lens settles alongside; the animation never holds the
-  navigation back. A refracting "lifted" lens like the system
-  bar's is not reachable with `expo-glass-effect` (its clear glass blurs the
-  center); a native lens is tracked in #1360. A tap or held press
+  navigation back. On iOS 26+ (horizontal bar) the pressed lens is native (`modules/tab-lens`,
+  #1360): it watches the touch on the direct group without claiming it, so the
+  JS gesture still owns navigation, and Core Animation runs the lift, drag and
+  landing without a JS or React frame. The lens is `clear` glass (refraction at
+  the rim) carrying a 1.15x copy of the cells painted in the selection tint
+  (the account photo keeps its colors), while a mask hides the real cells under
+  it so the center stays sharp; the resting selection is then a flat wash.
+  Android, iOS < 26 and binaries built before the module keep the JS lens
+  described above. It ships in the native binary, so it needs a rebuild.
+  A tap or held press
   without movement runs that cell's normal press, a drag only switches, while
   the
   separate Others circle remains its own menu (native `MenuView` on iOS; a
