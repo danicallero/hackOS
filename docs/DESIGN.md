@@ -1558,15 +1558,13 @@ architecture: [`mobile.md`](./mobile.md).**
   the full display width and panes apply their own reading limits. Sheets keep
   their content cap. Every screen paints `colors.background` (stacks get it from
   `useTabStackScreenOptions` and the root navigator), never the fixed-black
-  navigation canvas. Top-level titles share one bar row beside a rail
+  navigation canvas. Top-level titles share one bar row beside a side column
   (`useBarTitleOptions`). A capped form column in an expanded window starts at
   the leading edge under the native title instead of floating centered.
   Nothing may remount or reset on a resize, because foldables resize mid-task. Details in
   [`mobile.md`](./mobile.md#foldables-and-large-screens).
-  On iOS, landscape windows at least 600 pt tall use a leading navigation rail;
-  portrait and narrower split-screen windows keep bottom navigation. A system
-  side column takes precedence over the app's leading rail. Content clears the
-  rail and reflows without remounting; iPad retains native horizontal headers.
+  iPad keeps bottom tabs in both orientations, never a sidebar. A foldable iPhone's
+  side column is the system's own tab bar. Content reflows without remounting.
 - **Tab budget is hard.** Every platform uses the custom Expo Router shell in
   `components/router-tabs.tsx`: iOS 26+ renders Liquid Glass surfaces, while
   earlier iOS and Android use the same geometry with solid surfaces. Five total

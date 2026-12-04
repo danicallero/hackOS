@@ -1,1 +1,1 @@
-{ "platforms": ["apple"], "apple": { "modules": ["SystemTabBarModule"] } }
+{ "platforms": ["apple"], "apple": { "modules": ["SystemTabBarModule", "SystemSideBarModule"] } }

@@ -54,11 +54,11 @@ export function useTabStackScreenOptions() {
       // One page color for every tab screen (not the fixed-black navigation canvas).
       contentStyle: {
         backgroundColor: colors.background,
-        paddingLeft: (side.tabletRail || slotPadsSide) && side.edge === "left" ? 0 : left,
-        paddingRight: (side.tabletRail || slotPadsSide) && side.edge === "right" ? 0 : right,
+        paddingLeft: slotPadsSide && side.edge === "left" ? 0 : left,
+        paddingRight: slotPadsSide && side.edge === "right" ? 0 : right,
       },
     }),
-    [left, right, slotPadsSide, side.edge, side.tabletRail],
+    [left, right, slotPadsSide, side.edge],
   );
 }
 

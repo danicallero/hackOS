@@ -16,7 +16,9 @@ available on every platform:
 - On iOS 26+ the horizontal direct group is a standalone system `UITabBar`
   (the local `modules/system-tab-bar` Expo module, #1360) when every direct tab
   provides `system`; the scrub and lens described below are the JS path used
-  otherwise.
+  otherwise. Where the system keeps a vertical bar (a foldable iPhone), a
+  `UITabBarController` draws it and `systemOverflow` supplies the separate overflow
+  tab and its menu.
 - The direct surface is one continuous scrub area. Native Liquid Glass uses a
   `clear` outer surface and a separate interactive `regular` frosted pill that
   follows the finger; opaque fallbacks use the matching theme lens.
@@ -204,6 +206,7 @@ inactive/active rendering.
 | `theme` | yes | Semantic colors and optional shadow for both rendering paths. |
 | `routes` | no | Complete hidden + direct route registry. Defaults to descriptors derived from `tabs`. |
 | `overflow` | no | Ready-to-render overflow control placed in its own perfect circle. |
+| `systemOverflow` | no | The overflow as data (`title`, `symbol`, `testID`, `selected`, `items`, `onSelect`) for the system side column. |
 | `maxDirectTabs` | no | Direct-cell budget when `overflow` exists. Defaults to 4. |
 | `maxTabsWithoutOverflow` | no | Direct-cell budget when `overflow` is absent. Defaults to 5. |
 | `fallbackTheme` | no | Partial theme used only by the opaque fallback when the screen's scheme differs from the system scheme. |
@@ -409,15 +412,10 @@ The navigation theme canvas matches the semantic screen background, including
 native stack views beneath system side columns. The clear area behind a floating
 rail/sidebar must not expose the navigation library's default canvas color.
 
-On iOS landscape windows at least 600 pt tall, the app reserves a leading
-column for the vertical tab surface. In large landscape windows (at least
-1100 × 800 pt), the navigator fills the window and the rail is top-aligned below
-the title band with a 200 pt labeled sidebar; smaller foldable windows keep
-their bottom-aligned symbol rail.
-A system-provided side column takes
-precedence. The vertical budget follows both available height and the width
-class, keeping up to six tablet destinations visible when they fit. Portrait
-and narrower windows restore the horizontal surface without remounting routes.
+iPad keeps the horizontal bar in both orientations. Other iOS landscape windows at
+least 600 pt tall without a system column reserve a 64 pt leading column for the
+vertical tab surface; a system-provided column takes precedence. Rotating or
+resizing never remounts routes.
 
 The outer wrapper uses at least 16 pt horizontal display padding and derives
 its bottom gap from `react-native-safe-area-context`. The overflow control is
@@ -494,7 +492,7 @@ the usual cause of lists ending too high.
 | iOS 26+ | Native Liquid Glass: a clear outer surface plus a regular frosted interactive selection pill | Expo Router triggers + native `MenuView` overflow | Keep content edge-to-edge and use the inset hook for reachable endings. |
 | iOS <26 | Opaque color-scheme-aware surface with matching geometry | Same | Supply `fallbackTheme` for screens with an explicit dark surface. |
 | Android | Opaque color-scheme-aware surface with matching geometry | Same trigger contract; hackOS's `OpaqueRouterTabs` adapter renders a hand-rolled card menu here instead of `MenuView`'s Compose `DropdownMenu` fallback, to match the iOS card look (see `navigation.md`) | Ensure the app has Gesture Handler/Reanimated configured; use the inset hook for navigation-bar clearance. |
-| iPad / regular tablet width | Up to six direct cells; leading rail in landscape, thinner horizontal bar in portrait | Same | Treat window size and orientation as layout policy, preserving the selected route across rotation. |
+| iPad / regular tablet width | Up to six direct cells; thinner horizontal bar in both orientations | Same | Treat window size and orientation as layout policy, preserving the selected route across rotation. |
 
 `expo-glass-effect` is the material seam. The reusable shell checks the same
 real Liquid Glass availability gate used by `GlassView`; it does not assume

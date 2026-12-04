@@ -1,23 +1,25 @@
 /**
  * H55 (#1360): with Liquid Glass the direct group is the system tab bar; a system
- * selection runs the same press as the hidden TabTrigger cell.
+ * selection runs the same press as the hidden TabTrigger cell. The foldable column is the
+ * system's too, and the overflow stands beside the glass wherever the bar centered it.
  */
 
 jest.mock("@/modules/system-tab-bar", () => {
   const ReactLib = require("react");
   const Native = jest.requireActual("react-native");
-  return {
-    SystemTabBarView: (props: object) =>
-      ReactLib.createElement(Native.View, { ...props, testID: "system-bar" }),
-  };
+  const view = (testID: string) => (props: object) =>
+    ReactLib.createElement(Native.View, { ...props, testID });
+  return { SystemSideBarView: view("system-side-bar"), SystemTabBarView: view("system-bar") };
 });
+let mockBarEdge: "right" | null = null;
+jest.mock("@/lib/vertical-bar-edge", () => ({ useVerticalBarEdge: () => mockBarEdge }));
 jest.mock("expo-router", () => ({ usePathname: () => "/(tabs)/schedule" }));
 jest.mock("expo-router/ui", () => require("./router-tabs-mocks").expoRouterUiMock());
 jest.mock("expo-glass-effect", () => ({
-  GlassView: ({ children }: { children: unknown }) => {
+  GlassView: (props: object) => {
     const ReactLib = require("react");
     const Native = jest.requireActual("react-native");
-    return ReactLib.createElement(Native.View, null, children);
+    return ReactLib.createElement(Native.View, props);
   },
   isLiquidGlassAvailable: () => true,
 }));
@@ -30,6 +32,7 @@ import { act, screen } from "@testing-library/react-native";
 import type { Href } from "expo-router";
 import { View } from "react-native";
 import { RouterTabs } from "@/components/router-tabs";
+import { SideRegionProvider } from "@/lib/side-region";
 import { renderMobile } from "./render";
 import { routerTabsTheme } from "./router-tabs-mocks";
 
@@ -57,6 +60,53 @@ describe("system tab bar", () => {
 
     await act(async () => bar.props.onTabPress({ nativeEvent: { index: 1 } }));
     expect(onTabPress).toHaveBeenCalledWith(expect.objectContaining({ name: "scanner" }), false);
+  });
+
+  it("puts the overflow 8 pt beside the glass, as tall as it is", async () => {
+    await renderMobile(
+      <RouterTabs overflow={<View />} tabs={tabs} testID="bar" theme={routerTabsTheme} />,
+    );
+
+    await act(async () =>
+      screen.getByTestId("system-bar").props.onGlassLayout({
+        nativeEvent: { height: 44, width: 570, x: 200, y: 0 },
+      }),
+    );
+
+    expect(screen.getByTestId("bar-overflow-group")).toHaveStyle({
+      height: 44,
+      left: 778,
+      width: 44,
+    });
+  });
+
+  it("hands the foldable column and its overflow to the system side bar", async () => {
+    mockBarEdge = "right";
+    const onSelect = jest.fn();
+    await renderMobile(
+      <SideRegionProvider value={{ edge: "right", size: 84 }}>
+        <RouterTabs
+          overflow={<View />}
+          systemOverflow={{
+            items: [],
+            onSelect,
+            selected: false,
+            symbol: "ellipsis",
+            testID: "others",
+            title: "Others",
+          }}
+          tabs={tabs}
+          testID="bar"
+          theme={routerTabsTheme}
+        />
+      </SideRegionProvider>,
+    );
+    mockBarEdge = null;
+
+    const bar = screen.getByTestId("system-side-bar");
+    await act(async () => bar.props.onOverflowSelect({ nativeEvent: { id: "contacts" } }));
+    expect(onSelect).toHaveBeenCalledWith("contacts");
+    expect(screen.queryByTestId("system-bar")).toBeNull();
   });
 
   it("keeps the JS cells when a tab has nothing the system bar can draw", async () => {

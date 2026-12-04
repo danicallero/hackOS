@@ -12,7 +12,10 @@ export type SystemTabBarItem = {
   picture?: { uri: string; headers: Record<string, string>; fallbackUri: string };
 };
 
-export type SystemTabBarViewProps = ViewProps & {
+/** Where the bar's glass stands, in the view's coordinates. */
+export type SystemTabBarGlass = { x: number; y: number; width: number; height: number };
+
+type SystemBarProps = ViewProps & {
   items: SystemTabBarItem[];
   /** -1 when no direct tab is selected. */
   selectedIndex: number;
@@ -21,11 +24,36 @@ export type SystemTabBarViewProps = ViewProps & {
   onTabPress: (event: NativeSyntheticEvent<{ index: number }>) => void;
 };
 
+export type SystemTabBarViewProps = SystemBarProps & {
+  /** Leaves room for a round control 8 pt to the right of the glass. */
+  hasAccessory: boolean;
+  onGlassLayout: (event: NativeSyntheticEvent<SystemTabBarGlass>) => void;
+};
+
+/** The overflow destinations of the side column, behind their own separate tab. */
+export type SystemOverflow = {
+  title: string;
+  /** The ellipsis, or the symbol of the open destination. */
+  symbol: string;
+  testID: string;
+  selected: boolean;
+  items: { id: string; title: string; symbol: string; selected: boolean }[];
+};
+
+export type SystemSideBarViewProps = SystemBarProps & {
+  overflow: SystemOverflow | null;
+  onOverflowSelect: (event: NativeSyntheticEvent<{ id: string }>) => void;
+};
+
 /**
  * H55 (#1360): iOS-only; null elsewhere and on a binary built before the module
  * existed, so the tab bar keeps its JS cells. Callers also check Liquid Glass (iOS 26+).
  */
-export const SystemTabBarView: ComponentType<SystemTabBarViewProps> | null =
-  Platform.OS === "ios" && requireOptionalNativeModule("SystemTabBar")
-    ? requireNativeView<SystemTabBarViewProps>("SystemTabBar")
+function nativeView<Props>(name: string): ComponentType<Props> | null {
+  return Platform.OS === "ios" && requireOptionalNativeModule(name)
+    ? requireNativeView<Props>(name)
     : null;
+}
+
+export const SystemTabBarView = nativeView<SystemTabBarViewProps>("SystemTabBar");
+export const SystemSideBarView = nativeView<SystemSideBarViewProps>("SystemSideBar");

@@ -22,7 +22,8 @@ import {
   RouterTabs,
   type RouterTabsSurfaceProps,
   type RouterTabsTheme,
-  systemTabBarGlassHeight,
+  type SystemTabBarOverflow,
+  useSystemTabBarGlassHeight,
 } from "@/components/router-tabs";
 import { SymbolView } from "@/components/symbol";
 import { UserAvatar } from "@/components/user-avatar";
@@ -347,6 +348,30 @@ export function OpaqueRouterTabs({ capabilities, hasQueueItems, account }: Opaqu
       testID: `opaque-tab-${key}`,
     };
   });
+  const overflow = useOverflowDestinations(overflowIds);
+  const systemOverflow: SystemTabBarOverflow | undefined =
+    overflowIds.length > 0
+      ? {
+          items: overflow.items.map(({ id, title }) => ({
+            id,
+            selected: id === overflow.activeOverflowId,
+            symbol: OVERFLOW_TAB_ICON[id as OverflowTabKey],
+            title,
+          })),
+          onSelect: (id) => {
+            void haptic("selection");
+            overflow.select(id);
+          },
+          selected: overflow.activeOverflowId !== null,
+          symbol: overflow.activeOverflowId
+            ? OVERFLOW_TAB_ICON[overflow.activeOverflowId]
+            : "ellipsis",
+          testID: "opaque-others-menu",
+          title: overflow.activeOverflowId
+            ? t(OVERFLOW_TAB_LABEL_KEY[overflow.activeOverflowId])
+            : t("tabOthers"),
+        }
+      : undefined;
   const fallbackTheme: Partial<RouterTabsTheme> = {
     label: colors.label,
     selectedLabel: colors.interactiveText,
@@ -389,6 +414,7 @@ export function OpaqueRouterTabs({ capabilities, hasQueueItems, account }: Opaqu
             />
           ) : null
         }
+        systemOverflow={systemOverflow}
         maxDirectTabs={directTabLimit}
         maxTabsWithoutOverflow={maxTabsWithoutOverflow}
         fallbackTheme={fallbackTheme}
@@ -500,6 +526,34 @@ interface OpaqueOperationsMenuItem extends MenuAction {
   route: (typeof OVERFLOW_TAB_ROUTE)[OverflowTabKey];
 }
 
+/** The overflow destinations in menu order, the open one, and the navigation to one. */
+function useOverflowDestinations(overflowIds: OverflowTabKey[]) {
+  const { t } = useLocale();
+  const pathname = usePathname();
+  const router = useRouter();
+  const focusedSection = operationsSectionFromPathname(pathname);
+  const activeOverflowId =
+    focusedSection !== "external" && overflowIds.includes(focusedSection) ? focusedSection : null;
+  const items: OpaqueOperationsMenuItem[] = nativeMenuOrder(overflowIds).map((id) => ({
+    id,
+    image: OVERFLOW_TAB_ICON[id],
+    label: t(OVERFLOW_TAB_LABEL_KEY[id]),
+    route: OVERFLOW_TAB_ROUTE[id],
+    state: focusedSection === id ? "on" : "off",
+    title: t(OVERFLOW_TAB_LABEL_KEY[id]),
+  }));
+
+  const select = (selectedId: string) => {
+    const item = items.find(({ id }) => id === selectedId);
+    if (!item) return;
+    const action = resolveOperationsNavigationAction(pathname, item.route);
+    if (action === "noop") return;
+    router.replace(item.route);
+  };
+
+  return { activeOverflowId, items, select };
+}
+
 /**
  * Android's `MenuView` falls back to a Material `DropdownMenu` (see
  * `@expo/ui`'s Jetpack Compose implementation) — a small system-styled list
@@ -529,31 +583,14 @@ function NativeOverflowMenu({
   // In the vertical bar the overflow circle is as wide as the bar cells.
   // H55 (#1360): beside the system bar the circle takes its glass height and a
   // lighter symbol, closer to the weight of the bar's own.
-  const systemHeight = vertical ? null : systemTabBarGlassHeight();
+  const glassHeight = useSystemTabBarGlassHeight();
+  const systemHeight = vertical ? null : glassHeight;
   const tabBarHeight = vertical
     ? ROUTER_TAB_BAR_VERTICAL_WIDTH
     : (systemHeight ?? horizontalBarHeight);
-  const pathname = usePathname();
-  const router = useRouter();
-  const focusedSection = operationsSectionFromPathname(pathname);
-  const activeOverflowId =
-    focusedSection !== "external" && overflowIds.includes(focusedSection) ? focusedSection : null;
-  const items: OpaqueOperationsMenuItem[] = nativeMenuOrder(overflowIds).map((id) => ({
-    id,
-    image: OVERFLOW_TAB_ICON[id],
-    label: t(OVERFLOW_TAB_LABEL_KEY[id]),
-    route: OVERFLOW_TAB_ROUTE[id],
-    state: focusedSection === id ? "on" : "off",
-    title: t(OVERFLOW_TAB_LABEL_KEY[id]),
-  }));
-
-  const onAction = ({ nativeEvent }: { nativeEvent: { event: string } }) => {
-    const item = items.find(({ id }) => id === nativeEvent.event);
-    if (!item) return;
-    const action = resolveOperationsNavigationAction(pathname, item.route);
-    if (action === "noop") return;
-    router.replace(item.route);
-  };
+  const { activeOverflowId, items, select } = useOverflowDestinations(overflowIds);
+  const onAction = ({ nativeEvent }: { nativeEvent: { event: string } }) =>
+    select(nativeEvent.event);
 
   return (
     <MenuView
@@ -585,7 +622,7 @@ function NativeOverflowMenu({
           activeOverflowId={activeOverflowId}
           circleSize={tabBarHeight}
           iconColor={iconColor}
-          iconSize={systemHeight ? 19 : undefined}
+          iconSize={systemHeight ? 17 : undefined}
         />
       </View>
     </MenuView>
