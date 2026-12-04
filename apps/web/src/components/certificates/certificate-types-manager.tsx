@@ -1,5 +1,6 @@
 "use client";
 
+import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -115,11 +116,14 @@ export function CertificateTypesManager() {
                 }
               : undefined
           }
-          rowActions={(type) => (
-            <Button variant="outline" size="sm" onClick={() => setEditing(type)}>
-              {t("edit")}
-            </Button>
-          )}
+          rowActions={(type) => [
+            {
+              id: "edit",
+              label: t("edit"),
+              icon: <PencilIcon aria-hidden="true" />,
+              onSelect: () => setEditing(type),
+            },
+          ]}
         />
       </SectionCard>
       <Modal

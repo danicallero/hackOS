@@ -1,9 +1,11 @@
 "use client";
 
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
+import { ArrowsMergeIcon } from "@phosphor-icons/react/dist/csr/ArrowsMerge";
 // Curated degree directory: same self-service proposal limits as universities,
 // with staff create, rename and deletion controls in the shared Libraries area.
 import { GraduationCapIcon } from "@phosphor-icons/react/dist/csr/GraduationCap";
+import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import type { Column } from "@/components/common/data-table";
@@ -13,12 +15,6 @@ import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -149,31 +145,31 @@ export function DegreesManager() {
         filteredEmpty={{ active: search.trim().length > 0, onClear: () => setSearch("") }}
         error={error ? { message: error, onRetry: () => load() } : undefined}
         empty={{ title: t("noDegreesYetTitle") }}
-        rowActions={(row) => (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm">
-                <DotsThreeIcon aria-hidden="true" />
-                <span className="sr-only">{t("openMenuAria")}</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => openEditor(row)}>{t("rename")}</DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => {
-                  setNormalizationSource(row);
-                  setNormalizationTargetId("");
-                  setNormalizationError(null);
-                }}
-              >
-                {t("normalizeDegree")}
-              </DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(row)}>
-                {t("deleteAction")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+        rowActions={(row) => [
+          {
+            id: "rename",
+            label: t("rename"),
+            icon: <PencilIcon aria-hidden="true" />,
+            onSelect: () => openEditor(row),
+          },
+          {
+            id: "normalize",
+            label: t("normalizeDegree"),
+            icon: <ArrowsMergeIcon aria-hidden="true" />,
+            onSelect: () => {
+              setNormalizationSource(row);
+              setNormalizationTargetId("");
+              setNormalizationError(null);
+            },
+          },
+          {
+            id: "delete",
+            label: t("deleteAction"),
+            icon: <TrashIcon aria-hidden="true" />,
+            onSelect: () => setDeleting(row),
+            destructive: true,
+          },
+        ]}
       />
       <SidePanelEditor
         open={editing !== undefined}

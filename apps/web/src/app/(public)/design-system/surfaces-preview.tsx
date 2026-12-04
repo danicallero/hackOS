@@ -1,5 +1,6 @@
 "use client";
 
+import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
 import { useId, useState } from "react";
 import { ActionGroup } from "@/components/common/action-group";
 import { AlertModal } from "@/components/common/alert-modal";
@@ -131,11 +132,14 @@ export function SurfacesPreview() {
               getRowId={(row) => row.id}
               searchable={(row) => row.name}
               pageSize={6}
-              rowActions={() => (
-                <Button variant="ghost" size="sm" onClick={() => setEditorOpen(true)}>
-                  {t("edit")}
-                </Button>
-              )}
+              rowActions={() => [
+                {
+                  id: "edit",
+                  label: t("edit"),
+                  icon: <PencilIcon aria-hidden="true" />,
+                  onSelect: () => setEditorOpen(true),
+                },
+              ]}
             />
           </PageLayout>
         </TabsContent>

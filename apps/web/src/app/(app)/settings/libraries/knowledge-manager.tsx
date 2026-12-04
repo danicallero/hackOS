@@ -1,7 +1,9 @@
 "use client";
 
+import { ArrowsMergeIcon } from "@phosphor-icons/react/dist/csr/ArrowsMerge";
 import { BrainIcon } from "@phosphor-icons/react/dist/csr/Brain";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
+import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import type { Column } from "@/components/common/data-table";
@@ -10,12 +12,6 @@ import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -156,39 +152,37 @@ export function KnowledgeManager() {
         filteredEmpty={{ active: search.trim().length > 0, onClear: () => setSearch("") }}
         error={error ? { message: error, onRetry: () => load() } : undefined}
         empty={{ title: t("noKnowledgeYetTitle") }}
-        rowActions={(row) => (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm">
-                <DotsThreeIcon aria-hidden="true" />
-                <span className="sr-only">{t("openMenuAria")}</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onSelect={() => {
-                  setEditing(row);
-                  setName(row.name);
-                }}
-              >
-                {t("rename")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => {
-                  setMerging(row);
-                  setTarget("");
-                }}
-              >
-                {t("mergeKnowledge")}
-              </DropdownMenuItem>
-              {row.helpers + row.requests === 0 && (
-                <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(row)}>
-                  {t("deleteAction")}
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+        rowActions={(row) => [
+          {
+            id: "rename",
+            label: t("rename"),
+            icon: <PencilIcon aria-hidden="true" />,
+            onSelect: () => {
+              setEditing(row);
+              setName(row.name);
+            },
+          },
+          {
+            id: "merge",
+            label: t("mergeKnowledge"),
+            icon: <ArrowsMergeIcon aria-hidden="true" />,
+            onSelect: () => {
+              setMerging(row);
+              setTarget("");
+            },
+          },
+          ...(row.helpers + row.requests === 0
+            ? [
+                {
+                  id: "delete",
+                  label: t("deleteAction"),
+                  icon: <TrashIcon aria-hidden="true" />,
+                  onSelect: () => setDeleting(row),
+                  destructive: true,
+                },
+              ]
+            : []),
+        ]}
       />
       <SidePanelEditor
         open={editing !== undefined}

@@ -1111,16 +1111,25 @@ Tables and lists:
   a field picker plus an ascending/descending toggle above them, sharing the
   table's persisted sort (the picker edits the primary key).
   A fixed-layout table keeps a minimum width (14 rem per unsized column plus
-  the sized ones) and scrolls rather than letting a flexible column collapse
-  under its neighbor. Size a status column for its longest translated label.
+  the sized ones; a percentage column counts 9 rem) and scrolls rather than
+  letting a flexible column collapse under its neighbor. Size a status column
+  for its longest translated label.
+- Row context actions go through `DataTable` `rowActions`, which renders
+  `RowActions`: icon buttons with their name on hover, at most three slots,
+  and beyond three actions two buttons plus a "⋯" menu. The column is sized
+  from the busiest row. Don't put labelled buttons or hand-rolled menus there;
+  a drag handle or a primary claim button uses `rowControl`, which declares
+  its width.
+- Sibling tables with the same columns (grouped lists) declare column widths,
+  so they line up.
 - Record metadata in a header is label + value (`Grants` muted, `Participant`
   in foreground weight), not a lowercase sentence fragment.
 - Bulk actions appear only after selection and state what set they affect.
 - Wide operational tables preserve readable column widths and scroll
   horizontally instead of compressing every field into an overlapping grid.
   Long free-text cells may truncate to preserve dense table geometry. When a
-  cell's content overflows, the cell becomes keyboard-focusable and opens the
-  full value on focus or press; its accessible name remains the visible cell
+  cell's content overflows, the cell shows the full value on hover, becomes
+  keyboard-focusable and opens it on focus or press; its accessible name remains the visible cell
   text. Use wrapping or clamping when the column allows it. Row actions stay in
   a stable trailing column. Primary create actions for a table align to that
   trailing edge, close to the side-panel origin.

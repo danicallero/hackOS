@@ -12,6 +12,7 @@
 import { sponsorShareKey } from "@hackos/shared/applications";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { useEffect, useMemo, useState } from "react";
 import {
   fieldValueText,
@@ -255,33 +256,18 @@ export function DuplicatesTab({
             data={data?.cases ?? []}
             getRowId={(row) => String(row.id)}
             rowActions={(row) => {
-              if (row.status === "dismissed") {
-                return (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    loading={busyCase === row.id}
-                    disabled={busyCase !== null}
-                    onClick={() => void cancelCase(row)}
-                  >
-                    {t("duplicateUndoDismiss")}
-                  </Button>
-                );
-              }
-              if (row.status === "pending" && canEdit) {
-                return (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    loading={busyCase === row.id}
-                    disabled={busyCase !== null}
-                    onClick={() => void cancelCase(row)}
-                  >
-                    {t("duplicateWithdraw")}
-                  </Button>
-                );
-              }
-              return null;
+              if (row.status !== "dismissed" && !(row.status === "pending" && canEdit)) return [];
+              const dismissed = row.status === "dismissed";
+              return [
+                {
+                  id: "cancel",
+                  label: dismissed ? t("duplicateUndoDismiss") : t("duplicateWithdraw"),
+                  icon: <ArrowCounterClockwiseIcon aria-hidden="true" />,
+                  loading: busyCase === row.id,
+                  disabled: busyCase !== null,
+                  onSelect: () => void cancelCase(row),
+                },
+              ];
             }}
             pageSize={25}
           />

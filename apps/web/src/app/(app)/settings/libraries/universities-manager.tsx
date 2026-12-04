@@ -7,8 +7,10 @@
 // guarded POST/DELETE /api/universities (capability INTOLERANCES_MANAGE).
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
+import { ArrowsMergeIcon } from "@phosphor-icons/react/dist/csr/ArrowsMerge";
 import { GraduationCapIcon } from "@phosphor-icons/react/dist/csr/GraduationCap";
+import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -20,12 +22,6 @@ import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { SubmitButton } from "@/components/common/submit-button";
 import { UniversityPicker } from "@/components/common/university-picker";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   Form,
   FormControl,
@@ -200,31 +196,31 @@ export function UniversitiesManager() {
         empty={{
           title: search.trim() ? t("noMatchesTitle") : t("noUniversitiesYetTitle"),
         }}
-        rowActions={(row) => (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm">
-                <DotsThreeIcon aria-hidden="true" />
-                <span className="sr-only">{t("openMenuAria")}</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => setEditing(row)}>{t("rename")}</DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => {
-                  setNormalizationSource(row);
-                  setNormalizationTargetId("");
-                  setNormalizationError(null);
-                }}
-              >
-                {t("normalizeUniversity")}
-              </DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onSelect={() => setDeleteTarget(row)}>
-                {t("deleteAction")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+        rowActions={(row) => [
+          {
+            id: "rename",
+            label: t("rename"),
+            icon: <PencilIcon aria-hidden="true" />,
+            onSelect: () => setEditing(row),
+          },
+          {
+            id: "normalize",
+            label: t("normalizeUniversity"),
+            icon: <ArrowsMergeIcon aria-hidden="true" />,
+            onSelect: () => {
+              setNormalizationSource(row);
+              setNormalizationTargetId("");
+              setNormalizationError(null);
+            },
+          },
+          {
+            id: "delete",
+            label: t("deleteAction"),
+            icon: <TrashIcon aria-hidden="true" />,
+            onSelect: () => setDeleteTarget(row),
+            destructive: true,
+          },
+        ]}
       />
 
       {/* Create / rename */}

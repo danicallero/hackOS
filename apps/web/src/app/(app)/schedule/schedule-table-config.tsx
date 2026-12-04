@@ -51,13 +51,13 @@ export const COLUMN_LABEL_KEYS: Record<ColumnId, MessageKey> = {
 
 /** Default column widths in px — also the resize handle's live-drag unit. */
 const DEFAULT_COLUMN_WIDTHS: Record<ColumnId, number> = {
-  starts: 72,
-  ends: 72,
+  starts: 88,
+  ends: 80,
   duration: 96,
-  type: 124,
+  type: 168,
   audience: 150,
-  scannable: 96,
-  liveActivity: 140,
+  scannable: 112,
+  liveActivity: 180,
   publishAt: 156,
   location: 140,
   item: 320,
@@ -67,7 +67,14 @@ const DEFAULT_COLUMN_WIDTHS: Record<ColumnId, number> = {
 };
 
 /** Columns whose header label must never truncate, whatever width was saved. */
-const COLUMN_FLOOR_WIDTHS: Partial<Record<ColumnId, number>> = { duration: 96 };
+const COLUMN_FLOOR_WIDTHS: Partial<Record<ColumnId, number>> = {
+  starts: 88,
+  ends: 80,
+  duration: 96,
+  type: 168,
+  scannable: 112,
+  liveActivity: 180,
+};
 
 const MIN_COLUMN_WIDTH = 56;
 const MAX_COLUMN_WIDTH = 480;
@@ -327,7 +334,9 @@ export function ResizableHead({
 
   return (
     <TableHead className="relative overflow-hidden select-none">
-      <span className="block truncate pr-2">{children}</span>
+      <span className="block truncate pr-2" title={t(COLUMN_LABEL_KEYS[id])}>
+        {children}
+      </span>
       <button
         type="button"
         aria-label={t("resizeColumnAria")}

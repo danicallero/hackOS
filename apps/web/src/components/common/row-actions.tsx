@@ -1,0 +1,106 @@
+"use client";
+
+import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
+import { IconButton } from "@/components/common/icon-button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+
+export interface RowAction {
+  id: string;
+  /** Accessible name, hover title and menu text. */
+  label: string;
+  icon: React.ReactNode;
+  onSelect?: () => void;
+  /** Opens in a new tab instead of running `onSelect`. */
+  href?: string;
+  destructive?: boolean;
+  disabled?: boolean;
+  loading?: boolean;
+}
+
+/** Controls a row can show side by side; beyond it the last slot is the overflow menu. */
+export const MAX_ROW_ACTION_SLOTS = 3;
+
+export function rowActionSlots(count: number): number {
+  return Math.min(count, MAX_ROW_ACTION_SLOTS);
+}
+
+/** The one context-action strip for table rows: icon buttons, then "⋯". */
+export function RowActions({
+  actions,
+  slots = MAX_ROW_ACTION_SLOTS,
+}: {
+  actions: RowAction[];
+  /** Fewer for narrow rows; 1 puts every action in the menu. */
+  slots?: number;
+}) {
+  const { t } = useLocale();
+  const overflows = actions.length > slots;
+  const inline = overflows ? actions.slice(0, slots - 1) : actions;
+  const menu = overflows ? actions.slice(slots - 1) : [];
+  const menuBusy = menu.some((action) => action.loading);
+
+  return (
+    <div className="flex items-center justify-end gap-0.5">
+      {inline.map((action) => {
+        const shared = {
+          variant: "ghost" as const,
+          size: "icon-sm" as const,
+          label: action.label,
+          className: cn(action.destructive && "text-destructive"),
+          disabled: action.disabled,
+          loading: action.loading,
+        };
+        return action.href ? (
+          <IconButton key={action.id} {...shared} asChild>
+            <a href={action.href} target="_blank" rel="noreferrer" aria-label={action.label}>
+              {action.icon}
+            </a>
+          </IconButton>
+        ) : (
+          <IconButton key={action.id} {...shared} onClick={action.onSelect}>
+            {action.loading ? null : action.icon}
+          </IconButton>
+        );
+      })}
+      {menu.length > 0 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <IconButton variant="ghost" size="icon-sm" label={t("moreActions")} loading={menuBusy}>
+              {menuBusy ? null : <DotsThreeIcon aria-hidden="true" />}
+            </IconButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {menu.map((action) => (
+              <DropdownMenuItem
+                key={action.id}
+                variant={action.destructive ? "destructive" : "default"}
+                disabled={action.disabled}
+                onSelect={action.onSelect}
+                asChild={Boolean(action.href)}
+              >
+                {action.href ? (
+                  <a href={action.href} target="_blank" rel="noreferrer">
+                    {action.icon}
+                    {action.label}
+                  </a>
+                ) : (
+                  <>
+                    {action.icon}
+                    {action.label}
+                  </>
+                )}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </div>
+  );
+}
