@@ -3,30 +3,8 @@
  * symbol-only and bottom-aligned, on the system's side; elsewhere it stays horizontal.
  */
 
-import type React from "react";
-
 jest.mock("expo-router", () => ({ usePathname: () => "/(tabs)/schedule" }));
-jest.mock("expo-router/ui", () => {
-  const ReactLib = require("react");
-  const Native = jest.requireActual("react-native");
-  const TabTrigger = ReactLib.forwardRef(
-    ({ children, asChild }: { children: unknown; asChild?: boolean }, _ref: unknown) =>
-      asChild && ReactLib.isValidElement(children)
-        ? ReactLib.cloneElement(children as React.ReactElement<{ isFocused?: boolean }>, {
-            isFocused: false,
-          })
-        : ReactLib.createElement(Native.View, null, children),
-  );
-  return {
-    TabList: ({ children }: { children: unknown }) =>
-      ReactLib.createElement(Native.View, null, children),
-    TabSlot: () => ReactLib.createElement(Native.View),
-    Tabs: ({ children }: { children: unknown }) =>
-      ReactLib.createElement(Native.View, null, children),
-    TabTrigger,
-    useTabTrigger: () => ({ getTrigger: () => undefined, switchTab: jest.fn() }),
-  };
-});
+jest.mock("expo-router/ui", () => require("./router-tabs-mocks").expoRouterUiMock());
 jest.mock("expo-glass-effect", () => ({
   GlassView: ({ children }: { children: unknown }) => {
     const ReactLib = require("react");
@@ -35,19 +13,9 @@ jest.mock("expo-glass-effect", () => ({
   },
   isLiquidGlassAvailable: () => false,
 }));
-jest.mock("react-native-gesture-handler", () => {
-  const ReactLib = require("react");
-  const Native = jest.requireActual("react-native");
-  const chainable = (): Record<string, () => unknown> =>
-    new Proxy({}, { get: () => () => chainable() });
-  return {
-    GestureHandlerRootView: ({ children }: { children: unknown }) =>
-      ReactLib.createElement(Native.View, null, children),
-    Gesture: { Manual: () => chainable(), Pan: () => chainable() },
-    GestureDetector: ({ children }: { children: unknown }) =>
-      ReactLib.createElement(Native.View, null, children),
-  };
-});
+jest.mock("react-native-gesture-handler", () =>
+  require("./router-tabs-mocks").gestureHandlerMock(),
+);
 jest.mock("react-native-reanimated", () => require("./reanimated-mock").reanimatedMock());
 
 import { screen, within } from "@testing-library/react-native";
@@ -56,14 +24,8 @@ import { StyleSheet, View } from "react-native";
 import { RouterTabs } from "@/components/router-tabs";
 import { NO_SIDE_REGION, SideRegionProvider } from "@/lib/side-region";
 import { renderMobile } from "./render";
+import { routerTabsTheme } from "./router-tabs-mocks";
 
-const theme = {
-  label: "#6c6c70",
-  selectedLabel: "#007aff",
-  selectedSurface: "#e5f0ff",
-  surface: "#ffffff",
-  transparent: "transparent",
-};
 const tabs = ["Schedule", "Scanner", "Activities"].map((label) => ({
   href: `/${label.toLowerCase()}` as Href,
   icon: <View testID={`icon-${label}`} />,
@@ -78,7 +40,7 @@ async function renderBar(region: Parameters<typeof SideRegionProvider>[0]["value
         overflow={<View testID="overflow-content" />}
         tabs={tabs}
         testID="bar"
-        theme={theme}
+        theme={routerTabsTheme}
       />
     </SideRegionProvider>,
     { insets: { left: 0, right: 0 } },
