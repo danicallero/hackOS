@@ -300,7 +300,7 @@ export function QueuePanel({
                       {...judgingAnchor(JUDGING_ANCHORS.call, entry.id)}
                       size="sm"
                       variant="outline"
-                      disabled={busy != null || !canOperate || Boolean(blocked)}
+                      disabled={busy != null || (!canOperate && !canJudge) || Boolean(blocked)}
                       onClick={() => onManualCall(entry, "called")}
                       loading={busy === `manual-${entry.id}`}
                       className="flex-1"
