@@ -205,9 +205,13 @@ export function SearchablePickerSheet({
     extent.lead,
     Math.max(0, space.lg * 2 + extent.lead + extent.results - visible),
   );
+  const searched = useRef(false);
   // A new search answers at the top: a list scrolled further down would hide it behind the keyboard.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the query is the trigger.
   useEffect(() => {
+    // Not on opening: the true top is unknown until iOS has applied its automatic inset.
+    if (!searched.current && !query && past === 0) return;
+    searched.current = true;
     // After layout, so the room made for the lead exists before scrolling past it.
     const frame = requestAnimationFrame(() => scrollToTop(false, past));
     return () => cancelAnimationFrame(frame);
