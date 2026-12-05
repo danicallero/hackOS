@@ -37,6 +37,28 @@ vi.mock("@/components/common/rsvp-audience-select", () => ({
     </button>
   ),
 }));
+const rsvpMocks = vi.hoisted(() => ({ save: vi.fn() }));
+vi.mock("@/hooks/use-rsvp-settings", () => ({
+  useRsvpSettings: () => ({
+    settings: {
+      activityId: 9,
+      scheduleId: 3,
+      isMeal: false,
+      enabled: false,
+      kinds: [],
+      roleIds: [],
+      nameI18n: null,
+      descriptionI18n: null,
+      rsvpDate: null,
+      closesAt: null,
+      defaults: { name: "Workshop", description: null, date: "x", closesAt: "x" },
+      counts: null,
+    },
+    loadError: false,
+    reload: vi.fn(),
+    save: rsvpMocks.save,
+  }),
+}));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const t = (key: string) => key;
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t, language: "en" }) }));
@@ -135,6 +157,10 @@ describe("ScheduleFormModal Live Activity audience switch", () => {
   it("marks a new activity as asking attendance to the chosen roles", async () => {
     const user = userEvent.setup();
     await render(base);
+    const more = [...document.querySelectorAll("button")].find(
+      (b) => b.textContent === "moreOptions",
+    );
+    await act(async () => user.click(more as HTMLButtonElement));
     const enabled = document.querySelector<HTMLButtonElement>("#schedule-rsvp-enabled");
     await act(async () => user.click(enabled as HTMLButtonElement));
     await act(async () => user.click(document.querySelector("#schedule-rsvp-audience") as Element));
@@ -250,5 +276,29 @@ describe("ScheduleFormModal speakers and companies", () => {
     const cleaned = cleanScheduleForm(base);
     expect(cleaned.speakerUserIds).toEqual([]);
     expect(cleaned.enterpriseIds).toEqual([]);
+  });
+});
+
+describe("ScheduleFormModal RSVP on an existing item", () => {
+  it("saves the RSVP settings together with the item from the one Save", async () => {
+    const user = userEvent.setup();
+    rsvpMocks.save.mockReset().mockResolvedValue({});
+    await render(base, 3);
+    const more = [...document.querySelectorAll("button")].find(
+      (b) => b.textContent === "moreOptions",
+    );
+    await act(async () => user.click(more as HTMLButtonElement));
+    const enabled = document.querySelector<HTMLButtonElement>(
+      'button[role="switch"][id$="-enabled"]',
+    );
+    await act(async () => user.click(enabled as HTMLButtonElement));
+    const save = [...document.querySelectorAll("button")].find((b) => b.textContent === "save");
+    expect(save?.disabled).toBe(true);
+    await act(async () => user.click(document.querySelector('[id$="-audience"]') as Element));
+    await act(async () => user.click(save as HTMLButtonElement));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(rsvpMocks.save).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: true, roleIds: [5] }),
+    );
   });
 });

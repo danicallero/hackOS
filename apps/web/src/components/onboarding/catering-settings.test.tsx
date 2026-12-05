@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RsvpSettings } from "@/lib/rsvp";
-import { CateringSettingsPanel } from "./catering-settings";
+import { CateringSettingsPanel, type RsvpSaveController } from "./catering-settings";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -31,21 +31,12 @@ vi.mock("@/components/common/rsvp-audience-select", () => ({
     <div data-testid="audience">{value.join(",")}</div>
   ),
 }));
-vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/common/datetime-input", () => ({
   DateTimeInput: ({ value }: { value: string }) => <input readOnly value={value} />,
 }));
 vi.mock("@/components/common/contextual-error", () => ({
   ContextualError: ({ message }: { message: string }) => <div role="alert">{message}</div>,
 }));
-vi.mock("@/components/common/form-actions", () => ({
-  FormActions: ({ disabled }: { disabled?: boolean }) => (
-    <button type="submit" data-submit disabled={disabled}>
-      save
-    </button>
-  ),
-}));
-
 function settings(overrides: Partial<RsvpSettings> = {}): RsvpSettings {
   return {
     activityId: 7,
@@ -98,9 +89,14 @@ afterEach(() => {
   container.remove();
 });
 
+let controller: RsvpSaveController | null = null;
+
 function render(s: RsvpSettings) {
   mocks.settings = s;
-  act(() => root.render(<CateringSettingsPanel scheduleId={3} />));
+  controller = null;
+  act(() =>
+    root.render(<CateringSettingsPanel scheduleId={3} onController={(c) => (controller = c)} />),
+  );
 }
 
 describe("CateringSettingsPanel", () => {
@@ -115,10 +111,11 @@ describe("CateringSettingsPanel", () => {
     expect(container.textContent).not.toContain("rsvpMealsNoParticipants");
   });
 
-  it("shows counts and saves the draft body", async () => {
+  it("shows counts and hands the host a save for the draft body", async () => {
     render(settings());
     expect(container.textContent).toContain("rsvpUnsure");
-    await act(async () => container.querySelector<HTMLButtonElement>("[data-submit]")?.click());
+    expect(controller?.dirty).toBe(false);
+    await act(async () => controller?.save());
     expect(mocks.save).toHaveBeenCalledWith({
       enabled: true,
       kinds: ["sponsor"],
@@ -130,9 +127,9 @@ describe("CateringSettingsPanel", () => {
     });
   });
 
-  it("blocks saving an enabled RSVP that asks nobody", () => {
+  it("flags an enabled RSVP that asks nobody as invalid for the host", () => {
     render(settings({ kinds: [], roleIds: [] }));
-    expect(container.querySelector<HTMLButtonElement>("[data-submit]")?.disabled).toBe(true);
+    expect(controller?.invalid).toBe(true);
     expect(container.textContent).toContain("rsvpKindsRequired");
   });
 });

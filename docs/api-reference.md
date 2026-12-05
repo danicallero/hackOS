@@ -489,14 +489,14 @@ is served exactly the `participant` slice. Items also carry an optional
 staff-only `notes`
 free-text field (the run-of-show's "observations" column), an optional
 `contactNote`, the `liveActivityAudience` opt-in (#966: the item's audience
-gets an attendee Live Activity), and responsible-person assignment via `schedule_owners`
+gets an attendee Live Activity), and coordinator assignment (the person who makes sure the item goes well; served to staff and to sponsor reps on sponsor-tagged items, never to mentors or participants) via `schedule_owners`
 (`GET/POST /api/schedule/:id/owners`, `DELETE /api/schedule/:id/owners/:ownerId`,
 `SCHEDULE_MANAGE`-gated, modeled on the `sponsors` enterprise-member join
 table). Each owner row is either a real hackOS account (`userId`) or a
 free-text name with no login (`freeTextName`) — exactly one of the two, per
 `schedule_owners_exactly_one_identity`; the delete route keys off the owner
 row's own `id`, not `userId`, since a free-text row has none. Picking a
-responsible person searches `GET /api/schedule/owner-candidates`
+coordinator searches `GET /api/schedule/owner-candidates`
 — `SCHEDULE_MANAGE`-gated like the write itself, deliberately not the broader
 `USERS_READ` (mirrors `projects`' `listProjectMemberCandidates`). A scannable
 item must include `participant` in its `audiences`; the API rejects

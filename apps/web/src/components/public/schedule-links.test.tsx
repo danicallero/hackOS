@@ -74,11 +74,13 @@ describe("CompanyMarks", () => {
 });
 
 describe("ScheduleLinks (rows)", () => {
-  it("names one or two speakers and collapses 15 into the stack", async () => {
+  it("shows speakers as avatars without printing names, and collapses 15 into the stack", async () => {
     await show(<ScheduleLinks item={{ speakers: speakers(2) }} />);
-    expect(container.textContent).toContain("Speaker 1, Speaker 2");
+    expect(container.textContent).not.toContain("Speaker 1");
+    expect(container.querySelector("[role=img]")?.getAttribute("aria-label")).toBe(
+      "Speaker 1, Speaker 2",
+    );
     await show(<ScheduleLinks item={{ speakers: speakers(15) }} />);
-    expect(container.textContent).not.toContain("Speaker 1,");
     expect(container.textContent).toContain("+11");
   });
 
