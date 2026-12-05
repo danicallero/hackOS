@@ -26,6 +26,13 @@
       "autoIncrement": true,
       "environment": "production"
     },
+    "production-android-both": {
+      "extends": "production",
+      "android": {
+        "gradleCommand": ":app:bundleRelease :app:assembleRelease",
+        "applicationArchivePath": "android/app/build/outputs/**/*.{apk,aab}"
+      }
+    },
     "production-simulator": {
       "extends": "production",
       "ios": {

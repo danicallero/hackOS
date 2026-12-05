@@ -786,6 +786,17 @@ GOOGLE_SERVICES_JSON="$(pwd)/google-services.json" \
 
 `production` produces an AAB for Google Play.
 
+`production-android-both` builds that AAB and an APK from one upload and one
+Gradle run, with the same `versionCode`. EAS delivers the two files as one
+`.tar.gz`; pass the extracted AAB to `eas submit --path`.
+
+```sh
+pnpm dlx eas-cli@latest build --platform android --profile production-android-both
+```
+
+The APK is signed with the upload key and Play installs are signed with the app
+signing key, so one cannot update the other without uninstalling.
+
 ### GitHub Releases
 
 You can attach the APK to a GitHub Release for internal distribution. Use a
