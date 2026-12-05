@@ -877,8 +877,9 @@ Keep actual multi-record objects independently bounded when ownership matters.
   normal text-box metrics so overflow clipping cannot cut descenders. Its action
   row reserves space for state, then fits authorized commands using their actual
   touch-target widths. Show commands directly when space permits; More actions contains
-  only overflow, recalculated after resizing or permission changes. The list
-  retains a visible Export label. The score row places the accessible Reviewed by
+  only overflow, recalculated after resizing or permission changes. In a list
+  toolbar narrower than 42 rem, Export is a square icon button that keeps its
+  accessible name; wider toolbars show the label. The score row places the accessible Reviewed by
   you indicator beside the average and aligns permitted review access to the trailing edge on mobile.
   It scrolls on the modal's own surface, without a second sticky background or a
   bordered metadata box.

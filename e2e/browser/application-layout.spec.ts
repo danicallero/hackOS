@@ -129,7 +129,17 @@ test("mobile responses use readable rows and one export menu opens a persistent 
   expect(search).not.toBeNull();
   expect(filter).not.toBeNull();
   expect(exportControl).not.toBeNull();
-  expect(exportControl!.width).toBeGreaterThanOrEqual(96);
+  // H14: icon-only on narrow toolbars, a square at the touch-target size.
+  expect(exportControl!.width).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(exportControl!.width - exportControl!.height)).toBeLessThan(1);
+  const exportIcon = await page
+    .getByRole("button", { name: "Export", exact: true })
+    .locator("svg")
+    .boundingBox();
+  expect(exportIcon).not.toBeNull();
+  expect(
+    Math.abs(exportIcon!.x + exportIcon!.width / 2 - exportControl!.x - exportControl!.width / 2),
+  ).toBeLessThan(1);
   expect(
     Math.abs(filter!.x + filter!.width - exportControl!.x - exportControl!.width),
   ).toBeLessThan(2);
