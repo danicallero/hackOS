@@ -432,7 +432,8 @@ surfaces — never from stacking rounded rectangles around every region.
   starts one related-item gap (`--space-related`) after the button, in `PageHeader`
   and in hero headers alike. Vertical
   separation is earned below the component, not by an arbitrary offset above
-  it.
+  it. A compact page action can use the trailing `mobileAction` slot in the
+  same title row.
 - **Sibling views keep their geometry.** Grouped Home and Projects views share
   their content width and parent header/navigation tracks. Route-specific titles
   and controls sit below them. The app reserves its scrollbar gutter so a long

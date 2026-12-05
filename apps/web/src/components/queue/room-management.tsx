@@ -7,8 +7,10 @@ import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { PauseIcon } from "@phosphor-icons/react/dist/csr/Pause";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
+import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
@@ -16,6 +18,7 @@ import { RoomFormPanel, type RoomFormValues } from "@/components/queue/room-form
 import { type RoomPatch, RoomsTable } from "@/components/queue/rooms-table";
 import { Button } from "@/components/ui/button";
 import { useLiveReload } from "@/hooks/use-live-reload";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -49,7 +52,14 @@ export function filterRoomsBySearch(rooms: Room[], query: string, statusFilter: 
   });
 }
 
-export function RoomManagement({ embedded = false }: { embedded?: boolean }) {
+export function RoomManagement({
+  embedded = false,
+  mobileActionHost,
+}: {
+  embedded?: boolean;
+  mobileActionHost?: HTMLDivElement | null;
+}) {
+  const isMobile = useIsMobile();
   const { t } = useLocale();
   const { can } = useSessionContext();
   const canAdmin = can(CAPABILITIES.QUEUE_ADMIN);
@@ -276,9 +286,19 @@ export function RoomManagement({ embedded = false }: { embedded?: boolean }) {
 
   if (!canAdmin) return <AccessDenied ask={t("roomAdminDeniedDesc")} />;
 
+  const mobileCreateAction = (
+    <IconButton label={t("createRoom")} onClick={(event) => openCreatePanel(event.currentTarget)}>
+      <PlusIcon aria-hidden="true" />
+    </IconButton>
+  );
+
   return (
     <PageLayout width="workspace">
-      {!embedded && <PageHeader title={t("roomConfigurationTitle")} />}
+      {embedded ? (
+        mobileActionHost && createPortal(mobileCreateAction, mobileActionHost)
+      ) : (
+        <PageHeader title={t("roomConfigurationTitle")} mobileAction={mobileCreateAction} />
+      )}
 
       <div className="space-y-4">
         <ListToolbar
@@ -289,10 +309,12 @@ export function RoomManagement({ embedded = false }: { embedded?: boolean }) {
             </p>
           }
           actions={
-            <Button onClick={(event) => openCreatePanel(event.currentTarget)}>
-              <PlusIcon className="size-4" aria-hidden="true" />
-              {t("createRoom")}
-            </Button>
+            !isMobile && (
+              <Button onClick={(event) => openCreatePanel(event.currentTarget)}>
+                <PlusIcon className="size-4" aria-hidden="true" />
+                {t("createRoom")}
+              </Button>
+            )
           }
           search={{
             id: "room-search",

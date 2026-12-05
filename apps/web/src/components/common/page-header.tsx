@@ -16,6 +16,7 @@ export function PageHeader({
   meta,
   description,
   primaryAction,
+  mobileAction,
   secondaryActions,
   actions,
   nav,
@@ -47,6 +48,8 @@ export function PageHeader({
   meta?: React.ReactNode;
   description?: string;
   primaryAction?: React.ReactNode;
+  /** Optional trailing action in the narrow title row, aligned with the sidebar control. */
+  mobileAction?: React.ReactNode;
   secondaryActions?: React.ReactNode;
   /**
    * Sibling-route navigation of the section. Sits on the title's row from md up
@@ -119,6 +122,7 @@ export function PageHeader({
             <p className="max-w-prose text-muted-foreground text-pretty text-sm">{description}</p>
           )}
         </div>
+        {mobileAction && <div className="ml-auto shrink-0 md:hidden">{mobileAction}</div>}
       </div>
       {nav && <div className="min-w-0 md:mr-auto md:ml-4">{nav}</div>}
       {actionContent && (

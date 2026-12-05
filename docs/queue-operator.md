@@ -9,7 +9,8 @@ route. Administrators edit room definitions and enterprise pooling in the
 Event-wide judging hours belong to Event settings → Judging window.
 
 Room configuration keeps name, location and enterprise edits inline. **Create
-room** sits with the search and filter controls. Each row has an **Edit** button that opens
+room** sits with the search and filter controls on desktop. On mobile, use the plus button
+at the right edge of the title row. Each row has an **Edit** button that opens
 the side panel. **Delete room** lives in the row's actions menu and requires
 confirmation. The side panel
 shows room status, editable room details and the enterprise assignment,

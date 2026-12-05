@@ -53,6 +53,7 @@ export default function QueueOperationsPage() {
   });
   const tab = canViewRooms ? requestedTab : "queues";
   const tabsRef = useRef<HTMLDivElement>(null);
+  const [roomMobileActionHost, setRoomMobileActionHost] = useState<HTMLDivElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   // Stored as "1"/"0" before it was JSON; either reads back truthy/falsy.
@@ -165,6 +166,9 @@ export default function QueueOperationsPage() {
     <PageLayout width="workspace">
       <PageHeader
         title={t("queueOperations")}
+        mobileAction={
+          canAdmin && tab === "configuration" ? <div ref={setRoomMobileActionHost} /> : undefined
+        }
         primaryAction={
           canAdmin && tab === "queues" ? (
             <GenerateQueuesAction busy={busy} onGenerate={() => void onGenerate()} />
@@ -253,7 +257,7 @@ export default function QueueOperationsPage() {
         </TabsContent>
         {canAdmin && (
           <TabsContent value="configuration" className="pt-2">
-            <RoomManagement embedded />
+            <RoomManagement embedded mobileActionHost={roomMobileActionHost} />
           </TabsContent>
         )}
       </Tabs>

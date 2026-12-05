@@ -43,6 +43,31 @@ test.beforeEach(async ({ page }) => {
 for (const entry of ["/queue/rooms", "/queue?tab=configuration"]) {
   test(`room configuration remains interactive at ${entry} (H29, H46)`, async ({ page }) => {
     await page.goto(entry);
+    const create = page.getByRole("button", { name: "Create room", exact: true });
+    await expect(create).toHaveCount(1);
+    if (test.info().project.name === "mobile-chromium") {
+      const sidebar = page.getByRole("button", { name: "Toggle sidebar", exact: true });
+      const sidebarBounds = await sidebar.boundingBox();
+      const createBounds = await create.boundingBox();
+      expect(sidebarBounds).not.toBeNull();
+      expect(createBounds).not.toBeNull();
+      expect(Math.abs(sidebarBounds!.y - createBounds!.y)).toBeLessThan(2);
+      const header = page.locator("header").filter({ has: create });
+      const headerBounds = await header.boundingBox();
+      expect(headerBounds).not.toBeNull();
+      expect(
+        Math.abs(createBounds!.x + createBounds!.width - headerBounds!.x - headerBounds!.width),
+      ).toBeLessThan(2);
+      await page.screenshot({
+        path: test.info().outputPath("mobile-create-room.png"),
+        style: "nextjs-portal { visibility: hidden }",
+      });
+      await create.click();
+      const editor = page.getByRole("dialog", { name: "Create room", exact: true });
+      await expect(editor).toBeVisible();
+      await editor.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(create).toBeFocused();
+    }
     const search = page.getByRole("searchbox", { name: "Filter rooms", exact: true });
     await expect(
       page.getByRole("button", { name: "Edit Room: North room", exact: true }),
