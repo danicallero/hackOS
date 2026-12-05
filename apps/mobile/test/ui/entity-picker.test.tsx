@@ -24,6 +24,7 @@ jest.mock("@/components/project-ui", () => ({
     return <Pressable accessibilityLabel={title} onPress={onPress} />;
   },
 }));
+jest.mock("@/components/skeleton", () => ({ SkeletonBar: () => null, SkeletonGroup: () => null }));
 jest.mock("@/components/app-sheet", () => ({ SheetModal: () => null }));
 jest.mock("@/components/RequestFeedback", () => ({ RequestFeedback: () => null }));
 jest.mock("@/components/no-results-state", () => ({ NoResultsState: () => null }));

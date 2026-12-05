@@ -12,6 +12,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { NavRow } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { CheckRow, SearchablePickerSheet, SearchField } from "@/components/searchable-picker";
+import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { SORTABLE_HANDLE_WIDTH, SortableList } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
@@ -397,6 +398,41 @@ function EntityPickerModal(props: PickerSheetProps) {
   );
 }
 
+/** Rows still on their way, in the shape of the ones that will replace them. */
+function SkeletonChoices() {
+  return (
+    <SkeletonGroup>
+      <View>
+        {["58%", "72%", "46%"].map((width) => (
+          <View
+            key={width}
+            style={{
+              alignItems: "center",
+              flexDirection: "row",
+              gap: space.md,
+              minHeight: 60,
+              paddingHorizontal: space.lg,
+            }}
+          >
+            <View
+              style={{
+                backgroundColor: colors.hover,
+                borderRadius: AVATAR / 2,
+                height: AVATAR,
+                width: AVATAR,
+              }}
+            />
+            <View style={{ flex: 1, gap: space.sm }}>
+              <SkeletonBar width={width as `${number}%`} />
+              <SkeletonBar width="40%" height={type.footnote.fontSize} />
+            </View>
+          </View>
+        ))}
+      </View>
+    </SkeletonGroup>
+  );
+}
+
 function EntityChoices({
   items,
   source,
@@ -466,9 +502,10 @@ function EntityChoices({
   return (
     <>
       {searchError ? <RequestFeedback error={searchError} /> : null}
-      {loading ? <RequestFeedback loading compact /> : null}
-      {rows.length > 0 || canAddText ? (
+      {/* Earlier results stay while the next ones load; placeholders only fill an empty list. */}
+      {rows.length > 0 || canAddText || loading ? (
         <Section>
+          {loading && rows.length === 0 ? <SkeletonChoices /> : null}
           {rows.map((entity, index) => (
             <View key={entity.key}>
               {index > 0 ? <Separator inset={space.lg + AVATAR + space.md} /> : null}
@@ -484,7 +521,7 @@ function EntityChoices({
           ))}
           {canAddText ? (
             <>
-              {rows.length ? <Separator /> : null}
+              {rows.length || loading ? <Separator /> : null}
               <NavRow
                 icon="plus.circle"
                 chevron={false}
