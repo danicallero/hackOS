@@ -1351,8 +1351,9 @@ companies it lists. Nothing there is written to disk, and `useMe` clears it
 with `clearProfileSeeds` on sign-out and session loss, next to
 `clearPersistedPhotos`. On open, the screen draws the seeded header (avatar or
 logo, name, headline, hero, a helper's role badge) on the first frame and gray
-section placeholders below (`components/skeleton.tsx`: `SkeletonGroup` breathes
-gently, static under Reduce Motion; `SkeletonSection` has a `Section`'s shape);
+section placeholders below (`components/skeleton.tsx`: `SkeletonGroup` shares one light
+shimmer sweep across its bars, static under Reduce Motion; `InfoRow loading` swaps a
+value for the same bar; `SkeletonSection` has a `Section`'s shape);
 the loaded sections then fade in (`RevealView`). Without a seed (a deep link)
 the placeholders include the avatar and name. If the load fails with a seed, the
 header stays and a compact notice ("Couldn't load the rest of this profile.",

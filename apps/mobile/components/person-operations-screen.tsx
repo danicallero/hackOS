@@ -1051,13 +1051,15 @@ export function PersonOperationsScreen({
           <Section title={t("personPersonalData")}>
             <InfoRow
               label={t("personDni")}
-              value={person.dni ?? (detailsPending ? "…" : "—")}
+              value={person.dni ?? "—"}
+              loading={detailsPending && person.dni == null}
               icon="person.text.rectangle"
             />
             <Separator />
             <InfoRow
               label={t("personShirt")}
-              value={person.shirtSize ?? (detailsPending ? "…" : "—")}
+              value={person.shirtSize ?? "—"}
+              loading={detailsPending && person.shirtSize == null}
               icon="tshirt"
             />
 

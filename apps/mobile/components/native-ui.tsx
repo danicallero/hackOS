@@ -32,6 +32,7 @@ import {
 } from "@/components/glass-view";
 import { IosSwitch } from "@/components/ios-switch";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { SkeletonBar } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { type HapticIntent, haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
@@ -227,9 +228,12 @@ export function InfoRow({
   accessoryColor,
   accessoryLabel,
   valueStyle,
+  loading = false,
 }: {
   label: string;
   value: string;
+  /** The value is still on its way: a shimmering bar stands in for it. */
+  loading?: boolean;
   icon?: SymbolViewProps["name"];
   accessoryIcon?: SymbolViewProps["name"];
   /** Tint for `accessoryIcon`; defaults to the neutral chevron tint. */
@@ -282,7 +286,9 @@ export function InfoRow({
         >
           {label}
         </Text>
-        {stacked && !value ? null : (
+        {loading ? (
+          <SkeletonBar width={72} height={type.callout.fontSize} />
+        ) : stacked && !value ? null : (
           <Text
             selectable
             style={[
