@@ -105,7 +105,7 @@ export function CompanyMarks({
   );
 }
 
-/** Compact one-line summary for rows and blocks: speaker stack, then company marks. */
+/** Compact one-line summary for rows and blocks: speaker avatars (names in the tooltip), then company marks. */
 export function ScheduleLinks({
   item,
   className,
@@ -119,11 +119,8 @@ export function ScheduleLinks({
   const enterprises = item.enterprises ?? [];
   if (speakers.length === 0 && enterprises.length === 0) return null;
   return (
-    <span className={cn("flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1", className)}>
+    <span className={cn("flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5", className)}>
       <SpeakerStack speakers={speakers} max={maxSpeakers} />
-      {speakers.length > 0 && speakers.length <= 2 && (
-        <span className="min-w-0 truncate text-sm">{speakers.map((s) => s.name).join(", ")}</span>
-      )}
       <CompanyMarks enterprises={enterprises} />
     </span>
   );

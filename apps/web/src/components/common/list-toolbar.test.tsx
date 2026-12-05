@@ -19,7 +19,7 @@ vi.mock("@/components/common/filter-menu", () => ({
 
 import { ListToolbar } from "./list-toolbar";
 
-function render(searchOwnRowWhenNarrow: boolean) {
+function render(stackActionsWhenNarrow: boolean) {
   const container = document.createElement("div");
   document.body.appendChild(container);
   act(() =>
@@ -28,7 +28,7 @@ function render(searchOwnRowWhenNarrow: boolean) {
         search={{ label: "Search", value: "", onValueChange: () => {} }}
         filters={[{ id: "kind" } as never]}
         actions={<button type="button">Export</button>}
-        searchOwnRowWhenNarrow={searchOwnRowWhenNarrow}
+        stackActionsWhenNarrow={stackActionsWhenNarrow}
       />,
     ),
   );
@@ -44,16 +44,16 @@ describe("ListToolbar", () => {
     );
   });
 
-  it("gives the search its own row when narrow and moves chips below the actions (#1178)", () => {
+  it("keeps search and filters together and stacks trailing actions at narrow widths", () => {
     const container = render(true);
     expect(container.querySelector("[data-slot=page-toolbar]")?.className).toContain(
-      "@max-2xl:grid-cols-[auto_minmax(0,1fr)]",
+      "@max-2xl:grid-cols-[minmax(0,1fr)_auto]",
     );
-    expect(container.querySelector("input")?.parentElement?.className).toContain(
-      "@max-2xl:col-span-full",
+    expect(container.querySelector("input")?.parentElement?.className).not.toContain(
+      "col-span-full",
     );
     expect(container.querySelector("[data-testid=filters]")?.getAttribute("data-chips")).toContain(
-      "@max-2xl:row-start-3",
+      "row-start-2",
     );
   });
 

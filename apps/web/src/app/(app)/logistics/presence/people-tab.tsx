@@ -95,10 +95,10 @@ export function PeopleTab({ onOpenPerson }: { onOpenPerson: (userId: number) => 
           <button
             type="button"
             onClick={() => onOpenPerson(row.userId)}
-            className="button-interaction flex w-full items-start gap-3 px-4 py-3 text-left"
+            className="button-interaction flex w-full items-start gap-2.5 px-2 py-3 text-left"
           >
-            <span className="min-w-0 flex-1 space-y-2">
-              <span className="block wrap-anywhere text-sm font-medium">
+            <span className="min-w-0 flex-1 space-y-1">
+              <span className="block wrap-anywhere text-sm font-semibold">
                 {[row.name, row.surname].filter(Boolean).join(" ") || `#${row.userId}`}
               </span>
               {row.email && (

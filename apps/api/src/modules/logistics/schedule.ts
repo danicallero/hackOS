@@ -1351,11 +1351,9 @@ export async function listScheduleForAudiences(
       descriptionI18n: (row.description_i18n as Record<string, string | null> | null) ?? {},
       ...(linksByScheduleId.get(Number(row.id)) ?? NO_LINKS),
     };
-    // Staff sees owners/contact/notes for every item, regardless of that
-    // item's own audience tags — operational detail is a staff concern, not
-    // gated by who the content is themed for. A sponsor rep only gets
-    // owners/contact for items explicitly tagged `sponsor`, and never the
-    // (staff-internal) notes.
+    // Staff sees coordinators/contact/notes for every item, regardless of that
+    // item's own audience tags. A sponsor rep gets coordinators and the contact
+    // note for items explicitly tagged `sponsor`, and never the staff-internal notes.
     if (!caller.isStaff && !sharesSponsorAudience) return base;
     return {
       ...base,

@@ -216,13 +216,15 @@ export default function HelpdeskPage() {
           renderMobileRow={(helper) => (
             <Link
               href={helperHref(helper)}
-              className="focus-visible:ring-ring block space-y-2 px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-inset"
+              className="focus-visible:ring-ring block space-y-2 px-2 py-3 outline-none focus-visible:ring-2 focus-visible:ring-inset"
             >
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-wrap items-start justify-between gap-2.5">
                 {identity(helper)}
                 <RolePill role={helper.visibleRoleName} />
               </div>
-              <p className="text-sm">{helper.topics.map((topic) => topic.name).join(" · ")}</p>
+              <p className="text-sm wrap-anywhere">
+                {helper.topics.map((topic) => topic.name).join(" · ")}
+              </p>
               <p className="text-muted-foreground text-xs tabular-nums">
                 {nextAvailability(helper)}
               </p>

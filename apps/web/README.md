@@ -470,8 +470,9 @@ imply unlimited width. Mixed record pages keep their table tabs in this canvas;
 constrain only their text/form blocks when needed.
 Use one `PageHeader`, then optional `TabBar`, `PageToolbar`, and content.
 `ListToolbar` provides the Users composition: a broad `SearchField`, shared
-`FilterMenu`, trailing actions and a separate active-chip row. `SearchField` owns
-its label/icon/clear control; pages keep filtering and query semantics.
+`FilterMenu`, trailing actions and a horizontally scrollable row of applied filter chips
+below search. `SearchField` owns
+its label, icon and clear control. Pages keep filtering and query semantics.
 Keyboard shortcuts (⌘K quick search, ⌘S save, `/` list search, ⌘B sidebar)
 live only in `src/lib/shortcuts.ts` and are handled by `CommandPalette`;
 `SearchField` and `FormActions` opt in automatically. Show a shortcut with

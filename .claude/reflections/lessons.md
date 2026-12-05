@@ -132,7 +132,7 @@ silently substituting the default model.
 Status: active
 Scope: repository
 Source: user-correction
-Date: 2026-11-04
+Date: 2026-12-05
 
 ### Trigger
 Composing detail pages, lists, or participant workflows.
@@ -162,7 +162,9 @@ navigation available without making it the default.
 
 ### Validation
 Inspect real desktop and narrow screenshots, including a single record,
-multiple records, and independent simultaneous states.
+multiple records, and independent simultaneous states. On narrow web lists,
+use representative long record names and secondary values. Short fixture
+labels can conceal clipped cells and action groups that crowd out the content.
 For adjacent statuses, include positive, warning and unavailable states and
 verify that each label remains distinguishable after removing its capsule.
 

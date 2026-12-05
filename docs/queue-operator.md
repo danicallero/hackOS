@@ -8,6 +8,21 @@ route. Administrators edit room definitions and enterprise pooling in the
 **Room configuration** tab; `/queue/rooms` remains the standalone stable URL.
 Event-wide judging hours belong to Event settings → Judging window.
 
+Room configuration supports inline name, location and enterprise edits in the
+desktop table. At narrow widths, each row shows the room name and actions,
+with location, enterprise and status below. Use the side panel to edit those
+details in the narrow list. **Create
+room** sits with the search and filter controls on desktop. On mobile, use the plus button
+at the right edge of the title row. The Queue operations tabs wrap their labels
+on mobile. **Edit** opens the side panel from a row button at desktop widths
+or from the actions menu in a stacked row. **Delete room** lives in the actions
+menu and requires confirmation. The side panel
+shows room status, editable room details and the enterprise assignment,
+including the queue it serves when assigned.
+
+Judging shows **No judging rooms available** after a successful room lookup
+returns an empty list. A failed setup request shows its error.
+
 Each room card contains the room name, its queue name, one numbered **Waiting
 room** list, and a single **Coming next** entry. Room state, location, waiting
 area counts, and queue positions are intentionally omitted because the

@@ -213,15 +213,15 @@ export function LateGrantsTab({ id }: { id: number }) {
         getRowId={(row) => String(row.user_id)}
         rowActions={rowActions}
         renderMobileRow={(row) => (
-          <div className="flex items-center justify-between gap-3 p-3">
+          <div className="flex items-start justify-between gap-2.5 px-2 py-3">
             <div className="min-w-0 space-y-1">
               {columns.map((column) => (
-                <div key={column.id} className="truncate text-sm">
+                <div key={column.id} className="wrap-anywhere text-sm">
                   {column.cell(row)}
                 </div>
               ))}
             </div>
-            <RowActions actions={rowActions(row)} />
+            <RowActions actions={rowActions(row)} slots={1} />
           </div>
         )}
         loading={loading && !data}

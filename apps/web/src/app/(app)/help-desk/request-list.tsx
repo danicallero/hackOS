@@ -277,7 +277,6 @@ export function RequestTable({
         }}
         filters={filters}
         scope={scope}
-        searchOwnRowWhenNarrow
       />
       <DataTable
         data={rows}
@@ -304,13 +303,13 @@ export function RequestTable({
         empty={{ title: t("helpDeskNoRequests") }}
         filteredEmpty={{ active: filtered, onClear: clear }}
         renderMobileRow={(request) => (
-          <div className="space-y-2 px-4 py-3">
+          <div className="space-y-2 px-2 py-3">
             <Link
               href={requestHref(request)}
               className="focus-visible:ring-ring block space-y-1 rounded-sm outline-none focus-visible:ring-2"
             >
               <div className="flex items-start justify-between gap-3">
-                <span className="line-clamp-2 min-w-0 font-medium wrap-anywhere">
+                <span className="line-clamp-2 min-w-0 font-semibold wrap-anywhere">
                   {request.description}
                 </span>
                 <RequestStatus request={request} />

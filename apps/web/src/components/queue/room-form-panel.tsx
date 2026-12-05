@@ -1,19 +1,20 @@
 "use client";
 
 // Focused room editor (H29, H46). The list owns quick edits; this panel owns
-// creation, detailed assignment controls, and deletion.
+// creation and detailed assignment controls.
 
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { useEffect, useState } from "react";
-import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
+import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { AssignmentsEditor } from "@/components/queue/room-panels";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import type { Room, RoomAssignments } from "@/lib/queue";
@@ -37,8 +38,8 @@ export function RoomFormPanel({
   detailsError,
   onRetryDetails,
   onOpenChange,
+  onCloseAutoFocus,
   onSubmit,
-  onDelete,
   onSetEnterprise,
   onClearEnterprise,
 }: {
@@ -50,16 +51,13 @@ export function RoomFormPanel({
   detailsError: string | null;
   onRetryDetails: () => void;
   onOpenChange: (open: boolean) => void;
+  onCloseAutoFocus: React.ComponentProps<typeof SidePanelEditor>["onCloseAutoFocus"];
   onSubmit: (values: RoomFormValues) => Promise<void>;
-  onDelete: () => Promise<void>;
   onSetEnterprise: (enterpriseId: number) => Promise<void>;
   onClearEnterprise: () => Promise<void>;
 }) {
   const { t } = useLocale();
   const [values, setValues] = useState<RoomFormValues>(EMPTY_FORM);
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [nameError, setNameError] = useState(false);
   const roomId = room?.id;
@@ -76,6 +74,7 @@ export function RoomFormPanel({
   }, [mode, roomId, roomName, roomLocation]);
 
   async function submit() {
+    if (pending) return;
     const name = values.name.trim();
     if (!name) {
       setNameError(true);
@@ -98,72 +97,45 @@ export function RoomFormPanel({
     <SidePanelEditor
       open={open}
       onOpenChange={(next) => {
-        if (!deleting) onOpenChange(next);
+        if (!pending) onOpenChange(next);
       }}
+      onCloseAutoFocus={onCloseAutoFocus}
       title={title}
       icon={BuildingsIcon}
       footer={
         <>
-          {mode === "edit" && room && (
-            <AlertModal
-              open={deleteOpen}
-              onOpenChange={setDeleteOpen}
-              title={t("deleteRoom")}
-              description={t("deleteRoomDesc", { room: room.name })}
-              cancelLabel={t("cancel")}
-              confirmLabel={t("deleteRoom")}
-              destructive
-              pending={deleting}
-              trigger={
-                <Button
-                  className="mr-auto"
-                  variant="destructive"
-                  disabled={pending || deleting}
-                  onClick={() => setDeleteError(null)}
-                >
-                  {t("deleteRoom")}
-                </Button>
-              }
-              onConfirm={async () => {
-                setDeleting(true);
-                setDeleteError(null);
-                try {
-                  await onDelete();
-                  setDeleteOpen(false);
-                } catch (err) {
-                  setDeleteError(apiErrorText(err, t, t("couldNotDeleteRoom")));
-                } finally {
-                  setDeleting(false);
-                }
-              }}
-            >
-              {deleteError && (
-                <p role="alert" className="text-destructive text-sm">
-                  {deleteError}
-                </p>
-              )}
-            </AlertModal>
-          )}
-          <Button
-            variant="outline"
-            disabled={pending || deleting}
-            onClick={() => onOpenChange(false)}
-          >
+          <Button variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>
             {t("cancel")}
           </Button>
-          <SubmitButton disabled={deleting} pending={pending} onClick={() => void submit()}>
+          <SubmitButton form="room-form" type="submit" pending={pending}>
             {mode === "create" ? t("createRoom") : t("saveRoom")}
           </SubmitButton>
         </>
       }
     >
-      <div className="space-y-5">
+      <form
+        id="room-form"
+        className="space-y-5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+      >
+        {mode === "edit" && room && (
+          <div className="flex items-center justify-between gap-3 rounded-md bg-muted/40 px-3 py-2 text-sm">
+            <span className="text-muted-foreground">{t("statusColumn")}</span>
+            <StatusBadge tone={room.status === "active" ? "success" : "warning"}>
+              {room.status === "active" ? t("roomStatusActive") : t("roomStatusPaused")}
+            </StatusBadge>
+          </div>
+        )}
         <div className="space-y-2">
           <Label htmlFor="room-form-name">{t("name")}</Label>
           <Input
             id="room-form-name"
             autoFocus
             required
+            disabled={pending}
             value={values.name}
             aria-invalid={nameError || undefined}
             aria-describedby={nameError ? "room-form-name-error" : undefined}
@@ -183,6 +155,7 @@ export function RoomFormPanel({
           <Label htmlFor="room-form-location">{t("locationLabel")}</Label>
           <Input
             id="room-form-location"
+            disabled={pending}
             value={values.location}
             onChange={(event) =>
               setValues((current) => ({ ...current, location: event.target.value }))
@@ -211,19 +184,27 @@ export function RoomFormPanel({
         )}
 
         {mode === "edit" && room && (
-          <>
-            {detailsError && <ContextualError message={detailsError} onRetry={onRetryDetails} />}
-            <AssignmentsEditor
-              roomId={room.id}
-              assignments={assignments}
-              enterprises={enterprises}
-              inDialog
-              onSetEnterprise={onSetEnterprise}
-              onClearEnterprise={onClearEnterprise}
-            />
-          </>
+          <div className="border-t pt-5">
+            {detailsError ? (
+              <ContextualError message={detailsError} onRetry={onRetryDetails} />
+            ) : assignments ? (
+              <AssignmentsEditor
+                roomId={room.id}
+                assignments={assignments}
+                enterprises={enterprises}
+                inDialog
+                onSetEnterprise={onSetEnterprise}
+                onClearEnterprise={onClearEnterprise}
+              />
+            ) : (
+              <div aria-busy="true" className="space-y-3">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-9 w-full" />
+              </div>
+            )}
+          </div>
         )}
-      </div>
+      </form>
     </SidePanelEditor>
   );
 }
