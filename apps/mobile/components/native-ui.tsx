@@ -63,7 +63,7 @@ export function Section({
             ...type.footnote,
             color: colors.secondaryLabel,
             fontWeight: "600",
-            paddingHorizontal: space.lg,
+            paddingHorizontal: flat ? 0 : space.lg,
           }}
         >
           {title}

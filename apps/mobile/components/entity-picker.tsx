@@ -208,7 +208,7 @@ export function EntityPicker({
             flexDirection: "row",
             gap: space.md,
             minHeight: 52,
-            paddingHorizontal: space.lg,
+            paddingHorizontal: flat ? 0 : space.lg,
           }}
         >
           <View style={{ alignItems: "center", width: AVATAR }}>
@@ -224,14 +224,14 @@ export function EntityPicker({
         </PressableFeedback>
         {items.map((entity, index) => (
           <View key={entity.key}>
-            <Separator inset={space.lg + AVATAR + space.md} />
+            <Separator inset={(flat ? 0 : space.lg) + AVATAR + space.md} />
             <View
               style={{
                 alignItems: "center",
                 flexDirection: "row",
                 gap: space.md,
                 minHeight: 56,
-                paddingLeft: space.lg,
+                paddingLeft: flat ? 0 : space.lg,
                 paddingRight: space.xs,
                 paddingVertical: space.xs,
               }}
@@ -273,7 +273,7 @@ export function EntityPicker({
           </View>
         ))}
         {items.length === 0 && emptyLabel ? (
-          <View style={{ paddingHorizontal: space.lg, paddingBottom: space.md }}>
+          <View style={{ paddingHorizontal: flat ? 0 : space.lg, paddingBottom: space.md }}>
             <Text style={{ color: colors.secondaryLabel, fontSize: type.compact.fontSize }}>
               {emptyLabel}
             </Text>

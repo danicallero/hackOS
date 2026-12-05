@@ -40,6 +40,16 @@ import { colors, radius, space, type } from "@/theme";
 
 const LANGUAGES: Language[] = ["es", "gl", "en"];
 
+/** A text field nested in a flat group: no card, a hairline under it. */
+const nestedInput = {
+  borderBottomColor: colors.separator,
+  borderBottomWidth: StyleSheet.hairlineWidth,
+  color: colors.label,
+  fontSize: type.callout.fontSize,
+  lineHeight: 22,
+  paddingVertical: space.md,
+} as const;
+
 /** A label with its control at the trailing edge, as Calendar lays out Starts, Ends and Repeat. */
 function InlineRow({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -75,12 +85,14 @@ function FieldRow({
   label,
   stacked = false,
   top = false,
+  flat = false,
   children,
 }: {
   icon: ComponentProps<typeof SymbolView>["name"];
   label: string;
   stacked?: boolean;
   top?: boolean;
+  flat?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -91,7 +103,7 @@ function FieldRow({
         flexDirection: "row",
         gap: space.md,
         minHeight: 50,
-        paddingHorizontal: space.lg,
+        paddingHorizontal: flat ? 0 : space.lg,
         paddingVertical: stacked ? space.md : 0,
       }}
     >
@@ -665,54 +677,44 @@ export function ScheduleFormModal({
             translating={translating}
           >
             {targetLanguages.map((language) => (
-              <View key={language} style={{ gap: 8 }}>
-                <Section flat title={`${t("scheduleTitleLabel")} · ${languageTag(language, t)}`}>
-                  <TextInput
-                    accessibilityLabel={t("scheduleTitleLabel")}
-                    onChangeText={(title) =>
-                      setTranslations((current) => ({
-                        ...current,
-                        [language]: { ...current[language], title },
-                      }))
-                    }
-                    placeholderTextColor={colors.tertiaryLabel}
-                    style={{
-                      color: colors.label,
-                      fontSize: type.callout.fontSize,
-                      paddingVertical: space.md,
-                      borderBottomColor: colors.separator,
-                      borderBottomWidth: StyleSheet.hairlineWidth,
-                    }}
-                    value={translations[language]?.title ?? ""}
-                  />
-                </Section>
-                <Section
-                  flat
-                  title={`${t("scheduleDescriptionLabel")} · ${languageTag(language, t)}`}
+              <View key={language} style={{ gap: space.xs }}>
+                <Text
+                  accessibilityRole="header"
+                  style={{
+                    color: colors.secondaryLabel,
+                    fontSize: type.footnote.fontSize,
+                    fontWeight: "600",
+                  }}
                 >
-                  <TextInput
-                    accessibilityLabel={t("scheduleDescriptionLabel")}
-                    multiline
-                    onChangeText={(description) =>
-                      setTranslations((current) => ({
-                        ...current,
-                        [language]: { ...current[language], description },
-                      }))
-                    }
-                    placeholderTextColor={colors.tertiaryLabel}
-                    style={{
-                      color: colors.label,
-                      fontSize: type.callout.fontSize,
-                      lineHeight: 22,
-                      minHeight: 70,
-                      paddingVertical: space.md,
-                      borderBottomColor: colors.separator,
-                      borderBottomWidth: StyleSheet.hairlineWidth,
-                      textAlignVertical: "top",
-                    }}
-                    value={translations[language]?.description ?? ""}
-                  />
-                </Section>
+                  {languageTag(language, t)}
+                </Text>
+                <TextInput
+                  accessibilityLabel={`${t("scheduleTitleLabel")} · ${languageTag(language, t)}`}
+                  onChangeText={(title) =>
+                    setTranslations((current) => ({
+                      ...current,
+                      [language]: { ...current[language], title },
+                    }))
+                  }
+                  placeholder={t("scheduleTitleLabel")}
+                  placeholderTextColor={colors.tertiaryLabel}
+                  style={nestedInput}
+                  value={translations[language]?.title ?? ""}
+                />
+                <TextInput
+                  accessibilityLabel={`${t("scheduleDescriptionLabel")} · ${languageTag(language, t)}`}
+                  multiline
+                  onChangeText={(description) =>
+                    setTranslations((current) => ({
+                      ...current,
+                      [language]: { ...current[language], description },
+                    }))
+                  }
+                  placeholder={t("scheduleDescriptionLabel")}
+                  placeholderTextColor={colors.tertiaryLabel}
+                  style={[nestedInput, { minHeight: 64, textAlignVertical: "top" }]}
+                  value={translations[language]?.description ?? ""}
+                />
               </View>
             ))}
           </FormModalTranslationsDisclosure>
@@ -744,8 +746,8 @@ export function ScheduleFormModal({
                 value={values.contactNote ?? ""}
               />
             </FieldRow>
-            <Separator inset={space.lg + FIELD_ICON_SLOT} />
-            <FieldRow icon="note.text" label={t("scheduleNotesLabel")} top>
+            <Separator inset={FIELD_ICON_SLOT} />
+            <FieldRow flat icon="note.text" label={t("scheduleNotesLabel")} top>
               <TextInput
                 accessibilityLabel={t("scheduleNotesLabel")}
                 multiline
