@@ -2,7 +2,7 @@ import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type LayoutChangeEvent, Text, View } from "react-native";
-import Animated, { runOnJS, useAnimatedReaction } from "react-native-reanimated";
+import Animated, { FadeIn, runOnJS, useAnimatedReaction } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityLinkSection } from "@/components/activity-link-rows";
 import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
@@ -281,8 +281,8 @@ export function PersonProfileScreen({
       {process.env.EXPO_OS === "ios" ? (
         <Stack.Screen
           options={{
-            title: titleShown && shown ? shown.displayName : "",
-            headerTitle: titleShown && shown ? shown.displayName : "",
+            title: "",
+            headerTitle: "",
             headerBackVisible: !floatingBack,
             scrollEdgeEffects: { top: titleShown ? "soft" : "hidden" },
           }}
@@ -577,6 +577,33 @@ export function PersonProfileScreen({
           name={shown.displayName}
           size={avatarSize}
         />
+      ) : null}
+      {titleShown && shown ? (
+        // Drawn in the row of the floating back circle and the role pill, so the three share
+        // one center line; the native bar's title sits 8 pt higher than that row.
+        <Animated.View
+          entering={FadeIn.duration(150)}
+          pointerEvents="none"
+          style={{
+            alignItems: "center",
+            height: 44,
+            justifyContent: "center",
+            left: roleName ? 112 : 76,
+            position: "absolute",
+            right: roleName ? 112 : 76,
+            top: insets.top + 8,
+          }}
+        >
+          <Text
+            accessibilityRole="header"
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+            numberOfLines={1}
+            style={{ ...type.body, color: colors.label, fontWeight: "600", textAlign: "center" }}
+          >
+            {shown.displayName}
+          </Text>
+        </Animated.View>
       ) : null}
       {roleName ? (
         // H61: drawn over the screen on iOS too: an item in the native bar makes the whole bar
