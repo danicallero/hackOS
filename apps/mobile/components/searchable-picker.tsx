@@ -1,13 +1,24 @@
 import { useNavigation, useRouter } from "expo-router";
+import { HeaderHeightContext } from "expo-router/react-navigation";
 import Stack from "expo-router/stack";
-import { type ReactNode, useLayoutEffect } from "react";
-import { Platform, ScrollView, Text, TextInput, View } from "react-native";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { Keyboard, Platform, ScrollView, Text, TextInput, View } from "react-native";
+import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { CircleButton } from "@/components/project-ui";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { colors, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
@@ -58,13 +69,19 @@ export function CheckRow({
   selected,
   locked = false,
   disabled = false,
+  busy = false,
+  leading,
   onPress,
 }: {
+  /** An avatar or logo before the label. */
+  leading?: ReactNode;
   label: string;
   detail?: string;
   selected: boolean;
   locked?: boolean;
   disabled?: boolean;
+  /** This row's change is being saved: a spinner takes the checkmark's place. */
+  busy?: boolean;
   onPress?: () => void;
 }) {
   const inert = locked || disabled;
@@ -74,7 +91,7 @@ export function CheckRow({
       // A checkmark list row is a button with the selected trait, as in UIKit.
       accessibilityRole="button"
       accessibilityLabel={detail ? `${label}, ${detail}` : label}
-      accessibilityState={{ selected, disabled: inert }}
+      accessibilityState={{ selected, disabled: inert, busy }}
       disabled={inert}
       onPress={onPress}
       style={{
@@ -87,13 +104,16 @@ export function CheckRow({
         paddingVertical: space.row,
       }}
     >
+      {leading}
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ ...type.body, color: colors.label }}>{label}</Text>
         {detail ? (
           <Text style={{ ...type.compact, color: colors.secondaryLabel }}>{detail}</Text>
         ) : null}
       </View>
-      {locked ? (
+      {busy ? (
+        <AppActivityIndicator size="small" />
+      ) : locked ? (
         <SymbolView
           name="lock.fill"
           tintColor={colors.tertiaryLabel}
@@ -113,6 +133,17 @@ export function CheckRow({
   );
 }
 
+/** Heights of a searching list: what is chosen above, then its results (with "Add"). */
+export type SearchExtent = { lead: number; results: number };
+
+export const NO_EXTENT: SearchExtent = { lead: 0, results: 0 };
+
+/** A searching list reports its heights so the sheet can keep the results clear of the keyboard. */
+export const SearchLead = createContext<(extent: SearchExtent) => void>(() => {});
+
+/** The system search field that floats on top of the iOS keyboard. */
+const SEARCH_FIELD_CLEARANCE = 64;
+
 /**
  * A sheet that picks from a searchable catalog (project challenges, help
  * topics): inline title, native header search on iOS, the inset field on
@@ -128,6 +159,7 @@ export function SearchablePickerSheet({
   onConfirm,
   confirmDisabled = false,
   closeDisabled = false,
+  hideClose = false,
   children,
 }: {
   title: string;
@@ -141,6 +173,8 @@ export function SearchablePickerSheet({
   confirmDisabled?: boolean;
   /** Holds the sheet open while a save is in flight. */
   closeDisabled?: boolean;
+  /** For pickers whose choices apply as they are tapped: there is nothing to cancel. */
+  hideClose?: boolean;
   children: ReactNode;
 }) {
   const { t } = useLocale();
@@ -148,6 +182,40 @@ export function SearchablePickerSheet({
   const navigation = useNavigation();
   const readable = useParticipantLayout("form");
   const glass = isRealLiquidGlassAvailable();
+  const scrollRef = useRef<ScrollView>(null);
+  const { scrollProps, scrollToTop } = useTrueTopScroll(scrollRef);
+  const [extent, setExtent] = useState(NO_EXTENT);
+  const [viewport, setViewport] = useState(0);
+  const [keyboard, setKeyboard] = useState(0);
+  const headerHeight = useContext(HeaderHeightContext) ?? 0;
+  useEffect(() => {
+    const shown = Keyboard.addListener("keyboardDidShow", (event) =>
+      setKeyboard(event.endCoordinates.height),
+    );
+    const hidden = Keyboard.addListener("keyboardDidHide", () => setKeyboard(0));
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
+  // Scroll only as far as the results need to clear the keyboard, never past the first of them:
+  // whatever of the chosen still fits stays on screen above.
+  const visible = viewport - headerHeight - (keyboard ? keyboard + SEARCH_FIELD_CLEARANCE : 0);
+  const past = Math.min(
+    extent.lead,
+    Math.max(0, space.lg * 2 + extent.lead + extent.results - visible),
+  );
+  const searched = useRef(false);
+  // A new search answers at the top: a list scrolled further down would hide it behind the keyboard.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the query is the trigger.
+  useEffect(() => {
+    // Not on opening: the true top is unknown until iOS has applied its automatic inset.
+    if (!searched.current && !query && past === 0) return;
+    searched.current = true;
+    // After layout, so the room made for the lead exists before scrolling past it.
+    const frame = requestAnimationFrame(() => scrollToTop(false, past));
+    return () => cancelAnimationFrame(frame);
+  }, [query, past, scrollToTop]);
   const confirmLabel = t(onConfirm ? "save" : "close");
   const confirm = () => {
     if (confirmDisabled) return;
@@ -162,18 +230,20 @@ export function SearchablePickerSheet({
   useLayoutEffect(() => {
     navigation.setOptions({
       title,
+      headerShown: true,
       headerLargeTitle: false,
       headerShadowVisible: false,
-      headerLeft: glass
-        ? undefined
-        : () => (
-            <CircleButton
-              icon="xmark"
-              label={t("cancel")}
-              disabled={closeDisabled}
-              onPress={close}
-            />
-          ),
+      headerLeft:
+        glass || hideClose
+          ? undefined
+          : () => (
+              <CircleButton
+                icon="xmark"
+                label={t("cancel")}
+                disabled={closeDisabled}
+                onPress={close}
+              />
+            ),
       // iOS 26 draws the toolbar Done below as a glass circle.
       headerRight: glass
         ? undefined
@@ -192,6 +262,9 @@ export function SearchablePickerSheet({
               placeholder: searchPlaceholder,
               autoCapitalize: "none",
               hideWhenScrolling: false,
+              // Searching must keep the sheet's title, Close and confirm, and the list live.
+              hideNavigationBar: false,
+              obscureBackground: false,
               ...searchBarTextHandlers(onQuery),
             },
           }
@@ -200,7 +273,7 @@ export function SearchablePickerSheet({
   });
   return (
     <>
-      {glass ? (
+      {glass && !hideClose ? (
         <Stack.Toolbar placement="left">
           <Stack.Toolbar.Button
             icon="xmark"
@@ -223,6 +296,9 @@ export function SearchablePickerSheet({
         </Stack.Toolbar>
       ) : null}
       <ScrollView
+        ref={scrollRef}
+        {...scrollProps}
+        onLayout={({ nativeEvent }) => setViewport(nativeEvent.layout.height)}
         alwaysBounceVertical
         contentInsetAdjustmentBehavior="automatic"
         keyboardDismissMode="on-drag"
@@ -233,12 +309,14 @@ export function SearchablePickerSheet({
           paddingVertical: 16,
           ...readable.content,
           paddingBottom: 32,
+          // Even a short answer must be able to scroll past what is chosen.
+          minHeight: past > 0 ? viewport + past : undefined,
         }}
       >
         {Platform.OS !== "ios" ? (
           <SearchField placeholder={searchPlaceholder} value={query} onChange={onQuery} />
         ) : null}
-        {children}
+        <SearchLead.Provider value={setExtent}>{children}</SearchLead.Provider>
       </ScrollView>
     </>
   );

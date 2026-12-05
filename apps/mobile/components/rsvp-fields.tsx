@@ -1,6 +1,7 @@
 import { Text, View } from "react-native";
 import { Section, Separator } from "@/components/native-ui";
 import { SegmentedControl } from "@/components/segmented-control";
+import { formatDeviceClock } from "@/lib/clock-options";
 import { useLocale } from "@/lib/i18n";
 import type { RsvpAnswer, RsvpItem } from "@/lib/rsvps";
 import { colors, space, type } from "@/theme";
@@ -39,7 +40,7 @@ export function RsvpFields({
                 selectable
                 style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}
               >
-                {new Date(item.date).toLocaleString(language, {
+                {formatDeviceClock(item.date, language, {
                   weekday: "short",
                   day: "numeric",
                   month: "short",

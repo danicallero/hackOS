@@ -16,6 +16,7 @@ jest.mock("@/components/pressable-feedback", () => ({ PressableFeedback: () => n
 jest.mock("@/components/app-activity-indicator", () => ({ AppActivityIndicator: () => null }));
 jest.mock("@/components/native-ui", () => ({
   Section: ({ children }: { children: ReactNode }) => <MockView>{children}</MockView>,
+  Separator: () => null,
   ToggleRow: () => null,
 }));
 jest.mock("@/components/form-modal-sections", () => ({
@@ -27,6 +28,10 @@ jest.mock("@/components/form-modal-sections", () => ({
   ),
   FormModalPeoplePicker: () => null,
   FormModalTranslationsDisclosure: () => null,
+}));
+jest.mock("@/components/schedule-links-fields", () => ({
+  CompaniesField: () => null,
+  SpeakersField: () => null,
 }));
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({

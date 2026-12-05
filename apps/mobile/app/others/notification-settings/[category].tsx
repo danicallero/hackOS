@@ -11,7 +11,7 @@ export default function NotificationCategoryRoute() {
   const { t } = useLocale();
   const { category = "" } = useLocalSearchParams<{ category: string }>();
   if (!isNotificationCategory(category)) {
-    return <Redirect href="/(tabs)/others/notification-settings" />;
+    return <Redirect href="/others/notification-settings" />;
   }
   return (
     <>

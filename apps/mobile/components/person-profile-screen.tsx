@@ -2,7 +2,7 @@ import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type LayoutChangeEvent, Text, View } from "react-native";
-import Animated, { runOnJS, useAnimatedReaction } from "react-native-reanimated";
+import Animated, { FadeIn, runOnJS, useAnimatedReaction } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityLinkSection } from "@/components/activity-link-rows";
 import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
@@ -53,6 +53,7 @@ import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import { isPadIdiom } from "@/lib/tabs";
 import { colors, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
+import { NATIVE_HEADER_MEASUREMENT_FONT_SIZE } from "@/theme/screen-title";
 
 const notFound = () => new ApiError("Person not found", 404, "not_found");
 const profileUserId = (value: DirectoryEntry | HelperDetail<DirectoryEntry>) =>
@@ -141,49 +142,47 @@ export function PersonProfileScreen({
       setState({ status: "missing" });
       return true;
     }
-    // H63: a published helper opens the same profile, read through the help
-    // desk (publication is the consent), plus their schedule and presence.
-    const [person, diary] = await Promise.allSettled([
-      source === "helpDesk"
-        ? apiFetch<HelperDetail<DirectoryEntry>>(`/api/helpdesk/helpers/${userId}`)
-        : source === "requester"
-          ? // H64: the route id is the request; the API embeds the requester's public profile.
-            apiFetch<{ requesterProfile: DirectoryEntry | null }>(
-              `/api/helpdesk/requests/${userId}`,
-            ).then((request) => request.requesterProfile ?? Promise.reject(notFound()))
-          : apiFetch<DirectoryEntry>(`/api/directory/${userId}`),
-      apiFetch<{ items: DiaryEntry[] }>("/api/me/diary"),
-    ]);
-    if (request !== requestId.current) return true;
-    if (diary.status === "fulfilled") {
-      const personId = person.status === "fulfilled" ? profileUserId(person.value) : userId;
-      setEntry(
-        diary.value.items.find(
-          (item) => item.kind === "person" && item.person?.userId === personId,
-        ) ?? null,
-      );
-    }
-    if (person.status === "fulfilled") {
+    const diary = apiFetch<{ items: DiaryEntry[] }>("/api/me/diary").catch(() => null);
+    let personId = userId;
+    let loaded = true;
+    try {
+      // H63–H64: Help desk profiles resolve through the consent-scoped endpoints.
+      const value =
+        source === "helpDesk"
+          ? await apiFetch<HelperDetail<DirectoryEntry>>(`/api/helpdesk/helpers/${userId}`)
+          : source === "requester"
+            ? await apiFetch<{ requesterProfile: DirectoryEntry | null }>(
+                `/api/helpdesk/requests/${userId}`,
+              ).then((request) => request.requesterProfile ?? Promise.reject(notFound()))
+            : await apiFetch<DirectoryEntry>(`/api/directory/${userId}`);
+      if (request !== requestId.current) return true;
+      personId = profileUserId(value);
       setLoadError(null);
-      const value = person.value;
       setState(
         "profile" in value
           ? { status: "ready", person: value.profile, helper: value }
           : { status: "ready", person: value, helper: null },
       );
-      return true;
+    } catch (cause) {
+      if (request !== requestId.current) return true;
+      if (cause instanceof ApiError && (cause.status === 404 || cause.status === 403)) {
+        setState({ status: "missing" });
+      } else {
+        const error = cause instanceof Error ? cause : new Error(String(cause));
+        setLoadError(error);
+        setState((current) => (current.status === "ready" ? current : { status: "error", error }));
+        loaded = false;
+      }
     }
-    if (
-      person.reason instanceof ApiError &&
-      (person.reason.status === 404 || person.reason.status === 403)
-    ) {
-      setState({ status: "missing" });
-      return true;
+
+    const entries = await diary;
+    if (entries && request === requestId.current) {
+      setEntry(
+        entries.items.find((item) => item.kind === "person" && item.person?.userId === personId) ??
+          null,
+      );
     }
-    const error = person.reason instanceof Error ? person.reason : new Error(String(person.reason));
-    setLoadError(error);
-    setState((current) => (current.status === "ready" ? current : { status: "error", error }));
-    return false;
+    return loaded;
   }, [userId, source]);
 
   useEffect(() => {
@@ -283,8 +282,13 @@ export function PersonProfileScreen({
       {process.env.EXPO_OS === "ios" ? (
         <Stack.Screen
           options={{
+            // Populated but invisible: a title in the native bar is what makes it draw its blur.
             title: titleShown && shown ? shown.displayName : "",
             headerTitle: titleShown && shown ? shown.displayName : "",
+            headerTitleStyle: {
+              color: "transparent",
+              fontSize: NATIVE_HEADER_MEASUREMENT_FONT_SIZE,
+            },
             headerBackVisible: !floatingBack,
             scrollEdgeEffects: { top: titleShown ? "soft" : "hidden" },
           }}
@@ -580,6 +584,33 @@ export function PersonProfileScreen({
           size={avatarSize}
         />
       ) : null}
+      {titleShown && shown ? (
+        // Drawn in the row of the floating back circle and the role pill, so the three share
+        // one center line, the native bar's.
+        <Animated.View
+          entering={FadeIn.duration(150)}
+          pointerEvents="none"
+          style={{
+            alignItems: "center",
+            height: 44,
+            justifyContent: "center",
+            left: roleName ? 112 : 76,
+            position: "absolute",
+            right: roleName ? 112 : 76,
+            top: insets.top,
+          }}
+        >
+          <Text
+            accessibilityRole="header"
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+            numberOfLines={1}
+            style={{ ...type.body, color: colors.label, fontWeight: "600", textAlign: "center" }}
+          >
+            {shown.displayName}
+          </Text>
+        </Animated.View>
+      ) : null}
       {roleName ? (
         // H61: drawn over the screen on iOS too: an item in the native bar makes the whole bar
         // take touches, so the floating back circle under it stopped responding.
@@ -591,7 +622,7 @@ export function PersonProfileScreen({
             justifyContent: "center",
             position: "absolute",
             right: 16,
-            top: insets.top + 8,
+            top: insets.top,
           }}
         >
           <StatusPill tone="accent">{roleName}</StatusPill>

@@ -358,7 +358,7 @@ it("submits a request using Other without inventing a topic (H64/H65)", async ()
   await fireEvent.press(screen.getByLabelText("Send request"));
   await waitFor(() =>
     expect(mockReplace).toHaveBeenCalledWith({
-      pathname: "/(tabs)/help-desk/request/[id]",
+      pathname: "/help-desk/request/[id]",
       params: { id: 42 },
     }),
   );

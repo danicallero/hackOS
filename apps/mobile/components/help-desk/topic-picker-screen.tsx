@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { View } from "react-native";
-import { EmptyState, Section, Separator } from "@/components/native-ui";
-import { NavRow } from "@/components/project-ui";
+import { EntityChoices, type PickerEntity } from "@/components/entity-choices";
+import { EmptyState } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { CheckRow, SearchablePickerSheet } from "@/components/searchable-picker";
+import { SearchablePickerSheet } from "@/components/searchable-picker";
 import { apiFetch } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import { type HelpTopic, helpMutation } from "@/lib/help-desk";
@@ -80,13 +79,14 @@ export function HelpTopicPickerScreen() {
     (topic) => topic.name.toLocaleLowerCase() === name.toLocaleLowerCase(),
   );
   const full = selected.length >= maximum;
-  // Catalog order; a checkmark changes, the row stays. Selected topics outside the current search stay visible first.
-  const rows = [
-    ...selected.filter((topic) => !(topics ?? []).some((item) => item.id === topic.id) && !name),
-    ...(topics ?? []),
-  ];
-  function toggle(topic: HelpTopic) {
-    void haptic("selection");
+  const entity = (topic: HelpTopic): PickerEntity => ({
+    key: `topic:${topic.id}`,
+    kind: "plain",
+    name: topic.name,
+  });
+  function toggle({ key }: PickerEntity) {
+    const topic = [...selected, ...(topics ?? [])].find((item) => entity(item).key === key);
+    if (!topic) return;
     setTopicSelection(
       selected.some((item) => item.id === topic.id)
         ? selected.filter((item) => item.id !== topic.id)
@@ -136,63 +136,31 @@ export function HelpTopicPickerScreen() {
       {addError ? (
         <RequestFeedback error={addError} message={addError.message} onRetry={() => void add()} />
       ) : null}
-      {topics === null && !error ? <RequestFeedback loading /> : null}
-      {allowOther && !name ? (
-        <Section>
-          <CheckRow
-            label={t("helpOther")}
-            selected={other}
-            onPress={() => {
-              void haptic("selection");
-              setOtherSelection(!other);
-            }}
-          />
-        </Section>
-      ) : null}
-      {!allowOther && !name ? (
-        <Section>
-          <CheckRow
-            label={t("helpNoneSelected")}
-            selected={selected.length === 0}
-            onPress={() => {
-              void haptic("selection");
-              setTopicSelection([]);
-            }}
-          />
-        </Section>
-      ) : null}
-      {rows.length > 0 || (allowAdd && name && !known) ? (
-        <Section>
-          {rows.map((topic, index) => {
-            const chosen = selected.some((item) => item.id === topic.id);
-            return (
-              <View key={topic.id}>
-                {index > 0 ? <Separator /> : null}
-                <CheckRow
-                  label={topic.name}
-                  selected={chosen}
-                  disabled={!chosen && full}
-                  onPress={() => toggle(topic)}
-                />
-              </View>
-            );
-          })}
-          {allowAdd && name && !known ? (
-            <>
-              {rows.length ? <Separator /> : null}
-              <NavRow
-                icon="plus.circle"
-                chevron={false}
-                title={`${t("add")} “${name}”`}
-                onPress={() => void add()}
-              />
-            </>
-          ) : null}
-        </Section>
-      ) : null}
-      {topics !== null && rows.length === 0 && (!name || !allowAdd) && !error ? (
-        <EmptyState icon="magnifyingglass" title={t("helpNoTopics")} />
-      ) : null}
+      <EntityChoices
+        query={name}
+        options={(topics ?? []).map(entity)}
+        selected={selected.map(entity)}
+        serverFiltered
+        loading={topics === null && !error}
+        failed={error !== null}
+        full={full}
+        onToggle={toggle}
+        exclusive={
+          allowOther
+            ? { label: t("helpOther"), selected: other, onPress: () => setOtherSelection(!other) }
+            : {
+                label: t("helpNoneSelected"),
+                selected: selected.length === 0,
+                onPress: () => setTopicSelection([]),
+              }
+        }
+        add={
+          allowAdd && name && !known
+            ? { title: `${t("add")} “${name}”`, onPress: () => void add() }
+            : undefined
+        }
+        empty={<EmptyState icon="magnifyingglass" title={t("helpNoTopics")} />}
+      />
     </SearchablePickerSheet>
   );
 }

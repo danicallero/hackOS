@@ -1,53 +1,66 @@
-import { type ReactNode, useEffect } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { type DimensionValue, View } from "react-native";
 import Animated, {
   cancelAnimation,
+  Easing,
   FadeIn,
+  type SharedValue,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
+import { useColorScheme } from "@/components/useColorScheme";
 import { useLocale } from "@/lib/i18n";
 import { colors, motion, radius, space, type } from "@/theme";
 
-/** One shimmer cycle: slow enough to read as waiting, not as an alert. */
-const SHIMMER_MS = 900;
+/** One shimmer sweep: slow enough to read as waiting, not as an alert. */
+const SHIMMER_MS = 1400;
+
+const ShimmerContext = createContext<SharedValue<number> | null>(null);
+
+/** A 0 → 1 sweep that repeats; static under Reduce Motion. */
+function useShimmerDriver() {
+  const reduceMotion = useReducedMotion();
+  const progress = useSharedValue(0);
+  useEffect(() => {
+    if (reduceMotion) {
+      progress.value = 0.5;
+      return;
+    }
+    progress.value = 0;
+    progress.value = withRepeat(withTiming(1, { duration: SHIMMER_MS, easing: Easing.linear }), -1);
+    return () => cancelAnimation(progress);
+  }, [progress, reduceMotion]);
+  return progress;
+}
 
 /**
- * Placeholders for content still on its way (H55, #935): gray shapes in the
- * page's own sections that breathe gently, then the real sections fade in.
- * Static under Reduce Motion. One announcement for the whole group.
+ * Placeholders for content still on its way (H55, #935): gray shapes in the page's own
+ * sections with a light sweep passing over them, then the real sections fade in. Every bar of a
+ * group shares one sweep. One announcement for the whole group.
  */
 export function SkeletonGroup({ children, testID }: { children: ReactNode; testID?: string }) {
   const { t } = useLocale();
-  const reduceMotion = useReducedMotion();
-  const opacity = useSharedValue(1);
-  useEffect(() => {
-    if (reduceMotion) {
-      opacity.value = 1;
-      return;
-    }
-    opacity.value = withRepeat(withTiming(0.55, { duration: SHIMMER_MS }), -1, true);
-    return () => cancelAnimation(opacity);
-  }, [opacity, reduceMotion]);
-  const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  const progress = useShimmerDriver();
   return (
-    <Animated.View
-      testID={testID}
-      accessible
-      accessibilityLabel={t("loading")}
-      accessibilityRole="progressbar"
-      accessibilityLiveRegion="polite"
-      style={[{ gap: space.xxl }, style]}
-    >
-      {children}
-    </Animated.View>
+    <ShimmerContext.Provider value={progress}>
+      <View
+        testID={testID}
+        accessible
+        accessibilityLabel={t("loading")}
+        accessibilityRole="progressbar"
+        accessibilityLiveRegion="polite"
+        style={{ gap: space.xxl }}
+      >
+        {children}
+      </View>
+    </ShimmerContext.Provider>
   );
 }
 
-/** A gray bar the height of a line of text. */
+/** A gray bar the height of a line of text, with the shimmer sweeping across it. */
 export function SkeletonBar({
   width,
   height = type.callout.fontSize,
@@ -55,16 +68,38 @@ export function SkeletonBar({
   width: DimensionValue;
   height?: number;
 }) {
+  const shared = useContext(ShimmerContext);
+  const own = useShimmerDriver();
+  const progress = shared ?? own;
+  const dark = useColorScheme() === "dark";
+  const [barWidth, setBarWidth] = useState(0);
+  const sweep = useAnimatedStyle(() => ({
+    transform: [{ translateX: (progress.value * 2 - 1) * barWidth }],
+  }));
   return (
     <View
+      onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}
       style={{
         backgroundColor: colors.hover,
         borderCurve: "continuous",
         borderRadius: radius.full,
         height,
+        overflow: "hidden",
         width,
       }}
-    />
+    >
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          {
+            experimental_backgroundImage: `linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,${dark ? 0.14 : 0.7}) 50%, rgba(255,255,255,0) 100%)`,
+            height: "100%",
+            width: "100%",
+          },
+          sweep,
+        ]}
+      />
+    </View>
   );
 }
 

@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react-native";
+import { fireEvent, screen } from "@testing-library/react-native";
 import type { ScheduleItem } from "@/lib/schedule";
 
 const mockLoad = jest.fn();
@@ -30,6 +30,10 @@ const mockActivity: MockScheduleItem = {
 
 let mockSchedule: MockScheduleItem[] = [mockActivity];
 
+jest.mock("@/lib/use-rsvp-attending", () => ({
+  useRsvpAttending: () => ({ count: 12, error: null, load: jest.fn() }),
+}));
+jest.mock("@/components/person-avatar", () => ({ PersonAvatar: () => null }));
 jest.mock("expo-router", () => ({
   useFocusEffect: (callback: () => undefined | (() => void)) => {
     const { useEffect } = jest.requireActual("react");
@@ -51,6 +55,12 @@ jest.mock("@/components/avatar-row", () => ({
   AvatarRow: ({ items }: { items: { key: string; subtitle?: string | null }[] }) => {
     mockAvatarRows.push(items);
     return null;
+  },
+}));
+jest.mock("@/components/floating-back-button", () => ({
+  FloatingBackButton: ({ onPress }: { onPress: () => void }) => {
+    const { Pressable } = require("react-native");
+    return <Pressable accessibilityLabel="back" onPress={onPress} />;
   },
 }));
 jest.mock("@/components/glass-view", () => ({
@@ -192,42 +202,32 @@ describe("schedule detail staff fields (H59)", () => {
     expect(mockAvatarRows.at(-1)?.map((item) => item.subtitle)).toEqual(["Acme · Globex", null]);
   });
 
-  it("keeps the activity name in the native iOS navigation title", async () => {
+  it("draws the activity name as the large title without a native bar", async () => {
     await renderMobile(<ScheduleDetailScreen />);
 
     await screen.findByText("Information");
-    expect(mockStackScreen.mock.calls.at(-1)?.[0]).toEqual(
-      expect.objectContaining({
-        options: expect.objectContaining({ title: mockActivity.title }),
-      }),
-    );
+    expect(screen.getAllByText(mockActivity.title).length).toBeGreaterThan(0);
+    const options = (mockStackScreen.mock.calls.at(-1)?.[0] as { options: Record<string, unknown> })
+      .options;
+    // No native bar: a populated one would take the touches of the buttons drawn over it.
+    expect(options.headerShown).toBe(false);
   });
 
-  it("keeps the native circular back item when there is history", async () => {
+  it("draws the back button in the screen and pops when there is history", async () => {
     await renderMobile(<ScheduleDetailScreen />);
 
-    const screenOptions = mockStackScreen.mock.calls.at(-1)?.[0] as {
-      options: { headerBackVisible?: boolean; headerLeft?: () => unknown };
-    };
-
-    expect(screenOptions.options.headerBackVisible).toBe(true);
-    expect(screenOptions.options.headerLeft).toBeUndefined();
+    const options = (mockStackScreen.mock.calls.at(-1)?.[0] as { options: Record<string, unknown> })
+      .options;
+    expect(options.headerShown).toBe(false);
+    await fireEvent.press(screen.getByLabelText("back"));
+    expect(mockRouter.back).toHaveBeenCalled();
   });
 
-  it("gives a cold deep link a safe back action in the native header", async () => {
+  it("gives a cold deep link a safe back action", async () => {
     mockRouter.canGoBack.mockReturnValue(false);
     try {
       await renderMobile(<ScheduleDetailScreen />);
-
-      const screenOptions = mockStackScreen.mock.calls.at(-1)?.[0] as {
-        options: { headerBackVisible?: boolean; headerLeft?: () => unknown };
-      };
-      expect(screenOptions.options.headerBackVisible).toBe(false);
-
-      const backButton = screenOptions.options.headerLeft?.() as unknown as {
-        props: { onPress: () => void };
-      };
-      backButton.props.onPress();
+      await fireEvent.press(screen.getByLabelText("back"));
 
       expect(mockRouter.back).not.toHaveBeenCalled();
       expect(mockRouter.replace).toHaveBeenCalledWith("/(tabs)/schedule");

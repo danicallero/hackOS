@@ -254,7 +254,7 @@ describe("scanner two panes (H22, H55)", () => {
     await renderMobile(<GeneralScannerScreen />);
     await fireEvent.press(screen.getByText("view-people"));
 
-    expect(mockPush).toHaveBeenCalledWith("/(tabs)/scan/people");
+    expect(mockPush).toHaveBeenCalledWith("/scan/people");
     expect(screen.queryByText("finder-overlay")).toBeNull();
   });
 });

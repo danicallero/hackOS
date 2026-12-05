@@ -1,0 +1,119 @@
+import { useEffect, useMemo, useState } from "react";
+import { companyEntity, EntityPicker, personEntity } from "@/components/entity-picker";
+import { apiFetch } from "@/lib/api";
+import { useLocale } from "@/lib/i18n";
+import { fetchScheduleOwnerCandidates } from "@/lib/schedule";
+
+/** H48/H59: a speaker of an activity; the list order is the display order. */
+export type SpeakerEntry = { userId: number; name: string };
+
+const speakerEntity = (speaker: SpeakerEntry) =>
+  personEntity({ id: speaker.userId, name: speaker.name, surname: null });
+
+/** Ordered speakers. They travel with the item itself, in create and edit alike. */
+export function SpeakersField({
+  speakers,
+  onChange,
+}: {
+  speakers: SpeakerEntry[];
+  onChange: (speakers: SpeakerEntry[]) => void;
+}) {
+  const { t } = useLocale();
+  const source = useMemo(
+    () => ({
+      type: "search" as const,
+      // No email here: a saved speaker comes without one, so it would vanish once the search ends.
+      search: async (query: string) =>
+        (await fetchScheduleOwnerCandidates(query)).map((candidate) => ({
+          ...personEntity(candidate),
+          detail: null,
+        })),
+    }),
+    [],
+  );
+  return (
+    <EntityPicker
+      title={t("scheduleSpeakersLabel")}
+      addLabel={t("pickerAddSpeaker")}
+      searchPlaceholder={t("scheduleOwnerSearchPlaceholder")}
+      items={speakers.map(speakerEntity)}
+      source={source}
+      onAdd={(entity) => {
+        if (entity.userId === undefined) return;
+        onChange([...speakers, { userId: entity.userId, name: entity.name }]);
+      }}
+      onRemove={(entity) =>
+        onChange(speakers.filter((speaker) => speaker.userId !== entity.userId))
+      }
+      onReorder={(order) =>
+        onChange(
+          order.flatMap((entity) => speakers.filter((speaker) => speaker.userId === entity.userId)),
+        )
+      }
+    />
+  );
+}
+
+type CompanyOption = {
+  id: number;
+  name: string;
+  logo_url: string | null;
+  logo_negative_url: string | null;
+};
+
+const companyOption = (company: CompanyOption) =>
+  companyEntity({
+    id: company.id,
+    name: company.name,
+    logoUrl: company.logo_url,
+    logoNegativeUrl: company.logo_negative_url,
+  });
+
+/** Companies linked to an activity, chosen from the staff list. */
+export function CompaniesField({
+  enterpriseIds,
+  onChange,
+}: {
+  enterpriseIds: number[];
+  onChange: (enterpriseIds: number[]) => void;
+}) {
+  const { t } = useLocale();
+  const [options, setOptions] = useState<CompanyOption[] | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch<{ enterprises: CompanyOption[] }>("/api/enterprises")
+      .then((response) => {
+        if (!cancelled) setOptions(response.enterprises);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const source = useMemo(
+    () => ({ type: "options" as const, options: options?.map(companyOption) ?? null }),
+    [options],
+  );
+  if (failed || (options !== null && options.length === 0)) return null;
+  return (
+    <EntityPicker
+      title={t("scheduleCompaniesLabel")}
+      addLabel={t("pickerAddCompany")}
+      searchPlaceholder={t("scheduleCompaniesLabel")}
+      items={(options ?? [])
+        .filter((company) => enterpriseIds.includes(company.id))
+        .map(companyOption)}
+      source={source}
+      onAdd={(entity) => {
+        const id = Number(entity.key.slice("company:".length));
+        if (!enterpriseIds.includes(id)) onChange([...enterpriseIds, id]);
+      }}
+      onRemove={(entity) => onChange(enterpriseIds.filter((id) => `company:${id}` !== entity.key))}
+    />
+  );
+}

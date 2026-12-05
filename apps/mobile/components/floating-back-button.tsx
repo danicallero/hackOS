@@ -10,11 +10,12 @@ import { radius } from "@/theme";
  * liquid-glass circle as the native bar's, drawn in the screen itself (like
  * Luma) so it rides along with the screen while a zoom transition slides.
  */
+/** Centered in the native bar (same line as a native back item), so the bar's blur ends below it. */
 export function FloatingBackButton({ onPress }: { onPress: () => void }) {
   const { t } = useLocale();
   const insets = useSafeAreaInsets();
   return (
-    <View style={{ left: 16, position: "absolute", top: insets.top + 8, zIndex: 10 }}>
+    <View style={{ left: 16, position: "absolute", top: insets.top, zIndex: 10 }}>
       <GlassView
         colorScheme="auto"
         glassEffectStyle="regular"

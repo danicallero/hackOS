@@ -37,7 +37,12 @@ export function SheetModal({ children, onRequestClose, ...rest }: SheetModalProp
   const insets = useSafeAreaInsets();
   if (Platform.OS !== "android") {
     return (
-      <Modal onRequestClose={onRequestClose} presentationStyle="pageSheet" {...rest}>
+      <Modal
+        allowSwipeDismissal={onRequestClose !== undefined}
+        onRequestClose={onRequestClose}
+        presentationStyle="pageSheet"
+        {...rest}
+      >
         {children}
         <SheetGrabber />
       </Modal>

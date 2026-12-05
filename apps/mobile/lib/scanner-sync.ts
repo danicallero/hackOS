@@ -17,6 +17,7 @@ import {
 } from "./scanner-db";
 import { requestForPendingScan, requestForScanPayload } from "./scanner-model";
 import { scannerFetch } from "./scanner-request";
+import { forgetSnapshot, rememberSnapshot, unchangedSnapshot } from "./scanner-snapshot-memo";
 import type { PendingScan, ScannerSnapshot, ScanPayload } from "./scanner-types";
 
 interface SyncState {
@@ -287,10 +288,15 @@ async function doSync(ownerUserId: number, sessionCookie: string): Promise<Scann
   const snapshot = await scannerFetch<ScannerSnapshot>("/api/scanner/snapshot", {
     sessionCookie,
   });
+  const json = JSON.stringify(snapshot);
+  const unchanged = unchangedSnapshot(ownerUserId, json);
+  if (unchanged && localError === null) return { snapshot: unchanged, localError: null };
   // Do not make the server response depend on SQLite. A broken or locked
   // cache is reported to callers after a short grace period, while the
   // authoritative snapshot is still returned and rendered online.
   localError ??= await waitForLocalSnapshotWrite(startLocalSnapshotWrite(snapshot, ownerUserId));
+  if (localError === null) rememberSnapshot(ownerUserId, json, snapshot);
+  else forgetSnapshot(ownerUserId);
   return { snapshot, localError };
 }
 

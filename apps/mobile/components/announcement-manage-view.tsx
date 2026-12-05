@@ -19,6 +19,7 @@ import {
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
+import { isTransientError } from "@/lib/offline-error";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { colors, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
@@ -82,7 +83,6 @@ export function ManageAnnouncementsView({
   const [editTarget, setEditTarget] = useState<AdminAnnouncement | null>(null);
   const [editError, setEditError] = useState<Error | null>(null);
   const [editAttempt, setEditAttempt] = useState(0);
-  const [editLoading, setEditLoading] = useState(false);
 
   const { data, loading, error, staleSince, load } = useCachedApi(
     `user:${me?.id ?? "unknown"}:admin-announcements`,
@@ -102,7 +102,6 @@ export function ManageAnnouncementsView({
       return;
     }
     let cancelled = false;
-    setEditLoading(true);
     setEditError(null);
     void fetchAnnouncement(formOpen)
       .then((full) => {
@@ -110,9 +109,6 @@ export function ManageAnnouncementsView({
       })
       .catch((cause) => {
         if (!cancelled) setEditError(cause instanceof Error ? cause : new Error(String(cause)));
-      })
-      .finally(() => {
-        if (!cancelled) setEditLoading(false);
       });
     return () => {
       cancelled = true;
@@ -172,14 +168,6 @@ export function ManageAnnouncementsView({
         }
       >
         {tabSwitcher}
-        {editLoading ? <RequestFeedback loading compact /> : null}
-        {editError ? (
-          <RequestFeedback
-            error={editError}
-            onRetry={() => setEditAttempt((current) => current + 1)}
-            retrying={editLoading}
-          />
-        ) : null}
         <StaleDataBanner updatedAt={staleSince} />
 
         {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
@@ -261,13 +249,26 @@ export function ManageAnnouncementsView({
           onClose={() => onFormOpenChange(null)}
           onSubmit={submitForm}
         />
-      ) : typeof formOpen === "number" && editTarget && !editLoading ? (
+      ) : typeof formOpen === "number" ? (
         <AnnouncementFormModal
           visible
           onClose={() => onFormOpenChange(null)}
-          initial={announcementToForm(editTarget)}
-          initialRecipients={editTarget.recipients}
-          announcementId={editTarget.id}
+          initial={editTarget?.id === formOpen ? announcementToForm(editTarget) : undefined}
+          initialRecipients={editTarget?.id === formOpen ? editTarget.recipients : undefined}
+          announcementId={formOpen}
+          placeholder={
+            editTarget?.id === formOpen ? undefined : (
+              <RequestFeedback
+                loading={!editError}
+                error={editError}
+                onRetry={
+                  isTransientError(editError)
+                    ? () => setEditAttempt((current) => current + 1)
+                    : undefined
+                }
+              />
+            )
+          }
           onSubmit={submitForm}
         />
       ) : null}

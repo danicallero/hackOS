@@ -1,11 +1,9 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { View } from "react-native";
-import { EmptyState, Section, Separator } from "@/components/native-ui";
-import { NoResultsState } from "@/components/no-results-state";
+import { EntityChoices, type PickerEntity } from "@/components/entity-choices";
+import { EmptyState } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { CheckRow, SearchablePickerSheet } from "@/components/searchable-picker";
-import { haptic } from "@/lib/haptics";
+import { SearchablePickerSheet } from "@/components/searchable-picker";
 import { setChallengeSelection, useChallengeSelection } from "@/lib/help-challenge-selection";
 import type { HelpChallenge } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
@@ -25,28 +23,19 @@ export function HelpChallengePickerScreen() {
   const { selected } = useChallengeSelection();
   const [query, setQuery] = useState("");
   const result = useHelpResource<{ challenges: PickableChallenge[] }>("/api/helpdesk/challenges");
-  const needle = query.trim().toLocaleLowerCase();
-  const matching = (result.data?.challenges ?? []).filter(
-    (challenge) => !needle || challenge.name.toLocaleLowerCase().includes(needle),
-  );
-  const mine = matching.filter((challenge) => challenge.mine);
-  const others = matching.filter((challenge) => !challenge.mine);
+  const challenges = result.data?.challenges ?? [];
+  const mine = challenges.some((challenge) => challenge.mine);
+  const entity = (challenge: PickableChallenge): PickerEntity => ({
+    key: String(challenge.id),
+    kind: "plain",
+    name: challenge.name,
+    section: mine ? t(challenge.mine ? "helpMyChallenges" : "helpAllChallenges") : undefined,
+  });
+  const options = [...challenges].sort((a, b) => Number(b.mine) - Number(a.mine)).map(entity);
   function choose(challenge: HelpChallenge | null) {
-    void haptic("selection");
     setChallengeSelection(challenge ? { id: challenge.id, name: challenge.name } : null);
     router.back();
   }
-  const rows = (list: PickableChallenge[]) =>
-    list.map((challenge, index) => (
-      <View key={challenge.id}>
-        {index > 0 ? <Separator /> : null}
-        <CheckRow
-          label={challenge.name}
-          selected={selected?.id === challenge.id}
-          onPress={() => choose(challenge)}
-        />
-      </View>
-    ));
   return (
     <SearchablePickerSheet
       title={t("helpChallenge")}
@@ -59,25 +48,25 @@ export function HelpChallengePickerScreen() {
         error={result.error}
         onRetry={() => void result.load()}
       />
-      {!needle ? (
-        <Section>
-          <CheckRow
-            label={t("helpNoChallenge")}
-            selected={!selected}
-            onPress={() => choose(null)}
-          />
-        </Section>
-      ) : null}
-      {mine.length ? <Section title={t("helpMyChallenges")}>{rows(mine)}</Section> : null}
-      {others.length ? (
-        <Section title={mine.length ? t("helpAllChallenges") : undefined}>{rows(others)}</Section>
-      ) : null}
-      {result.data && matching.length === 0 ? (
-        needle ? (
-          <NoResultsState />
-        ) : (
-          <EmptyState icon="flag" title={t("mobileStatesNoChallenges")} />
-        )
+      {result.data ? (
+        <EntityChoices
+          query={query}
+          options={options}
+          selected={options.filter((option) => Number(option.key) === selected?.id)}
+          onToggle={({ key }) =>
+            choose(challenges.find((challenge) => challenge.id === Number(key)) ?? null)
+          }
+          exclusive={{
+            label: t("helpNoChallenge"),
+            selected: !selected,
+            onPress: () => choose(null),
+          }}
+          empty={
+            query.trim() ? undefined : (
+              <EmptyState icon="flag" title={t("mobileStatesNoChallenges")} />
+            )
+          }
+        />
       ) : null}
     </SearchablePickerSheet>
   );

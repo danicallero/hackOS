@@ -1,11 +1,10 @@
 import { useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { View } from "react-native";
-import { EmptyState, Section, Separator } from "@/components/native-ui";
+import { useCallback, useEffect, useState } from "react";
+import { EntityChoices, type PickerEntity } from "@/components/entity-choices";
+import { EmptyState } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { CheckRow, SearchablePickerSheet } from "@/components/searchable-picker";
+import { SearchablePickerSheet } from "@/components/searchable-picker";
 import { apiFetch } from "@/lib/api";
-import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { fetchChallengeCatalogue, type NativeProject, projectMutation } from "@/lib/projects";
 
@@ -61,7 +60,6 @@ export function ProjectChallengesScreen() {
         `/api/me/projects/${id}/challenges/${challenge.id}`,
         selected ? "DELETE" : "PUT",
       );
-      void haptic("selection");
       // The server's project is the truth: reflect exactly what it stored.
       const fresh = await apiFetch<NativeProject>(`/api/me/projects/${id}`);
       setChosen(fresh.challenges);
@@ -74,28 +72,20 @@ export function ProjectChallengesScreen() {
       setSaving(false);
     }
   }
-  const needle = query.trim().toLowerCase();
-  const matches = (title: string) => !needle || title.toLowerCase().includes(needle);
-  const required = chosen.filter((item) => item.mandatory && matches(item.title));
-  const chosenIds = useMemo(() => new Set(chosen.map((item) => item.id)), [chosen]);
-  const rest = useMemo(
-    () =>
-      (all ?? [])
-        .filter((item) => !chosen.some((c) => c.id === item.id && c.mandatory))
-        // Catalog order, never selection order: a checkmark changes, the row stays.
-        .filter((item) => matches(item.title)),
-    // biome-ignore lint/correctness/useExhaustiveDependencies: matches closes over needle
-    [all, chosen, matches],
-  );
-  const row = (title: string, selected: boolean, locked: boolean, onPress?: () => void) => (
-    <CheckRow
-      label={title}
-      selected={selected}
-      locked={locked}
-      disabled={!editable || saving}
-      onPress={onPress}
-    />
-  );
+  const required = chosen.filter((item) => item.mandatory);
+  const entity = (item: { id: number; title: string }, locked = false): PickerEntity => ({
+    key: String(item.id),
+    kind: "plain",
+    name: item.title,
+    locked,
+    section: required.length > 0 ? t(locked ? "projectRequired" : "projectChallenges") : undefined,
+  });
+  const isRequired = (id: number) => required.some((item) => item.id === id);
+  // Required ones are pinned first; the rest keep the catalogue's order, never selection order.
+  const options = [
+    ...required.map((item) => entity(item, true)),
+    ...(all ?? []).filter((item) => !isRequired(item.id)).map((item) => entity(item)),
+  ];
   return (
     <SearchablePickerSheet
       title={t("projectChallenges")}
@@ -103,39 +93,19 @@ export function ProjectChallengesScreen() {
       query={query}
       onQuery={setQuery}
     >
-      {saving ? <RequestFeedback loading compact /> : null}
       {error ? (
         <RequestFeedback error={error} onRetry={() => void load()} retrying={loading || saving} />
       ) : null}
-      {all === null && loading && !error ? <RequestFeedback loading /> : null}
-      {required.length > 0 ? (
-        <Section title={t("projectRequired")}>
-          {required.map((item, index) => (
-            <View key={item.id}>
-              {index > 0 ? <Separator /> : null}
-              {row(item.title, true, true)}
-            </View>
-          ))}
-        </Section>
-      ) : null}
-      {rest.length > 0 ? (
-        <Section title={required.length > 0 ? t("projectChallenges") : undefined}>
-          {rest.map((item, index) => (
-            <View key={item.id}>
-              {index > 0 ? <Separator /> : null}
-              {row(
-                item.title,
-                chosenIds.has(item.id),
-                false,
-                () => void toggle(item, chosenIds.has(item.id)),
-              )}
-            </View>
-          ))}
-        </Section>
-      ) : null}
-      {all && required.length === 0 && rest.length === 0 && !error ? (
-        <EmptyState icon="magnifyingglass" title={t("projectNoGallery")} />
-      ) : null}
+      <EntityChoices
+        query={query}
+        options={options}
+        selected={chosen.map((item) => entity(item, item.mandatory))}
+        loading={all === null && loading && !error}
+        failed={error !== null}
+        disabled={!editable}
+        onToggle={({ key, name }, selected) => toggle({ id: Number(key), title: name }, selected)}
+        empty={<EmptyState icon="magnifyingglass" title={t("projectNoGallery")} />}
+      />
     </SearchablePickerSheet>
   );
 }

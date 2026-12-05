@@ -288,11 +288,10 @@ push normally on top of it. Pathname matching normalizes Expo Router route group
 (`/others/...` vs `/(tabs)/others/...`).
 
 The direct Account tab and its overflow-menu entry target
-`/(tabs)/others/account` (H55). Selecting it from an Account subpage returns to
-the profile even while that section is already selected. Settings keep Account
-highlighted, but their active state does not make them the tab destination.
-The same destination applies to the foldable rail, tab scrubbing and hardware
-keyboard shortcuts.
+`/(tabs)/others/account` (H55). On mobile, Account settings and their
+nested details are pushed above the tab navigator. Back returns to the
+previous settings page or Account. The tab still targets the profile from
+the foldable rail, tab scrubbing and hardware keyboard shortcuts.
 
 Section classification covers the whole Others stack: `queue`, `diary` and
 `operations` own their route (plus `others/team/*`, opened from queue
@@ -501,7 +500,8 @@ request or helper actions.
 The tab implementation must keep the exhaustive route/overflow registry,
 selection and return behavior, and notification deep links consistent.
 The tab key is `help-desk`, with the `lifepreserver` icon and `helpDesk`
-label. Its native Stack is `/(tabs)/help-desk`; the overflow pseudo-tab is
+label. The home, Support team and Coverage live in `/(tabs)/help-desk`. Requests and
+profiles are pushed above the tab navigator. The overflow pseudo-tab is
 `/(tabs)/others/help-desk`, first in overflow order. It is offered for any of
 `HELPDESK_REQUEST`, `HELPDESK_OFFER` or `HELPDESK_COVERAGE` and promoted ahead
 of Projects and Contacts when direct space is available. The home selects
@@ -520,7 +520,7 @@ sharing consent (H61–H63).
 
 The Logistics `/logistics/rsvps` destination is labeled **RSVP** in both the sidebar and page header (H59).
 
-At the end of Event data, Mobile Account shows RSVP only when the API offers an activity to the person’s roles. It opens personal RSVP answers at `/(tabs)/others/rsvps`, using the same push and native back navigation as notification preferences. Account remains selected, and reselecting it returns to the profile (H59, H55).
+At the end of Event data, Mobile Account shows RSVP only when the API offers an activity to the person’s roles. It opens personal RSVP answers at `/others/rsvps`, using the same root-stack push and native back navigation as notification preferences (H59, H55).
 
 ## Back navigation on record pages
 

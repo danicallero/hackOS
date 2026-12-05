@@ -1,10 +1,9 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { View } from "react-native";
-import { EmptyState, Section, Separator } from "@/components/native-ui";
-import { NoResultsState } from "@/components/no-results-state";
+import { EntityChoices, type PickerEntity } from "@/components/entity-choices";
+import { EmptyState } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { CheckRow, SearchablePickerSheet } from "@/components/searchable-picker";
+import { SearchablePickerSheet } from "@/components/searchable-picker";
 import type { DirectoryEntry } from "@/lib/directory";
 import { haptic } from "@/lib/haptics";
 import { helpMutation, type MyHelperProfile } from "@/lib/help-desk";
@@ -29,14 +28,13 @@ export function HelperChallengePickerScreen() {
   const profile = result.data;
   const selected = draft ?? profile?.challengeIds ?? [];
   const inert = busy || !profile;
-  const needle = query.trim().toLocaleLowerCase();
-  const matching = (profile?.challengeOptions ?? []).filter(
-    (challenge) => !needle || challenge.name.toLocaleLowerCase().includes(needle),
-  );
-
+  const options: PickerEntity[] = (profile?.challengeOptions ?? []).map((challenge) => ({
+    key: String(challenge.id),
+    kind: "plain",
+    name: challenge.name,
+  }));
   function choose(next: number[]) {
-    void haptic("selection");
-    setDraft(next);
+    if (!busy) setDraft(next);
   }
 
   async function save() {
@@ -83,45 +81,28 @@ export function HelperChallengePickerScreen() {
         onRetry={() => void result.load()}
       />
       {saveError ? <RequestFeedback error={saveError} onRetry={() => void save()} /> : null}
-      {!needle && profile ? (
-        <Section>
-          <CheckRow
-            label={t("helpAlertsAll")}
-            selected={selected.length === 0}
-            disabled={busy}
-            onPress={() => choose([])}
-          />
-        </Section>
-      ) : null}
-      {matching.length > 0 ? (
-        <Section footer={needle ? undefined : t("helpChallengeAlertsNote")}>
-          {matching.map((challenge, index) => {
-            const chosen = selected.includes(challenge.id);
-            return (
-              <View key={challenge.id}>
-                {index > 0 ? <Separator /> : null}
-                <CheckRow
-                  label={challenge.name}
-                  selected={chosen}
-                  disabled={busy}
-                  onPress={() =>
-                    choose(
-                      chosen
-                        ? selected.filter((id) => id !== challenge.id)
-                        : [...selected, challenge.id],
-                    )
-                  }
-                />
-              </View>
-            );
-          })}
-        </Section>
-      ) : profile ? (
-        needle ? (
-          <NoResultsState />
-        ) : (
-          <EmptyState icon="flag" title={t("mobileStatesNoChallenges")} />
-        )
+      {profile ? (
+        <EntityChoices
+          query={query}
+          options={options}
+          selected={options.filter((option) => selected.includes(Number(option.key)))}
+          onToggle={({ key }, chosen) =>
+            choose(
+              chosen ? selected.filter((id) => id !== Number(key)) : [...selected, Number(key)],
+            )
+          }
+          exclusive={{
+            label: t("helpAlertsAll"),
+            selected: selected.length === 0,
+            onPress: () => choose([]),
+          }}
+          footer={t("helpChallengeAlertsNote")}
+          empty={
+            query.trim() ? undefined : (
+              <EmptyState icon="flag" title={t("mobileStatesNoChallenges")} />
+            )
+          }
+        />
       ) : null}
     </SearchablePickerSheet>
   );

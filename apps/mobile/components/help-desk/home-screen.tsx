@@ -104,7 +104,7 @@ export function HelpDeskScreen() {
       icon: "xmark",
       onPress: () => setStatuses([]),
     });
-  const newRequest = () => router.push("/(tabs)/help-desk/new-request");
+  const newRequest = () => router.push("/help-desk/new-request");
   return (
     <HelpPage
       title={t("helpDesk")}

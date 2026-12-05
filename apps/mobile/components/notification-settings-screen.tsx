@@ -226,7 +226,7 @@ export function NotificationSettingsScreen() {
                   icon={CATEGORY_ICON[category]}
                   onPress={() =>
                     router.push({
-                      pathname: "/(tabs)/others/notification-settings/[category]",
+                      pathname: "/others/notification-settings/[category]",
                       params: { category },
                     })
                   }
@@ -259,7 +259,7 @@ export function NotificationSettingsScreen() {
                 onChange={(enabled) => void liveActivities.toggle(enabled)}
                 onPress={
                   liveActivityKinds.kinds.length > 0
-                    ? () => router.push("/(tabs)/others/notification-settings/live-activities")
+                    ? () => router.push("/others/notification-settings/live-activities")
                     : undefined
                 }
               />
@@ -272,7 +272,7 @@ export function NotificationSettingsScreen() {
                 label={t("notificationsAnnouncements")}
                 value=""
                 icon="megaphone.fill"
-                onPress={() => router.push("/(tabs)/others/announcements")}
+                onPress={() => router.push("/others/announcements")}
               />
             </Section>
           ) : null}

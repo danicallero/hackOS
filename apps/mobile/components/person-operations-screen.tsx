@@ -7,14 +7,7 @@ import {
   useRouter,
 } from "expo-router";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import {
-  InteractionManager,
-  Platform,
-  ScrollView,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Platform, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
@@ -23,6 +16,7 @@ import { BadgeReplacementDialog } from "@/components/badge-replacement-dialog";
 import { EmptyState, InfoRow, Section, Separator, StatusPill } from "@/components/native-ui";
 import { NfcReader } from "@/components/nfc-reader";
 import { PersonAvatar } from "@/components/person-avatar";
+import { PersonProfileShell, profileWidths } from "@/components/person-profile-shell";
 import { formatMinutes, PresenceManagement } from "@/components/presence-management";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { QrCamera } from "@/components/QrCamera";
@@ -40,6 +34,7 @@ import { mascotBackgroundRgb } from "@/lib/mascot-avatar";
 import { useMeContext } from "@/lib/me-context";
 import { transparentDetailHeaderOptions } from "@/lib/navigation";
 import type { PresenceDivergence } from "@/lib/presence-timeline";
+import { personSeed } from "@/lib/profile-seed";
 import { roleDisplayName } from "@/lib/role-filters";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { scanOutcomeHaptic } from "@/lib/scan-haptics";
@@ -248,7 +243,7 @@ export function PersonOperationsScreen({
     (target: View) => {
       if (!focusSignalKey || autoScrolledFocusRef.current === focusSignalKey) return;
 
-      InteractionManager.runAfterInteractions(() => {
+      requestAnimationFrame(() => {
         if (autoScrolledFocusRef.current === focusSignalKey) return;
         target.measureInWindow((_targetX, targetY) => {
           scrollViewportRef.current?.measureInWindow((_viewportX, viewportY) => {
@@ -270,12 +265,14 @@ export function PersonOperationsScreen({
     [embedded, focusSignalKey, insets.top, topInset],
   );
   const [person, setPerson] = useState<PersonDetails | null>(null);
+  const [detailsPending, setDetailsPending] = useState(false);
   // The hero spans the viewport while the content keeps its readable column.
-  const [viewportWidth, setViewportWidth] = useState(0);
-  const [headerWidth, setHeaderWidth] = useState(0);
+  const [viewportWidth, setViewportWidth] = useState(profileWidths.viewport);
+  const [headerWidth, setHeaderWidth] = useState(profileWidths.header);
   // H44/H48: the photo's colors, or the assigned mascot's color without one.
   const noPhotoTint = mascotBackgroundRgb(userId);
-  const nameColor = useImageHeroForeground(person?.photoUrl, dark, noPhotoTint);
+  const seed = personSeed(userId);
+  const nameColor = useImageHeroForeground(person?.photoUrl ?? seed?.photoUrl, dark, noPhotoTint);
   const [loadState, setLoadState] = useState<PersonLoadState>("loading");
   const [loadError, setLoadError] = useState<Error | null>(null);
   const [attendeeRole, setAttendeeRole] = useState<"participant" | "mentor" | null>(null);
@@ -329,7 +326,12 @@ export function PersonOperationsScreen({
           return;
         }
 
+        // The roster already has the person: draw it now and let the accreditation lookup
+        // fill DNI, shirt and badge when it answers, instead of holding the page for it.
+        setPerson((current) => current ?? local);
+        setLoadState("ready");
         if (canAccredit) {
+          setDetailsPending(true);
           try {
             const details = await scannerFetch<PersonDetails>("/api/accreditation/lookup-user", {
               method: "POST",
@@ -350,6 +352,8 @@ export function PersonOperationsScreen({
             return;
           } catch {
             /* Fall through to the local-only card, e.g. while offline. */
+          } finally {
+            if (request === profileRequest.current) setDetailsPending(false);
           }
         }
         if (request !== profileRequest.current) return;
@@ -364,22 +368,21 @@ export function PersonOperationsScreen({
     [canAccredit, t, userId],
   );
 
-  // Reload on every scanner sync: the register derives its direction from
-  // the person's last door log, which door scans on other devices (or manual
-  // timeline edits) change under us.
+  // The snapshot is re-published only when the roster changed, so this reloads when something did.
   useEffect(() => {
-    void sync.lastSync;
     void sync.serverSnapshot;
     void load();
-  }, [load, sync.lastSync, sync.serverSnapshot]);
+  }, [load, sync.serverSnapshot]);
 
-  // Also reload on focus: this screen stays mounted while "Add event" (a
-  // separate pushed screen) saves a presence signal, so returning here
-  // wouldn't otherwise pick up a just-changed badge/accreditation state.
+  // H22–H26: a pushed presence editor may write while this screen is blurred.
+  const hasFocused = useRef(false);
+  const loadOnReturn = useRef(load);
+  loadOnReturn.current = load;
   useFocusEffect(
     useCallback(() => {
-      void load();
-    }, [load]),
+      if (hasFocused.current) void loadOnReturn.current();
+      hasFocused.current = true;
+    }, []),
   );
 
   async function saveBadge(
@@ -616,18 +619,17 @@ export function PersonOperationsScreen({
     }
   }
 
+  // The profile owns the visible heading while the transparent native header
+  // owns the back action. Android has no `contentInsetAdjustmentBehavior` (an
+  // iOS-only prop), so content there has to clear that header itself.
+  const contentPaddingTop = embedded
+    ? topInset + SCAN_DETAIL_TOP_GAP
+    : process.env.EXPO_OS === "ios"
+      ? 0
+      : insets.top + ANDROID_HEADER_CLEARANCE;
+
   if (loadState === "loading" && !person) {
-    return (
-      <View
-        style={{
-          backgroundColor: colors.background,
-          flex: 1,
-          justifyContent: "center",
-        }}
-      >
-        <RequestFeedback loading />
-      </View>
-    );
+    return <PersonProfileShell userId={userId} embedded={embedded} topInset={topInset} />;
   }
 
   if (loadState === "error" && !person && loadError) {
@@ -915,15 +917,6 @@ export function PersonOperationsScreen({
       </Section>
     ) : null;
 
-  // The profile owns the visible heading while the transparent native header
-  // owns the back action. Android has no `contentInsetAdjustmentBehavior` (an
-  // iOS-only prop), so content there has to clear that header itself.
-  const contentPaddingTop = embedded
-    ? topInset + SCAN_DETAIL_TOP_GAP
-    : process.env.EXPO_OS === "ios"
-      ? 0
-      : insets.top + ANDROID_HEADER_CLEARANCE;
-
   return (
     <>
       <ScannerCodeEntry
@@ -950,7 +943,10 @@ export function PersonOperationsScreen({
         ref={scrollViewportRef}
         accessibilityElementsHidden={badgeInputOpen}
         importantForAccessibility={badgeInputOpen ? "no-hide-descendants" : "auto"}
-        onLayout={(event) => setViewportWidth(event.nativeEvent.layout.width)}
+        onLayout={(event) => {
+          profileWidths.viewport = event.nativeEvent.layout.width;
+          setViewportWidth(profileWidths.viewport);
+        }}
         style={{ backgroundColor: colors.background, flex: 1 }}
       >
         <ScrollView
@@ -979,7 +975,10 @@ export function PersonOperationsScreen({
           ) : null}
 
           <View
-            onLayout={(event) => setHeaderWidth(event.nativeEvent.layout.width)}
+            onLayout={(event) => {
+              profileWidths.header = event.nativeEvent.layout.width;
+              setHeaderWidth(profileWidths.header);
+            }}
             style={{ gap: 2 }}
           >
             {/* Staff match the photo to the person in front of them (#934); the
@@ -996,6 +995,7 @@ export function PersonOperationsScreen({
                 uri={person.photoUrl}
                 dark={dark}
                 fallback={noPhotoTint}
+                transition={0}
                 testID="person-hero"
               />
             </View>
@@ -1052,10 +1052,16 @@ export function PersonOperationsScreen({
             <InfoRow
               label={t("personDni")}
               value={person.dni ?? "—"}
+              loading={detailsPending && person.dni == null}
               icon="person.text.rectangle"
             />
             <Separator />
-            <InfoRow label={t("personShirt")} value={person.shirtSize ?? "—"} icon="tshirt" />
+            <InfoRow
+              label={t("personShirt")}
+              value={person.shirtSize ?? "—"}
+              loading={detailsPending && person.shirtSize == null}
+              icon="tshirt"
+            />
 
             {canAccredit && person.badgeId ? (
               <>

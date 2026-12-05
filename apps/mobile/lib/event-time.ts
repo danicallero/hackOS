@@ -5,13 +5,13 @@
 
 import {
   deviceTimeZone,
-  formatInZone,
   instantToWallClock,
   wallClockToInstant,
   zoneAbbreviation,
 } from "@hackos/shared/event-time";
 import { createEventTimeZoneStore } from "@hackos/shared/event-time-store";
 import { useSyncExternalStore } from "react";
+import { formatClock } from "@/lib/clock-options";
 
 const { setEventTimeZone, getEventTimeZone, subscribe } = createEventTimeZoneStore();
 
@@ -62,7 +62,7 @@ export function formatEventTime(
   options: Intl.DateTimeFormatOptions,
   timeZone: string = getEventTimeZone(),
 ): string {
-  return formatInZone(value, timeZone, locale, options);
+  return formatClock(value, timeZone, locale, options);
 }
 
 /** Event-zone calendar day (`yyyy-MM-dd`) of an instant. */

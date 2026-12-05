@@ -53,6 +53,7 @@ import { scannerFetch } from "@/lib/scanner-request";
 import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { useNavigationOnce } from "@/lib/use-navigation-once";
 import { useRetryOnReconnect } from "@/lib/use-retry-on-reconnect";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { colors, radius, type } from "@/theme";
@@ -430,7 +431,13 @@ export function DiaryScreen() {
     );
   }
 
-  const openPerson = useCallback((userId: number) => router.push(personHref(userId)), [router]);
+  const beginProfileNavigation = useNavigationOnce();
+  const openPerson = useCallback(
+    (userId: number) => {
+      if (beginProfileNavigation()) router.push(personHref(userId));
+    },
+    [beginProfileNavigation, router],
+  );
 
   const inputOpen = input !== null;
   // Search and the favorites filter apply to People only, once there is
@@ -481,6 +488,7 @@ export function DiaryScreen() {
         starred={entry.starred}
         busy={busyKeys.has(`entry:${entry.id}`)}
         href={person ? personHref(person.userId) : undefined}
+        beginNavigation={beginProfileNavigation}
         // A hidden profile can no longer be favourited; it keeps only its
         // note and "Remove from diary", so its name is not truncated.
         onToggleStar={

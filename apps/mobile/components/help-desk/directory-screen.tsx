@@ -123,7 +123,7 @@ export function HelpersScreen() {
                   <HelperRow
                     helper={helper}
                     href={{
-                      pathname: "/(tabs)/help-desk/helper/[id]",
+                      pathname: "/help-desk/helper/[id]",
                       params: { id: helper.userId },
                     }}
                   />

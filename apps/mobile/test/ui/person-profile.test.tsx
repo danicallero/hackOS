@@ -160,6 +160,28 @@ beforeEach(() => {
   });
 });
 
+it("shows the profile while the diary request is still pending", async () => {
+  const fetchProfile = jest.mocked(apiFetch).getMockImplementation();
+  let resolveDiary!: (value: { items: DiaryEntry[] }) => void;
+  const pendingDiary = new Promise<{ items: DiaryEntry[] }>((resolve) => {
+    resolveDiary = resolve;
+  });
+  jest
+    .mocked(apiFetch)
+    .mockImplementation((path, init) =>
+      path === "/api/me/diary"
+        ? pendingDiary
+        : (fetchProfile?.(path, init) ?? Promise.resolve(null)),
+    );
+
+  await renderMobile(<PersonProfileScreen />);
+  expect(await screen.findByText("Robotics engineer")).toBeTruthy();
+  expect(screen.queryByText("Ask about the arm")).toBeNull();
+
+  await act(async () => resolveDiary({ items: [entry] }));
+  expect(screen.getByText("Ask about the arm")).toBeTruthy();
+});
+
 it("shows the whole profile with the saved note", async () => {
   await renderMobile(<PersonProfileScreen />);
   expect(await screen.findByText("Ana Souto")).toBeTruthy();

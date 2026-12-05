@@ -100,7 +100,7 @@ const spec = (props: Parameters<typeof toLiveUpdateSpec>[0], previous: string | 
 describe("attendee activity (H59)", () => {
   it("counts down to the start in the chip and header while upcoming", () => {
     const result = spec(attendee());
-    const where = `${hhmm(NOW + 12 * MIN)}–${hhmm(NOW + 72 * MIN)} · Room A2`;
+    const where = `${hhmm(NOW + 12 * MIN)} – ${hhmm(NOW + 72 * MIN)} · Room A2`;
     expect(result).toMatchObject({
       id: "schedule:21",
       title: "Intro to Rust",

@@ -395,7 +395,12 @@ export function OpaqueRouterTabs({ capabilities, hasQueueItems, account }: Opaqu
             // resume the last coverage/profile page from another tab.
             if (wasSelected) reselectHelpDesk(router, true);
             else router.replace(TAB_DEFINITIONS["help-desk"].href);
-          } else if (wasSelected) emitTabReselect(tab.name);
+          } else if (wasSelected) {
+            if (tab.name === TAB_DEFINITIONS.activities.triggerName && router.canDismiss()) {
+              router.dismissAll();
+            }
+            emitTabReselect(tab.name);
+          }
         }}
         onTabSelect={(index) => {
           void haptic("selection");
@@ -415,8 +420,7 @@ export function OpaqueRouterTabs({ capabilities, hasQueueItems, account }: Opaqu
           ) : null
         }
         systemOverflow={systemOverflow}
-        // H55: finding a person is a task of its own; the search and Back lead out of it.
-        hidden={pathname.endsWith("/people")}
+        hidden={pathname.replace(/\/\([^/]+\)/g, "") === "/others/people"}
         maxDirectTabs={directTabLimit}
         maxTabsWithoutOverflow={maxTabsWithoutOverflow}
         fallbackTheme={fallbackTheme}
