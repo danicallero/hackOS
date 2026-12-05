@@ -348,8 +348,10 @@ export function PeopleDirectoryScreen({
   );
 
   const renderPersonRow = useCallback(
-    ({ item }: { item: ScannerPerson }) => <PersonRow person={item} onPress={openPerson} />,
-    [openPerson],
+    ({ item }: { item: ScannerPerson }) => (
+      <PersonRow gutter={listColumn.paddingHorizontal} person={item} onPress={openPerson} />
+    ),
+    [listColumn.paddingHorizontal, openPerson],
   );
 
   const legacyHeader = ownHeader ? (
@@ -413,12 +415,17 @@ export function PeopleDirectoryScreen({
         : null)}
       contentContainerStyle={{
         ...listColumn,
+        paddingHorizontal: 0,
         flexGrow: 1,
         paddingBottom: Math.max(32, tabBarBottomInset + 16),
       }}
       data={filtered}
       keyExtractor={(person) => String(person.userId)}
-      ItemSeparatorComponent={() => <Separator inset={72} />}
+      ItemSeparatorComponent={() => <Separator inset={listColumn.paddingHorizontal + 52} />}
+      initialNumToRender={12}
+      maxToRenderPerBatch={8}
+      windowSize={7}
+      removeClippedSubviews
       refreshControl={
         <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
       }
@@ -502,9 +509,11 @@ export function PeopleDirectoryScreen({
 }
 
 const PersonRow = memo(function PersonRow({
+  gutter,
   person,
   onPress,
 }: {
+  gutter: number;
   person: ScannerPerson;
   onPress: (person: ScannerPerson) => void;
 }) {
@@ -525,7 +534,7 @@ const PersonRow = memo(function PersonRow({
     <Row
       {...(nativeHighlight
         ? {
-            activeUnderlayOpacity: 0.16,
+            activeUnderlayOpacity: 0.09,
             animationDuration: { in: 0, out: 60 },
             underlayColor: colors.label,
           }
@@ -548,7 +557,7 @@ const PersonRow = memo(function PersonRow({
         flexDirection: "row",
         gap: 12,
         minHeight: participantWarning ? 98 : 84,
-        paddingHorizontal: 16,
+        paddingHorizontal: gutter,
         paddingVertical: 9,
       }}
     >
@@ -568,7 +577,6 @@ const PersonRow = memo(function PersonRow({
         {showEmailLine ? (
           <Text
             numberOfLines={1}
-            selectable
             style={{
               color: colors.secondaryLabel,
               fontSize: type.footnote.fontSize,
@@ -580,7 +588,6 @@ const PersonRow = memo(function PersonRow({
         ) : null}
         <Text
           numberOfLines={1}
-          selectable
           style={{ color: colors.secondaryLabel, fontSize: type.compact.fontSize }}
         >
           {roleDisplayName(person.role, t)} · {person.badgeId ?? t("scannerNoBadge")}
@@ -595,7 +602,6 @@ const PersonRow = memo(function PersonRow({
             />
             <Text
               numberOfLines={accessibilityText ? undefined : 1}
-              selectable
               style={{
                 color: colors.destructive,
                 fontSize: type.footnote.fontSize,
