@@ -264,13 +264,21 @@ export function InfoRow({
         style={
           stacked
             ? { flex: 1, gap: 2 }
-            : { alignItems: "center", flex: 1, flexDirection: "row", gap: 12 }
+            : {
+                alignItems: "center",
+                columnGap: 12,
+                flex: 1,
+                flexDirection: "row",
+                flexWrap: "wrap",
+                justifyContent: "space-between",
+                rowGap: 2,
+              }
         }
       >
-        {/* The label keeps its width; long values (emails, badge ids) wrap instead. */}
+        {/* A value that does not fit beside its label moves whole onto the line below. */}
         <Text
           selectable
-          style={{ color: colors.label, flexShrink: 0, fontSize: type.callout.fontSize }}
+          style={{ color: colors.label, flexShrink: 1, fontSize: type.callout.fontSize }}
         >
           {label}
         </Text>
@@ -282,9 +290,8 @@ export function InfoRow({
                 ? { color: colors.secondaryLabel, fontSize: type.callout.fontSize }
                 : {
                     color: colors.secondaryLabel,
-                    flex: 1,
+                    flexShrink: 1,
                     fontSize: type.callout.fontSize,
-                    textAlign: "right",
                   },
               valueStyle,
             ]}

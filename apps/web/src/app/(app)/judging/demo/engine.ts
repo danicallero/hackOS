@@ -116,8 +116,8 @@ export interface JudgingDemoSnapshot {
   completedIds: number[];
   /** Entries whose evaluation is submitted. */
   submittedIds: number[];
-  /** Last thing the person did; automatic calls only reach `subscribe`. */
-  lastAction: JudgingDemoEvent | null;
+  /** The person has finished a team: submitted its evaluation or ended its presentation. */
+  finishedOne: boolean;
 }
 
 interface DemoEntry extends QueueEntry {
@@ -149,7 +149,7 @@ export class JudgingDemoEngine {
   private sequence = 0;
   private listeners = new Set<(event: JudgingDemoEvent) => void>();
   private snapshot: JudgingDemoSnapshot | null = null;
-  private lastAction: JudgingDemoEvent | null = null;
+  private finishedOne = false;
 
   constructor(
     private readonly content: JudgingDemoContent,
@@ -186,7 +186,7 @@ export class JudgingDemoEngine {
       submittedIds: [...this.reviews.values()]
         .filter(({ review }) => review.status === "submitted")
         .map(({ review }) => review.attempt_id),
-      lastAction: this.lastAction,
+      finishedOne: this.finishedOne,
     };
     return this.snapshot;
   };
@@ -843,7 +843,7 @@ export class JudgingDemoEngine {
 
   private emit(action: JudgingDemoAction, entryId: number | null): void {
     const event = { action, entryId };
-    if (action !== "call") this.lastAction = event;
+    if (action === "review-submitted" || action === "complete") this.finishedOne = true;
     this.snapshot = null;
     for (const listener of [...this.listeners]) listener(event);
   }

@@ -267,3 +267,22 @@ test("landing section links reflow and clear the wrapped header with enlarged te
     fullPage: true,
   });
 });
+
+// #1504: the jump must not depend on the header's ResizeObserver having run since
+// the text size changed. Enlarging and activating in one task guarantees it has not.
+test("landing section jump measures a header that has only just grown", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await fixture(page, false);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Navigation test event" })).toBeVisible();
+  await page.evaluate(() => {
+    const style = document.createElement("style");
+    style.textContent = "html { font-size: 200% !important; }";
+    document.head.append(style);
+    document.querySelector<HTMLAnchorElement>('a[href="#applications-title"]')?.click();
+  });
+  const heading = page.getByRole("heading", { name: "Open applications", exact: true });
+  await expect(heading).toBeFocused();
+  const headerBottom = (await page.getByRole("banner").boundingBox())?.height ?? 0;
+  expect((await heading.boundingBox())?.y).toBeGreaterThanOrEqual(headerBottom);
+});

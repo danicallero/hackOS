@@ -1,4 +1,5 @@
 "use client";
+import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { useEffect, useId, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { SwitchRow } from "@/components/profile/public-profile-form";
@@ -16,6 +17,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useHelpdeskSchedule } from "@/hooks/use-helpdesk-schedule";
+import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
@@ -56,6 +58,7 @@ export function RequestForm({
       signal,
     }),
   );
+  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], challenges.reload);
   const dirty = request
     ? description !== request.description ||
       location !== request.location ||

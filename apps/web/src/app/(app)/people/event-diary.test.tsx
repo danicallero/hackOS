@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
+import { invalidateDiary } from "@/lib/diary";
 import { resetServerStateForTests } from "@/lib/server-state";
 import type { CollectionItem, SponsorCollection } from "./company-collection";
 import type { DiaryEntry } from "./event-diary";
@@ -398,7 +399,7 @@ describe("Companies collection (#935)", () => {
       ],
     };
     await openCompanies();
-    expect(get).toHaveBeenCalledWith("/api/me/diary/sponsors");
+    expect(get).toHaveBeenCalledWith("/api/me/diary/sponsors", { signal: expect.any(AbortSignal) });
     expect(container.textContent).toContain('diaryCollectionCount {"collected":1,"total":3}');
     expect(container.textContent).toContain("diaryCollectionHint");
     expect(tile("Acme")?.getAttribute("href")).toBe("/companies/5");
@@ -412,8 +413,20 @@ describe("Companies collection (#935)", () => {
     act(() => root.unmount());
     root = createRoot(container);
     collection = { total: 0, collected: 0, items: [] };
+    invalidateDiary();
     await openCompanies();
     expect(container.textContent).toContain("diaryCollectionEmpty");
+  });
+
+  it("reuses the company collection when its tab remounts (#1503)", async () => {
+    collection = { total: 1, collected: 1, items: [company()] };
+    await openCompanies();
+    act(() => root.unmount());
+    root = createRoot(container);
+    await openCompanies();
+    expect(
+      vi.mocked(api.get).mock.calls.filter(([url]) => url === "/api/me/diary/sponsors"),
+    ).toHaveLength(1);
   });
 
   it("opens a collected company and favorites it without removing it", async () => {

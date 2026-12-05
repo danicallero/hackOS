@@ -2,6 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MealPlan } from "@/lib/meal-plan";
+import { resetServerStateForTests } from "@/lib/server-state";
 import { MealPlanSection } from "./meal-plan-section";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -77,6 +78,7 @@ describe("MealPlanSection (#933)", () => {
   let root: Root;
 
   beforeEach(() => {
+    resetServerStateForTests();
     mocks.canManage = true;
     container = document.createElement("div");
     document.body.append(container);
@@ -100,6 +102,16 @@ describe("MealPlanSection (#933)", () => {
   const boxes = () => [...container.querySelectorAll<HTMLButtonElement>('[role="checkbox"]')];
   const save = () =>
     container.querySelector<HTMLButtonElement>("button:not([role]):not([data-retry])");
+
+  it("reuses the settled meal plan on remount (#1503)", async () => {
+    mocks.get.mockResolvedValue(PLAN);
+    await render();
+    act(() => root.unmount());
+    root = createRoot(container);
+    await render();
+    expect(mocks.get).toHaveBeenCalledTimes(1);
+    expect(boxes()).toHaveLength(2);
+  });
 
   it("renders nothing for a non-sponsor", async () => {
     const { ApiError } = await import("@/lib/api");
@@ -142,7 +154,9 @@ describe("MealPlanSection (#933)", () => {
     await render(7);
     expect(boxes()).toHaveLength(2);
     await render(8);
-    expect(mocks.get).toHaveBeenLastCalledWith("/api/users/8/meal-plan");
+    expect(mocks.get).toHaveBeenLastCalledWith("/api/users/8/meal-plan", {
+      signal: expect.any(AbortSignal),
+    });
     expect(boxes()).toHaveLength(0);
     await act(async () => resolveNext({ ...PLAN, meals: [PLAN.meals[0]] }));
     expect(boxes()).toHaveLength(1);
@@ -181,7 +195,9 @@ describe("MealPlanSection (#933)", () => {
       meals: [{ ...PLAN.meals[0], attending: false }, PLAN.meals[1]],
     });
     await render();
-    expect(mocks.get).toHaveBeenCalledWith("/api/users/7/meal-plan");
+    expect(mocks.get).toHaveBeenCalledWith("/api/users/7/meal-plan", {
+      signal: expect.any(AbortSignal),
+    });
     expect(boxes()[1]?.disabled).toBe(true);
     expect(save()?.disabled).toBe(true);
 

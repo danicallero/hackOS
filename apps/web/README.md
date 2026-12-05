@@ -120,16 +120,27 @@ under another key (or raw `api.get`) makes a second request on the same page
 (#1227, enforced by `public-content.test.tsx`). The member's project list and invitations are one entry
 (`MY_PROJECTS_KEY`, read by `fetchMyProjects`), dropped by
 `invalidateProjectReads`, which every project mutation already calls. The diary
-is one entry (`DIARY_KEY` in `lib/diary.ts`) shared by the diary list and a
-person's page: a local edit calls `writeServerState` (`useLiveQuery` follows
-writes, like `useServerResource`) or `invalidateDiary`. Venue-screen
+has two entries, the people list shared with a person's page and the sponsor
+collection (`lib/diary.ts`). A local edit writes its response into the relevant
+read model. Diary scans invalidate both entries. The collection also refreshes
+on sponsor-domain events, including changes to stand availability. Venue-screen
 announcements and the public schedule have shared readers in
-`lib/public-content.ts`. The TV control page and its draft preview share
-`TV_STATE_KEY`/`TV_CONFIG_KEY` (`lib/tv.ts`): the page revalidates them on mount and on every
-TV event, joining a read already in flight, and `setTvMode`/`clearTvMode`/`setTvLanguage`
-write their response. Its embedded `/tv` mirror is a separate document and
-cannot share the cache, so it is the one deliberate extra read; the kiosk
-itself keeps raw reads because it must refetch on every invalidation (#1495).
+`lib/public-content.ts`. TV control and its draft preview share reads in
+`lib/tv.ts`. A control-page remount reuses fresh data. TV events and Retry
+force a read, and control mutations store the response. The embedded `/tv`
+mirror is a separate document with its own kiosk reads and invalidation
+lifecycle (#1495).
+
+Event settings and the shirt size manager share one settings resource.
+Settings forms keep their draft separate from cached server data. Successful
+saves update the relevant snapshot, and content events refresh event settings
+and notification automation. Device revocation refreshes the session list.
+Invitation and membership reads refresh after their mutations and on the
+existing identity or sponsor signals. Grant rule changes refresh the edited
+role and invalidate the all-roles view. For reads with no matching domain
+signal, changes made in another browser are picked up when the cache expires
+and the screen is reopened (#1503).
+
 Do not add module-level
 caches or `useEffect` + `api.get` reads, and never turn a failed read into an
 empty or hard-coded list: expose `error` and render `ContextualError` with a

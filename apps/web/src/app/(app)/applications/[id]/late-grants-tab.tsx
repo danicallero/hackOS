@@ -4,16 +4,20 @@
 // or only a draft, submit this form once outside its window.
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
+import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { useId, useState } from "react";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { DateTimeInput } from "@/components/common/datetime-input";
+import { Modal } from "@/components/common/modal";
+import { RowActions } from "@/components/common/row-actions";
 import { StatusBadge } from "@/components/common/status-badge";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { fromLocalInput } from "@/lib/applications";
 import { formatEventDate } from "@/lib/datetime";
@@ -38,6 +42,8 @@ export function LateGrantsTab({ id }: { id: number }) {
   const userFieldId = useId();
   const expiryId = useId();
   const autoAcceptId = useId();
+  const formId = useId();
+  const [open, setOpen] = useState(false);
   const [user, setUser] = useState<UserOption | null>(null);
   const [expiresAt, setExpiresAt] = useState("");
   const [autoAccept, setAutoAccept] = useState(false);
@@ -66,7 +72,7 @@ export function LateGrantsTab({ id }: { id: number }) {
         { auto_accept: autoAccept, expires_at: fromLocalInput(expiresAt) },
         mutation(),
       );
-      setUser(null);
+      close();
       toast.success(t("saved"), { compactTitle: t("lateGrantsTab") });
       await refetch();
     } catch (err) {
@@ -74,6 +80,13 @@ export function LateGrantsTab({ id }: { id: number }) {
     } finally {
       setSaving(false);
     }
+  }
+
+  function close() {
+    setOpen(false);
+    setUser(null);
+    setExpiresAt("");
+    setAutoAccept(false);
   }
 
   async function revoke(userId: number) {
@@ -120,64 +133,85 @@ export function LateGrantsTab({ id }: { id: number }) {
     },
   ];
 
-  const revokeButton = (row: LateGrant) => (
-    <Button
-      size="sm"
-      variant="outline"
-      loading={revoking === row.user_id}
-      disabled={revoking !== null}
-      onClick={() => void revoke(row.user_id)}
-    >
-      {t("lateGrantRevoke")}
-    </Button>
-  );
+  const rowActions = (row: LateGrant) => [
+    {
+      id: "revoke",
+      label: t("lateGrantRevoke"),
+      icon: <ProhibitIcon aria-hidden="true" />,
+      destructive: true,
+      showLabel: true,
+      loading: revoking === row.user_id,
+      disabled: revoking !== null,
+      onSelect: () => void revoke(row.user_id),
+    },
+  ];
 
   return (
-    <div className="space-y-6">
-      <form
-        className="max-w-(--page-width-content) space-y-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void grant();
-        }}
-      >
-        <div className="space-y-2">
-          <Label id={userFieldId}>{t("lateGrantAccountColumn")}</Label>
-          {/* Remount after each grant: UserPicker keeps its last pick as the label. */}
-          <UserPicker
-            key={user ? "picked" : "empty"}
-            aria-labelledby={userFieldId}
-            value={user ? String(user.id) : ""}
-            search={search}
-            minQueryLength={2}
-            onChange={(_, picked) => setUser(picked)}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor={expiryId}>{t("lateGrantExpiresColumn")}</Label>
-          <DateTimeInput
-            id={expiryId}
-            value={expiresAt}
-            onChange={setExpiresAt}
-            nullOption={{ label: t("lateGrantNoExpiry") }}
-          />
-        </div>
-        <div className="flex items-center justify-between gap-4">
-          <Label htmlFor={autoAcceptId} className="font-normal">
-            {t("lateGrantAutoAccept")}
-          </Label>
-          <Switch id={autoAcceptId} checked={autoAccept} onCheckedChange={setAutoAccept} />
-        </div>
-        <Button type="submit" disabled={!user} loading={saving}>
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="type-subheading">{t("lateGrantsTab")}</h2>
+        <Button onClick={() => setOpen(true)}>
+          <PlusIcon aria-hidden="true" className="size-4" />
           {t("lateGrantAllow")}
         </Button>
-      </form>
+      </div>
+
+      <Modal
+        open={open}
+        onOpenChange={(next) => (next ? setOpen(true) : close())}
+        title={t("lateGrantAllow")}
+        footer={
+          <>
+            <Button type="button" variant="outline" disabled={saving} onClick={close}>
+              {t("cancel")}
+            </Button>
+            <Button type="submit" form={formId} disabled={!user} loading={saving}>
+              {t("lateGrantAllow")}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id={formId}
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void grant();
+          }}
+        >
+          <div className="space-y-2">
+            <Label id={userFieldId}>{t("lateGrantAccountColumn")}</Label>
+            <UserPicker
+              aria-labelledby={userFieldId}
+              value={user ? String(user.id) : ""}
+              search={search}
+              minQueryLength={2}
+              onChange={(_, picked) => setUser(picked)}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor={expiryId}>{t("lateGrantExpiresColumn")}</Label>
+            <DateTimeInput
+              id={expiryId}
+              value={expiresAt}
+              onChange={setExpiresAt}
+              nullOption={{ label: t("lateGrantNoExpiry") }}
+            />
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <Label htmlFor={autoAcceptId} className="font-normal">
+              {t("lateGrantAutoAccept")}
+            </Label>
+            <Switch id={autoAcceptId} checked={autoAccept} onCheckedChange={setAutoAccept} />
+          </div>
+        </form>
+      </Modal>
 
       <DataTable
         columns={columns}
         data={data?.grants ?? []}
         getRowId={(row) => String(row.user_id)}
-        rowActions={revokeButton}
+        rowActions={rowActions}
         renderMobileRow={(row) => (
           <div className="flex items-center justify-between gap-3 p-3">
             <div className="min-w-0 space-y-1">
@@ -187,7 +221,7 @@ export function LateGrantsTab({ id }: { id: number }) {
                 </div>
               ))}
             </div>
-            {revokeButton(row)}
+            <RowActions actions={rowActions(row)} />
           </div>
         )}
         loading={loading && !data}
@@ -195,13 +229,17 @@ export function LateGrantsTab({ id }: { id: number }) {
           error && !data
             ? {
                 message: apiErrorText(error, t, t("lateGrantCouldNotLoad")),
-                onRetry: () => void refetch(),
+                // A 4xx is deterministic, so retrying cannot help.
+                onRetry:
+                  error instanceof ApiError && error.status < 500 && error.status !== 429
+                    ? undefined
+                    : () => void refetch(),
               }
             : undefined
         }
         empty={{ title: t("lateGrantNone") }}
         pageSize={25}
       />
-    </div>
+    </section>
   );
 }

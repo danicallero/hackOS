@@ -180,8 +180,8 @@ function buildColumns(
       header: t("name"),
       sortValue: (u) => `${u.surname ?? ""} ${u.name ?? ""}`.trim().toLowerCase(),
       cell: (u) => (
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <UserPhotoSlot user={u} className="size-7" />
+        <div className="flex min-w-0 items-center gap-2">
+          <UserPhotoSlot user={u} className="size-7 shrink-0" />
           <span className="font-medium">{fullName(u)}</span>
           {u.isTestAccount && <StatusBadge tone="warning">{t("reviewFixture")}</StatusBadge>}
         </div>
@@ -200,7 +200,8 @@ function buildColumns(
       header: t("email"),
       sortValue: (u) => u.email.toLowerCase(),
       cell: (u) => (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        // Always two lines: wrapping by length gave every row its own shape.
+        <div className="flex flex-col items-start gap-1">
           <span className="text-muted-foreground">{u.email}</span>
           <StatusBadge tone={u.emailVerified ? "success" : "warning"}>
             {u.emailVerified ? t("verified") : t("unverified")}

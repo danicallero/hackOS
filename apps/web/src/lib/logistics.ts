@@ -428,8 +428,8 @@ export const logisticsApi = {
   presenceOpenSessions: () => api.get<{ items: OpenPresenceSession[] }>("/api/presence/open"),
   presenceLogs: (userId: number) =>
     api.get<{ items: TimeLogEntry[] }>(`/api/presence/logs/${userId}`),
-  presenceTimeline: (userId: number) =>
-    api.get<PresenceTimelineData>(`/api/presence/timeline/${userId}`),
+  presenceTimeline: (userId: number, signal?: AbortSignal) =>
+    api.get<PresenceTimelineData>(`/api/presence/timeline/${userId}`, { signal }),
   createPresenceSignal: (
     userId: number,
     body:
@@ -515,7 +515,8 @@ export const logisticsApi = {
   myTicket: () => api.get<TicketQrPayload>("/api/me/ticket"),
   googleWalletSaveUrl: (purpose: "ticket" | "badge") =>
     api.get<{ saveUrl: string }>(`/api/me/wallet/google/${purpose}`),
-  userTicket: (userId: number) => api.get<TicketQrPayload>(`/api/users/${userId}/ticket`),
+  userTicket: (userId: number, signal?: AbortSignal) =>
+    api.get<TicketQrPayload>(`/api/users/${userId}/ticket`, { signal }),
 };
 
 /** Per-account UI preferences (H59) — cross-device sync for things like the schedule table's column config. */

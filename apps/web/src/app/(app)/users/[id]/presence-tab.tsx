@@ -8,7 +8,7 @@ import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { EmptyState } from "@/components/common/empty-state";
@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useLiveReload } from "@/hooks/use-live-reload";
+import { useServerResource } from "@/hooks/use-server-resource";
 import { ApiError } from "@/lib/api";
 import {
   eventDateFormat,
@@ -52,10 +53,6 @@ import { useCan, useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { formatUserDate } from "./shared";
 
-interface PresenceData {
-  timeline: PresenceTimelineData;
-}
-
 /**
  * The web projection follows the mobile presence model (H24): one timeline
  * owns both the guaranteed/provisional summary and every signal/window. This
@@ -67,9 +64,6 @@ export function PresenceSection({ userId }: { userId: number }) {
   const canRead = canAny(CAPABILITIES.PRESENCE_SCAN, CAPABILITIES.LOGISTICS_STATS);
   const canEdit = useCan(CAPABILITIES.PRESENCE_SCAN);
   const canExport = useCan(CAPABILITIES.LOGISTICS_STATS);
-  const [data, setData] = useState<PresenceData | null>(null);
-  const [state, setState] = useState<"loading" | "ready" | "forbidden" | "error">("loading");
-  const [loadError, setLoadError] = useState("");
   const [editing, setEditing] = useState<TimeLogEntry | null>(null);
   const [deleting, setDeleting] = useState<TimeLogEntry | null>(null);
   const [addingSignal, setAddingSignal] = useState(false);
@@ -77,29 +71,27 @@ export function PresenceSection({ userId }: { userId: number }) {
   const [deletingActivity, setDeletingActivity] = useState<PresenceTimelineSignal | null>(null);
   const [resolvingConflict, setResolvingConflict] = useState<PresenceConflict | null>(null);
 
-  const load = useCallback(async () => {
-    if (!canRead) {
-      setState("forbidden");
-      return;
-    }
-    setState((current) => (current === "ready" ? "ready" : "loading"));
-    try {
-      const timeline = await logisticsApi.presenceTimeline(userId);
-      setData({ timeline });
-      setState("ready");
-    } catch (err) {
-      setLoadError(errorMessage(err, t, t("attendanceDataUnavailable")));
-      setState(err instanceof ApiError && err.status === 403 ? "forbidden" : "error");
-    }
-  }, [userId, canRead, t]);
+  const {
+    data: timeline,
+    loading,
+    error,
+    reload: load,
+  } = useServerResource(
+    ["users", userId, "presence-timeline"],
+    (signal) => logisticsApi.presenceTimeline(userId, signal),
+    { enabled: canRead },
+  );
+  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], load, {
+    enabled: canRead,
+  });
+  useLiveReload(
+    domainScope(SSE_TOPICS.LOGISTICS),
+    [EVENTS.LOGISTICS_PRESENCE_SCAN, EVENTS.LOGISTICS_ACTIVITY_SCAN, EVENTS.DOMAIN_CHANGED],
+    load,
+    { enabled: canRead },
+  );
 
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], () => void load());
-
-  if (state === "forbidden") {
+  if (!canRead || (error instanceof ApiError && error.status === 403)) {
     return (
       <EmptyState
         title={t("presenceUnavailableTitle")}
@@ -107,18 +99,18 @@ export function PresenceSection({ userId }: { userId: number }) {
       />
     );
   }
-  if (state === "loading") {
+  if (loading) {
     return (
       <div className="flex justify-center py-12">
         <Spinner className="size-5" />
       </div>
     );
   }
-  if (state === "error" || !data) {
+  if (error || !timeline) {
     return (
       <EmptyState
         title={t("couldNotLoadPresenceTitle")}
-        description={loadError}
+        description={errorMessage(error, t, t("attendanceDataUnavailable"))}
         action={
           <Button variant="outline" onClick={() => void load()}>
             {t("tryAgain")}
@@ -156,13 +148,13 @@ export function PresenceSection({ userId }: { userId: number }) {
       <div className="grid gap-4 sm:grid-cols-2">
         <StatCard
           label={t("presenceGuaranteedHours")}
-          value={formatDurationMinutes(guaranteedMinutes(data.timeline.windows), t)}
+          value={formatDurationMinutes(guaranteedMinutes(timeline.windows), t)}
           hint={t("securedTime")}
           icon={ClockIcon}
         />
         <StatCard
           label={t("presenceProvisionalHours")}
-          value={formatDurationMinutes(provisionalMinutes(data.timeline.windows), t)}
+          value={formatDurationMinutes(provisionalMinutes(timeline.windows), t)}
           hint={t("provisionalWindow")}
         />
       </div>
@@ -174,7 +166,7 @@ export function PresenceSection({ userId }: { userId: number }) {
           </p>
         </div>
         <PresenceTimeline
-          data={data.timeline}
+          data={timeline}
           canEdit={canEdit}
           onEdit={(signal) => {
             if (signal.source === "door") {
@@ -208,7 +200,7 @@ export function PresenceSection({ userId }: { userId: number }) {
       {addingSignal && (
         <PresenceSignalModal
           userId={userId}
-          activities={data.timeline.activities}
+          activities={timeline.activities}
           onClose={() => setAddingSignal(false)}
           onSaved={() => {
             setAddingSignal(false);
@@ -219,7 +211,7 @@ export function PresenceSection({ userId }: { userId: number }) {
       {resolvingConflict && (
         <PresenceSignalModal
           userId={userId}
-          activities={data.timeline.activities}
+          activities={timeline.activities}
           conflict={resolvingConflict}
           onClose={() => setResolvingConflict(null)}
           onSaved={() => {
@@ -231,7 +223,7 @@ export function PresenceSection({ userId }: { userId: number }) {
       {editingActivity && (
         <PresenceSignalModal
           userId={userId}
-          activities={data.timeline.activities}
+          activities={timeline.activities}
           signal={editingActivity}
           onClose={() => setEditingActivity(null)}
           onSaved={() => {

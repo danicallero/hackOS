@@ -127,7 +127,11 @@ export function TeamSearch({
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={busy != null || !canOperate || Boolean(entry.blocked_by_room_name)}
+                    disabled={
+                      busy != null ||
+                      (!canOperate && !canJudge) ||
+                      Boolean(entry.blocked_by_room_name)
+                    }
                     onClick={() => onAddTop(entry)}
                     loading={busy === `move-top-${entry.id}`}
                   >
@@ -136,7 +140,11 @@ export function TeamSearch({
                   </Button>
                   <Button
                     size="sm"
-                    disabled={busy != null || !canOperate || Boolean(entry.blocked_by_room_name)}
+                    disabled={
+                      busy != null ||
+                      (!canOperate && !canJudge) ||
+                      Boolean(entry.blocked_by_room_name)
+                    }
                     onClick={() => onAddWaiting(entry)}
                     loading={busy === `add-waiting-${entry.id}`}
                   >

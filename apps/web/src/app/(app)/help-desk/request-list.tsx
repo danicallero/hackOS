@@ -285,12 +285,20 @@ export function RequestTable({
         getRowId={(request) => String(request.id)}
         getRowHref={requestHref}
         getRowLabel={(request) => `${t("helpDeskViewRequest")}: ${request.description}`}
-        rowActions={
+        rowControl={
           audience === "helper"
-            ? (request) =>
-                request.viewer.canClaim ? (
-                  <ClaimAction request={request} reload={reload} onClaimed={onClaimed} size="sm" />
-                ) : null
+            ? {
+                width: "w-32",
+                cell: (request) =>
+                  request.viewer.canClaim ? (
+                    <ClaimAction
+                      request={request}
+                      reload={reload}
+                      onClaimed={onClaimed}
+                      size="sm"
+                    />
+                  ) : null,
+              }
             : undefined
         }
         empty={{ title: t("helpDeskNoRequests") }}

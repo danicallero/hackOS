@@ -119,8 +119,7 @@ test("issues a guest talk certificate and searches, downloads and revokes it in 
     fullPage: true,
     animations: "disabled",
   });
-  await page.getByRole("button", { name: "Grace Hopper", exact: true }).click();
-  await page.getByRole("menuitem", { name: webEn.certificateRevoke, exact: true }).click();
+  await page.getByRole("button", { name: webEn.certificateRevoke, exact: true }).click();
   await page
     .getByRole("dialog")
     .getByRole("textbox", { name: webEn.reasonLabel })

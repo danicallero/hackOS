@@ -109,9 +109,14 @@ in the browser's `localStorage`, and again from **Tutorial** in the demo notice.
 
 Steps are in `demo/tour-steps.ts`. A step with `action` has no Next: it moves on
 when the person uses the control. `resolveTourStep` follows the engine's
-snapshot, so an early submission ends the tour and sending the team back returns
-to bringing one in. Below 1280 px the popover stays at the bottom of the screen
-and the control scrolls into view.
+snapshot: a step the person already did is skipped when the tour reaches it,
+once a team is finished (`finishedOne`) the tour goes to its last step, and
+sending the team back returns to bringing one in. Below 1280 px the popover stays
+at the bottom of the screen and the control scrolls into view.
+
+A ring drawn over the page (`TourRing`) marks the control, cut off where the
+control is. Between steps the ring and the popover glide to the next control
+while the page scrolls there; with reduced motion they move at once.
 
 `JudgingDemo` also renders its children inside the demo's providers. There,
 `useJudgingDemo()` returns `{ engine, reset, startTour }`. Children remount on

@@ -1,4 +1,5 @@
 "use client";
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { useCallback, useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -6,11 +7,13 @@ import { MultiSelect } from "@/components/common/multi-select";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
+import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { expireServerStatePrefix } from "@/lib/server-state";
+import { useCan } from "@/lib/session";
 import type { HelpTopic } from "./model";
 
 const expireHelpdesk = () => expireServerStatePrefix(["helpdesk"]);
@@ -99,6 +102,18 @@ export function TopicsPicker({
       query: { q, limit: 50, available: other ? "1" : undefined },
     }),
   );
+  const canOffer = useCan(CAPABILITIES.HELPDESK_OFFER);
+  const canRequest = useCan(CAPABILITIES.HELPDESK_REQUEST);
+  const canReadCoverage = useCan(CAPABILITIES.HELPDESK_COVERAGE);
+  useLiveReload(
+    domainScope(SSE_TOPICS.HELPDESK),
+    [EVENTS.DOMAIN_CHANGED],
+    () => {
+      expireServerStatePrefix(["helpdesk", "topics"]);
+      resource.reload();
+    },
+    { enabled: canOffer || canRequest || canReadCoverage },
+  );
   const options = [
     ...new Map(
       [...value, ...(resource.data?.topics ?? [])].map((topic) => [topic.id, topic]),
@@ -144,8 +159,9 @@ export function TopicsPicker({
                     ...value.filter((topic) => topic.id !== result.topic.id),
                     result.topic,
                   ]);
+                  expireServerStatePrefix(["helpdesk", "topics"]);
                   setQ("");
-                  resource.reload();
+                  if (!q) resource.reload();
                 } catch (error) {
                   setCreateError(error);
                 } finally {

@@ -140,18 +140,16 @@ export const TOUR_STEPS: readonly TourStep[] = [
 const indexOf = (id: TourStepId) => TOUR_STEPS.findIndex((step) => step.id === id);
 
 /**
- * Where the tour stands given what happened in the room. An action taken early
- * or undone moves it, so it never asks for a control that is not there.
+ * Where the tour stands given what happened in the room. A step the person
+ * already did is skipped, and undoing one goes back to it, so the tour never
+ * asks for a control that is not there.
  */
 export function resolveTourStep(index: number, snapshot: JudgingDemoSnapshot): number {
   const step = TOUR_STEPS[index];
   if (!step) return index;
   if (step.id === "bringIn" && snapshot.activeId !== null) return indexOf("project");
-  if (step.needs && snapshot.activeId === null)
-    return snapshot.lastAction?.action === "review-submitted" ||
-      snapshot.lastAction?.action === "complete"
-      ? indexOf("next")
-      : indexOf("bringIn");
+  if ((step.id === "bringIn" || step.needs) && snapshot.activeId === null)
+    return snapshot.finishedOne ? indexOf("next") : indexOf("bringIn");
   if (step.id === "start" && snapshot.activeStatus === "presenting") return indexOf("timer");
   if (step.needs === "presenting" && snapshot.activeStatus === "in_room") return indexOf("start");
   return index;
