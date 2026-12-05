@@ -1,22 +1,21 @@
+import { useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  type ColorValue,
-  ScrollView,
-  Text,
-  TextInput,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { type ColorValue, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { SheetModal } from "@/components/app-sheet";
+import { NativeFormSheet } from "@/components/native-form-sheet";
 import { FloatingGlassButton, Section, Separator } from "@/components/native-ui";
+import { NoResultsState } from "@/components/no-results-state";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { NavRow } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { CheckRow, SearchablePickerSheet, SearchField } from "@/components/searchable-picker";
+import { SortableList } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
-import { colors, radius, space, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
 /** What the picker lists: an account, a company, or a name typed by hand that has no account. */
@@ -29,6 +28,8 @@ export interface PickerEntity {
   detail?: string | null;
   userId?: number;
   photoUrl?: string | null;
+  /** A company's artwork for dark grounds. */
+  logoNegativeUrl?: string | null;
 }
 
 export const personEntity = (person: {
@@ -51,12 +52,14 @@ export const companyEntity = (company: {
   id: number;
   name: string;
   logoUrl?: string | null;
+  logoNegativeUrl?: string | null;
 }): PickerEntity => ({
   key: `company:${company.id}`,
   kind: "company",
   name: company.name,
   userId: company.id,
   photoUrl: company.logoUrl ?? null,
+  logoNegativeUrl: company.logoNegativeUrl ?? null,
 });
 
 /** Where candidates come from: a server search as the user types, or a list already in hand. */
@@ -75,6 +78,7 @@ function EntityAvatar({ entity, size = AVATAR }: { entity: PickerEntity; size?: 
       userId={entity.userId}
       name={entity.name}
       uri={entity.photoUrl ?? null}
+      logoNegativeUrl={entity.logoNegativeUrl}
       kind={entity.kind === "company" ? "sponsor" : "person"}
     />
   );
@@ -110,7 +114,7 @@ function IconAction({
   onPress,
 }: {
   label: string;
-  icon: "chevron.up" | "chevron.down" | "minus.circle.fill";
+  icon: "minus.circle.fill";
   tint?: ColorValue;
   disabled?: boolean;
   onPress: () => void;
@@ -134,7 +138,7 @@ function IconAction({
       <SymbolView
         accessible={false}
         name={icon}
-        size={icon === "minus.circle.fill" ? 22 : 16}
+        size={22}
         tintColor={tint ?? colors.secondaryLabel}
         weight="semibold"
       />
@@ -158,7 +162,7 @@ export function EntityPicker({
   onAdd,
   onAddText,
   onRemove,
-  onMove,
+  onReorder,
   emptyLabel,
 }: {
   title: string;
@@ -170,8 +174,8 @@ export function EntityPicker({
   /** Enables adding a typed name that is not an account. */
   onAddText?: (name: string) => void | Promise<void>;
   onRemove: (entity: PickerEntity) => void | Promise<void>;
-  /** Enables the order controls: the list order is meaningful (speakers). */
-  onMove?: (from: number, to: number) => void;
+  /** Enables the drag handles: the list order is meaningful (speakers). */
+  onReorder?: (order: PickerEntity[]) => void;
   emptyLabel?: string;
 }) {
   const { t } = useLocale();
@@ -191,6 +195,27 @@ export function EntityPicker({
       setPending(null);
     }
   }
+
+  const rowHeight = Math.round(60 * Math.max(1, useWindowDimensions().fontScale));
+  const chosenRow = (entity: PickerEntity) => (
+    <>
+      <EntityAvatar entity={entity} />
+      <EntityText entity={entity} />
+      {pending === `remove:${entity.key}` ? (
+        <View style={{ alignItems: "center", minWidth: 44 }}>
+          <AppActivityIndicator size="small" color={colors.destructive} />
+        </View>
+      ) : (
+        <IconAction
+          label={`${t("pickerRemove")}: ${entity.name}`}
+          icon="minus.circle.fill"
+          tint={colors.destructive}
+          disabled={pending !== null}
+          onPress={() => void run(`remove:${entity.key}`, () => onRemove(entity))}
+        />
+      )}
+    </>
+  );
 
   return (
     <>
@@ -219,56 +244,47 @@ export function EntityPicker({
           </View>
           <Text style={{ color: colors.accent, fontSize: type.body.fontSize }}>{addLabel}</Text>
         </PressableFeedback>
-        {items.map((entity, index) => (
-          <View key={entity.key}>
-            <Separator inset={space.lg + AVATAR + space.md} />
-            <View
-              style={{
-                alignItems: "center",
-                flexDirection: "row",
-                gap: space.md,
-                minHeight: 56,
-                paddingLeft: space.lg,
-                paddingRight: space.xs,
-                paddingVertical: space.xs,
-              }}
-            >
-              <EntityAvatar entity={entity} />
-              <EntityText entity={entity} />
-              {pending === `remove:${entity.key}` ? (
-                <View style={{ alignItems: "center", minWidth: 44 }}>
-                  <AppActivityIndicator size="small" color={colors.destructive} />
-                </View>
-              ) : (
-                <>
-                  {onMove ? (
-                    <>
-                      <IconAction
-                        label={`${t("scheduleMoveUp")}: ${entity.name}`}
-                        icon="chevron.up"
-                        disabled={index === 0 || pending !== null}
-                        onPress={() => onMove(index, index - 1)}
-                      />
-                      <IconAction
-                        label={`${t("scheduleMoveDown")}: ${entity.name}`}
-                        icon="chevron.down"
-                        disabled={index === items.length - 1 || pending !== null}
-                        onPress={() => onMove(index, index + 1)}
-                      />
-                    </>
-                  ) : null}
-                  <IconAction
-                    label={`${t("pickerRemove")}: ${entity.name}`}
-                    icon="minus.circle.fill"
-                    tint={colors.destructive}
-                    disabled={pending !== null}
-                    onPress={() => void run(`remove:${entity.key}`, () => onRemove(entity))}
-                  />
-                </>
-              )}
+        {onReorder ? (
+          <SortableList
+            keys={items.map((entity) => entity.key)}
+            height={rowHeight}
+            separatorInset={space.lg + AVATAR + space.md}
+            separateFirst
+            rowStyle={{ gap: space.md, paddingLeft: space.lg }}
+            onReorder={(order) =>
+              onReorder(order.flatMap((key) => items.filter((entity) => entity.key === key)))
+            }
+            handleText={(key, index) => ({
+              label: `${t("pickerReorder")}: ${items.find((e) => e.key === key)?.name ?? ""}`,
+              position: `${index + 1}/${items.length}`,
+              moveUp: t("scheduleMoveUp"),
+              moveDown: t("scheduleMoveDown"),
+            })}
+            renderRow={(key) => {
+              const entity = items.find((candidate) => candidate.key === key);
+              return entity ? chosenRow(entity) : null;
+            }}
+          />
+        ) : (
+          items.map((entity) => (
+            <View key={entity.key}>
+              <Separator inset={space.lg + AVATAR + space.md} />
+              <View
+                style={{
+                  alignItems: "center",
+                  flexDirection: "row",
+                  gap: space.md,
+                  minHeight: 56,
+                  paddingLeft: space.lg,
+                  paddingRight: space.xs,
+                  paddingVertical: space.xs,
+                }}
+              >
+                {chosenRow(entity)}
+              </View>
             </View>
-          </View>
-        ))}
+          ))
+        )}
         {items.length === 0 && emptyLabel ? (
           <View style={{ paddingHorizontal: space.lg, paddingBottom: space.md }}>
             <Text style={{ color: colors.secondaryLabel, fontSize: type.compact.fontSize }}>
@@ -302,16 +318,7 @@ export function EntityPicker({
   );
 }
 
-function EntityPickerSheet({
-  title,
-  searchPlaceholder,
-  items,
-  source,
-  pending,
-  onClose,
-  onToggle,
-  onAddText,
-}: {
+interface PickerSheetProps {
   title: string;
   searchPlaceholder: string;
   items: PickerEntity[];
@@ -320,10 +327,86 @@ function EntityPickerSheet({
   onClose: () => void;
   onToggle: (entity: PickerEntity, chosen: boolean) => Promise<void>;
   onAddText?: (name: string) => Promise<void>;
-}) {
+}
+
+/**
+ * The same sheet as the topic and challenge pickers: on iOS a native sheet route, so the system
+ * search sits above the keyboard. Android's editor is itself a modal, so the picker is one too.
+ */
+function EntityPickerSheet(props: PickerSheetProps) {
+  if (process.env.EXPO_OS === "ios") {
+    return <NativeFormSheet content={<EntityPickerRoute {...props} />} onClose={props.onClose} />;
+  }
+  return <EntityPickerModal {...props} />;
+}
+
+function EntityPickerRoute(props: PickerSheetProps) {
+  const router = useRouter();
+  const [query, setQuery] = useState("");
+  return (
+    <SearchablePickerSheet
+      title={props.title}
+      searchPlaceholder={props.searchPlaceholder}
+      query={query}
+      onQuery={setQuery}
+      hideClose
+      onConfirm={() => router.back()}
+    >
+      <EntityChoices {...props} query={query} onClearQuery={() => setQuery("")} />
+    </SearchablePickerSheet>
+  );
+}
+
+function EntityPickerModal(props: PickerSheetProps) {
   const { t } = useLocale();
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState("");
+  return (
+    <SheetModal animationType="slide" onRequestClose={props.onClose} visible>
+      <View style={{ backgroundColor: colors.background, flex: 1 }}>
+        <View style={{ height: 68, justifyContent: "center", paddingHorizontal: 76 }}>
+          <Text
+            accessibilityRole="header"
+            numberOfLines={1}
+            style={{ ...type.headline, color: colors.label, textAlign: "center" }}
+          >
+            {props.title}
+          </Text>
+        </View>
+        <FloatingGlassButton
+          top={space.lg}
+          side="right"
+          icon="checkmark"
+          accessibilityLabel={t("close")}
+          onPress={props.onClose}
+        />
+        <ScrollView
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{
+            gap: space.xxl,
+            padding: space.lg,
+            paddingBottom: Math.max(space.xxxl, insets.bottom + space.lg),
+          }}
+        >
+          <SearchField placeholder={props.searchPlaceholder} value={query} onChange={setQuery} />
+          <EntityChoices {...props} query={query} onClearQuery={() => setQuery("")} />
+        </ScrollView>
+      </View>
+    </SheetModal>
+  );
+}
+
+function EntityChoices({
+  items,
+  source,
+  pending,
+  onToggle,
+  onAddText,
+  query,
+  onClearQuery,
+}: PickerSheetProps & { query: string; onClearQuery: () => void }) {
+  const { t } = useLocale();
   const [found, setFound] = useState<PickerEntity[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<Error | null>(null);
@@ -362,228 +445,64 @@ function EntityPickerSheet({
   }, [source, trimmed]);
 
   const rows = useMemo(() => {
-    if (source.type === "search") return found;
     const needle = trimmed.toLocaleLowerCase();
-    return (source.options ?? []).filter(
-      (entity) => !needle || entity.name.toLocaleLowerCase().includes(needle),
-    );
-  }, [found, source, trimmed]);
+    if (source.type === "options") {
+      return (source.options ?? []).filter(
+        (entity) => !needle || entity.name.toLocaleLowerCase().includes(needle),
+      );
+    }
+    // Before a search, the sheet lists what is already chosen so it can be unticked.
+    return needle.length < SEARCH_MIN ? items.filter((item) => item.kind !== "text") : found;
+  }, [found, items, source, trimmed]);
   const loading = source.type === "options" ? source.options === null : searching;
-  const textExists = items.some(
-    (item) => item.kind === "text" && item.name.toLocaleLowerCase() === trimmed.toLocaleLowerCase(),
-  );
+  const canAddText =
+    Boolean(onAddText) &&
+    trimmed.length > 0 &&
+    !items.some(
+      (item) =>
+        item.kind === "text" && item.name.toLocaleLowerCase() === trimmed.toLocaleLowerCase(),
+    );
 
   return (
-    <SheetModal animationType="slide" onRequestClose={onClose} visible>
-      <View style={{ backgroundColor: colors.surface, flex: 1 }}>
-        <View style={{ height: 68, justifyContent: "center", paddingHorizontal: 76 }}>
-          <Text
-            accessibilityRole="header"
-            numberOfLines={1}
-            style={{
-              ...type.headline,
-              color: colors.label,
-              paddingTop: space.md,
-              textAlign: "center",
-            }}
-          >
-            {title}
-          </Text>
-        </View>
-        <FloatingGlassButton
-          top={space.lg}
-          side="left"
-          icon="xmark"
-          accessibilityLabel={t("close")}
-          onPress={onClose}
-        />
-        <View
-          style={{
-            alignItems: "center",
-            backgroundColor: colors.background,
-            borderCurve: "continuous",
-            borderRadius: radius.full,
-            flexDirection: "row",
-            gap: space.sm,
-            marginBottom: space.md,
-            marginHorizontal: space.lg,
-            minHeight: 44,
-            paddingHorizontal: space.md,
-          }}
-        >
-          <SymbolView
-            accessible={false}
-            name="magnifyingglass"
-            size={16}
-            tintColor={colors.tertiaryLabel}
-          />
-          <TextInput
-            accessibilityLabel={searchPlaceholder}
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoFocus
-            onChangeText={setQuery}
-            placeholder={t("pickerSearch")}
-            placeholderTextColor={colors.tertiaryLabel}
-            returnKeyType="search"
-            value={query}
-            style={{ color: colors.label, flex: 1, fontSize: type.body.fontSize, minHeight: 44 }}
-          />
-          {query.length > 0 ? (
-            <PressableFeedback
-              feedback="opacity"
-              accessibilityRole="button"
-              accessibilityLabel={t("cancel")}
-              onPress={() => setQuery("")}
-              hitSlop={8}
-            >
-              <SymbolView
-                accessible={false}
-                name="xmark.circle.fill"
-                size={18}
-                tintColor={colors.tertiaryLabel}
-              />
-            </PressableFeedback>
-          ) : null}
-        </View>
-        <ScrollView
-          keyboardDismissMode="on-drag"
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: Math.max(space.xxxl, insets.bottom + space.lg) }}
-        >
-          {onAddText && trimmed.length > 0 && !textExists ? (
-            <>
-              <PickerRow
-                icon="person.badge.plus"
-                title={t("pickerAddNamed", { name: trimmed })}
-                detail={t("pickerNotInHackos")}
-                busy={pending === `text:${trimmed}`}
+    <>
+      {searchError ? <RequestFeedback error={searchError} /> : null}
+      {loading ? <RequestFeedback loading compact /> : null}
+      {rows.length > 0 || canAddText ? (
+        <Section>
+          {rows.map((entity, index) => (
+            <View key={entity.key}>
+              {index > 0 ? <Separator inset={space.lg + AVATAR + space.md} /> : null}
+              <CheckRow
+                leading={<EntityAvatar entity={entity} />}
+                label={entity.name}
+                detail={entity.detail ?? undefined}
+                selected={chosen.has(entity.key)}
                 disabled={pending !== null}
-                onPress={() =>
-                  void onAddText(trimmed).then(() => {
-                    setQuery("");
-                  })
-                }
+                onPress={() => void onToggle(entity, chosen.has(entity.key))}
               />
-              <Separator inset={space.lg + AVATAR + space.md} />
+            </View>
+          ))}
+          {canAddText ? (
+            <>
+              {rows.length ? <Separator /> : null}
+              <NavRow
+                icon="plus.circle"
+                chevron={false}
+                title={t("pickerAddNamed", { name: trimmed })}
+                lines={[t("pickerNotInHackos")]}
+                onPress={() => void onAddText?.(trimmed).then(onClearQuery)}
+              />
             </>
           ) : null}
-          {rows.map((entity, index) => {
-            const isChosen = chosen.has(entity.key);
-            return (
-              <View key={entity.key}>
-                {index > 0 ? <Separator inset={space.lg + AVATAR + space.md} /> : null}
-                <PickerRow
-                  entity={entity}
-                  checked={isChosen}
-                  busy={pending === `add:${entity.key}` || pending === `remove:${entity.key}`}
-                  disabled={pending !== null}
-                  onPress={() => void onToggle(entity, isChosen)}
-                />
-              </View>
-            );
-          })}
-          {loading ? (
-            <View style={{ alignItems: "center", padding: space.xl }}>
-              <AppActivityIndicator size="small" color={colors.accent} />
-            </View>
-          ) : null}
-          {searchError ? (
-            <View style={{ padding: space.lg }}>
-              <RequestFeedback error={searchError} />
-            </View>
-          ) : null}
-          {!loading &&
-          !searchError &&
-          rows.length === 0 &&
-          (source.type === "options" || trimmed.length >= SEARCH_MIN) &&
-          !(onAddText && trimmed.length > 0 && !textExists) ? (
-            <Text
-              style={{
-                color: colors.secondaryLabel,
-                fontSize: type.callout.fontSize,
-                padding: space.xl,
-                textAlign: "center",
-              }}
-            >
-              {t("pickerNoResults")}
-            </Text>
-          ) : null}
-        </ScrollView>
-      </View>
-    </SheetModal>
-  );
-}
-
-function PickerRow({
-  entity,
-  icon,
-  title,
-  detail,
-  checked,
-  busy,
-  disabled,
-  onPress,
-}: {
-  entity?: PickerEntity;
-  icon?: "person.badge.plus";
-  title?: string;
-  detail?: string;
-  checked?: boolean;
-  busy: boolean;
-  disabled: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <PressableFeedback
-      feedback="row"
-      accessibilityRole="button"
-      accessibilityLabel={entity ? entity.name : title}
-      accessibilityState={{ selected: checked, busy }}
-      disabled={disabled}
-      onPress={onPress}
-      style={{
-        alignItems: "center",
-        flexDirection: "row",
-        gap: space.md,
-        minHeight: 60,
-        paddingHorizontal: space.lg,
-        paddingVertical: space.xs,
-      }}
-    >
-      {entity ? (
-        <>
-          <EntityAvatar entity={entity} />
-          <EntityText entity={entity} />
-        </>
-      ) : (
-        <>
-          <View style={{ alignItems: "center", width: AVATAR }}>
-            {icon ? (
-              <SymbolView accessible={false} name={icon} size={24} tintColor={colors.accent} />
-            ) : null}
-          </View>
-          <View style={{ flex: 1, gap: space.hair }}>
-            <Text style={{ color: colors.accent, fontSize: type.body.fontSize }}>{title}</Text>
-            {detail ? (
-              <Text style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}>
-                {detail}
-              </Text>
-            ) : null}
-          </View>
-        </>
-      )}
-      {busy ? (
-        <AppActivityIndicator size="small" color={colors.accent} />
-      ) : checked ? (
-        <SymbolView
-          accessible={false}
-          name="checkmark"
-          size={18}
-          tintColor={colors.accent}
-          weight="semibold"
-        />
+        </Section>
       ) : null}
-    </PressableFeedback>
+      {!loading &&
+      !searchError &&
+      rows.length === 0 &&
+      !canAddText &&
+      (source.type === "options" || trimmed.length >= SEARCH_MIN) ? (
+        <NoResultsState />
+      ) : null}
+    </>
   );
 }

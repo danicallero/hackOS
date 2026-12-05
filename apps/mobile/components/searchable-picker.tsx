@@ -58,8 +58,11 @@ export function CheckRow({
   selected,
   locked = false,
   disabled = false,
+  leading,
   onPress,
 }: {
+  /** An avatar or logo before the label. */
+  leading?: ReactNode;
   label: string;
   detail?: string;
   selected: boolean;
@@ -87,6 +90,7 @@ export function CheckRow({
         paddingVertical: space.row,
       }}
     >
+      {leading}
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ ...type.body, color: colors.label }}>{label}</Text>
         {detail ? (
@@ -128,6 +132,7 @@ export function SearchablePickerSheet({
   onConfirm,
   confirmDisabled = false,
   closeDisabled = false,
+  hideClose = false,
   children,
 }: {
   title: string;
@@ -141,6 +146,8 @@ export function SearchablePickerSheet({
   confirmDisabled?: boolean;
   /** Holds the sheet open while a save is in flight. */
   closeDisabled?: boolean;
+  /** For pickers whose choices apply as they are tapped: there is nothing to cancel. */
+  hideClose?: boolean;
   children: ReactNode;
 }) {
   const { t } = useLocale();
@@ -162,18 +169,20 @@ export function SearchablePickerSheet({
   useLayoutEffect(() => {
     navigation.setOptions({
       title,
+      headerShown: true,
       headerLargeTitle: false,
       headerShadowVisible: false,
-      headerLeft: glass
-        ? undefined
-        : () => (
-            <CircleButton
-              icon="xmark"
-              label={t("cancel")}
-              disabled={closeDisabled}
-              onPress={close}
-            />
-          ),
+      headerLeft:
+        glass || hideClose
+          ? undefined
+          : () => (
+              <CircleButton
+                icon="xmark"
+                label={t("cancel")}
+                disabled={closeDisabled}
+                onPress={close}
+              />
+            ),
       // iOS 26 draws the toolbar Done below as a glass circle.
       headerRight: glass
         ? undefined
@@ -200,7 +209,7 @@ export function SearchablePickerSheet({
   });
   return (
     <>
-      {glass ? (
+      {glass && !hideClose ? (
         <Stack.Toolbar placement="left">
           <Stack.Toolbar.Button
             icon="xmark"

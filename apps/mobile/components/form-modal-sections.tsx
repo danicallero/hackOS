@@ -1,6 +1,7 @@
 import { Stack } from "expo-router/stack";
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, type Ref, useState } from "react";
 import { ScrollView, Text, View, type ViewStyle } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
 import { SheetModal } from "@/components/app-sheet";
@@ -8,6 +9,7 @@ import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { NativeFormSheet } from "@/components/native-form-sheet";
 import { FloatingGlassButton } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { SortableScrollLock } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
 import { colors, radius, type } from "@/theme";
@@ -38,10 +40,12 @@ export function FormModalShell({
   const nativeSheet = process.env.EXPO_OS === "ios";
   const nativeHeader = nativeSheet && isRealLiquidGlassAvailable();
   const readable = useParticipantLayout("form");
+  const [dragging, setDragging] = useState(false);
   const content = (
     <>
       <ScrollView
         alwaysBounceVertical
+        scrollEnabled={!dragging}
         ref={scrollRef}
         automaticallyAdjustKeyboardInsets
         contentInsetAdjustmentBehavior={nativeHeader ? "automatic" : "never"}
@@ -72,7 +76,9 @@ export function FormModalShell({
             </Text>
           </View>
         )}
-        {placeholder ?? children}
+        <SortableScrollLock.Provider value={setDragging}>
+          {placeholder ?? children}
+        </SortableScrollLock.Provider>
       </ScrollView>
 
       {nativeHeader ? (
@@ -117,7 +123,9 @@ export function FormModalShell({
   if (nativeSheet) return visible ? <NativeFormSheet content={content} onClose={onClose} /> : null;
   return (
     <SheetModal animationType="slide" onRequestClose={onClose} visible={visible}>
-      <AdaptiveFrame>{content}</AdaptiveFrame>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <AdaptiveFrame>{content}</AdaptiveFrame>
+      </GestureHandlerRootView>
     </SheetModal>
   );
 }

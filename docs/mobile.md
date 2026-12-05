@@ -1187,10 +1187,13 @@ they are not device screenshots or proof of native toolbar behavior.
   replace-all `speakerUserIds`/`enterpriseIds`). Attendance questions (RSVP) at creation are
   not in the mobile form yet. Its sheet shell and translation disclosure are shared with the announcement form in
   `components/form-modal-sections.tsx`; every list of accounts, companies and loose names
-  (overseers, speakers, linked companies, announcement recipients) is one `EntityPicker`
-  (`components/entity-picker.tsx`): an accent "Add…" row leads a grouped card of avatar rows with a
-  remove control, "Add…" opens a searchable sheet where a tap chooses or un-chooses, and, where
-  the list allows it (overseers), a typed name that has no account is added from the same sheet. Title and description are required in
+  (coordinators, speakers, linked companies, announcement recipients) is one `EntityPicker`
+  (`components/entity-picker.tsx`): an accent "Add…" row leads a grouped card of avatar or logo
+  rows with a remove control and, where order matters (speakers), a drag handle
+  (`components/sortable-list.tsx`, shared with the Live Activities order). On iOS "Add…" opens the
+  same sheet as the Help desk topic and challenge pickers (`SearchablePickerSheet` with `CheckRow`),
+  so the system search sits above the keyboard; Android keeps a modal with an inset field. Where the
+  list allows it (coordinators), a typed name that has no account is added from the same sheet. Title and description are required in
   only one language: when the editor's own language is blank,
   `prepareScheduleSubmission`
   (`lib/schedule-save.ts`) promotes the first filled translation and sends its

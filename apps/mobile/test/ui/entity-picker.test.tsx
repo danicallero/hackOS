@@ -8,12 +8,50 @@ jest.mock("@/lib/api", () => ({
   ApiError: class ApiError extends Error {},
   apiFetch: (...args: unknown[]) => mockApiFetch(...args),
 }));
+jest.mock("@/theme/colors", () => ({
+  colors: new Proxy({}, { get: (_target, key) => (key === "__esModule" ? false : "black") }),
+}));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/components/app-activity-indicator", () => ({ AppActivityIndicator: () => null }));
 jest.mock("@/components/person-avatar", () => ({ PersonAvatar: () => null }));
-jest.mock("@/components/app-sheet", () => ({
-  SheetModal: ({ children }: { children: unknown }) => children,
+jest.mock("expo-router", () => ({ useRouter: () => ({ back: jest.fn() }) }));
+jest.mock("@/components/native-form-sheet", () => ({
+  NativeFormSheet: ({ content }: { content: unknown }) => content,
 }));
+jest.mock("@/components/project-ui", () => ({
+  NavRow: ({ title, onPress }: { title: string; onPress: () => void }) => {
+    const { Pressable } = require("react-native");
+    return <Pressable accessibilityLabel={title} onPress={onPress} />;
+  },
+}));
+jest.mock("@/components/app-sheet", () => ({ SheetModal: () => null }));
+jest.mock("@/components/RequestFeedback", () => ({ RequestFeedback: () => null }));
+jest.mock("@/components/no-results-state", () => ({ NoResultsState: () => null }));
+jest.mock("@/components/searchable-picker", () => {
+  const { Pressable, Text, TextInput, View } = require("react-native");
+  return {
+    SearchablePickerSheet: ({
+      searchPlaceholder,
+      onQuery,
+      children,
+    }: {
+      searchPlaceholder: string;
+      onQuery: (text: string) => void;
+      children: unknown;
+    }) => (
+      <View>
+        <TextInput accessibilityLabel={searchPlaceholder} onChangeText={onQuery} />
+        {children}
+      </View>
+    ),
+    CheckRow: ({ label, onPress }: { label: string; onPress: () => void }) => (
+      <Pressable accessibilityLabel={label} onPress={onPress}>
+        <Text>{label}</Text>
+      </Pressable>
+    ),
+    SearchField: () => null,
+  };
+});
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({
     language: "en",
@@ -108,8 +146,8 @@ describe("entity picker (H48, H50, H59)", () => {
     await waitFor(() => expect(screen.queryByLabelText("pickerRemove: Ada L")).toBeTruthy());
   });
 
-  it("reorders when the order matters", async () => {
-    const onMove = jest.fn();
+  it("reorders from the drag handle's VoiceOver actions when the order matters", async () => {
+    const onReorder = jest.fn();
     const grace = { ...ada, key: "user:8", name: "Grace H", userId: 8 };
     await renderMobile(
       <EntityPicker
@@ -120,14 +158,17 @@ describe("entity picker (H48, H50, H59)", () => {
         source={{ type: "options", options: [] }}
         onAdd={jest.fn()}
         onRemove={jest.fn()}
-        onMove={onMove}
+        onReorder={onReorder}
       />,
     );
-    await fireEvent.press(screen.getByLabelText("scheduleMoveUp: Grace H"));
-    expect(onMove).toHaveBeenCalledWith(1, 0);
-    expect(screen.getByLabelText("scheduleMoveUp: Ada L").props.accessibilityState.disabled).toBe(
-      true,
-    );
+    await fireEvent(screen.getByLabelText("pickerReorder: Grace H"), "accessibilityAction", {
+      nativeEvent: { actionName: "moveUp" },
+    });
+    expect(onReorder).toHaveBeenCalledWith([grace, ada]);
+    const first = screen.getByLabelText("pickerReorder: Ada L");
+    expect(first.props.accessibilityActions.map((a: { name: string }) => a.name)).toEqual([
+      "moveDown",
+    ]);
   });
 
   it("speakers: adds the found person after the existing ones", async () => {

@@ -41,17 +41,29 @@ export function SpeakersField({
       onRemove={(entity) =>
         onChange(speakers.filter((speaker) => speaker.userId !== entity.userId))
       }
-      onMove={(from, to) => {
-        if (to < 0 || to >= speakers.length) return;
-        const next = [...speakers];
-        next.splice(to, 0, ...next.splice(from, 1));
-        onChange(next);
-      }}
+      onReorder={(order) =>
+        onChange(
+          order.flatMap((entity) => speakers.filter((speaker) => speaker.userId === entity.userId)),
+        )
+      }
     />
   );
 }
 
-type CompanyOption = { id: number; name: string };
+type CompanyOption = {
+  id: number;
+  name: string;
+  logo_url: string | null;
+  logo_negative_url: string | null;
+};
+
+const companyOption = (company: CompanyOption) =>
+  companyEntity({
+    id: company.id,
+    name: company.name,
+    logoUrl: company.logo_url,
+    logoNegativeUrl: company.logo_negative_url,
+  });
 
 /** Companies linked to an activity, chosen from the staff list. */
 export function CompaniesField({
@@ -80,7 +92,7 @@ export function CompaniesField({
   }, []);
 
   const source = useMemo(
-    () => ({ type: "options" as const, options: options?.map(companyEntity) ?? null }),
+    () => ({ type: "options" as const, options: options?.map(companyOption) ?? null }),
     [options],
   );
   if (failed || (options !== null && options.length === 0)) return null;
@@ -91,7 +103,7 @@ export function CompaniesField({
       searchPlaceholder={t("scheduleCompaniesLabel")}
       items={(options ?? [])
         .filter((company) => enterpriseIds.includes(company.id))
-        .map(companyEntity)}
+        .map(companyOption)}
       source={source}
       onAdd={(entity) => {
         const id = Number(entity.key.slice("company:".length));

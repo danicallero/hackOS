@@ -68,8 +68,9 @@ jest.mock("@/lib/live-activities/use-live-activity-kinds", () => ({
   useLiveActivityKinds: () => mockKinds,
 }));
 
-import { LiveActivityKindsScreen, moveKind } from "@/components/live-activity-kinds-screen";
+import { LiveActivityKindsScreen } from "@/components/live-activity-kinds-screen";
 import { NotificationSettingsScreen } from "@/components/notification-settings-screen";
+import { moveKey } from "@/components/sortable-list";
 import { renderMobile } from "./render";
 
 beforeEach(() => {
@@ -77,12 +78,12 @@ beforeEach(() => {
   mockKinds.customOrder = false;
 });
 
-describe("moveKind", () => {
+describe("moveKey", () => {
   it("moves one place and clamps at the ends", () => {
     const order = ["queue", "attendee_activity", "activity"] as const;
-    expect(moveKind(order, "activity", -1)).toEqual(["queue", "activity", "attendee_activity"]);
-    expect(moveKind(order, "queue", -1)).toEqual([...order]);
-    expect(moveKind(order, "queue", 2)).toEqual(["attendee_activity", "activity", "queue"]);
+    expect(moveKey(order, "activity", -1)).toEqual(["queue", "activity", "attendee_activity"]);
+    expect(moveKey(order, "queue", -1)).toEqual([...order]);
+    expect(moveKey(order, "queue", 2)).toEqual(["attendee_activity", "activity", "queue"]);
   });
 });
 
