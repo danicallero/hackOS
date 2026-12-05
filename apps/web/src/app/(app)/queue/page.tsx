@@ -203,7 +203,7 @@ export default function QueueOperationsPage() {
           <TabBar
             ref={tabsRef}
             aria-label={t("queueOperations")}
-            className="min-w-0 flex-1 justify-start"
+            className="min-w-0 flex-1 justify-start max-sm:group-data-[orientation=horizontal]/tabs:h-auto max-sm:items-stretch max-sm:[&_[role=tab]]:h-auto max-sm:[&_[role=tab]]:min-w-0 max-sm:[&_[role=tab]]:px-1 max-sm:[&_[role=tab]]:py-2 max-sm:[&_[role=tab]]:text-center max-sm:[&_[role=tab]]:text-xs max-sm:[&_[role=tab]]:whitespace-normal"
           >
             {canViewRooms && <TabsTrigger value="rooms">{t("allRoomsOverview")}</TabsTrigger>}
             <TabsTrigger value="queues">{t("judgingQueues")}</TabsTrigger>

@@ -156,8 +156,8 @@ export function RoomManagement({
     setPanelMode("create");
   };
 
-  const openEditPanel = (roomId: number, trigger: HTMLButtonElement) => {
-    panelTriggerRef.current = trigger;
+  const openEditPanel = (roomId: number, trigger?: HTMLButtonElement) => {
+    panelTriggerRef.current = trigger ?? null;
     setSelectedRoomId(roomId);
     setRoomDetailsError(null);
     setPanelMode("edit");
@@ -319,7 +319,7 @@ export function RoomManagement({
           search={{
             id: "room-search",
             label: t("filterRooms"),
-            placeholder: t("filterRoomsPlaceholder"),
+            placeholder: t(isMobile ? "searchRoomsPlaceholder" : "filterRoomsPlaceholder"),
             value: query,
             onValueChange: setQuery,
           }}

@@ -8,11 +8,13 @@ route. Administrators edit room definitions and enterprise pooling in the
 **Room configuration** tab; `/queue/rooms` remains the standalone stable URL.
 Event-wide judging hours belong to Event settings → Judging window.
 
-Room configuration keeps name, location and enterprise edits inline. **Create
+Room configuration keeps name, location and enterprise edits inline. At narrow
+widths, each room uses a stacked row with room details, status and actions. **Create
 room** sits with the search and filter controls on desktop. On mobile, use the plus button
-at the right edge of the title row. Each row has an **Edit** button that opens
-the side panel. **Delete room** lives in the row's actions menu and requires
-confirmation. The side panel
+at the right edge of the title row. The Queue operations tabs wrap their labels
+on mobile. **Edit** opens the side panel from a row button at desktop widths
+or from the actions menu in a stacked row. **Delete room** lives in the actions
+menu and requires confirmation. The side panel
 shows room status, editable room details and the enterprise assignment,
 including the queue it serves when assigned.
 
