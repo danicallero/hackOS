@@ -553,7 +553,10 @@ export async function listAnnouncementsAdmin(
   return rows;
 }
 
-/** Public feed (H49/H50): only announcements currently inside their vigencia window. */
+/**
+ * Public feed (H49/H50): announcements inside their vigencia window. Notify-only
+ * rows addressed to specific people or dietary groups are private.
+ */
 export async function listAnnouncementsPublic(db: Queryable): Promise<PublicAnnouncement[]> {
   const fixtureMarkerSql = announcementFixtureMarkerSql();
   const { rows } = await db.query(
@@ -561,6 +564,10 @@ export async function listAnnouncementsPublic(db: Queryable): Promise<PublicAnno
      LEFT JOIN users author ON author.id = a.author_id
      WHERE a.event_key = current_edition()
        AND NOT ${fixtureMarkerSql}
+       AND NOT (a.screen_placement = 'none'
+                AND (a.intolerance_ids <> '{}'
+                     OR EXISTS (SELECT 1 FROM announcement_recipients ar
+                                 WHERE ar.announcement_id = a.id)))
        AND (a.publish_at IS NULL OR a.publish_at <= now())
        AND (a.expires_at IS NULL OR a.expires_at > now())
      ORDER BY a.publish_at DESC NULLS LAST, a.created_at DESC`,

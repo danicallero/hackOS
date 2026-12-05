@@ -5,7 +5,7 @@ import { valkey } from "../../lib/valkey.js";
  * H3: resend verification is capped at 3/hour AND 60s between attempts,
  * enforced in Valkey (not the DB) so it's cheap and shared across API
  * instances. Two independent gates:
- *  - a 60s cooldown key (SET ... EX 60) that must NOT already exist
+ *  - a 60s cooldown key, acquired atomically (SET ... EX 60 NX)
  *  - an hourly counter (`lib/rate-limit.ts`'s shared primitive), capped at 3
  * Whichever gate is hit first reports how long until the caller may retry.
  */
@@ -20,9 +20,10 @@ export async function checkResendVerificationRateLimit(email: string): Promise<R
   const normalized = email.trim().toLowerCase();
   const cooldownKey = `identity:verify-resend:cooldown:${normalized}`;
 
-  const cooldownTtl = await valkey.ttl(cooldownKey);
-  if (cooldownTtl > 0) {
-    return { allowed: false, retryAfterSeconds: cooldownTtl };
+  const acquired = await valkey.set(cooldownKey, "1", "EX", COOLDOWN_SECONDS, "NX");
+  if (!acquired) {
+    const ttl = await valkey.ttl(cooldownKey);
+    return { allowed: false, retryAfterSeconds: ttl > 0 ? ttl : COOLDOWN_SECONDS };
   }
 
   const result = await consumeRateLimit("verify-resend", normalized, {
@@ -30,9 +31,9 @@ export async function checkResendVerificationRateLimit(email: string): Promise<R
     max: MAX_PER_WINDOW,
   });
   if (!result.allowed) {
+    await valkey.del(cooldownKey);
     return result;
   }
 
-  await valkey.set(cooldownKey, "1", "EX", COOLDOWN_SECONDS);
   return { allowed: true };
 }

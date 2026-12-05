@@ -1,0 +1,12 @@
+# Blackbox exporter modules for the external synthetic probe (#1367). Run the
+# exporter OUTSIDE the production host so DNS, TLS and the public proxy are on
+# the path.
+modules:
+  hackos_public_api:
+    prober: http
+    # Well under the clients' 12 s read timeout.
+    timeout: 8s
+    http:
+      method: GET
+      valid_status_codes: [200]
+      fail_if_not_ssl: true

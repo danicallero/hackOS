@@ -33,6 +33,11 @@ export async function withClient(fn) {
   }
 }
 
+/** Same key as lockRoleGraph in src/modules/identity/role-authority.ts (H8). */
+export async function lockRoleGraph(client) {
+  await client.query("SELECT pg_advisory_xact_lock($1)", [0x484f5339]);
+}
+
 /** Like {@link withClient}, inside one transaction that rolls back when `fn` throws. */
 export function withClientTransaction(fn) {
   return withClient(async (client) => {

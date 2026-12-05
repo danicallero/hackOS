@@ -11,7 +11,8 @@ import { PermanentDispatchError, SupersededDispatchError } from "./errors.js";
  * status queued AND next_attempt_at <= now(). `FOR UPDATE SKIP LOCKED`
  * inside one transaction is what makes running several worker processes safe
  * — a row locked by one drain is invisible to a concurrent drain rather than
- * blocking it, so nothing is ever sent twice.
+ * blocking it, so concurrent drains don't send the same row. A process dying
+ * between the send and the commit can still repeat that one row.
  *
  * Outcomes per row:
  *   - success            -> status='sent', sent_at=now()
@@ -73,8 +74,10 @@ async function claimAndDispatchOne(): Promise<RowOutcome | null> {
       // user-first order, while SKIP LOCKED lets concurrent drains move on
       // to a different person instead of selecting the same candidate and
       // stopping after the first worker commits it.
+      // A share lock still excludes removal while letting notifyMany enqueue
+      // for this person during a slow send.
       const lockedUser = await client.query<{ id: number; account_state: string }>(
-        `SELECT id, account_state FROM users WHERE id = $1 FOR UPDATE SKIP LOCKED`,
+        `SELECT id, account_state FROM users WHERE id = $1 FOR SHARE SKIP LOCKED`,
         [candidate.user_id],
       );
       if (!lockedUser.rows[0]) continue;
@@ -100,6 +103,7 @@ async function claimAndDispatchOne(): Promise<RowOutcome | null> {
         return "superseded";
       }
 
+      await client.query("SAVEPOINT send");
       try {
         await dispatchChannel(client, row);
         await client.query(
@@ -109,6 +113,12 @@ async function claimAndDispatchOne(): Promise<RowOutcome | null> {
         notificationDispatchTotal.inc({ channel: row.channel, outcome: "sent" });
         return "sent";
       } catch (err) {
+        // A SQL error inside the send aborts the transaction; undo to the
+        // savepoint so the attempt is still recorded. Other failures keep the
+        // adapter's writes.
+        await client
+          .query("RELEASE SAVEPOINT send")
+          .catch(() => client.query("ROLLBACK TO SAVEPOINT send"));
         if (err instanceof SupersededDispatchError) {
           await client.query(
             `UPDATE notification_outbox

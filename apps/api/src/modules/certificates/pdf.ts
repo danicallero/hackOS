@@ -1,7 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { PDFDocument, type PDFFont, rgb, StandardFonts } from "pdf-lib";
-import { COPY_FOOTER_RESERVE, printable, wrap } from "../../lib/pdf-copy-footer.js";
+import { PDFDocument, type PDFFont, rgb } from "pdf-lib";
+import {
+  COPY_FOOTER_RESERVE,
+  embedDocumentFont,
+  printable,
+  wrap,
+} from "../../lib/pdf-copy-footer.js";
 import { ADMISSION_LETTER } from "./admission-letter.js";
 
 /** #1083: what a certificate says, frozen when it was issued. */
@@ -160,8 +165,8 @@ export async function renderCertificatePdf(input: RenderInput): Promise<Uint8Arr
   pdf.setTitle(admission?.title ?? snapshot.templateTitle ?? copy.title);
   pdf.setProducer("hackOS");
   pdf.setCreationDate(issuedAt);
-  const regular = await pdf.embedFont(StandardFonts.Helvetica);
-  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const regular = await embedDocumentFont(pdf, "regular");
+  const bold = await embedDocumentFont(pdf, "bold");
   const width = PAGE.width - MARGIN * 2;
   let page = pdf.addPage([PAGE.width, PAGE.height]);
   let y = PAGE.height - MARGIN;

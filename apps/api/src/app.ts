@@ -16,6 +16,7 @@ import {
   registerReviewFixtureLogHook,
 } from "./lib/http-hooks.js";
 import { idempotencyOnSend } from "./lib/idempotency.js";
+import { loggerOptions } from "./lib/logging.js";
 import { registerApiDocs } from "./lib/openapi.js";
 import { pathOf } from "./lib/request-path.js";
 import { registerRoutePolicyInfrastructure } from "./lib/route-policy.js";
@@ -44,7 +45,7 @@ export async function buildApp(): Promise<App> {
     logger: config.isTest
       ? false
       : {
-          level: config.LOG_LEVEL,
+          ...loggerOptions("api"),
           transport: config.isProd ? undefined : { target: "pino-pretty" },
         },
   }).withTypeProvider<ZodTypeProvider>();

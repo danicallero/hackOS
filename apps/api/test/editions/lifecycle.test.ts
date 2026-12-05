@@ -1,6 +1,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS } from "@hackos/shared/events";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import {
   assignRole,
@@ -418,11 +418,9 @@ describe("edition lifecycle (H8, H53)", () => {
 
     // Read-only: capabilities shrink to reads and edition writes are rejected.
     const me = await app.inject({ method: "GET", url: "/api/me", headers: asUser(manager) });
-    const capabilities: string[] = me.json().capabilities ?? me.json().user?.capabilities ?? [];
-    if (capabilities.length > 0) {
-      expect(capabilities).toContain(CAPABILITIES.USERS_READ);
-      expect(capabilities).not.toContain(CAPABILITIES.ACCREDIT_SCAN);
-    }
+    const capabilities = me.json().capabilities as string[];
+    expect(capabilities).toContain(CAPABILITIES.USERS_READ);
+    expect(capabilities).not.toContain(CAPABILITIES.ACCREDIT_SCAN);
     const write = await app.inject({
       method: "PATCH",
       url: "/api/editions/e2026",
@@ -442,6 +440,150 @@ describe("edition lifecycle (H8, H53)", () => {
     );
     expect(audit.rows).toHaveLength(1);
     expect(audit.rows[0].after.effects.queueEntriesCancelled).toBe(2);
+  });
+
+  it("never sends what was scheduled when the edition closed, even after a reopen (H50, H52)", async () => {
+    const app = await getApp();
+    await seedCurrentEdition();
+    const recipient = await createUser();
+    await pool.query(
+      `INSERT INTO announcements (title, body, notify_users, screen_placement, publish_at, channels)
+       VALUES ('Prizes', 'Soon', true, 'embedded', now() + interval '1 day', ARRAY['in_app'])`,
+    );
+    await pool.query(
+      "INSERT INTO event_email_reminders (scheduled_at) VALUES (now() + interval '1 day')",
+    );
+    const admin = await superadmin();
+    const closed = await app.inject({
+      method: "POST",
+      url: "/api/editions/e2026/close",
+      headers: idem(admin),
+    });
+    expect(closed.json().effects).toMatchObject({
+      announcementNotificationsCancelled: 1,
+      eventRemindersCancelled: 1,
+    });
+    await app.inject({ method: "POST", url: "/api/editions/e2026/reopen", headers: idem(admin) });
+    await pool.query("UPDATE announcements SET publish_at = now() - interval '1 minute'");
+
+    const { runAnnouncementsPublisherOnce } = await import(
+      "../../src/modules/notifications/announcements-publisher.js"
+    );
+    expect(await runAnnouncementsPublisherOnce()).toEqual({ published: 0 });
+    const outbox = await pool.query(
+      "SELECT 1 FROM notification_outbox WHERE user_id = $1 AND category = 'announcements'",
+      [recipient],
+    );
+    expect(outbox.rowCount).toBe(0);
+    const reminder = await pool.query("SELECT status FROM event_email_reminders");
+    expect(reminder.rows).toEqual([{ status: "cancelled" }]);
+    const audits = await pool.query(
+      "SELECT action FROM audit_log WHERE entity_type = 'event_email_reminder'",
+    );
+    expect(audits.rows).toEqual([{ action: "cancelled" }]);
+  });
+
+  it("asks for a Live Activity sync when an edition closes (H19, H38)", async () => {
+    const app = await getApp();
+    await seedCurrentEdition();
+    const { getQueue } = await import("../../src/lib/queues.js");
+    const { LIVE_ACTIVITIES_KICK_JOB, LIVE_ACTIVITIES_QUEUE } = await import(
+      "../../src/modules/live-activities/kick.js"
+    );
+    const queue = getQueue(LIVE_ACTIVITIES_QUEUE);
+    await queue.obliterate({ force: true });
+    const admin = await superadmin();
+    await app.inject({ method: "POST", url: "/api/editions/e2026/close", headers: idem(admin) });
+    const jobs = await queue.getJobs(["delayed", "waiting"]);
+    expect(jobs.map((job) => job.name)).toContain(LIVE_ACTIVITIES_KICK_JOB);
+  });
+
+  it("applies a current-edition PATCH like an event settings edit (H28, H45, H53)", async () => {
+    const app = await getApp();
+    await seedCurrentEdition();
+    const admin = await superadmin();
+    await pool.query(
+      `INSERT INTO wallet_passes (user_id, purpose, platform, serial_number, authentication_token, update_tag)
+       VALUES ($1, 'ticket', 'apple', 'serial-1', 'token', '1')`,
+      [admin],
+    );
+    const patch = (payload: object) =>
+      app.inject({
+        method: "PATCH",
+        url: "/api/editions/e2026",
+        headers: idem(admin),
+        payload,
+      });
+
+    const inverted = await patch({
+      startsAt: "2026-11-02T10:00:00Z",
+      endsAt: "2026-11-01T10:00:00Z",
+    });
+    expect(inverted.statusCode).toBe(400);
+
+    const renamed = await patch({ name: "HackUDC renamed" });
+    expect(renamed.statusCode).toBe(200);
+    const pass = await pool.query("SELECT update_tag FROM wallet_passes");
+    expect(pass.rows[0].update_tag).not.toBe("1");
+    const audits = await pool.query("SELECT 1 FROM audit_log WHERE entity_type = 'event_config'");
+    expect(audits.rowCount).toBe(1);
+  });
+
+  it("refuses to create an edition that ends before it starts (H45)", async () => {
+    const app = await getApp();
+    await seedCurrentEdition();
+    const admin = await superadmin();
+    const create = (payload: object) =>
+      app.inject({ method: "POST", url: "/api/editions", headers: idem(admin), payload });
+
+    const inverted = await create({
+      eventKey: "e2031",
+      name: "Backwards",
+      startsAt: "2031-11-02T10:00:00Z",
+      endsAt: "2031-11-01T10:00:00Z",
+    });
+    expect(inverted.statusCode).toBe(400);
+    const valid = await create({
+      eventKey: "e2031",
+      name: "Forwards",
+      startsAt: "2031-11-01T10:00:00Z",
+      endsAt: "2031-11-02T10:00:00Z",
+    });
+    expect(valid.statusCode).toBe(201);
+  });
+
+  it("waits for the event settings lock before editing an edition (H45)", async () => {
+    const app = await getApp();
+    await seedCurrentEdition();
+    const admin = await superadmin();
+    const holder = await pool.connect();
+    let done = false;
+    try {
+      await holder.query("BEGIN");
+      await holder.query("SELECT pg_advisory_xact_lock(603, 1)");
+      const patching = app
+        .inject({
+          method: "PATCH",
+          url: "/api/editions/e2026",
+          headers: idem(admin),
+          payload: { name: "Later" },
+        })
+        .then((res) => {
+          done = true;
+          return res;
+        });
+      await vi.waitFor(async () => {
+        const waiting = await pool.query(
+          "SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND classid = 603 AND NOT granted",
+        );
+        expect(waiting.rowCount).toBe(1);
+      });
+      expect(done).toBe(false);
+      await holder.query("COMMIT");
+      expect((await patching).statusCode).toBe(200);
+    } finally {
+      holder.release();
+    }
   });
 
   it("serializes concurrent closes so the effects apply exactly once", async () => {
@@ -553,7 +695,7 @@ describe("edition lifecycle (H8, H53)", () => {
     const userId = await createUser();
     const roleId = await createRole([]);
     await assignRole(userId, roleId);
-    await pool.query("INSERT INTO applications (name) VALUES ('Apply')").catch(() => undefined);
+    await pool.query("INSERT INTO applications (name, template) VALUES ('Apply', '[]'::jsonb)");
     const manager = await createUserWithCapabilities([CAPABILITIES.EVENT_MANAGE]);
     const res = await app.inject({
       method: "PUT",
@@ -566,6 +708,8 @@ describe("edition lifecycle (H8, H53)", () => {
     expect(editions.rows.map((row) => row.event_key)).toEqual(["hackudc-2027"]);
     const roles = await pool.query("SELECT DISTINCT event_key FROM user_roles");
     expect(roles.rows.map((row) => row.event_key)).toEqual(["hackudc-2027"]);
+    const applications = await pool.query("SELECT event_key FROM applications");
+    expect(applications.rows).toEqual([{ event_key: "hackudc-2027" }]);
   });
 });
 

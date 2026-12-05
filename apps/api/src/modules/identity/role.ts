@@ -1,4 +1,5 @@
 import type { Queryable } from "../../db/pool.js";
+import { audit } from "../../lib/audit.js";
 import { ConflictError } from "../../lib/errors.js";
 
 /**
@@ -194,8 +195,8 @@ export async function hasEventAccess(db: Queryable, userId: number): Promise<boo
 
 /**
  * H8/H10 full-replacement: grants the seeded Mentor/Participant role
- * that matches `category`, replacing whichever of the two the user
- * previously held from this same mechanism (a re-classification switches
+ * that matches `category`, replacing the other of the two however it was
+ * assigned (a re-classification switches
  * type, it doesn't stack both). This is the write-side counterpart to
  * mentorOrParticipantType — used by PUT /api/users/:id/attendee-role and
  * accreditation's walk-in classification. A genuinely explicit,
@@ -225,16 +226,26 @@ export async function assignAttendeeRole(
     );
   }
   // Drop the OTHER attendee role first (mentor <-> participant is a switch,
-  // not additive) — scoped to roles this same mechanism could have granted,
-  // never touching a role assigned through any other path.
-  await client.query(
+  // not additive), whatever its `source`. H53: each removal is audited.
+  const { rows: removed } = await client.query(
     `DELETE FROM user_roles ur
       USING roles r
      WHERE ur.role_id = r.id AND ur.user_id = $1
        AND (ur.event_key IS NULL OR ur.event_key = current_edition())
-       AND r.name = ANY($3::text[]) AND r.id <> $2`,
+       AND r.name = ANY($3::text[]) AND r.id <> $2
+     RETURNING ur.role_id, ur.source`,
     [userId, targetRoleId, [ATTENDEE_ROLE_NAMES.mentor, ATTENDEE_ROLE_NAMES.participant]],
   );
+  for (const row of removed as { role_id: number; source: string | null }[]) {
+    await audit(client, {
+      actorId,
+      entityType: "role",
+      entityId: row.role_id,
+      action: "remove_user",
+      source: "system",
+      before: { userId, source: row.source },
+    });
+  }
   await client.query(
     `INSERT INTO user_roles (user_id, role_id, assigned_by, source)
      VALUES ($1, $2, $3, 'attendee_role_assigned')

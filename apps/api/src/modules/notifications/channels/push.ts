@@ -5,11 +5,10 @@ import { QUEUE_CATEGORY, QUEUE_STAFF_CATEGORY } from "../service.js";
 import type { EmailPayload } from "../templates.js";
 import { normalizeLanguage, renderPushTemplate } from "../templates.js";
 import { assertOkResponse } from "./http.js";
+import { type PushReceiptJob, schedulePushReceiptCheck } from "./push-receipts.js";
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 const EXPO_REQUEST_TIMEOUT_MS = 15_000;
-const EXPO_RECEIPTS_URL = "https://exp.host/--/api/v2/push/getReceipts";
-const EXPO_RECEIPT_POLL_DELAYS_MS = [0, 1_000, 3_000] as const;
 
 export interface ExpoTicket {
   status: "ok" | "error";
@@ -18,18 +17,9 @@ export interface ExpoTicket {
   details?: { error?: string };
 }
 
-interface ExpoReceipt {
-  status: "ok" | "error";
-  message?: string;
-  details?: { error?: string; [key: string]: unknown };
-}
-
-interface ExpoReceiptsResponse {
-  data?: Record<string, ExpoReceipt>;
-  errors?: unknown;
-}
-
 interface PushTokenRow {
+  id: number;
+  updated_at: string;
   token: string;
   platform: string | null;
 }
@@ -78,10 +68,9 @@ export async function postExpoPushMessages(
     );
   }
 
-  // undici surfaces network/DNS failures as a bare `TypeError: fetch failed`
-  // whose real reason (EAI_AGAIN, ECONNRESET, timeout, …) lives on `.cause`.
-  // Unwrap it so the outbox `last_error` names the actual failure instead of
-  // an opaque "fetch failed" that hides e.g. a container DNS misconfiguration.
+  // undici reports network/DNS failures as `TypeError: fetch failed`, with the
+  // code (EAI_AGAIN, ECONNRESET, …) on `.cause`. Only that code or the error
+  // name reaches the outbox `last_error`: no token, URL or body.
   const res = await fetch(EXPO_PUSH_URL, {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },
@@ -101,10 +90,9 @@ export async function postExpoPushMessages(
         }),
       );
     }
-    // The error is persisted by the outbox dispatcher. Do not copy a provider
-    // exception, token, URL, or request body into that durable history.
-    void err;
-    throw new Error("Expo push request failed");
+    const code = (err as { cause?: { code?: unknown } }).cause?.code;
+    const reason = typeof code === "string" ? code : err instanceof Error ? err.name : "unknown";
+    throw new Error(`Expo push request failed (${reason})`);
   });
   if (!res.ok && config.logExpoPushUnsafeDebug) {
     console.error("Expo push HTTP response (unsafe debug)", {
@@ -129,120 +117,13 @@ export async function postExpoPushMessages(
   return json.data ?? [];
 }
 
-async function fetchExpoReceipts(
-  ticketIds: string[],
-  userId: number,
-  category?: string,
-): Promise<Record<string, ExpoReceipt>> {
-  const pending = new Set(ticketIds);
-  const receipts: Record<string, ExpoReceipt> = {};
-
-  for (const delayMs of EXPO_RECEIPT_POLL_DELAYS_MS) {
-    if (delayMs > 0) {
-      await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
-    }
-    if (pending.size === 0) break;
-
-    const ids = [...pending];
-    if (config.logExpoPushUnsafeDebug) {
-      console.warn(
-        "Expo push receipt request (unsafe debug)",
-        stringifyUnsafe({ userId, category, ids }),
-      );
-    }
-
-    let res: Response;
-    try {
-      res = await fetch(EXPO_RECEIPTS_URL, {
-        method: "POST",
-        headers: { "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({ ids }),
-      });
-    } catch (err: unknown) {
-      if (config.logExpoPushUnsafeDebug) {
-        console.error(
-          "Expo push receipt request failed (unsafe debug)",
-          stringifyUnsafe({
-            userId,
-            category,
-            error:
-              err instanceof Error
-                ? { name: err.name, message: err.message, cause: err.cause }
-                : err,
-          }),
-        );
-      } else if (config.logExpoPushTickets) {
-        console.warn("Expo push receipt lookup failed", {
-          category,
-          errorCode: "request_failed",
-        });
-      }
-      return receipts;
-    }
-
-    if (!res.ok) {
-      const body = await res
-        .clone()
-        .text()
-        .catch(() => "<unreadable response body>");
-      if (config.logExpoPushUnsafeDebug) {
-        console.error(
-          "Expo push receipt HTTP response (unsafe debug)",
-          stringifyUnsafe({ userId, category, status: res.status, body }),
-        );
-      } else if (config.logExpoPushTickets) {
-        console.warn("Expo push receipt lookup failed", {
-          category,
-          status: res.status,
-          errorCode: "http_error",
-        });
-      }
-      return receipts;
-    }
-
-    const json = ((await res.json()) as ExpoReceiptsResponse | null) ?? {};
-    if (config.logExpoPushUnsafeDebug) {
-      console.warn(
-        "Expo push receipts (unsafe debug)",
-        stringifyUnsafe({ userId, category, response: json }),
-      );
-    }
-
-    if (!json.data || Array.isArray(json.data) || typeof json.data !== "object") {
-      return receipts;
-    }
-
-    for (const [ticketId, receipt] of Object.entries(json.data)) {
-      if (!receipt) continue;
-      receipts[ticketId] = receipt;
-      pending.delete(ticketId);
-    }
-  }
-
-  if (pending.size > 0) {
-    if (config.logExpoPushUnsafeDebug) {
-      console.warn(
-        "Expo push receipts pending (unsafe debug)",
-        stringifyUnsafe({ userId, category, ticketIds: [...pending] }),
-      );
-    } else if (config.logExpoPushTickets) {
-      console.info("Expo push receipts pending", {
-        category,
-        ticketIds: [...pending],
-      });
-    }
-  }
-
-  return receipts;
-}
-
 /**
  * Expo Push adapter (H51, H55). Sends to every registered push_token of the
  * user in one batched request. A user with zero tokens is a no-op success —
  * they simply haven't installed/opened the mobile app, which isn't a
  * transient failure worth retrying 8 times. `DeviceNotRegistered` tickets
- * mean the token is stale (uninstalled, etc.) and are cleaned up here so the
- * next attempt doesn't keep hitting a dead token.
+ * mean the token is stale (uninstalled, etc.) and are cleaned up here, or by
+ * the delayed receipt check (push-receipts.ts).
  *
  * The outbox dispatcher retries a whole row by calling this again, which
  * resends to ALL of the user's current tokens (there's no per-token retry
@@ -258,7 +139,7 @@ export async function dispatchPush(
   category?: string,
 ): Promise<void> {
   const { rows: tokenRows } = await db.query(
-    `SELECT pt.token, pt.platform
+    `SELECT pt.id, pt.updated_at::text AS updated_at, pt.token, pt.platform
        FROM push_tokens pt
        JOIN users u ON u.id = pt.user_id
       WHERE pt.user_id = $1 AND u.account_state = 'active' AND u.anonymized_at IS NULL`,
@@ -305,29 +186,31 @@ export async function dispatchPush(
 
   let firstError: string | undefined;
   let delivered = 0;
-  const ticketMetadata = new Map<string, { platform: string; token: string }>();
-  for (let i = 0; i < tickets.length; i += 1) {
+  const receiptTickets: PushReceiptJob["tickets"] = [];
+  for (let i = 0; i < messages.length; i += 1) {
     const ticket = tickets[i];
+    const row = typedTokenRows[i]!;
+    const platform = row.platform ?? "unknown";
     if (!ticket) {
       if (config.logExpoPushTickets) {
-        console.warn("Expo push ticket missing", {
-          category,
-          platform: typedTokenRows[i]?.platform ?? "unknown",
-        });
+        console.warn("Expo push ticket missing", { category, platform });
       }
+      firstError ??= "missing_ticket";
       continue;
     }
-    if (ticket.id) {
-      ticketMetadata.set(ticket.id, {
-        platform: typedTokenRows[i]?.platform ?? "unknown",
-        token: tokens[i]!,
-      });
-    }
     if (ticket.status === "ok") {
+      if (ticket.id) {
+        receiptTickets.push({
+          ticketId: ticket.id,
+          tokenId: row.id,
+          tokenUpdatedAt: row.updated_at,
+          platform,
+        });
+      }
       if (config.logExpoPushTickets) {
         console.info("Expo push ticket", {
           category,
-          platform: typedTokenRows[i]?.platform ?? "unknown",
+          platform,
           status: ticket.status,
           ticketId: ticket.id ?? null,
         });
@@ -338,7 +221,7 @@ export async function dispatchPush(
     const errorCode = ticket.details?.error ?? "provider_error";
     const ticketLog = {
       category,
-      platform: typedTokenRows[i]?.platform ?? "unknown",
+      platform,
       errorCode,
       ...(ticket.id ? { ticketId: ticket.id } : {}),
     };
@@ -350,33 +233,8 @@ export async function dispatchPush(
     firstError ??= errorCode;
   }
 
-  if (ticketMetadata.size > 0 && (config.logExpoPushTickets || config.logExpoPushUnsafeDebug)) {
-    const receipts = await fetchExpoReceipts([...ticketMetadata.keys()], userId, category);
-    for (const [ticketId, receipt] of Object.entries(receipts)) {
-      const metadata = ticketMetadata.get(ticketId);
-      if (!metadata) continue;
-      if (receipt.status === "error") {
-        const errorCode = receipt.details?.error ?? "provider_error";
-        if (config.logExpoPushTickets) {
-          console.warn("Expo push receipt failed", {
-            category,
-            platform: metadata.platform,
-            ticketId,
-            errorCode,
-          });
-        }
-        if (errorCode === "DeviceNotRegistered") {
-          await db.query(`DELETE FROM push_tokens WHERE token = $1`, [metadata.token]);
-        }
-      } else if (config.logExpoPushTickets) {
-        console.info("Expo push receipt", {
-          category,
-          platform: metadata.platform,
-          status: receipt.status,
-          ticketId,
-        });
-      }
-    }
+  if (receiptTickets.length > 0) {
+    await schedulePushReceiptCheck({ userId, category, tickets: receiptTickets });
   }
 
   // The outbox retries a failed row by resending to every current token

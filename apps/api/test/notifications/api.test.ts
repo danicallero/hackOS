@@ -527,3 +527,21 @@ describe("audit surface (H53)", () => {
     expect(row.ip).toBeTruthy();
   });
 });
+
+describe("queue.staff opt-in through onboarding (H29, H51)", () => {
+  it("rejects a participant and stores nothing", async () => {
+    const participantId = await createUser();
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/me/notification-preferences/onboarding",
+      headers: asUser(participantId),
+      payload: { preferences: [{ category: "queue.staff", channel: "push", enabled: true }] },
+    });
+    expect(res.statusCode).toBe(403);
+    const { pool } = await import("../../src/db/pool.js");
+    const { rows } = await pool.query(`SELECT 1 FROM notification_preferences WHERE user_id = $1`, [
+      participantId,
+    ]);
+    expect(rows).toHaveLength(0);
+  });
+});

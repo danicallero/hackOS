@@ -308,7 +308,8 @@ export function registerLiveActivityRoutes(app: FastifyInstance): void {
           "keeps that device's running activities and dismissals, as the worker does. Labels " +
           "are localized to `language`, else the account language. With `deviceId`, the worker " +
           "leaves starts on that iOS device to the app for the next 30 s, since the app starts " +
-          "what this returns itself and a push-to-start would duplicate it.",
+          "what this returns itself and a push-to-start would duplicate it. Once the edition is " +
+          "closed nothing is returned and the worker ends the open activities.",
         querystring: myLiveActivitiesQuerySchema,
         response: { 200: myLiveActivitiesResponseSchema },
       },

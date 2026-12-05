@@ -1,5 +1,6 @@
 "use client";
 
+import { RequestTimeoutError } from "@hackos/shared/request-timeout";
 import { createElement, type ReactNode } from "react";
 import { type SileoOptions, type SileoPosition, sileo } from "sileo";
 import { ApiError } from "./api";
@@ -396,7 +397,9 @@ function showPromise<T>(promise: Promise<T> | (() => Promise<T>), options: Toast
               ...content,
               compactTitle,
               title:
-                error instanceof Error && !(error instanceof ApiError)
+                error instanceof Error &&
+                !(error instanceof ApiError) &&
+                !(error instanceof RequestTimeoutError)
                   ? error.message
                   : content.title,
             }
@@ -477,7 +480,7 @@ export const toast: ToastApi = Object.assign(
 );
 
 function errorDescription(error: unknown, title: string): string | undefined {
-  if (error instanceof ApiError) {
+  if (error instanceof ApiError || error instanceof RequestTimeoutError) {
     // Never show the English server message (#1013): resolve the reason in
     // the active language, or keep just the caller's localized title.
     const lang = document.documentElement.lang;

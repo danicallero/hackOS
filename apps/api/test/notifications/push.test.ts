@@ -2,7 +2,14 @@ import "./env.js";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { config } from "../../src/config.js";
 import { pool } from "../../src/db/pool.js";
+import {
+  checkPushReceipts,
+  PUSH_RECEIPTS_DELAY_MS,
+  PUSH_RECEIPTS_QUEUE,
+  type PushReceiptJob,
+} from "../../src/modules/notifications/channels/push-receipts.js";
 import { drainOutboxOnce } from "../../src/modules/notifications/dispatcher.js";
+import { notify } from "../../src/modules/notifications/service.js";
 import { createUser } from "../helpers.js";
 import { enqueueOutbox, getOutboxRow, resetNotificationsState } from "./notif-helpers.js";
 
@@ -25,6 +32,16 @@ afterAll(async () => {
   await closeValkey();
   await pool.end();
 });
+
+/** The delayed receipt jobs the drain scheduled. */
+async function receiptJobs() {
+  const { getQueue } = await import("../../src/lib/queues.js");
+  return getQueue(PUSH_RECEIPTS_QUEUE).getJobs(["delayed"]);
+}
+
+async function runReceiptJobs(): Promise<void> {
+  for (const job of await receiptJobs()) await checkPushReceipts(job.data as PushReceiptJob);
+}
 
 async function addPushToken(userId: number, token: string): Promise<void> {
   await pool.query(`INSERT INTO push_tokens (user_id, token) VALUES ($1, $2)`, [userId, token]);
@@ -461,6 +478,7 @@ describe("push channel", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await drainOutboxOnce();
+    await expect(runReceiptJobs()).resolves.toBeUndefined();
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[1]?.[0]).toBe("https://exp.host/--/api/v2/push/getReceipts");
@@ -489,5 +507,143 @@ describe("push channel", () => {
       },
     });
     expect(JSON.stringify(warn.mock.calls)).toContain("ExponentPushToken[full-debug-token]");
+  });
+
+  it("drops a token whose delayed receipt says DeviceNotRegistered, with logging off (H51)", async () => {
+    const userId = await createUser();
+    await addPushToken(userId, "ExponentPushToken[uninstalled]");
+    await enqueueOutbox(userId, "push", { subject: "s", body: "b" });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        Response.json(
+          url.endsWith("/getReceipts")
+            ? {
+                data: {
+                  "late-ticket": { status: "error", details: { error: "DeviceNotRegistered" } },
+                },
+              }
+            : { data: [{ status: "ok", id: "late-ticket" }] },
+        ),
+      ),
+    );
+
+    await drainOutboxOnce();
+
+    const [job] = await receiptJobs();
+    expect(job?.opts.delay).toBe(PUSH_RECEIPTS_DELAY_MS);
+    expect(JSON.stringify(job?.data)).not.toContain("ExponentPushToken");
+    await runReceiptJobs();
+    const { rows } = await pool.query(`SELECT 1 FROM push_tokens WHERE user_id = $1`, [userId]);
+    expect(rows).toHaveLength(0);
+  });
+
+  it("names the network failure in last_error without the token", async () => {
+    const userId = await createUser();
+    await addPushToken(userId, "ExponentPushToken[dns]");
+    const id = await enqueueOutbox(userId, "push", { subject: "s", body: "b" });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("fetch failed", { cause: { code: "EAI_AGAIN" } });
+      }),
+    );
+
+    await drainOutboxOnce();
+
+    expect((await getOutboxRow(id)).last_error).toBe("Expo push request failed (EAI_AGAIN)");
+  });
+
+  it("retries a 200 response that carries no tickets", async () => {
+    const userId = await createUser();
+    await addPushToken(userId, "ExponentPushToken[silent]");
+    const id = await enqueueOutbox(userId, "push", { subject: "s", body: "b" });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({})),
+    );
+
+    await drainOutboxOnce();
+
+    expect(await getOutboxRow(id)).toMatchObject({ status: "queued", attempts: 1 });
+  });
+
+  it("a SQL error during a send is counted and does not block the next row (H52)", async () => {
+    const userId = await createUser();
+    await addPushToken(userId, "ExponentPushToken[sqlfail]");
+    const poisoned = await enqueueOutbox(userId, "push", { subject: "s", body: "b" });
+    const next = await enqueueOutbox(userId, "in_app", { subject: "s", body: "b" });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({ data: [{ status: "error", details: { error: "DeviceNotRegistered" } }] }),
+      ),
+    );
+    await pool.query(
+      `CREATE FUNCTION test_fail_token_delete() RETURNS trigger LANGUAGE plpgsql
+         AS $$ BEGIN RAISE EXCEPTION 'boom'; END $$`,
+    );
+    await pool.query(
+      `CREATE TRIGGER test_fail_token_delete BEFORE DELETE ON push_tokens
+         FOR EACH ROW EXECUTE FUNCTION test_fail_token_delete()`,
+    );
+    try {
+      await drainOutboxOnce();
+    } finally {
+      await pool.query(`DROP TRIGGER test_fail_token_delete ON push_tokens`);
+      await pool.query(`DROP FUNCTION test_fail_token_delete()`);
+    }
+
+    expect(await getOutboxRow(poisoned)).toMatchObject({
+      status: "queued",
+      attempts: 1,
+      last_error: "boom",
+    });
+    expect((await getOutboxRow(next)).status).toBe("sent");
+  });
+
+  it("a stalled send does not block enqueueing for the same person", async () => {
+    const userId = await createUser();
+    await addPushToken(userId, "ExponentPushToken[stalled]");
+    await enqueueOutbox(userId, "push", { subject: "s", body: "b" });
+    let release = () => {};
+    let started = () => {};
+    const sending = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        started();
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        return Response.json({ data: [{ status: "ok" }] });
+      }),
+    );
+
+    const drain = drainOutboxOnce(1);
+    await sending;
+    let timer: NodeJS.Timeout | undefined;
+    const enqueued = notify(pool, {
+      userId,
+      category: "announcements",
+      channels: ["in_app"],
+      payload: { subject: "s", body: "b" },
+    });
+    try {
+      const outcome = await Promise.race([
+        enqueued.then(() => "enqueued"),
+        new Promise((resolve) => {
+          timer = setTimeout(() => resolve("blocked"), 2_000);
+        }),
+      ]);
+      expect(outcome).toBe("enqueued");
+    } finally {
+      clearTimeout(timer);
+      release();
+      await drain;
+      await enqueued;
+    }
   });
 });

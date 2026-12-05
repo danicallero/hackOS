@@ -312,3 +312,65 @@ describe("schedule reminders (H51, issue #80)", () => {
     expect(await remindedAt(scheduleId)).not.toBeNull();
   });
 });
+
+describe("schedule reminder audience and language (H51, H59)", () => {
+  async function run() {
+    const { runScheduleRemindersOnce } = await import(
+      "../../src/modules/notifications/schedule-reminders.js"
+    );
+    return runScheduleRemindersOnce();
+  }
+
+  it("waits for publication and skips people outside the item's audience", async () => {
+    const scheduleId = await createScheduleItem(new Date(Date.now() + 10 * 60_000));
+    await pool.query(
+      `UPDATE schedule SET audiences = ARRAY['sponsor'], publish_at = now() + interval '5 minutes'
+        WHERE id = $1`,
+      [scheduleId],
+    );
+    const userId = await createUser();
+    await optIn(userId, scheduleId);
+
+    expect(await run()).toEqual({ reminded: 0, notified: 0 });
+
+    await pool.query(`UPDATE schedule SET publish_at = NULL WHERE id = $1`, [scheduleId]);
+    expect(await run()).toEqual({ reminded: 1, notified: 0 });
+    expect(await outboxCount(scheduleId)).toBe(0);
+  });
+
+  it("renders title, weekday and labels in each recipient's language", async () => {
+    const startsAt = new Date(Date.now() + 10 * 60_000);
+    const scheduleId = await createScheduleItem(startsAt);
+    await pool.query(
+      `UPDATE schedule SET location = 'Aula 1', title_i18n = '{"es":"Cena","gl":"Cea"}'
+        WHERE id = $1`,
+      [scheduleId],
+    );
+    const users: Record<string, number> = {};
+    for (const language of ["es", "gl"]) {
+      users[language] = await createUser();
+      await pool.query(`UPDATE users SET language = $2 WHERE id = $1`, [users[language], language]);
+      await optIn(users[language], scheduleId);
+    }
+
+    expect((await run()).notified).toBe(2);
+
+    for (const [language, title] of [
+      ["es", "Cena"],
+      ["gl", "Cea"],
+    ] as const) {
+      const { rows } = await pool.query(
+        `SELECT payload->'vars' AS vars FROM notification_outbox
+          WHERE user_id = $1 AND channel = 'email'`,
+        [users[language]],
+      );
+      const weekday = new Intl.DateTimeFormat(`${language}-ES`, {
+        weekday: "short",
+        timeZone: "UTC",
+      }).format(startsAt);
+      expect(rows[0].vars.title).toBe(title);
+      expect(rows[0].vars.locationLine).toBe("\n\nLugar: Aula 1");
+      expect(rows[0].vars.startsAtLabel).toContain(weekday);
+    }
+  });
+});

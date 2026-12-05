@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { runWithRequestContext } from "../../lib/request-context.js";
 import {
   type GithubCommit,
   type GithubPull,
@@ -48,6 +49,45 @@ export async function linkStatus(repoId: number) {
   return rows[0] ?? null;
 }
 
+/**
+ * Binds a GitHub account to `userId`, taking it from whoever held it; both
+ * changes are audited (H53).
+ */
+async function linkAccountInTransaction(
+  client: PoolClient,
+  userId: number,
+  account: { githubId: number; login: string },
+): Promise<void> {
+  const { rows: displaced } = await client.query<{ user_id: number; login: string }>(
+    `DELETE FROM github_accounts WHERE github_id = $1 AND user_id <> $2 RETURNING user_id, login`,
+    [account.githubId, userId],
+  );
+  for (const previous of displaced) {
+    await client.query(`DELETE FROM github_user_installations WHERE user_id = $1`, [
+      previous.user_id,
+    ]);
+    await audit(client, {
+      actorId: userId,
+      entityType: "github_account",
+      entityId: previous.user_id,
+      action: "unlink",
+      before: { login: previous.login },
+    });
+  }
+  await client.query(
+    `INSERT INTO github_accounts (user_id, github_id, login) VALUES ($1, $2, $3)
+     ON CONFLICT (user_id) DO UPDATE SET github_id = EXCLUDED.github_id, login = EXCLUDED.login`,
+    [userId, account.githubId, account.login],
+  );
+  await audit(client, {
+    actorId: userId,
+    entityType: "github_account",
+    entityId: userId,
+    action: "link",
+    after: { login: account.login },
+  });
+}
+
 export async function saveUserAuthorization(
   userId: number,
   account: { githubId: number; login: string; installationIds: number[] },
@@ -56,15 +96,7 @@ export async function saveUserAuthorization(
   if (!account.installationIds.includes(installationId))
     throw new ForbiddenError("This GitHub installation does not belong to your account");
   await withTransaction(async (client) => {
-    await client.query(`DELETE FROM github_accounts WHERE github_id = $1 AND user_id <> $2`, [
-      account.githubId,
-      userId,
-    ]);
-    await client.query(
-      `INSERT INTO github_accounts (user_id, github_id, login) VALUES ($1, $2, $3)
-       ON CONFLICT (user_id) DO UPDATE SET github_id = EXCLUDED.github_id, login = EXCLUDED.login`,
-      [userId, account.githubId, account.login],
-    );
+    await linkAccountInTransaction(client, userId, account);
     await client.query(
       `INSERT INTO github_user_installations (user_id, installation_id) VALUES ($1, $2)
        ON CONFLICT DO NOTHING`,
@@ -77,24 +109,7 @@ export async function saveAccount(
   userId: number,
   account: { githubId: number; login: string },
 ): Promise<void> {
-  await withTransaction(async (client) => {
-    await client.query(`DELETE FROM github_accounts WHERE github_id = $1 AND user_id <> $2`, [
-      account.githubId,
-      userId,
-    ]);
-    await client.query(
-      `INSERT INTO github_accounts (user_id, github_id, login) VALUES ($1, $2, $3)
-       ON CONFLICT (user_id) DO UPDATE SET github_id = EXCLUDED.github_id, login = EXCLUDED.login`,
-      [userId, account.githubId, account.login],
-    );
-    await audit(client, {
-      actorId: userId,
-      entityType: "github_account",
-      entityId: userId,
-      action: "link",
-      after: { login: account.login },
-    });
-  });
+  await withTransaction((client) => linkAccountInTransaction(client, userId, account));
 }
 
 /** Installations GitHub says the member can reach, so repos can be chosen without another redirect. */
@@ -141,26 +156,32 @@ export async function installationsOf(userId: number): Promise<number[]> {
   return rows.map((row) => Number(row.installation_id));
 }
 
-export async function selectableRepos(userId: number) {
-  const out: { installationId: number; id: number; fullName: string; isPrivate: boolean }[] = [];
+/** Repositories of every installation that answered; `failure` is set when one did not. */
+async function installationRepos(userId: number) {
+  const repos: { installationId: number; id: number; fullName: string; isPrivate: boolean }[] = [];
   let failure: unknown = null;
-  const installations = await installationsOf(userId);
-  for (const installationId of installations) {
+  for (const installationId of await installationsOf(userId)) {
     try {
       for (const repo of await listInstallationRepos(installationId))
-        out.push({
+        repos.push({
           installationId,
           id: repo.id,
           fullName: repo.full_name,
           isPrivate: repo.private,
         });
     } catch (err) {
+      console.error(`[github] listing installation ${installationId} failed`, err);
       failure = err;
     }
   }
+  return { repos, failure };
+}
+
+export async function selectableRepos(userId: number) {
+  const { repos, failure } = await installationRepos(userId);
   // Every installation failing is an error to show, not an empty list.
-  if (failure && installations.length > 0 && out.length === 0) throw failure;
-  return out;
+  if (failure && repos.length === 0) throw failure;
+  return { repos, partial: failure !== null };
 }
 
 /** H20/H21: a submitted project is frozen, so its repository changes only after withdrawal or staff return. */
@@ -176,7 +197,9 @@ async function assertNotFrozen(client: PoolClient, repoId: number): Promise<void
 }
 
 export async function linkRepo(userId: number, repoId: number, githubRepoId: number) {
-  const choice = (await selectableRepos(userId)).find((repo) => repo.id === githubRepoId);
+  const { repos, failure } = await installationRepos(userId);
+  const choice = repos.find((repo) => repo.id === githubRepoId);
+  if (!choice && failure) throw failure;
   if (!choice)
     throw new NotFoundError("Repository not available in your GitHub installations", {
       code: ERROR_REASONS.GITHUB_REPO_NOT_AVAILABLE,
@@ -192,7 +215,7 @@ export async function linkRepo(userId: number, repoId: number, githubRepoId: num
         code: ERROR_REASONS.GITHUB_REPO_ALREADY_LINKED,
       });
     const { rows: previous } = await client.query(
-      `SELECT full_name FROM github_repo_links WHERE repo_id = $1`,
+      `SELECT full_name, github_repo_id FROM github_repo_links WHERE repo_id = $1`,
       [repoId],
     );
     await client.query(
@@ -203,6 +226,9 @@ export async function linkRepo(userId: number, repoId: number, githubRepoId: num
          is_private = EXCLUDED.is_private, linked_by = EXCLUDED.linked_by`,
       [repoId, choice.installationId, githubRepoId, choice.fullName, choice.isPrivate, userId],
     );
+    // Tracked activity belongs to one repository.
+    if (previous[0] && Number(previous[0].github_repo_id) !== githubRepoId)
+      await deleteActivity(client, repoId);
     // The project's URL follows its link: filled when empty, and replaced when it was
     // the previous link's address. A URL a person typed for another place is kept.
     await client.query(
@@ -227,28 +253,48 @@ export async function linkRepo(userId: number, repoId: number, githubRepoId: num
   };
 }
 
-export async function unlinkRepo(userId: number, repoId: number): Promise<void> {
-  await withTransaction(async (client) => {
-    await assertNotFrozen(client, repoId);
-    const { rows } = await client.query(
-      `DELETE FROM github_repo_links WHERE repo_id = $1 RETURNING full_name`,
-      [repoId],
-    );
-    if (!rows[0]) throw new NotFoundError("No GitHub repository is linked");
+async function deleteActivity(client: PoolClient, repoId: number): Promise<void> {
+  await client.query(`DELETE FROM github_commits WHERE repo_id = $1`, [repoId]);
+  await client.query(`DELETE FROM github_pull_requests WHERE repo_id = $1`, [repoId]);
+}
+
+/**
+ * Removes a project's link, audited (H53). A closed edition keeps its project
+ * and activity as they were; a submitted project keeps its URL (H20).
+ */
+async function removeLinkInTransaction(
+  client: PoolClient,
+  repoId: number,
+  options: { actorId: number | null; keepUrl?: boolean; keepActivity?: boolean },
+): Promise<boolean> {
+  const { rows } = await client.query(
+    `DELETE FROM github_repo_links WHERE repo_id = $1 RETURNING full_name`,
+    [repoId],
+  );
+  if (!rows[0]) return false;
+  if (!options.keepUrl)
     await client.query(
       `UPDATE repos SET github_url = NULL
         WHERE id = $1 AND github_url = 'https://github.com/' || $2::text`,
       [repoId, rows[0].full_name],
     );
-    await client.query(`DELETE FROM github_commits WHERE repo_id = $1`, [repoId]);
-    await client.query(`DELETE FROM github_pull_requests WHERE repo_id = $1`, [repoId]);
-    await audit(client, {
-      actorId: userId,
-      entityType: "project_github_link",
-      entityId: repoId,
-      action: "unlink",
-      before: { fullName: rows[0].full_name },
-    });
+  if (!options.keepActivity) await deleteActivity(client, repoId);
+  await audit(client, {
+    actorId: options.actorId,
+    entityType: "project_github_link",
+    entityId: repoId,
+    action: "unlink",
+    before: { fullName: rows[0].full_name },
+    ...(options.actorId === null ? { source: "system" as const } : {}),
+  });
+  return true;
+}
+
+export async function unlinkRepo(userId: number, repoId: number): Promise<void> {
+  await withTransaction(async (client) => {
+    await assertNotFrozen(client, repoId);
+    if (!(await removeLinkInTransaction(client, repoId, { actorId: userId })))
+      throw new NotFoundError("No GitHub repository is linked");
   });
 }
 
@@ -290,18 +336,28 @@ export async function recordPull(
 /** Seeds history from before the link; the webhook keeps it current afterwards. */
 export async function backfill(repoId: number): Promise<void> {
   const { rows } = await pool.query(
-    `SELECT installation_id, full_name FROM github_repo_links WHERE repo_id = $1`,
+    `SELECT l.installation_id, l.github_repo_id, l.full_name, r.event_key
+       FROM github_repo_links l JOIN repos r ON r.id = l.repo_id
+      WHERE l.repo_id = $1`,
     [repoId],
   );
   const link = rows[0];
   if (!link) return;
-  const { from } = await activityWindow();
+  // The project's own edition decides the window (this runs outside a request).
+  const { from } = await runWithRequestContext({ edition: link.event_key }, activityWindow);
   const installationId = Number(link.installation_id);
   const [commits, pulls] = await Promise.all([
     listCommits(installationId, link.full_name, from),
     listPulls(installationId, link.full_name),
   ]);
   await withTransaction(async (client) => {
+    // Same lock order as linkRepo; the link may have changed while fetching.
+    await client.query(`SELECT 1 FROM repos WHERE id = $1 FOR KEY SHARE`, [repoId]);
+    const current = await client.query(
+      `SELECT 1 FROM github_repo_links WHERE repo_id = $1 AND github_repo_id = $2`,
+      [repoId, link.github_repo_id],
+    );
+    if (!current.rowCount) return;
     await recordCommits(client, repoId, commits);
     for (const pull of pulls) await recordPull(client, repoId, pull);
   });
@@ -315,11 +371,30 @@ export async function repoForGithubId(githubRepoId: number): Promise<number | nu
   return rows[0] ? Number(rows[0].repo_id) : null;
 }
 
+/** The App was uninstalled: its links and the installation go in one transaction. */
 export async function removeInstallation(installationId: number): Promise<void> {
-  await pool.query(`DELETE FROM github_repo_links WHERE installation_id = $1`, [installationId]);
-  await pool.query(`DELETE FROM github_user_installations WHERE installation_id = $1`, [
-    installationId,
-  ]);
+  await withTransaction(async (client) => {
+    const { rows } = await client.query<{ repo_id: number; submitted: boolean; closed: boolean }>(
+      `SELECT l.repo_id, r.submission_status = 'submitted' AS submitted,
+              e.status = 'closed' AS closed
+         FROM github_repo_links l
+         JOIN repos r ON r.id = l.repo_id
+         JOIN editions e ON e.event_key = r.event_key
+        WHERE l.installation_id = $1
+        ORDER BY l.repo_id
+          FOR UPDATE OF r`,
+      [installationId],
+    );
+    for (const row of rows)
+      await removeLinkInTransaction(client, row.repo_id, {
+        actorId: null,
+        keepUrl: row.submitted || row.closed,
+        keepActivity: row.closed,
+      });
+    await client.query(`DELETE FROM github_user_installations WHERE installation_id = $1`, [
+      installationId,
+    ]);
+  });
 }
 
 const TOP = 10;

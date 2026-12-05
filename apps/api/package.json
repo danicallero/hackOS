@@ -34,6 +34,7 @@
     "@fastify/swagger": "^9.7.0",
     "@fastify/swagger-ui": "^6.0.0",
     "@hackos/shared": "workspace:*",
+    "@pdf-lib/fontkit": "^1.1.1",
     "@prometheus-io/client": "^0.16.1",
     "archiver": "^8.0.0",
     "better-auth": "^1.6.23",
@@ -49,6 +50,7 @@
     "openapi-types": "^12.1.3",
     "pdf-lib": "1.17.1",
     "pg": "^8.22.0",
+    "pino": "^10.3.1",
     "qrcode": "^1.5.4",
     "sharp": "0.34.5",
     "zod": "^4.4.3"

@@ -11,8 +11,8 @@ import {
 describe("event-day request lanes (#544)", () => {
   // #1113: record the order in which waiters are admitted and assert it.
   const admitted: string[] = [];
-  const track = (admission: RequestAdmission, name: string, lane: RequestLane, role?: number) =>
-    admission.acquire(lane, role).then((lease) => {
+  const track = (admission: RequestAdmission, name: string, lane: RequestLane) =>
+    admission.acquire(lane).then((lease) => {
       admitted.push(name);
       return lease;
     });
@@ -68,29 +68,14 @@ describe("event-day request lanes (#544)", () => {
     expect(admitted).toEqual(["operational", "best-effort"]);
   });
 
-  it("serves the highest-position role before lower roles across lanes", async () => {
-    const admission = new RequestAdmission({
-      maxConcurrent: 1,
-      reservedHighPriority: 0,
-    });
-    const active = await admission.acquire("P0", 500);
-    const lowerRole = track(admission, "lower-role-P0", "P0", 5_000);
-    const higherRole = track(admission, "higher-role-P3", "P3", 19_000);
-
-    active.release();
-    (await higherRole).release();
-    (await lowerRole).release();
-    expect(admitted).toEqual(["higher-role-P3", "lower-role-P0"]);
-  });
-
   it("keeps reserved capacity from authenticated best-effort requests", async () => {
     const admission = new RequestAdmission({
       maxConcurrent: 2,
       reservedHighPriority: 1,
     });
-    const activeParticipant = await admission.acquire("P3", 500);
-    const waitingSponsor = track(admission, "sponsor", "P3", 1_000);
-    const activeOperational = await admission.acquire("P0", 5_000);
+    const activeParticipant = await admission.acquire("P3");
+    const waitingSponsor = track(admission, "sponsor", "P3");
+    const activeOperational = await admission.acquire("P0");
     await Promise.resolve();
 
     // Reserved slot is taken by P0; the best-effort sponsor must keep waiting.
@@ -108,19 +93,25 @@ describe("event-day request lanes (#544)", () => {
     expect(admitted).toEqual(["sponsor"]);
   });
 
-  it("keeps the endpoint lane ordering for users at the same role level", async () => {
+  it("serves queued requests by lane before arrival order", async () => {
     const admission = new RequestAdmission({
       maxConcurrent: 1,
       reservedHighPriority: 0,
     });
-    const active = await admission.acquire("P3", 500);
-    const participantPath = track(admission, "participant-P3", "P3", 500);
-    const operationalPath = track(admission, "operational-P0", "P0", 500);
+    const active = await admission.acquire("P3");
+    const participantPath = track(admission, "participant-P3", "P3");
+    const operationalPath = track(admission, "operational-P0", "P0");
 
     active.release();
     (await operationalPath).release();
     (await participantPath).release();
     expect(admitted).toEqual(["operational-P0", "participant-P3"]);
+  });
+
+  it("puts the door scanner in the operational lane (H24)", () => {
+    for (const url of ["/api/presence/scan", "/api/presence/lookup"]) {
+      expect(classifyRequestLane({ url, method: "POST", userId: 7 })).toBe("P0");
+    }
   });
 
   it("classifies operational, collaboration, public-TV and participant paths", () => {

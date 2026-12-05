@@ -16,10 +16,10 @@ import {
 
 import type { ResponseRow } from "./types.js";
 
-/** H12/H14: give an applicant their response back for revision. A confirmed
- * applicant keeps their application-granted role only when the next submit is
- * configured for auto-accept; otherwise the role and live ticket access are
- * revoked until a later review/confirmation restores them. */
+/** H12/H14: give an applicant their response back for revision. An applicant
+ * keeps an application-granted role only when the next submit is configured
+ * for auto-accept; otherwise the role and live ticket access are revoked until
+ * a later review/confirmation restores them. */
 export async function returnToDraft(
   actorId: number,
   responseId: number,
@@ -45,13 +45,15 @@ export async function returnToDraft(
         WHERE id = $1 RETURNING *`,
       [responseId, input.allow_resubmit_after_close, input.auto_accept_on_resubmit],
     );
-    if (wasConfirmed && !input.auto_accept_on_resubmit) {
-      await revokeApplicationGrantedRoles(
+    let roleRevoked = false;
+    if (!input.auto_accept_on_resubmit) {
+      const revoked = await revokeApplicationGrantedRoles(
         client,
         response.user_id,
         response.application_id,
         actorId,
       );
+      roleRevoked = wasConfirmed || revoked > 0;
       voidedPassIds = (await reconcileTicketAccess(client, response.user_id)).voidedPassIds;
     }
     await audit(client, {
@@ -63,7 +65,7 @@ export async function returnToDraft(
       after: {
         status: "draft",
         ...input,
-        ...(wasConfirmed && !input.auto_accept_on_resubmit ? { applicationRoleRevoked: true } : {}),
+        ...(roleRevoked ? { applicationRoleRevoked: true } : {}),
       },
     });
     return { response: rows[0] as ResponseRow, userId: response.user_id };

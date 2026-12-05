@@ -152,8 +152,8 @@ export interface SubmissionFact {
 }
 
 /**
- * Each user's hackOS project status: every project they are an active member
- * of (`submissions`, H54 fixture boundary included), submitted only when all
+ * Each user's hackOS project status: every project of the current edition they
+ * are an active member of (`submissions`, H54 fixture boundary included), submitted only when all
  * of them are. No project in hackOS → `null` (e.g. a participant who has not
  * started a project): unknown, never "not submitted".
  */
@@ -169,6 +169,7 @@ export async function loadSubmissionFacts(
        JOIN repos r ON r.id = s.repo_id
        JOIN users u ON u.id = s.user_id AND u.is_test_account = r.is_test_account
       WHERE s.user_id = ANY($1::int[]) AND s.status = 'active'
+        AND r.event_key = current_edition()
       ORDER BY 1, 2`,
     [userIds],
   );
@@ -262,7 +263,7 @@ export interface AccreditationCounts {
 /**
  * The scanner home tile's totals (`scannerRoleStats` in logistics/stats.ts):
  * eligible = active accounts with event access, accredited = active accounts
- * with a badge; plus badges assigned in the last 10 minutes. Keyed by the
+ * with a badge of the current edition; plus badges assigned in the last 10 minutes. Keyed by the
  * operator's H54 side, over the same people the scanner roster (the people
  * finder) shows that side (`scannerSubjectScope`). Also the staff activity
  * denominator (`accredited`, H24/H25).
@@ -274,8 +275,8 @@ export async function loadAccreditationCounts(
   for (const fixtureOnly of [false, true]) {
     const { rows } = await db.query<{ eligible: number; accredited: number; recent: number }>(
       `SELECT count(*) FILTER (WHERE EXISTS (SELECT 1 FROM user_event_access uea WHERE uea.user_id = u.id))::int AS eligible,
-              count(*) FILTER (WHERE u.badge_id IS NOT NULL)::int AS accredited,
-              count(*) FILTER (WHERE u.badge_id IS NOT NULL
+              count(*) FILTER (WHERE u.badge_event_key = current_edition())::int AS accredited,
+              count(*) FILTER (WHERE u.badge_event_key = current_edition()
                                  AND u.badge_assigned_at >= now() - make_interval(mins => $1))::int AS recent
          FROM users u
         WHERE u.account_state = 'active' AND u.anonymized_at IS NULL${scannerSubjectScope(fixtureOnly)}`,

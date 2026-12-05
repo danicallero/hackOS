@@ -1,4 +1,9 @@
-import { hasFlag, requireEmailFlag, withClientTransaction } from "./superadmin-cli.mjs";
+import {
+  hasFlag,
+  lockRoleGraph,
+  requireEmailFlag,
+  withClientTransaction,
+} from "./superadmin-cli.mjs";
 
 /**
  * Grants superadmin (ADMIN_ALL / '*') to an EXISTING user account (H8).
@@ -11,6 +16,7 @@ const email = requireEmailFlag();
 const allowExistingAdmin = hasFlag("--allow-existing-admin");
 
 const message = await withClientTransaction(async (client) => {
+  await lockRoleGraph(client);
   if (!allowExistingAdmin) {
     const { rows: existingAdmins } = await client.query(
       `SELECT 1 FROM user_effective_capabilities WHERE capability = $1 LIMIT 1`,

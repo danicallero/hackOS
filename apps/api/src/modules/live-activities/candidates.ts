@@ -19,6 +19,7 @@ import {
 } from "@hackos/shared/live-activities";
 import type { Language } from "@hackos/shared/locale";
 import { pool, type Queryable } from "../../db/pool.js";
+import { isScopedEditionClosed } from "../../lib/edition.js";
 import { occupancyEstimate } from "../logistics/presence.js";
 import { attendeeScheduleAudiencesForUsers } from "../logistics/schedule.js";
 import {
@@ -200,7 +201,9 @@ export async function loadLiveActivityContext(
     accreditationCounts: new Map(),
     inside: null,
   };
-  if (users.size === 0) return ctx;
+  // Multi-edition: nothing is live once the edition is closed, so the app gets
+  // nothing and the worker ends what is open.
+  if (users.size === 0 || (await isScopedEditionClosed(db))) return ctx;
 
   let occupancy: Promise<number> | undefined;
   const presentCount = () => {

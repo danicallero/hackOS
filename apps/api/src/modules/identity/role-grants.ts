@@ -155,10 +155,10 @@ export async function applyRoleAssignmentGrantRules(
  * targeting the same role, or the user's row for that role was assigned
  * `source = 'manual'` (an admin gave it to them directly, for an unrelated
  * reason) — either path means blindly revoking would strip access the user
- * still has a legitimate claim to (unlike applyRoleGrantRule's existing
- * revoke branch above, which is unconditional: today's two revoke triggers,
- * sponsor/judge unlink, only ever fire once the LAST such relationship is
- * gone, so there is no "other path" to check there).
+ * still has a legitimate claim to. applyRoleGrantRule's revoke branch above
+ * has neither guard: it removes the role whatever its `source`. Its callers
+ * (sponsor/judge unlink) fire it only once the last such relationship of the
+ * current edition is gone.
  */
 export async function applyRoleAssignmentRevokeRules(
   client: pg.PoolClient,

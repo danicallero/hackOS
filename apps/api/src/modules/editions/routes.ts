@@ -98,7 +98,7 @@ export function registerEditionRoutes(app: FastifyInstance): void {
         body: patchBody,
         summary: "Rename or re-date an edition",
         description:
-          "Changes an edition's name or dates. For the current edition this edits the event settings' name and event window. A closed edition answers edition_closed (409). Audited (H53). Requires event:manage.",
+          "Changes an edition's name or dates. For the current edition this edits the event settings' name and event window, refreshes Wallet passes and Live Activities, and is also audited on event_config. An end that is not after the start is rejected (400). A closed edition answers edition_closed (409). Audited (H53). Requires event:manage.",
       },
     },
     async (req) => updateEdition(req.userId as number, req.params.eventKey, req.body),
@@ -113,7 +113,7 @@ export function registerEditionRoutes(app: FastifyInstance): void {
         params: eventKeyParams,
         summary: "Make an edition the current one",
         description:
-          "Makes a draft or active edition the current edition (the default for every request without X-Edition). The previous edition's settings are kept as a snapshot; the new one starts with empty event windows, project phases and onboarding, and the previous edition's pending pre-event email is canceled. A closed edition must be reopened first (409). Idempotent. Audited (H53). Requires event:manage.",
+          "Makes a draft or active edition the current edition (the default for every request without X-Edition). The previous edition's settings are kept as a snapshot; an edition that was current before gets its saved event windows, project phases and onboarding back, a new one starts with them empty. The previous edition's pending pre-event email is canceled. A closed edition must be reopened first (409). Idempotent. Audited (H53). Requires event:manage.",
       },
     },
     async (req) => activateEdition(req.userId as number, req.params.eventKey),
@@ -128,7 +128,7 @@ export function registerEditionRoutes(app: FastifyInstance): void {
         params: eventKeyParams,
         summary: "Close an edition",
         description:
-          "Makes the edition read-only for everyone who had a role in it (only a reopen or the global superadmin can write afterwards). In one transaction: project drafts become not submitted, pending queue entries are canceled and stay not evaluated, judging sessions end and rooms pause, open and claimed help requests are canceled, and help windows and helper availability end. Nobody is notified. Certificates and public projects stay available. Closing a closed edition changes nothing. Returns the edition and the counts of each effect (null when nothing changed). Audited (H53). Requires event:manage.",
+          "Makes the edition read-only for everyone who had a role in it (only a reopen or the global superadmin can write afterwards). In one transaction: project drafts become not submitted, pending queue entries are canceled and stay not evaluated, judging sessions end and rooms pause, open and claimed help requests are canceled, help windows and helper availability end, announcements that have not sent their notification yet have notifications turned off, and closing the current edition cancels its pending pre-event email. Nobody is notified. Certificates and public projects stay available. Closing a closed edition changes nothing. Returns the edition and the counts of each effect (null when nothing changed). Audited (H53). Requires event:manage.",
       },
     },
     async (req) => closeEdition(req.userId as number, req.params.eventKey),

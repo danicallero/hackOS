@@ -2,7 +2,7 @@ import type { TemplateField } from "@hackos/shared/forms";
 import { config } from "../../config.js";
 import { withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
-import { csvCell, toCsv } from "../../lib/csv.js";
+import { toCsv } from "../../lib/csv.js";
 import { userUniversityIdSql } from "../../lib/user-university.js";
 
 /** H16/H54: export the configured form, with submitted answers tied to their immutable version. */
@@ -53,11 +53,8 @@ export async function exportProjectsCsv(actorId: number): Promise<string> {
         `Team Member ${i} Last Name`,
         `Team Member ${i} Email`,
       );
-    const safe = (value: unknown): string => {
-      const text =
-        value != null && typeof value === "object" ? JSON.stringify(value) : String(value ?? "");
-      return /^[\s]*[=+@-]/.test(text) ? `'${text}` : text;
-    };
+    const asText = (value: unknown): unknown =>
+      value != null && typeof value === "object" ? JSON.stringify(value) : value;
     const data = rows.map((row) => {
       const submitted = row.submission_status === "submitted";
       const project = submitted ? (row.snapshot?.project ?? row) : row;
@@ -96,7 +93,7 @@ export async function exportProjectsCsv(actorId: number): Promise<string> {
       ];
       for (let i = 0; i < maximum; i++)
         cells.push(members[i]?.name, members[i]?.surname, members[i]?.email);
-      return cells.map(safe);
+      return cells.map(asText);
     });
     await audit(db, {
       actorId,
@@ -105,9 +102,6 @@ export async function exportProjectsCsv(actorId: number): Promise<string> {
       action: "export",
       after: { count: rows.length },
     });
-    return toCsv(
-      header.map((label) => csvCell(safe(label))),
-      data,
-    );
+    return toCsv(header, data);
   });
 }

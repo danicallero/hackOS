@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import type { FastifyInstance } from "fastify";
+import type { FastifyBaseLogger, FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { config } from "../../../config.js";
@@ -102,6 +102,11 @@ function requireFixturePassword(): string {
   return config.REVIEW_FIXTURE_PASSWORD;
 }
 
+/** Autocommits on its own connection; only ids returned by a fixture signup. */
+async function markSynthetic(userIds: number[]): Promise<void> {
+  await pool.query(`UPDATE users SET is_test_account = true WHERE id = ANY($1::int[])`, [userIds]);
+}
+
 function fixtureEmail(key: string): string {
   return `app-review-${key}@hackos.test`;
 }
@@ -124,6 +129,11 @@ async function createFixtureUser(
   if (!Number.isInteger(userId) || userId <= 0) {
     throw new Error("Review fixture user was not created");
   }
+
+  // Better Auth has committed the user. Mark it synthetic outside this
+  // transaction too, so a rollback cannot leave a "real" account holding a
+  // reserved fixture login.
+  await markSynthetic([userId]);
 
   // The fixture workspace has no mailbox requirement. Mark the synthetic
   // account verified and remove Better Auth's queued verification email; the
@@ -545,26 +555,20 @@ async function configureFixtureExplorer(
   );
 }
 
-async function cleanupFailedFixtureUsers(userIds: number[]): Promise<void> {
+async function cleanupFailedFixtureUsers(userIds: number[], log: FastifyBaseLogger): Promise<void> {
   if (userIds.length === 0) return;
   try {
+    await markSynthetic(userIds);
     await withTransaction(async (client) => {
-      // The creation transaction may have rolled back the marker update while
-      // Better Auth's user insert was already committed on its own connection.
-      // These ids are captured only from the just-failed signup calls, so
-      // marking them synthetic is safe and lets the normal scrub run.
-      await client.query(`UPDATE users SET is_test_account = true WHERE id = ANY($1::int[])`, [
-        userIds,
-      ]);
       for (const userId of userIds) {
         const { rows } = await client.query(`SELECT 1 FROM users WHERE id = $1`, [userId]);
         if (rows[0]) await purgeReviewFixtureAccount(client, userId);
       }
     });
-  } catch {
-    // Preserve the original provisioning error. A later regeneration retries
-    // the same synthetic rows before creating credentials; real users cannot
-    // enter this cleanup path.
+  } catch (error) {
+    // The caller rethrows the provisioning error. The rows are marked
+    // synthetic, so the next regeneration reuses them.
+    log.error({ err: error, userIds }, "review fixture cleanup failed");
   }
 }
 
@@ -808,7 +812,7 @@ export function registerReviewFixtureRoutes(app: FastifyInstance): void {
         invalidateReviewFixtureCache();
         return result;
       } catch (error) {
-        await cleanupFailedFixtureUsers(createdUserIds);
+        await cleanupFailedFixtureUsers(createdUserIds, req.log);
         throw error;
       }
     },

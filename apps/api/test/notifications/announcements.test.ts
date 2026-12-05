@@ -651,3 +651,76 @@ describe("read markers (announcement_reads)", () => {
     expect(missing.statusCode).toBe(404);
   });
 });
+
+describe("private targeting and read markers (H50, H54)", () => {
+  async function makeAdmin() {
+    return createUserWithCapabilities([CAPABILITIES.ANNOUNCEMENTS_MANAGE]);
+  }
+
+  it("never lists recipient- or dietary-targeted notices on the anonymous feed", async () => {
+    const adminId = await makeAdmin();
+    const userId = await createUser();
+    const { rows } = await pool.query(
+      `INSERT INTO food_intolerances (label) VALUES ('{"en": "Test"}'::jsonb) RETURNING id`,
+    );
+    const make = async (payload: Record<string, unknown>) => {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/announcements",
+        headers: asUser(adminId),
+        payload: { body: "b", notifyUsers: true, ...payload },
+      });
+      expect(res.statusCode).toBeLessThan(300);
+    };
+    await make({ title: "to-one-person", recipientUserIds: [userId] });
+    await make({ title: "to-dietary-group", intoleranceIds: [rows[0].id] });
+    await make({ title: "to-everyone" });
+
+    const res = await app.inject({ method: "GET", url: "/api/announcements/public" });
+    expect(res.json().items.map((a: { title: string }) => a.title)).toEqual(["to-everyone"]);
+  });
+
+  it("holds the account lock until the read marker is stored", async () => {
+    const adminId = await makeAdmin();
+    const userId = await createUser();
+    const created = (
+      await app.inject({
+        method: "POST",
+        url: "/api/announcements",
+        headers: asUser(adminId),
+        payload: { title: "t", body: "b" },
+      })
+    ).json();
+
+    const blocker = await pool.connect();
+    const probe = await pool.connect();
+    try {
+      await blocker.query("BEGIN");
+      await blocker.query("LOCK TABLE announcement_reads IN EXCLUSIVE MODE");
+      const request = app
+        .inject({
+          method: "POST",
+          url: `/api/announcements/${created.id}/read`,
+          headers: asUser(userId),
+        })
+        .then((res) => res.statusCode);
+      // Wait until the insert is queued behind the table lock.
+      for (let i = 0; i < 100; i += 1) {
+        const waiting = await probe.query(
+          `SELECT 1 FROM pg_locks WHERE relation = 'announcement_reads'::regclass AND NOT granted`,
+        );
+        if (waiting.rows.length > 0) break;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      await expect(
+        probe.query(`SELECT 1 FROM users WHERE id = $1 FOR UPDATE NOWAIT`, [userId]),
+      ).rejects.toThrow(/could not obtain lock/);
+      await blocker.query("COMMIT");
+      expect(await request).toBe(200);
+    } finally {
+      await blocker.query("ROLLBACK").catch(() => {});
+      blocker.release();
+      probe.release();
+    }
+  });
+});

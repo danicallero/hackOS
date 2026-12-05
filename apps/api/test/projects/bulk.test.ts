@@ -136,6 +136,87 @@ describe("POST /api/challenges/:challengeId/repos/bulk-add|bulk-remove (H21)", (
     expect(again.json()).toEqual({ total: 2, removed: 0, alreadySkipped: 2 });
   });
 
+  it("leaves completed entries alone and audits each withdrawn queue entry in the same transaction (H21)", async () => {
+    const server = await getApp();
+    const challengeId = await createChallenge("Bulk Challenge");
+    const waiting = await createRepo("Waiting");
+    const judged = await createRepo("Judged");
+    const operator = await createUserWithCapabilities([CAPABILITIES.PROJECTS_EDIT]);
+    await server.inject({
+      method: "POST",
+      url: `/api/challenges/${challengeId}/repos/bulk-add`,
+      headers: asUser(operator),
+    });
+    await pool.query(
+      `UPDATE queue_entries SET status = 'completed', completed_at = now()
+        WHERE challenge_id = $1 AND repo_id = $2`,
+      [challengeId, judged],
+    );
+
+    const bulk = await server.inject({
+      method: "POST",
+      url: `/api/challenges/${challengeId}/repos/bulk-remove`,
+      headers: asUser(operator),
+    });
+    expect(bulk.statusCode).toBe(200);
+    expect(bulk.json()).toEqual({ total: 2, removed: 2, alreadySkipped: 0 });
+
+    const entries = await pool.query(
+      `SELECT id, repo_id, status FROM queue_entries WHERE challenge_id = $1`,
+      [challengeId],
+    );
+    const statusOf = (repoId: number) => entries.rows.find((r) => r.repo_id === repoId)?.status;
+    expect(statusOf(waiting)).toBe("cancelled");
+    expect(statusOf(judged)).toBe("completed");
+
+    const audits = await pool.query(
+      `SELECT entity_id, before, after FROM audit_log
+        WHERE entity_type = 'queue_entry' AND action = 'remove_from_challenge'`,
+    );
+    const waitingEntry = entries.rows.find((r) => r.repo_id === waiting);
+    expect(audits.rows).toEqual([
+      {
+        entity_id: String(waitingEntry?.id),
+        before: { status: "waiting" },
+        after: { status: "cancelled" },
+      },
+    ]);
+    const history = await pool.query(
+      `SELECT count(*)::int AS n FROM queue_history WHERE action = 'remove_from_challenge'`,
+    );
+    expect(history.rows[0].n).toBe(1);
+  });
+
+  it("does not withdraw a single project whose entry is completed (H21)", async () => {
+    const server = await getApp();
+    const challengeId = await createChallenge("Single Challenge");
+    const repo = await createRepo("Judged");
+    const operator = await createUserWithCapabilities([CAPABILITIES.PROJECTS_EDIT]);
+    await server.inject({
+      method: "POST",
+      url: `/api/repos/${repo}/challenges`,
+      headers: asUser(operator),
+      payload: { challengeId },
+    });
+    await pool.query(
+      `UPDATE queue_entries SET status = 'completed', completed_at = now() WHERE challenge_id = $1`,
+      [challengeId],
+    );
+    await server.inject({
+      method: "DELETE",
+      url: `/api/repos/${repo}/challenges/${challengeId}`,
+      headers: asUser(operator),
+    });
+    const { rows } = await pool.query(`SELECT status FROM queue_entries WHERE challenge_id = $1`, [
+      challengeId,
+    ]);
+    expect(rows).toEqual([{ status: "completed" }]);
+    const history = await pool.query(
+      `SELECT count(*)::int AS n FROM queue_history WHERE action = 'remove_from_challenge'`,
+    );
+    expect(history.rows[0].n).toBe(0);
+  });
+
   it("requires PROJECTS_EDIT", async () => {
     const server = await getApp();
     const challengeId = await createChallenge("Bulk Challenge");

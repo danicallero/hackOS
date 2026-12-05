@@ -1,6 +1,8 @@
 import { type Processor, Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
 import { config } from "../config.js";
+import { captureError } from "./logging.js";
+import { jobFailures } from "./metrics.js";
 
 /**
  * BullMQ scaffolding (plan/01: API = Fastify + BullMQ over Valkey).
@@ -41,8 +43,19 @@ export function registerWorker(name: string, processor: Processor): void {
 
 export function startWorkers(): void {
   for (const [name, processor] of processors) {
-    workers.push(new Worker(name, processor, { connection: connection() }));
+    const worker = new Worker(name, processor, { connection: connection() });
+    // Most jobs are removed on failure, so the failed set alone misses them (#539).
+    worker.on("failed", (job, err) => {
+      jobFailures.inc({ queue: name });
+      captureError("worker", err, { queue: name, jobId: job?.id });
+    });
+    worker.on("error", (err) => captureError("worker", err, { queue: name }));
+    workers.push(worker);
   }
+}
+
+export function registeredQueueNames(): string[] {
+  return [...processors.keys()];
 }
 
 export async function stopQueues(): Promise<void> {

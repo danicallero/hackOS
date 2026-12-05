@@ -20,7 +20,7 @@ import { idempotencyGuard } from "../../../lib/idempotency.js";
 import { routeAccessConfig as routeAccess } from "../../../lib/route-policy.js";
 import {
   lockRoleGraph,
-  requireWildcardInviteAuthority,
+  requireInviteRoleAuthority,
   roleIdsGrantCapability,
 } from "../invite-role-authority.js";
 import { enterpriseInviteClaimUrl } from "./enterprise-invite-links.js";
@@ -251,7 +251,7 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
         response: { 201: userInviteLinkResponse },
         summary: "Create a reusable user invite link",
         description:
-          "Creates a reusable account-creation link. Each claimant supplies their own email; any kind of link can pre-assign roles on acceptance, a sponsor link auto-links to an enterprise, and a participant link bypasses the closed-application-window check. Sponsor managers without invites:manage may create only sponsor links without roles (H8, H10, H43).",
+          "Creates a reusable account-creation link. Each claimant supplies their own email; any kind of link can pre-assign roles on acceptance, a sponsor link auto-links to an enterprise, and a participant link bypasses the closed-application-window check. Sponsor managers without invites:manage may create only sponsor links without roles. Every pre-assigned role must sit below the caller's highest role and grant only capabilities the caller holds (H8, H10, H43).",
       },
     },
     async (req, reply) => {
@@ -278,7 +278,7 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
       const token = randomBytes(32).toString("base64url");
       const result = await withTransaction(async (client) => {
         await lockRoleGraph(client);
-        const wildcardAuthorized = await requireWildcardInviteAuthority(
+        const wildcardAuthorized = await requireInviteRoleAuthority(
           client,
           req.userId as number,
           roleIds,
@@ -357,7 +357,7 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
         response: { 200: userInviteLinkResponse },
         summary: "Edit an unused reusable user invite link",
         description:
-          "Changes a reusable invite link's grants, limit, and expiry only before its first redemption and while it is active (H8, H10, #777).",
+          "Changes a reusable invite link's grants, limit, and expiry only before its first redemption and while it is active. Every pre-assigned role must sit below the caller's highest role and grant only capabilities the caller holds (H8, H10, #777).",
       },
     },
     async (req) => {
@@ -389,7 +389,7 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
             id: req.params.id,
           });
         }
-        const wildcardAuthorized = await requireWildcardInviteAuthority(
+        const wildcardAuthorized = await requireInviteRoleAuthority(
           client,
           req.userId as number,
           roleIds,

@@ -235,6 +235,26 @@ describe("drainOutboxOnce", () => {
     expect(row.status).toBe("superseded");
   });
 
+  it("supersedes a queue.called email once the turn has moved on (H51, H52)", async () => {
+    const userId = await createUser();
+    const challengeId = await createChallenge();
+    const { repoId } = await createRepoWithTeam();
+    const { rows } = await pool.query(
+      `INSERT INTO queue_entries (challenge_id, repo_id, status, position)
+       VALUES ($1, $2, 'waiting', 0) RETURNING id`,
+      [challengeId, repoId],
+    );
+    const id = await enqueueOutbox(
+      userId,
+      "email",
+      { entryId: rows[0].id, roomId: 1, template: "queue.called", vars: { roomName: "A" } },
+      "queue",
+    );
+
+    expect((await drainOutboxOnce()).superseded).toBe(1);
+    expect((await getOutboxRow(id)).status).toBe("superseded");
+  });
+
   it("raw INSERT compatibility: sibling-style rows without notify() are dispatched", async () => {
     const userId = await createUser();
     const id = await enqueueOutbox(

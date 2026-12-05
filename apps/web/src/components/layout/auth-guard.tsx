@@ -2,9 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { ContextualError } from "@/components/common/contextual-error";
 import { Spinner } from "@/components/common/spinner";
 import { PendingRemovalScreen } from "@/components/layout/pending-removal-screen";
 import { OnboardingEntry } from "@/components/onboarding/onboarding-entry";
+import { ApiError } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-text";
+import { useLocale } from "@/lib/i18n";
 import { withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
 
@@ -24,13 +28,31 @@ import { useSessionContext } from "@/lib/session";
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const { me, refresh, status, error } = useSessionContext();
   const router = useRouter();
+  const { t } = useLocale();
+  // #1367: a stalled or failing API is not a sign-out. Say so and offer Retry.
+  const unreachable =
+    status === "unauthenticated" &&
+    error !== null &&
+    (!(error instanceof ApiError) || error.status === 429 || error.status >= 500);
 
   useEffect(() => {
-    if (status === "unauthenticated") {
+    if (status === "unauthenticated" && !unreachable) {
       const here = `${window.location.pathname}${window.location.search}`;
       router.replace(withReturnPath("/login", here));
     }
-  }, [status, router]);
+  }, [status, unreachable, router]);
+
+  if (unreachable) {
+    return (
+      <main className="flex min-h-dvh items-center justify-center px-4">
+        <ContextualError
+          className="max-w-md"
+          message={apiErrorText(error, t, t("pageCouldNotLoad"))}
+          onRetry={() => void refresh()}
+        />
+      </main>
+    );
+  }
 
   if (status !== "authenticated") {
     return (

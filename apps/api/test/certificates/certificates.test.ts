@@ -1,7 +1,14 @@
 import "./env.js";
 import { createHash } from "node:crypto";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { decodePDFRawStream, PDFDocument, PDFRawStream } from "pdf-lib";
+import {
+  decodePDFRawStream,
+  PDFDict,
+  PDFDocument,
+  PDFName,
+  PDFRawStream,
+  type PDFRef,
+} from "pdf-lib";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
@@ -82,14 +89,65 @@ async function scanned(userId: number, name = "Intro to Rust") {
 }
 
 /** The words drawn on the PDF's pages (standard fonts store them as hex strings). */
+function decodeCmap(cmap: string): Map<string, string> {
+  const unicode = new Map<string, string>();
+  const text = (hex: string) => Buffer.from(hex, "hex").swap16().toString("utf16le");
+  for (const block of cmap.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
+    for (const [, code, to] of (block[1] as string).matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]+)>/gi)) {
+      unicode.set((code as string).toUpperCase(), text(to as string));
+    }
+  }
+  for (const block of cmap.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
+    for (const [, from, to, start] of (block[1] as string).matchAll(
+      /<([0-9a-f]+)>\s*<([0-9a-f]+)>\s*<([0-9a-f]+)>/gi,
+    )) {
+      const first = Number.parseInt(from as string, 16);
+      const last = Number.parseInt(to as string, 16);
+      const base = (start as string).length === 4 ? Number.parseInt(start as string, 16) : 0;
+      for (let code = first; code <= last; code++) {
+        const key = code
+          .toString(16)
+          .toUpperCase()
+          .padStart((from as string).length, "0");
+        unicode.set(key, String.fromCharCode(base + code - first));
+      }
+    }
+  }
+  return unicode;
+}
+
 async function pdfText(bytes: Uint8Array): Promise<string> {
   const doc = await PDFDocument.load(bytes);
+  const stream = (object: unknown) =>
+    Buffer.from(decodePDFRawStream(object as PDFRawStream).decode()).toString("latin1");
   let text = "";
-  for (const [, object] of doc.context.enumerateIndirectObjects()) {
-    if (!(object instanceof PDFRawStream)) continue;
-    const content = Buffer.from(decodePDFRawStream(object).decode()).toString("latin1");
-    for (const match of content.matchAll(/<([0-9A-Fa-f]+)>\s*Tj/g))
-      text += `${Buffer.from(match[1] as string, "hex").toString("latin1")} `;
+  for (const page of doc.getPages()) {
+    const fonts = page.node.Resources()?.lookup(PDFName.of("Font"), PDFDict);
+    const maps = new Map<string, Map<string, string>>();
+    for (const [name, ref] of fonts?.entries() ?? []) {
+      const font = doc.context.lookup(ref, PDFDict);
+      const toUnicode = font.lookup(PDFName.of("ToUnicode"));
+      if (toUnicode instanceof PDFRawStream)
+        maps.set(name.asString(), decodeCmap(stream(toUnicode)));
+    }
+    const contents = page.node.Contents();
+    const streams = contents instanceof PDFRawStream ? [contents] : [];
+    if (!streams.length && contents) {
+      for (const ref of (contents as unknown as { asArray(): unknown[] }).asArray()) {
+        streams.push(doc.context.lookup(ref as PDFRef) as PDFRawStream);
+      }
+    }
+    let current: Map<string, string> | undefined;
+    for (const chunk of streams) {
+      for (const match of stream(chunk).matchAll(/(\/\S+)\s+[\d.]+\s+Tf|<([0-9A-Fa-f]+)>\s*Tj/g)) {
+        if (match[1]) current = maps.get(match[1]);
+        else if (current) {
+          const hex = (match[2] as string).toUpperCase();
+          for (let i = 0; i < hex.length; i += 4) text += current.get(hex.slice(i, i + 4)) ?? "";
+          text += " ";
+        }
+      }
+    }
   }
   return text;
 }
@@ -1040,7 +1098,7 @@ describe("single stored copy", () => {
     expect(rows[0].pdf_sha256).toBe(sha(mine.rawPayload));
     expect(Buffer.from(rows[0].pdf).equals(mine.rawPayload)).toBe(true);
     expect((await PDFDocument.load(mine.rawPayload)).getPageCount()).toBe(1);
-    expect(mine.rawPayload.length).toBeLessThan(20_000);
+    expect(mine.rawPayload.length).toBeLessThan(40_000);
     const verified = (await get(`/api/public/certificates/${cert.code}`)).json();
     expect(verified.sha256).toBe(sha(mine.rawPayload));
     const byHash = (hex: string) =>

@@ -2,7 +2,9 @@ import { createInterface } from "node:readline";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { pool, withTransaction } from "../src/db/pool.js";
 import { audit } from "../src/lib/audit.js";
+import { closeValkey } from "../src/lib/valkey.js";
 import { auth } from "../src/modules/identity/auth.js";
+import { lockRoleGraph } from "../src/modules/identity/role-authority.js";
 
 /**
  * Creates or upgrades a superadmin account from a server shell (Docker/SSH)
@@ -109,6 +111,7 @@ async function main(): Promise<void> {
   }
 
   const { roleId } = await withTransaction(async (client) => {
+    await lockRoleGraph(client);
     const roleName = "system:superadmin";
     // Always keep this role above every other role, even one added after the
     // last time this script ran — recompute its position on every invocation.
@@ -186,4 +189,5 @@ try {
   await main();
 } finally {
   await pool.end();
+  await closeValkey();
 }

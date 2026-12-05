@@ -3,9 +3,10 @@ import { randomUUID } from "node:crypto";
 import { withTransaction } from "../../db/pool.js";
 import { withClosedEditionWrites } from "../../lib/edition.js";
 
-import { ConflictError } from "../../lib/errors.js";
+import { ConflictError, TooManyRequestsError } from "../../lib/errors.js";
 
 import { getQueue } from "../../lib/queues.js";
+import { consumeRateLimit } from "../../lib/rate-limit.js";
 import {
   collectExportPrefixes,
   collectStorageKeys,
@@ -33,10 +34,28 @@ import type {
 
 export const REMOVAL_RETRY_QUEUE = "account-removal-retries";
 
+const CREDENTIAL_ATTEMPTS = { windowSeconds: 3600, max: 10 };
+
 export async function prepareAccountRemoval(
   options: RunAccountRemovalOptions,
 ): Promise<RemovalPreparation | null> {
-  return withTransaction(async (client) => {
+  if (
+    options.actorId === options.targetId &&
+    (options.securityPin || options.reauthenticationPassword)
+  ) {
+    const limit = await consumeRateLimit(
+      "removal-credential",
+      String(options.targetId),
+      CREDENTIAL_ATTEMPTS,
+    );
+    if (!limit.allowed) {
+      throw new TooManyRequestsError(
+        "Too many attempts — try again later.",
+        limit.retryAfterSeconds,
+      );
+    }
+  }
+  const outcome = await withTransaction(async (client) => {
     await withClosedEditionWrites(client, async () => undefined);
     await lockRoleGraph(client);
     const user = await loadUserForRemoval(client, options.targetId);
@@ -88,7 +107,9 @@ export async function prepareAccountRemoval(
       // concurrent email change or second destructive request cannot race the
       // PIN/password check.
       if (options.actorId === options.targetId) {
-        await consumeRemovalPin(client, user, options.securityPin);
+        const refused = await consumeRemovalPin(client, user, options.securityPin);
+        // Nothing else has been written yet: commit the attempt counter.
+        if (refused) return { refused };
         await verifyUnverifiedSelfServicePassword(
           client,
           user,
@@ -213,6 +234,8 @@ export async function prepareAccountRemoval(
       requiresVenueExit,
     };
   });
+  if (outcome && "refused" in outcome) throw outcome.refused;
+  return outcome;
 }
 
 export async function enqueueRemovalRetry(

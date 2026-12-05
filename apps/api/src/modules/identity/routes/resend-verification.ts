@@ -8,15 +8,14 @@ import { checkResendVerificationRateLimit } from "../rate-limit.js";
 
 /**
  * H3: resend verification email, rate limited (3/hour, 60s between
- * attempts) via Valkey. This has to be a route of our own rather than just
- * calling Better Auth's built-in POST /api/auth/send-verification-email
- * directly: that endpoint is served through the raw Better Auth pass-through
- * (index.ts), whose thrown errors never reach our Fastify error handler, so
- * there's no way to surface a `TooManyRequestsError` (with `retry-after`)
- * from inside it. Here we enforce the limit ourselves first, then call
- * Better Auth's endpoint server-side (`auth.api.sendVerificationEmail`) to
- * do the actual (enumeration-safe, timing-equalized) token issuance +
- * outbox enqueue.
+ * attempts) via Valkey. The built-in POST /api/auth/send-verification-email is
+ * disabled over HTTP (auth.ts), so this route is the only entry. It has to be
+ * a route of our own: the Better Auth pass-through (index.ts) never lets its
+ * thrown errors reach our Fastify error handler, so there's no way to surface
+ * a `TooManyRequestsError` (with `retry-after`) from inside it. Here we
+ * enforce the limit ourselves first, then call Better Auth's endpoint
+ * server-side (`auth.api.sendVerificationEmail`) to do the actual
+ * (enumeration-safe, timing-equalized) token issuance + outbox enqueue.
  *
  * Latency (H3): without a session, better-auth@1.6.23
  * (`dist/api/routes/email-verification.mjs`, `/send-verification-email`,

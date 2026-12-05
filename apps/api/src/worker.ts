@@ -5,6 +5,7 @@
  */
 import { config } from "./config.js";
 import { pool } from "./db/pool.js";
+import { captureProcessCrashes } from "./lib/logging.js";
 import { startMetricsServer } from "./lib/metrics-server.js";
 import { startWorkers, stopQueues } from "./lib/queues.js";
 import { closeValkey } from "./lib/valkey.js";
@@ -13,6 +14,7 @@ import { closeValkey } from "./lib/valkey.js";
 // processors. Modules must call registerWorker() at import time.
 await import("./modules/index.js");
 
+captureProcessCrashes();
 startWorkers();
 const metricsServer = await startMetricsServer();
 console.log("hackOS worker running");

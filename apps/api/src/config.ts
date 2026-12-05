@@ -168,12 +168,13 @@ const envSchema = z.object({
   /**
    * Trust X-Forwarded-* headers. Enable when the API sits behind a reverse
    * proxy (Caddy) so the real client IP reaches the audit trail
-   * (H53) instead of the proxy's address. Never enable when directly exposed.
+   * (H53) instead of the proxy's address. Unset means on in production and off
+   * elsewhere. Never enable when directly exposed.
    */
   TRUST_PROXY: z
     .string()
     .optional()
-    .transform((v) => v === "true"),
+    .transform((v) => (v === undefined || v === "" ? undefined : v === "true")),
 
   /**
    * Comma-separated list of allowed browser origins (the web/TV app URLs).
@@ -204,6 +205,9 @@ const envSchema = z.object({
   MAINTENANCE_DIR: z.string().min(1).optional(),
 
   LOG_LEVEL: z.string().default("info"),
+  /** Deployment name and image tag stamped on every log line (#539). */
+  APP_ENVIRONMENT: z.string().default("development"),
+  APP_RELEASE: z.string().default(""),
   /** Emit redacted Expo push ticket metadata, including receipt IDs, when debugging delivery. */
   LOG_EXPO_PUSH_TICKETS: z
     .string()

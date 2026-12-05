@@ -8,7 +8,7 @@ export const enterpriseIdParam = z.object({ id: z.coerce.number().int().positive
 
 export const visibilityEnum = z.enum(["visible", "hidden"]);
 
-/** H45: public group; `priority` orders only within one kind. */
+/** H45: public label of a company; `priority` tiers span both kinds. */
 export const enterpriseKindEnum = z.enum(["sponsor", "collaborator"]);
 
 export const publicSponsorsQuery = z.object({ kind: enterpriseKindEnum.optional() });

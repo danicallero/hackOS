@@ -146,16 +146,17 @@ export function registerIntoleranceRoutes(app: FastifyInstance): void {
     { ...routeAccess(manageAccess), preHandler: manage, schema: { params: idParam } },
     async (req, reply) => {
       await withTransaction(async (client) => {
-        const { rowCount } = await client.query(`DELETE FROM food_intolerances WHERE id = $1`, [
-          req.params.id,
-        ]);
-        if (rowCount === 0)
-          throw new NotFoundError("Food intolerance not found", { id: req.params.id });
+        const { rows } = await client.query(
+          `DELETE FROM food_intolerances WHERE id = $1 RETURNING label`,
+          [req.params.id],
+        );
+        if (!rows[0]) throw new NotFoundError("Food intolerance not found", { id: req.params.id });
         await audit(client, {
           actorId: req.userId,
           entityType: "food_intolerance",
           entityId: req.params.id,
           action: "deleted",
+          before: { label: rows[0].label },
         });
       });
       reply.code(204);

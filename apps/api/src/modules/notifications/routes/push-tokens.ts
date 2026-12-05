@@ -19,8 +19,8 @@ function pushTokenHint(token: string): string {
  * physical device re-registering under a different signed-in account (shared
  * device, account switch) reassigns the row to the new owner rather than
  * erroring, matching the natural single-owner-per-device reality of a phone.
- * Failed/uninstalled tokens are removed by the dispatcher itself on
- * DeviceNotRegistered (notifications/channels/push.ts).
+ * Uninstalled tokens are removed on DeviceNotRegistered, from the send ticket
+ * (notifications/channels/push.ts) or the delayed receipt (push-receipts.ts).
  */
 export function registerPushTokenRoutes(app: FastifyInstance): void {
   const api = app.withTypeProvider<ZodTypeProvider>();

@@ -5,8 +5,8 @@ import { BadRequestError, NotFoundError } from "../../lib/errors.js";
 /**
  * H46: internal winner ranking. Open-ended placements — `rank` is a free
  * integer chosen by the sponsor/admin (1st, 2nd, 3rd, a "special prize" at
- * rank 4, etc.), not a fixed top-3. Never surfaced publicly or to other
- * sponsors — access is gated by the same `assertCanEditChallenge` check used
+ * rank 4, etc.), not a fixed top-3. Stays private until publication
+ * (H60); until then access is gated by the same `assertCanEditChallenge` check used
  * for editing the challenge itself (admin, or the owning sponsor rep).
  */
 

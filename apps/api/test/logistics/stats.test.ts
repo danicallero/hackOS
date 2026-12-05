@@ -43,6 +43,11 @@ describe("H27 logistics stats", () => {
     await assignBadge(a, "S-A");
     const b = await createUser();
     await assignBadge(b, "S-B");
+    const { pool } = await import("../../src/db/pool.js");
+    await pool.query(
+      `INSERT INTO check_in_logs (user_id, badge_id) VALUES ($1, 'S-A'), ($2, 'S-B')`,
+      [a, b],
+    );
 
     // a eats twice (one repeat), b once
     await app.inject({
@@ -98,7 +103,6 @@ describe("H27 logistics stats", () => {
     expect(sum(body.hourly.activities)).toBe(1);
 
     // H24/H27: leaving the venue changes coverage, not historical servings.
-    const { pool } = await import("../../src/db/pool.js");
     await pool.query(
       `INSERT INTO time_logs (user_id, kind, scanned_at) VALUES ($1, 'out', NOW())`,
       [a],

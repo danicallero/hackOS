@@ -31,7 +31,7 @@ function minimumBirthYear(now = new Date()): number {
 }
 
 // Legacy `details.fields` messages → stable `details.fieldReasons` (#996).
-const FIELD_ERROR_REASON_BY_MESSAGE: Record<string, string> = {
+const FIELD_ERROR_REASON_BY_MESSAGE = {
   required: FIELD_ERROR_REASONS.REQUIRED,
   "invalid option": FIELD_ERROR_REASONS.INVALID_OPTION,
   "must be a number": FIELD_ERROR_REASONS.MUST_BE_NUMBER,
@@ -55,7 +55,21 @@ const FIELD_ERROR_REASON_BY_MESSAGE: Record<string, string> = {
   "must not contain text": FIELD_ERROR_REASONS.MUST_NOT_CONTAIN_TEXT,
   "invalid email": FIELD_ERROR_REASONS.INVALID_EMAIL,
   "invalid url": FIELD_ERROR_REASONS.INVALID_URL,
-};
+  "must be a list of images": FIELD_ERROR_REASONS.MUST_BE_IMAGE_LIST,
+  "too many images": FIELD_ERROR_REASONS.TOO_MANY_IMAGES,
+} as const;
+
+type FieldErrorMessage = keyof typeof FIELD_ERROR_REASON_BY_MESSAGE;
+
+/** Templates saved before the pattern was checked may hold one that does not compile. */
+function matchesPattern(pattern: string, value: string): boolean {
+  try {
+    return new RegExp(pattern).test(value);
+  } catch (error) {
+    if (error instanceof SyntaxError) return false;
+    throw error;
+  }
+}
 
 /**
  * Builder-defined validation rules (H11) on top of the kind-shape check —
@@ -65,7 +79,7 @@ const FIELD_ERROR_REASON_BY_MESSAGE: Record<string, string> = {
  * Only called once the value has already passed its kind-shape check, so the
  * type narrowing below (string/number/array) is safe.
  */
-function checkFieldValidation(field: TemplateField, value: unknown): string | null {
+function checkFieldValidation(field: TemplateField, value: unknown): FieldErrorMessage | null {
   const v = field.validation;
   if (!v) return null;
   if ((field.kind === "text" || field.kind === "textarea") && typeof value === "string") {
@@ -79,7 +93,7 @@ function checkFieldValidation(field: TemplateField, value: unknown): string | nu
     }
     if (v.text_condition === "email" && !isSimpleEmail(value)) return "invalid email";
     if (v.text_condition === "url" && !isSimpleUrl(value)) return "invalid url";
-    if (v.pattern !== undefined && !new RegExp(v.pattern).test(value)) return "invalid format";
+    if (v.pattern !== undefined && !matchesPattern(v.pattern, value)) return "invalid format";
   }
   if (field.kind === "number" && typeof value === "number") {
     if (v.min !== undefined && value < v.min) return "too small";
@@ -104,7 +118,7 @@ export function validateResponses(
   template: TemplateField[],
   responses: Record<string, unknown>,
 ): void {
-  const errors: Record<string, string> = {};
+  const errors: Record<string, FieldErrorMessage> = {};
   for (const field of template) {
     const value = responses[field.key];
     if (isEmpty(value)) {
@@ -219,7 +233,7 @@ export function validateResponses(
       fieldReasons: Object.fromEntries(
         Object.entries(errors).map(([key, message]) => [
           key,
-          FIELD_ERROR_REASON_BY_MESSAGE[message] ?? message,
+          FIELD_ERROR_REASON_BY_MESSAGE[message],
         ]),
       ),
     });

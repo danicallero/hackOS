@@ -593,7 +593,7 @@ export async function createScheduleItem(actorId: number | null, input: Schedule
  * automatically for the manage table's quick "New item" row, which has no UI
  * of its own for translations. Every locale on a new item starts blank, so
  * this can never clobber anything; a provider hiccup (or none configured)
- * just leaves the item exactly as created, no error surfaced.
+ * just leaves the item exactly as created: the failure is only logged.
  */
 async function autoTranslateOnCreate<T extends ReturnType<typeof serialize>>(
   actorId: number | null,
@@ -605,7 +605,8 @@ async function autoTranslateOnCreate<T extends ReturnType<typeof serialize>>(
       { title: item.title, description: item.description },
       ALL_LANGUAGES.filter((language) => language !== item.primaryLanguage),
     ).then((translations) => saveScheduleTranslations(actorId, item.id, translations));
-  } catch {
+  } catch (err) {
+    console.error("[schedule] auto-translate failed", item.id, err);
     return item;
   }
 }
@@ -1231,7 +1232,11 @@ export async function attendeeScheduleAudiencesForUsers(
   if (userIds.length === 0) return result;
   const { rows } = await db.query<{ id: number; is_sponsor_rep: boolean; is_mentor: boolean }>(
     `SELECT u.id,
-            EXISTS (SELECT 1 FROM sponsors s WHERE s.user_id = u.id) AS is_sponsor_rep,
+            EXISTS (
+              SELECT 1 FROM sponsors s
+                JOIN enterprises e ON e.id = s.enterprise_id
+               WHERE s.user_id = u.id AND e.event_key = current_edition()
+            ) AS is_sponsor_rep,
             COALESCE(uern.role_name = 'Mentor', false) AS is_mentor
        FROM users u
        LEFT JOIN user_effective_role_name uern ON uern.user_id = u.id

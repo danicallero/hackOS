@@ -106,12 +106,17 @@ x-github-env: &github-env
   GITHUB_APP_PRIVATE_KEY_PEM: "${GITHUB_APP_PRIVATE_KEY_PEM:-}"
   GITHUB_WEBHOOK_SECRET: "${GITHUB_WEBHOOK_SECRET:-}"
 
-x-mail-env: &mail-env
-  MAIL_PROVIDER: "${MAIL_PROVIDER:-smtp}"
+# The sender is not a credential: the API shows the admission decision's sender
+# to applicants when they submit, so it receives these four and nothing else.
+x-mail-sender-env: &mail-sender-env
   MAIL_FROM_ADDRESS: "${MAIL_FROM_ADDRESS:-}"
   MAIL_FROM_NAME: "${MAIL_FROM_NAME:-hackOS}"
   MAIL_AUTH_FROM_ADDRESS: "${MAIL_AUTH_FROM_ADDRESS:-}"
   MAIL_AUTH_FROM_NAME: "${MAIL_AUTH_FROM_NAME:-}"
+
+x-mail-env: &mail-env
+  <<: *mail-sender-env
+  MAIL_PROVIDER: "${MAIL_PROVIDER:-smtp}"
   MAIL_REPLY_TO: "${MAIL_REPLY_TO:-}"
   MAIL_SES_CONFIGURATION_SET: "${MAIL_SES_CONFIGURATION_SET:-}"
   SMTP_HOST: "${SMTP_HOST:-}"
@@ -123,12 +128,14 @@ x-mail-env: &mail-env
   SMTP_REQUIRE_TLS: "${SMTP_REQUIRE_TLS:-true}"
 
 x-api-env: &api-env
-  <<: [*database-env, *valkey-env, *auth-env, *storage-env, *wallet-env, *live-activity-env, *github-env]
+  <<: [*database-env, *valkey-env, *auth-env, *storage-env, *wallet-env, *live-activity-env, *github-env, *mail-sender-env]
   NODE_ENV: production
   WORKERS_INLINE: "false"
   CORS_ORIGINS: "${CORS_ORIGINS}"
   TRUST_PROXY: "true"
   LOG_LEVEL: "${LOG_LEVEL:-info}"
+  APP_ENVIRONMENT: "${COMPOSE_PROJECT_NAME:-hackos}"
+  APP_RELEASE: "${API_IMAGE_TAG:-${IMAGE_TAG:-}}"
   LOG_EXPO_PUSH_TICKETS: "${LOG_EXPO_PUSH_TICKETS:-false}"
   LOG_EXPO_PUSH_TOKENS: "${LOG_EXPO_PUSH_TOKENS:-false}"
   LOG_EXPO_PUSH_UNSAFE_DEBUG: "${LOG_EXPO_PUSH_UNSAFE_DEBUG:-false}"
@@ -168,6 +175,8 @@ x-worker-env: &worker-env
   NODE_ENV: production
   WORKERS_INLINE: "false"
   LOG_LEVEL: "${LOG_LEVEL:-info}"
+  APP_ENVIRONMENT: "${COMPOSE_PROJECT_NAME:-hackos}"
+  APP_RELEASE: "${API_IMAGE_TAG:-${IMAGE_TAG:-}}"
   LOG_EXPO_PUSH_TICKETS: "${LOG_EXPO_PUSH_TICKETS:-false}"
   LOG_EXPO_PUSH_UNSAFE_DEBUG: "${LOG_EXPO_PUSH_UNSAFE_DEBUG:-false}"
   DB_POOL_MAX: "${DB_POOL_MAX:-24}"
@@ -260,7 +269,7 @@ services:
       - --maxmemory
       - 1536mb
       - --maxmemory-policy
-      - volatile-lru
+      - noeviction
       - --lazyfree-lazy-eviction
       - "yes"
       - --lazyfree-lazy-expire

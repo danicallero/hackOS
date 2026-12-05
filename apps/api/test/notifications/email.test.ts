@@ -271,3 +271,18 @@ describe("event reminder email (H28,H45,H52)", () => {
     expect(await listMailpitMessages()).toEqual([]);
   });
 });
+
+describe("unrenderable rows (H52)", () => {
+  it("parks an unknown template without subject or body instead of sending it empty", async () => {
+    const userId = await createUser({ email: "typo@test.local" });
+    const id = await enqueueOutbox(userId, "email", { template: "queue.caled", vars: {} });
+
+    await drainOutboxOnce();
+
+    expect(await getOutboxRow(id)).toMatchObject({
+      status: "failed",
+      last_error: "Unknown notification template: queue.caled",
+    });
+    expect(await listMailpitMessages()).toHaveLength(0);
+  });
+});

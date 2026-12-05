@@ -74,7 +74,7 @@ export async function registerIdentityModule(app: FastifyInstance): Promise<void
     const pending = await pendingAccountForRequest(request);
     const target =
       path === "/api/auth/resend-verification"
-        ? await pendingAccountByEmail(emailFromAuthBody(request.body))
+        ? await pendingAccountByEmail(emailFromAuthBody(request))
         : null;
     if (!pending && !target) return;
     if (isPendingRecoveryRoute(request.method, path)) return;
@@ -144,7 +144,7 @@ async function betterAuthPassthrough(
 
   const isEmailSignIn =
     request.method === "POST" && request.url.split("?", 1)[0] === "/api/auth/sign-in/email";
-  const attemptedSignInEmail = isEmailSignIn ? signInEmail(request.body) : null;
+  const attemptedSignInEmail = isEmailSignIn ? emailFromAuthBody(request) : null;
   if (attemptedSignInEmail) {
     const fixture = await findReviewFixtureByEmail(pool, attemptedSignInEmail).catch((error) => {
       request.log.warn({ err: error }, "review fixture lookup failed");
@@ -240,25 +240,39 @@ async function betterAuthPassthrough(
   return reply.send(buf.length > 0 ? buf : null);
 }
 
-function signInEmail(body: unknown): string | null {
-  if (!Buffer.isBuffer(body)) return null;
+/**
+ * Fields of an auth request body, read the way Better Auth reads it: sign-in and
+ * sign-up also accept form encoding, so the account limit and the pending-account
+ * gate must see those emails too. Our own routes arrive already parsed.
+ */
+function authBody(request: FastifyRequest): Record<string, unknown> | null {
+  const { body } = request;
+  if (!Buffer.isBuffer(body)) {
+    return typeof body === "object" && body !== null ? (body as Record<string, unknown>) : null;
+  }
+  // TextDecoder drops a byte-order mark, as Request.json() does.
+  const text = new TextDecoder().decode(body);
+  const contentType = (request.headers["content-type"] ?? "").toLowerCase();
+  if (
+    !/^application\/([a-z0-9.+-]*\+)?json/.test(contentType) &&
+    contentType.includes("application/x-www-form-urlencoded")
+  ) {
+    // Better Auth keeps the last of repeated keys.
+    return Object.fromEntries(new URLSearchParams(text));
+  }
   try {
-    const parsed: unknown = JSON.parse(body.toString("utf8"));
-    if (typeof parsed !== "object" || parsed === null || !("email" in parsed)) return null;
-    const email = (parsed as { email?: unknown }).email;
-    return typeof email === "string" && email.trim() ? email.trim().toLowerCase() : null;
+    const parsed: unknown = JSON.parse(text);
+    return typeof parsed === "object" && parsed !== null
+      ? (parsed as Record<string, unknown>)
+      : null;
   } catch {
     // Better Auth owns malformed-body validation and its public error shape.
     return null;
   }
 }
 
-function emailFromAuthBody(body: unknown): string | null {
-  const parsed =
-    authBody(body) ??
-    (typeof body === "object" && body !== null ? (body as Record<string, unknown>) : null);
-  if (!parsed) return signInEmail(body);
-  const email = parsed.email;
+function emailFromAuthBody(request: FastifyRequest): string | null {
+  const email = authBody(request)?.email;
   return typeof email === "string" && email.trim() ? email.trim().toLowerCase() : null;
 }
 
@@ -403,18 +417,6 @@ async function pendingAccountByEmail(email: string | null): Promise<PendingIdent
   return rows[0] ?? null;
 }
 
-function authBody(body: unknown): Record<string, unknown> | null {
-  if (!Buffer.isBuffer(body)) return null;
-  try {
-    const parsed: unknown = JSON.parse(body.toString("utf8"));
-    return typeof parsed === "object" && parsed !== null
-      ? (parsed as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
-}
-
 async function pendingAccountByResetToken(token: string | null): Promise<PendingIdentity | null> {
   if (!token) return null;
   const { rows } = await pool.query<PendingIdentity>(
@@ -449,10 +451,10 @@ async function pendingAuthTarget(
   path: string,
 ): Promise<PendingIdentity | null> {
   if (PENDING_EMAIL_TARGET_PATHS.has(path)) {
-    return pendingAccountByEmail(emailFromAuthBody(request.body));
+    return pendingAccountByEmail(emailFromAuthBody(request));
   }
 
-  const body = authBody(request.body);
+  const body = authBody(request);
   if (path === "/api/auth/reset-password") {
     const token = typeof body?.token === "string" ? body.token : null;
     return pendingAccountByResetToken(token);
@@ -489,12 +491,6 @@ async function enforcePendingBetterAuthRoute(request: FastifyRequest): Promise<v
   // No pending account is involved. This preserves Better Auth's public
   // enumeration-safe sign-up/reset flows for ordinary active/anonymous users.
   if (!current && !target) return;
-
-  if (PENDING_AUTH_SESSION_PATHS.has(path)) {
-    // A public sign-out/get-session request has no pending identity to protect;
-    // a pending session may use both documented session lifecycle operations.
-    return;
-  }
 
   // Signing in to the pending account is the recovery entry point used after
   // a browser/device loses its original session. Never let a pending session

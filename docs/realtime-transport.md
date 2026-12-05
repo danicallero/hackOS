@@ -79,6 +79,13 @@ refetches the active scopes, and a gap refetches only that scope. The first
 event after a recovery establishes a new baseline. A gap hint replaces that
 event's refresh hint to avoid two recovery reads.
 
+## Missed events
+
+The server closes a stream that skipped an event while its socket was
+draining (`hackos_sse_disconnects_total{reason="missed_events"}`), and closes
+all local streams, spread over `SSE_DRAIN_SPREAD_MS`, after the Valkey
+subscriber reconnects. Clients recover with the same reconnect and refetch.
+
 ## Rolling deploys (#1327)
 
 A draining API replica refuses new streams with 503 and ends its open streams

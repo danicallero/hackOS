@@ -126,18 +126,32 @@ export async function enqueueMealScanBatch(
     const accepted = inserted.rowCount ?? 0;
     const duplicate = input.scans.length - accepted;
 
-    return { batchId, accepted, duplicate };
+    // H25: a resent scan may belong to a batch whose job was never queued or
+    // gave up; queue it again before the client is told it was accepted.
+    const unfinished = await client.query<{ batch_id: number }>(
+      `SELECT DISTINCT batch_id FROM meal_scan_batch_items
+        WHERE device_id = $1 AND client_scan_id = ANY($2::text[])
+          AND status IN ('pending', 'processing') AND batch_id <> $3`,
+      [input.deviceId, input.scans.map((scan) => scan.clientScanId), batchId],
+    );
+
+    return { batchId, accepted, duplicate, unfinished: unfinished.rows.map((r) => r.batch_id) };
   });
 
-  await getQueue(QUEUE_NAME).add(
-    `batch:${batch.batchId}`,
-    { batchId: batch.batchId },
-    {
-      removeOnComplete: true,
-      removeOnFail: { age: 24 * 60 * 60, count: 1_000 },
-    },
-  );
-  return { ...batch, queued: true };
+  const { unfinished, ...summary } = batch;
+  for (const batchId of [batch.batchId, ...unfinished]) {
+    await getQueue(QUEUE_NAME).add(
+      `batch:${batchId}`,
+      { batchId },
+      {
+        attempts: 10,
+        backoff: { type: "exponential", delay: 5_000 },
+        removeOnComplete: true,
+        removeOnFail: { age: 24 * 60 * 60, count: 1_000 },
+      },
+    );
+  }
+  return { ...summary, queued: true };
 }
 
 export async function processMealScanBatch(job: Job<MealScanJob>) {
@@ -162,7 +176,7 @@ export async function processMealScanBatch(job: Job<MealScanJob>) {
     const claimed = await client.query(
       `SELECT id, activity_id, device_id, client_scan_id, badge_id, allow_repeat, scanned_at
          FROM meal_scan_batch_items
-        WHERE batch_id = $1 AND status = 'pending'
+        WHERE batch_id = $1 AND status IN ('pending', 'processing')
         ORDER BY id ASC
         FOR UPDATE`,
       [batchId],
@@ -180,6 +194,7 @@ export async function processMealScanBatch(job: Job<MealScanJob>) {
 
   let processed = 0;
   let failed = 0;
+  let retryable: unknown;
   for (const row of rows as Array<{
     id: number;
     activity_id: number;
@@ -232,10 +247,18 @@ export async function processMealScanBatch(job: Job<MealScanJob>) {
         failed += 1;
         continue;
       }
-      const error =
-        err instanceof AppError
-          ? { code: err.code, message: err.message, details: err.details ?? null }
-          : { code: "internal", message: "Meal scan processing failed" };
+      // H25: the client already dropped this scan, so keep it for the job retry.
+      if (!(err instanceof AppError) || err.statusCode >= 500) {
+        console.error("[meal-scans] item processing failed", row.id, err);
+        await pool.query(
+          `UPDATE meal_scan_batch_items SET status = 'pending'
+            WHERE id = $1 AND status = 'processing'`,
+          [row.id],
+        );
+        retryable = err;
+        continue;
+      }
+      const error = { code: err.code, message: err.message, details: err.details ?? null };
       await pool.query(
         `UPDATE meal_scan_batch_items
             SET status = 'failed', badge_id = NULL, error = $2::jsonb, processed_at = now()
@@ -244,6 +267,11 @@ export async function processMealScanBatch(job: Job<MealScanJob>) {
       );
       failed += 1;
     }
+  }
+
+  if (retryable) {
+    await pool.query(`UPDATE meal_scan_batches SET status = 'pending' WHERE id = $1`, [batchId]);
+    throw retryable;
   }
 
   const status = failed === 0 ? "processed" : processed === 0 ? "failed" : "partial";

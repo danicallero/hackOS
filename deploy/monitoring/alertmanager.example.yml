@@ -1,0 +1,19 @@
+# Routing example (#1367). The notification channel is deliberately not chosen
+# here: `url_file` points at a webhook kept outside the repository. Replace the
+# receivers with any Alertmanager integration (email, chat, pager).
+route:
+  receiver: hackos-operations
+  group_by: [alertname]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 12h
+  routes:
+    - matchers: ['severity="page"']
+      receiver: hackos-operations
+      repeat_interval: 1h
+
+receivers:
+  - name: hackos-operations
+    webhook_configs:
+      - url_file: /etc/alertmanager/hackos-webhook-url
+        send_resolved: true

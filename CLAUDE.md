@@ -48,6 +48,16 @@ conflict, that file wins. Hard invariants live in `plan/07-datos-relevantes-ers.
    them. When uncertain, prefer less copy. Full writing rules and calibration
    examples: `docs/DESIGN.md` §10 and §15.
 
+10. **Comments explain why, never what, and never excuse.** Code must be
+    self-explanatory through names and structure. Don't write comments that
+    state what the code does: they go stale when the code changes, and the next
+    agent may treat them as the truth. Keep a comment only for a non-obvious
+    reason or external constraint the code cannot show, plus story references
+    (`Hxx`), `DELTA(Hxx)` and tooling directives. A comment that justifies a
+    shortcut, known bug, race, swallowed error, skipped test or missing
+    validation ("too complex", "best effort", "not worth it", "for now") is a
+    defect: fix the problem, never document it.
+
 ## Reflections are a required check
 
 Before changing code, docs, tests, or configuration, read the entire

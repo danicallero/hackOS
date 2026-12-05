@@ -1,6 +1,10 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { deflateSync } from "node:zlib";
-import { PDFDocument, type PDFFont, rgb, StandardFonts } from "pdf-lib";
+import fontkit from "@pdf-lib/fontkit";
+import { PDFDocument, type PDFFont, rgb } from "pdf-lib";
 import QRCode from "qrcode";
+import { ConflictError } from "./errors.js";
 
 type CopyLocale = "es" | "gl" | "en";
 
@@ -46,12 +50,35 @@ const COPY: Record<CopyLocale, Copy> = {
   },
 };
 
-/** Standard PDF fonts cover Latin-1 only; anything else would make the render throw. */
+const FONT_FILES = { regular: "Arimo_400Regular.ttf", bold: "Arimo_700Bold.ttf" } as const;
+const charsets = new WeakMap<PDFFont, Set<number>>();
+
+// #1083: Arimo has Helvetica metrics; the standard PDF fonts cannot print non-Latin-1 text.
+export async function embedDocumentFont(
+  pdf: PDFDocument,
+  weight: keyof typeof FONT_FILES,
+): Promise<PDFFont> {
+  pdf.registerFontkit(fontkit);
+  const bytes = await readFile(join(process.cwd(), "assets", "fonts", FONT_FILES[weight]));
+  return pdf.embedFont(bytes, { subset: true });
+}
+
+// A letter or digit without a glyph refuses the document rather than altering a name.
 export function printable(font: PDFFont, text: string): string {
-  const supported = new Set(font.getCharacterSet());
-  return [...text.normalize("NFC")]
-    .map((char) => (supported.has(char.codePointAt(0) as number) ? char : "?"))
-    .join("");
+  let covered = charsets.get(font);
+  if (!covered) {
+    covered = new Set(font.getCharacterSet());
+    charsets.set(font, covered);
+  }
+  let out = "";
+  for (const char of text.normalize("NFC").replace(/[\t\r\n\f\v]/g, " ")) {
+    if (covered.has(char.codePointAt(0) as number)) out += char;
+    else if (/\p{Zs}/u.test(char)) out += " ";
+    else if (/[\p{L}\p{N}]/u.test(char)) {
+      throw new ConflictError("This document has characters its font cannot print");
+    }
+  }
+  return out;
 }
 
 export function wrap(font: PDFFont, text: string, size: number, width: number): string[] {
@@ -144,7 +171,7 @@ export async function stampCopyFooter(
 ): Promise<Uint8Array> {
   const copy = COPY[input.locale];
   const pdf = await PDFDocument.load(source);
-  const regular = await pdf.embedFont(StandardFonts.Helvetica);
+  const regular = await embedDocumentFont(pdf, "regular");
   const qr = await pdf.embedPng(qrPng(input.verifyUrl));
   const printed = new Intl.DateTimeFormat(input.locale, {
     dateStyle: "short",

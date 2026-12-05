@@ -130,10 +130,10 @@ async function completePendingRemoval(userId: number, action: AccountRemovalActi
       source: "presence_exit_completion",
       requestedAction: action,
     });
-  } catch {
-    // The exit is already committed. Removal retries remain safe because the
-    // account is still removal_pending and no new participant writes can pass
-    // the account-state gate.
+  } catch (err) {
+    // The exit is already committed and the account stays removal_pending; the
+    // event-end closer picks it up again (H54).
+    console.error("[account-removal] finalization after exit failed", err);
   }
 }
 
@@ -197,10 +197,9 @@ export async function presenceLookup(badgeId: string, actorId: number | null) {
     ...(pendingExit ? sanitizedCard : { userId: _userId, ...sanitizedCard }),
     badgeId,
     ...(pendingExit ? { pendingExit: true } : {}),
-    // Pending-exit rows are intentionally omitted from normal event reads, but
-    // the raw open door session remains the authoritative operational state
-    // until staff record the exit.
-    present: session.open || isPresentAt(events, now.getTime(), { suspiciousGapMs }),
+    // Pending-exit rows are intentionally omitted from normal event reads, so
+    // for them the raw open door session is the only state.
+    present: pendingExit ? session.open : isPresentAt(events, now.getTime(), { suspiciousGapMs }),
     openSince: session.since?.toISOString() ?? null,
   };
 }
@@ -416,9 +415,11 @@ export async function openSessions(opts: { actorId: number | null; at?: number }
 const HELP_CHECKPOINTS_SQL = `
   SELECT requester_id AS user_id, id, resolved_at FROM help_requests
    WHERE status = 'resolved' AND resolved_at IS NOT NULL AND requester_id IS NOT NULL
+     AND event_key = current_edition()
   UNION ALL
   SELECT claimed_by, id, resolved_at FROM help_requests
-   WHERE status = 'resolved' AND resolved_at IS NOT NULL AND claimed_by IS NOT NULL`;
+   WHERE status = 'resolved' AND resolved_at IS NOT NULL AND claimed_by IS NOT NULL
+     AND event_key = current_edition()`;
 
 /**
  * Load raw presence signals (door in/out + activity scans) grouped per user.

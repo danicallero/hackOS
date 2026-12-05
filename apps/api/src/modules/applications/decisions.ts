@@ -545,14 +545,13 @@ export async function revokeSpot(actorId: number, responseId: number): Promise<R
       reason: resp.status === "confirmed" ? "revoked after confirmation" : "revoked before confirm",
     });
 
-    // A confirmed spot grants the roles configured on its form. Revoke those
+    // A confirmed spot grants the roles configured on its form, and an accepted
+    // one can still hold them after an auto-accept return. Revoke those
     // application-owned roles first, then reconcile the user's ticket from
     // the complete remaining role set. This preserves access when another
     // role or confirmed response still grants event access.
-    if (resp.status === "confirmed") {
-      await revokeApplicationGrantedRoles(client, resp.user_id, resp.application_id, actorId);
-      voidedPassIds = (await reconcileTicketAccess(client, resp.user_id)).voidedPassIds;
-    }
+    await revokeApplicationGrantedRoles(client, resp.user_id, resp.application_id, actorId);
+    voidedPassIds = (await reconcileTicketAccess(client, resp.user_id)).voidedPassIds;
     return updated.rows[0] as ResponseRow;
   });
   await pushTicketVoid(result.user_id, voidedPassIds);

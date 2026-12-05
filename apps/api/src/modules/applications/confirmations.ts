@@ -217,13 +217,11 @@ async function doDecline(
     after: { status: "declined" },
   });
 
-  // Remove roles this confirmed response owned before deriving current ticket
-  // entitlement from every role that remains.
-  let voidedPassIds: number[] = [];
-  if (resp.status === "confirmed") {
-    await revokeApplicationGrantedRoles(client, resp.user_id, resp.application_id, actorId);
-    voidedPassIds = (await reconcileTicketAccess(client, resp.user_id)).voidedPassIds;
-  }
+  // Remove roles this response owns before deriving current ticket entitlement
+  // from every role that remains. An accepted response can still own one,
+  // retained through an auto-accept return (H12).
+  await revokeApplicationGrantedRoles(client, resp.user_id, resp.application_id, actorId);
+  const { voidedPassIds } = await reconcileTicketAccess(client, resp.user_id);
   return { status: "declined", alreadyDeclined: false, voidedPassIds };
 }
 

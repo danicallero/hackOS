@@ -142,7 +142,8 @@
     "schedule": {
       "reminder": {
         "subject": "Lembranza: {{title}}",
-        "body": "Ola,\n\n{{title}} comeza ás {{startsAtLabel}}.{{locationLine}}\n\nVémonos alí!"
+        "body": "Ola,\n\n{{title}} comeza ás {{startsAtLabel}}.{{locationLine}}\n\nVémonos alí!",
+        "location": "Lugar: {{location}}"
       }
     },
     "helpdesk": {

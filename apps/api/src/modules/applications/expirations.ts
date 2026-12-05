@@ -4,7 +4,15 @@ import { audit } from "../../lib/audit.js";
 
 import { isScopedEditionClosed } from "../../lib/edition.js";
 
-import { invalidateConfirmationToken } from "./internal.js";
+import { lockRoleGraph } from "../identity/role-authority.js";
+
+import { reconcileTicketAccess } from "../logistics/tickets.js";
+
+import {
+  invalidateConfirmationToken,
+  pushTicketVoid,
+  revokeApplicationGrantedRoles,
+} from "./internal.js";
 
 import type { ResponseRow } from "./types.js";
 
@@ -16,7 +24,8 @@ import type { ResponseRow } from "./types.js";
  * timing.
  */
 export async function expireDueConfirmations(): Promise<{ expired: number }> {
-  return withTransaction(async (client) => {
+  const voided: { userId: number; passIds: number[] }[] = [];
+  const result = await withTransaction(async (client) => {
     // Workers ignore a closed edition and only touch the current one.
     if (await isScopedEditionClosed(client)) return { expired: 0 };
     // Resolve candidates without locking responses, then acquire each owner
@@ -34,6 +43,7 @@ export async function expireDueConfirmations(): Promise<{ expired: number }> {
          AND u.is_test_account = false
        ORDER BY u.id, r.id`,
     );
+    if (candidates.length > 0) await lockRoleGraph(client);
     const rows: ResponseRow[] = [];
     for (const candidate of candidates) {
       const userLock = await client.query(
@@ -74,8 +84,14 @@ export async function expireDueConfirmations(): Promise<{ expired: number }> {
         before: { status: "accepted" },
         after: { status: "expired" },
       });
+      // H12/H15: an accepted response can still own a role after an auto-accept return.
+      await revokeApplicationGrantedRoles(client, resp.user_id, resp.application_id, null);
+      const { voidedPassIds } = await reconcileTicketAccess(client, resp.user_id);
+      voided.push({ userId: resp.user_id, passIds: voidedPassIds });
       rows.push(resp);
     }
     return { expired: rows.length };
   });
+  for (const { userId, passIds } of voided) await pushTicketVoid(userId, passIds);
+  return result;
 }
