@@ -793,9 +793,19 @@ function OwnerRow({ owner }: { owner: ScheduleOwner }) {
           />
         </View>
       )}
-      <Text selectable style={[noTextShadow, { ...type.body, color: colors.label, flex: 1 }]}>
-        {name}
-      </Text>
+      <View style={{ flex: 1, gap: space.hair }}>
+        <Text selectable style={[noTextShadow, { ...type.body, color: colors.label }]}>
+          {name}
+        </Text>
+        {owner.email && owner.email !== name ? (
+          <Text
+            selectable
+            style={[noTextShadow, { ...type.compact, color: colors.secondaryLabel }]}
+          >
+            {owner.email}
+          </Text>
+        ) : null}
+      </View>
     </View>
   );
 }
