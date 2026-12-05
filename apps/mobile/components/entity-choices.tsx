@@ -84,8 +84,8 @@ function SkeletonChoice({ pictured }: { pictured: boolean }) {
 
 /**
  * H48, H61, H64, H65, H21: the list inside every picker sheet. A checkmark marks what is chosen and
- * the tapped row spins while its change is applied. Searching puts the closest names first, then
- * "Add", then the rest of what is already chosen; chosen entries never drop out of sight.
+ * the tapped row spins while its change is applied. Searching groups everything chosen above the
+ * other matches (closest names first) and "Add"; chosen entries never drop out of the list.
  */
 export function EntityChoices({
   query,
@@ -154,14 +154,16 @@ export function EntityChoices({
     const keys = new Set(list.map((entity) => entity.key));
     return selected.filter((entity) => !keys.has(entity.key));
   };
+  const ranked = needle ? byRelevance(matches, needle, (entity) => entity.name) : [];
   const rows = needle
-    ? byRelevance(matches, needle, (entity) => entity.name)
+    ? ranked.filter((entity) => !chosen.has(entity.key))
     : [...outside(options), ...options];
-  // While searching, what is chosen and did not match leads the same list, scrolled out of view.
-  const kept = needle ? outside(matches) : [];
+  // While searching, everything chosen is one group leading the same list, scrolled out of view;
+  // the chosen that match sit last, next to the results.
+  const kept = needle ? [...outside(matches), ...ranked.filter((e) => chosen.has(e.key))] : [];
   const [keptHeight, setKeptHeight] = useState(0);
   const [resultsHeight, setResultsHeight] = useState(0);
-  const lead = kept.length > 0 && (matches.length > 0 || add || loading) ? keptHeight : 0;
+  const lead = kept.length > 0 && (rows.length > 0 || add || loading) ? keptHeight : 0;
   const results = lead > 0 ? resultsHeight : 0;
   const reportExtent = useContext(SearchLead);
   useEffect(() => {

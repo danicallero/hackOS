@@ -1193,8 +1193,8 @@ they are not device screenshots or proof of native toolbar behavior.
   (`components/sortable-list.tsx`, shared with the Live Activities order). On iOS "Add…" opens the
   same sheet as the Help desk topic and challenge pickers (`SearchablePickerSheet` with `CheckRow`),
   so the system search sits above the keyboard. All of them list through `EntityChoices` (`components/entity-choices.tsx`):
-  the tapped row spins while its change applies, and a search shows the closest names first, then
-  Add, with the rest of what is already chosen above them in the same list, a pull away; Android keeps a modal with an inset field. Where the
+  the tapped row spins while its change applies, and a search groups everything chosen above the
+  other matches (closest names first) and Add, in the same list and a pull away when space is short; Android keeps a modal with an inset field. Where the
   list allows it (coordinators), a typed name that has no account is added from the same sheet. Title and description are required in
   only one language: when the editor's own language is blank,
   `prepareScheduleSubmission`
