@@ -86,6 +86,7 @@ test("users actions fit and mobile tags follow the column selection", async ({ p
   await page.getByRole("menuitemcheckbox", { name: webEn.colShirt, exact: true }).click();
   await page.keyboard.press("Escape");
   if (test.info().project.name === "mobile-chromium") {
+    await expect(page.getByRole("navigation", { name: "Table pagination" })).toHaveCount(0);
     const row = page.getByRole("link").filter({ hasText: "Alex Roster" });
     await expect(row).toContainText(webEn.colShirt);
     await expect(row).toContainText("M");

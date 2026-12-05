@@ -55,7 +55,7 @@ function AuditMobileRow({ row }: { row: AuditRow }) {
   return (
     <Link
       href={`/audit/${row.id}`}
-      className="focus-visible:ring-ring block px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
+      className="focus-visible:ring-ring block px-2 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
@@ -65,17 +65,17 @@ function AuditMobileRow({ row }: { row: AuditRow }) {
           >
             {formatEventDate(row.created_at, language, "dateTime")}
           </time>
-          <span className="text-sm font-medium">{getActionLabel(row.action, t)}</span>
+          <span className="text-sm font-semibold">{getActionLabel(row.action, t)}</span>
         </div>
         <CaretRightIcon className="text-muted-foreground mt-1 size-4 shrink-0" aria-hidden="true" />
       </div>
-      <dl className="mt-2 flex min-w-0 flex-wrap items-start gap-x-4 gap-y-1.5 text-xs">
+      <dl className="mt-2 flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1 text-xs">
         <div className="flex max-w-full items-baseline gap-1 wrap-anywhere">
-          <dt className="text-muted-foreground shrink-0">{t("colEntity")}:</dt>
+          <dt className="text-muted-foreground">{t("colEntity")}:</dt>
           <dd className="min-w-0">{entityLabel}</dd>
         </div>
         <div className="flex max-w-full items-baseline gap-1 wrap-anywhere">
-          <dt className="text-muted-foreground shrink-0">{t("colActor")}:</dt>
+          <dt className="text-muted-foreground">{t("colActor")}:</dt>
           <dd className="min-w-0">
             {actorLabel}
             {row.initiated_by && (
@@ -87,7 +87,7 @@ function AuditMobileRow({ row }: { row: AuditRow }) {
           </dd>
         </div>
         <div className="flex max-w-full items-baseline gap-1 wrap-anywhere">
-          <dt className="text-muted-foreground shrink-0">{t("colSource")}:</dt>
+          <dt className="text-muted-foreground">{t("colSource")}:</dt>
           <dd className="min-w-0">
             {row.source ? (
               <span className="capitalize">{getAuditSourceLabel(row.source, t)}</span>

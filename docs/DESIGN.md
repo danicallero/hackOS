@@ -428,11 +428,9 @@ surfaces — never from stacking rounded rectangles around every region.
   retain the larger page-header breathing room; on narrow web screens, the
   fixed sidebar control shares the top band and `PageHeader` reserves adjacent
   inline space for its title. The narrow content inset matches the control's
-  12px top inset so the title line starts beside the button. A back link in that row
-  starts one related-item gap (`--space-related`) after the button, in `PageHeader`
-  and in hero headers alike. Vertical
-  separation is earned below the component, not by an arbitrary offset above
-  it.
+  12px top inset so the title starts beside the button. In `PageHeader`, the
+  back link sits below the title row and its arrow aligns with the sidebar
+  control's leading edge. The trailing `mobileAction` slot shares the title row.
 - **Sibling views keep their geometry.** Grouped Home and Projects views share
   their content width and parent header/navigation tracks. Route-specific titles
   and controls sit below them. The app reserves its scrollbar gutter so a long
@@ -705,7 +703,7 @@ build a universal page component with domain flags.
 | `PageLayout` | Content 1280 px, reading 896 px, or a genuinely wider operational workspace. One canvas; shell owns viewport padding. |
 | `PageHeader` | One page title with optional real identity, metadata/state and page actions. |
 | `SearchField` | Labeled search input, decorative search icon and accessible clear action that returns focus to the input. `/` focuses it (§9). |
-| `ListToolbar` | Users-style broad search, shared `FilterMenu`, trailing view/export actions and optional feedback; active chips occupy a separate row. `searchOwnRowWhenNarrow` gives the search its own row when the toolbar itself is narrower than 42 rem and the actions are wide (Schedule, application responses). It measures the toolbar, not the viewport: the sidebar takes its share of a mid-width window. |
+| `ListToolbar` | Users-style broad search, shared `FilterMenu`, trailing view/export actions and optional feedback; applied filters form one horizontally scrollable row directly below search. `stackActionsWhenNarrow` keeps search beside its filter trigger and moves wide trailing actions to their own row when the toolbar is narrower than 42 rem. It measures the toolbar, not the viewport: the sidebar takes its share of a mid-width window. |
 | `PageToolbar` | Lower-level labeled control region for specialized operational controls that do not fit the list composition. |
 | `TabBar` | One segmented selector using Radix Tabs. `full` distributes width; `content` hugs labels. Same selection/focus behavior. |
 | `SectionCard` | Common heading/state/actions/body; `plain` for related open sections, bounded default for independent objects. |
@@ -1083,11 +1081,11 @@ skeleton loading, contextual errors, one-CTA empty states.**
 
 Tables and lists:
 
-- List rows and their narrow-width `renderMobileRow` use `px-4 py-3`; dense
-  staff tables and rows holding inline controls may be tighter. The mobile row
-  follows Users: name (and email) first, then compact inline `Label: value`
-  pairs (`dl` with `flex flex-wrap gap-x-4 gap-y-1.5 text-xs`), never stacked
-  label-over-value blocks.
+- Narrow table lists are open on the canvas with quiet row separators.
+  Lead with the record name and its supplementary identity, such as an email.
+  Show status and compact, wrapping metadata next. Keep field labels next to
+  their values, and use the panel for actions that need more editing space.
+  Keep the mobile sort control sized to its label.
 - A native `<button>` is only for whole-row disclosures, sortable headings,
   selectable cards, drag handles and menu items; it carries `button-interaction`
   (or its own ring) and a 24 px target. Ordinary actions use `Button`/`IconButton`.
