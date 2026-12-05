@@ -32,6 +32,7 @@ import {
   fetchAdminSchedule,
   fetchPublicSchedule,
   resolveScheduleText,
+  SCHEDULE_FRESH_MS,
   SCHEDULE_POLL_MS,
   type ScheduleAudience,
   type ScheduleInput,
@@ -95,7 +96,7 @@ export function ScheduleDetailScreen({
   const focusedRef = useRef(false);
   const streamDownRef = useRef<() => boolean>(() => true);
   const whileFocused = useCallback(() => focusedRef.current && streamDownRef.current(), []);
-  const { data, loading, error, staleSince, load, setData } = useCachedApi(
+  const { data, loading, error, staleSince, load, loadIfStale, setData } = useCachedApi(
     "schedule",
     fetchPublicSchedule,
     // The list already fetched and stored it: open from that copy, then revalidate.
@@ -121,11 +122,13 @@ export function ScheduleDetailScreen({
   useFocusEffect(
     useCallback(() => {
       focusedRef.current = true;
-      void load();
+      // Schedule changes arrive over the stream: a recent read needs no request on focus.
+      if (streamDownRef.current()) void load();
+      else void loadIfStale(SCHEDULE_FRESH_MS);
       return () => {
         focusedRef.current = false;
       };
-    }, [load]),
+    }, [load, loadIfStale]),
   );
 
   useEffect(() => {

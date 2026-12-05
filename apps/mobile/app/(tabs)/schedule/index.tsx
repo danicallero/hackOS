@@ -76,6 +76,7 @@ import {
   fetchAdminSchedule,
   fetchPublicSchedule,
   resolveScheduleText,
+  SCHEDULE_FRESH_MS,
   SCHEDULE_POLL_MS,
   type ScheduleInput,
   type ScheduleItem,
@@ -193,7 +194,7 @@ export default function ScheduleScreen() {
   const focusedRef = useRef(false);
   const streamDownRef = useRef<() => boolean>(() => true);
   const whileFocused = useCallback(() => focusedRef.current && streamDownRef.current(), []);
-  const { data, loading, error, staleSince, load, setData } = useCachedApi(
+  const { data, loading, error, staleSince, load, loadIfStale, setData } = useCachedApi(
     "schedule",
     fetchPublicSchedule,
     { pollMs: SCHEDULE_POLL_MS, pollWhen: whileFocused },
@@ -266,11 +267,13 @@ export default function ScheduleScreen() {
   useFocusEffect(
     useCallback(() => {
       focusedRef.current = true;
-      void load();
+      // Coming back from an activity's detail needs no request: the stream reports changes.
+      if (streamDownRef.current()) void load();
+      else void loadIfStale(SCHEDULE_FRESH_MS);
       return () => {
         focusedRef.current = false;
       };
-    }, [load]),
+    }, [load, loadIfStale]),
   );
 
   useEffect(() => {

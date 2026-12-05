@@ -10,6 +10,8 @@ type Translate = ReturnType<typeof useLocale>["t"];
 
 /** The schedule has no push channel on mobile: screens refetch this often while focused. */
 export const SCHEDULE_POLL_MS = 60_000;
+/** A schedule read younger than this is reused when a screen regains focus while the stream is up. */
+export const SCHEDULE_FRESH_MS = 60_000;
 
 /** `sponsor`/`participant`/`mentor` (H59) — empty on an item means staff-only, never stored literally. */
 export type ScheduleAudience = "sponsor" | "participant" | "mentor";
