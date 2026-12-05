@@ -24,6 +24,7 @@ import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
+import { formatDeviceClock } from "@/lib/clock-options";
 import { API_URL } from "@/lib/env";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
@@ -382,7 +383,7 @@ export default function WalletScreen({
             footer={
               spot.expiresAt
                 ? t("walletConfirmSpotDeadline", {
-                    date: new Date(spot.expiresAt).toLocaleString(language),
+                    date: formatDeviceClock(spot.expiresAt, language),
                   })
                 : undefined
             }

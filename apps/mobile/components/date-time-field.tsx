@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { type WheelOption, WheelPicker } from "@/components/wheel-picker";
+import { deviceUses24Hour } from "@/lib/clock-options";
 import {
   eventZoneHint,
   formatEventTime,
@@ -328,7 +329,14 @@ function WheelSheet({
                 onChange={(i) => set({ h: i })}
                 options={Array.from(
                   { length: 24 },
-                  (_, i): WheelOption => ({ label: pad(i), value: i }),
+                  (_, i): WheelOption => ({
+                    // The wheel stays 0–23; a 12-hour phone reads each as its AM/PM hour.
+                    label:
+                      deviceUses24Hour() === false
+                        ? `${i % 12 || 12} ${i < 12 ? "AM" : "PM"}`
+                        : pad(i),
+                    value: i,
+                  }),
                 )}
                 selectedIndex={date.getHours()}
               />

@@ -24,7 +24,7 @@ import { StaleDataBanner } from "@/components/stale-data-banner";
 import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import { scanFailureText } from "@/lib/api-error-reason";
-import { clockOptions } from "@/lib/clock-options";
+import { formatDeviceClock } from "@/lib/clock-options";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -607,13 +607,10 @@ function formatDateTime(iso: string | null, fallback: string): string {
   if (!iso) return fallback;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return fallback;
-  return date.toLocaleString(
-    undefined,
-    clockOptions({
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-      month: "short",
-    }),
-  );
+  return formatDeviceClock(date, undefined, {
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    month: "short",
+  });
 }

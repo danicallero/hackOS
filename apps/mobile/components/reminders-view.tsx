@@ -12,7 +12,7 @@ import {
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { StaleDataBanner } from "@/components/stale-data-banner";
-import { clockOptions } from "@/lib/clock-options";
+import { formatDeviceClock } from "@/lib/clock-options";
 import { eventDayKey, formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
@@ -40,10 +40,10 @@ import { colors, type } from "@/theme";
 function useTimeColumnWidth() {
   const { language } = useLocale();
   return useMemo(() => {
-    const sample = new Date(2000, 0, 1, 22, 0).toLocaleTimeString(
-      language,
-      clockOptions({ hour: "2-digit", minute: "2-digit" }),
-    );
+    const sample = formatDeviceClock(new Date(2000, 0, 1, 22, 0), language, {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
     return /[^\d\s:.,]/.test(sample) ? 76 : 50;
   }, [language]);
 }

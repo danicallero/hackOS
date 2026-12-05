@@ -1028,6 +1028,10 @@ they are not device screenshots or proof of native toolbar behavior.
   `alignSelf: "flex-start"` and otherwise sits at the top of the row.
   Reminder times use a leading column sized for the locale's longest time
   (12-hour vs 24-hour), on one line.
+  Every time in the app follows the phone's 12/24-hour setting, not the app language
+  (`lib/clock-options.ts`): format through `formatClock`, `formatDeviceClock` or
+  `formatEventTime`, never `toLocaleTimeString`. The setting is read with
+  `expo-localization`; a binary built without it falls back to the iOS overrides.
   Announcement management (`others/announcements`) sits under Notifications →
   Send for `announcements:manage` holders. On Android the
   inbox mounts the same native scroll gesture boundary as Schedule, so

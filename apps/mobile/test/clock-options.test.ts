@@ -1,28 +1,38 @@
 import { Settings } from "react-native";
-import { clockOptions } from "@/lib/clock-options";
+import { deviceUses24Hour, formatClock } from "@/lib/clock-options";
 
 const settings = (values: Record<string, unknown>) =>
   jest.spyOn(Settings, "get").mockImplementation((key: string) => values[key]);
+const AT = "2026-10-12T15:05:00.000Z";
+const TIME = { hour: "2-digit", minute: "2-digit" } as const;
 
-describe("clockOptions (H55)", () => {
+describe("device clock (H55)", () => {
   afterEach(() => jest.restoreAllMocks());
 
-  it("follows the 24-hour switch over the region", () => {
+  it("follows the 24-hour switch over the region, else the region", () => {
     settings({ AppleLocale: "en_US", AppleICUForce24HourTime: true });
-    expect(clockOptions({ hour: "2-digit" })).toEqual({ hour: "2-digit", hourCycle: "h23" });
-  });
-
-  it("follows the region when the switch was never touched", () => {
+    expect(deviceUses24Hour()).toBe(true);
+    jest.restoreAllMocks();
     settings({ AppleLocale: "en_US" });
-    expect(clockOptions({ hour: "2-digit" }).hourCycle).toBe("h12");
+    expect(deviceUses24Hour()).toBe(false);
     jest.restoreAllMocks();
     settings({ AppleLocale: "es_ES" });
-    expect(clockOptions({ hour: "2-digit" }).hourCycle).toBe("h23");
+    expect(deviceUses24Hour()).toBe(true);
   });
 
-  it("leaves dates and an explicit cycle alone", () => {
+  it("writes the clock itself, whatever the app language prefers", () => {
+    settings({ AppleICUForce24HourTime: true });
+    expect(formatClock(AT, "UTC", "en", TIME)).toBe("15:05");
+    expect(formatClock(AT, "UTC", "en", { day: "numeric", month: "short", ...TIME })).toBe(
+      "Oct 12, 15:05",
+    );
+    jest.restoreAllMocks();
     settings({ AppleICUForce12HourTime: true });
-    expect(clockOptions({ day: "numeric" })).toEqual({ day: "numeric" });
-    expect(clockOptions({ hour: "numeric", hourCycle: "h23" }).hourCycle).toBe("h23");
+    expect(formatClock(AT, "UTC", "es", TIME)).toBe("3:05 PM");
+  });
+
+  it("leaves dates alone", () => {
+    settings({ AppleICUForce24HourTime: true });
+    expect(formatClock(AT, "UTC", "en", { day: "numeric" })).toBe("12");
   });
 });
