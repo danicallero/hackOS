@@ -8,6 +8,13 @@
       "exclude": [
         "react-native-gesture-handler"
       ]
+    },
+    "autolinking": {
+      "ios": {
+        "buildFromSource": [
+          "ExpoImage"
+        ]
+      }
     }
   },
   "dependencies": {

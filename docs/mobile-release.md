@@ -51,6 +51,16 @@ at build time, otherwise the event website.
 | --- | --- | --- | --- | --- |
 | 0 | — | — | — | nothing yet |
 
+## No AVIF decoder on iOS
+
+`expo-image` runs with `disableLibdav1d` (`app.json`), which saves about 4 MB
+installed. The flag only applies to a source build, so
+`expo.autolinking.ios.buildFromSource` in `package.json` lists `ExpoImage`:
+the precompiled pod bundles the decoder. Both entries go together.
+
+The iOS app therefore cannot show AVIF images. The API takes PNG, JPEG and
+WebP uploads; an external AVIF URL would not render.
+
 ## Android dependency locking
 
 `apps/mobile/modules/live-updates/android` has no Gradle dependency lockfile
