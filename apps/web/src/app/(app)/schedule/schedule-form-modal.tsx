@@ -27,7 +27,10 @@ import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { Spinner } from "@/components/common/spinner";
 import { SubmitButton } from "@/components/common/submit-button";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
-import { CateringSettingsPanel } from "@/components/onboarding/catering-settings";
+import {
+  CateringSettingsPanel,
+  type RsvpSaveController,
+} from "@/components/onboarding/catering-settings";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -248,6 +251,8 @@ export function ScheduleFormModal({
   // Create mode only: mark the activity as asking attendance before it exists.
   const [rsvpEnabled, setRsvpEnabled] = useState(false);
   const [rsvpRoleIds, setRsvpRoleIds] = useState<number[]>([]);
+  // Edit mode: the embedded RSVP editor saves together with the item.
+  const [rsvpController, setRsvpController] = useState<RsvpSaveController | null>(null);
   // H50 extension: staged locally so translations can be filled in before
   // the item even exists — persisted right after create/update below.
   const [translations, setTranslations] = useState<ScheduleTranslations>(initialTranslations ?? {});
@@ -353,6 +358,16 @@ export function ScheduleFormModal({
       if (Object.keys(prepared.translations).length > 0) {
         await logisticsApi.saveScheduleTranslations(result.id, prepared.translations);
       }
+      if (rsvpController?.dirty) {
+        try {
+          await rsvpController.save();
+        } catch (err) {
+          toast.error(
+            apiErrorText(err, t, t("couldNotSaveRsvpSettings")),
+            t("toastSaveRsvpSettings"),
+          );
+        }
+      }
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotSaveScheduleItem")), t("toastSaveActivity"));
     } finally {
@@ -366,7 +381,7 @@ export function ScheduleFormModal({
     Object.values(translations).some((translation) => translation?.title?.trim());
   const isParticipant = (values.audiences ?? []).includes("participant");
   const isMeal = isMealActivityKind(values.type);
-  const rsvpInvalid = rsvpEnabled && rsvpRoleIds.length === 0;
+  const rsvpInvalid = (rsvpEnabled && rsvpRoleIds.length === 0) || rsvpController?.invalid === true;
   // An item with no audience tag is staff-only, full stop — visibility/publishAt
   // describe when a *tagged* audience gets to see an item, so they're meaningless
   // (and the API silently forces them back to hidden/null) without one (H59 follow-up).
@@ -608,7 +623,7 @@ export function ScheduleFormModal({
                 {t("rsvpSectionTitle")}
               </h3>
               {scheduleId ? (
-                <CateringSettingsPanel scheduleId={scheduleId} />
+                <CateringSettingsPanel scheduleId={scheduleId} onController={setRsvpController} />
               ) : (
                 <>
                   <div className="flex items-center justify-between gap-3">
