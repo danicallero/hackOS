@@ -292,13 +292,13 @@ contenedor.
 | `minio` | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `MINIO_BROWSER=off` |
 | `minio-init` | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET` |
 | `migrate` | `NODE_ENV`, `DATABASE_URL`, `BETTER_AUTH_SECRET` |
-| `api` | base de datos, Valkey, auth, URLs públicas, almacenamiento, Wallet, Live Activities (APNs), traducción, SSE, drenaje al desplegar, admisión (`REQUEST_ADMISSION_MAX_HOLD_MS`, `REQUEST_ADMISSION_MAX_WAIT_MS`, `REQUEST_ADMISSION_MAX_CONCURRENT`), rate limits y fixtures API-only |
+| `api` | base de datos, Valkey, auth, URLs públicas, remitente del correo, almacenamiento, Wallet, Live Activities (APNs), traducción, SSE, drenaje al desplegar, admisión (`REQUEST_ADMISSION_MAX_HOLD_MS`, `REQUEST_ADMISSION_MAX_WAIT_MS`, `REQUEST_ADMISSION_MAX_CONCURRENT`), rate limits y fixtures API-only |
 | `worker` | base de datos, Valkey, `SSE_NAMESPACE`, auth/URLs necesarias para enlaces, almacenamiento, correo, Wallet, Live Activities (APNs) y tuning del worker |
 | `web` | sólo `API_DOMAIN`, `WEB_DOMAIN` y la configuración pública `ANDROID_APP_CERT_SHA256` |
 | `proxy` | sólo su configuración de Caddy, con `PROXY_TRUSTED_PROXIES` |
 
-En particular, `web` nunca recibe secretos; `api` no recibe credenciales de
-correo; y `migrate` no recibe Valkey, S3, correo ni Wallet.
+En particular, `web` nunca recibe secretos; `api` sólo recibe el remitente del
+correo (`MAIL_FROM_*`, `MAIL_AUTH_FROM_*`), nunca las credenciales SMTP; y `migrate` no recibe Valkey, S3, correo ni Wallet.
 
 ## Imágenes y límites
 

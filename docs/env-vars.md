@@ -77,7 +77,7 @@ siguiente especifica cada variable individualmente.
 | `BACKUP_S3_REGION`, `BACKUP_S3_BUCKET`, `BACKUP_S3_PREFIX` | configuración | si los backups están activos | Región AWS, bucket privado y prefijo para las copias. |
 | `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | secreto | si los backups están activos | Clave IAM limitada al bucket (sin `s3:DeleteObject`); nunca se pasan a `api`, `worker` ni `web`. |
 | `MAIL_PROVIDER` | configuración | no | `smtp`; el transporte se mantiene explícito para el despliegue. |
-| `MAIL_FROM_ADDRESS` | configuración | sí\* | Remitente de los correos. \*Basta con definir esta o `MAIL_AUTH_FROM_ADDRESS`: si falta una, se usa la otra; en producción el worker se niega a enviar correo si no hay ninguna (el `api` no recibe estas variables). |
+| `MAIL_FROM_ADDRESS` | configuración | sí\* | Remitente de los correos. \*Basta con definir esta o `MAIL_AUTH_FROM_ADDRESS`: si falta una, se usa la otra; en producción el worker se niega a enviar correo si no hay ninguna. El `api` recibe sólo las cuatro variables de remitente (`MAIL_FROM_*`, `MAIL_AUTH_FROM_*`) para mostrar al solicitante desde qué dirección le llegará la decisión, y nunca las credenciales SMTP. |
 | `MAIL_FROM_NAME` | configuración | no | Nombre del remitente, por defecto `hackOS`. |
 | `MAIL_AUTH_FROM_ADDRESS`, `MAIL_AUTH_FROM_NAME` | configuración | no | Remitente de los correos transaccionales (`auth.*`: verificación, contraseña, invitaciones; y la decisión de admisión). Si están vacíos se usa `MAIL_FROM_*`; si solo se define este remitente, también se usa para las notificaciones. En producción usa otro subdominio que las notificaciones; ver [`email-ses.md`](./email-ses.md). |
 | `MAIL_REPLY_TO` | configuración | no | Buzón vigilado para el `Reply-To` de todos los correos. |
@@ -129,7 +129,7 @@ variables agrupadas se detallan en las secciones siguientes.
 | `minio` | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `MINIO_BROWSER=off` |
 | `minio-init` | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET` |
 | `migrate` | `NODE_ENV=production`, `DATABASE_URL`, `BETTER_AUTH_SECRET` |
-| `api` | `NODE_ENV`, `WORKERS_INLINE`, `DATABASE_URL`, `VALKEY_URL`, auth, URLs públicas, almacenamiento, Wallet, Live Activities, traducción, observabilidad, límites operativos y fixtures API-only |
+| `api` | `NODE_ENV`, `WORKERS_INLINE`, `DATABASE_URL`, `VALKEY_URL`, auth, URLs públicas, remitente del correo, almacenamiento, Wallet, Live Activities, traducción, observabilidad, límites operativos y fixtures API-only |
 | `worker` | `NODE_ENV`, `WORKERS_INLINE`, `DATABASE_URL`, `VALKEY_URL`, auth/URLs para enlaces, almacenamiento, Wallet, Live Activities, correo y tuning del worker |
 | `web` | `API_DOMAIN`, `WEB_DOMAIN`, `ANDROID_APP_CERT_SHA256` |
 
