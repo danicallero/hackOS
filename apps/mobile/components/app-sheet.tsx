@@ -1,6 +1,14 @@
-import type { ComponentProps } from "react";
-import { Modal, Platform, Pressable, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { type ComponentProps, type ReactNode, useRef } from "react";
+import {
+  Animated,
+  KeyboardAvoidingView,
+  Modal,
+  PanResponder,
+  Platform,
+  Pressable,
+  View,
+} from "react-native";
+import { initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius, space } from "@/theme";
 
 type SheetModalProps = Omit<ComponentProps<typeof Modal>, "presentationStyle" | "transparent">;
@@ -48,6 +56,8 @@ export function SheetModal({ children, onRequestClose, ...rest }: SheetModalProp
       </Modal>
     );
   }
+  // A sheet opened from another sheet reads a zero top inset from that sheet's own provider.
+  const top = Math.max(insets.top, initialWindowMetrics?.insets.top ?? 0) + TOP_GAP;
   return (
     <Modal
       animationType="slide"
@@ -56,30 +66,72 @@ export function SheetModal({ children, onRequestClose, ...rest }: SheetModalProp
       transparent
       {...rest}
     >
-      <View style={{ backgroundColor: colors.scrim, flex: 1 }}>
+      <KeyboardAvoidingView behavior="padding" style={{ backgroundColor: colors.scrim, flex: 1 }}>
         <Pressable
           accessible={false}
           onPress={onRequestClose}
           style={{ bottom: 0, left: 0, position: "absolute", right: 0, top: 0 }}
         />
-        <View
-          style={{
-            backgroundColor: colors.background,
-            borderCurve: "continuous",
-            borderTopLeftRadius: radius.sheet,
-            borderTopRightRadius: radius.sheet,
-            bottom: 0,
-            left: 0,
-            overflow: "hidden",
-            position: "absolute",
-            right: 0,
-            top: insets.top + TOP_GAP,
-          }}
-        >
+        <PullDownSheet top={top} onDismiss={onRequestClose}>
           {children}
-          <SheetGrabber />
-        </View>
-      </View>
+        </PullDownSheet>
+      </KeyboardAvoidingView>
     </Modal>
+  );
+}
+
+/** Height of the sheet's header, the strip that drags it away. */
+const DRAG_ZONE = 72;
+const DISMISS_DISTANCE = 120;
+const DISMISS_VELOCITY = 0.8;
+
+/** H55: Android has no native sheet gesture, so pulling the header down closes the sheet. */
+function PullDownSheet({
+  children,
+  top,
+  onDismiss,
+}: {
+  children: ReactNode;
+  top: number;
+  onDismiss?: SheetModalProps["onRequestClose"];
+}) {
+  const offset = useRef(new Animated.Value(0)).current;
+  const dismiss = useRef(onDismiss);
+  dismiss.current = onDismiss;
+  const settle = () =>
+    Animated.spring(offset, { toValue: 0, useNativeDriver: true, bounciness: 0 }).start();
+  const pan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_event, { moveY, dx, dy }) =>
+        dismiss.current !== undefined &&
+        moveY - dy < top + DRAG_ZONE &&
+        dy > 8 &&
+        dy > Math.abs(dx),
+      onPanResponderMove: (_event, { dy }) => offset.setValue(Math.max(0, dy)),
+      onPanResponderRelease: (event, { dy, vy }) => {
+        if (dy > DISMISS_DISTANCE || vy > DISMISS_VELOCITY) dismiss.current?.(event);
+        // Springs back even then: the owner may keep the sheet open while it saves.
+        settle();
+      },
+      onPanResponderTerminate: settle,
+    }),
+  ).current;
+  return (
+    <Animated.View
+      {...pan.panHandlers}
+      style={{
+        backgroundColor: colors.background,
+        borderCurve: "continuous",
+        borderTopLeftRadius: radius.sheet,
+        borderTopRightRadius: radius.sheet,
+        flex: 1,
+        marginTop: top,
+        overflow: "hidden",
+        transform: [{ translateY: offset }],
+      }}
+    >
+      {children}
+      <SheetGrabber />
+    </Animated.View>
   );
 }

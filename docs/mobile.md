@@ -3231,3 +3231,8 @@ One installation hosts one edition per year (`docs/multi-edition-plan.md`). The 
 - **Selector**: a labeled `Edition` row in Account's Profile section using the same native menu as Language; shown only when `shouldShowEditionSelector` (more than one edition).
 - **Read-only notice**: `EditionClosedNotice` at the top of Account while `me.edition.status` is `closed`. `edition_closed` errors map to `editionClosedError` in `apiErrorCopy`.
 - **Project detail** shows an `Edition` row when the project payload carries `edition` and more than one edition exists. The app has no certificates screen yet, so nothing to group there.
+
+**Android sheets and icons.** `SheetModal` (`components/app-sheet.tsx`) draws the card below the
+status bar even when opened from another sheet, moves above the keyboard and closes when its
+header is pulled down. Every SF Symbol needs a Material alias in `components/symbol.tsx`, or the
+icon is blank on Android (`test/android-symbol-coverage.test.ts`).
