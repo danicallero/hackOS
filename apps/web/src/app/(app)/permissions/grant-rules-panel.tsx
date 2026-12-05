@@ -1,10 +1,11 @@
 "use client";
 
+import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { LightningIcon } from "@phosphor-icons/react/dist/csr/Lightning";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AlertModal } from "@/components/common/alert-modal";
@@ -23,11 +24,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { useLiveReload } from "@/hooks/use-live-reload";
+import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
+import { enterprisesResource, fetchListResource } from "@/lib/list-resources";
+import { grantRulesKey, PERMISSIONS_RESOURCES } from "@/lib/permissions-resources";
 import { rolesApi } from "@/lib/roles-api";
-import { readServerState } from "@/lib/server-state";
+import { invalidateServerState } from "@/lib/server-state";
 import { toast } from "@/lib/toast";
 import type { EnterpriseSummary, RoleGrantRule, RoleSummary } from "@/lib/types";
 import { ALL_TRIGGER_EVENTS, ruleTriggerLabel, triggerEventLabel } from "./helpers";
@@ -116,48 +121,54 @@ export function GrantRulesPanel({
   disabled?: boolean;
 }) {
   const { t } = useLocale();
-  const [rules, setRules] = useState<RoleGrantRule[]>([]);
-  const [enterprises, setEnterprises] = useState<EnterpriseSummary[]>([]);
-  // The role catalog for the "when role assigned" source-role picker
-  // (H8 role-assignment-as-trigger) — fetched here regardless of
-  // `roles`/`scopedRole` so this mode works whether the panel is scoped to
-  // one role or (unscoped, legacy path) shows the full role picker too.
-  const [allRoles, setAllRoles] = useState<RoleSummary[]>([]);
-  const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<RoleGrantRule | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<RoleGrantRule | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  // A protected role (system:superadmin) can never be a rule's target — the
-  // API refuses it outright, so it's excluded from the picker too.
-  const assignableRoles = roles.filter((r) => !r.isProtected);
-  const sourceRoleOptions = allRoles.filter(
-    (r) => !r.isProtected && (!scopedRole || r.id !== scopedRole.id),
+  const roleId = scopedRole?.id;
+  const rulesResource = useServerResource(grantRulesKey(roleId), (signal) =>
+    api.get<RoleGrantRule[]>("/api/role-grant-rules", {
+      signal,
+      query: roleId === undefined ? undefined : { roleId },
+    }),
   );
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    const [rulesResult, enterprisesResult, rolesResult] = await Promise.allSettled([
-      api.get<RoleGrantRule[]>("/api/role-grant-rules", {
-        query: scopedRole ? { roleId: scopedRole.id } : undefined,
-      }),
-      api.get<{ enterprises: EnterpriseSummary[] }>("/api/enterprises"),
-      readServerState(["permissions", "roles"], (signal) => rolesApi.list(signal)),
-    ]);
-    if (rulesResult.status === "fulfilled") setRules(rulesResult.value);
-    else toast.error(t("couldNotLoadGrantRules"), t("toastGrantRules"));
-    // Enterprise scoping is optional; an actor without sponsor-facing access
-    // simply doesn't get the enterprise picker populated.
-    if (enterprisesResult.status === "fulfilled")
-      setEnterprises(enterprisesResult.value.enterprises);
-    if (rolesResult.status === "fulfilled") setAllRoles(rolesResult.value);
-    setLoading(false);
-  }, [t, scopedRole]);
+  const enterpriseOptions = useServerResource(enterprisesResource.key, (signal) =>
+    fetchListResource<{ enterprises: EnterpriseSummary[] }>(enterprisesResource, signal),
+  );
+  const rolesResource = useServerResource(PERMISSIONS_RESOURCES.roles, (signal) =>
+    rolesApi.list(signal),
+  );
+  const rules = rulesResource.data ?? [];
+  const enterprises = enterpriseOptions.data?.enterprises ?? [];
+  const loading = rulesResource.loading || enterpriseOptions.loading || rolesResource.loading;
+  const rulesError = rulesResource.error;
 
   useEffect(() => {
-    load();
-  }, [load]);
+    if (rulesError) toast.error(t("couldNotLoadGrantRules"), t("toastGrantRules"));
+  }, [rulesError, t]);
+
+  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], () => {
+    rolesResource.reload();
+    rulesResource.reload();
+  });
+  useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], () => {
+    enterpriseOptions.reload();
+    rulesResource.reload();
+  });
+
+  function refreshRules(...affectedRoles: number[]) {
+    for (const affectedRole of affectedRoles) {
+      if (affectedRole !== roleId) invalidateServerState(grantRulesKey(affectedRole));
+    }
+    if (roleId !== undefined) invalidateServerState(grantRulesKey());
+    rulesResource.reload();
+  }
+
+  const assignableRoles = roles.filter((r) => !r.isProtected);
+  const sourceRoleOptions = (rolesResource.data ?? []).filter(
+    (r) => !r.isProtected && r.id !== roleId,
+  );
 
   const schema = ruleSchema;
   const form = useForm<RuleValues>({
@@ -202,7 +213,7 @@ export function GrantRulesPanel({
         toast.success(t("grantRuleCreated"), { compactTitle: t("toastSaveGrantRule") });
       }
       setModalOpen(false);
-      await load();
+      refreshRules(payload.roleId, editing?.roleId ?? payload.roleId);
     } catch (err) {
       toast.error(
         apiErrorText(err, t, t(editing ? "couldNotSaveGrantRule" : "couldNotCreateGrantRule")),
@@ -212,12 +223,10 @@ export function GrantRulesPanel({
   }
 
   async function toggleEnabled(rule: RoleGrantRule, enabled: boolean) {
-    const before = rules;
-    setRules((prev) => prev.map((r) => (r.id === rule.id ? { ...r, enabled } : r)));
     try {
       await api.patch<RoleGrantRule>(`/api/role-grant-rules/${rule.id}`, { enabled });
+      refreshRules(rule.roleId);
     } catch (err) {
-      setRules(before);
       toast.error(apiErrorText(err, t, t("couldNotSaveGrantRule")), t("toastSaveGrantRule"));
     }
   }
@@ -229,7 +238,7 @@ export function GrantRulesPanel({
       await api.delete(`/api/role-grant-rules/${deleteTarget.id}`);
       toast.success(t("grantRuleDeleted"), { compactTitle: t("deleteGrantRule") });
       setDeleteTarget(null);
-      await load();
+      refreshRules(deleteTarget.roleId);
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotDeleteGrantRule")), t("deleteGrantRule"));
     } finally {

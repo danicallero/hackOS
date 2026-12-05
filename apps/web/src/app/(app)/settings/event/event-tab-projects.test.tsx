@@ -1,6 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetServerStateForTests } from "@/lib/server-state";
 import type { EventConfig } from "@/lib/types";
 import { EventConfigProvider } from "./event-config-context";
 import { EventTab } from "./event-tab";
@@ -28,6 +29,7 @@ vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 let container: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
+  resetServerStateForTests();
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);

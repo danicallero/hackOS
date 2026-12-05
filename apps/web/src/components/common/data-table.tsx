@@ -12,6 +12,7 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { PageToolbar } from "@/components/common/page-toolbar";
+import { type RowAction, RowActions, rowActionSlots } from "@/components/common/row-actions";
 import { SearchField } from "@/components/common/search-field";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -107,8 +108,14 @@ interface DataTableProps<T> {
   columns: Column<T>[];
   data: T[];
   getRowId: (row: T) => string;
-  /** Trailing actions cell (e.g. a "…" dropdown). */
-  rowActions?: (row: T) => React.ReactNode;
+  /** Context actions per row: icon buttons, overflowing into "⋯". */
+  rowActions?: (row: T) => RowAction[];
+  /** Trailing cell for what is not a context action (drag handle, a primary claim button). */
+  rowControl?: {
+    /** e.g. "w-12"; must fit the widest control. */
+    width: string;
+    cell: (row: T) => React.ReactNode;
+  };
   /** Native button action rendered in its own table cell. */
   onRowClick?: (row: T) => void;
   /** Native link destination rendered in its own table cell; null leaves that row inert. */
@@ -165,6 +172,7 @@ interface DataTableProps<T> {
 
 /** Room an unsized column keeps in a fixed layout, in rem. */
 const FLEXIBLE_COLUMN_MIN_REM = 14;
+const PERCENT_COLUMN_MIN_REM = 9;
 
 /**
  * A fixed layout hands unsized columns only the leftover width, which reaches
@@ -173,16 +181,34 @@ const FLEXIBLE_COLUMN_MIN_REM = 14;
  */
 function fixedLayoutMinWidth(
   columns: readonly { width?: string }[],
-  selectable: boolean,
+  fixedRem: number,
 ): string | undefined {
   if (!columns.some((col) => col.width)) return undefined;
-  let rem = selectable ? 4 : 0;
+  let rem = fixedRem;
   for (const col of columns) {
     const spacing = col.width?.match(/(?:^|\s)w-(\d+(?:\.\d+)?)(?:\s|$)/);
-    rem += spacing ? Number(spacing[1]) / 4 : FLEXIBLE_COLUMN_MIN_REM;
+    // A percentage column scales with the table, so it needs a smaller floor;
+    // counting it as unsized forced tables with several of them to scroll.
+    const percent = /(?:^|\s)w-\[\d+%\](?:\s|$)/.test(col.width ?? "");
+    rem += spacing
+      ? Number(spacing[1]) / 4
+      : percent
+        ? PERCENT_COLUMN_MIN_REM
+        : FLEXIBLE_COLUMN_MIN_REM;
   }
   return `${rem}rem`;
 }
+
+/** Width of the actions column by the most slots any row uses; the table is
+ *  fixed-layout in places, where a column does not grow to fit its buttons. */
+const ACTIONS_WIDTH = [
+  { className: "w-12", rem: 3 },
+  { className: "w-12", rem: 3 },
+  { className: "w-20", rem: 5 },
+  { className: "w-28", rem: 7 },
+] as const;
+/** Fits the longest translated label of a `showLabel` action. */
+const LABELLED_ACTION_WIDTH = { className: "w-48", rem: 12 } as const;
 
 const alignClass = { left: "text-left", right: "text-right", center: "text-center" } as const;
 
@@ -241,6 +267,7 @@ function DataTableCell({ children, className }: { children: React.ReactNode; cla
     <TableCell
       ref={cellRef}
       tabIndex={overflowing ? 0 : undefined}
+      title={overflowing ? fullValue : undefined}
       aria-describedby={overflowing ? descriptionId : undefined}
       className={cn(
         className,
@@ -268,20 +295,23 @@ function DataTableCell({ children, className }: { children: React.ReactNode; cla
     </TableCell>
   );
 
-  if (!overflowing) return cell;
-
+  // The wrapper is unconditional: adding it only once a cell overflows would
+  // remount the <td>, leaving the observers on a detached node that then reports
+  // no overflow and takes the full value away again.
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={overflowing && open} onOpenChange={setOpen}>
       <PopoverAnchor asChild>{cell}</PopoverAnchor>
-      <PopoverContent
-        id={descriptionId}
-        role="tooltip"
-        align="start"
-        className="max-h-60 max-w-[min(24rem,calc(100vw-2rem))] overflow-auto whitespace-normal break-words p-3 text-sm"
-        onOpenAutoFocus={(event) => event.preventDefault()}
-      >
-        {fullValue}
-      </PopoverContent>
+      {overflowing && (
+        <PopoverContent
+          id={descriptionId}
+          role="tooltip"
+          align="start"
+          className="max-h-60 max-w-[min(24rem,calc(100vw-2rem))] overflow-auto whitespace-normal break-words p-3 text-sm"
+          onOpenAutoFocus={(event) => event.preventDefault()}
+        >
+          {fullValue}
+        </PopoverContent>
+      )}
     </Popover>
   );
 }
@@ -325,6 +355,7 @@ export function DataTable<T>({
   data,
   getRowId,
   rowActions,
+  rowControl,
   onRowClick,
   getRowHref,
   getRowLabel,
@@ -433,7 +464,13 @@ export function DataTable<T>({
   const showToolbar = Boolean(searchable || toolbar);
   const checkboxCol = selectable ? 1 : 0;
   const rowInteractionCol = onRowClick || getRowHref ? 1 : 0;
-  const colCount = columns.length + checkboxCol + rowInteractionCol + (rowActions ? 1 : 0);
+  const colCount =
+    columns.length + checkboxCol + rowInteractionCol + (rowActions ? 1 : 0) + (rowControl ? 1 : 0);
+  // Every row of the data, not only the page, so paging never moves columns.
+  const allRowActions = rowActions ? data.map(rowActions) : [];
+  const actionsWidth = allRowActions.some((actions) => actions.some((a) => a.showLabel))
+    ? LABELLED_ACTION_WIDTH
+    : ACTIONS_WIDTH[Math.max(0, ...allRowActions.map((a) => rowActionSlots(a.length)))];
 
   const allSelected =
     selectable && selectedIds && data.length > 0 && data.every((r) => selectedIds.has(getRowId(r)));
@@ -536,7 +573,15 @@ export function DataTable<T>({
                 style={
                   tableClassName?.includes("min-w-")
                     ? undefined
-                    : { minWidth: fixedLayoutMinWidth(columns, Boolean(selectable)) }
+                    : {
+                        minWidth: fixedLayoutMinWidth(
+                          columns,
+                          (selectable ? 4 : 0) +
+                            (rowActions ? actionsWidth.rem : 0) +
+                            // Tailwind spacing: w-12 is 3rem.
+                            (rowControl ? Number(rowControl.width.replace("w-", "")) / 4 : 0),
+                        ),
+                      }
                 }
               >
                 <TableHeader>
@@ -633,7 +678,12 @@ export function DataTable<T>({
                         </TableHead>
                       )}
                       {rowActions && (
-                        <TableHead className="w-12">
+                        <TableHead className={actionsWidth.className}>
+                          <span className="sr-only">{t("actionsColumn")}</span>
+                        </TableHead>
+                      )}
+                      {rowControl && (
+                        <TableHead className={rowControl.width}>
                           <span className="sr-only">{t("actionsColumn")}</span>
                         </TableHead>
                       )}
@@ -725,7 +775,12 @@ export function DataTable<T>({
                           )}
                           {rowActions && (
                             <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                              {rowActions(row)}
+                              <RowActions actions={rowActions(row)} />
+                            </TableCell>
+                          )}
+                          {rowControl && (
+                            <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                              {rowControl.cell(row)}
                             </TableCell>
                           )}
                         </>

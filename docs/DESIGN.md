@@ -466,7 +466,9 @@ landing, sign-in/sign-up flows) shares one `PublicTopBar`
 
 - **Sticky, at least 64 px, hairline bottom border.** The header wraps at narrow
   widths and enlarged text, and publishes its measured height for unobscured
-  skip/section targets. `sticky top-0` with a blurred
+  skip/section targets; a script that scrolls to a section calls
+  `syncPublicHeaderHeight()` first, because the observer behind that value
+  runs a frame late. `sticky top-0` with a blurred
   `background` wash so content scrolls beneath it; it never hides on scroll.
   Pages that own the viewport (certificate PDF) keep it as a fixed row.
 - **Wordmark leading, controls trailing.** `Brand` at the default size, always
@@ -1111,16 +1113,26 @@ Tables and lists:
   a field picker plus an ascending/descending toggle above them, sharing the
   table's persisted sort (the picker edits the primary key).
   A fixed-layout table keeps a minimum width (14 rem per unsized column plus
-  the sized ones) and scrolls rather than letting a flexible column collapse
-  under its neighbor. Size a status column for its longest translated label.
+  the sized ones; a percentage column counts 9 rem) and scrolls rather than
+  letting a flexible column collapse under its neighbor. Size a status column
+  for its longest translated label.
+- Row context actions go through `DataTable` `rowActions`, which renders
+  `RowActions`: icon buttons with their name on hover, at most three slots,
+  and beyond three actions two buttons plus a "⋯" menu. The column is sized
+  from the busiest row. Text (`showLabel`) is only for a row's single action
+  that applies at once and has no self-explanatory icon (revoke, undo). Don't
+  hand-roll buttons or menus there; a drag handle or a primary claim button uses `rowControl`, which declares
+  its width.
+- Sibling tables with the same columns (grouped lists) declare column widths,
+  so they line up.
 - Record metadata in a header is label + value (`Grants` muted, `Participant`
   in foreground weight), not a lowercase sentence fragment.
 - Bulk actions appear only after selection and state what set they affect.
 - Wide operational tables preserve readable column widths and scroll
   horizontally instead of compressing every field into an overlapping grid.
   Long free-text cells may truncate to preserve dense table geometry. When a
-  cell's content overflows, the cell becomes keyboard-focusable and opens the
-  full value on focus or press; its accessible name remains the visible cell
+  cell's content overflows, the cell shows the full value on hover, becomes
+  keyboard-focusable and opens it on focus or press; its accessible name remains the visible cell
   text. Use wrapping or clamping when the column allows it. Row actions stay in
   a stable trailing column. Primary create actions for a table align to that
   trailing edge, close to the side-panel origin.
@@ -1288,7 +1300,8 @@ product bug, not a styling choice.**
   navigation-bar items, overlays on the live camera — uses the shared cap in
   `apps/mobile/theme/dynamic-type.ts`, and capped single-line labels shrink to
   fit rather than truncate. Side-by-side label/value rows (`InfoRow`) stack
-  the value under its label at accessibility sizes.
+  the value under its label at accessibility sizes, and at any size when the
+  value does not fit beside it.
 - Charts expose exact values outside hover-only tooltips (table or text
   alternative for every chart).
 - Pointer targets are at least 24×24 CSS px everywhere and 44 px on coarse
@@ -1558,15 +1571,13 @@ architecture: [`mobile.md`](./mobile.md).**
   the full display width and panes apply their own reading limits. Sheets keep
   their content cap. Every screen paints `colors.background` (stacks get it from
   `useTabStackScreenOptions` and the root navigator), never the fixed-black
-  navigation canvas. Top-level titles share one bar row beside a rail
+  navigation canvas. Top-level titles share one bar row beside a side column
   (`useBarTitleOptions`). A capped form column in an expanded window starts at
   the leading edge under the native title instead of floating centered.
   Nothing may remount or reset on a resize, because foldables resize mid-task. Details in
   [`mobile.md`](./mobile.md#foldables-and-large-screens).
-  On iOS, landscape windows at least 600 pt tall use a leading navigation rail;
-  portrait and narrower split-screen windows keep bottom navigation. A system
-  side column takes precedence over the app's leading rail. Content clears the
-  rail and reflows without remounting; iPad retains native horizontal headers.
+  iPad keeps bottom tabs in both orientations, never a sidebar. A foldable iPhone's
+  side column is the system's own tab bar. Content reflows without remounting.
 - **Tab budget is hard.** Every platform uses the custom Expo Router shell in
   `components/router-tabs.tsx`: iOS 26+ renders Liquid Glass surfaces, while
   earlier iOS and Android use the same geometry with solid surfaces. Five total

@@ -29,6 +29,8 @@ import {
   DEFAULT_LIVE_CONFIG,
   type LiveScreenConfig,
   liveConfigFrom,
+  readTvState,
+  readTvVenueConfig,
   revalidateTvState,
   revalidateTvVenueConfig,
   setTvLanguage,
@@ -72,32 +74,39 @@ export default function TvControlPage() {
   const [languageBusy, setLanguageBusy] = useState(false);
   const initializedRef = useRef(false);
 
-  const load = useCallback(async () => {
-    try {
-      const [next, venue] = await Promise.all([revalidateTvState(), revalidateTvVenueConfig()]);
-      setCurrent(next);
-      setTvLanguageState(venue.language);
-      setLoadError(null);
-      // Only seed the draft from reality on first load — later operator updates
-      // must not clobber an in-progress edit.
-      if (!initializedRef.current) {
-        initializedRef.current = true;
-        if (isTvControlMode(next.mode)) setMode(next.mode);
-        if (next.mode === "live") setLiveConfig(liveConfigFrom(next.payload));
+  const load = useCallback(
+    async (fresh = true) => {
+      try {
+        const [next, venue] = await Promise.all(
+          fresh
+            ? [revalidateTvState(), revalidateTvVenueConfig()]
+            : [readTvState(), readTvVenueConfig()],
+        );
+        setCurrent(next);
+        setTvLanguageState(venue.language);
+        setLoadError(null);
+        // Only seed the draft from reality on first load — later operator updates
+        // must not clobber an in-progress edit.
+        if (!initializedRef.current) {
+          initializedRef.current = true;
+          if (isTvControlMode(next.mode)) setMode(next.mode);
+          if (next.mode === "live") setLiveConfig(liveConfigFrom(next.payload));
+        }
+      } catch (err) {
+        const message = apiErrorText(err, t, t("couldNotLoadTvMode"));
+        // A background refresh failure (SSE hiccup) still has data on screen and
+        // just toasts; only a failed *initial* load blocks the region. Checking
+        // the ref (not `current`, which would make `load` itself unstable and
+        // re-trigger the effect that calls it) keeps this a one-shot decision.
+        if (!initializedRef.current) setLoadError(message);
+        else toast.error(message, t("toastTvScreens"));
       }
-    } catch (err) {
-      const message = apiErrorText(err, t, t("couldNotLoadTvMode"));
-      // A background refresh failure (SSE hiccup) still has data on screen and
-      // just toasts; only a failed *initial* load blocks the region. Checking
-      // the ref (not `current`, which would make `load` itself unstable and
-      // re-trigger the effect that calls it) keeps this a one-shot decision.
-      if (!initializedRef.current) setLoadError(message);
-      else toast.error(message, t("toastTvScreens"));
-    }
-  }, [t]);
+    },
+    [t],
+  );
 
   useEffect(() => {
-    if (canControl) void load();
+    if (canControl) void load(false);
   }, [canControl, load]);
 
   // Authenticated TV stream keeps every operator's control page in sync. The

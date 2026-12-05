@@ -1,5 +1,7 @@
 "use client";
 
+import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { LockKeyIcon } from "@phosphor-icons/react/dist/csr/LockKey";
@@ -9,7 +11,7 @@ import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
@@ -18,14 +20,16 @@ import { Modal } from "@/components/common/modal";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { companyDescription } from "@/lib/company";
 import { eventDateFormat } from "@/lib/datetime";
-import { invalidateDiary } from "@/lib/diary";
+import { DIARY_KEY, DIARY_SPONSORS_KEY } from "@/lib/diary";
 import { useLocale } from "@/lib/i18n";
 import { initials } from "@/lib/initials";
+import { invalidateServerState, peekServerState, writeServerState } from "@/lib/server-state";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { type DiaryMark, FavouritesToggle, NoteDialog, type SponsorCard } from "./diary-actions";
@@ -153,51 +157,38 @@ function CompanyBadge({ item, size = "md" }: { item: CollectionItem; size?: "md"
 export function CompanyCollection({ nameOf }: { nameOf: ChallengeName }) {
   const { t, language } = useLocale();
   const isMobile = useIsMobile();
-  const [collection, setCollection] = useState<SponsorCollection | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [retryNonce, setRetryNonce] = useState(0);
   const [favouritesOnly, setFavouritesOnly] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [noteTarget, setNoteTarget] = useState<(DiaryMark & { title: string }) | null>(null);
   const [removeTarget, setRemoveTarget] = useState<CollectionItem | null>(null);
-  const loaded = useRef(false);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: retryNonce is a ping-only trigger.
-  useEffect(() => {
-    let cancelled = false;
-    setLoadError(null);
-    api
-      .get<SponsorCollection>("/api/me/diary/sponsors")
-      .then((r) => {
-        if (cancelled) return;
-        loaded.current = true;
-        setCollection(r);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        const message = apiErrorText(err, t, t("diaryCompaniesCouldNotLoad"));
-        if (loaded.current) toast.error(message, t("diaryCompaniesTab"));
-        else setLoadError(message);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [retryNonce, t]);
+  const {
+    data: collection,
+    error,
+    refetch,
+  } = useLiveQuery(
+    (signal) => api.get<SponsorCollection>("/api/me/diary/sponsors", { signal }),
+    domainScope(SSE_TOPICS.SPONSORS),
+    [EVENTS.DOMAIN_CHANGED],
+    { resourceKey: DIARY_SPONSORS_KEY },
+  );
+  const loadError = error ? apiErrorText(error, t, t("diaryCompaniesCouldNotLoad")) : null;
 
   const dateFormat = useMemo(() => eventDateFormat(language, "date"), [language]);
 
   function updateItem(enterpriseId: number, entry: CollectionItem["entry"]) {
-    setCollection((current) =>
-      current
-        ? withCounts(
-            sortItems(
-              current.items.map((item) =>
-                item.enterpriseId === enterpriseId ? { ...item, entry } : item,
-              ),
-            ),
-          )
-        : current,
+    invalidateServerState(DIARY_KEY);
+    const current = peekServerState<SponsorCollection>(DIARY_SPONSORS_KEY) ?? collection;
+    if (!current) return;
+    writeServerState(
+      DIARY_SPONSORS_KEY,
+      withCounts(
+        sortItems(
+          current.items.map((item) =>
+            item.enterpriseId === enterpriseId ? { ...item, entry } : item,
+          ),
+        ),
+      ),
     );
   }
 
@@ -211,7 +202,6 @@ export function CompanyCollection({ nameOf }: { nameOf: ChallengeName }) {
         `/api/me/diary/${entry.id}`,
         body,
       );
-      invalidateDiary();
       updateItem(item.enterpriseId, {
         id: entry.id,
         starred: next.starred,
@@ -245,7 +235,6 @@ export function CompanyCollection({ nameOf }: { nameOf: ChallengeName }) {
     setBusyId(item.entry.id);
     try {
       await api.delete(`/api/me/diary/${item.entry.id}`);
-      invalidateDiary();
       updateItem(item.enterpriseId, null);
       setRemoveTarget(null);
       toast.success(t("diaryRemoved"), { compactTitle: t("diaryRemoveTitle") });
@@ -257,9 +246,7 @@ export function CompanyCollection({ nameOf }: { nameOf: ChallengeName }) {
   }
 
   if (loadError) {
-    return (
-      <ContextualError message={loadError} onRetry={() => setRetryNonce((value) => value + 1)} />
-    );
+    return <ContextualError message={loadError} onRetry={refetch} />;
   }
   if (!collection) {
     return (

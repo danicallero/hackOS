@@ -186,7 +186,7 @@ export default function SchedulePage() {
     (id) => REQUIRED_COLUMNS.includes(id) || !tableConfig.hidden.includes(id),
   );
   // H59: intrinsic min-width with fixed layout inflates columns in Firefox.
-  const minWidth = visibleColumns.reduce((sum, id) => sum + columnWidths[id], canEdit ? 160 : 0);
+  const minWidth = visibleColumns.reduce((sum, id) => sum + columnWidths[id], canEdit ? 184 : 0);
 
   // H59: the draft's index is the slot between rows where "+" was clicked;
   // a day key without an existing group creates a new date section.
@@ -399,7 +399,7 @@ export default function SchedulePage() {
                 {visibleColumns.map((id) => (
                   <col key={id} style={{ width: columnWidths[id] }} />
                 ))}
-                {canEdit && <col style={{ width: 96 }} />}
+                {canEdit && <col style={{ width: 120 }} />}
               </colgroup>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">

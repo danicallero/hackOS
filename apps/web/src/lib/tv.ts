@@ -63,8 +63,9 @@ export const getTvVenueConfig = (signal?: AbortSignal) =>
 export const TV_STATE_KEY = ["tv", "mode"] as const;
 export const TV_CONFIG_KEY = ["tv", "config"] as const;
 /** Reuses a read younger than 30 s. */
+export const readTvState = () => readServerState(TV_STATE_KEY, getTvState);
 export const readTvVenueConfig = () => readServerState(TV_CONFIG_KEY, getTvVenueConfig);
-/** Always reads the API, joining a read already in flight (control page load and SSE refresh). */
+/** Always reads the API, joining a read already in flight (operator retry and SSE refresh). */
 export const revalidateTvState = () => revalidateServerState(TV_STATE_KEY, getTvState);
 export const revalidateTvVenueConfig = () => revalidateServerState(TV_CONFIG_KEY, getTvVenueConfig);
 

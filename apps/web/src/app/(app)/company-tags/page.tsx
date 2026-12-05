@@ -17,6 +17,7 @@ import { QrCodeIcon } from "@phosphor-icons/react/dist/csr/QrCode";
 import { ScanIcon } from "@phosphor-icons/react/dist/csr/Scan";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { type Column, DataTable } from "@/components/common/data-table";
@@ -26,6 +27,7 @@ import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { VisibilityBadge } from "@/components/common/publication-status";
+import { type RowAction, RowActions } from "@/components/common/row-actions";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
 import { CompanyTagChip } from "@/components/sponsors/company-tag-chip";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -34,7 +36,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
@@ -125,56 +126,44 @@ function TagList({ stand }: { stand: StandSummary }) {
   );
 }
 
-function RowMenu({
-  stand,
-  actions,
-  t,
-}: {
-  stand: StandSummary;
-  actions: StandActions;
-  t: Translate;
-}) {
+function standRowActions(
+  stand: StandSummary,
+  actions: StandActions,
+  t: Translate,
+  open: (href: string) => void,
+): RowAction[] {
   const busy = actions.busy?.id === stand.enterpriseId;
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <IconButton
-          variant="ghost"
-          size="icon-lg"
-          className="md:size-[var(--control-height-compact)]"
-          label={t("standActionsFor", { name: stand.name })}
-          disabled={busy}
-          loading={busy}
-        >
-          <DotsThreeIcon aria-hidden="true" className="size-4" />
-        </IconButton>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={() => actions.onGenerateQr(stand)}>
-          <QrCodeIcon aria-hidden="true" />
-          {t("standTagGenerateQr")}
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => actions.onLinkNfc(stand)}>
-          <ContactlessPaymentIcon aria-hidden="true" />
-          {t("standTagLinkNfc")}
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          disabled={stand.latestQrTagId === null}
-          onSelect={() => actions.onDownloadQr(stand)}
-        >
-          <DownloadSimpleIcon aria-hidden="true" />
-          {t("standDownloadQrSvg")}
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link href={`/enterprises/${stand.enterpriseId}?tab=stand`}>
-            <ArrowSquareOutIcon aria-hidden="true" />
-            {t("standOpenEnterprise")}
-          </Link>
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+  return [
+    {
+      id: "qr",
+      label: t("standTagGenerateQr"),
+      icon: <QrCodeIcon aria-hidden="true" />,
+      loading: busy && actions.busy?.action === "qr",
+      disabled: busy,
+      onSelect: () => actions.onGenerateQr(stand),
+    },
+    {
+      id: "nfc",
+      label: t("standTagLinkNfc"),
+      icon: <ContactlessPaymentIcon aria-hidden="true" />,
+      disabled: busy,
+      onSelect: () => actions.onLinkNfc(stand),
+    },
+    {
+      id: "download",
+      label: t("standDownloadQrSvg"),
+      icon: <DownloadSimpleIcon aria-hidden="true" />,
+      loading: busy && actions.busy?.action === "download",
+      disabled: busy || stand.latestQrTagId === null,
+      onSelect: () => actions.onDownloadQr(stand),
+    },
+    {
+      id: "open",
+      label: t("standOpenEnterprise"),
+      icon: <ArrowSquareOutIcon aria-hidden="true" />,
+      onSelect: () => open(`/enterprises/${stand.enterpriseId}?tab=stand`),
+    },
+  ];
 }
 
 function buildColumns(t: Translate, actions: StandActions): Column<StandSummary>[] {
@@ -219,10 +208,12 @@ function buildColumns(t: Translate, actions: StandActions): Column<StandSummary>
 function StandMobileRow({
   stand,
   actions,
+  rowActions,
   t,
 }: {
   stand: StandSummary;
   actions: StandActions;
+  rowActions: RowAction[];
   t: Translate;
 }) {
   return (
@@ -242,7 +233,7 @@ function StandMobileRow({
       </div>
       <div className="flex shrink-0 items-center gap-1">
         <ScannableSwitch stand={stand} actions={actions} t={t} />
-        <RowMenu stand={stand} actions={actions} t={t} />
+        <RowActions actions={rowActions} slots={1} />
       </div>
     </div>
   );
@@ -256,6 +247,7 @@ function errorText(err: unknown, t: Translate, fallback: Parameters<Translate>[0
 
 export default function CompanyTagsPage() {
   const { t } = useLocale();
+  const router = useRouter();
   const isMobile = useIsMobile();
   const canManage = useCan(CAPABILITIES.SPONSORS_MANAGE);
   const [stands, setStands] = useState<StandSummary[]>([]);
@@ -627,8 +619,15 @@ export default function CompanyTagsPage() {
           data={filtered}
           getRowId={(s) => String(s.enterpriseId)}
           stateKey="stands-list"
-          rowActions={(s) => <RowMenu stand={s} actions={actions} t={t} />}
-          renderMobileRow={(s) => <StandMobileRow stand={s} actions={actions} t={t} />}
+          rowActions={(s) => standRowActions(s, actions, t, router.push)}
+          renderMobileRow={(s) => (
+            <StandMobileRow
+              stand={s}
+              actions={actions}
+              rowActions={standRowActions(s, actions, t, router.push)}
+              t={t}
+            />
+          )}
           pageSize={25}
           loading={loading}
           error={

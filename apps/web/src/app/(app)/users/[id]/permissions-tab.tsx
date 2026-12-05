@@ -4,10 +4,11 @@
 // memberships (H43).
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { ShieldIcon } from "@phosphor-icons/react/dist/csr/Shield";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { IconButton } from "@/components/common/icon-button";
@@ -15,11 +16,15 @@ import { MultiSelect } from "@/components/common/multi-select";
 import { SectionCard } from "@/components/common/section-card";
 import { Spinner } from "@/components/common/spinner";
 import { Button } from "@/components/ui/button";
+import { useLiveQuery } from "@/hooks/use-live-query";
+import { useLiveReload } from "@/hooks/use-live-reload";
 import { useRoles } from "@/hooks/use-roles";
+import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { capabilityDescription, prettifyCapability } from "@/lib/capability-presentation";
 import { useLocale } from "@/lib/i18n";
+import { enterprisesResource, fetchListResource } from "@/lib/list-resources";
 import { rolesApi } from "@/lib/roles-api";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
@@ -166,42 +171,26 @@ function EnterpriseMemberships({
   onChanged: () => void | Promise<void>;
 }) {
   const { t } = useLocale();
-  const [enterprises, setEnterprises] = useState<{ id: number; name: string }[] | null>(null);
-  const [allEnterprises, setAllEnterprises] = useState<EnterpriseSummary[]>([]);
   const [busy, setBusy] = useState(false);
-  const [membershipsFailed, setMembershipsFailed] = useState(false);
-  const [directoryFailed, setDirectoryFailed] = useState(false);
   const canManage = useCan(CAPABILITIES.SPONSORS_MANAGE);
-
-  const loadMemberships = useCallback(() => {
-    let cancelled = false;
-    setMembershipsFailed(false);
-    api
-      .get<{ enterprises: { id: number; name: string }[] }>(`/api/users/${userId}/enterprises`)
-      .then((r) => {
-        if (!cancelled) setEnterprises(r.enterprises);
-      })
-      .catch(() => {
-        if (!cancelled) setMembershipsFailed(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]);
-
-  useEffect(loadMemberships, [loadMemberships]);
-
-  const loadDirectory = useCallback(() => {
-    setDirectoryFailed(false);
-    api
-      .get<{ enterprises: EnterpriseSummary[] }>("/api/enterprises")
-      .then((r) => setAllEnterprises(r.enterprises))
-      .catch(() => setDirectoryFailed(true));
-  }, []);
-
-  useEffect(() => {
-    if (canManage) loadDirectory();
-  }, [canManage, loadDirectory]);
+  const sponsorScope = domainScope(SSE_TOPICS.SPONSORS);
+  const memberships = useServerResource(["users", userId, "enterprises"], (signal) =>
+    api.get<{ enterprises: { id: number; name: string }[] }>(`/api/users/${userId}/enterprises`, {
+      signal,
+    }),
+  );
+  const directory = useLiveQuery(
+    (signal) =>
+      fetchListResource<{ enterprises: EnterpriseSummary[] }>(enterprisesResource, signal),
+    sponsorScope,
+    [EVENTS.DOMAIN_CHANGED],
+    { enabled: canManage, resourceKey: enterprisesResource.key },
+  );
+  useLiveReload(sponsorScope, [EVENTS.DOMAIN_CHANGED], memberships.reload, { enabled: canManage });
+  const enterprises = memberships.data?.enterprises ?? null;
+  const allEnterprises = directory.data?.enterprises ?? [];
+  const { error: membershipsFailed, reload: loadMemberships } = memberships;
+  const { error: directoryFailed, refetch: loadDirectory } = directory;
 
   const memberIds = new Set((enterprises ?? []).map((e) => e.id));
   const addable = allEnterprises.filter((enterprise) => !memberIds.has(enterprise.id));
@@ -240,15 +229,18 @@ function EnterpriseMemberships({
         ) : undefined
       }
     >
-      {directoryFailed && (
+      {Boolean(directoryFailed) && (
         <ContextualError
           className="mb-3"
           message={t("couldNotLoadEnterprises")}
-          onRetry={loadDirectory}
+          onRetry={() => loadDirectory()}
         />
       )}
       {membershipsFailed ? (
-        <ContextualError message={t("couldNotLoadEnterprises")} onRetry={() => loadMemberships()} />
+        <ContextualError
+          message={apiErrorText(membershipsFailed, t, t("couldNotLoadEnterprises"))}
+          onRetry={loadMemberships}
+        />
       ) : enterprises === null ? (
         <Spinner className="size-4" />
       ) : enterprises.length === 0 ? (

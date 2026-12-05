@@ -1,16 +1,20 @@
 "use client";
 
+import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { LightningIcon } from "@phosphor-icons/react/dist/csr/Lightning";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { Modal } from "@/components/common/modal";
 import { Spinner } from "@/components/common/spinner";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Input } from "@/components/ui/input";
+import { useLiveReload } from "@/hooks/use-live-reload";
+import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
+import { grantRulesKey } from "@/lib/permissions-resources";
 import { normalizeSearchText } from "@/lib/search-text";
 import { toast } from "@/lib/toast";
 import type { RoleGrantRule } from "@/lib/types";
@@ -46,31 +50,34 @@ export function GrantRulesOverviewModal({
   onSelectRule: (rule: RoleGrantRule) => void;
 }) {
   const { t } = useLocale();
-  const [rules, setRules] = useState<RoleGrantRule[]>([]);
-  const [loading, setLoading] = useState(true);
+  const {
+    data: rules,
+    loading,
+    error,
+    reload,
+  } = useServerResource(
+    grantRulesKey(),
+    (signal) => api.get<RoleGrantRule[]>("/api/role-grant-rules", { signal }),
+    { enabled: open },
+  );
+  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], reload, {
+    enabled: open,
+  });
+  useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], reload, {
+    enabled: open,
+  });
   const [query, setQuery] = useState("");
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      setRules(await api.get<RoleGrantRule[]>("/api/role-grant-rules"));
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotLoadGrantRules")), t("toastGrantRules"));
-    } finally {
-      setLoading(false);
-    }
-  }, [t]);
-
   useEffect(() => {
-    if (open) {
-      load();
+    if (open && error) {
+      toast.error(apiErrorText(error, t, t("couldNotLoadGrantRules")), t("toastGrantRules"));
     }
-  }, [open, load]);
+  }, [open, error, t]);
 
   const filtered = useMemo(() => {
     const needle = normalizeSearchText(query);
-    if (!needle) return rules;
-    return rules.filter((rule) =>
+    if (!needle) return rules ?? [];
+    return (rules ?? []).filter((rule) =>
       normalizeSearchText(
         [rule.roleName, rule.enterpriseName ?? "", ruleTriggerLabel(rule, t)].join(" "),
       ).includes(needle),

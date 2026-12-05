@@ -1,7 +1,6 @@
 "use client";
 
 import { BrainIcon } from "@phosphor-icons/react/dist/csr/Brain";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import type { Column } from "@/components/common/data-table";
@@ -10,12 +9,6 @@ import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -30,7 +23,9 @@ import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
+import { expireServerStatePrefix } from "@/lib/server-state";
 import { toast } from "@/lib/toast";
+import { libraryRowActions } from "./library-row-actions";
 import { LibraryToolbar } from "./library-toolbar";
 
 interface Area {
@@ -78,6 +73,7 @@ export function KnowledgeManager() {
     setSaving(true);
     try {
       await action();
+      expireServerStatePrefix(["helpdesk", "topics"]);
       toast.success(success, { compactTitle: toastTitle });
       load();
       return true;
@@ -156,39 +152,22 @@ export function KnowledgeManager() {
         filteredEmpty={{ active: search.trim().length > 0, onClear: () => setSearch("") }}
         error={error ? { message: error, onRetry: () => load() } : undefined}
         empty={{ title: t("noKnowledgeYetTitle") }}
-        rowActions={(row) => (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm">
-                <DotsThreeIcon aria-hidden="true" />
-                <span className="sr-only">{t("openMenuAria")}</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onSelect={() => {
-                  setEditing(row);
-                  setName(row.name);
-                }}
-              >
-                {t("rename")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => {
-                  setMerging(row);
-                  setTarget("");
-                }}
-              >
-                {t("mergeKnowledge")}
-              </DropdownMenuItem>
-              {row.helpers + row.requests === 0 && (
-                <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(row)}>
-                  {t("deleteAction")}
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+        rowActions={(row) =>
+          libraryRowActions(t, {
+            onEdit: () => {
+              setEditing(row);
+              setName(row.name);
+            },
+            merge: {
+              label: t("mergeKnowledge"),
+              onSelect: () => {
+                setMerging(row);
+                setTarget("");
+              },
+            },
+            onDelete: row.helpers + row.requests === 0 ? () => setDeleting(row) : undefined,
+          })
+        }
       />
       <SidePanelEditor
         open={editing !== undefined}

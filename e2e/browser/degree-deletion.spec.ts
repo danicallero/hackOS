@@ -46,8 +46,7 @@ for (const language of ["en", "es", "gl"] as const) {
       });
       await page.goto("/settings/libraries?tab=degrees");
       const row = page.locator("tr", { hasText: "Computer Engineering" });
-      await row.getByRole("button").click();
-      await page.getByRole("menuitem", { name: /^(Delete|Eliminar)$/ }).click();
+      await row.getByRole("button", { name: /^(Delete|Eliminar)$/ }).click();
       const dialog = page.getByRole("alertdialog");
       await dialog.getByRole("button", { name: /^(Delete|Eliminar)$/ }).click();
       await expect(page.getByText(messages[language], { exact: true })).toBeVisible();

@@ -5,12 +5,13 @@
 // preferences; this only decides whether the job runs and how early. One
 // draft and one save footer for the category (R011).
 
+import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import {
   type NotificationAutomationSettings,
   SCHEDULE_REMINDER_LEAD_MINUTES_MAX,
   SCHEDULE_REMINDER_LEAD_MINUTES_MIN,
 } from "@hackos/shared/notification-automation";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { FormActions } from "@/components/common/form-actions";
 import { SectionCard } from "@/components/common/section-card";
@@ -18,6 +19,8 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
+import { useLiveReload } from "@/hooks/use-live-reload";
+import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -45,8 +48,6 @@ const sameDraft = (a: Draft, b: Draft) =>
 
 export function NotificationsTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const { t } = useLocale();
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [saved, setSaved] = useState<Draft | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [pending, setPending] = useState(false);
@@ -55,26 +56,21 @@ export function NotificationsTab({ onDirtyChange }: { onDirtyChange: (dirty: boo
   const invalid = draft?.scheduleRemindersEnabled && draft.scheduleReminderLeadMinutes === null;
   const [saveState, setSaveState] = useCategorySaveState(isDirty, onDirtyChange);
 
-  const load = useCallback(async () => {
-    setStatus("loading");
-    setLoadError(null);
-    try {
-      const settings = await api.get<NotificationAutomationSettings>(
-        "/api/notifications/automation",
-      );
-      const next = toDraft(settings);
-      setSaved(next);
-      setDraft(next);
-      setStatus("ready");
-    } catch (err) {
-      setLoadError(apiErrorText(err, t, t("couldNotLoadNotificationSettings")));
-      setStatus("error");
-    }
-  }, [t]);
+  const resource = useServerResource(["/api/notifications/automation"], (signal) =>
+    api.get<NotificationAutomationSettings>("/api/notifications/automation", { signal }),
+  );
 
+  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], resource.reload);
+  const previous = useRef<Draft | null>(null);
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (!resource.data) return;
+    const before = previous.current;
+    const next = toDraft(resource.data);
+
+    setSaved(next);
+    previous.current = next;
+    setDraft((current) => (current && before && !sameDraft(before, current) ? current : next));
+  }, [resource.data]);
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -89,6 +85,7 @@ export function NotificationsTab({ onDirtyChange }: { onDirtyChange: (dirty: boo
           scheduleReminderLeadMinutes: draft.scheduleReminderLeadMinutes ?? undefined,
         },
       );
+      resource.mutate(settings);
       const next = toDraft(settings);
       setSaved(next);
       setDraft(next);
@@ -105,15 +102,15 @@ export function NotificationsTab({ onDirtyChange }: { onDirtyChange: (dirty: boo
     }
   }
 
-  if (status === "error") {
+  if (resource.error) {
     return (
       <ContextualError
-        message={loadError ?? t("couldNotLoadNotificationSettings")}
-        onRetry={() => void load()}
+        message={apiErrorText(resource.error, t, t("couldNotLoadNotificationSettings"))}
+        onRetry={resource.reload}
       />
     );
   }
-  if (status === "loading" || !draft) {
+  if (!draft) {
     return (
       <div className="space-y-4" role="status" aria-busy="true" aria-label={t("loading")}>
         <Skeleton className="h-[var(--control-height-default)] w-48" />

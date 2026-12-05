@@ -208,6 +208,7 @@ export function EditableTextCell({
         onKeyDown={handleScheduleGridKeyDown}
         data-schedule-focusable="true"
         data-schedule-activate="true"
+        title={value || undefined}
         className="button-interaction hover:bg-muted -mx-1 block w-full truncate rounded px-1 py-0.5 text-left"
       >
         {value || <span className="text-muted-foreground">{placeholder ?? "—"}</span>}
@@ -480,6 +481,7 @@ export function EditableAudienceCell({
         <button
           type="button"
           disabled={saving}
+          title={audienceSummary(audiences, t, audienceRoles.names)}
           className="button-interaction hover:bg-muted -mx-1 block w-full truncate rounded px-1 py-0.5 text-left"
           onKeyDown={handleScheduleGridKeyDown}
           data-schedule-focusable="true"
@@ -744,6 +746,7 @@ export function EditableOwnersCell({
       <PopoverTrigger asChild>
         <button
           type="button"
+          title={ownerNames(item) || undefined}
           className="button-interaction hover:bg-muted -mx-1 block w-full truncate rounded px-1 py-0.5 text-left"
           onKeyDown={handleScheduleGridKeyDown}
           data-schedule-focusable="true"

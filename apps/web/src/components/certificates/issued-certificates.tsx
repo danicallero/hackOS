@@ -1,20 +1,14 @@
 "use client";
 
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
+import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
+import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { useState } from "react";
 import { type Column, DataTable } from "@/components/common/data-table";
-import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
 import { SectionCard } from "@/components/common/section-card";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -134,46 +128,33 @@ export function IssuedCertificates() {
             : undefined
         }
         rowActions={(c) =>
-          c.revokedAt ? null : (
-            <div className="flex items-center justify-end gap-1">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={pending}
-                onClick={() => void run(() => certificatesApi.download(c.id))}
-              >
-                <DownloadSimpleIcon />
-                {t("certificateDownload")}
-              </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <IconButton variant="ghost" label={c.recipientName}>
-                    <DotsThreeIcon />
-                  </IconButton>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem asChild>
-                    <a
-                      href={`/verify/${encodeURIComponent(c.code)}`}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {t("certificateVerifyTitle")}
-                    </a>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onSelect={() => {
-                      setReason("");
-                      setRevoking(c);
-                    }}
-                  >
-                    {t("certificateRevoke")}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          )
+          c.revokedAt
+            ? []
+            : [
+                {
+                  id: "download",
+                  label: t("certificateDownload"),
+                  icon: <DownloadSimpleIcon aria-hidden="true" />,
+                  onSelect: () => void run(() => certificatesApi.download(c.id)),
+                  disabled: pending,
+                },
+                {
+                  id: "verify",
+                  label: t("certificateVerifyTitle"),
+                  icon: <ArrowSquareOutIcon aria-hidden="true" />,
+                  href: `/verify/${encodeURIComponent(c.code)}`,
+                },
+                {
+                  id: "revoke",
+                  label: t("certificateRevoke"),
+                  icon: <ProhibitIcon aria-hidden="true" />,
+                  onSelect: () => {
+                    setReason("");
+                    setRevoking(c);
+                  },
+                  destructive: true,
+                },
+              ]
         }
       />
       <Modal

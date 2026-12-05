@@ -219,7 +219,7 @@ describe("evaluation (H36)", () => {
       activeId: null,
       completedIds: [1, 8],
       submittedIds: expect.arrayContaining([1]),
-      lastAction: { action: "review-submitted", entryId: 1 },
+      finishedOne: true,
     });
     expect(engine.progress()).toMatchObject({ evaluated: 2 });
     expect(engine.reviewVersions(1)).toHaveLength(1);
@@ -254,7 +254,6 @@ it("tells subscribers what happened, the person's action apart from automatic ca
     { action: "call", entryId: 3 },
   ]);
   expect(engine.getSnapshot()).not.toBe(before);
-  expect(engine.getSnapshot().lastAction).toEqual({ action: "bring-in", entryId: 1 });
   stop();
   engine.entryAction(1, "start");
   expect(events).toHaveLength(2);

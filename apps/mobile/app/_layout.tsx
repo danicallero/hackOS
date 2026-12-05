@@ -545,7 +545,7 @@ function RootLayoutNav({
   const safeInsets = useSideInsets();
   const sideRegion = useSideRegion();
   const networkingPresentation =
-    process.env.EXPO_OS === "ios" && sideRegion.edge && !sideRegion.tabletRail
+    process.env.EXPO_OS === "ios" && sideRegion.edge
       ? ({ presentation: "fullScreenModal" } as const)
       : sheetPresentation;
   const { refetch } = useMeContext();
