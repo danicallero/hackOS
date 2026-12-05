@@ -205,6 +205,9 @@ const envSchema = z.object({
   MAINTENANCE_DIR: z.string().min(1).optional(),
 
   LOG_LEVEL: z.string().default("info"),
+  /** Deployment name and image tag stamped on every log line (#539). */
+  APP_ENVIRONMENT: z.string().default("development"),
+  APP_RELEASE: z.string().default(""),
   /** Emit redacted Expo push ticket metadata, including receipt IDs, when debugging delivery. */
   LOG_EXPO_PUSH_TICKETS: z
     .string()

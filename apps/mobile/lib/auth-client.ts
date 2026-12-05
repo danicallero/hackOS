@@ -1,4 +1,5 @@
 import { expoClient } from "@better-auth/expo/client";
+import { REQUEST_TIMEOUT_MS } from "@hackos/shared/request-timeout";
 import { inferAdditionalFields } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import * as SecureStore from "expo-secure-store";
@@ -26,6 +27,8 @@ function createMobileAuthClient(mode: ApiMode = "production") {
     baseURL: API_URL,
     fetchOptions: {
       headers: clientHeaders(),
+      // Sign-in must not spin forever against a stalled API (#1367).
+      timeout: REQUEST_TIMEOUT_MS.write,
       // Sign-in and session calls hit the same floor as application reads (#999).
       onError: ({ error }) => {
         if (isUpgradeRequired(error.status, (error as { code?: string }).code)) {

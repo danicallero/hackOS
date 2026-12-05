@@ -2,6 +2,7 @@ import {
   DeleteObjectsCommand,
   GetObjectCommand,
   type GetObjectCommandOutput,
+  HeadBucketCommand,
   HeadObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
@@ -26,6 +27,13 @@ const s3 = new S3Client({
     secretAccessKey: config.S3_SECRET_KEY,
   },
 });
+
+/** Bounded reachability check for the operational metrics (#539). Throws when it fails. */
+export async function assertStorageReachable(timeoutMs = 2_000): Promise<void> {
+  await s3.send(new HeadBucketCommand({ Bucket: config.S3_BUCKET }), {
+    abortSignal: AbortSignal.timeout(timeoutMs),
+  });
+}
 
 /**
  * Fetch a PRIVATE object's bytes server-side. Downloads of application uploads

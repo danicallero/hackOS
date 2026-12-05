@@ -3,6 +3,7 @@ import { POOL_CONNECT_TIMEOUT_MESSAGE } from "../db/pool.js";
 import { dbTimeoutsTotal, isTimeoutError } from "./db-errors.js";
 import { editionClosedFromDatabase } from "./edition.js";
 import { AppError, ServiceUnavailableError } from "./errors.js";
+import { errorsCaptured } from "./logging.js";
 
 /** Map AppError, validation and unexpected failures to the `{ error: { code, message } }` envelope. */
 export function registerErrorHandler(app: FastifyInstance): void {
@@ -54,7 +55,8 @@ export function registerErrorHandler(app: FastifyInstance): void {
       });
     }
     if (isTimeoutError(err)) dbTimeoutsTotal.inc();
-    req.log.error(err);
+    errorsCaptured.inc({ source: "http" });
+    req.log.error({ err, route: req.routeOptions.url, method: req.method }, "request failed");
     return reply.code(500).send({
       error: { code: "internal", message: "Internal server error" },
     });

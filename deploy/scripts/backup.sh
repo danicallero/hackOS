@@ -517,6 +517,19 @@ cmd_list() {
   fi
 }
 
+# Prometheus textfile for alerting on a failing or silent status check (#539).
+write_status_metrics() {
+  local file ok=0 tmp
+  file="$(env_value BACKUP_STATUS_METRICS_FILE)"
+  [[ -n "$file" ]] || return 0
+  [[ "$1" != 0 ]] || ok=1
+  tmp="$file.$$"
+  printf 'hackos_backup_status_ok %s\nhackos_backup_status_timestamp_seconds %s\n' \
+    "$ok" "$(date -u +%s)" >"$tmp"
+  chmod 644 "$tmp"
+  mv "$tmp" "$file"
+}
+
 cmd_status() {
   local exit_code=0 latest age_h max_h state db
   say "Environment: $environment    BACKUPS_ENABLED=$backups_enabled    BACKUP_FREQUENCY=$backup_frequency"
@@ -561,6 +574,7 @@ cmd_status() {
       printf '%s\n' "$db" | sed 's/^/  /'
     fi
   fi
+  write_status_metrics "$exit_code"
   return "$exit_code"
 }
 

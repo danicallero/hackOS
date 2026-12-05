@@ -2,6 +2,7 @@
 
 import { errorReasonCopyKey } from "@hackos/shared/error-reasons";
 import commonEn from "@hackos/shared/locales/en/common.json";
+import { RequestTimeoutError } from "@hackos/shared/request-timeout";
 import { DesktopIcon } from "@phosphor-icons/react/dist/csr/Desktop";
 import { DeviceMobileIcon } from "@phosphor-icons/react/dist/csr/DeviceMobile";
 import { SignOutIcon } from "@phosphor-icons/react/dist/csr/SignOut";
@@ -76,6 +77,7 @@ export function isRetryable(error: unknown): boolean {
  * anything rarer shows the server's own message verbatim.
  */
 export function failureReason(error: unknown, t: Translate): string {
+  if (error instanceof RequestTimeoutError) return t("apiError_client_read_timeout");
   if (!(error instanceof ApiError)) return t("apiErrorNetwork");
   const reason = apiErrorReason(error)?.toLowerCase();
   const key = reason ? errorReasonCopyKey(reason) : null;

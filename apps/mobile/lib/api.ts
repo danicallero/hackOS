@@ -1,4 +1,5 @@
 import { isMaintenanceError, maintenancePhaseOf } from "@hackos/shared/maintenance";
+import { REQUEST_TIMEOUT_MS, withRequestTimeout } from "@hackos/shared/request-timeout";
 import { authClient } from "./auth-client";
 import { clientHeaders } from "./client-build";
 import { editionHeaders } from "./edition";
@@ -93,10 +94,15 @@ export async function apiFetch<T>(path: string, init?: ApiFetchInit): Promise<T>
       ? `${method} ${path} ${typeof requestInit.body === "string" ? requestInit.body : ""}`
       : null;
   if (intent) mutationHeaders.set("Idempotency-Key", intentKey(intent));
-  const { data, error } = await authClient.$fetch<T>(url, {
+  const timeoutMs =
+    method === "GET" || method === "HEAD"
+      ? REQUEST_TIMEOUT_MS.read
+      : typeof FormData !== "undefined" && requestInit.body instanceof FormData
+        ? REQUEST_TIMEOUT_MS.transfer
+        : REQUEST_TIMEOUT_MS.write;
+  const options: NonNullable<Parameters<typeof authClient.$fetch>[1]> = {
     method: requestInit.method as "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | undefined,
     body: requestInit.body,
-    signal: requestInit.signal,
     headers: Object.fromEntries(mutationHeaders.entries()),
     // The Expo plugin's init hook runs before Better Fetch's request hooks
     // and normally reads whichever cookie is in SecureStore at that moment.
@@ -127,7 +133,11 @@ export async function apiFetch<T>(path: string, init?: ApiFetchInit): Promise<T>
               response === null || [502, 503, 504].includes(response.status),
           }
         : undefined,
-  });
+  };
+  // #1367: a stalled API ends in an error state, never an endless spinner.
+  const { data, error } = await withRequestTimeout(timeoutMs, requestInit.signal, (signal) =>
+    authClient.$fetch<T>(url, { ...options, signal }),
+  );
   // A transport failure has no status and keeps the key for the user's retry.
   if (intent) settleIntentKey(intent, error ? (error.status ?? null) : 200);
   if (error) {

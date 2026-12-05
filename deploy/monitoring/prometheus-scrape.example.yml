@@ -1,0 +1,38 @@
+# Example for the monitoring Prometheus (managed outside this repository).
+# Replace every *.example host. Job names are what the alert rules select.
+rule_files:
+  - hackos-alerts.rules.yml
+
+scrape_configs:
+  - job_name: hackos-api
+    static_configs:
+      - targets: ["hackos-host.example:3000"]
+  - job_name: hackos-worker
+    static_configs:
+      - targets: ["hackos-host.example:9464"]
+  # node_exporter on the production host, with the textfile collector that
+  # reads BACKUP_STATUS_METRICS_FILE (#539).
+  - job_name: hackos-node
+    static_configs:
+      - targets: ["hackos-host.example:9100"]
+  # A P2/P3 route: it goes through request admission, unlike /healthz,
+  # /readyz and /metrics (#1367).
+  - job_name: hackos-probe
+    metrics_path: /probe
+    scrape_interval: 30s
+    params:
+      module: [hackos_public_api]
+    static_configs:
+      - targets: ["https://api.example/api/public/event"]
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter.example:9115
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager.example:9093"]

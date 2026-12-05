@@ -14,6 +14,7 @@ import {
   postgresEffectiveCacheSizeBytes,
   postgresMaxConnections,
   postgresSharedBuffersBytes,
+  queueJobs,
   valkeyConnected,
   valkeyConnectedClients,
   valkeyEvictedKeysTotal,
@@ -22,6 +23,8 @@ import {
   valkeyMaxmemoryBytes,
   valkeyUsedMemoryBytes,
 } from "./metrics.js";
+import { getQueue, registeredQueueNames } from "./queues.js";
+import { assertStorageReachable } from "./storage.js";
 import { valkey } from "./valkey.js";
 
 function infoValue(info: string, key: string): number | null {
@@ -140,6 +143,38 @@ async function refreshValkeyMetrics(): Promise<void> {
   }
 }
 
+const QUEUE_STATES = ["waiting", "prioritized", "active", "delayed", "failed", "paused"] as const;
+const QUEUE_COUNT_TIMEOUT_MS = 2_000;
+
+async function refreshQueueMetrics(): Promise<void> {
+  // BullMQ commands wait for a reconnect instead of failing (#535): never
+  // start one while Valkey is down, and bound the wait if it drops meanwhile.
+  if (valkey.status !== "ready") throw new Error("Valkey not ready");
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const counts = Promise.all(
+    registeredQueueNames().map(async (name) => {
+      const jobs = await getQueue(name).getJobCounts(...QUEUE_STATES);
+      for (const state of QUEUE_STATES) queueJobs.set({ queue: name, state }, jobs[state] ?? 0);
+    }),
+  );
+  try {
+    await Promise.race([
+      counts,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error("Queue counts timed out")),
+          QUEUE_COUNT_TIMEOUT_MS,
+        );
+      }),
+    ]);
+  } catch (error) {
+    queueJobs.reset();
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function refreshCgroupMetrics(): Promise<void> {
   const read = async (path: string): Promise<string | null> => {
     try {
@@ -185,6 +220,8 @@ export async function refreshOperationalMetrics(): Promise<void> {
       await refreshValkeyMetrics();
       if (valkey.status !== "ready") throw new Error("Valkey not ready");
     }),
+    observe("bullmq", refreshQueueMetrics),
+    observe("storage", () => assertStorageReachable()),
     refreshCgroupMetrics(),
     refreshServiceMemory("api"),
   ]);

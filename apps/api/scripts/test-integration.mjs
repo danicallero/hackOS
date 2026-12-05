@@ -25,7 +25,7 @@ const shardDirectories = [
     "github",
     "statistics",
   ],
-  ["event", "helpdesk", "certificates", "live-activities", "sponsors", "reports"],
+  ["event", "helpdesk", "certificates", "live-activities", "sponsors", "reports", "observability"],
 ];
 
 const bucketFor = (shardNumber) => `${process.env.S3_BUCKET ?? "hackos"}-shard-${shardNumber}`;

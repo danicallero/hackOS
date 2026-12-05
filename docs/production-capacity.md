@@ -127,13 +127,15 @@ Valkey is a shared transient broker, not a correctness cache:
 | `sse:<namespace>:<topic>` | Pub/sub fan-out to local API processes | No durable state; reconnect and refetch on loss. |
 | `sse:seq:<topic>` | Gap detection IDs | Seven-day sliding TTL; old topics disappear. |
 | `bull:*` | BullMQ scheduling and jobs | Must not be evicted; the database/outbox remains the recovery boundary. |
-| `ratelimit:*` | Distributed fixed-window limits | TTL keys may be evicted under pressure; the API fails open and reports it. |
+| `ratelimit:*` | Distributed fixed-window limits | Expire on their own TTL; if the store is full or down the API fails open and reports it. |
 | `tv:mode` | Ephemeral screen override | Missing/malformed state means the default rooms display. |
 
-The production command sets `maxmemory=1536mb` and `volatile-lru`: only keys
-with an expiry are candidates for eviction, protecting BullMQ and other
-non-expiring coordination keys. The 2 GiB container ceiling leaves room for
-Valkey overhead and a short swap burst. Eviction count, keyspace misses and
+The production command sets `maxmemory=1536mb` and `noeviction`, which BullMQ
+requires (#1367): nothing is dropped silently, and at the ceiling writes fail
+instead (rate limits fail open, shared caches compute directly, realtime events
+are skipped and logged, job enqueues fail). `HackosValkeyMemoryHigh` fires at
+80% ([observability.md](./observability.md)). The 2 GiB container ceiling leaves
+room for Valkey overhead and a short swap burst. Keyspace misses and
 reconnects are operational alerts; increasing the limit without checking the
 host budget is not a cache strategy.
 
