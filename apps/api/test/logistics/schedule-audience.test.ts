@@ -127,7 +127,7 @@ describe("audience-aware schedule feed (H59)", () => {
     expect(anonItems[0].visibility).toBeUndefined();
   });
 
-  it("a sponsor rep sees the entire public schedule plus their sponsor-tagged items, with the contact note but never the staff-only overseers or notes", async () => {
+  it("a sponsor rep sees the entire public schedule plus their sponsor-tagged items, with coordinators/contact but never the staff-only notes", async () => {
     const a = await getApp();
     const { rows } = await pool.query(
       `INSERT INTO enterprises (name, visibility) VALUES ('Acme', 'hidden') RETURNING id`,
@@ -161,7 +161,7 @@ describe("audience-aware schedule feed (H59)", () => {
     const sponsorItem = items.find((i: { id: number }) => i.id === sponsorId);
     expect(sponsorItem.contactNote).toBe("Ask for Jamie");
     expect(sponsorItem.notes).toBeUndefined();
-    expect(sponsorItem.owners).toBeUndefined();
+    expect(sponsorItem.owners).toEqual([]);
     const participantItem = items.find((i: { id: number }) => i.id === participantId);
     expect(participantItem.owners).toBeUndefined();
     expect(participantItem.contactNote).toBeUndefined();
