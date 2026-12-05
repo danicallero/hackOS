@@ -229,7 +229,10 @@ export function ScheduleDetailScreen({
     : undefined;
   // The title is centered in the space between the back circle and the actions, which are one
   // or two buttons wide depending on the account's permissions.
-  const actionsWidth = canManage && glassAvailable ? NATIVE_BAR_GROUP_WIDTH * 2 : 44;
+  const hasEditAction = canManage && glassAvailable;
+  const actionsWidth =
+    (reminderOn !== null ? (hasEditAction ? NATIVE_BAR_GROUP_WIDTH : 44) : 0) +
+    (hasEditAction ? NATIVE_BAR_GROUP_WIDTH : 0);
   const titleStart = 16 + 44 + 12;
   const titleEnd = 16 + actionsWidth + 12;
   const shownTitle = item?.title ?? knownTitle ?? t("scheduleDetails");
@@ -277,7 +280,7 @@ export function ScheduleDetailScreen({
       )}
       {!embedded && !usesCustomAndroidHeader ? (
         <>
-          {titleShown ? <TopEdgeBlur height={insets.top + 44 + 20} /> : null}
+          {titleShown ? <TopEdgeBlur height={insets.top + 44 + 8} /> : null}
           <FloatingBackButton onPress={() => safeBack(router, "/(tabs)/schedule")} />
           {item && (reminderOn !== null || (canManage && glassAvailable)) ? (
             <GlassView
