@@ -265,6 +265,7 @@ export function PersonOperationsScreen({
     [embedded, focusSignalKey, insets.top, topInset],
   );
   const [person, setPerson] = useState<PersonDetails | null>(null);
+  const [detailsPending, setDetailsPending] = useState(false);
   // The hero spans the viewport while the content keeps its readable column.
   const [viewportWidth, setViewportWidth] = useState(0);
   const [headerWidth, setHeaderWidth] = useState(0);
@@ -325,7 +326,12 @@ export function PersonOperationsScreen({
           return;
         }
 
+        // The roster already has the person: draw it now and let the accreditation lookup
+        // fill DNI, shirt and badge when it answers, instead of holding the page for it.
+        setPerson((current) => current ?? local);
+        setLoadState("ready");
         if (canAccredit) {
+          setDetailsPending(true);
           try {
             const details = await scannerFetch<PersonDetails>("/api/accreditation/lookup-user", {
               method: "POST",
@@ -346,6 +352,8 @@ export function PersonOperationsScreen({
             return;
           } catch {
             /* Fall through to the local-only card, e.g. while offline. */
+          } finally {
+            if (request === profileRequest.current) setDetailsPending(false);
           }
         }
         if (request !== profileRequest.current) return;
@@ -1119,11 +1127,15 @@ export function PersonOperationsScreen({
           <Section title={t("personPersonalData")}>
             <InfoRow
               label={t("personDni")}
-              value={person.dni ?? "—"}
+              value={person.dni ?? (detailsPending ? "…" : "—")}
               icon="person.text.rectangle"
             />
             <Separator />
-            <InfoRow label={t("personShirt")} value={person.shirtSize ?? "—"} icon="tshirt" />
+            <InfoRow
+              label={t("personShirt")}
+              value={person.shirtSize ?? (detailsPending ? "…" : "—")}
+              icon="tshirt"
+            />
 
             {canAccredit && person.badgeId ? (
               <>
