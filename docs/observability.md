@@ -6,7 +6,9 @@ checklist (#539, #1367). Capacity model and Grafana panels:
 [backup-restore.md](./backup-restore.md).
 
 Nothing here is enabled by merging it. Prometheus, Grafana and Loki belong to
-the infrastructure repository; it has to load these files.
+the infrastructure repository; it has to load these files, run Alertmanager and
+the blackbox exporter, and add the `rule_files` and `alerting` sections. A
+deployment does not copy `deploy/monitoring/` anywhere.
 
 ## What is in the repository
 
@@ -14,7 +16,7 @@ the infrastructure repository; it has to load these files.
 |---|---|
 | `hackos-alerts.rules.yml` | Prometheus alert rules |
 | `hackos-alerts.test.yml` | `promtool` tests; run all checks with `bash deploy/test-alert-rules.sh` |
-| `prometheus-scrape.example.yml` | Scrape jobs `hackos-api`, `hackos-worker`, `hackos-probe` (the rules select these names) |
+| `prometheus-scrape.example.yml` | Scrape jobs `hackos-api`, `hackos-worker`, `hackos-node`, `hackos-probe` (the rules select these names) |
 | `blackbox.yml` | Probe module for the public API |
 | `alertmanager.example.yml` | Routing; the channel is a webhook URL read from a file |
 
@@ -31,18 +33,29 @@ through the receiver.
 green during the 2026-11-17 outage. The probe requests `GET /api/public/event`
 through the public proxy. Run the blackbox exporter on a machine outside the
 production host and network; otherwise DNS, TLS and the proxy are not tested.
+If Prometheus or Alertmanager share a machine with hackOS, none of these alerts
+can report the loss of that machine: keep one uptime check with its own
+notification elsewhere.
 
 ## Backup status metric
 
 Set `BACKUP_STATUS_METRICS_FILE` to a file in the node_exporter textfile
 collector directory and run `backup.sh production status` on a timer, at least
-hourly. The timer and node_exporter are infrastructure. Until both exist, the
-two backup alerts never fire.
+hourly, and scrape that node_exporter. The timer and node_exporter are
+infrastructure. Until all of this exists, the two backup alerts never fire.
+
+The check only knows what the environment file declares:
+
+- With `BACKUPS_ENABLED` other than `true`, no snapshot is checked and the
+  status reports success.
+- The snapshot's age is checked only when `BACKUP_FREQUENCY` is `daily`,
+  `weekly` or `monthly`. Set it to match the timer that creates backups.
 
 ## Error capture, logs and personal data
 
-`api` and `worker` write JSON logs to stdout; the existing agent ships them to
-Loki. Every line has `service`, `environment` (the Compose project) and
+`api` and `worker` write JSON logs to stdout; the
+[Docker Loki logging driver](./production-capacity.md#finding-production-logs-in-the-existing-grafana)
+ships them to Loki. Every line has `service`, `environment` (the Compose project) and
 `release` (the image tag). Unexpected errors (HTTP 500, failed jobs, crashes)
 are logged once and counted in `hackos_errors_total{source}`.
 
@@ -56,9 +69,14 @@ are logged once and counted in `hackos_errors_total{source}`.
 - Other free-form log fields are not scrubbed. Never log bodies, names,
   document numbers or tokens.
 - Retention is set in Loki (infrastructure) and must be stated before launch.
-  Docker's local copy follows the host's log-driver rotation.
+ 
 
-In Grafana Explore: `{...} | json | level >= 50 | release="sha-…"`.
+Errors of one release, in Grafana Explore:
+
+```logql
+{compose_project="hackos-production",compose_service=~"api|worker"}
+  | json | __error__="" | level >= 50 | release="sha-…"
+```
 
 ## Runbooks
 
@@ -174,7 +192,9 @@ The status timer stopped. Check it on the host.
 
 ## Staging fault drill
 
-Run before launch, once the rules are loaded against staging. Stop one stateful
+Run before launch. It needs a Prometheus that scrapes staging under the same job
+names and has the rules loaded. Do not add staging targets to the production
+jobs: the rules aggregate across targets. Stop one stateful
 service, wait five minutes, record the alert received, start it again. Never do
 this on production.
 

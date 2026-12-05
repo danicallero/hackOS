@@ -56,9 +56,9 @@ groups:
           runbook_url: "https://github.com/danicallero/hackOS/blob/main/docs/observability.md#hackosadmissionleaseexpired"
       - alert: HackosServerErrorRate
         expr: |-
-          sum(rate(hackos_http_responses_total{status_class="5xx"}[5m]))
-          / sum(rate(hackos_http_responses_total[5m])) > 0.05
-          and sum(rate(hackos_http_responses_total{status_class="5xx"}[5m])) > 0.1
+          sum(rate(hackos_http_responses_total{status_class="5xx",route!~"/(metrics|healthz|readyz)"}[5m]))
+          / sum(rate(hackos_http_responses_total{route!~"/(metrics|healthz|readyz)"}[5m])) > 0.05
+          and sum(rate(hackos_http_responses_total{status_class="5xx",route!~"/(metrics|healthz|readyz)"}[5m])) > 0.1
         for: 5m
         labels: { severity: page, owner: hackos-operations }
         annotations:

@@ -10,6 +10,11 @@ scrape_configs:
   - job_name: hackos-worker
     static_configs:
       - targets: ["hackos-host.example:9464"]
+  # node_exporter on the production host, with the textfile collector that
+  # reads BACKUP_STATUS_METRICS_FILE (#539).
+  - job_name: hackos-node
+    static_configs:
+      - targets: ["hackos-host.example:9100"]
   # A P2/P3 route: it goes through request admission, unlike /healthz,
   # /readyz and /metrics (#1367).
   - job_name: hackos-probe
