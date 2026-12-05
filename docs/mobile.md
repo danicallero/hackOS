@@ -3236,3 +3236,5 @@ One installation hosts one edition per year (`docs/multi-edition-plan.md`). The 
 status bar even when opened from another sheet, moves above the keyboard and closes when its
 header is pulled down. Every SF Symbol needs a Material alias in `components/symbol.tsx`, or the
 icon is blank on Android (`test/android-symbol-coverage.test.ts`).
+
+On Android a person profile hides the native bar: the floating circle is its only back control, and the top band turns opaque once the name scrolls under it (H55, H63).

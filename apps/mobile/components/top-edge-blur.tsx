@@ -19,9 +19,11 @@ export function TopEdgeBlur({ height }: { height: number }) {
         right: 0,
         top: 0,
         zIndex: 5,
+        // H55: expo-blur only tints on Android, so scrolled text would read through the band.
+        backgroundColor: process.env.EXPO_OS === "android" ? colors.background : undefined,
       }}
     >
-      <SystemBlur intensity={45} />
+      {process.env.EXPO_OS === "android" ? null : <SystemBlur intensity={45} />}
       <View
         style={{
           backgroundColor: colors.separator,
