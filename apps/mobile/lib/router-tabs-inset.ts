@@ -133,7 +133,9 @@ export function useRouterTabBarInsets(): RouterTabBarInsets {
 
 /** Bottom content clearance needed for a scroll view beneath the custom bar. */
 export function useRouterTabBarBottomInset(): number {
-  return useRouterTabBarInsets().contentBottomInset;
+  const tabBar = useContext(RouterTabBarInsetsContext);
+  const { bottom } = useSafeAreaInsets();
+  return tabBar?.contentBottomInset ?? bottom;
 }
 
 /**
@@ -144,7 +146,13 @@ export function useRouterTabBarBottomInset(): number {
  * custom-bar clearance.
  */
 export function useRouterTabBarScrollBottomInset(): number {
-  return routerTabBarScrollBottomInset(useRouterTabBarInsets(), Platform.OS);
+  const tabBar = useContext(RouterTabBarInsetsContext);
+  const { bottom } = useSafeAreaInsets();
+  return tabBar
+    ? routerTabBarScrollBottomInset(tabBar, Platform.OS)
+    : Platform.OS === "ios"
+      ? 0
+      : bottom;
 }
 
 export function routerTabBarScrollBottomInset(

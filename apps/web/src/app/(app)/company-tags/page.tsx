@@ -217,13 +217,13 @@ function StandMobileRow({
   t: Translate;
 }) {
   return (
-    <div className="flex min-w-0 items-start gap-3 px-4 py-3">
+    <div className="flex min-w-0 items-start gap-2.5 px-2 py-3">
       <StandLogo stand={stand} className="mt-0.5 size-9" />
       <div className="min-w-0 flex-1 space-y-2">
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <Link
             href={`/enterprises/${stand.enterpriseId}?tab=stand`}
-            className="focus-visible:ring-ring truncate rounded-sm font-medium outline-none focus-visible:ring-2"
+            className="focus-visible:ring-ring min-w-0 wrap-anywhere rounded-sm font-semibold outline-none focus-visible:ring-2"
           >
             {stand.name}
           </Link>

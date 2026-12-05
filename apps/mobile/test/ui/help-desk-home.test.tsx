@@ -109,7 +109,7 @@ describe("Help desk tab root (H64-H67)", () => {
     // Request help is the trailing toolbar action, not a row of the options list.
     expect(screen.queryByText("helpRequest")).toBeNull();
     await fireEvent.press(screen.getByLabelText("helpRequest"));
-    expect(mockPush).toHaveBeenCalledWith("/(tabs)/help-desk/new-request");
+    expect(mockPush).toHaveBeenCalledWith("/help-desk/new-request");
     expect(screen.queryByText("helpCoverage")).toBeNull();
   });
   it("defaults a helper to the open inbox and offers claims and the helper profile", async () => {

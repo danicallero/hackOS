@@ -89,8 +89,10 @@ The facade still requires every open meal in a self submission.
 - `CateringRsvpSection` (`{ userId, onDirtyChange?, onSaved?, footer? }`) shows
   an empty state without offered RSVPs. `CateringRsvpForm` is the controlled variant
   (`items`, `save`, `formId`) for a host such as the onboarding flow.
-- `CateringSettingsPanel` (`{ scheduleId, onDirtyChange? }`) owns its Save; it
-  must not live inside the schedule entry's `<form>`. The create form sends
+- `CateringSettingsPanel` (`{ scheduleId, onController }`) has no Save of its own:
+  it hands the host a controller (`dirty`, `invalid`, `save()`), and the schedule
+  editor calls it from its single Save after the entry itself saved (the settings
+  use a separate endpoint). The create form sends
   `rsvp: { enabled, kinds, roleIds }` with `POST /api/schedule`, so a new activity can be
   marked as asked without a second request; the same panel edits it later.
 - Locale strings live in `packages/shared/locales/{es,gl,en}/web.json` and

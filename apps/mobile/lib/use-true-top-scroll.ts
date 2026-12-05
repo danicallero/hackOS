@@ -48,9 +48,9 @@ export function useTrueTopScroll(ref: RefObject<TrueTopScrollable | null>) {
   const state = useRef<TrueTopState>({ top: 0, offset: 0, dragged: false, moving: false });
 
   const scrollToTop = useCallback(
-    (animated = true) => {
+    (animated = true, past = 0) => {
       const node = ref.current;
-      const y = state.current.top;
+      const y = state.current.top + past;
       if (node?.scrollToOffset) node.scrollToOffset({ animated, offset: y });
       else node?.scrollTo?.({ animated, y });
     },

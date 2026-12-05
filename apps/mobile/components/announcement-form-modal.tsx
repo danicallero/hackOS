@@ -3,17 +3,13 @@ import {
   type TargetingMode,
   targetingModeOf,
 } from "@hackos/shared/announcement-form";
-import { useEffect, useRef, useState } from "react";
-import { Text, TextInput, useWindowDimensions, View } from "react-native";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Text, TextInput, View } from "react-native";
 import { MenuView } from "@/components/app-menu";
 import { DateTimeField } from "@/components/date-time-field";
-import {
-  FormModalPeoplePicker,
-  FormModalShell,
-  FormModalTranslationsDisclosure,
-} from "@/components/form-modal-sections";
+import { EntityPicker, personEntity } from "@/components/entity-picker";
+import { FormModalShell, FormModalTranslationsDisclosure } from "@/components/form-modal-sections";
 import { Section, ToggleRow } from "@/components/native-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SymbolView } from "@/components/symbol";
 import {
@@ -32,7 +28,6 @@ import {
 } from "@/lib/announcements-admin";
 import { useLocale } from "@/lib/i18n";
 import { colors, type } from "@/theme";
-import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
 function channelLabel(channel: AnnouncementChannel, t: ReturnType<typeof useLocale>["t"]): string {
   switch (channel) {
@@ -80,6 +75,7 @@ export { announcementToForm } from "@hackos/shared/announcement-form";
 export function AnnouncementFormModal({
   visible,
   onClose,
+  placeholder,
   initial,
   initialRecipients,
   announcementId,
@@ -87,6 +83,7 @@ export function AnnouncementFormModal({
 }: {
   visible: boolean;
   onClose: () => void;
+  placeholder?: ReactNode;
   /** Present when editing; omit for create. */
   initial?: AnnouncementInput;
   initialRecipients?: AnnouncementRecipient[];
@@ -127,17 +124,20 @@ export function AnnouncementFormModal({
 
   const canTargetSpecific = values.screenPlacement === "none";
 
+  const initialRef = useRef({ initial, initialRecipients });
+  initialRef.current = { initial, initialRecipients };
+  const ready = visible && !placeholder;
   useEffect(() => {
-    if (!visible) return;
-    const next = initial ?? emptyAnnouncementForm();
+    if (!ready) return;
+    const next = initialRef.current.initial ?? emptyAnnouncementForm();
     setValues(next);
-    setRecipients(initialRecipients ?? []);
+    setRecipients(initialRef.current.initialRecipients ?? []);
     setTargetingModeState(targetingModeOf(next));
     setScheduledSend(Boolean(next.publishAt));
     setScheduledExpiry(Boolean(next.expiresAt));
     setTranslationsOpen(false);
     setError(null);
-  }, [visible, initial, initialRecipients]);
+  }, [ready]);
 
   useEffect(() => {
     if (!visible) return;
@@ -291,6 +291,7 @@ export function AnnouncementFormModal({
       onClose={onClose}
       onSave={() => void save()}
       pending={pending}
+      placeholder={placeholder}
       title={announcementId ? t("announcementEdit") : t("announcementAdd")}
     >
       {targetingLoading ? <RequestFeedback loading compact /> : null}
@@ -715,7 +716,7 @@ export function AnnouncementFormModal({
   );
 }
 
-/** Specific-recipient picker — search + add + removable list, no free-text (unlike schedule owners, a recipient must be a real account). */
+/** Specific-recipient picker — a recipient must be a real account, so there is no typed-name option. */
 function RecipientsField({
   recipients,
   onChange,
@@ -723,138 +724,37 @@ function RecipientsField({
   recipients: AnnouncementRecipient[];
   onChange: (recipients: AnnouncementRecipient[]) => void;
 }) {
-  const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const { t } = useLocale();
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<AnnouncementRecipient[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [searched, setSearched] = useState(false);
-  const [searchError, setSearchError] = useState<Error | null>(null);
-  const requestId = useRef(0);
-
-  const recipientIds = new Set(recipients.map((recipient) => recipient.id));
-
-  async function search() {
-    const trimmed = query.trim();
-    if (trimmed.length < 2) return;
-    const currentRequest = ++requestId.current;
-    setSearching(true);
-    setSearchError(null);
-    try {
-      const users = await fetchAnnouncementRecipientCandidates(trimmed);
-      if (currentRequest === requestId.current) {
-        setResults(users);
-        setSearched(true);
-      }
-    } catch (cause) {
-      if (currentRequest === requestId.current) {
-        setResults([]);
-        setSearchError(cause instanceof Error ? cause : new Error("Search failed"));
-      }
-    } finally {
-      if (currentRequest === requestId.current) setSearching(false);
-    }
-  }
-
-  function add(candidate: AnnouncementRecipient) {
-    if (recipientIds.has(candidate.id)) return;
-    onChange([...recipients, candidate]);
-  }
-
-  function remove(id: number) {
-    onChange(recipients.filter((recipient) => recipient.id !== id));
-  }
-
+  const source = useMemo(
+    () => ({
+      type: "search" as const,
+      search: async (query: string) =>
+        (await fetchAnnouncementRecipientCandidates(query)).map(personEntity),
+    }),
+    [],
+  );
   return (
-    <FormModalPeoplePicker
+    <EntityPicker
       title={t("announcementRecipientsLabel")}
-      accessibilityLabel={t("announcementRecipientSearchPlaceholder")}
-      query={query}
-      onChangeQuery={(value) => {
-        setQuery(value);
-        setResults([]);
-        setSearched(false);
+      addLabel={t("pickerAddRecipient")}
+      searchPlaceholder={t("announcementRecipientSearchPlaceholder")}
+      items={recipients.map(personEntity)}
+      source={source}
+      onAdd={(entity) => {
+        if (entity.userId === undefined || recipients.some((r) => r.id === entity.userId)) return;
+        const [name, ...rest] = entity.name.split(" ");
+        onChange([
+          ...recipients,
+          {
+            id: entity.userId,
+            name: name ?? null,
+            surname: rest.join(" ") || null,
+            email: entity.detail ?? "",
+          },
+        ]);
       }}
-      onClear={() => {
-        setQuery("");
-        setResults([]);
-        setSearched(false);
-      }}
-      onSearch={() => void search()}
-      editable={!searching}
-      searching={searching}
-      searched={searched}
-      searchError={searchError}
-      candidates={results}
-      emptyResultsLabel={t("announcementRecipientSearchEmpty")}
-      renderCandidateAction={(candidate) => (
-        <PressableFeedback
-          feedback="opacity"
-          accessibilityRole="button"
-          accessibilityLabel={t("announcementRecipientAdd")}
-          disabled={recipientIds.has(candidate.id)}
-          onPress={() => add(candidate)}
-          hitSlop={8}
-          style={{
-            alignItems: "center",
-            justifyContent: "center",
-            minHeight: 44,
-            minWidth: 44,
-          }}
-        >
-          <Text style={{ color: colors.accent, fontSize: type.callout.fontSize }}>{t("add")}</Text>
-        </PressableFeedback>
-      )}
-    >
-      {recipients.length === 0 ? (
-        <View style={{ borderTopColor: colors.separator, borderTopWidth: 0.5, padding: 16 }}>
-          <Text style={{ color: colors.secondaryLabel, fontSize: type.compact.fontSize }}>
-            {t("announcementNoRecipientsYet")}
-          </Text>
-        </View>
-      ) : (
-        recipients.map((recipient) => (
-          <View key={recipient.id}>
-            <View style={{ backgroundColor: colors.separator, height: 0.5, marginLeft: 16 }} />
-            <View
-              style={{
-                alignItems: "center",
-                flexDirection: "row",
-                gap: 12,
-                minHeight: 44,
-                paddingHorizontal: 16,
-                paddingVertical: 6,
-              }}
-            >
-              <Text
-                selectable
-                numberOfLines={accessibilityText ? undefined : 1}
-                style={{ color: colors.label, flex: 1, fontSize: type.callout.fontSize }}
-              >
-                {[recipient.name, recipient.surname].filter(Boolean).join(" ").trim() ||
-                  recipient.email}
-              </Text>
-              <PressableFeedback
-                feedback="opacity"
-                accessibilityLabel={t("remove")}
-                accessibilityRole="button"
-                onPress={() => remove(recipient.id)}
-                hitSlop={8}
-                style={{
-                  alignItems: "center",
-                  justifyContent: "center",
-                  minHeight: 44,
-                  minWidth: 44,
-                }}
-              >
-                <Text style={{ color: colors.destructive, fontSize: type.callout.fontSize }}>
-                  {t("remove")}
-                </Text>
-              </PressableFeedback>
-            </View>
-          </View>
-        ))
-      )}
-    </FormModalPeoplePicker>
+      onRemove={(entity) => onChange(recipients.filter((r) => r.id !== entity.userId))}
+      emptyLabel={t("announcementNoRecipientsYet")}
+    />
   );
 }

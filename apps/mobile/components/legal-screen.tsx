@@ -72,7 +72,7 @@ export default function LegalScreen() {
         <ActionButton
           label={t("legalLicenses")}
           icon="books.vertical"
-          onPress={() => router.push("/(tabs)/others/licenses")}
+          onPress={() => router.push("/others/licenses")}
         />
       </Section>
     </ScrollView>

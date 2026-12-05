@@ -1,11 +1,7 @@
 import { Redirect } from "expo-router";
 import { Stack } from "expo-router/stack";
 import { useMeContext } from "@/lib/me-context";
-import {
-  helpSheetOptions,
-  transparentDetailHeaderOptions,
-  useTabStackScreenOptions,
-} from "@/lib/navigation";
+import { useTabStackScreenOptions } from "@/lib/navigation";
 import { canUseHelpDesk } from "@/lib/tabs";
 
 /** Secondary list pages share the tab root's bar: fixed title (the screen sets it), no large title, soft edge. */
@@ -16,7 +12,7 @@ const fixedListOptions = {
   scrollEdgeEffects: { top: "soft" },
 } as const;
 
-/** H61-H67: the Help desk tab owns its stack so request, helper and coverage pages keep the tab selected. */
+/** H61-H67: the Help desk tab owns its stack for its home, team and coverage. */
 export default function HelpDeskLayout() {
   const stackScreenOptions = useTabStackScreenOptions();
   const { me } = useMeContext();
@@ -27,9 +23,6 @@ export default function HelpDeskLayout() {
       <Stack.Screen name="index" />
       <Stack.Screen name="helpers" options={fixedListOptions} />
       <Stack.Screen name="coverage" options={fixedListOptions} />
-      <Stack.Screen name="new-request" options={helpSheetOptions} />
-      <Stack.Screen name="helper/[id]" options={transparentDetailHeaderOptions} />
-      <Stack.Screen name="requester/[id]" options={transparentDetailHeaderOptions} />
     </Stack>
   );
 }

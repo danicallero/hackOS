@@ -70,7 +70,7 @@ export function HelpRequestList({
                 own={path === "/api/helpdesk/requests/mine"}
                 onPress={() =>
                   router.push({
-                    pathname: "/(tabs)/help-desk/request/[id]",
+                    pathname: "/help-desk/request/[id]",
                     params: { id: request.id },
                   })
                 }
@@ -141,7 +141,7 @@ export function NewHelpRequestScreen() {
   useEffect(() => {
     if (created && edit) router.back();
     else if (created)
-      router.replace({ pathname: "/(tabs)/help-desk/request/[id]", params: { id: created } });
+      router.replace({ pathname: "/help-desk/request/[id]", params: { id: created } });
   }, [created, edit, router]);
   // An edit needs the saved request to compare with: without it the form would PATCH blanks,
   // and an unchanged edit would only push the request to the back of the queue.

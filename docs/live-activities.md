@@ -115,7 +115,7 @@ activities without an alert.
   The linked `schedule` row must start within the configured lead time
   (`readLeadMinutes`, default 15) or still be running (`now() < ends_at`). `phase` is `upcoming`
   before `starts_at` and `live` after it.
-- **Decision (H59):** `schedule_owners` records who is *responsible* for an
+- **Decision (H59):** `schedule_owners` records the *coordinator* of an
   item (preparation, checklist), not who scans at it. Scanning has no
   per-activity staff assignment. Every `activity:scan` holder therefore gets
   every relevant activity, and the per-device opt-out is the escape hatch.

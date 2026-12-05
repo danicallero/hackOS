@@ -32,6 +32,7 @@ import {
 } from "@/components/glass-view";
 import { IosSwitch } from "@/components/ios-switch";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { SkeletonBar } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { type HapticIntent, haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
@@ -227,9 +228,12 @@ export function InfoRow({
   accessoryColor,
   accessoryLabel,
   valueStyle,
+  loading = false,
 }: {
   label: string;
   value: string;
+  /** The value is still on its way: a shimmering bar stands in for it. */
+  loading?: boolean;
   icon?: SymbolViewProps["name"];
   accessoryIcon?: SymbolViewProps["name"];
   /** Tint for `accessoryIcon`; defaults to the neutral chevron tint. */
@@ -282,7 +286,9 @@ export function InfoRow({
         >
           {label}
         </Text>
-        {stacked && !value ? null : (
+        {loading ? (
+          <SkeletonBar width={72} height={type.callout.fontSize} />
+        ) : stacked && !value ? null : (
           <Text
             selectable
             style={[
@@ -649,12 +655,19 @@ export function LegacyHeaderIconButton({
   accessibilityState,
   tintColor,
   onPress,
+  iconSize = 19,
+  weight = "semibold",
+  width = 44,
 }: {
   icon: SymbolViewProps["name"];
   accessibilityLabel: string;
   accessibilityState?: { expanded?: boolean; selected?: boolean };
   tintColor?: ColorValue;
   onPress: () => void;
+  /** Native bar actions use a larger, regular-weight symbol in a wider slot when grouped. */
+  iconSize?: number;
+  weight?: SymbolViewProps["weight"];
+  width?: number;
 }) {
   return (
     <Pressable
@@ -672,15 +685,15 @@ export function LegacyHeaderIconButton({
         height: 44,
         justifyContent: "center",
         opacity: pressed ? 0.6 : 1,
-        width: 44,
+        width,
       })}
     >
       <SymbolView
         accessible={false}
         name={icon}
         tintColor={tintColor ?? colors.label}
-        size={19}
-        weight="semibold"
+        size={iconSize}
+        weight={weight}
       />
     </Pressable>
   );

@@ -9,6 +9,7 @@ import { EVENTS } from "@hackos/shared/events";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
+import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { PageTitle } from "@/components/common/page-title";
@@ -79,6 +80,9 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
 
   const [rooms, setRooms] = useState<Room[]>([]);
   const [roomsLoading, setRoomsLoading] = useState(true);
+  const [roomsError, setRoomsError] = useState<{ message: string; retryable: boolean } | null>(
+    null,
+  );
   const [roomId, setRoomId] = useState<number | null>(null);
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -98,7 +102,7 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
   };
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const activeRoomId = roomId ?? rooms[0]?.id ?? null;
+  const activeRoomId = rooms.find((room) => room.id === roomId)?.id ?? rooms[0]?.id ?? null;
 
   const roomView = useLiveQuery<RoomView>(
     (signal) =>
@@ -170,20 +174,16 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
       return;
     }
     setRoomsLoading(true);
+    setRoomsError(null);
     try {
       const [roomRows, challengeRows] = await Promise.all([api.listRooms(), api.listChallenges()]);
       setRooms(roomRows);
       setChallenges(challengeRows);
-      setRoomId((current) => current ?? roomRows[0]?.id ?? null);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 403) {
-        setRooms([]);
-        setChallenges([]);
-      } else {
-        const message = apiErrorText(err, t, t("couldNotLoadQueueSetup"));
-        setActionError(message);
-        showQueueError(t, err, t("couldNotLoadQueueSetup"));
-      }
+      setRoomsError({
+        message: apiErrorText(err, t, t("couldNotLoadQueueSetup")),
+        retryable: !(err instanceof ApiError) || err.status === 429 || err.status >= 500,
+      });
     } finally {
       setRoomsLoading(false);
     }
@@ -432,9 +432,18 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
         </Alert>
       )}
 
-      {roomsLoading || roomView.loading ? (
+      {roomsLoading || (activeRoomId !== null && roomView.loading && !roomsError) ? (
         <div className="flex min-h-90 flex-1 items-center justify-center">
           <Spinner />
+        </div>
+      ) : roomsError ? (
+        <ContextualError
+          message={roomsError.message}
+          onRetry={roomsError.retryable ? () => void loadRooms() : undefined}
+        />
+      ) : activeRoomId === null ? (
+        <div className="flex flex-1 items-center justify-center">
+          <EmptyState title={t("noJudgingRoomsAvailable")} />
         </div>
       ) : !view ? (
         <div className="flex flex-1 items-center justify-center">

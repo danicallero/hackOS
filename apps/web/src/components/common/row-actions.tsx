@@ -41,15 +41,19 @@ export function rowActionSlots(count: number): number {
 export function RowActions({
   actions,
   slots = MAX_ROW_ACTION_SLOTS,
+  menuLabel,
+  menuOnly = false,
 }: {
   actions: RowAction[];
+  menuLabel?: string;
+  menuOnly?: boolean;
   /** Fewer for narrow rows; 1 puts every action in the menu. */
   slots?: number;
 }) {
   const { t } = useLocale();
   const overflows = actions.length > slots;
-  const inline = overflows ? actions.slice(0, slots - 1) : actions;
-  const menu = overflows ? actions.slice(slots - 1) : [];
+  const inline = menuOnly ? [] : overflows ? actions.slice(0, slots - 1) : actions;
+  const menu = menuOnly ? actions : overflows ? actions.slice(slots - 1) : [];
   const menuBusy = menu.some((action) => action.loading);
 
   return (
@@ -94,7 +98,12 @@ export function RowActions({
       {menu.length > 0 && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <IconButton variant="ghost" size="icon-sm" label={t("moreActions")} loading={menuBusy}>
+            <IconButton
+              variant="ghost"
+              size="icon-sm"
+              label={menuLabel ?? t("moreActions")}
+              loading={menuBusy}
+            >
               {menuBusy ? null : <DotsThreeIcon aria-hidden="true" />}
             </IconButton>
           </DropdownMenuTrigger>

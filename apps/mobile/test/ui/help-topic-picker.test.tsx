@@ -38,6 +38,15 @@ jest.mock("@/components/native-ui", () => ({
   Section: ({ children }: { children: ReactNode }) => <MockView>{children}</MockView>,
   Separator: () => null,
 }));
+jest.mock("@/components/person-avatar", () => ({ PersonAvatar: () => null }));
+jest.mock("@/components/skeleton", () => ({
+  SkeletonBar: () => null,
+  SkeletonGroup: () => <MockText>loading</MockText>,
+}));
+jest.mock("@/components/no-results-state", () => ({ NoResultsState: () => null }));
+jest.mock("@/theme/colors", () => ({
+  colors: new Proxy({}, { get: (_target, key) => (key === "__esModule" ? false : "black") }),
+}));
 jest.mock("@/components/project-ui", () => ({ NavRow: () => null }));
 jest.mock("@/components/RequestFeedback", () => ({
   RequestFeedback: ({
@@ -60,6 +69,8 @@ jest.mock("@/components/RequestFeedback", () => ({
 }));
 jest.mock("@/components/searchable-picker", () => ({
   CheckRow: ({ label }: { label: string }) => <MockText>{label}</MockText>,
+  NO_EXTENT: { lead: 0, results: 0 },
+  SearchLead: require("react").createContext(() => {}),
   SearchablePickerSheet: ({
     children,
     onQuery,

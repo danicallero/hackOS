@@ -1,10 +1,8 @@
 "use client";
 
-import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
-import { FormActions } from "@/components/common/form-actions";
 import { RsvpAudienceSelect } from "@/components/common/rsvp-audience-select";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -23,29 +21,32 @@ import {
   settingsDraftError,
   settingsToDraft,
 } from "@/lib/rsvp";
-import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+
+/** What the host needs to fold the RSVP settings into its own Save. */
+export interface RsvpSaveController {
+  dirty: boolean;
+  invalid: boolean;
+  /** Persists the draft; rejects when the request fails. */
+  save: () => Promise<void>;
+}
 
 /**
  * Organizer RSVP editor for one schedule entry (schedule:manage): enable the
  * RSVP, who is asked, name/description/date overrides and live counts. Answers
  * are always optional. Meals can never ask participants.
  *
- * Integration point for the schedule editor: render
- * `<CateringSettingsPanel scheduleId={item.id} />` for an existing entry. It owns
- * its own Save (the settings are a separate endpoint from the entry itself),
- * so it must not share the entry form's `<form>`; `onDirtyChange` feeds the
- * host's unsaved-changes guard.
+ * It has no Save of its own: the settings use a separate endpoint from the
+ * entry, so the host (the schedule editor) calls `controller.save()` from its
+ * own Save and uses `dirty`/`invalid` for its unsaved-changes guard and
+ * disabled state.
  */
 export function CateringSettingsPanel({
   scheduleId,
-  onDirtyChange,
-  onSaved,
+  onController,
 }: {
   scheduleId: number;
-  onDirtyChange?: (dirty: boolean) => void;
-  /** Runs after the settings saved (hosts refresh their own counts). */
-  onSaved?: () => void;
+  onController: (controller: RsvpSaveController | null) => void;
 }) {
   const { settings, loadError, reload, save } = useRsvpSettings(scheduleId);
   const { t } = useLocale();
@@ -61,65 +62,43 @@ export function CateringSettingsPanel({
     settings.rsvpDate,
     settings.closesAt,
   ])}`;
-  return (
-    <SettingsForm
-      key={version}
-      settings={settings}
-      save={save}
-      onDirtyChange={onDirtyChange}
-      onSaved={onSaved}
-    />
-  );
+  return <SettingsForm key={version} settings={settings} save={save} onController={onController} />;
 }
 
 function SettingsForm({
   settings,
   save,
-  onDirtyChange,
-  onSaved,
+  onController,
 }: {
   settings: RsvpSettings;
   save: (body: unknown) => Promise<RsvpSettings>;
-  onDirtyChange?: (dirty: boolean) => void;
-  onSaved?: () => void;
+  onController: (controller: RsvpSaveController | null) => void;
 }) {
   const { t } = useLocale();
   const baseId = useId();
   const initial = useMemo(() => settingsToDraft(settings, toDatetimeLocal), [settings]);
   const [draft, setDraft] = useState<RsvpSettingsDraft>(initial);
-  const [pending, setPending] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
   const changed = JSON.stringify(draft) !== JSON.stringify(initial);
   const invalid = settingsDraftError(draft);
+  const onControllerRef = useRef(onController);
+  onControllerRef.current = onController;
 
   useEffect(() => {
-    onDirtyChange?.(changed);
-    return () => onDirtyChange?.(false);
-  }, [changed, onDirtyChange]);
+    onControllerRef.current({
+      dirty: changed,
+      invalid: Boolean(invalid),
+      save: async () => {
+        await save(draftToBody(draft, fromDatetimeLocal, settings.isMeal));
+      },
+    });
+  }, [changed, draft, invalid, save, settings.isMeal]);
+
+  useEffect(() => () => onControllerRef.current(null), []);
 
   const patch = (next: Partial<RsvpSettingsDraft>) => setDraft((d) => ({ ...d, ...next }));
 
-  async function onSubmit(event: React.FormEvent) {
-    event.preventDefault();
-    if (invalid || pending) return;
-    setSaveError(null);
-    setPending(true);
-    try {
-      await save(draftToBody(draft, fromDatetimeLocal, settings.isMeal));
-      toast.success(t("rsvpSettingsSaved"), { compactTitle: t("toastSaveRsvpSettings") });
-      onSaved?.();
-    } catch {
-      const message = t("couldNotSaveRsvpSettings");
-      setSaveError(message);
-      toast.error(message, t("toastSaveRsvpSettings"));
-    } finally {
-      setPending(false);
-    }
-  }
-
   return (
-    <form className="min-w-0 space-y-5" onSubmit={onSubmit} noValidate>
-      {saveError && <ContextualError message={saveError} />}
+    <div className="min-w-0 space-y-5">
       <div className="flex items-center justify-between gap-3">
         <Label htmlFor={`${baseId}-enabled`}>{t("rsvpEnabled")}</Label>
         <Switch
@@ -193,13 +172,8 @@ function SettingsForm({
       )}
 
       {invalid && <p className="text-destructive text-sm">{t(invalid)}</p>}
-      <FormActions
-        pending={pending}
-        disabled={Boolean(invalid)}
-        state={saveError ? "error" : changed ? "unsaved" : "saved"}
-      />
       {settings.counts && <RsvpCounts counts={settings.counts} />}
-    </form>
+    </div>
   );
 }
 

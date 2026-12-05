@@ -40,7 +40,7 @@ describe("open-source licenses", () => {
   it("links from Legal", async () => {
     await renderMobile(<LegalScreen />);
     await fireEvent.press(screen.getByLabelText("legalLicenses"));
-    expect(mockPush).toHaveBeenCalledWith("/(tabs)/others/licenses");
+    expect(mockPush).toHaveBeenCalledWith("/others/licenses");
   });
 
   it("lists every bundled package with its notice and source, and opens it", async () => {
@@ -53,7 +53,7 @@ describe("open-source licenses", () => {
     expect(mockOpenBrowser).toHaveBeenCalledWith("https://github.com/scope/kit");
     await fireEvent.press(screen.getByLabelText("@scope/kit, MIT"));
     expect(mockPush).toHaveBeenCalledWith({
-      pathname: "/(tabs)/others/licenses/[name]",
+      pathname: "/others/licenses/[name]",
       params: { name: "@scope/kit" },
     });
   });

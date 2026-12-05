@@ -1,6 +1,7 @@
 import { RequestTimeoutError } from "@hackos/shared/request-timeout";
-import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
+import { SkeletonGroup, SkeletonSection } from "@/components/skeleton";
 import { ErrorNotice, OfflineNotice } from "@/components/status-notice";
 import { ApiError } from "@/lib/api";
 import { apiErrorCopy } from "@/lib/api-error-reason";
@@ -35,7 +36,14 @@ export function RequestFeedback({
   retrying?: boolean;
 }) {
   const { t } = useLocale();
-  const { height } = useWindowDimensions();
+  if (loading && !compact) {
+    return (
+      <SkeletonGroup>
+        <SkeletonSection rows={3} />
+        <SkeletonSection title rows={2} />
+      </SkeletonGroup>
+    );
+  }
 
   if (loading) {
     return (
@@ -43,11 +51,7 @@ export function RequestFeedback({
         accessibilityLiveRegion="polite"
         accessibilityLabel={t("loading")}
         accessibilityRole="progressbar"
-        // Centered in a block taller than the header and Dynamic Island, wherever it is mounted.
-        style={[
-          styles.container,
-          compact ? null : { justifyContent: "center", minHeight: height * 0.6 },
-        ]}
+        style={styles.container}
       >
         <AppActivityIndicator color={colors.accent} />
         <Text selectable style={[styles.message, { color: colors.secondaryLabel }]}>

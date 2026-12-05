@@ -31,6 +31,7 @@ import { RequestFeedback } from "@/components/RequestFeedback";
 import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
+import { formatDeviceClock } from "@/lib/clock-options";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { nativeStackScreenOptions } from "@/lib/navigation";
@@ -1344,7 +1345,7 @@ function QueueDetailView({
                   </Text>
                   <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
                     {[row.actor_name, row.actor_surname].filter(Boolean).join(" ") || "—"} ·{" "}
-                    {new Date(row.created_at).toLocaleString()}
+                    {formatDeviceClock(row.created_at, undefined)}
                   </Text>
                   {row.reason ? (
                     <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>

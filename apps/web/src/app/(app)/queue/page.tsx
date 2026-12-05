@@ -53,6 +53,7 @@ export default function QueueOperationsPage() {
   });
   const tab = canViewRooms ? requestedTab : "queues";
   const tabsRef = useRef<HTMLDivElement>(null);
+  const [roomMobileActionHost, setRoomMobileActionHost] = useState<HTMLDivElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   // Stored as "1"/"0" before it was JSON; either reads back truthy/falsy.
@@ -165,6 +166,9 @@ export default function QueueOperationsPage() {
     <PageLayout width="workspace">
       <PageHeader
         title={t("queueOperations")}
+        mobileAction={
+          canAdmin && tab === "configuration" ? <div ref={setRoomMobileActionHost} /> : undefined
+        }
         primaryAction={
           canAdmin && tab === "queues" ? (
             <GenerateQueuesAction busy={busy} onGenerate={() => void onGenerate()} />
@@ -199,7 +203,7 @@ export default function QueueOperationsPage() {
           <TabBar
             ref={tabsRef}
             aria-label={t("queueOperations")}
-            className="min-w-0 flex-1 justify-start"
+            className="min-w-0 flex-1 justify-start max-sm:group-data-[orientation=horizontal]/tabs:h-auto max-sm:items-stretch max-sm:[&_[role=tab]]:h-auto max-sm:[&_[role=tab]]:min-w-0 max-sm:[&_[role=tab]]:px-1 max-sm:[&_[role=tab]]:py-2 max-sm:[&_[role=tab]]:text-center max-sm:[&_[role=tab]]:text-xs max-sm:[&_[role=tab]]:whitespace-normal"
           >
             {canViewRooms && <TabsTrigger value="rooms">{t("allRoomsOverview")}</TabsTrigger>}
             <TabsTrigger value="queues">{t("judgingQueues")}</TabsTrigger>
@@ -253,7 +257,7 @@ export default function QueueOperationsPage() {
         </TabsContent>
         {canAdmin && (
           <TabsContent value="configuration" className="pt-2">
-            <RoomManagement embedded />
+            <RoomManagement embedded mobileActionHost={roomMobileActionHost} />
           </TabsContent>
         )}
       </Tabs>

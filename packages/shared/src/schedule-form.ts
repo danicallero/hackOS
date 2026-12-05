@@ -20,6 +20,9 @@ export interface ScheduleInput {
   notes: string | null;
   /** Opt-in attendee Live Activity; only an item with an audience can have it (#966). */
   liveActivityAudience?: boolean;
+  /** Replace-all speakers (order = display order) and linked companies. */
+  speakerUserIds?: number[];
+  enterpriseIds?: number[];
   /** Language `title`/`description` are written in, when it isn't the editor's own (single-language entry). */
   titleLanguage?: Language;
 }

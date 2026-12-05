@@ -59,6 +59,7 @@ import {
 import { ProfilePhotoMenu } from "@/components/profile-photo-menu";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { StaleDataBanner } from "@/components/stale-data-banner";
+import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
 import { useApiMode } from "@/lib/api-mode";
@@ -78,7 +79,7 @@ import { useSideRegion } from "@/lib/side-region";
 import { canManageStands, canViewStaffStatistics, isPadIdiom } from "@/lib/tabs";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useFoodIntolerances } from "@/lib/use-food-intolerances";
-import { colors, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 const LANGUAGES: Lang[] = ["en", "es", "gl"];
@@ -464,7 +465,7 @@ export default function AccountScreen() {
               <AccountSubpageRow
                 label={t("profileRsvpTitle")}
                 icon="calendar.badge.checkmark"
-                onPress={() => router.push("/(tabs)/others/rsvps")}
+                onPress={() => router.push("/others/rsvps")}
               />
             </>
           ) : null}
@@ -477,7 +478,7 @@ export default function AccountScreen() {
               <AccountSubpageRow
                 label={t("notificationsPreferences")}
                 icon="bell"
-                onPress={() => router.push("/(tabs)/others/notification-settings")}
+                onPress={() => router.push("/others/notification-settings")}
               />
               <Animated.View
                 pointerEvents="none"
@@ -504,7 +505,7 @@ export default function AccountScreen() {
               <AccountSubpageRow
                 label={t("accountStatistics")}
                 icon="chart.bar.xaxis"
-                onPress={() => router.push("/(tabs)/others/statistics")}
+                onPress={() => router.push("/others/statistics")}
               />
             ) : null}
             {canViewStaffStatistics(me.capabilities) && canManageStands(me.capabilities) ? (
@@ -514,7 +515,7 @@ export default function AccountScreen() {
               <AccountSubpageRow
                 label={t("accountStands")}
                 icon="wave.3.right"
-                onPress={() => router.push("/(tabs)/others/stands")}
+                onPress={() => router.push("/others/stands")}
               />
             ) : null}
           </Section>
@@ -524,7 +525,7 @@ export default function AccountScreen() {
           <AccountSubpageRow
             label={t("storageTitle")}
             icon="internaldrive.fill"
-            onPress={() => router.push("/(tabs)/others/storage")}
+            onPress={() => router.push("/others/storage")}
           />
         </Section>
 
@@ -532,13 +533,13 @@ export default function AccountScreen() {
           <AccountSubpageRow
             label={t("accountLegalTitle")}
             icon="doc.text"
-            onPress={() => router.push("/(tabs)/others/legal")}
+            onPress={() => router.push("/others/legal")}
           />
           <Separator inset={48} />
           <AccountSubpageRow
             label={t("accountDeleteSection")}
             icon="trash"
-            onPress={() => router.push("/(tabs)/others/delete-account")}
+            onPress={() => router.push("/others/delete-account")}
           />
         </Section>
 
@@ -801,9 +802,6 @@ function MenuRow({
   onSelect: (id: string) => void;
 }) {
   const menuRef = useRef<MenuComponentRef>(null);
-  // The iOS MenuView hosts its trigger at intrinsic size, so the row needs an
-  // explicit width to span the section and keep its value right-aligned.
-  const [rowWidth, setRowWidth] = useState<number>();
   const actions = options.map(
     (option): MenuAction => ({
       id: option.id,
@@ -812,7 +810,6 @@ function MenuRow({
       attributes: saving ? { disabled: true } : undefined,
     }),
   );
-  const row = <InfoRow label={label} value={value} icon={icon} accessoryIcon="chevron.down" />;
   const accessibility = {
     accessible: true,
     accessibilityLabel: label,
@@ -821,28 +818,48 @@ function MenuRow({
   } as const;
 
   if (Platform.OS !== "android") {
+    // Only the value is the menu's trigger, so UIKit anchors the dropdown to the trailing edge.
     return (
-      <View onLayout={({ nativeEvent }) => setRowWidth(nativeEvent.layout.width)}>
-        {rowWidth === undefined ? (
-          row
-        ) : (
-          // Mount the SwiftUI host only once the row is measured and pin its
-          // width: a host sized from an earlier intrinsic width keeps a narrow
-          // frame, centering the row off to the left and swallowing taps.
-          <MenuView
-            actions={actions}
-            onPressAction={({ nativeEvent }) => onSelect(nativeEvent.event)}
-            style={{ width: rowWidth }}
+      <View
+        style={{
+          alignItems: "center",
+          flexDirection: "row",
+          gap: space.md,
+          minHeight: 50,
+          paddingHorizontal: space.lg,
+        }}
+      >
+        {icon ? (
+          <SymbolView name={icon} tintColor={colors.accent} size={20} accessible={false} />
+        ) : null}
+        <Text style={{ color: colors.label, flex: 1, fontSize: type.callout.fontSize }}>
+          {label}
+        </Text>
+        <MenuView
+          actions={actions}
+          onPressAction={({ nativeEvent }) => onSelect(nativeEvent.event)}
+        >
+          <View
+            {...accessibility}
+            accessibilityValue={{ text: value }}
+            style={{ alignItems: "center", flexDirection: "row", gap: space.sm, minHeight: 44 }}
           >
-            <View {...accessibility} style={{ width: rowWidth }}>
-              {row}
-            </View>
-          </MenuView>
-        )}
+            <Text style={{ color: colors.secondaryLabel, fontSize: type.callout.fontSize }}>
+              {value}
+            </Text>
+            <SymbolView
+              accessible={false}
+              name="chevron.up.chevron.down"
+              size={14}
+              tintColor={colors.secondaryLabel}
+            />
+          </View>
+        </MenuView>
       </View>
     );
   }
 
+  const row = <InfoRow label={label} value={value} icon={icon} accessoryIcon="chevron.down" />;
   // Material's DropdownMenu aligns its popup to the start edge of the anchor, so a
   // full-width trigger opened it at the screen's left edge. Keep the whole row
   // tappable but anchor the menu to a 1dp strip at the row's trailing edge.

@@ -4,6 +4,9 @@ import { AppState, type AppStateStatus } from "react-native";
 import { readCachedValue, writeCachedValue } from "./offline-cache";
 import { useRetryOnReconnect } from "./use-retry-on-reconnect";
 
+/** When each cache key last completed a network read in this session, shared by every screen using it. */
+const lastNetworkRead = new Map<string, number>();
+
 type Updater<T> = T | ((current: T | null) => T | null);
 type CacheFetcher<T> = (signal?: AbortSignal) => Promise<T>;
 
@@ -121,6 +124,7 @@ export function useCachedApi<T>(
         setDataState(next);
         setStaleSince(null);
         await writeCachedValue(cacheKey, next, updatedAt);
+        lastNetworkRead.set(cacheKey, Date.now());
       } catch (cause) {
         if (currentRequest !== requestId.current) return;
         const cached = await readCachedValue<T>(cacheKey);
@@ -151,6 +155,27 @@ export function useCachedApi<T>(
     inFlightCacheKey.current = cacheKey;
     return request;
   }, [cacheFirst, cacheKey, enabled, fetcher]);
+
+  /**
+   * Reads from the network unless this key was read less than `maxAgeMs` ago by any screen: then
+   * the stored copy is shown without a request. Events and pull-to-refresh still call `load`.
+   */
+  const loadIfStale = useCallback(
+    async (maxAgeMs: number): Promise<void> => {
+      const fresh = Date.now() - (lastNetworkRead.get(cacheKey) ?? 0) < maxAgeMs;
+      if (!enabled || !fresh) return load();
+      if (dataCacheKey.current === cacheKey && dataRef.current !== null) return;
+      const cached = await readCachedValue<T>(cacheKey);
+      if (!cached) return load();
+      if (dataCacheKey.current === cacheKey && dataRef.current !== null) return;
+      dataRef.current = cached.data;
+      dataCacheKey.current = cacheKey;
+      updatedAtRef.current = cached.updatedAt;
+      setDataState(cached.data);
+      setLoading(false);
+    },
+    [cacheKey, enabled, load],
+  );
 
   useEffect(() => {
     if (enabled) return;
@@ -210,6 +235,7 @@ export function useCachedApi<T>(
     loading: enabled ? loading : false,
     staleSince: enabled && dataCacheKey.current === cacheKey ? staleSince : null,
     load,
+    loadIfStale,
     setData,
   };
 }

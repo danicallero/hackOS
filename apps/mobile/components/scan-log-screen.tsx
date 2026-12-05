@@ -13,6 +13,7 @@ import { ActionButton, Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import { formatDeviceClock } from "@/lib/clock-options";
 import { useLocale } from "@/lib/i18n";
 import { nativeStackScreenOptions, safeBack } from "@/lib/navigation";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
@@ -70,7 +71,7 @@ export function ScanLogScreen() {
   const origin = Array.isArray(from) ? from[0] : from;
   const fallbackRoute: Href =
     origin === "statistics"
-      ? "/(tabs)/others/statistics"
+      ? "/others/statistics"
       : origin === "scanner" || pathname.includes("/scan/")
         ? "/(tabs)/scan"
         : "/(tabs)/others/account";
@@ -431,7 +432,7 @@ function methodLabel(entry: ScanLogEntry, t: ReturnType<typeof useLocale>["t"]):
 function formatTime(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleTimeString(undefined, {
+  return formatDeviceClock(date, undefined, {
     hour: "numeric",
     minute: "2-digit",
     second: "2-digit",

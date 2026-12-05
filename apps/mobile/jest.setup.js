@@ -88,3 +88,9 @@ jest.mock("@/lib/use-stream-refresh", () => ({
   STREAM_REFRESH_JITTER_MS: 0,
   useStreamRefresh: () => () => true,
 }));
+
+// jest-expo registers no SettingsManager; an empty store reads as "no preference set" (H55).
+jest.mock("react-native/Libraries/Settings/Settings", () => ({
+  __esModule: true,
+  default: { get: () => undefined, set: () => {}, watchKeys: () => 0, clearWatch: () => {} },
+}));

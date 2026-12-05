@@ -526,7 +526,7 @@ export function DataTable<T>({
   }
 
   return (
-    <div className={cn("min-w-0 space-y-4", className)}>
+    <div className={cn("min-w-0 space-y-4", renderMobileRow && "@container", className)}>
       {showToolbar && (
         <PageToolbar label={t("pageDataControls")}>
           {searchable && (
@@ -555,7 +555,14 @@ export function DataTable<T>({
           {toolbar && <ActionGroup className="ml-auto">{toolbar}</ActionGroup>}
         </PageToolbar>
       )}
-      <Card ref={cardRef} className="@container gap-0 overflow-hidden py-0">
+      <Card
+        ref={cardRef}
+        className={cn(
+          "@container gap-0 overflow-hidden py-0",
+          renderMobileRow &&
+            "@max-3xl:rounded-none @max-3xl:border-0 @max-3xl:bg-transparent @max-3xl:shadow-none",
+        )}
+      >
         {mutationError && (
           <ContextualError
             message={mutationError.message}
@@ -806,12 +813,12 @@ export function DataTable<T>({
                 <ContextualError message={error.message} onRetry={error.onRetry} />
               </div>
             ) : loading ? (
-              <div className="space-y-3 p-4">
+              <div className="divide-border divide-y">
                 {Array.from(
                   { length: Math.min(pageSize ?? 5, 5) },
                   (_, i) => `mobile-skeleton-${i}`,
                 ).map((rowKey) => (
-                  <div key={rowKey} className="space-y-2 rounded-md border p-3">
+                  <div key={rowKey} className="space-y-2 px-2 py-3">
                     <Skeleton className="h-4 w-3/4" />
                     <Skeleton className="h-3 w-full max-w-56" />
                     <Skeleton className="h-3 w-2/3" />
@@ -825,7 +832,7 @@ export function DataTable<T>({
                 {sortableColumns.length > 0 && (
                   // Narrow lists have no column headers to click, so the same
                   // persisted sort is exposed as a field picker + direction.
-                  <div className="flex items-center gap-2 border-b px-4 py-2">
+                  <div className="flex flex-wrap items-center gap-2 border-b pb-2">
                     <Select
                       value={mobileSort?.id ?? DEFAULT_SORT}
                       onValueChange={(id) => {
@@ -836,7 +843,7 @@ export function DataTable<T>({
                       <SelectTrigger
                         size="sm"
                         aria-label={t("sortOrder")}
-                        className="min-w-0 flex-1"
+                        className="min-w-0 max-w-full"
                       >
                         <ArrowsDownUpIcon aria-hidden="true" className="text-muted-foreground" />
                         <SelectValue />
@@ -885,7 +892,13 @@ export function DataTable<T>({
         )}
         {pageSize && (sorted.length > pageSize || pageSizeOptions) && (
           <nav
-            className="flex flex-wrap items-center justify-between gap-3 border-t p-3"
+            className={cn(
+              "flex flex-wrap items-center justify-between gap-3 border-t p-3",
+              renderMobileRow &&
+                pageSizeOptions?.length &&
+                sorted.length <= Math.min(...pageSizeOptions) &&
+                "@max-3xl:hidden",
+            )}
             aria-label={t("tablePagination")}
           >
             {pageSizeOptions && (

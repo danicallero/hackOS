@@ -4,6 +4,7 @@ import { ScrollView, Text, type TextStyle, useColorScheme, View } from "react-na
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { ActionButton, InfoRow, Section, Separator } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { formatDeviceClock } from "@/lib/clock-options";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
@@ -207,7 +208,7 @@ function formatLastScan(iso: string | null, t: ReturnType<typeof useLocale>["t"]
   if (!iso) return t("statisticsNoScans");
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return t("statisticsNoScans");
-  return date.toLocaleString(undefined, {
+  return formatDeviceClock(date, undefined, {
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",

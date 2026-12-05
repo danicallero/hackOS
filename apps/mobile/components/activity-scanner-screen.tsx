@@ -744,7 +744,7 @@ export function ActivityScannerScreen({
             embedded
               ? setPeopleOpen(true)
               : router.push({
-                  pathname: "/(tabs)/activities/people",
+                  pathname: "/activities/people",
                   params: { activityId: String(activityId) },
                 })
           }

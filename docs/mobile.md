@@ -39,13 +39,28 @@ there. Device coverage drives accreditation, meals, and recordable activities
 through stable IDs from `@hackos/shared/ui-test-ids`; ordinary CI remains on
 the hardware-free native screen suite.
 
-**Profile and RSVP layout.** Person profiles reserve the floating tab bar's full
-bottom clearance. Helper affiliations already represented by a linked company
+**Profile and RSVP layout.** Standalone profiles, Help desk requests and Account settings
+open above the tabs and use the screen's own safe area. Helper affiliations already represented by a linked company
 are shown once. The next-entry dietary/RSVP sheet keeps its title and actions
 in a fixed header above the scrolling form. Embedded iOS segmented pickers ignore
 the hosting window's safe area; the React Native row owns their spacing.
 
 **Sheet grabber.** Every sheet that can be pulled down shows the iOS drag handle. Router sheets use `sheetPresentation` (`lib/navigation.ts`): a one-detent iOS `formSheet` with `sheetGrabberVisible`, kept as tall as the former page sheet; an opaque `headerStyle` would paint over the grabber, so sheet headers stay transparent. `SheetModal` (`components/app-sheet.tsx`) draws the same `SheetGrabber` (36 x 5 pt, tertiary label) on iOS and Android. Full-screen and zoom-presented pages have none.
+
+Activity scanners keep their tab available. Standalone scanner directories and
+person details are root-stack screens, so Back reveals the previous screen
+and its existing tab bar. Selecting Activities in the scanner returns to the
+activities list. Uncached reads use section skeletons, with profile-shaped
+placeholders for people. Inline operations keep their compact progress cues.
+The scanner and diary people lists accept one tap per visit and play selection
+feedback. Activity details draw their large title in the content (a native large title moved the header and back circle while the card was dragged back), with a compact title in the bar once it scrolls under. A scanner person route renders only `PersonProfileShell` (hero, avatar, name and email from the list, skeleton sections) on its first frame, so the push starts on the tap; the full screen mounts on the next frame. The scanner directory uses an iOS native underlay while a row is held. The highlight clears on release or cancellation. Profile fields
+appear as soon as the profile read resolves. Diary actions populate separately.
+
+The activity and announcement editors use the same iOS native sheet
+presentation as Schedule notifications and the networking profile. Their
+scroll view hands a downward drag at the top to UIKit for interactive
+dismissal. Android keeps the shared card shell. Opening an editor from the list
+shows its sheet immediately, with a skeleton until its editable data arrives.
 
 Read/loading/error/refresh coverage by route and embedded sheet is recorded in
 [Mobile surface states](./mobile-surface-states.md).
@@ -856,10 +871,10 @@ they are not device screenshots or proof of native toolbar behavior.
   details, App, Account, and Session; staff with personal logistics-statistics
   access or `sponsors:manage` also see a Staff section (Statistics and Company
   tags respectively, [below](#company-tags-935)). Its Storage row opens
-  `app/(tabs)/others/storage.tsx`, which contains storage controls only. Staff
-  Statistics opens `app/(tabs)/others/statistics.tsx`, with personal scan
+  `app/others/storage.tsx`, which contains storage controls only. Staff
+  Statistics opens `app/others/statistics.tsx`, with personal scan
   counts and a link to scan history; Legal opens
-  `app/(tabs)/others/legal.tsx`, which keeps the privacy policy and terms links
+  `app/others/legal.tsx`, which keeps the privacy policy and terms links
   together with Open-source licenses (`app/(tabs)/others/licenses/`,
   `components/licenses-screen.tsx`): every npm package in the shipped
   JavaScript bundle with its notice truncated to four lines and a link to its
@@ -1013,6 +1028,10 @@ they are not device screenshots or proof of native toolbar behavior.
   `alignSelf: "flex-start"` and otherwise sits at the top of the row.
   Reminder times use a leading column sized for the locale's longest time
   (12-hour vs 24-hour), on one line.
+  Every time in the app follows the phone's 12/24-hour setting, not the app language
+  (`lib/clock-options.ts`): format through `formatClock`, `formatDeviceClock` or
+  `formatEventTime`, never `toLocaleTimeString`. The setting is read with
+  `expo-localization`; a binary built without it falls back to the iOS overrides.
   Announcement management (`others/announcements`) sits under Notifications →
   Send for `announcements:manage` holders. On Android the
   inbox mounts the same native scroll gesture boundary as Schedule, so
@@ -1167,9 +1186,20 @@ they are not device screenshots or proof of native toolbar behavior.
   (`components/schedule-swipe-row.tsx`); both the swipe's edit action and the
   Add button open `components/schedule-form-modal.tsx`, which mirrors the web
   admin's `ScheduleFormModal` field-for-field (including the
-  responsible-person picker). Its sheet shell, translation disclosure and
-  people picker UI are shared with the announcement form in
-  `components/form-modal-sections.tsx`. Title and description are required in
+  responsible-person picker, ordered speakers and linked companies from
+  `components/schedule-links-fields.tsx`; speakers and companies are sent with the item as
+  replace-all `speakerUserIds`/`enterpriseIds`). Attendance questions (RSVP) at creation are
+  not in the mobile form yet. Its sheet shell and translation disclosure are shared with the announcement form in
+  `components/form-modal-sections.tsx`; every list of accounts, companies and loose names
+  (coordinators, speakers, linked companies, announcement recipients) is one `EntityPicker`
+  (`components/entity-picker.tsx`): an accent "Add…" row leads a grouped card of avatar or logo
+  rows with a remove control and, where order matters (speakers), a drag handle
+  (`components/sortable-list.tsx`, shared with the Live Activities order). On iOS "Add…" opens the
+  same sheet as the Help desk topic and challenge pickers (`SearchablePickerSheet` with `CheckRow`),
+  so the system search sits above the keyboard. All of them list through `EntityChoices` (`components/entity-choices.tsx`):
+  the tapped row spins while its change applies, and a search groups everything chosen above the
+  other matches (closest names first) and Add, in the same list and a pull away when space is short; Android keeps a modal with an inset field. Where the
+  list allows it (coordinators), a typed name that has no account is added from the same sheet. Title and description are required in
   only one language: when the editor's own language is blank,
   `prepareScheduleSubmission`
   (`lib/schedule-save.ts`) promotes the first filled translation and sends its
@@ -1316,6 +1346,9 @@ restart. The same decode also records whether the artwork reaches its own
 edges (`useImageBleed`); the company album's round medallions shrink such a
 logo from 74% to 62% so the circle does not cut its corners.
 
+**Staff information.** Schedule managers also see how many said yes when the activity asks an
+RSVP (`GET /api/schedule/:id/rsvp`).
+
 **Speakers and companies on activities.** The schedule detail adds Speakers
 (avatar, name, companies as a truncated subtitle joined with " · "; opens `people/[id]`; without a photo the avatar shows the first letters of first name and surname on the account avatar's blue, via `UserAvatar`, as do the company's Representatives) and Companies (logo,
 name; opens `companies/[id]`) rows between the description and Information,
@@ -1336,8 +1369,9 @@ companies it lists. Nothing there is written to disk, and `useMe` clears it
 with `clearProfileSeeds` on sign-out and session loss, next to
 `clearPersistedPhotos`. On open, the screen draws the seeded header (avatar or
 logo, name, headline, hero, a helper's role badge) on the first frame and gray
-section placeholders below (`components/skeleton.tsx`: `SkeletonGroup` breathes
-gently, static under Reduce Motion; `SkeletonSection` has a `Section`'s shape);
+section placeholders below (`components/skeleton.tsx`: `SkeletonGroup` shares one light
+shimmer sweep across its bars, static under Reduce Motion; `InfoRow loading` swaps a
+value for the same bar; `SkeletonSection` has a `Section`'s shape);
 the loaded sections then fade in (`RevealView`). Without a seed (a deep link)
 the placeholders include the avatar and name. If the load fails with a seed, the
 header stays and a compact notice ("Couldn't load the rest of this profile.",
@@ -2775,7 +2809,7 @@ device with `enabled: false`.
 
 **Per-kind choice and order.** The switch row's label side (detail
 "n of m on", chevron) opens Notifications → Live Activities
-(`app/(tabs)/others/notification-settings/live-activities.tsx`,
+(`app/others/notification-settings/live-activities.tsx`,
 `components/live-activity-kinds-screen.tsx`): one row per kind the account
 receives (`GET /api/me/live-activities/preferences`, in the person's order;
 kinds the account is not entitled to are not listed), labeled with the

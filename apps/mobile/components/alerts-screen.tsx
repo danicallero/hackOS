@@ -356,7 +356,7 @@ const MessagesView = memo(function MessagesView({ unreadOnly }: { unreadOnly: bo
     if (!Number.isSafeInteger(requestId) || requestId <= 0) return false;
     if (!item.read_at) void markRead(item);
     router.dismiss();
-    router.navigate({ pathname: "/(tabs)/help-desk/request/[id]", params: { id: requestId } });
+    router.navigate({ pathname: "/help-desk/request/[id]", params: { id: requestId } });
     return true;
   }
 

@@ -17,6 +17,7 @@ import {
   QUEUE_LIVE_ACTIVITY_SUBJECT,
   type QueueLiveProps,
 } from "@hackos/shared/live-activities";
+import { clockLabel, deviceUses24Hour } from "@/lib/clock-options";
 import type {
   LiveUpdateCard,
   LiveUpdateGlyph,
@@ -309,7 +310,7 @@ function chip(value: string): string {
 
 function clock(iso: string): string {
   const date = new Date(iso);
-  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  return clockLabel(date.getHours(), date.getMinutes(), deviceUses24Hour() ?? true);
 }
 
 function clamp01(value: number): number {
@@ -531,7 +532,7 @@ function activityGlyph(category: string): LiveUpdateGlyph {
 
 function activitySpec(props: ActivityLiveProps, now: number): LiveUpdateSpec {
   const { labels } = props;
-  const when = `${clock(props.startsAt)}–${clock(props.endsAt)}`;
+  const when = `${clock(props.startsAt)} – ${clock(props.endsAt)}`;
   const where = props.location ? `${when} · ${props.location}` : when;
   const icon = activityGlyph(props.category);
   const base = {
@@ -608,7 +609,7 @@ function attendeeGlyph(category: string): LiveUpdateGlyph {
 function attendeeSpec(props: AttendeeActivityLiveProps, now: number): LiveUpdateSpec {
   const labels = props.labels ?? ({} as Partial<AttendeeActivityLiveProps["labels"]>);
   const live = props.phase === "live";
-  const when = `${clock(props.startsAt)}–${clock(props.endsAt)}`;
+  const when = `${clock(props.startsAt)} – ${clock(props.endsAt)}`;
   const where = props.location ? `${when} · ${props.location}` : when;
   const icon = attendeeGlyph(props.category);
   const caption = (live ? labels.endsIn : labels.startsIn) ?? null;

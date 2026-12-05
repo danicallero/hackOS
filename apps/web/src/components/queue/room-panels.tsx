@@ -55,58 +55,61 @@ export function AssignmentsEditor({
     <div className="space-y-5">
       <div className="space-y-2">
         <Label id={`room-enterprise-label-${roomId}`}>{t("roomEnterpriseLabel")}</Label>
-        {assigned ? (
-          <p className="text-sm font-medium">{assigned.enterprise_name}</p>
+        {canPickEnterprise ? (
+          <EntityCombobox
+            id={`room-enterprise-${roomId}`}
+            options={enterprises}
+            value={enterpriseId}
+            onChange={setEnterpriseId}
+            getId={(enterprise) => enterprise.id}
+            getLabel={(enterprise) => enterprise.name}
+            placeholder={t("noEnterpriseAssigned")}
+            searchPlaceholder={t("searchEnterprisesPlaceholder")}
+            emptyText={t("noMatchingResultsPeriod")}
+            aria-labelledby={`room-enterprise-label-${roomId}`}
+            inDialog={inDialog}
+            disabled={busy !== null}
+          />
         ) : (
-          <p className="text-muted-foreground text-sm">{t("noEnterpriseAssigned")}</p>
+          <p className="text-muted-foreground text-sm">
+            {assigned?.enterprise_name ?? t("noEnterpriseAssigned")}
+          </p>
         )}
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="flex flex-wrap gap-2">
           {canPickEnterprise && (
-            <>
-              <EntityCombobox
-                id={`room-enterprise-${roomId}`}
-                options={enterprises}
-                value={enterpriseId}
-                onChange={setEnterpriseId}
-                getId={(enterprise) => enterprise.id}
-                getLabel={(enterprise) => enterprise.name}
-                placeholder={t("selectRoomEnterprisePlaceholder")}
-                searchPlaceholder={t("searchEnterprisesPlaceholder")}
-                emptyText={t("noMatchingResultsPeriod")}
-                aria-labelledby={`room-enterprise-label-${roomId}`}
-                inDialog={inDialog}
-                disabled={busy !== null}
-                className="w-full min-w-0 sm:flex-1"
-              />
-              <Button
-                className="shrink-0"
-                disabled={busy !== null || !enterpriseId}
-                onClick={async () => {
-                  setBusy("enterprise");
-                  try {
-                    await onSetEnterprise(Number(enterpriseId));
-                    toast.success(t("enterpriseAssigned"), {
-                      compactTitle: t("toastAssignCompany"),
-                    });
-                  } catch (err) {
-                    toast.error(
-                      apiErrorText(err, t, t("couldNotAssignEnterprise")),
-                      t("toastAssignCompany"),
-                    );
-                  } finally {
-                    setBusy(null);
-                  }
-                }}
-                loading={busy === "enterprise"}
-              >
-                {t("setEnterprise")}
-              </Button>
-            </>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={
+                busy !== null || !enterpriseId || Number(enterpriseId) === assignedEnterpriseId
+              }
+              onClick={async () => {
+                setBusy("enterprise");
+                try {
+                  await onSetEnterprise(Number(enterpriseId));
+                  toast.success(t("enterpriseAssigned"), {
+                    compactTitle: t("toastAssignCompany"),
+                  });
+                } catch (err) {
+                  toast.error(
+                    apiErrorText(err, t, t("couldNotAssignEnterprise")),
+                    t("toastAssignCompany"),
+                  );
+                } finally {
+                  setBusy(null);
+                }
+              }}
+              loading={busy === "enterprise"}
+            >
+              {t("setEnterprise")}
+            </Button>
           )}
           {assigned && (
             <Button
+              type="button"
               variant="outline"
-              className="shrink-0"
+              size="sm"
               disabled={busy !== null}
               onClick={async () => {
                 setBusy("clear");

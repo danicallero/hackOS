@@ -91,7 +91,7 @@ export function LicensesScreen() {
             accessibilityRole="button"
             onPress={() =>
               router.push({
-                pathname: "/(tabs)/others/licenses/[name]",
+                pathname: "/others/licenses/[name]",
                 params: { name: entry.name },
               })
             }

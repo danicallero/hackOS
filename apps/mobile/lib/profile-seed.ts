@@ -10,6 +10,7 @@ export interface PersonSeed {
   displayName: string;
   photoUrl: string | null;
   headline?: string | null;
+  email?: string | null;
   /** H61: the help desk role a helper shows beside their name. */
   roleName?: string | null;
 }

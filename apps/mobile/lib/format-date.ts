@@ -1,4 +1,5 @@
 import { formatInZone } from "@hackos/shared/event-time";
+import { formatClock } from "@/lib/clock-options";
 import { getEventTimeZone } from "./event-time";
 import type { Lang } from "./i18n";
 
@@ -24,7 +25,7 @@ export function formatLastUpdate(
 ): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  const time = formatInZone(date, timeZone, language, { hour: "numeric", minute: "2-digit" });
+  const time = formatClock(date, timeZone, language, { hour: "numeric", minute: "2-digit" });
   const dayKey = (value: Date) =>
     formatInZone(value, timeZone, "en-CA", { year: "numeric", month: "2-digit", day: "2-digit" });
   const age = daysBetween(dayKey(date), dayKey(now));

@@ -32,6 +32,7 @@ export function DiaryPersonRow({
   busy,
   available = true,
   href,
+  beginNavigation,
   onToggleStar,
   onEditNote,
   onRemove,
@@ -48,6 +49,7 @@ export function DiaryPersonRow({
   available?: boolean;
   /** The profile; on iOS the avatar zooms into it. */
   href?: Href;
+  beginNavigation: () => boolean;
   onToggleStar?: () => void;
   onEditNote?: () => void;
   onRemove?: () => void;
@@ -116,7 +118,13 @@ export function DiaryPersonRow({
   return (
     <View testID={testID} style={{ position: "relative" }}>
       {href ? (
-        <Link href={href} asChild>
+        <Link
+          href={href}
+          asChild
+          onPress={(event) => {
+            if (!beginNavigation()) event.preventDefault();
+          }}
+        >
           <PressableFeedback
             feedback="row"
             accessibilityRole="button"

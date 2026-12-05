@@ -274,7 +274,9 @@ component. `assets/mascots/` retains the supplied original PNGs. Rebuild composi
 with `python3 scripts/generate-mascot-avatars.py` (Pillow): crop/scale/mirror/rotate
 existing pixels only, with no generative artwork. The gull and shell top variants
 rotate 180° to look down from the upper edge; the shell sits slightly lower to
-balance its visual center. Real photos take priority;
+balance its visual center. Crab, shell and shrimp lean 12° into the frame when they
+peek in from a side. The shrimp is drawn 1.3 times larger and turns 32°, so it points down
+and inward, also from the top left corner. Real photos take priority;
 failed or still-loading private photos show the same mascot. The photo editor's
 remove action and visibility switches still refer only to an uploaded photo.
 The onboarding social-sharing card uses the same user-id selection and background

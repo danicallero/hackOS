@@ -132,7 +132,7 @@ silently substituting the default model.
 Status: active
 Scope: repository
 Source: user-correction
-Date: 2026-11-04
+Date: 2026-12-05
 
 ### Trigger
 Composing detail pages, lists, or participant workflows.
@@ -162,7 +162,9 @@ navigation available without making it the default.
 
 ### Validation
 Inspect real desktop and narrow screenshots, including a single record,
-multiple records, and independent simultaneous states.
+multiple records, and independent simultaneous states. On narrow web lists,
+use representative long record names and secondary values. Short fixture
+labels can conceal clipped cells and action groups that crowd out the content.
 For adjacent statuses, include positive, warning and unavailable states and
 verify that each label remains distinguishable after removing its capsule.
 
@@ -989,22 +991,26 @@ An explicit parent-navigation action can deliberately leave the history stack.
 Status: active
 Scope: repository
 Source: user-correction
-Date: 2026-11-17
+Date: 2026-12-05
 
 ### Trigger
 Animating a control that navigates or commits a selection (tab bars, segmented controls, menus).
 
 ### Mistake
-Deferred the tab switch until the tab-bar lens had traveled and settled, to avoid a hitch while the next screen mounted. In a release build the bar visibly paused for about a second before every tab change.
+Deferred the tab switch until the tab-bar lens had traveled and settled, to avoid a hitch while the next screen mounted. In a release build the bar visibly paused for about a second before every tab change. A later
+profile-opening fix drove the row highlight from its navigation guard. The
+previous screen was still highlighted during the native Back transition.
 
 ### Lesson
-The action a person asked for commits immediately; the animation runs alongside and may be interrupted. A hitch is fixed at its source, never by delaying the outcome.
+The action a person asked for commits immediately; the animation runs alongside and may be interrupted. A hitch is fixed at its source, never by delaying the outcome. Keep repeated activations out with a
+synchronous guard and keep row highlight tied to the native touch state.
 
 ### Action
 Commit navigation or selection on the input event (release, tap). Keep animations on the UI thread and let them settle after the content has changed.
 
 ### Validation
-Record the interaction in a release build and confirm that the destination appears on the frame after release, with no pause while the animation settles.
+Record the interaction in a release build and confirm that the destination appears on the frame after release, with no pause while the animation settles. Tap a row repeatedly, go back
+and confirm it opened once, with no row highlight on the returning screen.
 
 ### Exceptions
 A deliberate confirmation step (an undo window, a destructive confirmation) the product asks for.

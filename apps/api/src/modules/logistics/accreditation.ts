@@ -64,36 +64,41 @@ export async function lookupByTicket(token: string, actorId?: number) {
 }
 
 export async function lookupByUserId(userId: number, actorId?: number) {
-  if (actorId != null) await assertFixtureSubjectScope(pool, actorId, userId);
-  const card = await loadPersonCard(pool, userId);
-  // Identity-verification fields staff needs at the door (H22): the badge is
-  // handed to a physical person, so the card carries DNI, email and shirt
-  // size on top of the shared scanner card.
-  const u = await pool.query(
-    `SELECT CASE WHEN badge_event_key = current_edition() THEN badge_id END AS badge_id,
-            email, dni, shirt_size
-       FROM users
-      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
-    [userId],
-  );
+  // Independent reads: sequential round-trips made this card the slowest part of opening a profile.
+  const [card, u, confirmed, eventAccess, ticket] = await Promise.all([
+    (async () => {
+      if (actorId != null) await assertFixtureSubjectScope(pool, actorId, userId);
+      return loadPersonCard(pool, userId);
+    })(),
+    // Identity-verification fields staff needs at the door (H22): the badge is
+    // handed to a physical person, so the card carries DNI, email and shirt
+    // size on top of the shared scanner card.
+    pool.query(
+      `SELECT CASE WHEN badge_event_key = current_edition() THEN badge_id END AS badge_id,
+              email, dni, shirt_size
+         FROM users
+        WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+      [userId],
+    ),
+    pool.query(
+      `SELECT 1 FROM application_responses ar
+         JOIN applications a ON a.id = ar.application_id
+        WHERE ar.user_id = $1 AND ar.status = 'confirmed' AND a.event_key = current_edition()
+        LIMIT 1`,
+      [userId],
+    ),
+    hasEventAccess(pool, userId),
+    hasTicket(userId),
+  ]);
   const row = u.rows[0] ?? {};
   const badge = (row.badge_id ?? null) as string | null;
-  const confirmed = await pool.query(
-    `SELECT 1 FROM application_responses ar
-       JOIN applications a ON a.id = ar.application_id
-      WHERE ar.user_id = $1 AND ar.status = 'confirmed' AND a.event_key = current_edition()
-      LIMIT 1`,
-    [userId],
-  );
-
-  const eventAccess = await hasEventAccess(pool, userId);
   return {
     ...card,
     email: (row.email ?? null) as string | null,
     dni: (row.dni ?? null) as string | null,
     shirtSize: (row.shirt_size ?? null) as string | null,
     confirmed: confirmed.rows.length > 0,
-    hasTicket: eventAccess && (await hasTicket(userId)),
+    hasTicket: eventAccess && ticket,
     // Distinct from `confirmed`: any role may grant event access without a
     // confirmed application, and a formerly-entitled person can have a
     // permanent `tickets` row but no current access. `checkIn`/`checkInUser`

@@ -12,6 +12,7 @@ import { ActionButton, FloatingGlassButton, Section } from "@/components/native-
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { CLOCK_SKEW_TOLERANCE_MS } from "@/lib/api";
+import { formatDeviceClock } from "@/lib/clock-options";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { QUEUE_STATUS_SYMBOL, queueStatusBadge } from "@/lib/pane-header-items";
@@ -289,7 +290,7 @@ function manualLogDetails(
       });
       details.push({
         label: t("scannerFieldTimestamp"),
-        value: new Date(p.scannedAt).toLocaleString(),
+        value: formatDeviceClock(p.scannedAt, undefined),
       });
       break;
     case "activity": {
@@ -308,7 +309,7 @@ function manualLogDetails(
       });
       details.push({
         label: t("scannerFieldTimestamp"),
-        value: new Date(p.scannedAt).toLocaleString(),
+        value: formatDeviceClock(p.scannedAt, undefined),
       });
       break;
     }
@@ -319,7 +320,7 @@ function manualLogDetails(
       });
       details.push({
         label: t("scannerFieldTimestamp"),
-        value: new Date(p.occurredAt).toLocaleString(),
+        value: formatDeviceClock(p.occurredAt, undefined),
       });
       break;
     case "presence_signal_activity": {
@@ -330,7 +331,7 @@ function manualLogDetails(
       });
       details.push({
         label: t("scannerFieldTimestamp"),
-        value: new Date(p.occurredAt).toLocaleString(),
+        value: formatDeviceClock(p.occurredAt, undefined),
       });
       break;
     }
@@ -345,7 +346,7 @@ function manualLogDetails(
       if (p.occurredAt) {
         details.push({
           label: t("scannerFieldTimestamp"),
-          value: new Date(p.occurredAt).toLocaleString(),
+          value: formatDeviceClock(p.occurredAt, undefined),
         });
       }
       break;
@@ -361,7 +362,7 @@ function manualLogDetails(
       if (p.occurredAt) {
         details.push({
           label: t("scannerFieldTimestamp"),
-          value: new Date(p.occurredAt).toLocaleString(),
+          value: formatDeviceClock(p.occurredAt, undefined),
         });
       }
       break;
@@ -394,7 +395,7 @@ function manualLogDetails(
       if (p.occurredAt) {
         details.push({
           label: t("scannerFieldTimestamp"),
-          value: new Date(p.occurredAt).toLocaleString(),
+          value: formatDeviceClock(p.occurredAt, undefined),
         });
       }
       if (p.notes) details.push({ label: t("scannerFieldNotes"), value: p.notes });
@@ -888,7 +889,11 @@ export function ScannerQueueStatus({
                               {subject ?? scannerOperationLabel(scan, t)}
                             </Text>
                             <Text style={{ ...type.caption, color: colors.secondaryLabel }}>
-                              {new Date(scan.createdAt).toLocaleTimeString()}
+                              {formatDeviceClock(scan.createdAt, undefined, {
+                                hour: "numeric",
+                                minute: "2-digit",
+                                second: "2-digit",
+                              })}
                             </Text>
                           </View>
                           <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
