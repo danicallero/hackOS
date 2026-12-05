@@ -2,6 +2,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { AvatarRow } from "@/components/avatar-row";
@@ -49,6 +50,7 @@ import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { colors, radius, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
 import { useParticipantLayout } from "@/theme/layout-participant";
+import { NATIVE_HEADER_MEASUREMENT_FONT_SIZE } from "@/theme/screen-title";
 
 const CONTENT_PADDING = 20;
 const sectionHeaderStyle = {
@@ -107,6 +109,9 @@ export function ScheduleDetailScreen({
   streamDownRef.current = useStreamRefresh(() => void load(), { publicContent: true });
   const notifications = useScheduleNotifications(data ?? []);
   const [editing, setEditing] = useState(false);
+  // iOS draws the large title in the content and the compact one in the bar once it scrolls under.
+  const [titleBottom, setTitleBottom] = useState<number | null>(null);
+  const [titleShown, setTitleShown] = useState(false);
   const [adminItem, setAdminItem] = useState<AdminScheduleItem | null>(null);
   useEffect(() => {
     if (editSignal > 0) setEditing(true);
@@ -220,6 +225,7 @@ export function ScheduleDetailScreen({
         eventZone,
       )
     : undefined;
+  const shownTitle = item?.title ?? knownTitle ?? t("scheduleDetails");
   const time =
     startsAt && endsAt
       ? `${formatEventTime(startsAt, language, clock, eventZone)}–${formatEventTime(endsAt, language, clock, eventZone)}${zoneHint ? ` ${zoneHint}` : ""}`
@@ -255,10 +261,18 @@ export function ScheduleDetailScreen({
       ) : (
         <Stack.Screen
           options={{
-            // Let UIKit own the large-to-compact title transition. It keeps
-            // the activity name alongside the explicit back and reminder items
-            // and applies its own single-line tail ellipsis when collapsed.
-            title: item?.title ?? knownTitle ?? t("scheduleDetails"),
+            // A native large title collapses on its own while the card is dragged back,
+            // moving the header and the back circle off their line. The title is drawn in the
+            // content instead; the native one stays populated but invisible, which is what
+            // makes the bar draw its blur.
+            title: shownTitle,
+            headerLargeTitle: false,
+            headerTitle: shownTitle,
+            headerTitleStyle: {
+              color: "transparent",
+              fontSize: NATIVE_HEADER_MEASUREMENT_FONT_SIZE,
+            },
+            scrollEdgeEffects: { top: titleShown ? "soft" : "hidden" },
             // The native back item is a glass circle while the root Stack
             // keeps its minimal display mode. A cold deep link has nothing to
             // pop, so it gets an equivalent explicit back action (H59).
@@ -322,11 +336,39 @@ export function ScheduleDetailScreen({
           ) : null}
         </Stack.Toolbar>
       ) : null}
+      {!embedded && !usesCustomAndroidHeader && titleShown ? (
+        <Animated.View
+          entering={FadeIn.duration(150)}
+          pointerEvents="none"
+          style={{
+            alignItems: "center",
+            height: 44,
+            justifyContent: "center",
+            left: 76,
+            position: "absolute",
+            right: 76,
+            top: insets.top,
+            zIndex: 5,
+          }}
+        >
+          <Text
+            accessibilityRole="header"
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+            numberOfLines={1}
+            style={{ ...type.body, color: colors.label, fontWeight: "600", textAlign: "center" }}
+          >
+            {shownTitle}
+          </Text>
+        </Animated.View>
+      ) : null}
       <ScrollView
         contentInsetAdjustmentBehavior={embedded ? "never" : "automatic"}
-        onScroll={
-          embedded ? (event) => onScrollOffset?.(event.nativeEvent.contentOffset.y) : undefined
-        }
+        onScroll={(event) => {
+          const offset = event.nativeEvent.contentOffset.y;
+          if (embedded) onScrollOffset?.(offset);
+          else if (titleBottom !== null) setTitleShown(offset + insets.top + 44 > titleBottom);
+        }}
         scrollEventThrottle={16}
         refreshControl={
           <AppRefreshControl onRefresh={() => void onRefresh()} refreshing={refreshing} />
@@ -340,6 +382,23 @@ export function ScheduleDetailScreen({
         }}
         style={{ backgroundColor: colors.background, flex: 1 }}
       >
+        {!embedded && !usesCustomAndroidHeader ? (
+          <Text
+            accessibilityRole="header"
+            onLayout={(event) =>
+              setTitleBottom(event.nativeEvent.layout.y + event.nativeEvent.layout.height)
+            }
+            style={{
+              ...type.largeTitle,
+              color: colors.label,
+              fontWeight: "700",
+              paddingBottom: 8,
+              paddingTop: 8,
+            }}
+          >
+            {shownTitle}
+          </Text>
+        ) : null}
         <View style={{ gap: 8 }}>
           <StaleDataBanner updatedAt={staleSince} />
           {adminError && (editing || !adminItem) && canReadFull ? (

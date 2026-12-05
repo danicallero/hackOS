@@ -731,10 +731,9 @@ function RootLayoutNav({
             name="schedule/[id]"
             options={{
               // Android uses the same in-screen chrome as the Schedule tab;
-              // iOS keeps its native transparent large-title presentation.
+              // iOS keeps a transparent native bar; the screen draws its own large title.
               headerShown: process.env.EXPO_OS === "ios",
               headerTransparent: process.env.EXPO_OS === "ios",
-              headerLargeTitle: process.env.EXPO_OS === "ios",
             }}
           />
           <Stack.Screen
