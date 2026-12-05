@@ -62,6 +62,7 @@
         }
       ],
       "expo-router",
+      ["expo-image", { "disableLibdav1d": true }],
       [
         "expo-splash-screen",
         {
