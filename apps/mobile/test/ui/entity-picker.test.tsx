@@ -51,6 +51,7 @@ jest.mock("@/components/searchable-picker", () => {
       </Pressable>
     ),
     SearchField: () => null,
+    SearchLead: require("react").createContext(() => {}),
   };
 });
 jest.mock("@/lib/i18n", () => ({
@@ -90,6 +91,14 @@ describe("entity picker (H48, H50, H59)", () => {
     });
   }
 
+  /** A tapped row paints its spinner for a frame before it applies the change. */
+  async function press(label: string) {
+    await fireEvent.press(await screen.findByLabelText(label));
+    await act(async () => {
+      jest.advanceTimersByTime(20);
+    });
+  }
+
   it("searches as you type and adds the tapped person", async () => {
     const onAdd = jest.fn();
     await renderMobile(
@@ -105,7 +114,7 @@ describe("entity picker (H48, H50, H59)", () => {
     );
     await fireEvent.press(screen.getByLabelText("Add person…"));
     await search("ada");
-    await fireEvent.press(await screen.findByLabelText("Ada L"));
+    await press("Ada L");
     expect(onAdd).toHaveBeenCalledWith(ada);
   });
 
@@ -180,7 +189,7 @@ describe("entity picker (H48, H50, H59)", () => {
     );
     await fireEvent.press(screen.getByLabelText("pickerAddSpeaker"));
     await search("ad", "scheduleOwnerSearchPlaceholder");
-    await fireEvent.press(await screen.findByLabelText("Ada L"));
+    await press("Ada L");
     expect(onChange).toHaveBeenCalledWith([
       { userId: 1, name: "Grace" },
       { userId: 7, name: "Ada L" },
@@ -198,7 +207,7 @@ describe("entity picker (H48, H50, H59)", () => {
     await renderMobile(<CompaniesField enterpriseIds={[1]} onChange={onChange} />);
     await waitFor(() => expect(screen.getByText("Acme")).toBeTruthy());
     await fireEvent.press(screen.getByLabelText("pickerAddCompany"));
-    await fireEvent.press(await screen.findByLabelText("Globex"));
+    await press("Globex");
     expect(onChange).toHaveBeenLastCalledWith([1, 2]);
     expect(companyEntity({ id: 2, name: "Globex" }).key).toBe("company:2");
   });

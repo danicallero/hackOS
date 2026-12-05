@@ -40,7 +40,14 @@ jest.mock("@/components/RequestFeedback", () => ({
   RequestFeedback: ({ error }: { error?: Error | null }) =>
     error ? <MockText>{error.message}</MockText> : null,
 }));
+jest.mock("@/components/person-avatar", () => ({ PersonAvatar: () => null }));
+jest.mock("@/components/project-ui", () => ({ NavRow: () => null }));
+jest.mock("@/components/skeleton", () => ({ SkeletonBar: () => null, SkeletonGroup: () => null }));
+jest.mock("@/theme/colors", () => ({
+  colors: new Proxy({}, { get: (_target, key) => (key === "__esModule" ? false : "black") }),
+}));
 jest.mock("@/components/searchable-picker", () => ({
+  SearchLead: require("react").createContext(() => {}),
   CheckRow: ({
     label,
     selected,
@@ -93,6 +100,7 @@ describe("helper challenge alerts picker (H61)", () => {
     mockHelpMutation.mockResolvedValueOnce(saved);
     await renderMobile(<HelperChallengePickerScreen />);
     await fireEvent.press(screen.getByLabelText("Best Beginner Hack"));
+    await waitFor(() => expect(selected("Best Beginner Hack")).toBe(true));
     await fireEvent.press(screen.getByLabelText("confirm"));
 
     await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));

@@ -1,6 +1,6 @@
 import { useNavigation, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
-import { type ReactNode, useLayoutEffect } from "react";
+import { createContext, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Platform, ScrollView, Text, TextInput, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
@@ -9,6 +9,7 @@ import { CircleButton } from "@/components/project-ui";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { colors, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
@@ -124,6 +125,12 @@ export function CheckRow({
 }
 
 /**
+ * A list reports how much of what is already chosen sits above its search results, so the sheet can
+ * open on the results and leave those a pull away.
+ */
+export const SearchLead = createContext<(height: number) => void>(() => {});
+
+/**
  * A sheet that picks from a searchable catalog (project challenges, help
  * topics): inline title, native header search on iOS, the inset field on
  * Android. Close (xmark, leading) dismisses and calls `onDiscard` so a picker
@@ -161,6 +168,17 @@ export function SearchablePickerSheet({
   const navigation = useNavigation();
   const readable = useParticipantLayout("form");
   const glass = isRealLiquidGlassAvailable();
+  const scrollRef = useRef<ScrollView>(null);
+  const { scrollProps, scrollToTop } = useTrueTopScroll(scrollRef);
+  const [lead, setLead] = useState(0);
+  const [viewport, setViewport] = useState(0);
+  // A new search answers at the top: a list scrolled further down would hide it behind the keyboard.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the query is the trigger.
+  useEffect(() => {
+    // After layout, so the room made for the lead exists before scrolling past it.
+    const frame = requestAnimationFrame(() => scrollToTop(false, lead));
+    return () => cancelAnimationFrame(frame);
+  }, [query, lead, scrollToTop]);
   const confirmLabel = t(onConfirm ? "save" : "close");
   const confirm = () => {
     if (confirmDisabled) return;
@@ -241,6 +259,9 @@ export function SearchablePickerSheet({
         </Stack.Toolbar>
       ) : null}
       <ScrollView
+        ref={scrollRef}
+        {...scrollProps}
+        onLayout={({ nativeEvent }) => setViewport(nativeEvent.layout.height)}
         alwaysBounceVertical
         contentInsetAdjustmentBehavior="automatic"
         keyboardDismissMode="on-drag"
@@ -251,12 +272,14 @@ export function SearchablePickerSheet({
           paddingVertical: 16,
           ...readable.content,
           paddingBottom: 32,
+          // Even a short answer must be able to scroll past what is chosen.
+          minHeight: lead > 0 ? viewport + lead : undefined,
         }}
       >
         {Platform.OS !== "ios" ? (
           <SearchField placeholder={searchPlaceholder} value={query} onChange={onQuery} />
         ) : null}
-        {children}
+        <SearchLead.Provider value={setLead}>{children}</SearchLead.Provider>
       </ScrollView>
     </>
   );

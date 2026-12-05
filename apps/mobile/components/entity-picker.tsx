@@ -1,37 +1,27 @@
 import { useRouter } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type ColorValue, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { SheetModal } from "@/components/app-sheet";
+import {
+  AVATAR,
+  EntityAvatar,
+  EntityChoices,
+  type PickerEntity,
+} from "@/components/entity-choices";
 import { NativeFormSheet } from "@/components/native-form-sheet";
 import { FloatingGlassButton, Section, Separator } from "@/components/native-ui";
-import { NoResultsState } from "@/components/no-results-state";
-import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
-import { NavRow } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { CheckRow, SearchablePickerSheet, SearchField } from "@/components/searchable-picker";
-import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
+import { SearchablePickerSheet, SearchField } from "@/components/searchable-picker";
 import { SORTABLE_HANDLE_WIDTH, SortableList } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
 import { colors, space, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
-/** What the picker lists: an account, a company, or a name typed by hand that has no account. */
-export interface PickerEntity {
-  /** Stable and unique across kinds, e.g. `user:7`, `company:3`, `text:12`. */
-  key: string;
-  kind: "person" | "company" | "text";
-  name: string;
-  /** Second line: an email, or "Not in hackOS" for a typed name. */
-  detail?: string | null;
-  userId?: number;
-  photoUrl?: string | null;
-  /** A company's artwork for dark grounds. */
-  logoNegativeUrl?: string | null;
-}
+export type { PickerEntity };
 
 export const personEntity = (person: {
   id: number;
@@ -68,22 +58,8 @@ export type PickerSource =
   | { type: "search"; search: (query: string) => Promise<PickerEntity[]> }
   | { type: "options"; options: PickerEntity[] | null };
 
-const AVATAR = 40;
 const SEARCH_MIN = 2;
 const SEARCH_DELAY_MS = 250;
-
-function EntityAvatar({ entity, size = AVATAR }: { entity: PickerEntity; size?: number }) {
-  return (
-    <PersonAvatar
-      size={size}
-      userId={entity.userId}
-      name={entity.name}
-      uri={entity.photoUrl ?? null}
-      logoNegativeUrl={entity.logoNegativeUrl}
-      kind={entity.kind === "company" ? "sponsor" : "person"}
-    />
-  );
-}
 
 function EntityText({ entity }: { entity: PickerEntity }) {
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
@@ -305,7 +281,6 @@ export function EntityPicker({
           searchPlaceholder={searchPlaceholder}
           items={items}
           source={source}
-          pending={pending}
           onClose={() => setOpen(false)}
           onToggle={(entity, chosen) =>
             run(`${chosen ? "remove" : "add"}:${entity.key}`, () =>
@@ -324,7 +299,6 @@ interface PickerSheetProps {
   searchPlaceholder: string;
   items: PickerEntity[];
   source: PickerSource;
-  pending: string | null;
   onClose: () => void;
   onToggle: (entity: PickerEntity, chosen: boolean) => Promise<void>;
   onAddText?: (name: string) => Promise<void>;
@@ -353,7 +327,7 @@ function EntityPickerRoute(props: PickerSheetProps) {
       hideClose
       onConfirm={() => router.back()}
     >
-      <EntityChoices {...props} query={query} onClearQuery={() => setQuery("")} />
+      <SearchedChoices {...props} query={query} onClearQuery={() => setQuery("")} />
     </SearchablePickerSheet>
   );
 }
@@ -391,52 +365,16 @@ function EntityPickerModal(props: PickerSheetProps) {
           }}
         >
           <SearchField placeholder={props.searchPlaceholder} value={query} onChange={setQuery} />
-          <EntityChoices {...props} query={query} onClearQuery={() => setQuery("")} />
+          <SearchedChoices {...props} query={query} onClearQuery={() => setQuery("")} />
         </ScrollView>
       </View>
     </SheetModal>
   );
 }
 
-/** Rows still on their way, in the shape of the ones that will replace them. */
-function SkeletonChoices() {
-  return (
-    <SkeletonGroup>
-      <View>
-        {["58%", "72%", "46%"].map((width) => (
-          <View
-            key={width}
-            style={{
-              alignItems: "center",
-              flexDirection: "row",
-              gap: space.md,
-              minHeight: 60,
-              paddingHorizontal: space.lg,
-            }}
-          >
-            <View
-              style={{
-                backgroundColor: colors.hover,
-                borderRadius: AVATAR / 2,
-                height: AVATAR,
-                width: AVATAR,
-              }}
-            />
-            <View style={{ flex: 1, gap: space.sm }}>
-              <SkeletonBar width={width as `${number}%`} />
-              <SkeletonBar width="40%" height={type.footnote.fontSize} />
-            </View>
-          </View>
-        ))}
-      </View>
-    </SkeletonGroup>
-  );
-}
-
-function EntityChoices({
+function SearchedChoices({
   items,
   source,
-  pending,
   onToggle,
   onAddText,
   query,
@@ -447,8 +385,8 @@ function EntityChoices({
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<Error | null>(null);
   const request = useRef(0);
-  const chosen = useMemo(() => new Set(items.map((item) => item.key)), [items]);
   const trimmed = query.trim();
+  const remote = source.type === "search";
 
   useEffect(() => {
     if (source.type !== "search") return;
@@ -480,17 +418,6 @@ function EntityChoices({
     return () => clearTimeout(timer);
   }, [source, trimmed]);
 
-  const rows = useMemo(() => {
-    const needle = trimmed.toLocaleLowerCase();
-    if (source.type === "options") {
-      return (source.options ?? []).filter(
-        (entity) => !needle || entity.name.toLocaleLowerCase().includes(needle),
-      );
-    }
-    // Before a search, the sheet lists what is already chosen so it can be unticked.
-    return needle.length < SEARCH_MIN ? items.filter((item) => item.kind !== "text") : found;
-  }, [found, items, source, trimmed]);
-  const loading = source.type === "options" ? source.options === null : searching;
   const canAddText =
     Boolean(onAddText) &&
     trimmed.length > 0 &&
@@ -502,44 +429,26 @@ function EntityChoices({
   return (
     <>
       {searchError ? <RequestFeedback error={searchError} /> : null}
-      {/* Earlier results stay while the next ones load; placeholders only fill an empty list. */}
-      {rows.length > 0 || canAddText || loading ? (
-        <Section>
-          {loading && rows.length === 0 ? <SkeletonChoices /> : null}
-          {rows.map((entity, index) => (
-            <View key={entity.key}>
-              {index > 0 ? <Separator inset={space.lg + AVATAR + space.md} /> : null}
-              <CheckRow
-                leading={<EntityAvatar entity={entity} />}
-                label={entity.name}
-                detail={entity.detail ?? undefined}
-                selected={chosen.has(entity.key)}
-                busy={pending?.endsWith(`:${entity.key}`) ?? false}
-                onPress={() => void onToggle(entity, chosen.has(entity.key))}
-              />
-            </View>
-          ))}
-          {canAddText ? (
-            <>
-              {rows.length || loading ? <Separator /> : null}
-              <NavRow
-                icon="plus.circle"
-                chevron={false}
-                title={t("pickerAddNamed", { name: trimmed })}
-                lines={[t("pickerNotInHackos")]}
-                onPress={() => void onAddText?.(trimmed).then(onClearQuery)}
-              />
-            </>
-          ) : null}
-        </Section>
-      ) : null}
-      {!loading &&
-      !searchError &&
-      rows.length === 0 &&
-      !canAddText &&
-      (source.type === "options" || trimmed.length >= SEARCH_MIN) ? (
-        <NoResultsState />
-      ) : null}
+      <EntityChoices
+        // Too short to search the server: the sheet lists what is chosen.
+        query={remote && trimmed.length < SEARCH_MIN ? "" : trimmed}
+        options={source.type === "search" ? found : (source.options ?? [])}
+        selected={items}
+        serverFiltered={remote}
+        loading={source.type === "search" ? searching : source.options === null}
+        failed={searchError !== null}
+        pictured
+        onToggle={onToggle}
+        add={
+          canAddText
+            ? {
+                title: t("pickerAddNamed", { name: trimmed }),
+                detail: t("pickerNotInHackos"),
+                onPress: () => void onAddText?.(trimmed).then(onClearQuery),
+              }
+            : undefined
+        }
+      />
     </>
   );
 }
