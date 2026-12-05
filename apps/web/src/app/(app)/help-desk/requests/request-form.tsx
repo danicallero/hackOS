@@ -39,7 +39,7 @@ export function RequestForm({
   const { t } = useLocale();
   const id = useId();
   const [topics, setTopics] = useState<HelpTopic[]>(request?.topics ?? []);
-  const [other, setOther] = useState(request?.other ?? false);
+  const other = topics.length === 0;
   const [challenge, setChallenge] = useState(
     request?.challenge ? String(request.challenge.id) : "none",
   );
@@ -49,7 +49,6 @@ export function RequestForm({
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [invalid, setInvalid] = useState(false);
   // Only creating is closed outside the opening hours; editing an open request keeps working.
   const hours = useHelpdeskSchedule(!request);
   const closed = !request && hours.closed;
@@ -62,17 +61,11 @@ export function RequestForm({
   const dirty = request
     ? description !== request.description ||
       location !== request.location ||
-      other !== request.other ||
       preferSponsor !== request.preferSponsor ||
       challenge !== (request.challenge ? String(request.challenge.id) : "none") ||
       topics.map((topic) => topic.id).join(",") !==
         request.topics.map((topic) => topic.id).join(",")
-    : !!description ||
-      !!location ||
-      topics.length > 0 ||
-      other ||
-      challenge !== "none" ||
-      preferSponsor;
+    : !!description || !!location || topics.length > 0 || challenge !== "none" || preferSponsor;
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
@@ -120,10 +113,6 @@ export function RequestForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (pending || closed || (request && !dirty)) return;
-        if (!topics.length && !other) {
-          setInvalid(true);
-          return;
-        }
         if (request) setConfirming(true);
         else void save();
       }}
@@ -136,17 +125,11 @@ export function RequestForm({
             id={`${id}-topics`}
             value={topics}
             onChange={setTopics}
-            other={{ value: other, onChange: setOther }}
             disabled={pending}
           />
           {topics.length > 5 ? (
             <p role="alert" className="text-destructive text-sm">
               {t("helpDeskMaxTopics")}
-            </p>
-          ) : null}
-          {invalid && !topics.length && !other ? (
-            <p role="alert" className="text-destructive text-sm">
-              {t("helpDeskTopicsRequired")}
             </p>
           ) : null}
         </div>

@@ -19,12 +19,9 @@ const mockSetTopicSelection = jest.fn();
 const mockSelection = {
   selected: [] as { id: number; name: string }[],
   maximum: 5,
-  other: false,
-  allowOther: false,
   allowAdd: false,
 };
 jest.mock("@/lib/help-topic-selection", () => ({
-  setOtherSelection: jest.fn(),
   setTopicSelection: (...args: unknown[]) => mockSetTopicSelection(...args),
   useTopicSelection: () => mockSelection,
 }));
@@ -134,7 +131,7 @@ describe("help topic picker: what a request can ask for (H64)", () => {
   });
   afterEach(() => {
     jest.useRealTimers();
-    Object.assign(mockSelection, { selected: [], allowOther: false, allowAdd: false });
+    Object.assign(mockSelection, { selected: [], allowAdd: false });
   });
   const open = async () => {
     await renderMobile(<HelpTopicPickerScreen />);
@@ -144,7 +141,7 @@ describe("help topic picker: what a request can ask for (H64)", () => {
   };
 
   it("offers a request only covered topics and drops a chosen one that lost its helper", async () => {
-    Object.assign(mockSelection, { selected: [backEnd, docker], allowOther: true });
+    Object.assign(mockSelection, { selected: [backEnd, docker] });
     await open();
     expect(mockApiFetch).toHaveBeenCalledWith(expect.stringContaining("&available=1"));
     expect(mockSetTopicSelection).toHaveBeenCalledWith([docker]);
@@ -155,5 +152,23 @@ describe("help topic picker: what a request can ask for (H64)", () => {
     await open();
     expect(mockApiFetch).toHaveBeenCalledWith(expect.not.stringContaining("available"));
     expect(mockSetTopicSelection).not.toHaveBeenCalled();
+  });
+});
+
+describe("help topic picker: why the list can be short (H64)", () => {
+  beforeEach(() => mockApiFetch.mockReset().mockResolvedValue({ topics: [] }));
+  afterEach(() => {
+    mockSelection.allowAdd = false;
+  });
+
+  it("tells a requester that only people in the venue count", async () => {
+    await renderMobile(<HelpTopicPickerScreen />);
+    expect(screen.getByText("helpTopicsPresentOnly")).toBeTruthy();
+  });
+
+  it("says nothing on a support profile, which sees the whole catalog", async () => {
+    mockSelection.allowAdd = true;
+    await renderMobile(<HelpTopicPickerScreen />);
+    expect(screen.queryByText("helpTopicsPresentOnly")).toBeNull();
   });
 });

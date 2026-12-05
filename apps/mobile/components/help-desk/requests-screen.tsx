@@ -99,9 +99,9 @@ export function NewHelpRequestScreen() {
   const [description, setDescription] = useState("");
   const [location, setLocation] = useState("");
   const [topics, setTopics] = useState<HelpTopic[]>([]);
-  const [other, setOther] = useState(false);
   const [challenge, setChallenge] = useState<HelpChallenge | null>(null);
   const [preferSponsor, setPreferSponsor] = useState(false);
+  const other = topics.length === 0;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [created, setCreated] = useState<number | null>(null);
@@ -113,7 +113,6 @@ export function NewHelpRequestScreen() {
     setDescription(request.description);
     setLocation(request.location);
     setTopics(request.topics);
-    setOther(request.other);
     setChallenge(request.challenge);
     setPreferSponsor(request.preferSponsor);
   }, [existing.data]);
@@ -127,16 +126,10 @@ export function NewHelpRequestScreen() {
     ? !!original &&
       (description !== original.description ||
         location !== original.location ||
-        other !== original.other ||
         preferSponsor !== original.preferSponsor ||
         challenge?.id !== original.challenge?.id ||
         topics.map((topic) => topic.id).join() !== original.topics.map((topic) => topic.id).join())
-    : !!description ||
-      !!location ||
-      topics.length > 0 ||
-      other ||
-      challenge !== null ||
-      preferSponsor;
+    : !!description || !!location || topics.length > 0 || challenge !== null || preferSponsor;
   useHelpDraftGuard(!created && dirty, busy);
   useEffect(() => {
     if (created && edit) router.back();
@@ -241,14 +234,7 @@ export function NewHelpRequestScreen() {
             />
           </Section>
           <Section>
-            <TopicField
-              selected={topics}
-              onChange={changeTopics}
-              maximum={5}
-              other={other}
-              onOtherChange={setOther}
-              disabled={busy}
-            />
+            <TopicField selected={topics} onChange={changeTopics} maximum={5} disabled={busy} />
             <Separator inset={16} />
             <ChallengeField selected={challenge} onChange={changeChallenge} disabled={busy} />
           </Section>

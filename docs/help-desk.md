@@ -79,7 +79,7 @@ keyboard route. A helper's page shows the same lines read-only.
 `help_topics` is one self-service list shared by profiles and requests, like
 the university picker: eligible helpers and catalog managers can add a topic, and
 equivalent names (case, accents, spacing; `name_key`) resolve to the existing
-row instead of a duplicate. "Other" is not a row — requests carry `other` —
+row instead of a duplicate. "Other" is not a row — requests carry `other`, shown as Unspecified —
 and its translations are reserved. `helpdesk:manage` renames topics and
 merges duplicates (profiles and requests move to the target).
 

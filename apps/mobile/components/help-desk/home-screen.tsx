@@ -6,6 +6,7 @@ import { NavRow } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SegmentedControl } from "@/components/segmented-control";
 import { InfoNotice } from "@/components/status-notice";
+import { alert } from "@/lib/alert";
 import type { HelperCard, HelpRequest, MyHelperProfile } from "@/lib/help-desk";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -54,6 +55,9 @@ export function HelpDeskScreen() {
   const canBrowse = allowed;
   const list = useHelpResource<{ requests: HelpRequest[] }>(
     allowed && view ? VIEW_PATH[view] : null,
+  );
+  const own = useHelpResource<{ requests: HelpRequest[] }>(
+    allowed && canRequest ? VIEW_PATH.mine : null,
   );
   const team = useHelpResource<{ helpers: HelperCard[] }>(
     canBrowse ? "/api/helpdesk/helpers" : null,
@@ -104,7 +108,25 @@ export function HelpDeskScreen() {
       icon: "xmark",
       onPress: () => setStatuses([]),
     });
-  const newRequest = () => router.push("/help-desk/new-request");
+  // H64: one active request per person, so the form is not opened to be refused on send.
+  const newRequest = () => {
+    const active = own.data?.requests.find(
+      (request) => request.status === "open" || request.status === "claimed",
+    );
+    if (!active) {
+      router.push("/help-desk/new-request");
+      return;
+    }
+    alert(t("helpActiveRequest"), undefined, [
+      { text: t("cancel"), style: "cancel" },
+      {
+        text: t("helpViewRequest"),
+        isPreferred: true,
+        onPress: () =>
+          router.push({ pathname: "/help-desk/request/[id]", params: { id: active.id } }),
+      },
+    ]);
+  };
   return (
     <HelpPage
       title={t("helpDesk")}
@@ -113,7 +135,9 @@ export function HelpDeskScreen() {
       filterMenu={
         statusItems.length ? { label: t("scheduleFilter"), items: statusItems } : undefined
       }
-      refresh={() => Promise.all([profile.load(), list.load(), team.load()]).then(() => {})}
+      refresh={() =>
+        Promise.all([profile.load(), list.load(), own.load(), team.load()]).then(() => {})
+      }
       menu={allowed && menuItems.length ? { label: t("helpMore"), items: menuItems } : undefined}
       action={
         allowed && canRequest

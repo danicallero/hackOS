@@ -5,11 +5,20 @@ import { type AlertRequest, currentAlert, dismissAlert, subscribeAlerts } from "
 import { colors, motion, radius, space, type } from "@/theme";
 
 const WIDTH = 270;
+/** Longer labels wrap at half the card's width, so UIKit stacks those buttons. */
+const SIDE_BY_SIDE_CHARS = 12;
 
 function buttonOrder(buttons: AlertButton[]): AlertButton[] {
   // UIKit puts Cancel on the leading side of a two-button alert.
   if (buttons.length !== 2 || buttons[0]?.style === "cancel") return buttons;
   return buttons[1]?.style === "cancel" ? [buttons[1], buttons[0]] : buttons;
+}
+
+function fitSideBySide(buttons: AlertButton[]): boolean {
+  return (
+    buttons.length === 2 &&
+    buttons.every((button) => (button.text?.length ?? 0) <= SIDE_BY_SIDE_CHARS)
+  );
 }
 
 // Read per render: Android colors resolve against the current scheme (theme/colors.ts).
@@ -36,14 +45,17 @@ function AlertButtonView({ button, onPress }: { button: AlertButton; onPress: ()
       style={({ pressed }) => ({
         alignItems: "center",
         backgroundColor: pressed ? colors.separator : "transparent",
-        flex: 1,
+        flexGrow: 1,
         justifyContent: "center",
-        minHeight: 44,
+        minHeight: 48,
         paddingHorizontal: space.md,
       })}
     >
       <Text
-        style={[type.body, { color, fontWeight: button.style === "cancel" ? "600" : "400" }]}
+        style={[
+          type.body,
+          { color, fontWeight: button.style === "cancel" ? "600" : "400", textAlign: "center" },
+        ]}
         numberOfLines={2}
       >
         {button.text}
@@ -53,8 +65,12 @@ function AlertButtonView({ button, onPress }: { button: AlertButton; onPress: ()
 }
 
 function AlertCard({ request }: { request: AlertRequest }) {
-  const buttons = buttonOrder(request.buttons);
-  const horizontal = buttons.length === 2;
+  const ordered = buttonOrder(request.buttons);
+  const horizontal = fitSideBySide(ordered);
+  // Stacked, UIKit puts Cancel last.
+  const buttons = horizontal
+    ? ordered
+    : [...ordered].sort((a, b) => Number(a.style === "cancel") - Number(b.style === "cancel"));
   const cancel = request.buttons.find((button) => button.style === "cancel");
 
   const answer = (button?: AlertButton) => {
@@ -92,7 +108,7 @@ function AlertCard({ request }: { request: AlertRequest }) {
           accessibilityViewIsModal
           entering={ZoomIn.duration(motion.duration.base)}
           style={{
-            backgroundColor: colors.elevatedSurface,
+            backgroundColor: colors.surface,
             borderCurve: "continuous",
             borderRadius: radius.container,
             overflow: "hidden",
@@ -112,7 +128,9 @@ function AlertCard({ request }: { request: AlertRequest }) {
             {buttons.map((button, index) => (
               <Fragment key={button.text}>
                 {index > 0 ? <Divider vertical={horizontal} /> : null}
-                <AlertButtonView button={button} onPress={() => answer(button)} />
+                <View style={horizontal ? { flex: 1 } : undefined}>
+                  <AlertButtonView button={button} onPress={() => answer(button)} />
+                </View>
               </Fragment>
             ))}
           </View>
