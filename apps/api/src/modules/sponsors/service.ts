@@ -359,12 +359,7 @@ export async function updateEnterprise(
   }
 }
 
-/**
- * Admin bulk visibility flip from the enterprises list (H45). Making enterprises
- * visible reveals them immediately; hiding pulls them from the public sponsor
- * reveal. `available_from` is a trigger, not a visibility filter, so bulk
- * changes leave it untouched. Each enterprise is audited.
- */
+/** H45: clears any pending `available_from` so the scheduled publisher cannot undo the choice. */
 export async function setEnterprisesVisibility(
   ids: number[],
   visible: boolean,
@@ -384,7 +379,8 @@ export async function setEnterprisesVisibility(
     const visibility = visible ? "visible" : "hidden";
     const { rows } = await client.query(
       `UPDATE enterprises
-          SET visibility = $2
+          SET visibility = $2,
+              available_from = NULL
         WHERE id = ANY($1::int[]) AND event_key = current_edition()
         RETURNING id`,
       [ids, visibility],
@@ -616,11 +612,18 @@ export async function removeEnterpriseMember(
       [userId],
     );
     if (!userRows[0]) throw new NotFoundError("User not found", { userId });
-    const { rowCount } = await client.query(
+    // H43: a row that authors challenges stays as the enterprise's unlinked anchor.
+    const { rowCount: anchored } = await client.query(
+      `UPDATE sponsors SET user_id = NULL
+        WHERE enterprise_id = $1 AND user_id = $2
+          AND EXISTS (SELECT 1 FROM challenges WHERE author = sponsors.id)`,
+      [enterpriseId, userId],
+    );
+    const { rowCount: deleted } = await client.query(
       `DELETE FROM sponsors WHERE enterprise_id = $1 AND user_id = $2`,
       [enterpriseId, userId],
     );
-    if (!rowCount) {
+    if (!anchored && !deleted) {
       throw new NotFoundError("User is not affiliated with this enterprise", {
         enterpriseId,
         userId,
@@ -797,9 +800,17 @@ export async function removeEnterpriseJudge(
     if (!rowCount) {
       throw new NotFoundError("User is not a judge for this enterprise", { enterpriseId, userId });
     }
-    await applyRoleGrantRule(client, userId, TRIGGER_EVENTS.JUDGE_ENTERPRISE_REMOVED, actorId, {
-      enterpriseId,
-    });
+    // H8: revoke only once no judge assignment of this edition remains.
+    const { rows: remaining } = await client.query(
+      `SELECT 1 FROM enterprise_judges ej JOIN enterprises e ON e.id = ej.enterprise_id
+        WHERE ej.user_id = $1 AND e.event_key = current_edition() LIMIT 1`,
+      [userId],
+    );
+    if (remaining.length === 0) {
+      await applyRoleGrantRule(client, userId, TRIGGER_EVENTS.JUDGE_ENTERPRISE_REMOVED, actorId, {
+        enterpriseId,
+      });
+    }
     const ticketAccess = await reconcileTicketAccess(client, userId);
     await audit(client, {
       actorId,

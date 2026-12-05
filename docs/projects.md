@@ -329,4 +329,4 @@ deletion instead of an impossible leave action.
 - Projects of a closed edition are read-only: member/staff edits answer 409 `edition_closed`; `canEdit`/`canSubmit`/`canWithdraw` are false.
 - Project limits (team size, GitHub required) read event settings, which apply to the current edition.
 - GitHub: webhook and `/api/me/github*` are global; activity and the TV ranking follow the repos of the viewed edition. Content reports follow their repo or the reporter's diary entry of the viewed edition.
-- Stand tags: `code` stays globally unique. A tag whose company belongs to a previous edition can be re-added to a company of the current edition (audited as `stand_tag.reassigned`); a tag held by a current-edition company is a 409. Scanning a code of a closed edition answers 409 `edition_closed` and writes nothing.
+- Stand tags: `code` stays globally unique. A tag whose company belongs to a previous edition can be re-added to a company of the current edition (audited as `stand_tag.reassigned`); a tag held by a company of an edition that is not closed is a 409. Scanning a code of a closed edition answers 409 `edition_closed` and writes nothing.

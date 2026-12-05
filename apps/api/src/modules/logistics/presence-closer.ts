@@ -34,6 +34,7 @@ const QUEUE_NAME = "presence-event-end-closer";
 async function finalizePendingRemoval(
   userId: number,
   action: AccountRemovalAction,
+  scheduleRetry = true,
 ): Promise<boolean> {
   try {
     const result = await runAccountRemoval({
@@ -41,11 +42,13 @@ async function finalizePendingRemoval(
       actorId: null,
       source: "presence_exit_completion",
       requestedAction: action,
+      scheduleRetry,
     });
     return result.status === "completed";
-  } catch {
-    // The pending row remains inaccessible and all writers remain blocked;
-    // the next closer tick can safely retry it.
+  } catch (err) {
+    // The pending row remains inaccessible and all writers remain blocked; a
+    // later closer tick retries it (H54).
+    console.error("[account-removal] closer finalization failed", err);
     return false;
   }
 }
@@ -54,7 +57,7 @@ export async function runPresenceEventEndCloserOnce(): Promise<{
   closed: number[];
   finalized: number[];
 }> {
-  const { closed, pending } = await withTransaction(async (client) => {
+  const { closed, pending, stalled } = await withTransaction(async (client) => {
     // Do not keep a set-based candidate snapshot until the insert. Account
     // removal locks the same user row and moves it to removal_pending before
     // any identity-bearing records are scrubbed. Lock and re-check each
@@ -204,11 +207,31 @@ export async function runPresenceEventEndCloserOnce(): Promise<{
         pendingIds.push({ userId: row.id, action: row.removal_action });
       }
     }
-    return { closed: closedIds, pending: pendingIds };
+    // H54: removals past the exit gate whose finalization failed. The update
+    // bumps updated_at, which spaces the retries ten minutes apart.
+    const { rows: stalledRows } = await client.query<{
+      id: number;
+      removal_action: AccountRemovalAction;
+    }>(
+      `UPDATE users SET removal_requires_exit = false
+        WHERE account_state = 'removal_pending'
+          AND removal_requires_exit = false
+          AND anonymized_at IS NULL
+          AND updated_at <= clock_timestamp() - interval '10 minutes'
+        RETURNING id, removal_action`,
+    );
+    const stalled = stalledRows.filter(
+      (row) => !pendingIds.some((pendingRow) => pendingRow.userId === row.id),
+    );
+    return { closed: closedIds, pending: pendingIds, stalled };
   });
   const finalized: number[] = [];
   for (const row of pending) {
     if (await finalizePendingRemoval(row.userId, row.action)) finalized.push(row.userId);
+  }
+  // The closer itself is their retry, so no retry job is queued on top.
+  for (const row of stalled) {
+    if (await finalizePendingRemoval(row.id, row.removal_action, false)) finalized.push(row.id);
   }
   if (closed.length > 0) {
     await broadcastForActiveUsers(

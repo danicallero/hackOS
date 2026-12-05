@@ -183,6 +183,54 @@ describe("enterprise judge roster", () => {
     expect(anonymous.statusCode).toBe(401);
   });
 
+  it("revokes the judge role only when no judge assignment remains in the edition (H8)", async () => {
+    const a = await getApp();
+    const first = await createEnterpriseWithChallenge("FirstJudgeCo");
+    const second = await createEnterpriseWithChallenge("SecondJudgeCo");
+    const role = await pool.query(
+      `INSERT INTO roles (name, position) VALUES ('judge-revoke-role', 999999) RETURNING id`,
+    );
+    const roleId = Number(role.rows[0].id);
+    await pool.query(
+      `INSERT INTO role_grant_rules (role_id, trigger_event, action)
+       VALUES ($1, 'judge.enterprise_assigned', 'grant'),
+              ($1, 'judge.enterprise_removed', 'revoke')`,
+      [roleId],
+    );
+    const judge = await createUser();
+    for (const { enterpriseId, rep } of [first, second]) {
+      const added = await a.inject({
+        method: "POST",
+        url: `/api/enterprises/${enterpriseId}/judges`,
+        headers: asUser(rep),
+        payload: { userId: judge },
+      });
+      expect(added.statusCode).toBe(201);
+    }
+    const hasRole = async () =>
+      (
+        await pool.query(`SELECT 1 FROM user_roles WHERE user_id = $1 AND role_id = $2`, [
+          judge,
+          roleId,
+        ])
+      ).rowCount === 1;
+    expect(await hasRole()).toBe(true);
+
+    await a.inject({
+      method: "DELETE",
+      url: `/api/enterprises/${first.enterpriseId}/judges/${judge}`,
+      headers: asUser(first.rep),
+    });
+    expect(await hasRole()).toBe(true);
+
+    await a.inject({
+      method: "DELETE",
+      url: `/api/enterprises/${second.enterpriseId}/judges/${judge}`,
+      headers: asUser(second.rep),
+    });
+    expect(await hasRole()).toBe(false);
+  });
+
   it("rejects a duplicate add, an unknown user and an unknown enterprise", async () => {
     const a = await getApp();
     const { enterpriseId, rep } = await createEnterpriseWithChallenge("DupCo");

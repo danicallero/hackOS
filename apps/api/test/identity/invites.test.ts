@@ -15,8 +15,26 @@ import {
 
 const getApp = useTestApp();
 
+let nextTopPosition = 2_000_000_000;
+
+/** Positioned above every role the helpers create, so role authority never depends on random positions. */
+async function userAtTop(capabilities: string[]): Promise<number> {
+  const { pool } = await import("../../src/db/pool.js");
+  const { assignRole, createRole, createUser } = await import("../helpers.js");
+  const user = await createUser();
+  const roleId = await createRole(capabilities);
+  nextTopPosition -= 1;
+  await pool.query(`UPDATE roles SET position = $2 WHERE id = $1`, [roleId, nextTopPosition]);
+  await assignRole(user, roleId);
+  return user;
+}
+
 async function inviter(): Promise<number> {
-  return createUserWithCapabilities([CAPABILITIES.INVITES_MANAGE]);
+  return userAtTop([
+    CAPABILITIES.INVITES_MANAGE,
+    CAPABILITIES.QUEUE_OPERATE,
+    CAPABILITIES.ACTIVITY_SCAN,
+  ]);
 }
 
 async function createEnterprise(name = "ACME"): Promise<number> {
@@ -181,7 +199,7 @@ describe("H10 invite creation", () => {
   it("rejects anonymous and non-wildcard escalation, but lets a wildcard holder delegate a wildcard group", async () => {
     const a = await getApp();
     const manager = await inviter();
-    const wildcard = await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);
+    const wildcard = await userAtTop([CAPABILITIES.ADMIN_ALL]);
     const { createRole } = await import("../helpers.js");
     const groupId = await createRole([CAPABILITIES.ADMIN_ALL], { name: "invite-platform-admin" });
 
@@ -232,7 +250,7 @@ describe("H10 invite creation", () => {
     const a = await getApp();
     const { pool } = await import("../../src/db/pool.js");
     const { createRole } = await import("../helpers.js");
-    const wildcard = await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);
+    const wildcard = await userAtTop([CAPABILITIES.ADMIN_ALL]);
     const superadminRoleId = await createRole([CAPABILITIES.ADMIN_ALL], {
       name: "system:superadmin",
       isProtected: true,
@@ -1159,7 +1177,7 @@ describe("H9 invite regeneration", () => {
   it("fails closed if an ordinary deferred role later gains wildcard access", async () => {
     const a = await getApp();
     const manager = await inviter();
-    const wildcard = await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);
+    const wildcard = await userAtTop([CAPABILITIES.ADMIN_ALL]);
     const { pool } = await import("../../src/db/pool.js");
     const { createRole } = await import("../helpers.js");
     const role = await createRole([]);
@@ -1219,7 +1237,7 @@ describe("H9 invite regeneration", () => {
   it("lets a wildcard holder reauthorize existing stale invites through every renewal path", async () => {
     const a = await getApp();
     const manager = await inviter();
-    const wildcard = await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);
+    const wildcard = await userAtTop([CAPABILITIES.ADMIN_ALL]);
     const { pool } = await import("../../src/db/pool.js");
     const { createRole } = await import("../helpers.js");
     const role = await createRole([]);

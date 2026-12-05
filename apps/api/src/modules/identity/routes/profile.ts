@@ -46,7 +46,12 @@ import {
   getHighestVisibleRoleName,
   hasEventAccess,
 } from "../role.js";
-import { lockRoleGraph, SUPERADMIN_ROLE_NAME } from "../role-authority.js";
+import {
+  assertNotProtectedRole,
+  lockRoleGraph,
+  requireRoleAssignmentAuthorityMany,
+  SUPERADMIN_ROLE_NAME,
+} from "../role-authority.js";
 
 /**
  * Profile routes (H7).
@@ -322,12 +327,50 @@ async function hasAcceptedApplication(db: Queryable, userId: number): Promise<bo
   return rows.length > 0;
 }
 
+/**
+ * H7/M1.5: name, shirt size and dietary info are committed to badges, orders
+ * and headcounts once an application is accepted. Only a changed value is
+ * refused: the settings form submits every field.
+ */
+async function assertProfileEditAllowed(
+  db: Queryable,
+  current: UserRow,
+  patch: Record<string, unknown>,
+): Promise<void> {
+  const changed = (field: string, stored: unknown) =>
+    patch[field] !== undefined && patch[field] !== stored;
+  const intolerances = patch.foodIntolerances as number[] | undefined;
+  const changingDietary =
+    (intolerances !== undefined &&
+      JSON.stringify([...intolerances].sort()) !==
+        JSON.stringify([...(current.food_intolerances ?? [])].sort())) ||
+    changed("foodIntoleranceNotes", current.food_intolerance_notes);
+  // Dietary data may be written once after acceptance, while no answer
+  // exists; any recorded answer (even an empty one) locks it for good.
+  const dietaryLocked =
+    current.dietary_confirmed_at != null || current.dietary_data_state === "present";
+  if (
+    changed("name", current.name) ||
+    changed("surname", current.surname) ||
+    changed("shirtSize", current.shirt_size) ||
+    (changingDietary && dietaryLocked)
+  ) {
+    if (await hasAcceptedApplication(db, current.id)) {
+      throw new ConflictError(
+        "Your profile is locked because an application has been accepted — ask staff to change your name, shirt size, or dietary info.",
+        { code: "profile_locked" },
+      );
+    }
+  }
+}
+
 /** Applies a validated patch inside a transaction, auditing when actor != target. */
 async function applyUserPatch(
   targetId: number,
   actorId: number,
   patch: Record<string, unknown>,
   source: string,
+  { enforceProfileLock = false }: { enforceProfileLock?: boolean } = {},
 ): Promise<UserRow> {
   const entries = Object.entries(patch).filter(([, v]) => v !== undefined);
   if (entries.length === 0) throw new BadRequestError("Empty patch — nothing to update");
@@ -341,6 +384,8 @@ async function applyUserPatch(
     );
     if (!beforeRows[0]) throw new NotFoundError("User not found", { userId: targetId });
     const before = beforeRows[0] as UserRow;
+    // Checked under the row lock so concurrent self-edits see each other.
+    if (enforceProfileLock) await assertProfileEditAllowed(client, before, patch);
 
     const sets: string[] = [];
     const values: unknown[] = [];
@@ -663,56 +708,9 @@ export function registerProfileRoutes(app: FastifyInstance): void {
     },
     async (req) => {
       const userId = req.userId as number;
-      // M1.5/H7: once any application has been accepted, the participant can
-      // no longer CHANGE their own legal name (it's on their badge/certificate)
-      // or their logistics data (shirt size, dietary info — already committed
-      // to shirt orders/catering headcounts). We compare against the stored
-      // values so an unchanged field (the settings form always submits them
-      // all) doesn't block edits to fields that remain open, like language.
-      // Staff can still fix these via PATCH /api/users/:id.
-      const wantsIdentityChange = req.body.name !== undefined || req.body.surname !== undefined;
-      const wantsLogisticsChange =
-        req.body.shirtSize !== undefined ||
-        req.body.foodIntolerances !== undefined ||
-        req.body.foodIntoleranceNotes !== undefined;
-      if (wantsIdentityChange || wantsLogisticsChange) {
-        const { rows: cur } = await pool.query(
-          `SELECT name, surname, shirt_size, food_intolerances, food_intolerance_notes,
-                  dietary_confirmed_at, dietary_data_state
-             FROM users WHERE id = $1`,
-          [userId],
-        );
-        const changingName = req.body.name !== undefined && req.body.name !== cur[0]?.name;
-        const changingSurname =
-          req.body.surname !== undefined && req.body.surname !== cur[0]?.surname;
-        const changingShirtSize =
-          req.body.shirtSize !== undefined && req.body.shirtSize !== cur[0]?.shirt_size;
-        const changingIntolerances =
-          req.body.foodIntolerances !== undefined &&
-          JSON.stringify([...req.body.foodIntolerances].sort()) !==
-            JSON.stringify([...(cur[0]?.food_intolerances ?? [])].sort());
-        const changingNotes =
-          req.body.foodIntoleranceNotes !== undefined &&
-          req.body.foodIntoleranceNotes !== cur[0]?.food_intolerance_notes;
-        // Dietary data may be written once after acceptance, while no answer
-        // exists; any recorded answer (even an empty one) locks it for good.
-        const dietaryLocked =
-          cur[0]?.dietary_confirmed_at != null || cur[0]?.dietary_data_state === "present";
-        if (
-          changingName ||
-          changingSurname ||
-          changingShirtSize ||
-          ((changingIntolerances || changingNotes) && dietaryLocked)
-        ) {
-          if (await hasAcceptedApplication(pool, userId)) {
-            throw new ConflictError(
-              "Your profile is locked because an application has been accepted — ask staff to change your name, shirt size, or dietary info.",
-              { code: "profile_locked" },
-            );
-          }
-        }
-      }
-      const after = await applyUserPatch(userId, userId, req.body, "web");
+      const after = await applyUserPatch(userId, userId, req.body, "web", {
+        enforceProfileLock: true,
+      });
       return serializeUser(after);
     },
   );
@@ -1251,7 +1249,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Change a user's email",
         description:
-          "Staff correction (USERS_WRITE) of the primary email. The new address counts as verified, an address already in use is a conflict, and the change is audited (H53).",
+          "Staff correction (USERS_WRITE) of the primary email. For another account, every role it holds must be unprotected, sit below the caller's highest role and grant only capabilities the caller holds (H8). The new address counts as verified, the account's other sessions and pending password-reset links are revoked, an address already in use is a conflict, and the change is audited (H53).",
         params: z.object({ id: z.coerce.number().int() }),
         body: z.object({ email: z.string().email() }).strict(),
         response: { 200: userResponseSchema },
@@ -1261,7 +1259,22 @@ export function registerProfileRoutes(app: FastifyInstance): void {
       const targetId = req.params.id;
       await assertProfileSubjectScope(req.userId as number, targetId);
       const email = req.body.email.trim().toLowerCase();
+      const actorId = req.userId as number;
+      const sessionToken = await sessionTokenFromRequest(req);
       const after = await withTransaction(async (client) => {
+        await lockRoleGraph(client);
+        // H8: controlling an account's address means controlling its roles.
+        if (targetId !== actorId) {
+          const roles = await getAssignedRoles(client, targetId);
+          const { rows: protectedRoles } = await client.query<{ name: string }>(
+            `SELECT name FROM roles WHERE id = ANY($1::int[]) AND is_protected LIMIT 1`,
+            [roles.map((role) => role.id)],
+          );
+          if (protectedRoles[0]) {
+            assertNotProtectedRole({ isProtected: true, name: protectedRoles[0].name });
+          }
+          await requireRoleAssignmentAuthorityMany(client, actorId, roles);
+        }
         const { rows: beforeRows } = await client.query(
           `SELECT * FROM users
             WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
@@ -1284,6 +1297,14 @@ export function registerProfileRoutes(app: FastifyInstance): void {
         const { rows: afterRows } = await client.query(
           `UPDATE users SET email = $2, email_verified = true WHERE id = $1 RETURNING *`,
           [targetId, email],
+        );
+        await client.query(
+          `DELETE FROM sessions WHERE user_id = $1 AND token IS DISTINCT FROM $2`,
+          [targetId, sessionToken],
+        );
+        await client.query(
+          `DELETE FROM verifications WHERE value = $1 AND identifier LIKE 'reset-password:%'`,
+          [String(targetId)],
         );
         await audit(client, {
           actorId: req.userId,

@@ -1,23 +1,12 @@
-import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { pool, withTransaction } from "../../../db/pool.js";
-import {
-  getRequestAuthorizationContext,
-  requireAuth,
-  userHasCapability,
-} from "../../../lib/capabilities.js";
-import { ForbiddenError } from "../../../lib/errors.js";
+import { getRequestAuthorizationContext, requireAuth } from "../../../lib/capabilities.js";
 import { routeAccessOption as routeAccess } from "../../../lib/route-policy.js";
 import { broadcast } from "../../../lib/sse.js";
 import { notificationOnboardingBodySchema, setPreferencesBodySchema } from "../schemas.js";
-import {
-  completeNotificationOnboarding,
-  getPreferences,
-  QUEUE_STAFF_CATEGORY,
-  setPreferences,
-} from "../service.js";
+import { completeNotificationOnboarding, getPreferences, setPreferences } from "../service.js";
 
 /** H51: participant-facing notification preference matrix, incl. schedule:<id> reminder opt-ins. */
 export function registerPreferenceRoutes(app: FastifyInstance): void {
@@ -52,19 +41,13 @@ export function registerPreferenceRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => {
-      if (req.body.preferences.some((item) => item.category === QUEUE_STAFF_CATEGORY)) {
-        const context = getRequestAuthorizationContext(req);
-        const allowed = await Promise.all([
-          userHasCapability(context, CAPABILITIES.QUEUE_OPERATE),
-          userHasCapability(context, CAPABILITIES.QUEUE_ADMIN),
-          userHasCapability(context, CAPABILITIES.JUDGE_PANEL),
-        ]);
-        if (!allowed.some(Boolean)) {
-          throw new ForbiddenError("Queue staff notifications require queue or judging access");
-        }
-      }
       await withTransaction(async (client) => {
-        await setPreferences(client, req.userId as number, req.body.preferences);
+        await setPreferences(
+          client,
+          getRequestAuthorizationContext(req),
+          req.userId as number,
+          req.body.preferences,
+        );
       });
       // Wakes the account's other devices so they reschedule their local reminders.
       await broadcast(
@@ -84,13 +67,18 @@ export function registerPreferenceRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Complete the first-run notification channel prompt",
         description:
-          "Stores the channel choices made in the first-run prompt shown to people with event access and marks the account as onboarded, so web and mobile stop asking. Idempotent; email for queue, activity-reminder and challenge notices is off by default unless the person has no mobile device registered (H51).",
+          "Stores the channel choices made in the first-run prompt shown to people with event access and marks the account as onboarded, so web and mobile stop asking. Idempotent; email for queue, activity-reminder and challenge notices is off by default unless the person has no mobile device registered (H51). Staff-category push is restricted to users with queue/judge access.",
         body: notificationOnboardingBodySchema,
       },
     },
     async (req) => {
       await withTransaction(async (client) => {
-        await completeNotificationOnboarding(client, req.userId as number, req.body.preferences);
+        await completeNotificationOnboarding(
+          client,
+          getRequestAuthorizationContext(req),
+          req.userId as number,
+          req.body.preferences,
+        );
       });
       await broadcast(
         `${SSE_TOPICS.USER_PREFIX}${req.userId}`,

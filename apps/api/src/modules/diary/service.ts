@@ -124,9 +124,8 @@ const NAME_ORDER = new Intl.Collator("en", { sensitivity: "base", numeric: true 
  * whose stand staff made scannable and that has a stand tag, plus revealed
  * sponsors the caller already collected even if their tags were removed or
  * scanning was turned off since (they count in both `collected` and `total`,
- * so progress never goes backwards). Hidden sponsors never count. Ordered like
- * the public logo grid (`listPublicSponsors`): enterprise priority (1 = primary,
- * unset last), then name, collected or not. Tag codes never leave the API.
+ * so progress never goes backwards). Hidden sponsors never count. Ordered by
+ * enterprise priority (1 = primary, unset last), then name, collected or not. Tag codes never leave the API.
  */
 export async function listSponsorCollection(owner: number): Promise<{
   total: number;

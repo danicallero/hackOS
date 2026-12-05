@@ -11,7 +11,12 @@ import {
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { notifyMany } from "../notifications/service.js";
 import { announceQueueOutcomes, enrollReposInMandatoryChallenges } from "../projects/service.js";
-import { challengePanelLocked } from "../queue/evaluation-lock.js";
+import {
+  challengePanelLocked,
+  evaluationStarted,
+  lockEvaluationEntriesForChallenges,
+  lockEvaluationEntriesForGroup,
+} from "../queue/evaluation-lock.js";
 import type { ChallengeAccess } from "./access.js";
 import {
   CHALLENGE_GENERAL_FIELDS,
@@ -69,26 +74,30 @@ function challengeReadModel(row: Record<string, unknown>) {
   };
 }
 
-/**
- * The judging window is owned by the queue workstream (queue_settings). Its
- * start doubles as the panel-edit deadline: once judging has started, the
- * questions are frozen (H44 + the operator's timing config).
- */
+/** Informational only: the scheduled start does not lock the panel. */
 export async function judgingStartsAt(): Promise<Date | null> {
   const { rows } = await pool.query(`SELECT schedule_start_at FROM queue_settings WHERE id = 1`);
   const raw = rows[0]?.schedule_start_at;
   return raw ? new Date(raw) : null;
 }
 
-/**
- * A judging panel is editable until its queue produces its **first
- * evaluation** — not from the scheduled start of judging, and not once a
- * queue merely exists. Organizers fix questions in the last minutes before
- * the first team walks in, and nothing is at risk until an answer has been
- * given. See `queue/evaluation-lock.ts`.
- */
-function panelIsLocked(challengeId: number): Promise<boolean> {
-  return challengePanelLocked(challengeId);
+/** H44/H46: group lock, then entry locks, the order evaluation submission uses, so the answer holds until commit. */
+async function assertPanelUnlocked(db: Queryable, challengeId: number): Promise<void> {
+  const { rows } = await db.query<{ id: number }>(
+    `SELECT qg.id
+       FROM queue_group_challenges qgc
+       JOIN queue_groups qg ON qg.id = qgc.queue_group_id
+      WHERE qgc.challenge_id = $1
+      FOR UPDATE OF qg`,
+    [challengeId],
+  );
+  if (rows[0]) await lockEvaluationEntriesForGroup(db, Number(rows[0].id));
+  else await lockEvaluationEntriesForChallenges(db, [challengeId]);
+  if (await evaluationStarted(db, challengeId)) {
+    throw new ConflictError("Judging panel is locked: a team has already been evaluated", {
+      code: "panel_locked",
+    });
+  }
 }
 
 export async function getChallenge(challengeId: number, fixtureMarker = false) {
@@ -447,11 +456,7 @@ export async function unpublishChallenge(challengeId: number, actorId: number) {
   });
 }
 
-/**
- * Admin-only bulk visibility flip (H45). Making challenges visible reveals them
- * immediately; hiding pulls them from the public route. `available_from` is a
- * trigger, not a visibility filter, so bulk changes leave it untouched.
- */
+/** H45: clears any pending `available_from` so the scheduled publisher cannot undo the choice. */
 export async function setChallengesVisibility(
   challengeIds: number[],
   visible: boolean,
@@ -468,6 +473,7 @@ export async function setChallengesVisibility(
     const { rows } = await client.query(
       `UPDATE challenges
           SET visibility = $2,
+              available_from = NULL,
               updated_at = now()
         WHERE id = ANY($1::int[])
         RETURNING id`,
@@ -500,14 +506,11 @@ export async function updateChallenge(
   access: ChallengeAccess = "owner",
 ) {
   await assertFixtureQueueScope(pool, editorId, "challenge", challengeId);
-  if (patch.judgingPanelCriteria !== undefined && (await panelIsLocked(challengeId))) {
-    throw new ConflictError("Judging panel is locked: a team has already been evaluated", {
-      code: "panel_locked",
-    });
-  }
 
   const result = await withTransaction(async (client) => {
     await assertFixtureQueueScope(client, editorId, "challenge", challengeId);
+    // Group and entry locks come before the challenge row lock.
+    if (patch.judgingPanelCriteria !== undefined) await assertPanelUnlocked(client, challengeId);
     const { rows: currentRows } = await client.query(
       `SELECT ${EDITABLE_COLUMNS} FROM challenges WHERE id = $1 FOR UPDATE`,
       [challengeId],
@@ -742,10 +745,7 @@ export async function listVersions(challengeId: number) {
   return rows;
 }
 
-/**
- * Render the judging panel for preview (H44). Returns the typed questions plus
- * whether the panel is still editable and when it freezes.
- */
+/** H44 */
 export async function previewPanel(challengeId: number, fixtureMarker = false) {
   const { rows } = await pool.query(
     `SELECT title, judging_panel_criteria FROM challenges WHERE id = $1 AND is_test_account = $2`,
@@ -760,7 +760,7 @@ export async function previewPanel(challengeId: number, fixtureMarker = false) {
     challengeId,
     title: challenge.title,
     questions,
-    locked: await panelIsLocked(challengeId),
+    locked: await challengePanelLocked(challengeId),
     judgingStartsAt: startsAt ? startsAt.toISOString() : null,
   };
 }

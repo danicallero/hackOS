@@ -25,12 +25,7 @@ import {
 } from "../../lib/route-policy.js";
 import { sharedCache } from "../../lib/shared-cache.js";
 import { changeCurrentEditionKey } from "../editions/service.js";
-import { requestLiveActivitySync } from "../live-activities/kick.js";
-import {
-  bumpAllAppleWalletUpdateTags,
-  listActiveWalletPassIds,
-} from "../logistics/wallet-passes.js";
-import { enqueueWalletSync } from "../logistics/wallet-sync.js";
+import { propagateEventConfigChange } from "./propagate.js";
 import { type EventReminder, readEventReminder, saveEventReminder } from "./reminders.js";
 
 /**
@@ -685,28 +680,7 @@ export function registerEventRoutes(app: FastifyInstance): void {
       });
       const { current, row, judging, reminder } = result;
 
-      // Apple Wallet passes render event name/venue/back fields fresh from
-      // event_config on every fetch. Google event tickets inherit their
-      // event-wide fields from one EventTicketClass. Refresh both providers
-      // only when something actually changed, so clicking Save with no edits
-      // doesn't push every device or call Google's API.
-      if (JSON.stringify(current) !== JSON.stringify(row)) {
-        const applePassIds = await bumpAllAppleWalletUpdateTags();
-        const activePassIds = await listActiveWalletPassIds();
-        await enqueueWalletSync([...new Set([...applePassIds, ...activePassIds])], "refresh");
-      }
-      // The deadline and accreditation Live Activities are timed from these
-      // (H19, H22), and alerts format times in the event timezone: a running
-      // one must follow the edit now, not on the next repeat (#966).
-      const liveActivityTiming = [
-        "event_starts_at",
-        "hacking_starts_at",
-        "hacking_ends_at",
-        "timezone",
-      ] as const;
-      if (liveActivityTiming.some((key) => String(current[key]) !== String(row[key]))) {
-        await requestLiveActivitySync();
-      }
+      await propagateEventConfigChange(current, row);
 
       return toAdmin(row, judging, reminder);
     },

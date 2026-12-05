@@ -98,17 +98,10 @@ async function deleteOrphanedProjects(
   );
   const queueIds = queueRows.map((row) => row.id);
   const deletedQueueEntries: DeletedQueueEntryNotification[] = [];
-  let entryMarkers: Map<number, boolean | null>;
-  try {
-    entryMarkers = await queueEntryFixtureMarkers(
-      client,
-      queueRows.map((row) => Number(row.id)),
-    );
-  } catch {
-    // Deletion remains durable, but a malformed graph must never leak an
-    // identity-bearing event onto the real operator topic.
-    entryMarkers = new Map();
-  }
+  const entryMarkers = await queueEntryFixtureMarkers(
+    client,
+    queueRows.map((row) => Number(row.id)),
+  );
   for (const row of queueRows) {
     const fixtureMarker = entryMarkers.get(Number(row.id)) ?? null;
     deletedQueueEntries.push({

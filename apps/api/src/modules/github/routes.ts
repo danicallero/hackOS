@@ -9,6 +9,7 @@ import { BadRequestError, UnauthorizedError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { routeAccessOption } from "../../lib/route-policy.js";
 import { sharedCache } from "../../lib/shared-cache.js";
+import { enqueueBackfill } from "./backfill-queue.js";
 import {
   APP_CALLBACK_URL,
   assertGithubConfigured,
@@ -22,7 +23,6 @@ import {
 import {
   accountStatus,
   assertActiveMember,
-  backfill,
   leaderboard,
   linkRepo,
   linkStatus,
@@ -69,14 +69,6 @@ interface WebhookPayload {
 function actor(userId: number | null | undefined): number {
   if (userId == null) throw new UnauthorizedError();
   return userId;
-}
-
-/** In production the backfill is fire-and-forget; tests await it for determinism. */
-async function runBackfill(repoId: number): Promise<void> {
-  const done = backfill(repoId).catch((err) =>
-    console.error(`[github] backfill(${repoId}) failed`, err),
-  );
-  if (config.isTest) await done;
 }
 
 export function registerGithubRoutes(app: FastifyInstance) {
@@ -286,14 +278,14 @@ export function registerGithubRoutes(app: FastifyInstance) {
         params,
         summary: "List linkable GitHub repositories",
         description:
-          "Repositories, private ones included, that the member granted the GitHub App access to.",
+          "Repositories, private ones included, that the member granted the GitHub App access to. `partial` is true when an installation could not be listed; if none yields a repository the failure is returned instead.",
       },
     },
     async (q) => {
       assertGithubConfigured();
       const userId = actor(q.userId);
       await assertActiveMember(userId, q.params.id);
-      return { repos: await selectableRepos(userId) };
+      return selectableRepos(userId);
     },
   );
 
@@ -306,7 +298,7 @@ export function registerGithubRoutes(app: FastifyInstance) {
         body: z.object({ githubRepoId: z.number().int().positive() }),
         summary: "Link a GitHub repository to a project",
         description:
-          "Links one repository the member granted the App access to. Fills the project's GitHub URL when empty, audits the change and seeds commits and pull requests in the background. A repository can belong to one project.",
+          "Links one repository the member granted the App access to. Fills the project's GitHub URL when empty, audits the change and queues a retried job that seeds commits and pull requests. Switching repository drops the previous one's tracked activity. A repository can belong to one project.",
       },
     },
     async (q) => {
@@ -314,7 +306,7 @@ export function registerGithubRoutes(app: FastifyInstance) {
       const userId = actor(q.userId);
       await assertActiveMember(userId, q.params.id);
       const link = await linkRepo(userId, q.params.id, q.body.githubRepoId);
-      await runBackfill(q.params.id);
+      await enqueueBackfill(q.params.id);
       return { fullName: link.fullName, isPrivate: link.isPrivate };
     },
   );

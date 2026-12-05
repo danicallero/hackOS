@@ -3,6 +3,7 @@ import {
   assertNotProtectedRole,
   lockRoleGraph,
   type RoleGraphClient,
+  requireRoleAssignmentAuthorityMany,
   requireWildcardRoleAuthority,
   rolesGrantWildcard,
 } from "./role-authority.js";
@@ -25,7 +26,7 @@ export async function inviteContainsWildcardRole(
 ): Promise<boolean> {
   if (roleIds.length === 0) return false;
   const { rows } = await client.query(
-    `SELECT id, name, is_protected FROM roles WHERE id = ANY($1::integer[])`,
+    `SELECT id, name, is_protected, deleted_at FROM roles WHERE id = ANY($1::integer[])`,
     [roleIds],
   );
   const byId = new Map(rows.map((row) => [Number(row.id), row]));
@@ -33,7 +34,7 @@ export async function inviteContainsWildcardRole(
   const present: number[] = [];
   for (const roleId of roleIds) {
     const row = byId.get(roleId);
-    if (!row) {
+    if (!row || (requireExisting && row.deleted_at !== null)) {
       if (requireExisting) throw new NotFoundError("Role not found", { roleId });
       continue;
     }
@@ -46,7 +47,10 @@ export async function inviteContainsWildcardRole(
   return rolesGrantWildcard(client, present);
 }
 
-export async function requireWildcardInviteAuthority(
+/**
+ * H8: a deferred assignment needs the same authority as a direct one.
+ */
+export async function requireInviteRoleAuthority(
   client: RoleGraphClient,
   actorId: number,
   roleIds: readonly number[],
@@ -54,6 +58,15 @@ export async function requireWildcardInviteAuthority(
 ): Promise<boolean> {
   const containsWildcard = await inviteContainsWildcardRole(client, roleIds, options);
   if (containsWildcard) await requireWildcardRoleAuthority(client, actorId);
+  if (roleIds.length > 0) {
+    const { rows } = await client.query<{ id: number; position: number }>(
+      `SELECT id, position FROM roles
+        WHERE id = ANY($1::integer[]) AND deleted_at IS NULL
+        ORDER BY array_position($1::integer[], id)`,
+      [roleIds],
+    );
+    await requireRoleAssignmentAuthorityMany(client, actorId, rows);
+  }
   return containsWildcard;
 }
 

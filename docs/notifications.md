@@ -13,7 +13,8 @@ An announcement (`announcements` table) has three mostly-independent axes:
 1. **Screen placement** — `screen_placement`: `none | embedded | fullscreen`.
    Governs whether/how it appears on the venue's TV walls
    (`docs/tv-screens.md`) via the anonymous public feed
-   (`GET /api/announcements/public`, `listAnnouncementsPublic`).
+   (`GET /api/announcements/public`, `listAnnouncementsPublic`). The feed never
+   lists notify-only rows addressed to specific recipients or food intolerances.
 2. **Delivery** — `notify_users`: whether it also fans out as a notification
    (inbox/email/push) to its resolved recipients.
 3. **Targeting** — who a delivery reaches, when `notify_users` is true.
@@ -112,6 +113,10 @@ Two background workers do the actual work:
 - `notifications-outbox` (`dispatcher.ts`, every 5s) drains queued/due
   outbox rows with `FOR UPDATE SKIP LOCKED`, dispatches per channel
   (`channels/{email,in-app,push}.ts`), and retries with exponential backoff.
+  The recipient row is share-locked during the send, so new notices for them can
+  still be enqueued. A `queue` push or email whose turn has moved on is marked
+  `superseded`; an email or push with an unknown template and no subject/body,
+  or an address the relay rejects with 5xx, is parked as `failed` at once.
 - `announcements-publisher` (`announcements-publisher.ts`, every 15s) polls
   announcements whose visibility window just opened and haven't fanned out
   yet, and fans them out — the counterpart to the immediate fan-out that
@@ -121,7 +126,9 @@ Two background workers do the actual work:
 their preferences matrix even with zero override rows; `queue` is the one
 mandatory (non-optional) category (H51). `helpdesk` (H64-H66 request,
 claim, release and cancel notices; in-app and push only) is operational like
-`queue.staff` and is not listed there, so it follows the defaults.
+`queue.staff` and is not listed there, so it follows the defaults. Turning
+`queue.staff` on (preferences or onboarding) needs `queue:operate`,
+`queue:admin` or `judge:panel`.
 
 ### Email is opt-in for queue, reminders and challenges (H51, H52)
 
@@ -141,7 +148,8 @@ clients). `resolveChannels` applies one rule:
 
 Signing out of the mobile app removes its token
 (`POST /api/me/push-tokens/unregister`), so notices fall back to email; a
-`DeviceNotRegistered` receipt does the same for uninstalled apps.
+`DeviceNotRegistered` receipt does the same for uninstalled apps (see the
+delayed receipt check below).
 
 ### First-run onboarding (H51)
 
@@ -166,10 +174,12 @@ same contract for the whole request.
 
 Push batches are sent to every current token for the user. A batch is marked
 `sent` when at least one Expo ticket succeeds; that only means Expo accepted
-the message, not that FCM/APNs delivered it to the device. When either
-diagnostic logging flag is enabled, the worker performs a short best-effort
-receipt poll and logs provider errors. A `DeviceNotRegistered` ticket or
-receipt removes that token from `push_tokens`.
+the message, not that FCM/APNs delivered it to the device. A batch with no
+accepted ticket and at least one error or missing ticket is retried. The ids of
+accepted tickets go to a delayed `push-receipts` job (`channels/push-receipts.ts`,
+15 minutes, three attempts), whatever the logging flags say. A
+`DeviceNotRegistered` ticket or receipt removes that token from `push_tokens`;
+a token registered again after the send is kept.
 
 When ticket logging is enabled, every provider ticket and available receipt is
 logged by the worker with its status, ticket ID, category, and platform. In
@@ -193,8 +203,7 @@ For a deliberately unsafe, full-debug trace, set
 worker in production. This logs the complete device token, message payload,
 Expo request/response, receipt response, user ID, and ticket details. It is
 disabled by default and should be turned off immediately after debugging,
-followed by a process restart. A receipt may still be pending when the short
-poll finishes; Expo can make receipts available later.
+followed by a process restart.
 
 ## Automatic translation (optional)
 
@@ -561,6 +570,10 @@ stays as the fallback.
 - **Report**: after scheduling, `PUT /api/me/local-reminders` stores on the
   device's `push_tokens` row the covered `{id, startsAtMs}` pairs, the lead and
   the sync time (migration `0706`).
+- **Server reminders** (`schedule-reminders.ts`) go out only once the item is
+  published (`publish_at`), only to people the schedule feed would show it to
+  (shared audience, or `schedule:read` / `schedule:manage`), with title, weekday
+  and labels in each recipient's language.
 - **Server fallback** (`schedule-reminders.ts`): the job drops only the `push`
   channel for a user whose every registered device has a report younger than
   48 h with the current lead that contains the item at the same start. A

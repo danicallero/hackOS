@@ -186,9 +186,13 @@ export async function enrichTemplate(
       },
       kind: "multiselect",
       required: false,
-      options: rows.map((r: { id: number; label: { en: string } }) => ({
+      options: rows.map((r: { id: number; label: { en: string; es?: string; gl?: string } }) => ({
         value: String(r.id),
-        label: { en: r.label.en, es: r.label.en, gl: r.label.en },
+        label: {
+          en: r.label.en,
+          es: r.label.es || r.label.en,
+          gl: r.label.gl || r.label.es || r.label.en,
+        },
       })),
     };
     enriched = [...enriched, intolerances, FOOD_NOTES_FIELD];

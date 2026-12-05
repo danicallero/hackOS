@@ -143,9 +143,10 @@ certificate and verification code; same-language retries return the existing one
 The three original types retain the default wording from `pdf.ts` until custom wording is saved. The
 GPUL logo is `apps/api/assets/certificate/logo.png` (rasterized from the
 organisation's `default.svg`); it is drawn top right (the Docker image already copies `assets/`). The PDF
-uses the standard Helvetica fonts, which viewers substitute rather than embed.
-The logo is a 384 px palette PNG and the footer QR a 1-bit PNG, so a stored copy is
-about 15 KB (the first version was 41 KB).
+embeds subsets of Arimo (`apps/api/assets/fonts`, read from `process.cwd()` like the logo), so accented and
+non-Latin names print as written. Emoji are dropped; a letter or digit the font lacks (for example CJK) makes
+issuing fail with 409 rather than altering the name. The logo is a 384 px palette PNG and the footer QR a 1-bit
+PNG; with the embedded fonts a stored copy is about 28 KB.
 
 ## Configurable types and guest register
 

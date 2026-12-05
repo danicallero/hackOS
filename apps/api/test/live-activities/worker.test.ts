@@ -896,3 +896,27 @@ describe("configurable kinds in the worker (#966)", () => {
     expect(await rawTick()).toMatchObject({ ended: 1 });
   });
 });
+
+describe("closed edition", () => {
+  it("ends open activities without an alert, starts none and reads empty", async () => {
+    const { pool } = await import("../../src/db/pool.js");
+    const { myLiveActivities } = await import("../../src/modules/live-activities/candidates.js");
+    await openJudgingWindow();
+    const { userId } = await participantInQueue();
+    const device = await registerDevice(userId);
+    await tick();
+    await setActivityToken(device.id, "activity-token");
+
+    await pool.query(
+      `UPDATE editions SET status = 'closed', closed_at = now() WHERE event_key = 'default'`,
+    );
+    expect(await rawTick()).toMatchObject({ started: 0, ended: 1 });
+    const aps = apns.sent.at(-1)!.payload.aps as Record<string, unknown>;
+    expect(aps.event).toBe("end");
+    expect(aps.alert).toBeUndefined();
+    expect((await sessionsOf(device.id))[0].ended_at).not.toBeNull();
+
+    expect(await rawTick()).toMatchObject({ started: 0, ended: 0 });
+    expect((await myLiveActivities(userId, "en")).queue).toBeNull();
+  });
+});

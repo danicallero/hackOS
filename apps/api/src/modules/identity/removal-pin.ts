@@ -26,9 +26,8 @@ type RemovalPinUser = {
 };
 
 function digestPin(userId: number, email: string, nonce: string, pin: string): string {
-  // The server secret prevents an offline database reader from enumerating
-  // the six-digit space. The short expiry, database attempt counter, and
-  // per-user cooldown still enforce the online brute-force boundary.
+  // Keyed with the server secret so a database reader cannot enumerate the
+  // six-digit space offline.
   return createHmac("sha256", config.BETTER_AUTH_SECRET)
     .update(`hackos:account-removal-pin:v1:${userId}:${email}:${nonce}:${pin}`)
     .digest("hex");
@@ -93,11 +92,11 @@ export async function issueRemovalPin(
   const { rows: previous } = await client.query<{ created_at: Date }>(
     `SELECT created_at
        FROM account_removal_pin_challenges
-      WHERE user_id = $1 AND consumed_at IS NULL
+      WHERE user_id = $1 AND (consumed_at IS NULL OR attempts >= $2)
       ORDER BY created_at DESC
       LIMIT 1
       FOR UPDATE`,
-    [userId],
+    [userId, MAX_PIN_ATTEMPTS],
   );
   const latest = previous[0];
   const now = new Date();
@@ -156,15 +155,19 @@ export async function issueRemovalPin(
   return { status: "sent", expiresAt: expiresAt.toISOString() };
 }
 
-/** Consume and verify the PIN while the account-removal transaction owns the user lock. */
+/**
+ * Consume and verify the PIN while the account-removal transaction owns the user
+ * lock. A refusal is returned, not thrown: the caller must let the transaction
+ * commit (writing nothing else) so the attempt counter persists, then throw it.
+ */
 export async function consumeRemovalPin(
   client: pg.PoolClient,
   user: Pick<RemovalPinUser, "id" | "email" | "email_verified" | "is_test_account">,
   pin: string | undefined,
-): Promise<void> {
-  if (!user.email_verified) return;
+): Promise<BadRequestError | null> {
+  if (!user.email_verified) return null;
   if (!pin || !REMOVAL_PIN_PATTERN.test(pin)) {
-    throw new BadRequestError("Enter the security PIN sent to your verified email.", {
+    return new BadRequestError("Enter the security PIN sent to your verified email.", {
       code: "removal_pin_required",
     });
   }
@@ -173,11 +176,11 @@ export async function consumeRemovalPin(
     const actual = Buffer.from(pin, "utf8");
     const expected = Buffer.from(config.REVIEW_FIXTURE_DELETION_PIN, "utf8");
     if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
-      throw new BadRequestError("The security PIN is incorrect.", {
+      return new BadRequestError("The security PIN is incorrect.", {
         code: "removal_pin_invalid",
       });
     }
-    return;
+    return null;
   }
 
   const { rows } = await client.query<{
@@ -199,7 +202,7 @@ export async function consumeRemovalPin(
   const challenge = rows[0];
   const now = new Date();
   if (!challenge || challenge.email !== user.email) {
-    throw new BadRequestError("Request a new security PIN before continuing.", {
+    return new BadRequestError("Request a new security PIN before continuing.", {
       code: "removal_pin_required",
     });
   }
@@ -210,7 +213,7 @@ export async function consumeRemovalPin(
         WHERE id = $1`,
       [challenge.id, REVOKED_DIGEST, REVOKED_NONCE],
     );
-    throw new BadRequestError("That security PIN has expired. Request a new one.", {
+    return new BadRequestError("That security PIN has expired. Request a new one.", {
       code: "removal_pin_expired",
     });
   }
@@ -227,7 +230,7 @@ export async function consumeRemovalPin(
         WHERE id = $1`,
       [challenge.id, attempts, MAX_PIN_ATTEMPTS, REVOKED_DIGEST, REVOKED_NONCE],
     );
-    throw new BadRequestError("The security PIN is incorrect.", {
+    return new BadRequestError("The security PIN is incorrect.", {
       code: "removal_pin_invalid",
     });
   }
@@ -238,4 +241,5 @@ export async function consumeRemovalPin(
       WHERE id = $1`,
     [challenge.id, REVOKED_DIGEST, REVOKED_NONCE],
   );
+  return null;
 }

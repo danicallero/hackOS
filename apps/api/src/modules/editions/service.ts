@@ -5,8 +5,16 @@ import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { afterCommit } from "../../lib/after-commit.js";
 import { audit } from "../../lib/audit.js";
 import { GLOBAL_ADMIN_SQL } from "../../lib/edition.js";
-import { ConflictError, EditionClosedError, NotFoundError } from "../../lib/errors.js";
+import {
+  BadRequestError,
+  ConflictError,
+  EditionClosedError,
+  NotFoundError,
+} from "../../lib/errors.js";
 import { broadcast } from "../../lib/sse.js";
+import { propagateEventConfigChange } from "../event/propagate.js";
+import { cancelPendingEventReminder } from "../event/reminders.js";
+import { requestLiveActivitySync } from "../live-activities/kick.js";
 import {
   broadcastQueueEventWithMarker,
   queueEntryFixtureMarkers,
@@ -24,8 +32,9 @@ import type { QueueEntryRow } from "../queue/types.js";
  * windows and onboarding, or starts a new edition with empty values. People's data is never
  * copied. Closing is one transaction: project drafts become not_submitted,
  * pending queue entries are canceled (not evaluated), open/claimed help
- * requests are canceled, help windows end and judging sessions end — with
- * no notification of any kind. Reopening only restores the ability to edit.
+ * requests are canceled, help windows end, judging sessions end and pending
+ * announcement and pre-event notifications are dropped — nobody is notified.
+ * Reopening only restores the ability to edit.
  */
 
 interface EditionRow {
@@ -118,8 +127,20 @@ export interface EditionInput {
   endsAt?: string | null;
 }
 
+/** H45/H52: same lock as PUT /api/event, so settings edits and edition switches serialize. */
+async function lockEventSettings(client: pg.PoolClient): Promise<void> {
+  await client.query("SELECT pg_advisory_xact_lock(603, 1)");
+}
+
+function assertWindow(startsAt: Date | string | null, endsAt: Date | string | null): void {
+  if (startsAt !== null && endsAt !== null && new Date(endsAt) <= new Date(startsAt)) {
+    throw new BadRequestError("endsAt must be after startsAt");
+  }
+}
+
 /** Create a draft edition. Nothing is copied: enterprises, stands, challenges start empty. */
 export async function createEdition(actorId: number, input: EditionInput): Promise<EditionSummary> {
+  assertWindow(input.startsAt ?? null, input.endsAt ?? null);
   const created = await withTransaction(async (client) => {
     const { rows } = await client.query<{ event_key: string }>(
       `INSERT INTO editions (event_key, name, starts_at, ends_at, status)
@@ -162,17 +183,40 @@ export async function updateEdition(
   eventKey: string,
   patch: EditionPatch,
 ): Promise<EditionSummary> {
-  return withTransaction(async (client) => {
+  const { edition, config } = await withTransaction(async (client) => {
+    await lockEventSettings(client);
     const before = await lockEdition(client, eventKey);
     if (before.status === "closed") throw new EditionClosedError(eventKey);
-    const name = patch.name?.trim() ?? before.name;
-    const startsAt = patch.startsAt !== undefined ? patch.startsAt : before.starts_at;
-    const endsAt = patch.endsAt !== undefined ? patch.endsAt : before.ends_at;
-    if (before.is_current) {
+    const current = before.is_current ? await readEventIdentity(client) : null;
+    const name = patch.name?.trim() ?? (current ? current.name : before.name);
+    const startsAt =
+      patch.startsAt !== undefined
+        ? patch.startsAt
+        : current
+          ? current.event_starts_at
+          : before.starts_at;
+    const endsAt =
+      patch.endsAt !== undefined ? patch.endsAt : current ? current.event_ends_at : before.ends_at;
+    assertWindow(startsAt, endsAt);
+    let config: { before: EventIdentity; after: EventIdentity } | null = null;
+    if (current) {
       await client.query(
         "UPDATE event_config SET name = $1, event_starts_at = $2, event_ends_at = $3 WHERE id = 1",
         [name, startsAt, endsAt],
       );
+      config = { before: current, after: (await readEventIdentity(client)) as EventIdentity };
+      await audit(client, {
+        actorId,
+        entityType: "event_config",
+        entityId: 1,
+        action: "updated",
+        changedFields: Object.keys(patch).map(
+          (key) =>
+            ({ name: "name", startsAt: "eventStartsAt", endsAt: "eventEndsAt" })[key] as string,
+        ),
+        before: config.before,
+        after: config.after,
+      });
     } else {
       await client.query(
         "UPDATE editions SET name = $2, starts_at = $3, ends_at = $4 WHERE event_key = $1",
@@ -189,8 +233,23 @@ export async function updateEdition(
       before: toSummary(before),
       after,
     });
-    return after;
+    return { edition: after, config };
   });
+  if (config) await propagateEventConfigChange({ ...config.before }, { ...config.after });
+  return edition;
+}
+
+interface EventIdentity {
+  name: string | null;
+  event_starts_at: Date | null;
+  event_ends_at: Date | null;
+}
+
+async function readEventIdentity(client: pg.PoolClient): Promise<EventIdentity | null> {
+  const { rows } = await client.query<EventIdentity>(
+    "SELECT name, event_starts_at, event_ends_at FROM event_config WHERE id = 1 FOR UPDATE",
+  );
+  return rows[0] ?? null;
 }
 
 /**
@@ -202,10 +261,8 @@ export async function activateEditionInTransaction(
   actorId: number | null,
   eventKey: string,
 ): Promise<{ edition: EditionSummary; changed: boolean }> {
-  // Same singleton lock as PUT /api/event (H45/H52): a concurrent settings
-  // edit must not land on the edition being switched. Re-entrant per
-  // transaction, so PUT /api/event, which already holds it, is unaffected.
-  await client.query("SELECT pg_advisory_xact_lock(603, 1)");
+  // Re-entrant per transaction: PUT /api/event already holds it.
+  await lockEventSettings(client);
   const target = await lockEdition(client, eventKey);
   if (target.status === "closed") {
     throw new ConflictError("Reopen this edition before making it the current one", {
@@ -247,9 +304,7 @@ export async function activateEditionInTransaction(
       [eventKey, target.name, target.starts_at, target.ends_at],
     );
     // The previous edition's pending pre-event email belongs to that event.
-    await client.query(
-      "UPDATE event_email_reminders SET status = 'cancelled' WHERE status = 'scheduled'",
-    );
+    await cancelPendingEventReminder(client, actorId);
   }
   const edition = await readEdition(client, eventKey);
   await audit(client, {
@@ -279,6 +334,8 @@ export interface ClosingEffects {
   helpRequestsCancelled: number;
   helpWindowsClosed: number;
   helperAvailabilityClosed: number;
+  announcementNotificationsCancelled: number;
+  eventRemindersCancelled: number;
 }
 
 /**
@@ -292,6 +349,7 @@ export async function closeEdition(
   eventKey: string,
 ): Promise<{ edition: EditionSummary; effects: ClosingEffects | null }> {
   const result = await withTransaction(async (client) => {
+    await lockEventSettings(client);
     const target = await lockEdition(client, eventKey);
     if (target.status === "closed")
       return { edition: toSummary(target), effects: null, touched: null };
@@ -299,6 +357,9 @@ export async function closeEdition(
       throw new ConflictError("A draft edition has nothing to close", { edition: eventKey });
     }
     const { effects, touched } = await applyClosingEffects(client, actorId, eventKey);
+    effects.eventRemindersCancelled = target.is_current
+      ? await cancelPendingEventReminder(client, actorId)
+      : 0;
     await client.query(
       "UPDATE editions SET status = 'closed', closed_at = now() WHERE event_key = $1",
       [eventKey],
@@ -315,7 +376,11 @@ export async function closeEdition(
     return { edition, effects, touched };
   });
   if (result.touched) await announceClosingEffects(result.touched);
-  if (result.effects) await announce(result.edition);
+  if (result.effects) {
+    // H19/H38: running Live Activities have to end now.
+    await requestLiveActivitySync();
+    await announce(result.edition);
+  }
   return { edition: result.edition, effects: result.effects };
 }
 
@@ -465,6 +530,13 @@ async function applyClosingEffects(
     "DELETE FROM helper_availability WHERE event_key = $1 AND starts_at >= now()",
     [eventKey],
   );
+  // H50: scheduled announcements that have not notified yet never will, even
+  // after a reopen.
+  const announcements = await client.query(
+    `UPDATE announcements SET notify_users = false
+      WHERE event_key = $1 AND notify_users AND fanned_out_at IS NULL`,
+    [eventKey],
+  );
   const touched: ClosingTouched = {
     entryIds: queue.rows.map((row) => Number(row.id)),
     roomIds: rooms.rows.map((row) => Number(row.room_id)),
@@ -494,6 +566,8 @@ async function applyClosingEffects(
     helpWindowsClosed: (windowsEnded.rowCount ?? 0) + (windowsDropped.rowCount ?? 0),
     helperAvailabilityClosed:
       (availabilityEnded.rowCount ?? 0) + (availabilityDropped.rowCount ?? 0),
+    announcementNotificationsCancelled: announcements.rowCount ?? 0,
+    eventRemindersCancelled: 0,
   };
   return { effects, touched };
 }

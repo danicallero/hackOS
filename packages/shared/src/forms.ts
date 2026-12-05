@@ -86,6 +86,15 @@ export const statisticsConfigSchema = z
 
 export type StatisticsConfig = z.infer<typeof statisticsConfigSchema>;
 
+function isRegExpSource(source: string): boolean {
+  try {
+    new RegExp(source);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Response-validation rules (H11), checked by `validateResponses` at submit
  * time on top of the kind-shape check. Which sub-fields apply depends on
@@ -99,7 +108,10 @@ export const TEXT_VALIDATION_CONDITIONS = ["contains", "not_contains", "email", 
 export const fieldValidationSchema = z.object({
   min_length: z.number().int().nonnegative().optional(),
   max_length: z.number().int().positive().optional(),
-  pattern: z.string().optional(),
+  pattern: z
+    .string()
+    .refine(isRegExpSource, "pattern must be a valid regular expression")
+    .optional(),
   /** text/textarea only: a "contains"/"doesn't contain" condition needs
    *  `text_value`; "email"/"url" check the value's own shape instead. */
   text_condition: z.enum(TEXT_VALIDATION_CONDITIONS).optional(),

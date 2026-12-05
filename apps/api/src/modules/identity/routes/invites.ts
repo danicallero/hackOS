@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { TRIGGER_EVENTS } from "@hackos/shared/role-grant-triggers";
+import { hashPassword } from "better-auth/crypto";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
@@ -19,12 +20,13 @@ import { routeAccessConfig as routeAccess } from "../../../lib/route-policy.js";
 import { getEventName } from "../../event/service.js";
 import { languageSchema } from "../../logistics/schemas.js";
 import { reconcileTicketAccess } from "../../logistics/tickets.js";
-import { auth } from "../auth.js";
+import { createVerificationReminderLink } from "../auth.js";
 import {
   inviteContainsWildcardRole,
   lockRoleGraph,
-  requireWildcardInviteAuthority,
+  requireInviteRoleAuthority,
 } from "../invite-role-authority.js";
+import { enqueueAuthEmail } from "../outbox.js";
 import { applyRoleAssignmentGrantRules, applyRoleGrantRule } from "../role-grants.js";
 import {
   enterpriseInviteClaimUrl,
@@ -95,6 +97,8 @@ async function inviteRequirements(
  */
 
 const INVITE_TTL_HOURS = 24 * 7;
+// Same lifetime as Better Auth's own sign-up verification link.
+const VERIFY_LINK_SECONDS = 3600;
 
 const inviteKind = z.enum(["staff", "sponsor", "participant"]);
 const inviteListStatus = z.enum(["active", "expired", "used", "withdrawn"]);
@@ -202,7 +206,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Create an invite",
         description:
-          "Creates a single-use email invite with pre-assigned roles and sends it. Sponsor invites require an enterprise; an email that already has an account is a conflict (H8/H10).",
+          "Creates a single-use email invite with pre-assigned roles and sends it. Every pre-assigned role must exist, sit below the caller's highest role and grant only capabilities the caller holds. Sponsor invites require an enterprise; an email that already has an account is a conflict (H8/H10).",
         body: z.object({
           email: z.string().email(),
           kind: inviteKind,
@@ -244,10 +248,9 @@ export function registerInviteRoutes(app: FastifyInstance): void {
 
       const row = await withTransaction(async (client) => {
         // An invitation is a deferred membership assignment. Validate its
-        // targets while the graph is locked, so a permissions manager cannot
-        // smuggle wildcard access through account creation (H8/H10, H53).
+        // targets while the graph is locked (H8/H10, H53).
         await lockRoleGraph(client);
-        const wildcardAuthorized = await requireWildcardInviteAuthority(
+        const wildcardAuthorized = await requireInviteRoleAuthority(
           client,
           req.userId as number,
           roleIds,
@@ -374,7 +377,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Regenerate an invite",
         description:
-          "Expires the current token and issues a new one for the same email and roles, then re-sends the email. Refuses accepted invites (H9).",
+          "Expires the current token and issues a new one for the same email and roles, then re-sends the email. Needs the same role authority as creating it; refuses accepted invites (H8, H9).",
         params: z.object({ id: z.coerce.number().int() }),
         response: { 201: inviteResponse },
       },
@@ -390,7 +393,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
           // "superseded by an earlier regeneration"
           throw new ConflictError("Invite already accepted — nothing to regenerate", { id });
         }
-        const currentWildcard = await requireWildcardInviteAuthority(
+        const currentWildcard = await requireInviteRoleAuthority(
           client,
           req.userId as number,
           old.role_ids,
@@ -495,7 +498,8 @@ export function registerInviteRoutes(app: FastifyInstance): void {
       config: routeAccess({ kind: "capability", capability: CAPABILITIES.INVITES_MANAGE }),
       schema: {
         summary: "Renew an invite",
-        description: "Extends the validity of an unused invite from now (H9).",
+        description:
+          "Extends the validity of an unused invite from now. Needs the same role authority as creating it (H8, H9).",
         params: z.object({ id: z.coerce.number().int() }),
         response: { 200: z.object({ expiresAt: z.string() }) },
       },
@@ -512,7 +516,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
         if (invite.user_id !== null) {
           throw new ConflictError("Invite already accepted — cannot renew", { id });
         }
-        const containsWildcard = await requireWildcardInviteAuthority(
+        const containsWildcard = await requireInviteRoleAuthority(
           client,
           req.userId as number,
           invite.role_ids,
@@ -549,7 +553,8 @@ export function registerInviteRoutes(app: FastifyInstance): void {
       config: routeAccess({ kind: "capability", capability: CAPABILITIES.INVITES_MANAGE }),
       schema: {
         summary: "Resend an invite email",
-        description: "Re-queues the invite email with the same token; refuses used invites (H9).",
+        description:
+          "Re-queues the invite email with the same token. Needs the same role authority as creating it; refuses used invites (H8, H9).",
         params: z.object({ id: z.coerce.number().int() }),
         response: { 200: z.object({ success: z.literal(true) }) },
       },
@@ -566,7 +571,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
         if (invite.user_id !== null) {
           throw new ConflictError("Invite already accepted — cannot resend", { id });
         }
-        const containsWildcard = await requireWildcardInviteAuthority(
+        const containsWildcard = await requireInviteRoleAuthority(
           client,
           req.userId as number,
           invite.role_ids,
@@ -726,15 +731,11 @@ export function registerInviteRoutes(app: FastifyInstance): void {
     async (req, reply) => {
       const { token, name, surname, password } = req.body;
 
-      // The whole acceptance runs in ONE transaction holding a FOR UPDATE
-      // lock on the email token or reusable-link row, so concurrent submits
-      // serialize: exactly one winner consumes a one-use invite (or advances
-      // a bounded redemption count), and the loser gets a 409 (plan/07 §2:
-      // one winner per transition). Better Auth's own user/account writes
-      // commit on its own connections, so a rollback here after signUpEmail
-      // can leave the account created without consuming the invite; a retry
-      // then 409s on "email already exists" and staff resolves it. The audit
-      // trail stays consistent either way.
+      // The whole acceptance, account creation included, runs in ONE
+      // transaction holding a FOR UPDATE lock on the email token or
+      // reusable-link row, so concurrent submits serialize: exactly one winner
+      // consumes a one-use invite (or advances a bounded redemption count), and
+      // the loser gets a 409 (plan/07 §2: one winner per transition).
       const result = await withTransaction(async (client) => {
         await lockRoleGraph(client);
         const { rows } = await client.query(
@@ -818,15 +819,26 @@ export function registerInviteRoutes(app: FastifyInstance): void {
           throw new ConflictError("An account with this email already exists", { email });
         }
 
-        // Account creation goes through Better Auth so the password hash /
-        // credential account land exactly where sign-in expects them (H1, H10).
-        const signup = await auth.api.signUpEmail({
-          body: { email, password, name, surname },
-        });
-        const userId = Number(signup.user.id);
+        // The rows Better Auth sign-in expects (user + credential account),
+        // written on this transaction so a failure leaves nothing behind (H10).
+        const { rows: createdUsers } = await client.query<{ id: number }>(
+          `INSERT INTO users (email, name, surname) VALUES ($1, $2, $3)
+           ON CONFLICT (email) DO NOTHING
+           RETURNING id`,
+          [email, name, surname],
+        );
+        const userId = createdUsers[0]?.id;
+        if (userId === undefined) {
+          throw new ConflictError("An account with this email already exists", { email });
+        }
+        await client.query(
+          `INSERT INTO accounts (user_id, account_id, provider_id, password)
+           VALUES ($1, $2, 'credential', $3)`,
+          [userId, String(userId), await hashPassword(password)],
+        );
 
         // An email-bound link proves mailbox ownership. A reusable link does
-        // not, so it keeps the verification email Better Auth queued.
+        // not, so it gets the sign-up verification email.
         await client.query(
           `UPDATE users
            SET email_verified = CASE WHEN $6 THEN true ELSE email_verified END,
@@ -856,12 +868,13 @@ export function registerInviteRoutes(app: FastifyInstance): void {
                 req.body.foodIntoleranceNotes !== undefined),
           ],
         );
+        if (!invite) {
+          await enqueueAuthEmail(client, userId, "auth.verify", {
+            name,
+            verifyUrl: await createVerificationReminderLink(email, VERIFY_LINK_SECONDS),
+          });
+        }
         if (invite) {
-          await client.query(
-            `DELETE FROM notification_outbox
-             WHERE user_id = $1 AND status = 'queued' AND payload->>'template' = 'auth.verify'`,
-            [userId],
-          );
           await client.query(
             `UPDATE email_verification_tokens SET used_at = now(), user_id = $2 WHERE id = $1`,
             [invite.id, userId],
@@ -934,15 +947,18 @@ export function registerInviteRoutes(app: FastifyInstance): void {
 
         // H8/H10: pre-assigned roles (`role_ids` holds roles.id), assigned in
         // the active edition at redemption time (user_roles.event_key defaults
-        // to current_edition(); protected roles stay global). The
-        // invitation creator validated every assignment under the same
-        // role-graph lock. A deleted role is intentionally skipped: deletion
-        // revokes deferred grants.
+        // to current_edition(); protected roles stay global). Authority was
+        // checked when the invitation was issued. A deleted role is skipped,
+        // implication rules included: deletion revokes deferred grants.
         for (const roleId of invite?.role_ids ?? userLink?.role_ids ?? []) {
+          const { rowCount: live } = await client.query(
+            `SELECT 1 FROM roles WHERE id = $1 AND deleted_at IS NULL`,
+            [roleId],
+          );
+          if (!live) continue;
           await client.query(
             `INSERT INTO user_roles (user_id, role_id, assigned_by, source)
-             SELECT $1, $2, NULL, 'invite'
-             WHERE EXISTS (SELECT 1 FROM roles WHERE id = $2)
+             VALUES ($1, $2, NULL, 'invite')
              ON CONFLICT (user_id, role_id, event_key) DO NOTHING`,
             [userId, roleId],
           );

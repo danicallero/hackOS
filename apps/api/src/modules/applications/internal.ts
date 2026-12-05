@@ -166,7 +166,7 @@ export async function assertCapacityAvailable(
 
 /**
  * Undo the role grant from doConfirm's `application_confirmed` roles when a
- * confirmed spot is lost (H15 decline, M2 admin revoke) — mirrors the manual
+ * spot is lost (H15 decline, M2 admin revoke) — mirrors the manual
  * role-removal path (identity/routes/roles.ts) including its revoke-rule
  * cascade. Only rows this application granted and that are still tagged
  * `source = 'application_confirmed'` are touched, so a role an admin later
@@ -177,13 +177,13 @@ export async function revokeApplicationGrantedRoles(
   userId: number,
   applicationId: number,
   actorId: number | null,
-): Promise<void> {
+): Promise<number> {
   const { rows: grantRows } = await client.query(
     `SELECT role_id FROM application_grants_roles WHERE application_id = $1`,
     [applicationId],
   );
   const roleIds = grantRows.map((r) => r.role_id as number);
-  if (roleIds.length === 0) return;
+  if (roleIds.length === 0) return 0;
 
   const { rows: revoked } = await client.query(
     `DELETE FROM user_roles
@@ -218,9 +218,10 @@ export async function revokeApplicationGrantedRoles(
       action: "remove_user",
       source: "system",
       before: { userId },
-      reason: "application spot lost after confirmation",
+      reason: "application spot lost",
     })),
   );
+  return revoked.length;
 }
 
 export async function pushTicketVoid(userId: number, voidedPassIds: number[]): Promise<void> {

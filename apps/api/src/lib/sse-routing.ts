@@ -146,6 +146,9 @@ export function directoryMutationForPath(url: string): boolean {
   return (
     path === "/api/me" ||
     path === "/api/me/photo" ||
+    // H54: anonymization removes the card (DELETE removal uses the paths above).
+    path === "/api/me/anonymize" ||
+    /^\/api\/users\/[^/]+\/anonymize$/.test(path) ||
     // H61: the helper profile edits the shared bio and the card's knowledge.
     path === "/api/me/helper-profile" ||
     /^\/api\/users\/[^/]+$/.test(path) ||

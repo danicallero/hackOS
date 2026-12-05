@@ -66,6 +66,29 @@ export async function saveEventReminder(
   });
 }
 
+/**
+ * H52/H53: retire the pending pre-event email when its edition stops being the
+ * current one or closes. Returns how many were canceled.
+ */
+export async function cancelPendingEventReminder(
+  client: Queryable,
+  actorId: number | null,
+): Promise<number> {
+  const { rows } = await client.query<{ id: number; scheduled_at: Date }>(
+    "UPDATE event_email_reminders SET status = 'cancelled' WHERE status = 'scheduled' RETURNING id, scheduled_at",
+  );
+  for (const row of rows) {
+    await audit(client, {
+      actorId,
+      entityType: "event_email_reminder",
+      entityId: row.id,
+      action: "cancelled",
+      before: row,
+    });
+  }
+  return rows.length;
+}
+
 /** H52: claim and fan out atomically; concurrent ticks cannot enqueue twice. */
 export async function runEventRemindersOnce(): Promise<number> {
   return withTransaction(async (client) => {

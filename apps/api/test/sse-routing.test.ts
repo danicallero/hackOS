@@ -13,6 +13,14 @@ afterAll(async () => {
   await closeValkey();
 });
 
+describe("directory invalidation routing (#934)", () => {
+  it("wakes open profile views when an account is anonymized (H54)", () => {
+    expect(directoryMutationForPath("/api/me/anonymize")).toBe(true);
+    expect(directoryMutationForPath("/api/users/12/anonymize")).toBe(true);
+    expect(directoryMutationForPath("/api/me/anonymize/cancel")).toBe(false);
+  });
+});
+
 describe("public SSE invalidation routing", () => {
   it("maps queue and TV changes only to the public-TV topic with an empty envelope", () => {
     for (const source of [SSE_TOPICS.QUEUE, SSE_TOPICS.TV]) {

@@ -19,7 +19,7 @@ import {
 import { assertFixtureSubjectScope } from "../../lib/fixture-subject-scope.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
-import { getObject, putObject } from "../../lib/storage.js";
+import { getObjectIfPresent, putObject } from "../../lib/storage.js";
 import { uploadPhaseTimer, withUploadTransaction } from "../../lib/upload-phases.js";
 import { type TemplateField, uploadQuerySchema } from "./schemas.js";
 
@@ -219,13 +219,8 @@ export function registerUploadRoutes(app: FastifyInstance): void {
       if (!isValidUploadKey(key)) {
         throw new BadRequestError("Not a downloadable file key");
       }
-      let obj: Awaited<ReturnType<typeof getObject>>;
-      try {
-        obj = await getObject(key);
-      } catch {
-        throw new NotFoundError("File not found");
-      }
-      if (!obj.Body) throw new NotFoundError("File not found");
+      const obj = await getObjectIfPresent(key);
+      if (!obj?.Body) throw new NotFoundError("File not found");
 
       const filename = (key.split("/").pop() ?? "file").replace(/["\\]/g, "");
       reply.header("content-type", obj.ContentType ?? "application/octet-stream");

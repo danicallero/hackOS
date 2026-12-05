@@ -13,9 +13,9 @@ import { emailTemplateExists, translateEmail } from "../../lib/i18n.js";
  * dispatcher always resolves language from `users.language`, falling back
  * to "en" (plan/07 §2 i18n).
  *
- * Unknown template names fall back to `generic`, which renders whatever the
- * caller put in payload.subject/payload.body (or a minimal default) so a
- * sibling module's typo never turns into a lost, unrenderable email.
+ * Unknown template names fall back to `generic`, which renders the caller's
+ * payload.subject/payload.body. Without either, the dispatcher parks the row
+ * (`hasRenderableContent`).
  */
 
 export type { Language };
@@ -307,6 +307,18 @@ export interface EmailPayload {
    * values fall back to en, same as users.language.
    */
   language?: string;
+}
+
+/** True when the channel has a registered template or caller-written text to send. */
+export function hasRenderableContent(payload: EmailPayload, channel: "email" | "push"): boolean {
+  if (typeof payload.subject === "string" || typeof payload.body === "string") return true;
+  const { template } = payload;
+  if (!template) return false;
+  return (
+    template === "generic" ||
+    emailTemplateExists(`mail.${template}.subject`, "en") ||
+    (channel === "push" && emailTemplateExists(`push.${template}.title`, "en"))
+  );
 }
 
 /** Renders subject/html/text for a template + language. Never throws — unknown template = generic. */
