@@ -47,6 +47,7 @@ jest.mock("@/theme/colors", () => ({
   colors: new Proxy({}, { get: (_target, key) => (key === "__esModule" ? false : "black") }),
 }));
 jest.mock("@/components/searchable-picker", () => ({
+  NO_EXTENT: { lead: 0, results: 0 },
   SearchLead: require("react").createContext(() => {}),
   CheckRow: ({
     label,

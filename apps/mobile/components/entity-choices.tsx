@@ -4,7 +4,7 @@ import { Section, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { PersonAvatar } from "@/components/person-avatar";
 import { NavRow } from "@/components/project-ui";
-import { CheckRow, SearchLead } from "@/components/searchable-picker";
+import { CheckRow, NO_EXTENT, SearchLead } from "@/components/searchable-picker";
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { haptic } from "@/lib/haptics";
 import { byRelevance } from "@/lib/search-rank";
@@ -165,12 +165,14 @@ export function EntityChoices({
   // While searching, what is chosen and did not match leads the same list, scrolled out of view.
   const kept = needle ? outside(matches) : [];
   const [keptHeight, setKeptHeight] = useState(0);
+  const [resultsHeight, setResultsHeight] = useState(0);
   const lead = kept.length > 0 && (matches.length > 0 || add) ? keptHeight : 0;
-  const reportLead = useContext(SearchLead);
+  const results = lead > 0 ? resultsHeight : 0;
+  const reportExtent = useContext(SearchLead);
   useEffect(() => {
-    reportLead(lead);
-    return () => reportLead(0);
-  }, [lead, reportLead]);
+    reportExtent({ lead, results });
+    return () => reportExtent(NO_EXTENT);
+  }, [lead, results, reportExtent]);
 
   // Headings belong to browsing: a search is one list.
   const sections = needle
@@ -234,19 +236,21 @@ export function EntityChoices({
                 {section.rows.length || add || loading ? <Separator /> : null}
               </View>
             ) : null}
-            {section.rows.map(row)}
-            {last && add ? (
-              <>
-                {section.rows.length || loading ? <Separator /> : null}
-                <NavRow
-                  icon="plus.circle"
-                  chevron={false}
-                  title={add.title}
-                  lines={add.detail ? [add.detail] : undefined}
-                  onPress={add.onPress}
-                />
-              </>
-            ) : null}
+            <View onLayout={({ nativeEvent }) => setResultsHeight(nativeEvent.layout.height)}>
+              {section.rows.map(row)}
+              {last && add ? (
+                <>
+                  {section.rows.length || loading ? <Separator /> : null}
+                  <NavRow
+                    icon="plus.circle"
+                    chevron={false}
+                    title={add.title}
+                    lines={add.detail ? [add.detail] : undefined}
+                    onPress={add.onPress}
+                  />
+                </>
+              ) : null}
+            </View>
           </Section>
         );
       })}

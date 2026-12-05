@@ -51,6 +51,7 @@ jest.mock("@/components/searchable-picker", () => {
       </Pressable>
     ),
     SearchField: () => null,
+    NO_EXTENT: { lead: 0, results: 0 },
     SearchLead: require("react").createContext(() => {}),
   };
 });

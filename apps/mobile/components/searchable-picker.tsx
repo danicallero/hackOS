@@ -1,7 +1,16 @@
 import { useNavigation, useRouter } from "expo-router";
+import { HeaderHeightContext } from "expo-router/react-navigation";
 import Stack from "expo-router/stack";
-import { createContext, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Platform, ScrollView, Text, TextInput, View } from "react-native";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { Keyboard, Platform, ScrollView, Text, TextInput, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -124,11 +133,16 @@ export function CheckRow({
   );
 }
 
-/**
- * A list reports how much of what is already chosen sits above its search results, so the sheet can
- * open on the results and leave those a pull away.
- */
-export const SearchLead = createContext<(height: number) => void>(() => {});
+/** Heights of a searching list: what is chosen above, then its results (with "Add"). */
+export type SearchExtent = { lead: number; results: number };
+
+export const NO_EXTENT: SearchExtent = { lead: 0, results: 0 };
+
+/** A searching list reports its heights so the sheet can keep the results clear of the keyboard. */
+export const SearchLead = createContext<(extent: SearchExtent) => void>(() => {});
+
+/** The system search field that floats on top of the iOS keyboard. */
+const SEARCH_FIELD_CLEARANCE = 64;
 
 /**
  * A sheet that picks from a searchable catalog (project challenges, help
@@ -170,15 +184,34 @@ export function SearchablePickerSheet({
   const glass = isRealLiquidGlassAvailable();
   const scrollRef = useRef<ScrollView>(null);
   const { scrollProps, scrollToTop } = useTrueTopScroll(scrollRef);
-  const [lead, setLead] = useState(0);
+  const [extent, setExtent] = useState(NO_EXTENT);
   const [viewport, setViewport] = useState(0);
+  const [keyboard, setKeyboard] = useState(0);
+  const headerHeight = useContext(HeaderHeightContext) ?? 0;
+  useEffect(() => {
+    const shown = Keyboard.addListener("keyboardDidShow", (event) =>
+      setKeyboard(event.endCoordinates.height),
+    );
+    const hidden = Keyboard.addListener("keyboardDidHide", () => setKeyboard(0));
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
+  // Scroll only as far as the results need to clear the keyboard, never past the first of them:
+  // whatever of the chosen still fits stays on screen above.
+  const visible = viewport - headerHeight - (keyboard ? keyboard + SEARCH_FIELD_CLEARANCE : 0);
+  const past = Math.min(
+    extent.lead,
+    Math.max(0, space.lg * 2 + extent.lead + extent.results - visible),
+  );
   // A new search answers at the top: a list scrolled further down would hide it behind the keyboard.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the query is the trigger.
   useEffect(() => {
     // After layout, so the room made for the lead exists before scrolling past it.
-    const frame = requestAnimationFrame(() => scrollToTop(false, lead));
+    const frame = requestAnimationFrame(() => scrollToTop(false, past));
     return () => cancelAnimationFrame(frame);
-  }, [query, lead, scrollToTop]);
+  }, [query, past, scrollToTop]);
   const confirmLabel = t(onConfirm ? "save" : "close");
   const confirm = () => {
     if (confirmDisabled) return;
@@ -273,13 +306,13 @@ export function SearchablePickerSheet({
           ...readable.content,
           paddingBottom: 32,
           // Even a short answer must be able to scroll past what is chosen.
-          minHeight: lead > 0 ? viewport + lead : undefined,
+          minHeight: past > 0 ? viewport + past : undefined,
         }}
       >
         {Platform.OS !== "ios" ? (
           <SearchField placeholder={searchPlaceholder} value={query} onChange={onQuery} />
         ) : null}
-        <SearchLead.Provider value={setLead}>{children}</SearchLead.Provider>
+        <SearchLead.Provider value={setExtent}>{children}</SearchLead.Provider>
       </ScrollView>
     </>
   );

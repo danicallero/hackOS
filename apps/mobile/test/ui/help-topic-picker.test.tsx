@@ -69,6 +69,7 @@ jest.mock("@/components/RequestFeedback", () => ({
 }));
 jest.mock("@/components/searchable-picker", () => ({
   CheckRow: ({ label }: { label: string }) => <MockText>{label}</MockText>,
+  NO_EXTENT: { lead: 0, results: 0 },
   SearchLead: require("react").createContext(() => {}),
   SearchablePickerSheet: ({
     children,

@@ -517,7 +517,7 @@ export function ScheduleDetailScreen({
 
             {staffItem ? (
               <>
-                <View style={{ gap: 8 }}>
+                <View>
                   <DetailCard title={t("scheduleStaffInformation")}>
                     <PlainInfoRow
                       label={t("scheduleFilterAudience")}
@@ -551,14 +551,6 @@ export function ScheduleDetailScreen({
                       />
                     ) : null}
                   </DetailCard>
-                  <Text
-                    style={[
-                      noTextShadow,
-                      { color: colors.secondaryLabel, fontSize: type.footnote.fontSize },
-                    ]}
-                  >
-                    {t("scheduleStaffSeeAllHint")}
-                  </Text>
                 </View>
 
                 {staffItem.notes ? (
