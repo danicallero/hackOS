@@ -53,6 +53,7 @@ import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import { isPadIdiom } from "@/lib/tabs";
 import { colors, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
+import { NATIVE_HEADER_MEASUREMENT_FONT_SIZE } from "@/theme/screen-title";
 
 const notFound = () => new ApiError("Person not found", 404, "not_found");
 const profileUserId = (value: DirectoryEntry | HelperDetail<DirectoryEntry>) =>
@@ -284,7 +285,10 @@ export function PersonProfileScreen({
             // Populated but invisible: a title in the native bar is what makes it draw its blur.
             title: titleShown && shown ? shown.displayName : "",
             headerTitle: titleShown && shown ? shown.displayName : "",
-            headerTitleStyle: { color: "transparent", fontSize: 1 },
+            headerTitleStyle: {
+              color: "transparent",
+              fontSize: NATIVE_HEADER_MEASUREMENT_FONT_SIZE,
+            },
             headerBackVisible: !floatingBack,
             scrollEdgeEffects: { top: titleShown ? "soft" : "hidden" },
           }}
