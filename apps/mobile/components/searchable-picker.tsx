@@ -2,6 +2,7 @@ import { useNavigation, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { type ReactNode, useLayoutEffect } from "react";
 import { Platform, ScrollView, Text, TextInput, View } from "react-native";
+import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { CircleButton } from "@/components/project-ui";
@@ -58,6 +59,7 @@ export function CheckRow({
   selected,
   locked = false,
   disabled = false,
+  busy = false,
   leading,
   onPress,
 }: {
@@ -68,6 +70,8 @@ export function CheckRow({
   selected: boolean;
   locked?: boolean;
   disabled?: boolean;
+  /** This row's change is being saved: a spinner takes the checkmark's place. */
+  busy?: boolean;
   onPress?: () => void;
 }) {
   const inert = locked || disabled;
@@ -77,7 +81,7 @@ export function CheckRow({
       // A checkmark list row is a button with the selected trait, as in UIKit.
       accessibilityRole="button"
       accessibilityLabel={detail ? `${label}, ${detail}` : label}
-      accessibilityState={{ selected, disabled: inert }}
+      accessibilityState={{ selected, disabled: inert, busy }}
       disabled={inert}
       onPress={onPress}
       style={{
@@ -97,7 +101,9 @@ export function CheckRow({
           <Text style={{ ...type.compact, color: colors.secondaryLabel }}>{detail}</Text>
         ) : null}
       </View>
-      {locked ? (
+      {busy ? (
+        <AppActivityIndicator size="small" />
+      ) : locked ? (
         <SymbolView
           name="lock.fill"
           tintColor={colors.tertiaryLabel}

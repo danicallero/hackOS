@@ -514,7 +514,7 @@ function EntityChoices({
                 label={entity.name}
                 detail={entity.detail ?? undefined}
                 selected={chosen.has(entity.key)}
-                disabled={pending !== null}
+                busy={pending?.endsWith(`:${entity.key}`) ?? false}
                 onPress={() => void onToggle(entity, chosen.has(entity.key))}
               />
             </View>
