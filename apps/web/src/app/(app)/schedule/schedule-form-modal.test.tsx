@@ -135,6 +135,10 @@ describe("ScheduleFormModal Live Activity audience switch", () => {
   it("marks a new activity as asking attendance to the chosen roles", async () => {
     const user = userEvent.setup();
     await render(base);
+    const more = [...document.querySelectorAll("button")].find(
+      (b) => b.textContent === "moreOptions",
+    );
+    await act(async () => user.click(more as HTMLButtonElement));
     const enabled = document.querySelector<HTMLButtonElement>("#schedule-rsvp-enabled");
     await act(async () => user.click(enabled as HTMLButtonElement));
     await act(async () => user.click(document.querySelector("#schedule-rsvp-audience") as Element));
