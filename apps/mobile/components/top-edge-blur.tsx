@@ -16,13 +16,13 @@ export function TopEdgeBlur({ height }: { height: number }) {
         <View
           style={{
             experimental_backgroundImage:
-              "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 70%, rgba(0,0,0,0) 100%)",
+              "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 82%, rgba(0,0,0,0) 100%)",
             flex: 1,
           }}
         />
       }
     >
-      <SystemBlur />
+      <SystemBlur intensity={80} />
     </MaskedView>
   );
 }
