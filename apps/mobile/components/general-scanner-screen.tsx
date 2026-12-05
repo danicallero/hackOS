@@ -458,7 +458,7 @@ export function GeneralScannerScreen() {
                 onOpenPeople={() =>
                   peopleDestination(twoPane) === "overlay"
                     ? setPeopleOpen(true)
-                    : router.push("/(tabs)/scan/people")
+                    : router.push("/scan/people")
                 }
                 nfcFirst
                 hint={null}

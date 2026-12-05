@@ -194,7 +194,7 @@ export function HelpRequestScreen() {
                       });
                     }
                     router.push({
-                      pathname: "/(tabs)/help-desk/requester/[id]",
+                      pathname: "/help-desk/requester/[id]",
                       params: { id: request.id },
                     });
                   }}
@@ -277,7 +277,7 @@ export function HelpRequestScreen() {
                       },
                     ]);
                     router.push({
-                      pathname: "/(tabs)/help-desk/helper/[id]",
+                      pathname: "/help-desk/helper/[id]",
                       params: { id: helper.userId },
                     });
                   }}
@@ -411,7 +411,7 @@ export function HelpRequestScreen() {
                   disabled={!!busy}
                   onPress={() =>
                     router.push({
-                      pathname: "/(tabs)/help-desk/new-request",
+                      pathname: "/help-desk/new-request",
                       params: { edit: request.id },
                     })
                   }

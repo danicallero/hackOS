@@ -91,7 +91,7 @@ describe("Notifications → Live Activities row", () => {
     await renderMobile(<NotificationSettingsScreen />);
     expect(screen.getByRole("switch", { name: "Live Activities" })).toBeTruthy();
     await userEvent.press(screen.getByRole("button", { name: "Live Activities, 2 of 3 on" }));
-    expect(mockPush).toHaveBeenCalledWith("/(tabs)/others/notification-settings/live-activities");
+    expect(mockPush).toHaveBeenCalledWith("/others/notification-settings/live-activities");
   });
 });
 

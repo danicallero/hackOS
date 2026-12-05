@@ -3,7 +3,7 @@ import {
   type TargetingMode,
   targetingModeOf,
 } from "@hackos/shared/announcement-form";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Text, TextInput, useWindowDimensions, View } from "react-native";
 import { MenuView } from "@/components/app-menu";
 import { DateTimeField } from "@/components/date-time-field";
@@ -80,6 +80,7 @@ export { announcementToForm } from "@hackos/shared/announcement-form";
 export function AnnouncementFormModal({
   visible,
   onClose,
+  placeholder,
   initial,
   initialRecipients,
   announcementId,
@@ -87,6 +88,7 @@ export function AnnouncementFormModal({
 }: {
   visible: boolean;
   onClose: () => void;
+  placeholder?: ReactNode;
   /** Present when editing; omit for create. */
   initial?: AnnouncementInput;
   initialRecipients?: AnnouncementRecipient[];
@@ -127,17 +129,20 @@ export function AnnouncementFormModal({
 
   const canTargetSpecific = values.screenPlacement === "none";
 
+  const initialRef = useRef({ initial, initialRecipients });
+  initialRef.current = { initial, initialRecipients };
+  const ready = visible && !placeholder;
   useEffect(() => {
-    if (!visible) return;
-    const next = initial ?? emptyAnnouncementForm();
+    if (!ready) return;
+    const next = initialRef.current.initial ?? emptyAnnouncementForm();
     setValues(next);
-    setRecipients(initialRecipients ?? []);
+    setRecipients(initialRef.current.initialRecipients ?? []);
     setTargetingModeState(targetingModeOf(next));
     setScheduledSend(Boolean(next.publishAt));
     setScheduledExpiry(Boolean(next.expiresAt));
     setTranslationsOpen(false);
     setError(null);
-  }, [visible, initial, initialRecipients]);
+  }, [ready]);
 
   useEffect(() => {
     if (!visible) return;
@@ -291,6 +296,7 @@ export function AnnouncementFormModal({
       onClose={onClose}
       onSave={() => void save()}
       pending={pending}
+      placeholder={placeholder}
       title={announcementId ? t("announcementEdit") : t("announcementAdd")}
     >
       {targetingLoading ? <RequestFeedback loading compact /> : null}

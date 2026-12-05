@@ -4,7 +4,7 @@ import {
   isMealActivityKind,
 } from "@hackos/shared/activity-kinds";
 import type { Language } from "@hackos/shared/locale";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type ScrollView, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { MenuView } from "@/components/app-menu";
@@ -98,6 +98,7 @@ export { scheduleItemToForm, scheduleItemToTranslations } from "@hackos/shared/s
 export function ScheduleFormModal({
   visible,
   onClose,
+  placeholder,
   initial,
   initialTranslations,
   scheduleId,
@@ -107,6 +108,7 @@ export function ScheduleFormModal({
 }: {
   visible: boolean;
   onClose: () => void;
+  placeholder?: ReactNode;
   /** Present when editing; omit for create. */
   initial?: ScheduleInput;
   /**
@@ -148,8 +150,9 @@ export function ScheduleFormModal({
   // never wipe what the user is typing.
   const initialRef = useRef({ initial, initialOwners, initialTranslations });
   initialRef.current = { initial, initialOwners, initialTranslations };
+  const ready = visible && !placeholder;
   useEffect(() => {
-    if (!visible) return;
+    if (!ready) return;
     const start = initialRef.current;
     setValues(start.initial ?? emptyForm());
     setOwners(start.initialOwners ?? []);
@@ -157,7 +160,7 @@ export function ScheduleFormModal({
     setTranslations(start.initialTranslations ?? {});
     setTranslationsOpen(false);
     setError(null);
-  }, [visible]);
+  }, [ready]);
 
   useEffect(() => {
     if (!visible) return;
@@ -259,6 +262,7 @@ export function ScheduleFormModal({
       onClose={onClose}
       onSave={() => void save()}
       pending={pending}
+      placeholder={placeholder}
       scrollRef={scrollRef}
       title={scheduleId ? t("scheduleEdit") : t("scheduleAdd")}
     >

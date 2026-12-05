@@ -406,11 +406,11 @@ describe("account removal UI flow", () => {
     expect(mockPush).toHaveBeenCalledWith("/networking-profile");
 
     await user.press(screen.getByRole("button", { name: "Storage" }));
-    expect(mockPush).toHaveBeenCalledWith("/(tabs)/others/storage");
+    expect(mockPush).toHaveBeenCalledWith("/others/storage");
     await user.press(screen.getByRole("button", { name: "Legal" }));
-    expect(mockPush).toHaveBeenCalledWith("/(tabs)/others/legal");
+    expect(mockPush).toHaveBeenCalledWith("/others/legal");
     await user.press(screen.getByRole("button", { name: "Delete account" }));
-    expect(mockPush).toHaveBeenCalledWith("/(tabs)/others/delete-account");
+    expect(mockPush).toHaveBeenCalledWith("/others/delete-account");
   });
 
   it("opens the wallet from the header button, which becomes its close button (H28)", async () => {
@@ -607,7 +607,7 @@ describe("account removal UI flow", () => {
 
     expect(screen.getByText("Staff")).toBeTruthy();
     await user.press(screen.getByRole("button", { name: "Statistics" }));
-    expect(mockPush).toHaveBeenCalledWith("/(tabs)/others/statistics");
+    expect(mockPush).toHaveBeenCalledWith("/others/statistics");
   });
 
   it("offers a local route back to sign in when sign-out fails", async () => {

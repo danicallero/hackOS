@@ -141,49 +141,47 @@ export function PersonProfileScreen({
       setState({ status: "missing" });
       return true;
     }
-    // H63: a published helper opens the same profile, read through the help
-    // desk (publication is the consent), plus their schedule and presence.
-    const [person, diary] = await Promise.allSettled([
-      source === "helpDesk"
-        ? apiFetch<HelperDetail<DirectoryEntry>>(`/api/helpdesk/helpers/${userId}`)
-        : source === "requester"
-          ? // H64: the route id is the request; the API embeds the requester's public profile.
-            apiFetch<{ requesterProfile: DirectoryEntry | null }>(
-              `/api/helpdesk/requests/${userId}`,
-            ).then((request) => request.requesterProfile ?? Promise.reject(notFound()))
-          : apiFetch<DirectoryEntry>(`/api/directory/${userId}`),
-      apiFetch<{ items: DiaryEntry[] }>("/api/me/diary"),
-    ]);
-    if (request !== requestId.current) return true;
-    if (diary.status === "fulfilled") {
-      const personId = person.status === "fulfilled" ? profileUserId(person.value) : userId;
-      setEntry(
-        diary.value.items.find(
-          (item) => item.kind === "person" && item.person?.userId === personId,
-        ) ?? null,
-      );
-    }
-    if (person.status === "fulfilled") {
+    const diary = apiFetch<{ items: DiaryEntry[] }>("/api/me/diary").catch(() => null);
+    let personId = userId;
+    let loaded = true;
+    try {
+      // H63–H64: Help desk profiles resolve through the consent-scoped endpoints.
+      const value =
+        source === "helpDesk"
+          ? await apiFetch<HelperDetail<DirectoryEntry>>(`/api/helpdesk/helpers/${userId}`)
+          : source === "requester"
+            ? await apiFetch<{ requesterProfile: DirectoryEntry | null }>(
+                `/api/helpdesk/requests/${userId}`,
+              ).then((request) => request.requesterProfile ?? Promise.reject(notFound()))
+            : await apiFetch<DirectoryEntry>(`/api/directory/${userId}`);
+      if (request !== requestId.current) return true;
+      personId = profileUserId(value);
       setLoadError(null);
-      const value = person.value;
       setState(
         "profile" in value
           ? { status: "ready", person: value.profile, helper: value }
           : { status: "ready", person: value, helper: null },
       );
-      return true;
+    } catch (cause) {
+      if (request !== requestId.current) return true;
+      if (cause instanceof ApiError && (cause.status === 404 || cause.status === 403)) {
+        setState({ status: "missing" });
+      } else {
+        const error = cause instanceof Error ? cause : new Error(String(cause));
+        setLoadError(error);
+        setState((current) => (current.status === "ready" ? current : { status: "error", error }));
+        loaded = false;
+      }
     }
-    if (
-      person.reason instanceof ApiError &&
-      (person.reason.status === 404 || person.reason.status === 403)
-    ) {
-      setState({ status: "missing" });
-      return true;
+
+    const entries = await diary;
+    if (entries && request === requestId.current) {
+      setEntry(
+        entries.items.find((item) => item.kind === "person" && item.person?.userId === personId) ??
+          null,
+      );
     }
-    const error = person.reason instanceof Error ? person.reason : new Error(String(person.reason));
-    setLoadError(error);
-    setState((current) => (current.status === "ready" ? current : { status: "error", error }));
-    return false;
+    return loaded;
   }, [userId, source]);
 
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 
 const mockSetOptions = jest.fn();
 const mockListPeople = jest.fn();
@@ -122,6 +122,22 @@ describe("people directory role filters", () => {
     await select("all");
     expect(screen.getByText("Linus")).toBeTruthy();
     expect(mockFilterActive).toBe(false);
+  });
+
+  it("accepts only one person tap before navigation", async () => {
+    await renderMobile(<PeopleDirectoryScreen />);
+    const ada = await screen.findByRole("button", { name: /^Ada,/ });
+    const grace = screen.getByRole("button", { name: /^Grace,/ });
+
+    await fireEvent(ada, "onButtonPress", { nativeEvent: {} });
+    await fireEvent(ada, "onButtonPress", { nativeEvent: {} });
+    await fireEvent(grace, "onButtonPress", { nativeEvent: {} });
+
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: "/scan/person/[id]",
+      params: { id: "1" },
+    });
   });
 
   it("has exactly one title in the pane's native stack: the bar's large title", async () => {

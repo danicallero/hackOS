@@ -39,13 +39,28 @@ there. Device coverage drives accreditation, meals, and recordable activities
 through stable IDs from `@hackos/shared/ui-test-ids`; ordinary CI remains on
 the hardware-free native screen suite.
 
-**Profile and RSVP layout.** Person profiles reserve the floating tab bar's full
-bottom clearance. Helper affiliations already represented by a linked company
+**Profile and RSVP layout.** Standalone profiles, Help desk requests and Account settings
+open above the tabs and use the screen's own safe area. Helper affiliations already represented by a linked company
 are shown once. The next-entry dietary/RSVP sheet keeps its title and actions
 in a fixed header above the scrolling form. Embedded iOS segmented pickers ignore
 the hosting window's safe area; the React Native row owns their spacing.
 
 **Sheet grabber.** Every sheet that can be pulled down shows the iOS drag handle. Router sheets use `sheetPresentation` (`lib/navigation.ts`): a one-detent iOS `formSheet` with `sheetGrabberVisible`, kept as tall as the former page sheet; an opaque `headerStyle` would paint over the grabber, so sheet headers stay transparent. `SheetModal` (`components/app-sheet.tsx`) draws the same `SheetGrabber` (36 x 5 pt, tertiary label) on iOS and Android. Full-screen and zoom-presented pages have none.
+
+Activity scanners keep their tab available. Standalone scanner directories and
+person details are root-stack screens, so Back reveals the previous screen
+and its existing tab bar. Selecting Activities in the scanner returns to the
+activities list. Uncached reads use section skeletons, with profile-shaped
+placeholders for people. Inline operations keep their compact progress cues.
+The scanner and diary people lists accept one tap per visit and play selection
+feedback. The scanner directory uses an iOS native underlay while a row is held. The highlight clears on release or cancellation. Profile fields
+appear as soon as the profile read resolves. Diary actions populate separately.
+
+The activity and announcement editors use the same iOS native sheet
+presentation as Schedule notifications and the networking profile. Their
+scroll view hands a downward drag at the top to UIKit for interactive
+dismissal. Android keeps the shared card shell. Opening an editor from the list
+shows its sheet immediately, with a skeleton until its editable data arrives.
 
 Read/loading/error/refresh coverage by route and embedded sheet is recorded in
 [Mobile surface states](./mobile-surface-states.md).
@@ -856,10 +871,10 @@ they are not device screenshots or proof of native toolbar behavior.
   details, App, Account, and Session; staff with personal logistics-statistics
   access or `sponsors:manage` also see a Staff section (Statistics and Company
   tags respectively, [below](#company-tags-935)). Its Storage row opens
-  `app/(tabs)/others/storage.tsx`, which contains storage controls only. Staff
-  Statistics opens `app/(tabs)/others/statistics.tsx`, with personal scan
+  `app/others/storage.tsx`, which contains storage controls only. Staff
+  Statistics opens `app/others/statistics.tsx`, with personal scan
   counts and a link to scan history; Legal opens
-  `app/(tabs)/others/legal.tsx`, which keeps the privacy policy and terms links
+  `app/others/legal.tsx`, which keeps the privacy policy and terms links
   together with Open-source licenses (`app/(tabs)/others/licenses/`,
   `components/licenses-screen.tsx`): every npm package in the shipped
   JavaScript bundle with its notice truncated to four lines and a link to its
@@ -2775,7 +2790,7 @@ device with `enabled: false`.
 
 **Per-kind choice and order.** The switch row's label side (detail
 "n of m on", chevron) opens Notifications → Live Activities
-(`app/(tabs)/others/notification-settings/live-activities.tsx`,
+(`app/others/notification-settings/live-activities.tsx`,
 `components/live-activity-kinds-screen.tsx`): one row per kind the account
 receives (`GET /api/me/live-activities/preferences`, in the person's order;
 kinds the account is not entitled to are not listed), labeled with the

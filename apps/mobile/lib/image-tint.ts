@@ -3,7 +3,6 @@ import { File, Paths } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { strFromU8 } from "fflate";
 import { useEffect, useState } from "react";
-import { InteractionManager } from "react-native";
 import { apiImageSource } from "./directory";
 import { decodePngRgba } from "./png-pixels";
 import { isSvg, svgTintSource } from "./svg-tint";
@@ -131,7 +130,8 @@ export function createTintCache<T = string>(
 }
 
 const cache = createTintCache(decodeImageTint, (run) => {
-  InteractionManager.runAfterInteractions(run);
+  if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 500 });
+  else setTimeout(run, 0);
 });
 
 /** Compute a logo's or photo's color in the background, before its page opens. */

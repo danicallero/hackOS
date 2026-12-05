@@ -3,7 +3,7 @@ import { Stack } from "expo-router/stack";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
-import { transparentDetailHeaderOptions, useTabStackScreenOptions } from "@/lib/navigation";
+import { useTabStackScreenOptions } from "@/lib/navigation";
 import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { canScanActivities } from "@/lib/tabs";
 
@@ -36,34 +36,6 @@ export default function ActivitiesLayout() {
           headerBackVisible: false,
         }}
       />
-      <Stack.Screen
-        name="people/index"
-        options={{
-          // Android has no large-title app bar and no `contentInset`
-          // adjustment, so a transparent header there just floats over the
-          // list's first rows — keep the native opaque app bar (H59).
-          headerShown: glassAvailable,
-          headerLargeTitle: process.env.EXPO_OS === "ios",
-          // Large titles start left-aligned and collapse to the centered
-          // compact title as People scrolls; automatic list insets keep the
-          // first row below the title while the header remains transparent.
-          headerTransparent: true,
-          headerShadowVisible: false,
-          title: t("scannerPeople"),
-          headerSearchBarOptions: {
-            placeholder: t("scannerPeopleSearchPlaceholder"),
-            autoCapitalize: "none",
-            hideWhenScrolling: true,
-            allowToolbarIntegration: false,
-            placement: "integratedButton",
-          },
-        }}
-      />
-      {/* Keep detail routes in this Stack so their native Back action remains
-          attached to the activity directory. The transparent native header
-          provides navigation only. */}
-      <Stack.Screen name="person/[id]" options={transparentDetailHeaderOptions} />
-      <Stack.Screen name="person/presence/[id]" options={transparentDetailHeaderOptions} />
     </Stack>
   );
 }

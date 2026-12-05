@@ -291,7 +291,7 @@ describe("Account RSVP subpage (H59)", () => {
     await act(async () =>
       fireEvent.press(await screen.findByRole("button", { name: "profileRsvpTitle" })),
     );
-    expect(mockPush).toHaveBeenCalledWith("/(tabs)/others/rsvps");
+    expect(mockPush).toHaveBeenCalledWith("/others/rsvps");
     expect(mockApiFetch).toHaveBeenCalledWith("/api/me/rsvps", expect.anything());
   });
 

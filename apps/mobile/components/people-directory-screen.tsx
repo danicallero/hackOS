@@ -8,6 +8,7 @@ import {
 import Stack from "expo-router/stack";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Text, useWindowDimensions, View } from "react-native";
+import { Touchable } from "react-native-gesture-handler";
 import Animated, {
   useAnimatedScrollHandler,
   useDerivedValue,
@@ -33,6 +34,7 @@ import { useLocale } from "@/lib/i18n";
 import { emitManualActivityScan } from "@/lib/manual-activity-scan";
 import { safeBack } from "@/lib/navigation";
 import { filterMenuBarItem, withBarGaps } from "@/lib/pane-header-items";
+import { seedPeople } from "@/lib/profile-seed";
 import {
   ROLE_FILTER_ALL_ICON,
   roleDisplayName,
@@ -45,6 +47,7 @@ import type { ScannerPerson } from "@/lib/scanner-types";
 import { isPadIdiom } from "@/lib/tabs";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { useNavigationOnce } from "@/lib/use-navigation-once";
 import { isSyncConflict, useScannerSync } from "@/lib/use-scanner";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { colors, type } from "@/theme";
@@ -308,8 +311,10 @@ export function PeopleDirectoryScreen({
     });
   }, [directory, query, selectedRoles, activityId, requireBadge, t]);
 
+  const beginNavigation = useNavigationOnce();
   const openPerson = useCallback(
     (person: ScannerPerson) => {
+      if (!embedded && !beginNavigation()) return;
       if (activityId) {
         // Guaranteed by the `filtered` list above.
         emitManualActivityScan(Number(activityId), person.badgeId!);
@@ -323,12 +328,23 @@ export function PeopleDirectoryScreen({
         onSelect(person);
         return;
       }
+      seedPeople([
+        {
+          userId: person.userId,
+          displayName: [person.name, person.surname].filter(Boolean).join(" ") || person.email,
+          photoUrl: person.photoUrl ?? null,
+        },
+      ]);
       router.push({
-        pathname: pathname.includes("/others/") ? "/others/person/[id]" : "/scan/person/[id]",
+        pathname: pathname.includes("/others/")
+          ? "/others/person/[id]"
+          : pathname.includes("/activities/")
+            ? "/activities/person/[id]"
+            : "/scan/person/[id]",
         params: { id: String(person.userId) },
       });
     },
-    [activityId, embedded, onSelect, pathname, router],
+    [activityId, beginNavigation, embedded, onSelect, pathname, router],
   );
 
   const renderPersonRow = useCallback(
@@ -503,8 +519,18 @@ const PersonRow = memo(function PersonRow({
     ? { label: t("scannerNoEventAccess"), tone: "destructive" as const }
     : null;
 
+  const nativeHighlight = process.env.EXPO_OS === "ios";
+  const Row = nativeHighlight ? Touchable : PressableFeedback;
   return (
-    <PressableFeedback
+    <Row
+      {...(nativeHighlight
+        ? {
+            activeUnderlayOpacity: 0.16,
+            animationDuration: { in: 0, out: 60 },
+            underlayColor: colors.label,
+          }
+        : { feedback: "row" as const })}
+      accessible
       accessibilityHint={t("scannerViewPerson")}
       accessibilityLabel={[
         displayName,
@@ -515,7 +541,6 @@ const PersonRow = memo(function PersonRow({
         .filter(Boolean)
         .join(", ")}
       accessibilityRole="button"
-      feedback="row"
       onPress={() => onPress(person)}
       style={{
         alignItems: "center",
@@ -536,7 +561,6 @@ const PersonRow = memo(function PersonRow({
       <View style={{ flex: 1, gap: 2 }}>
         <Text
           numberOfLines={accessibilityText ? undefined : 1}
-          selectable
           style={{ color: colors.label, fontSize: type.body.fontSize, fontWeight: "600" }}
         >
           {displayName}
@@ -584,6 +608,6 @@ const PersonRow = memo(function PersonRow({
         ) : null}
       </View>
       <SymbolView name="chevron.right" tintColor={colors.tertiaryLabel} size={14} />
-    </PressableFeedback>
+    </Row>
   );
 });

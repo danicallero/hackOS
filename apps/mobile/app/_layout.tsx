@@ -50,7 +50,7 @@ import { useRouterTabBarInsets } from "@/lib/router-tabs-inset";
 import { useOrientationPolicy } from "@/lib/screen-orientation";
 import { startPersonalEventStream, subscribeToServerEvent } from "@/lib/server-events";
 import { sideRegionForInsets, useSideRegion } from "@/lib/side-region";
-import { isOperator } from "@/lib/tabs";
+import { canScanActivities, canUseHelpDesk, isOperator } from "@/lib/tabs";
 import { useUpgradeRequired } from "@/lib/upgrade-required";
 import { useHelperPreparationAccess } from "@/lib/use-helper-preparation-access";
 import { useLocalReminders } from "@/lib/use-local-reminders";
@@ -341,7 +341,7 @@ function NotificationListeners() {
   useEffect(() => {
     if (pendingHelpRequest.current && navigationReady) {
       router.push({
-        pathname: "/(tabs)/help-desk/request/[id]",
+        pathname: "/help-desk/request/[id]",
         params: { id: pendingHelpRequest.current },
       });
       pendingHelpRequest.current = null;
@@ -362,7 +362,7 @@ function NotificationListeners() {
         (requestId) => {
           if (isReady.current)
             router.push({
-              pathname: "/(tabs)/help-desk/request/[id]",
+              pathname: "/help-desk/request/[id]",
               params: { id: requestId },
             });
           else pendingHelpRequest.current = requestId;
@@ -542,6 +542,7 @@ function RootLayoutNav({
   enterOffline: () => Promise<void>;
 }) {
   const colorScheme = useColorScheme();
+  const { t } = useLocale();
   const safeInsets = useSideInsets();
   const sideRegion = useSideRegion();
   const networkingPresentation =
@@ -555,6 +556,20 @@ function RootLayoutNav({
   // that paints nothing itself would show it (pitch black on Mac and iPad) beside the grouped page.
   const page = { backgroundColor: colors.background };
   const sidePadding = { ...page, paddingLeft: safeInsets.left, paddingRight: safeInsets.right };
+  const capabilities = me?.capabilities ?? [];
+  const largeTitle = { headerLargeTitle: true, headerShown: true } as const;
+  const compactTitle = {
+    headerShown: true,
+    headerShadowVisible: false,
+    headerTransparent: process.env.EXPO_OS === "ios",
+  } as const;
+  const scannerDirectory = {
+    ...largeTitle,
+    headerShown: isRealLiquidGlassAvailable(),
+    headerTransparent: true,
+    headerShadowVisible: false,
+    title: t("scannerPeople"),
+  } as const;
   const noSidePadding = { ...page, paddingLeft: 0, paddingRight: 0 };
 
   // Keep one navigator in charge of session transitions. Protected screens
@@ -629,12 +644,84 @@ function RootLayoutNav({
           <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         </Stack.Protected>
         <Stack.Protected guard={canEnterApp}>
-          <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen
             name="(tabs)"
             // The tab layout pads its own content so its bar can use the side column.
             options={{ contentStyle: noSidePadding, headerShown: false }}
           />
+          <Stack.Screen name="index" options={{ headerShown: false }} />
+          <Stack.Screen
+            name="others/rsvps"
+            options={{ ...largeTitle, title: t("profileRsvpTitle") }}
+          />
+          <Stack.Screen
+            name="others/notification-settings/index"
+            options={{ ...largeTitle, title: t("alertsNotifications") }}
+          />
+          <Stack.Screen name="others/notification-settings/[category]" options={largeTitle} />
+          <Stack.Screen name="others/notification-settings/live-activities" options={largeTitle} />
+          <Stack.Screen name="others/reminders/[kind]" options={largeTitle} />
+          <Stack.Screen
+            name="others/announcements"
+            options={{ ...largeTitle, title: t("notificationsAnnouncements") }}
+          />
+          <Stack.Screen
+            name="others/statistics"
+            options={{ ...largeTitle, title: t("accountStatistics") }}
+          />
+          <Stack.Screen name="others/stands" options={{ ...largeTitle, title: t("standsTitle") }} />
+          <Stack.Screen name="others/stand/[id]" options={{ ...largeTitle, title: "" }} />
+          <Stack.Screen
+            name="others/sync-queue"
+            options={{ ...largeTitle, title: t("scannerSyncQueueTitle") }}
+          />
+          <Stack.Screen
+            name="others/storage"
+            options={{ ...largeTitle, title: t("storageTitle") }}
+          />
+          <Stack.Screen
+            name="others/legal"
+            options={{ ...largeTitle, title: t("accountLegalTitle") }}
+          />
+          <Stack.Screen
+            name="others/licenses/index"
+            options={{ ...compactTitle, title: t("legalLicenses") }}
+          />
+          <Stack.Screen name="others/licenses/[name]" options={compactTitle} />
+          <Stack.Screen
+            name="others/delete-account"
+            options={{ ...compactTitle, title: t("accountDeleteSection") }}
+          />
+          <Stack.Screen name="others/person/[id]" options={transparentDetailHeaderOptions} />
+          <Stack.Screen
+            name="others/person/presence/[id]"
+            options={transparentDetailHeaderOptions}
+          />
+          <Stack.Protected guard={canUseHelpDesk(capabilities)}>
+            <Stack.Screen name="help-desk/request/[id]" options={compactTitle} />
+            <Stack.Screen name="help-desk/helper/[id]" options={transparentDetailHeaderOptions} />
+            <Stack.Screen
+              name="help-desk/requester/[id]"
+              options={transparentDetailHeaderOptions}
+            />
+            <Stack.Screen name="help-desk/new-request" options={helpSheetOptions} />
+          </Stack.Protected>
+          <Stack.Protected guard={canScanActivities(capabilities)}>
+            <Stack.Screen name="activities/people/index" options={scannerDirectory} />
+            <Stack.Screen name="activities/person/[id]" options={transparentDetailHeaderOptions} />
+            <Stack.Screen
+              name="activities/person/presence/[id]"
+              options={transparentDetailHeaderOptions}
+            />
+          </Stack.Protected>
+          <Stack.Protected guard={isOperator(capabilities)}>
+            <Stack.Screen name="scan/people/index" options={scannerDirectory} />
+            <Stack.Screen name="scan/person/[id]" options={transparentDetailHeaderOptions} />
+            <Stack.Screen
+              name="scan/person/presence/[id]"
+              options={transparentDetailHeaderOptions}
+            />
+          </Stack.Protected>
           <Stack.Screen
             name="projects"
             // Its own Stack pads its content, leaving the native bars the side column.
@@ -675,6 +762,15 @@ function RootLayoutNav({
           <Stack.Screen
             name="notification-onboarding"
             options={{ contentStyle: noSidePadding, headerShown: false, ...sheetPresentation }}
+          />
+          <Stack.Screen
+            name="form-sheet"
+            options={{
+              ...helpSheetOptions,
+              contentStyle: noSidePadding,
+              headerBackVisible: false,
+              headerShown: isRealLiquidGlassAvailable(),
+            }}
           />
           <Stack.Screen
             name="networking-profile"

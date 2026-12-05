@@ -181,7 +181,7 @@ export function ScheduleReminderSections({
                   value={notifications.categoryState(kind) !== "off"}
                   onChange={(next) => void notifications.toggleCategory(kind, next)}
                   onPress={() =>
-                    router.push({ pathname: "/(tabs)/others/reminders/[kind]", params: { kind } })
+                    router.push({ pathname: "/others/reminders/[kind]", params: { kind } })
                   }
                 />
               </View>

@@ -362,7 +362,7 @@ outbox) so a relay failure is visible, and audited without the body.
 ## Mobile admin UI
 
 Reached from Others → Notification settings
-(`apps/mobile/app/(tabs)/others/notification-settings/index.tsx`): holding
+(`apps/mobile/app/others/notification-settings/index.tsx`): holding
 `ANNOUNCEMENTS_MANAGE` adds a third "Manage" segment next to
 Messages/Preferences, with a header Add button and
 `ManageAnnouncementsView` (`apps/mobile/components/announcement-manage-view.tsx`) — a

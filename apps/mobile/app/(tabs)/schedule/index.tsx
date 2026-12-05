@@ -56,11 +56,13 @@ import { StaleDataBanner } from "@/components/stale-data-banner";
 import { SymbolView } from "@/components/symbol";
 import { SystemBlur } from "@/components/system-blur";
 import { alert } from "@/lib/alert";
+import { ApiError } from "@/lib/api";
 import { eventDayKey, formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { useBookCrease } from "@/lib/fold-region";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
+import { isTransientError } from "@/lib/offline-error";
 import { badgeFitsBesideTitle, resolveListPaneWidth } from "@/lib/pane-width";
 import {
   useRouterTabBarBottomInset,
@@ -904,34 +906,55 @@ function AdminScheduleFormLoader({
   onSaved: (item: AdminScheduleItem) => void | Promise<void>;
 }) {
   const { language } = useLocale();
-  const [loaded, setLoaded] = useState<Awaited<ReturnType<typeof fetchAdminSchedule>> | null>(null);
+  const targetId = target && target !== "create" ? target.id : null;
+  const [item, setItem] = useState<AdminScheduleItem | null>(null);
+  const [error, setError] = useState<Error | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!target || target === "create") {
-      setLoaded(null);
-      return;
-    }
+    void attempt;
+    if (targetId === null) return;
     let cancelled = false;
-    void fetchAdminSchedule().then((items) => {
-      if (!cancelled) setLoaded(items);
-    });
+    void fetchAdminSchedule()
+      .then((items) => {
+        const match = items.find((candidate) => candidate.id === targetId);
+        if (!match) throw new ApiError("Activity unavailable", 404);
+        if (!cancelled) setItem(match);
+      })
+      .catch((cause) => {
+        if (!cancelled) setError(cause instanceof Error ? cause : new Error(String(cause)));
+      });
     return () => {
       cancelled = true;
     };
-  }, [target]);
+  }, [attempt, targetId]);
 
-  if (!target || target === "create") return null;
-  const adminItem = loaded?.find((candidate) => candidate.id === target.id);
-  if (!adminItem) return null;
-
+  if (targetId === null) return null;
+  const adminItem = item?.id === targetId ? item : null;
   return (
     <ScheduleFormModal
       visible
       onClose={onClose}
-      initial={scheduleItemToForm(adminItem, language)}
-      initialTranslations={scheduleItemToTranslations(adminItem, language)}
-      scheduleId={adminItem.id}
-      initialOwners={adminItem.owners}
+      initial={adminItem ? scheduleItemToForm(adminItem, language) : undefined}
+      initialTranslations={adminItem ? scheduleItemToTranslations(adminItem, language) : undefined}
+      scheduleId={targetId}
+      initialOwners={adminItem?.owners}
+      placeholder={
+        adminItem ? undefined : (
+          <RequestFeedback
+            loading={!error}
+            error={error}
+            onRetry={
+              !isTransientError(error)
+                ? undefined
+                : () => {
+                    setError(null);
+                    setAttempt((current) => current + 1);
+                  }
+            }
+          />
+        )
+      }
       onSaved={onSaved}
       onSubmit={onSubmit}
     />

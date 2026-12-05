@@ -464,7 +464,7 @@ export default function AccountScreen() {
               <AccountSubpageRow
                 label={t("profileRsvpTitle")}
                 icon="calendar.badge.checkmark"
-                onPress={() => router.push("/(tabs)/others/rsvps")}
+                onPress={() => router.push("/others/rsvps")}
               />
             </>
           ) : null}
@@ -477,7 +477,7 @@ export default function AccountScreen() {
               <AccountSubpageRow
                 label={t("notificationsPreferences")}
                 icon="bell"
-                onPress={() => router.push("/(tabs)/others/notification-settings")}
+                onPress={() => router.push("/others/notification-settings")}
               />
               <Animated.View
                 pointerEvents="none"
@@ -504,7 +504,7 @@ export default function AccountScreen() {
               <AccountSubpageRow
                 label={t("accountStatistics")}
                 icon="chart.bar.xaxis"
-                onPress={() => router.push("/(tabs)/others/statistics")}
+                onPress={() => router.push("/others/statistics")}
               />
             ) : null}
             {canViewStaffStatistics(me.capabilities) && canManageStands(me.capabilities) ? (
@@ -514,7 +514,7 @@ export default function AccountScreen() {
               <AccountSubpageRow
                 label={t("accountStands")}
                 icon="wave.3.right"
-                onPress={() => router.push("/(tabs)/others/stands")}
+                onPress={() => router.push("/others/stands")}
               />
             ) : null}
           </Section>
@@ -524,7 +524,7 @@ export default function AccountScreen() {
           <AccountSubpageRow
             label={t("storageTitle")}
             icon="internaldrive.fill"
-            onPress={() => router.push("/(tabs)/others/storage")}
+            onPress={() => router.push("/others/storage")}
           />
         </Section>
 
@@ -532,13 +532,13 @@ export default function AccountScreen() {
           <AccountSubpageRow
             label={t("accountLegalTitle")}
             icon="doc.text"
-            onPress={() => router.push("/(tabs)/others/legal")}
+            onPress={() => router.push("/others/legal")}
           />
           <Separator inset={48} />
           <AccountSubpageRow
             label={t("accountDeleteSection")}
             icon="trash"
-            onPress={() => router.push("/(tabs)/others/delete-account")}
+            onPress={() => router.push("/others/delete-account")}
           />
         </Section>
 

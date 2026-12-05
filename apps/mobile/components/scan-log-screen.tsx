@@ -70,7 +70,7 @@ export function ScanLogScreen() {
   const origin = Array.isArray(from) ? from[0] : from;
   const fallbackRoute: Href =
     origin === "statistics"
-      ? "/(tabs)/others/statistics"
+      ? "/others/statistics"
       : origin === "scanner" || pathname.includes("/scan/")
         ? "/(tabs)/scan"
         : "/(tabs)/others/account";

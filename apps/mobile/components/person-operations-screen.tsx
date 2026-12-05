@@ -7,14 +7,7 @@ import {
   useRouter,
 } from "expo-router";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import {
-  InteractionManager,
-  Platform,
-  ScrollView,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Platform, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
@@ -29,6 +22,7 @@ import { QrCamera } from "@/components/QrCamera";
 import { QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScannerCodeEntry } from "@/components/scanner-code-entry";
+import { SkeletonGroup, SkeletonProfileHeader, SkeletonSection } from "@/components/skeleton";
 import { SymbolView } from "@/components/symbol";
 import { useColorScheme } from "@/components/useColorScheme";
 import { alert } from "@/lib/alert";
@@ -40,6 +34,7 @@ import { mascotBackgroundRgb } from "@/lib/mascot-avatar";
 import { useMeContext } from "@/lib/me-context";
 import { transparentDetailHeaderOptions } from "@/lib/navigation";
 import type { PresenceDivergence } from "@/lib/presence-timeline";
+import { personSeed } from "@/lib/profile-seed";
 import { roleDisplayName } from "@/lib/role-filters";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { scanOutcomeHaptic } from "@/lib/scan-haptics";
@@ -248,7 +243,7 @@ export function PersonOperationsScreen({
     (target: View) => {
       if (!focusSignalKey || autoScrolledFocusRef.current === focusSignalKey) return;
 
-      InteractionManager.runAfterInteractions(() => {
+      requestAnimationFrame(() => {
         if (autoScrolledFocusRef.current === focusSignalKey) return;
         target.measureInWindow((_targetX, targetY) => {
           scrollViewportRef.current?.measureInWindow((_viewportX, viewportY) => {
@@ -364,22 +359,21 @@ export function PersonOperationsScreen({
     [canAccredit, t, userId],
   );
 
-  // Reload on every scanner sync: the register derives its direction from
-  // the person's last door log, which door scans on other devices (or manual
-  // timeline edits) change under us.
   useEffect(() => {
     void sync.lastSync;
     void sync.serverSnapshot;
     void load();
   }, [load, sync.lastSync, sync.serverSnapshot]);
 
-  // Also reload on focus: this screen stays mounted while "Add event" (a
-  // separate pushed screen) saves a presence signal, so returning here
-  // wouldn't otherwise pick up a just-changed badge/accreditation state.
+  // H22–H26: a pushed presence editor may write while this screen is blurred.
+  const hasFocused = useRef(false);
+  const loadOnReturn = useRef(load);
+  loadOnReturn.current = load;
   useFocusEffect(
     useCallback(() => {
-      void load();
-    }, [load]),
+      if (hasFocused.current) void loadOnReturn.current();
+      hasFocused.current = true;
+    }, []),
   );
 
   async function saveBadge(
@@ -617,16 +611,34 @@ export function PersonOperationsScreen({
   }
 
   if (loadState === "loading" && !person) {
+    const seed = personSeed(userId);
     return (
-      <View
-        style={{
-          backgroundColor: colors.background,
-          flex: 1,
-          justifyContent: "center",
-        }}
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ padding: 16 }}
       >
-        <RequestFeedback loading />
-      </View>
+        {seed ? (
+          <View style={{ alignItems: "center", gap: 14, marginBottom: 24 }}>
+            <PersonAvatar
+              name={seed.displayName}
+              uri={seed.photoUrl}
+              userId={userId}
+              size={avatarSize}
+            />
+            <Text
+              accessibilityRole="header"
+              style={{ ...type.title, color: colors.label, textAlign: "center" }}
+            >
+              {seed.displayName}
+            </Text>
+          </View>
+        ) : null}
+        <SkeletonGroup>
+          {seed ? null : <SkeletonProfileHeader size={avatarSize} />}
+          <SkeletonSection rows={3} />
+          <SkeletonSection title />
+        </SkeletonGroup>
+      </ScrollView>
     );
   }
 
