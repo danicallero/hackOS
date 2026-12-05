@@ -53,7 +53,7 @@ and its existing tab bar. Selecting Activities in the scanner returns to the
 activities list. Uncached reads use section skeletons, with profile-shaped
 placeholders for people. Inline operations keep their compact progress cues.
 The scanner and diary people lists accept one tap per visit and play selection
-feedback. The scanner directory uses an iOS native underlay while a row is held. The highlight clears on release or cancellation. Profile fields
+feedback. A scanner person route renders only `PersonProfileShell` (hero, avatar, name and email from the list, skeleton sections) on its first frame, so the push starts on the tap; the full screen mounts on the next frame. The scanner directory uses an iOS native underlay while a row is held. The highlight clears on release or cancellation. Profile fields
 appear as soon as the profile read resolves. Diary actions populate separately.
 
 The activity and announcement editors use the same iOS native sheet

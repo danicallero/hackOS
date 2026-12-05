@@ -16,13 +16,13 @@ import { BadgeReplacementDialog } from "@/components/badge-replacement-dialog";
 import { EmptyState, InfoRow, Section, Separator, StatusPill } from "@/components/native-ui";
 import { NfcReader } from "@/components/nfc-reader";
 import { PersonAvatar } from "@/components/person-avatar";
+import { PersonProfileShell, profileWidths } from "@/components/person-profile-shell";
 import { formatMinutes, PresenceManagement } from "@/components/presence-management";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { QrCamera } from "@/components/QrCamera";
 import { QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScannerCodeEntry } from "@/components/scanner-code-entry";
-import { SkeletonGroup, SkeletonProfileHeader, SkeletonSection } from "@/components/skeleton";
 import { SymbolView } from "@/components/symbol";
 import { useColorScheme } from "@/components/useColorScheme";
 import { alert } from "@/lib/alert";
@@ -267,8 +267,8 @@ export function PersonOperationsScreen({
   const [person, setPerson] = useState<PersonDetails | null>(null);
   const [detailsPending, setDetailsPending] = useState(false);
   // The hero spans the viewport while the content keeps its readable column.
-  const [viewportWidth, setViewportWidth] = useState(0);
-  const [headerWidth, setHeaderWidth] = useState(0);
+  const [viewportWidth, setViewportWidth] = useState(profileWidths.viewport);
+  const [headerWidth, setHeaderWidth] = useState(profileWidths.header);
   // H44/H48: the photo's colors, or the assigned mascot's color without one.
   const noPhotoTint = mascotBackgroundRgb(userId);
   const seed = personSeed(userId);
@@ -629,89 +629,7 @@ export function PersonOperationsScreen({
       : insets.top + ANDROID_HEADER_CLEARANCE;
 
   if (loadState === "loading" && !person) {
-    // The same frame as the loaded profile (hero, avatar, name, email), so the data replaces
-    // the skeleton below it without moving the header.
-    const name = seed?.displayName ?? "";
-    return (
-      <View
-        onLayout={(event) => setViewportWidth(event.nativeEvent.layout.width)}
-        style={{ backgroundColor: colors.background, flex: 1 }}
-      >
-        <ScrollView
-          contentInsetAdjustmentBehavior={embedded ? "never" : "automatic"}
-          contentContainerStyle={{
-            alignSelf: listColumn.alignSelf,
-            gap: 22,
-            maxWidth: listColumn.maxWidth,
-            paddingBottom: Math.max(40, tabBarBottomInset + 16),
-            paddingHorizontal: CONTENT_PADDING,
-            width: listColumn.width,
-            paddingTop: contentPaddingTop,
-          }}
-          style={{ backgroundColor: colors.background, flex: 1 }}
-        >
-          <View
-            onLayout={(event) => setHeaderWidth(event.nativeEvent.layout.width)}
-            style={{ gap: 2 }}
-          >
-            <View
-              pointerEvents="none"
-              style={{
-                height: 0,
-                marginHorizontal: -Math.max(CONTENT_PADDING, (viewportWidth - headerWidth) / 2),
-              }}
-            >
-              <ImageHero
-                uri={seed?.photoUrl}
-                dark={dark}
-                fallback={noPhotoTint}
-                transition={0}
-                testID="person-hero"
-              />
-            </View>
-            <View style={{ alignItems: "center", gap: 14 }}>
-              {seed ? (
-                <PersonAvatar userId={userId} name={name} uri={seed.photoUrl} size={avatarSize} />
-              ) : (
-                <SkeletonProfileHeader size={avatarSize} />
-              )}
-              {seed ? (
-                <View style={{ alignItems: "center", gap: 4, paddingHorizontal: 8 }}>
-                  <Text
-                    accessibilityRole="header"
-                    numberOfLines={2}
-                    style={{
-                      ...type.title,
-                      color: nameColor ?? colors.label,
-                      fontWeight: "700",
-                      textAlign: "center",
-                    }}
-                  >
-                    {name}
-                  </Text>
-                  {seed.email ? (
-                    <Text
-                      numberOfLines={1}
-                      style={{
-                        ...type.callout,
-                        color: seed.photoUrl ? colors.label : colors.secondaryLabel,
-                        textAlign: "center",
-                      }}
-                    >
-                      {seed.email}
-                    </Text>
-                  ) : null}
-                </View>
-              ) : null}
-            </View>
-          </View>
-          <SkeletonGroup>
-            <SkeletonSection rows={3} />
-            <SkeletonSection title />
-          </SkeletonGroup>
-        </ScrollView>
-      </View>
-    );
+    return <PersonProfileShell userId={userId} embedded={embedded} topInset={topInset} />;
   }
 
   if (loadState === "error" && !person && loadError) {
@@ -1025,7 +943,10 @@ export function PersonOperationsScreen({
         ref={scrollViewportRef}
         accessibilityElementsHidden={badgeInputOpen}
         importantForAccessibility={badgeInputOpen ? "no-hide-descendants" : "auto"}
-        onLayout={(event) => setViewportWidth(event.nativeEvent.layout.width)}
+        onLayout={(event) => {
+          profileWidths.viewport = event.nativeEvent.layout.width;
+          setViewportWidth(profileWidths.viewport);
+        }}
         style={{ backgroundColor: colors.background, flex: 1 }}
       >
         <ScrollView
@@ -1054,7 +975,10 @@ export function PersonOperationsScreen({
           ) : null}
 
           <View
-            onLayout={(event) => setHeaderWidth(event.nativeEvent.layout.width)}
+            onLayout={(event) => {
+              profileWidths.header = event.nativeEvent.layout.width;
+              setHeaderWidth(profileWidths.header);
+            }}
             style={{ gap: 2 }}
           >
             {/* Staff match the photo to the person in front of them (#934); the

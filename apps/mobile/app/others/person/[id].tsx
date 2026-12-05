@@ -1,13 +1,13 @@
 import { Stack } from "expo-router/stack";
 
-import { PersonOperationsScreen } from "@/components/person-operations-screen";
+import { PersonRouteScreen } from "@/components/person-route";
 import { transparentDetailHeaderOptions } from "@/lib/navigation";
 
 export default function OthersPersonRoute() {
   return (
     <>
       <Stack.Screen options={transparentDetailHeaderOptions} />
-      <PersonOperationsScreen />
+      <PersonRouteScreen />
     </>
   );
 }

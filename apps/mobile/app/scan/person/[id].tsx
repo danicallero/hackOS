@@ -1,1 +1,1 @@
-export { PersonOperationsScreen as default } from "@/components/person-operations-screen";
+export { PersonRouteScreen as default } from "@/components/person-route";
