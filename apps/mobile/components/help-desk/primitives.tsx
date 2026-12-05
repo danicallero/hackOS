@@ -17,6 +17,7 @@ import { AppRefreshControl } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EntryBackToolbar } from "@/components/header-back-button";
+import { HeaderLeading } from "@/components/header-leading";
 import { CircleButton, NavRow } from "@/components/project-ui";
 import { SearchField } from "@/components/searchable-picker";
 import { useBarTitleOptions } from "@/lib/bar-title";
@@ -198,7 +199,9 @@ export function HelpPage({
             ...(onClose && !glass
               ? {
                   headerLeft: () => (
-                    <CircleButton icon="xmark" label={t("cancel")} size={48} onPress={onClose} />
+                    <HeaderLeading>
+                      <CircleButton icon="xmark" label={t("cancel")} size={48} onPress={onClose} />
+                    </HeaderLeading>
                   ),
                 }
               : {}),
@@ -409,17 +412,12 @@ export function TopicField({
   selected,
   onChange,
   maximum,
-  other,
-  onOtherChange,
   allowAdd = false,
   disabled = false,
 }: {
   selected: HelpTopic[];
   onChange: (topics: HelpTopic[]) => void;
   maximum: number;
-  /** The request form's "Other" choice, edited inside the picker; absent for helper knowledge. */
-  other?: boolean;
-  onOtherChange?: (other: boolean) => void;
   /** Eligible helpers may add a name to the catalog from the picker. */
   allowAdd?: boolean;
   disabled?: boolean;
@@ -431,25 +429,22 @@ export function TopicField({
   useEffect(() => {
     if (opened.current) onChange(draft.selected);
   }, [draft.selected, onChange]);
-  useEffect(() => {
-    if (opened.current && onOtherChange) onOtherChange(draft.other);
-  }, [draft.other, onOtherChange]);
-  const names = [...selected.map((topic) => topic.name), ...(other ? [t("helpOther")] : [])];
+  const names = selected.map((topic) => topic.name);
   return (
     <NavRow
       title={t("helpTopics")}
-      value={names.length ? names.join(", ") : t("add")}
+      value={names.length ? names.join(", ") : t(allowAdd ? "add" : "helpOther")}
       disabled={disabled}
       onPress={() => {
         opened.current = true;
-        seedTopicSelection(selected, maximum, onOtherChange ? !!other : null, allowAdd);
+        seedTopicSelection(selected, maximum, allowAdd);
         router.push("/help-topics");
       }}
     />
   );
 }
 
-/** One row for the request's challenge: its name or None, opening the single-choice sheet. */
+/** One row for the request's challenge: its name or Unspecified, opening the single-choice sheet. */
 export function ChallengeField({
   selected,
   onChange,

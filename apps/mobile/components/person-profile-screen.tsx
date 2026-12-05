@@ -30,6 +30,7 @@ import {
   SkeletonSection,
 } from "@/components/skeleton";
 import { SymbolView } from "@/components/symbol";
+import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useColorScheme } from "@/components/useColorScheme";
 import { alert } from "@/lib/alert";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -293,7 +294,10 @@ export function PersonProfileScreen({
             scrollEdgeEffects: { top: titleShown ? "soft" : "hidden" },
           }}
         />
-      ) : null}
+      ) : (
+        // The floating circle is the only back control: a native bar would stack its own on it.
+        <Stack.Screen options={{ headerShown: false }} />
+      )}
       {cv.viewer}
       <DiaryNoteEditor
         visible={editingNote && entry !== null}
@@ -584,6 +588,7 @@ export function PersonProfileScreen({
           size={avatarSize}
         />
       ) : null}
+      {titleShown && usesCustomAndroidHeader ? <TopEdgeBlur height={insets.top + 44 + 8} /> : null}
       {titleShown && shown ? (
         // Drawn in the row of the floating back circle and the role pill, so the three share
         // one center line, the native bar's.
@@ -598,6 +603,7 @@ export function PersonProfileScreen({
             position: "absolute",
             right: roleName ? 112 : 76,
             top: insets.top,
+            zIndex: 6,
           }}
         >
           <Text
@@ -623,6 +629,7 @@ export function PersonProfileScreen({
             position: "absolute",
             right: 16,
             top: insets.top,
+            zIndex: 6,
           }}
         >
           <StatusPill tone="accent">{roleName}</StatusPill>

@@ -3,6 +3,7 @@ import Stack from "expo-router/stack";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { Platform, ScrollView, Text, TextInput, View } from "react-native";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { HeaderLeading } from "@/components/header-leading";
 import { ActionButton, EmptyState, Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { CircleButton } from "@/components/project-ui";
@@ -61,7 +62,14 @@ export function ProjectGithubScreen() {
       headerRight: glass
         ? undefined
         : () => (
-            <CircleButton icon="xmark" label={t("close")} prominent onPress={() => router.back()} />
+            <HeaderLeading>
+              <CircleButton
+                icon="xmark"
+                label={t("close")}
+                prominent
+                onPress={() => router.back()}
+              />
+            </HeaderLeading>
           ),
       ...(Platform.OS === "ios"
         ? {

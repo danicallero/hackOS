@@ -239,21 +239,8 @@ jest.mock("@/components/help-desk/primitives", () => ({
     value: string;
     onChange: (value: string) => void;
   }) => <MockTextInput accessibilityLabel={label} value={value} onChangeText={onChange} />,
-  // The real field opens the picker sheet; here Other and the challenge are one tap each.
-  TopicField: ({
-    other,
-    onOtherChange,
-  }: {
-    other?: boolean;
-    onOtherChange?: (value: boolean) => void;
-  }) =>
-    onOtherChange ? (
-      <MockPressable
-        accessibilityRole="button"
-        accessibilityLabel="Other"
-        onPress={() => onOtherChange(!other)}
-      />
-    ) : null,
+  // The real fields open picker sheets; here the challenge is one tap.
+  TopicField: () => null,
   ChallengeField: ({
     onChange,
   }: {
@@ -347,12 +334,11 @@ it("uses server-provided action permissions and displays team meeting instructio
   expect(screen.getByText(/Meet at Mentor corner/)).toBeTruthy();
   expect(screen.getByLabelText("Mark resolved")).toBeTruthy();
 });
-it("submits a request using Other without inventing a topic (H64/H65)", async () => {
+it("submits a request with no topic as unspecified (H64/H65)", async () => {
   mockMutate.mockResolvedValue({ ...mockRequest, id: 42 });
   await render(<NewHelpRequestScreen />);
   await fireEvent.changeText(screen.getByLabelText("What do you need?"), "Need hardware help");
   await fireEvent.changeText(screen.getByLabelText("Where are you?"), "Desk 5");
-  await fireEvent.press(screen.getByLabelText("Other"));
   await fireEvent.press(screen.getByLabelText("Challenge"));
   await fireEvent.press(screen.getByLabelText("Prefer a sponsor"));
   await fireEvent.press(screen.getByLabelText("Send request"));
@@ -380,7 +366,6 @@ it("blocks sending while the help desk is closed and says so (H64)", async () =>
   expect(screen.getByText(mockhelpDeskEn.helpClosed)).toBeTruthy();
   await fireEvent.changeText(screen.getByLabelText("What do you need?"), "Need help");
   await fireEvent.changeText(screen.getByLabelText("Where are you?"), "Desk 5");
-  await fireEvent.press(screen.getByLabelText("Other"));
   await fireEvent.press(screen.getByLabelText("Send request"));
   expect(mockMutate).not.toHaveBeenCalled();
   mockOverrides = {};

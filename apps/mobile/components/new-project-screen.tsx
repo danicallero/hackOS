@@ -2,6 +2,7 @@ import { Stack, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { ScrollView, TextInput, View } from "react-native";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { HeaderLeading } from "@/components/header-leading";
 import { Section } from "@/components/native-ui";
 import { CircleButton } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -65,7 +66,11 @@ export function NewProjectScreen() {
       headerShadowVisible: false,
       headerLeft: glass
         ? undefined
-        : () => <CircleButton icon="xmark" label={t("cancel")} onPress={() => router.back()} />,
+        : () => (
+            <HeaderLeading>
+              <CircleButton icon="xmark" label={t("cancel")} onPress={() => router.back()} />
+            </HeaderLeading>
+          ),
       headerRight: glass
         ? undefined
         : () => (

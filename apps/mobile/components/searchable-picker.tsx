@@ -13,6 +13,7 @@ import {
 import { Keyboard, Platform, ScrollView, Text, TextInput, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { HeaderLeading } from "@/components/header-leading";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { CircleButton } from "@/components/project-ui";
 import { SymbolView } from "@/components/symbol";
@@ -237,12 +238,14 @@ export function SearchablePickerSheet({
         glass || hideClose
           ? undefined
           : () => (
-              <CircleButton
-                icon="xmark"
-                label={t("cancel")}
-                disabled={closeDisabled}
-                onPress={close}
-              />
+              <HeaderLeading>
+                <CircleButton
+                  icon="xmark"
+                  label={t("cancel")}
+                  disabled={closeDisabled}
+                  onPress={close}
+                />
+              </HeaderLeading>
             ),
       // iOS 26 draws the toolbar Done below as a glass circle.
       headerRight: glass
@@ -309,6 +312,8 @@ export function SearchablePickerSheet({
           paddingVertical: 16,
           ...readable.content,
           paddingBottom: 32,
+          // H55: a transparent bar does not inset the list on Android, so it covered the search.
+          ...(Platform.OS === "android" ? { paddingTop: headerHeight + 16 } : null),
           // Even a short answer must be able to scroll past what is chosen.
           minHeight: past > 0 ? viewport + past : undefined,
         }}

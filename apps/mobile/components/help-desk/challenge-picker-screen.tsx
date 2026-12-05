@@ -14,7 +14,7 @@ type PickableChallenge = HelpChallenge & { mine?: boolean };
 /**
  * H65: the challenge a request is about, in the same searchable sheet as the
  * topic and project challenge pickers. One choice: tapping a row writes it to
- * the form's draft and closes the sheet; "None" clears it. The requester's own
+ * the form's draft and closes the sheet; tapping the chosen one again leaves it unspecified. The requester's own
  * project challenges come first.
  */
 export function HelpChallengePickerScreen() {
@@ -54,13 +54,12 @@ export function HelpChallengePickerScreen() {
           options={options}
           selected={options.filter((option) => Number(option.key) === selected?.id)}
           onToggle={({ key }) =>
-            choose(challenges.find((challenge) => challenge.id === Number(key)) ?? null)
+            choose(
+              Number(key) === selected?.id
+                ? null
+                : (challenges.find((challenge) => challenge.id === Number(key)) ?? null),
+            )
           }
-          exclusive={{
-            label: t("helpNoChallenge"),
-            selected: !selected,
-            onPress: () => choose(null),
-          }}
           empty={
             query.trim() ? undefined : (
               <EmptyState icon="flag" title={t("mobileStatesNoChallenges")} />

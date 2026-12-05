@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Text } from "react-native";
 import { EntityChoices, type PickerEntity } from "@/components/entity-choices";
 import { EmptyState } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -6,12 +7,9 @@ import { SearchablePickerSheet } from "@/components/searchable-picker";
 import { apiFetch } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import { type HelpTopic, helpMutation } from "@/lib/help-desk";
-import {
-  setOtherSelection,
-  setTopicSelection,
-  useTopicSelection,
-} from "@/lib/help-topic-selection";
+import { setTopicSelection, useTopicSelection } from "@/lib/help-topic-selection";
 import { useLocale } from "@/lib/i18n";
+import { colors, space, type } from "@/theme";
 
 const PAGE = 50;
 
@@ -19,15 +17,14 @@ const PAGE = 50;
  * H61/H64: the shared knowledge catalog in the same searchable sheet as the
  * project challenge picker. Tapping a row toggles it in the draft the form
  * that opened the sheet is holding; a name that is not in the catalog yet
- * can be added (it becomes a real topic everyone can pick). On the request
- * form, "Other" is its own group above the catalog (like None in the
- * challenge picker) and excludes the catalog topics.
+ * can be added (it becomes a real topic everyone can pick). A request with
+ * no topic chosen is unspecified.
  */
 export function HelpTopicPickerScreen() {
   const { t } = useLocale();
-  const { selected, maximum, other, allowOther, allowAdd } = useTopicSelection();
+  const { selected, maximum, allowAdd } = useTopicSelection();
   // What the form held when the sheet opened: Close restores it.
-  const opening = useRef({ selected, other });
+  const opening = useRef(selected);
   const [query, setQuery] = useState("");
   const [topics, setTopics] = useState<HelpTopic[] | null>(null);
   const [error, setError] = useState<Error | null>(null);
@@ -122,8 +119,7 @@ export function HelpTopicPickerScreen() {
         setQuery(next);
       }}
       onDiscard={() => {
-        setTopicSelection(opening.current.selected);
-        setOtherSelection(opening.current.other);
+        setTopicSelection(opening.current);
       }}
     >
       {error ? (
@@ -146,13 +142,13 @@ export function HelpTopicPickerScreen() {
         full={full}
         onToggle={toggle}
         exclusive={
-          allowOther
-            ? { label: t("helpOther"), selected: other, onPress: () => setOtherSelection(!other) }
-            : {
+          allowAdd
+            ? {
                 label: t("helpNoneSelected"),
                 selected: selected.length === 0,
                 onPress: () => setTopicSelection([]),
               }
+            : undefined
         }
         add={
           allowAdd && name && !known
@@ -161,6 +157,13 @@ export function HelpTopicPickerScreen() {
         }
         empty={<EmptyState icon="magnifyingglass" title={t("helpNoTopics")} />}
       />
+      {availableOnly ? (
+        <Text
+          style={{ ...type.compact, color: colors.secondaryLabel, paddingHorizontal: space.lg }}
+        >
+          {t("helpTopicsPresentOnly")}
+        </Text>
+      ) : null}
     </SearchablePickerSheet>
   );
 }

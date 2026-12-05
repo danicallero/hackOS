@@ -1,4 +1,6 @@
+import Stack from "expo-router/stack";
 import { withNativeHeaderSheet } from "@/components/adaptive-frame";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HelperProfileSection } from "@/components/help-desk/helper-profile-section";
 import { HelpPage } from "@/components/help-desk/primitives";
 import { ActionButton } from "@/components/native-ui";
@@ -18,7 +20,18 @@ const PublicProfile = withNativeHeaderSheet(NetworkingProfileScreen);
 export default function HelperProfileRoute() {
   const { t } = useLocale();
   const { me } = useMeContext();
-  if (me?.hasEventAccess) return <PublicProfile />;
+  // That screen draws its own close button wherever it has no glass header.
+  if (me?.hasEventAccess)
+    return (
+      <>
+        <Stack.Screen
+          options={{
+            headerShown: process.env.EXPO_OS === "ios" && isRealLiquidGlassAvailable(),
+          }}
+        />
+        <PublicProfile />
+      </>
+    );
   return (
     <HelpPage title={t("helpDesk")} showBack={false}>
       <HelperProfileSection />
