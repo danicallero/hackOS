@@ -4,6 +4,7 @@ Run: python3 scripts/generate-mascot-avatars.py (requires Pillow).
 Only crop, scale, mirror, rotate and place existing pixels; never redraw them.
 """
 
+import math
 from pathlib import Path
 from PIL import Image, ImageOps
 
@@ -11,6 +12,10 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "packages/shared/assets/mascots"
 OUTPUT = ROOT / "packages/shared/assets/avatars"
 SIZE = 384
+LEAN_DEGREES = 12
+# The shrimp artwork already points upward, so it turns further to point downward.
+SHRIMP_LEAN_DEGREES = 32
+SHRIMP_ENLARGE = 1.3
 FRAMES = ("center", "left", "right", "close", "top", "peek")
 # Complete silhouettes, measured in a 700px-wide preview, and their face anchors.
 ARTWORK = (
@@ -57,6 +62,9 @@ for name, bounds, face in ARTWORK:
             if gull else
             dict(center=0.76, left=1.08, right=1.08, close=1.7, top=1.1, peek=1.15)
         )[frame]
+        # The shrimp is long and thin, so at the shared scale it reads small.
+        if name == "shrimp" and frame != "close":
+            scale *= SHRIMP_ENLARGE
         ratio = round(SIZE * scale) / max(art.size)
         art = art.resize(
             (round(art.width * ratio), round(art.height * ratio)),
@@ -65,6 +73,20 @@ for name, bounds, face in ARTWORK:
         if frame == "right":
             art = ImageOps.mirror(art)
             face_x = 1 - face_x
+        # Crab, shell and shrimp lean into the frame from whichever side they peek out of.
+        # The shrimp's top frame sits in the top left corner, so it leans like its left one.
+        sides = ("left", "right", "top") if name == "shrimp" else ("left", "right")
+        if name in ("crab", "shell", "shrimp") and frame in sides:
+            degrees = SHRIMP_LEAN_DEGREES if name == "shrimp" else LEAN_DEGREES
+            lean = degrees if frame == "right" else -degrees
+            before = art.size
+            art = art.rotate(lean, resample=Image.Resampling.BICUBIC, expand=True)
+            # PIL turns counterclockwise about the center; follow the face through it.
+            turn = math.radians(lean)
+            dx = (face_x - 0.5) * before[0]
+            dy = (face_y - 0.5) * before[1]
+            face_x = 0.5 + (dx * math.cos(turn) + dy * math.sin(turn)) / art.width
+            face_y = 0.5 + (dy * math.cos(turn) - dx * math.sin(turn)) / art.height
         if (gull or name == "shell") and frame == "top":
             art = art.rotate(180)
             face_x, face_y = 1 - face_x, 1 - face_y
@@ -78,6 +100,10 @@ for name, bounds, face in ARTWORK:
                 y = 0.31
             if name == "shell" and frame == "top":
                 y = 0.23
+            if name == "crab" and frame in ("left", "right"):
+                y = 0.52
+            if name == "shrimp" and frame == "top":
+                y = 0.18
             if name == "crab" and frame == "peek":
                 y = 0.81
             if name == "crab" and frame == "close":
