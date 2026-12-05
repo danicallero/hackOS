@@ -227,12 +227,12 @@ export function EntityChoices({
           >
             {kept.length > 0 ? (
               <View onLayout={({ nativeEvent }) => setKeptHeight(nativeEvent.layout.height)}>
-                {kept.map(row)}
+                {kept.map((entity, index) => row(entity, index))}
                 {section.rows.length || add || loading ? <Separator /> : null}
               </View>
             ) : null}
             <View onLayout={({ nativeEvent }) => setResultsHeight(nativeEvent.layout.height)}>
-              {section.rows.map(row)}
+              {section.rows.map((entity, index) => row(entity, index))}
               {/* Where the answer will land; earlier results stay while the next ones load. */}
               {loading && rows.length === 0 ? <SkeletonChoice pictured={pictured} /> : null}
               {last && add ? (

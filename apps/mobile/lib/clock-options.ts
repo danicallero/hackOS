@@ -64,18 +64,20 @@ export function formatClock(
   return `${formatInZone(value, timeZone, locale, dateOptions)}, ${time}`;
 }
 
+const DEVICE_DATE_TIME: Intl.DateTimeFormatOptions = {
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  second: "2-digit",
+};
+
 /** `formatClock` on the phone's own zone, for records of what happened on this device. */
 export function formatDeviceClock(
   value: string | number | Date,
   locale: string | undefined,
-  options: Intl.DateTimeFormatOptions = {
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    second: "2-digit",
-  },
+  options = DEVICE_DATE_TIME,
 ): string {
   return formatClock(value, deviceTimeZone(), locale, options);
 }
