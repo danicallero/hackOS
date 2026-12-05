@@ -10,6 +10,7 @@ import {
 } from "./scanner-crypto";
 import { revokedBadgesFromSnapshot } from "./scanner-model";
 import { clearRosterBackup, loadRosterBackup, saveRosterBackup } from "./scanner-roster-backup";
+import { forgetSnapshot } from "./scanner-snapshot-memo";
 import type {
   PendingScan,
   ScannerActivity,
@@ -630,6 +631,7 @@ export async function applyScannerSnapshot(
  * boundary, and a fresh snapshot rebuilds it in full on the next sign-in.
  */
 export async function wipeAttendanceRoster(ownerUserId?: number): Promise<void> {
+  forgetSnapshot(ownerUserId);
   // If a newer session has already installed its owner fence, an older
   // sign-out must not wipe that session's roster. This matters when the auth
   // transition and SQLite cleanup resolve in opposite orders.

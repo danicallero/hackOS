@@ -359,11 +359,11 @@ export function PersonOperationsScreen({
     [canAccredit, t, userId],
   );
 
+  // The snapshot is re-published only when the roster changed, so this reloads when something did.
   useEffect(() => {
-    void sync.lastSync;
     void sync.serverSnapshot;
     void load();
-  }, [load, sync.lastSync, sync.serverSnapshot]);
+  }, [load, sync.serverSnapshot]);
 
   // H22–H26: a pushed presence editor may write while this screen is blurred.
   const hasFocused = useRef(false);
