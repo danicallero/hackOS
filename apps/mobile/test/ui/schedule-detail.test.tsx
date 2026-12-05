@@ -198,16 +198,15 @@ describe("schedule detail staff fields (H59)", () => {
     expect(mockAvatarRows.at(-1)?.map((item) => item.subtitle)).toEqual(["Acme · Globex", null]);
   });
 
-  it("draws the activity name as the large title and keeps the native bar empty at rest", async () => {
+  it("draws the activity name as the large title without a native bar", async () => {
     await renderMobile(<ScheduleDetailScreen />);
 
     await screen.findByText("Information");
     expect(screen.getAllByText(mockActivity.title).length).toBeGreaterThan(0);
     const options = (mockStackScreen.mock.calls.at(-1)?.[0] as { options: Record<string, unknown> })
       .options;
-    expect(options.headerLargeTitle).toBe(false);
-    // A populated bar would take the touches of the floating buttons under it.
-    expect(options.title).toBe("");
+    // No native bar: a populated one would take the touches of the buttons drawn over it.
+    expect(options.headerShown).toBe(false);
   });
 
   it("draws the back button in the screen and pops when there is history", async () => {
@@ -215,7 +214,7 @@ describe("schedule detail staff fields (H59)", () => {
 
     const options = (mockStackScreen.mock.calls.at(-1)?.[0] as { options: Record<string, unknown> })
       .options;
-    expect(options.headerBackVisible).toBe(false);
+    expect(options.headerShown).toBe(false);
     await fireEvent.press(screen.getByLabelText("back"));
     expect(mockRouter.back).toHaveBeenCalled();
   });

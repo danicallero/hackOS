@@ -227,6 +227,9 @@ export function ScheduleDetailScreen({
         eventZone,
       )
     : undefined;
+  // Symmetric, so the title stays centered, and wide enough to clear the actions on the right.
+  const actionsWidth = canManage && glassAvailable ? NATIVE_BAR_GROUP_WIDTH * 2 : 44;
+  const titleInset = 16 + actionsWidth + 12;
   const shownTitle = item?.title ?? knownTitle ?? t("scheduleDetails");
   const time =
     startsAt && endsAt
@@ -329,9 +332,9 @@ export function ScheduleDetailScreen({
             alignItems: "center",
             height: 44,
             justifyContent: "center",
-            left: 76,
+            left: titleInset,
             position: "absolute",
-            right: 76,
+            right: titleInset,
             top: insets.top,
             zIndex: 5,
           }}
@@ -340,6 +343,7 @@ export function ScheduleDetailScreen({
             accessibilityRole="header"
             adjustsFontSizeToFit
             minimumFontScale={0.8}
+            ellipsizeMode="tail"
             numberOfLines={1}
             style={{ ...type.body, color: colors.label, fontWeight: "600", textAlign: "center" }}
           >
