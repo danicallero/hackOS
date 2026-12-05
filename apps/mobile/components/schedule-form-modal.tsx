@@ -17,6 +17,11 @@ import {
 } from "@/components/form-modal-sections";
 import { Section, ToggleRow } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import {
+  CompaniesField,
+  type SpeakerEntry,
+  SpeakersField,
+} from "@/components/schedule-links-fields";
 import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import { useLocale } from "@/lib/i18n";
@@ -103,6 +108,8 @@ export function ScheduleFormModal({
   initialTranslations,
   scheduleId,
   initialOwners,
+  initialSpeakers,
+  initialEnterpriseIds,
   onSubmit,
   onSaved,
 }: {
@@ -120,6 +127,8 @@ export function ScheduleFormModal({
   initialTranslations?: ScheduleTranslations;
   scheduleId?: number;
   initialOwners?: ScheduleOwner[];
+  initialSpeakers?: SpeakerEntry[];
+  initialEnterpriseIds?: number[];
   onSubmit: (
     values: ScheduleInput,
     pendingOwners: ({ userId: number } | { freeTextName: string })[],
@@ -130,6 +139,8 @@ export function ScheduleFormModal({
   const { t, language: accountLanguage } = useLocale();
   const [values, setValues] = useState<ScheduleInput>(initial ?? emptyForm());
   const [owners, setOwners] = useState<ScheduleOwner[]>(initialOwners ?? []);
+  const [speakers, setSpeakers] = useState<SpeakerEntry[]>(initialSpeakers ?? []);
+  const [enterpriseIds, setEnterpriseIds] = useState<number[]>(initialEnterpriseIds ?? []);
   const [scheduledPublish, setScheduledPublish] = useState(Boolean(initial?.publishAt));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -148,14 +159,28 @@ export function ScheduleFormModal({
   // Parents rebuild these props on every render (and the schedule now
   // refreshes in the background), so the form must only reset when it opens —
   // never wipe what the user is typing.
-  const initialRef = useRef({ initial, initialOwners, initialTranslations });
-  initialRef.current = { initial, initialOwners, initialTranslations };
+  const initialRef = useRef({
+    initial,
+    initialOwners,
+    initialSpeakers,
+    initialEnterpriseIds,
+    initialTranslations,
+  });
+  initialRef.current = {
+    initial,
+    initialOwners,
+    initialSpeakers,
+    initialEnterpriseIds,
+    initialTranslations,
+  };
   const ready = visible && !placeholder;
   useEffect(() => {
     if (!ready) return;
     const start = initialRef.current;
     setValues(start.initial ?? emptyForm());
     setOwners(start.initialOwners ?? []);
+    setSpeakers(start.initialSpeakers ?? []);
+    setEnterpriseIds(start.initialEnterpriseIds ?? []);
     setScheduledPublish(Boolean(start.initial?.publishAt));
     setTranslations(start.initialTranslations ?? {});
     setTranslationsOpen(false);
@@ -225,6 +250,8 @@ export function ScheduleFormModal({
         {
           ...prepared.values,
           publishAt: scheduledPublish ? prepared.values.publishAt : null,
+          speakerUserIds: speakers.map((speaker) => speaker.userId),
+          enterpriseIds,
           // #966: only an item with an audience can show it a Live Activity.
           liveActivityAudience:
             (prepared.values.audiences ?? []).length > 0 &&
@@ -612,6 +639,10 @@ export function ScheduleFormModal({
           value={values.notes ?? ""}
         />
       </Section>
+
+      <SpeakersField speakers={speakers} onChange={setSpeakers} />
+
+      <CompaniesField enterpriseIds={enterpriseIds} onChange={setEnterpriseIds} />
 
       <OwnersField owners={owners} onChange={setOwners} scheduleId={scheduleId} />
     </FormModalShell>

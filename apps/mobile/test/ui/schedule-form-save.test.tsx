@@ -28,6 +28,10 @@ jest.mock("@/components/form-modal-sections", () => ({
   FormModalPeoplePicker: () => null,
   FormModalTranslationsDisclosure: () => null,
 }));
+jest.mock("@/components/schedule-links-fields", () => ({
+  CompaniesField: () => null,
+  SpeakersField: () => null,
+}));
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({
     language: "en",

@@ -1182,7 +1182,10 @@ they are not device screenshots or proof of native toolbar behavior.
   (`components/schedule-swipe-row.tsx`); both the swipe's edit action and the
   Add button open `components/schedule-form-modal.tsx`, which mirrors the web
   admin's `ScheduleFormModal` field-for-field (including the
-  responsible-person picker). Its sheet shell, translation disclosure and
+  responsible-person picker, ordered speakers and linked companies from
+  `components/schedule-links-fields.tsx`; speakers and companies are sent with the item as
+  replace-all `speakerUserIds`/`enterpriseIds`). Attendance questions (RSVP) at creation are
+  not in the mobile form yet. Its sheet shell, translation disclosure and
   people picker UI are shared with the announcement form in
   `components/form-modal-sections.tsx`. Title and description are required in
   only one language: when the editor's own language is blank,

@@ -626,6 +626,8 @@ export function ScheduleDetailScreen({
           initialTranslations={scheduleItemToTranslations(adminItem, language)}
           scheduleId={adminItem.id}
           initialOwners={adminItem.owners}
+          initialSpeakers={adminItem.speakers?.map(({ userId, name }) => ({ userId, name }))}
+          initialEnterpriseIds={adminItem.enterprises?.map((company) => company.id)}
           onSaved={finishEditSave}
           onSubmit={saveEdit}
         />

@@ -942,6 +942,8 @@ function AdminScheduleFormLoader({
       initialTranslations={adminItem ? scheduleItemToTranslations(adminItem, language) : undefined}
       scheduleId={targetId}
       initialOwners={adminItem?.owners}
+      initialSpeakers={adminItem?.speakers?.map(({ userId, name }) => ({ userId, name }))}
+      initialEnterpriseIds={adminItem?.enterprises?.map((company) => company.id)}
       placeholder={
         adminItem ? undefined : (
           <RequestFeedback
