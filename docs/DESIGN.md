@@ -1300,7 +1300,8 @@ product bug, not a styling choice.**
   navigation-bar items, overlays on the live camera — uses the shared cap in
   `apps/mobile/theme/dynamic-type.ts`, and capped single-line labels shrink to
   fit rather than truncate. Side-by-side label/value rows (`InfoRow`) stack
-  the value under its label at accessibility sizes.
+  the value under its label at accessibility sizes, and at any size when the
+  value does not fit beside it.
 - Charts expose exact values outside hover-only tooltips (table or text
   alternative for every chart).
 - Pointer targets are at least 24×24 CSS px everywhere and 44 px on coarse
