@@ -156,11 +156,14 @@ const MAX_OFFLINE_ASSIGNMENT_AGE_MS = 72 * 60 * 60 * 1000;
  * in between are not rejected as predating the assignment. Never in the future,
  * never before the previous assignment boundary, and bounded in age; anything
  * else is rejected so a client cannot backdate a badge to legitimize old scans.
+ * The boundary also never precedes the code's last release in this edition, so
+ * the previous holder's unsynced scans are not credited to the new one (H23).
  */
 export async function pinBadgeAssignmentTime(
   client: Queryable,
   assignedAt: Date | undefined,
-  previousAssignedAt: Date | null | undefined,
+  badgeId: string,
+  previousAssignedAt?: Date | null,
 ): Promise<void> {
   if (assignedAt == null) return;
   const tooOld = Date.now() - assignedAt.getTime() > MAX_OFFLINE_ASSIGNMENT_AGE_MS;
@@ -173,9 +176,12 @@ export async function pinBadgeAssignmentTime(
       "The recorded badge assignment time is not plausible",
     );
   }
-  await client.query(`SELECT set_config('hackos.badge_assigned_at', $1, true)`, [
-    assignedAt.toISOString(),
-  ]);
+  await client.query(
+    `SELECT set_config('hackos.badge_assigned_at', GREATEST($1::timestamptz,
+       (SELECT max(released_at) FROM badge_id_history
+         WHERE badge_id = $2 AND event_key = current_edition()))::text, true)`,
+    [assignedAt.toISOString(), badgeId],
+  );
 }
 
 /**

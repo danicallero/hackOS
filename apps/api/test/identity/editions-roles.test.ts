@@ -245,6 +245,8 @@ describe("invite redemption", () => {
     const a = await getApp();
     const inviter = await createUserWithCapabilities([CAPABILITIES.INVITES_MANAGE]);
     const roleId = await createRole([]);
+    const pool = await db();
+    await pool.query(`UPDATE roles SET position = 1000000 WHERE id = $1`, [roleId]);
     const created = await a.inject({
       method: "POST",
       url: "/api/invites",
@@ -252,7 +254,6 @@ describe("invite redemption", () => {
       payload: { email: "ed-invite@example.com", kind: "staff", roleIds: [roleId] },
     });
     expect(created.statusCode).toBe(201);
-    const pool = await db();
     // The current edition moves on before the invite is redeemed.
     await pool.query(
       `INSERT INTO event_config (id, event_key) VALUES (1, 'e2')

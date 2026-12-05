@@ -276,6 +276,9 @@ socket can report its kernel buffer is full (`write() === false`); rather than
 buffer unboundedly, `sse.ts` waits up to `SSE_WRITE_TIMEOUT_MS` for the
 socket to drain, then disconnects — the client's own auto-reconnect + refetch
 is the recovery path, so a bounded queue would only delay the same outcome.
+A client that drains in time but had an event skipped meanwhile is closed too,
+and every local stream is closed (spread over `SSE_DRAIN_SPREAD_MS`) when the
+Valkey subscriber reconnects, so missed events are always refetched.
 `subscribe()` also enforces global/per-topic/per-client connection budgets
 (`SSE_MAX_CONNECTIONS_*`), rejecting with `429` before the response is
 hijacked. All of it is scraped at `/metrics` (`hackos_sse_local_connections`,
@@ -292,10 +295,9 @@ TV/content; P3 is participant and other best-effort traffic. Six slots at the
 event-day baseline are reserved from all P2/P3 admission, so participant and
 sponsor roles cannot consume the operational share. Queued requests are
 selected by lane rank and arrival order. The bounded best-effort wait queue may
-shed P2/P3 with `429`. The scheduler's direct API can also order callers that
-already provide a trusted role-position snapshot, but the HTTP hook does not
+shed P2/P3 with `429`. The HTTP hook does not
 query PostgreSQL before admission.
-The complete route/topic classification, capacity formula, role examples, and
+The complete route/topic classification, capacity formula and
 edge cases live in [`request-admission.md`](./request-admission.md).
 Long-lived SSE requests bypass this scheduler so they continue to be governed
 only by #540's connection budgets and write backpressure. Monitor

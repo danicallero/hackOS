@@ -174,7 +174,7 @@ const envSchema = z.object({
   TRUST_PROXY: z
     .string()
     .optional()
-    .transform((v) => v === "true"),
+    .transform((v) => (v === undefined || v === "" ? undefined : v === "true")),
 
   /**
    * Comma-separated list of allowed browser origins (the web/TV app URLs).

@@ -13,19 +13,8 @@ import { claimBadgeCode, pinBadgeAssignmentTime, recordReleasedBadge } from "./b
 import { loadPersonCard } from "./cards.js";
 import { scannerCredentialDigest } from "./credential-tombstones.js";
 import { reconcileTicketAccess } from "./tickets.js";
+import { voidBadgePasses } from "./wallet-passes.js";
 import { enqueueWalletSync } from "./wallet-sync.js";
-
-/** Postgres unique_violation — thrown by the unique `users.badge_id` index. */
-
-async function voidBadgePasses(client: pg.PoolClient, userId: number): Promise<void> {
-  await client.query(
-    `UPDATE wallet_passes
-        SET status = 'voided', last_updated_at = now(), update_tag = extract(epoch from now())::text
-      WHERE user_id = $1 AND purpose = 'badge' AND status <> 'voided'
-        AND event_key = current_edition()`,
-    [userId],
-  );
-}
 
 async function assertTicketNotRevoked(
   client: pg.Pool | pg.PoolClient,
@@ -279,7 +268,7 @@ export async function checkInUser(
       "This badge is in use in this edition",
     );
 
-    await pinBadgeAssignmentTime(client, input.assignedAt, null);
+    await pinBadgeAssignmentTime(client, input.assignedAt, input.badgeId);
     try {
       await client.query(`UPDATE users SET badge_id = $1 WHERE id = $2`, [
         input.badgeId,
@@ -295,9 +284,9 @@ export async function checkInUser(
     }
 
     const cin = await client.query(
-      `INSERT INTO check_in_logs (user_id, badge_id, check_in_method, staff_id)
-       VALUES ($1, $2, $3, $4) RETURNING id, checked_in_at`,
-      [input.userId, input.badgeId, input.method, actorId],
+      `INSERT INTO check_in_logs (user_id, badge_id, check_in_method, staff_id, checked_in_at)
+       VALUES ($1, $2, $3, $4, COALESCE($5, now())) RETURNING id, checked_in_at`,
+      [input.userId, input.badgeId, input.method, actorId, input.assignedAt ?? null],
     );
 
     // Optional event policy: accreditation is also the presence entry signal.
@@ -401,6 +390,16 @@ export async function rotateBadge(
     // previous edition is released to that edition's history first (H23).
     let oldBadge = user.badge_id as string | null;
     await assertFixtureSubjectScope(client, actorId, userId);
+    // H23: checked under the row lock, so only one rotation of a badge wins.
+    if (
+      input.currentBadgeId != null &&
+      (!user.badge_current || oldBadge !== input.currentBadgeId)
+    ) {
+      throw new ConflictError("This badge is no longer assigned to this person", {
+        userId,
+        currentBadgeId: input.currentBadgeId,
+      });
+    }
     if (oldBadge && !user.badge_current) {
       await client.query(`UPDATE users SET badge_id = NULL WHERE id = $1`, [userId]);
       await recordReleasedBadge(client, userId, oldBadge, user.badge_event_key as string);
@@ -418,7 +417,12 @@ export async function rotateBadge(
       "This badge is in use in this edition",
     );
 
-    await pinBadgeAssignmentTime(client, input.assignedAt, user.badge_assigned_at as Date | null);
+    await pinBadgeAssignmentTime(
+      client,
+      input.assignedAt,
+      input.newBadgeId,
+      user.badge_assigned_at as Date | null,
+    );
     try {
       await client.query(`UPDATE users SET badge_id = $1 WHERE id = $2`, [
         input.newBadgeId,
@@ -438,14 +442,7 @@ export async function rotateBadge(
 
     // H28: badge passes are voided on rotation, both Apple and Google (not
     // filtered by platform), and pushed to their devices after commit below.
-    await voidBadgePasses(client, userId);
-    const voided = await client.query(
-      `SELECT id FROM wallet_passes
-       WHERE user_id = $1 AND purpose = 'badge' AND status = 'voided'
-         AND event_key = current_edition()`,
-      [userId],
-    );
-    voidedPassIds = voided.rows.map((r: { id: number }) => r.id);
+    voidedPassIds = await voidBadgePasses(client, userId);
 
     await audit(client, {
       actorId,
@@ -461,7 +458,7 @@ export async function rotateBadge(
       userId,
       oldBadge,
       newBadge: input.newBadgeId,
-      voidedPasses: voided.rowCount ?? 0,
+      voidedPasses: voidedPassIds.length,
     };
   });
   await broadcastForActiveUser(
@@ -507,14 +504,7 @@ export async function removeBadge(actorId: number, input: { userId: number; reas
       oldBadge,
       found.rows[0].badge_event_key as string,
     );
-    await voidBadgePasses(client, input.userId);
-    const voided = await client.query(
-      `SELECT id FROM wallet_passes
-       WHERE user_id = $1 AND purpose = 'badge' AND status = 'voided'
-         AND event_key = current_edition()`,
-      [input.userId],
-    );
-    voidedPassIds = voided.rows.map((row: { id: number }) => row.id);
+    voidedPassIds = await voidBadgePasses(client, input.userId);
     await audit(client, {
       actorId,
       entityType: "badge",

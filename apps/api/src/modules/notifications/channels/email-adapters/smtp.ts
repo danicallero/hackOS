@@ -54,7 +54,7 @@ function transportFor(mail: MailConfig) {
 
 export async function sendViaSmtp(mail: MailConfig, message: MailMessage): Promise<void> {
   const from = message.from ?? { address: mail.fromAddress, name: mail.fromName };
-  const info = await transportFor(mail).sendMail({
+  const sending = transportFor(mail).sendMail({
     from: `${from.name} <${from.address}>`,
     ...(mail.replyTo ? { replyTo: mail.replyTo } : {}),
     to: message.to,
@@ -70,7 +70,25 @@ export async function sendViaSmtp(mail: MailConfig, message: MailMessage): Promi
       ...(mail.sesConfigurationSet ? { "X-SES-CONFIGURATION-SET": mail.sesConfigurationSet } : {}),
     },
   });
-  if (info.accepted.length === 0 && info.rejected.length > 0) {
-    throw new PermanentDispatchError("SMTP relay rejected the recipient");
+  try {
+    await sending;
+  } catch (err) {
+    if (isPermanentRecipientRejection(err)) {
+      throw new PermanentDispatchError(`SMTP relay rejected the recipient: ${err.message}`);
+    }
+    throw err;
   }
+}
+
+/** Nodemailer rejects with EENVELOPE when no recipient is accepted; 4xx stays retryable. */
+function isPermanentRecipientRejection(err: unknown): err is Error {
+  const { code, rejectedErrors } = err as {
+    code?: string;
+    rejectedErrors?: { responseCode?: number }[];
+  };
+  return (
+    code === "EENVELOPE" &&
+    !!rejectedErrors?.length &&
+    rejectedErrors.every((rejected) => (rejected.responseCode ?? 0) >= 500)
+  );
 }

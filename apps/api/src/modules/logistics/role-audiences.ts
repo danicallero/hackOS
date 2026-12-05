@@ -15,7 +15,8 @@ export async function roleAudienceTagsForUsers(
     `SELECT ur.user_id, ur.role_id
        FROM user_roles ur
        JOIN roles r ON r.id = ur.role_id
-      WHERE ur.user_id = ANY($1::int[]) AND r.is_visible AND r.deleted_at IS NULL`,
+      WHERE ur.user_id = ANY($1::int[]) AND r.is_visible AND r.deleted_at IS NULL
+        AND (ur.event_key IS NULL OR ur.event_key = current_edition())`,
     [userIds],
   );
   for (const row of rows) {

@@ -116,7 +116,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
         params: repoChallengeParamsSchema,
         summary: "Withdraw my project from an optional challenge",
         description:
-          "An active member may withdraw their project before judging starts. Mandatory challenges cannot be withdrawn. The queue transition and audit are transactional and idempotent (H20/H21).",
+          "An active member may withdraw their project before judging starts. Mandatory challenges cannot be withdrawn. Completed, canceled and disqualified queue entries stay as they are. The queue transition and audit are transactional and idempotent (H20/H21).",
       },
     },
     async (q) =>
@@ -298,7 +298,8 @@ export function registerProjectRoutes(app: FastifyInstance): void {
       schema: {
         params: repoChallengeParamsSchema,
         summary: "Withdraw project from challenge",
-        description: "Removes the exact project from the exact challenge queue (H21).",
+        description:
+          "Removes the exact project from the exact challenge queue; completed, canceled and disqualified entries stay as they are (H21).",
       },
     },
     async (req) =>
@@ -331,7 +332,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
         params: challengeIdOnlyParamsSchema,
         summary: "Bulk-withdraw projects",
         description:
-          "Removes projects from one exact challenge under global project-edit access (H21).",
+          "Removes projects from one exact challenge under global project-edit access; completed, canceled and disqualified queue entries stay as they are (H21).",
       },
     },
     async (req) => bulkRemoveRepoChallenge(req.userId as number, req.params.challengeId),

@@ -142,7 +142,8 @@
     "schedule": {
       "reminder": {
         "subject": "Reminder: {{title}}",
-        "body": "Hi,\n\n{{title}} starts at {{startsAtLabel}}.{{locationLine}}\n\nSee you there!"
+        "body": "Hi,\n\n{{title}} starts at {{startsAtLabel}}.{{locationLine}}\n\nSee you there!",
+        "location": "Location: {{location}}"
       }
     },
     "helpdesk": {

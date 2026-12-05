@@ -114,6 +114,7 @@ export function classifyRequestLane(input: RequestLaneInput): RequestLane {
   if (
     path.startsWith("/api/logistics") ||
     path.startsWith("/api/accreditation") ||
+    path.startsWith("/api/presence") ||
     path.startsWith("/api/activities") ||
     path.startsWith("/api/scanner")
   ) {

@@ -45,8 +45,7 @@ The HTTP hook deliberately does not query PostgreSQL to calculate role priority
 before admission. That lookup would let an authenticated burst consume the
 same database-pool capacity the gate protects. Capability checks still enforce
 authorization in the route handler; admission lanes are a resilience policy,
-not a security boundary. The scheduler's optional role-position overload remains
-covered by its direct unit contract for callers that already have that value.
+not a security boundary.
 
 ## What each lane is for
 
@@ -56,7 +55,7 @@ or another application response after it receives a slot.
 
 | Lane | Worth protecting | Current classification |
 | --- | --- | --- |
-| **P0** | Event-critical operations that keep queues, rooms, accreditation, presence, and activities moving during the live event. | `/api/queue/**`, except participant self-queue paths and queue review/session/entry-stream paths; `/api/logistics/**`, `/api/accreditation/**`, `/api/activities/**`, and `/api/scanner/**`. The operational `queue` SSE topic, logistics SSE, and audit SSE are owned by this lane for metrics, although all SSE bypass admission. |
+| **P0** | Event-critical operations that keep queues, rooms, accreditation, presence, and activities moving during the live event. | `/api/queue/**`, except participant self-queue paths and queue review/session/entry-stream paths; `/api/logistics/**`, `/api/accreditation/**`, `/api/presence/**`, `/api/activities/**`, and `/api/scanner/**`. The operational `queue` SSE topic, logistics SSE, and audit SSE are owned by this lane for metrics, although all SSE bypass admission. |
 | **P1** | Staff collaboration and operational work that is important but less time-critical than a live call or scan: reviews, project/challenge administration, exports, applications, and event/content management. | Queue review/session/entry-stream paths, `/api/queue/reviews`, `/api/challenges/**`, `/api/enterprises/**`, `/api/projects/**`, `/api/repos/**`, `/api/announcements/**`, `/api/schedule/**`, `/api/exports/**`, `/api/event/**`, and `/api/applications/**`. Authenticated SSE topics for review, projects, sponsors, exports, applications, identity, and synthetic queue fixtures are owned by this lane for metrics. An unrecognized `/api/events/stream` topic also falls back here. |
 | **P2** | Public and display traffic that should remain available but can tolerate delay during an operational surge: public content, TV reads, and anonymous GET traffic. | `/api/public/**`, public announcements, content stream, TV reads/stream, and anonymous GET requests that do not match a more specific class. `/healthz`, `/readyz`, and `/metrics` bypass admission entirely. Public TV/content SSE topics are owned by this lane for metrics. |
 | **P3** | Best-effort personal traffic and traffic most likely to be amplified by participant refreshes or authentication flows. | `/api/queue/me/**`, `/api/me/**`, `/api/auth/**`, authenticated requests without a more specific classification, and anonymous non-GET requests without a more specific classification. Per-user SSE topics are owned by this lane for metrics. |
@@ -287,14 +286,6 @@ groups:
         for: 3m
 ```
 
-## Role examples
-
-The direct scheduler contract also accepts a caller-supplied role position for
-contexts that already have a trusted snapshot: higher positions are selected
-first and the lane breaks ties. The HTTP admission hook does not obtain that
-snapshot with a database query; it uses the lane-only behavior described above
-so admission itself cannot create database pressure.
-
 ## Requests outside the scheduler
 
 Long-lived SSE requests never hold an admission slot. They remain governed by
@@ -320,5 +311,4 @@ The main metrics are low-cardinality and lane-based:
 - `hackos_db_gate_wait_seconds`, `hackos_db_gate_queue_size`,
   `hackos_db_gate_timeouts_total`
 
-Role IDs, user IDs, and raw role positions are deliberately not Prometheus
-labels.
+Role IDs and user IDs are deliberately not Prometheus labels.

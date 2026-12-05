@@ -1,5 +1,7 @@
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { CHALLENGE_CATEGORY, EMAIL_OPT_IN_CATEGORIES } from "@hackos/shared/notification-channels";
 import type { Queryable } from "../../db/pool.js";
+import { type AuthorizationContext, userHasAnyCapability } from "../../lib/capabilities.js";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { hasEventAccess } from "../identity/role.js";
 import { type EmailPayload, normalizeLanguage, renderEmailTemplate } from "./templates.js";
@@ -351,10 +353,11 @@ export async function getPreferences(
  */
 export async function completeNotificationOnboarding(
   db: Queryable,
+  authorization: AuthorizationContext,
   userId: number,
   items: PreferenceRow[],
 ): Promise<void> {
-  await setPreferences(db, userId, items);
+  await setPreferences(db, authorization, userId, items);
   await db.query(
     `UPDATE users SET notification_onboarded_at = COALESCE(notification_onboarded_at, now())
       WHERE id = $1`,
@@ -364,6 +367,7 @@ export async function completeNotificationOnboarding(
 
 export async function setPreferences(
   db: Queryable,
+  authorization: AuthorizationContext,
   userId: number,
   items: PreferenceRow[],
 ): Promise<void> {
@@ -382,6 +386,17 @@ export async function setPreferences(
     }
     if (item.category === QUEUE_STAFF_CATEGORY && item.channel !== "push") {
       throw new BadRequestError(`Category "${QUEUE_STAFF_CATEGORY}" only supports push`);
+    }
+  }
+  // H29: staff queue alerts name teams and rooms; only queue or judging staff opt in.
+  if (items.some((item) => item.category === QUEUE_STAFF_CATEGORY && item.enabled)) {
+    const allowed = await userHasAnyCapability(authorization, [
+      CAPABILITIES.QUEUE_OPERATE,
+      CAPABILITIES.QUEUE_ADMIN,
+      CAPABILITIES.JUDGE_PANEL,
+    ]);
+    if (!allowed) {
+      throw new ForbiddenError("Queue staff notifications require queue or judging access");
     }
   }
   if (items.length === 0) return;

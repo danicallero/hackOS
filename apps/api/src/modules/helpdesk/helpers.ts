@@ -136,13 +136,13 @@ export const CARD_COLUMNS = `
   ${KIND_SQL} AS kind,
   ${highestVisibleRoleNameSql("u.id")} AS visible_role_name,
   (SELECT e.name FROM sponsors s JOIN enterprises e ON e.id = s.enterprise_id
-    WHERE s.user_id = u.id AND e.event_key = current_edition()
+    WHERE s.user_id = u.id AND e.event_key = current_edition() AND e.visibility = 'visible'
     ORDER BY s.joined_at, s.id LIMIT 1) AS affiliation,
   (SELECT e.logo_url FROM sponsors s JOIN enterprises e ON e.id = s.enterprise_id
-    WHERE s.user_id = u.id AND e.event_key = current_edition()
+    WHERE s.user_id = u.id AND e.event_key = current_edition() AND e.visibility = 'visible'
     ORDER BY s.joined_at, s.id LIMIT 1) AS affiliation_logo_url,
   (SELECT e.logo_negative_url FROM sponsors s JOIN enterprises e ON e.id = s.enterprise_id
-    WHERE s.user_id = u.id AND e.event_key = current_edition()
+    WHERE s.user_id = u.id AND e.event_key = current_edition() AND e.visibility = 'visible'
     ORDER BY s.joined_at, s.id LIMIT 1) AS affiliation_logo_negative_url,
   COALESCE((SELECT jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name) ORDER BY lower(t.name), t.id)
               FROM helper_topics ht JOIN help_topics t ON t.id = ht.topic_id
@@ -670,8 +670,13 @@ export async function mayOpenRequester(
   requesterId: number,
 ): Promise<boolean> {
   const viewerId = req.userId as number;
-  if (await userHasCapability(getRequestAuthorizationContext(req), CAPABILITIES.HELPDESK_MANAGE))
-    return true;
+  if (await userHasCapability(getRequestAuthorizationContext(req), CAPABILITIES.HELPDESK_MANAGE)) {
+    const { rows } = await db.query(
+      "SELECT 1 FROM help_requests WHERE requester_id = $1 AND event_key = current_edition() LIMIT 1",
+      [requesterId],
+    );
+    return rows.length > 0;
+  }
   const limit = await challengeLimit(db, viewerId);
   const { rows } = await db.query(
     `SELECT 1 FROM help_requests hr

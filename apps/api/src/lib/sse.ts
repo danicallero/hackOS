@@ -70,6 +70,9 @@ const closedForShutdown = new WeakSet<FastifyReply>();
 // Backpressure (#540): tracks a reply currently waiting to drain, so repeat
 // writes to the same slow client are skipped instead of piling up.
 const draining = new Map<FastifyReply, NodeJS.Timeout>();
+// Replies that missed an event while draining; ended once they drain so the
+// client reconnects and refetches.
+const missedEvents = new WeakSet<FastifyReply>();
 
 new client.Gauge({
   name: "hackos_sse_local_connections",
@@ -213,7 +216,12 @@ function assertPayloadFreePublicInvalidation(topic: string, type: string, data: 
  * `drain`.
  */
 function writeChunk(reply: FastifyReply, chunk: string): void {
-  if (draining.has(reply)) return;
+  if (reply.raw.writableEnded) return;
+  if (draining.has(reply)) {
+    // Comment frames (heartbeat, greeting) carry nothing to lose.
+    if (!chunk.startsWith(":")) missedEvents.add(reply);
+    return;
+  }
   sseWritesTotal.inc({
     kind: chunk.startsWith(": ping")
       ? "heartbeat"
@@ -234,6 +242,7 @@ function writeChunk(reply: FastifyReply, chunk: string): void {
   reply.raw.once("drain", () => {
     clearTimeout(timer);
     draining.delete(reply);
+    if (missedEvents.has(reply)) reply.raw.end();
   });
   draining.set(reply, timer);
 }
@@ -406,6 +415,12 @@ async function attachSubscriptions(
 ): Promise<void> {
   if (shuttingDown) throw new ServiceUnavailableError("SSE is moving to another API replica");
   await ensureRelay();
+  // The client can leave during the awaits above; `close` has then already
+  // fired, so nothing registered below would ever be released.
+  if (reply.raw.destroyed || req.raw?.socket?.destroyed) {
+    reply.hijack();
+    return;
+  }
   const topics = [...new Set(subscriptions.map((subscription) => subscription.topic))];
   if (globalConnCount >= config.SSE_MAX_CONNECTIONS_GLOBAL) {
     sseRejectionsTotal.inc({ scope: "global" });
@@ -473,6 +488,8 @@ async function attachSubscriptions(
       clearTimeout(timer);
       draining.delete(reply);
       sseDisconnectsTotal.inc({ reason: "slow_client" });
+    } else if (missedEvents.has(reply)) {
+      sseDisconnectsTotal.inc({ reason: "missed_events" });
     } else if (closedForShutdown.has(reply)) {
       sseDisconnectsTotal.inc({ reason: "shutdown" });
     } else {
@@ -497,25 +514,25 @@ async function attachSubscriptions(
   });
 }
 
-/**
- * Release every local SSE stream before this replica exits (#1327). Each
- * stream ends cleanly at a random moment within `spreadMs`, so the clients'
- * reconnect-and-refetch recovery reaches the remaining replica spread out
- * instead of as a single burst. Events published while a client reconnects
- * are not replayed; the refetch on reopen is the recovery contract.
- */
-export async function closeAllSseStreams(spreadMs: number): Promise<void> {
-  shuttingDown = true;
+function localReplies(): Set<FastifyReply> {
   const replies = new Set<FastifyReply>();
   for (const conns of localSubscribers.values()) for (const reply of conns) replies.add(reply);
+  return replies;
+}
+
+/** End each stream cleanly at a random moment within `spreadMs`. */
+async function endStreams(
+  spreadMs: number,
+  onEnd: (reply: FastifyReply) => void = () => undefined,
+): Promise<void> {
   await Promise.all(
-    [...replies].map(
+    [...localReplies()].map(
       (reply) =>
         new Promise<void>((resolve) => {
           if (reply.raw.destroyed || reply.raw.writableEnded) return resolve();
           const timer = setTimeout(
             () => {
-              closedForShutdown.add(reply);
+              onEnd(reply);
               reply.raw.end();
             },
             Math.floor(Math.random() * spreadMs),
@@ -527,4 +544,23 @@ export async function closeAllSseStreams(spreadMs: number): Promise<void> {
         }),
     ),
   );
+}
+
+// Events published while the relay was disconnected never arrive, and failed
+// publishes leave no sequence gap: end the streams so clients refetch (H41, H42).
+// The first `ready` precedes `relayStarted`, so only reconnects reach this.
+valkeySub.on("ready", () => {
+  if (relayStarted) void endStreams(config.SSE_DRAIN_SPREAD_MS);
+});
+
+/**
+ * Release every local SSE stream before this replica exits (#1327). Each
+ * stream ends cleanly at a random moment within `spreadMs`, so the clients'
+ * reconnect-and-refetch recovery reaches the remaining replica spread out
+ * instead of as a single burst. Events published while a client reconnects
+ * are not replayed; the refetch on reopen is the recovery contract.
+ */
+export async function closeAllSseStreams(spreadMs: number): Promise<void> {
+  shuttingDown = true;
+  await endStreams(spreadMs, (reply) => closedForShutdown.add(reply));
 }

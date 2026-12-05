@@ -20,9 +20,10 @@ export async function checkResendVerificationRateLimit(email: string): Promise<R
   const normalized = email.trim().toLowerCase();
   const cooldownKey = `identity:verify-resend:cooldown:${normalized}`;
 
-  const cooldownTtl = await valkey.ttl(cooldownKey);
-  if (cooldownTtl > 0) {
-    return { allowed: false, retryAfterSeconds: cooldownTtl };
+  const acquired = await valkey.set(cooldownKey, "1", "EX", COOLDOWN_SECONDS, "NX");
+  if (!acquired) {
+    const ttl = await valkey.ttl(cooldownKey);
+    return { allowed: false, retryAfterSeconds: ttl > 0 ? ttl : COOLDOWN_SECONDS };
   }
 
   const result = await consumeRateLimit("verify-resend", normalized, {
@@ -30,9 +31,9 @@ export async function checkResendVerificationRateLimit(email: string): Promise<R
     max: MAX_PER_WINDOW,
   });
   if (!result.allowed) {
+    await valkey.del(cooldownKey);
     return result;
   }
 
-  await valkey.set(cooldownKey, "1", "EX", COOLDOWN_SECONDS);
   return { allowed: true };
 }

@@ -1,7 +1,11 @@
+import { CAPABILITIES } from "@hackos/shared/capabilities";
+import type { Language } from "@hackos/shared/locale";
 import { config } from "../../config.js";
 import { type Queryable, withTransaction } from "../../db/pool.js";
 import { isScopedEditionClosed } from "../../lib/edition.js";
+import { translateEmail } from "../../lib/i18n.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
+import { attendeeScheduleAudiencesForUsers, type ScheduleAudience } from "../logistics/schedule.js";
 import { readNotificationAutomationSettings } from "./automation-settings.js";
 import {
   DEFAULT_CHANNELS,
@@ -10,6 +14,7 @@ import {
   REMINDER_CHANNEL_CATEGORY,
   resolveChannelsMany,
 } from "./service.js";
+import { normalizeLanguage } from "./templates.js";
 
 // H51: opting in (`schedule:<id>` or `schedule:type:<kind>`) is a plain membership marker (any
 // enabled=true row), unlike notify()'s default-enabled fallback. Channels come from the shared
@@ -49,29 +54,47 @@ async function usersCoveredByLocalReminders(
 interface DueScheduleRow {
   id: number;
   title: string;
+  title_i18n: Record<string, string | null> | null;
+  audiences: string[];
   location: string | null;
   starts_at: Date;
   type: string | null;
 }
 
-/**
- * Renders a compact, human time for reminder copy ("Sat, 08:20") instead of
- * the raw ISO instant — the latter reads fine in an API response but is
- * useless in a push notification header (see issue: notif showed
- * "starts at 2026-07-18T06:20:00.000Z" verbatim). Formatted in the event's
- * configured timezone, with a fixed en-GB/24h locale: reminders fan out to
- * many recipients across languages in one pass (vars are shared, not
- * per-recipient), so this stays legible regardless of the reader's language
- * rather than picking one user's locale for everyone.
- */
-function formatStartsAt(startsAt: Date, timezone: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
+const DATE_LOCALES: Record<Language, string> = { en: "en-GB", es: "es-ES", gl: "gl-ES" };
+
+function formatStartsAt(startsAt: Date, timezone: string, language: Language): string {
+  return new Intl.DateTimeFormat(DATE_LOCALES[language], {
     weekday: "short",
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
     timeZone: timezone,
   }).format(startsAt);
+}
+
+async function visibleAudienceLanguages(
+  client: Queryable,
+  userIds: number[],
+  itemAudiences: string[],
+): Promise<Map<number, Language>> {
+  if (userIds.length === 0) return new Map();
+  const { rows } = await client.query<{ id: number; language: string | null; staff: boolean }>(
+    `SELECT u.id, u.language,
+            EXISTS (SELECT 1 FROM user_effective_capabilities uec
+                     WHERE uec.user_id = u.id AND uec.capability = ANY($2::text[])) AS staff
+       FROM users u WHERE u.id = ANY($1::int[])`,
+    [userIds, [CAPABILITIES.SCHEDULE_READ, CAPABILITIES.SCHEDULE_MANAGE, CAPABILITIES.ADMIN_ALL]],
+  );
+  const audiences = await attendeeScheduleAudiencesForUsers(userIds, client);
+  return new Map(
+    rows
+      .filter(
+        (u) =>
+          u.staff || itemAudiences.some((a) => audiences.get(u.id)?.has(a as ScheduleAudience)),
+      )
+      .map((u) => [u.id, normalizeLanguage(u.language)]),
+  );
 }
 
 export async function runScheduleRemindersOnce(): Promise<{ reminded: number; notified: number }> {
@@ -82,8 +105,9 @@ export async function runScheduleRemindersOnce(): Promise<{ reminded: number; no
     // Workers ignore a closed edition (multi-edition plan).
     if (await isScopedEditionClosed(client)) return { reminded: 0, notified: 0 };
     const { rows } = await client.query(
-      `SELECT id, title, location, starts_at, type FROM schedule
+      `SELECT id, title, title_i18n, audiences, location, starts_at, type FROM schedule
         WHERE visibility = 'shown'
+          AND (publish_at IS NULL OR publish_at <= now())
           AND event_key = current_edition()
           AND reminded_at IS NULL
           AND starts_at > now()
@@ -138,10 +162,13 @@ export async function runScheduleRemindersOnce(): Promise<{ reminded: number; no
           row.starts_at.getTime(),
           automation.scheduleReminderLeadMinutes,
         );
-        const startsAtLabel = formatStartsAt(row.starts_at, timezone);
-        const locationLine = row.location ? `\n\nLocation: ${row.location}` : "";
         const locationSuffix = row.location ? ` · ${row.location}` : "";
-        const audienceIds = (audienceRows as { user_id: number }[]).map((a) => a.user_id);
+        const languages = await visibleAudienceLanguages(
+          client,
+          (audienceRows as { user_id: number }[]).map((a) => a.user_id),
+          row.audiences,
+        );
+        const audienceIds = [...languages.keys()];
         const resolvedByUser = await resolveChannelsMany(
           client,
           audienceIds.map((userId) => ({
@@ -158,6 +185,7 @@ export async function runScheduleRemindersOnce(): Promise<{ reminded: number; no
             ? resolved.filter((channel) => channel !== "push")
             : resolved;
           if (channels.length === 0) return;
+          const language = languages.get(userId) as Language;
           reminders.push({
             userId,
             category,
@@ -165,10 +193,12 @@ export async function runScheduleRemindersOnce(): Promise<{ reminded: number; no
             payload: {
               template: "schedule.reminder",
               vars: {
-                title: row.title,
-                locationLine,
+                title: row.title_i18n?.[language] || row.title_i18n?.en || row.title,
+                locationLine: row.location
+                  ? `\n\n${translateEmail("mail.schedule.reminder.location", language, { location: row.location })}`
+                  : "",
                 locationSuffix,
-                startsAtLabel,
+                startsAtLabel: formatStartsAt(row.starts_at, timezone, language),
               },
             },
           });

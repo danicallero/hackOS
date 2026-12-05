@@ -1349,6 +1349,8 @@
   "fieldMustBeString": "Introduce un texto.",
   "fieldMustBeUniversity": "Selecciona unha universidade válida.",
   "fieldMustBeCity": "Selecciona unha cidade, provincia e país.",
+  "fieldMustBeImageList": "Sube imaxes.",
+  "fieldTooManyImages": "Quita algunhas imaxes.",
   "tooShort": "É demasiado curto.",
   "tooLong": "É demasiado longo.",
   "invalidFormat": "O formato non é válido.",

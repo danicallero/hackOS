@@ -3,7 +3,7 @@ import type { Readable } from "node:stream";
 import type { MultipartFile } from "@fastify/multipart";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { BadRequestError, NotFoundError } from "./errors.js";
-import { deleteObject, getObject } from "./storage.js";
+import { deleteObject, getObjectIfPresent } from "./storage.js";
 
 /**
  * Private profile objects (#934, #935): the account photo and the directory
@@ -127,13 +127,8 @@ export async function sendProfileObject(
   key: string,
   options: { contentType: string; cacheControl: string; filename?: string },
 ): Promise<FastifyReply> {
-  let object: Awaited<ReturnType<typeof getObject>>;
-  try {
-    object = await getObject(key);
-  } catch {
-    throw new NotFoundError("File not found");
-  }
-  if (!object.Body) throw new NotFoundError("File not found");
+  const object = await getObjectIfPresent(key);
+  if (!object?.Body) throw new NotFoundError("File not found");
   reply.header("content-type", options.contentType);
   if (object.ContentLength != null) reply.header("content-length", String(object.ContentLength));
   reply.header("cache-control", options.cacheControl);

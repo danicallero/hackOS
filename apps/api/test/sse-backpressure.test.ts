@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import { EVENTS } from "@hackos/shared/events";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
 /**
  * #540: a slow SSE client (write() never drains) gets disconnected instead
@@ -16,7 +16,7 @@ process.env.SSE_MAX_CONNECTIONS_PER_TOPIC = "2";
 
 const { subscribe, subscribeMany, broadcast } = await import("../src/lib/sse.js");
 const { TooManyRequestsError } = await import("../src/lib/errors.js");
-const { closeValkey } = await import("../src/lib/valkey.js");
+const { closeValkey, valkeySub } = await import("../src/lib/valkey.js");
 
 afterAll(async () => {
   await closeValkey();
@@ -26,6 +26,8 @@ type FakeRaw = EventEmitter & {
   write: (chunk: string) => boolean;
   writeHead: (...args: unknown[]) => void;
   destroy: () => void;
+  end: () => void;
+  destroyed?: boolean;
 };
 
 function fakeReply(writeReturns: () => boolean): FastifyReply {
@@ -33,6 +35,7 @@ function fakeReply(writeReturns: () => boolean): FastifyReply {
   raw.write = writeReturns;
   raw.writeHead = () => undefined;
   raw.destroy = () => raw.emit("close");
+  raw.end = () => raw.emit("close");
   return { raw, getHeaders: () => ({}) } as unknown as FastifyReply;
 }
 
@@ -71,6 +74,57 @@ describe("SSE backpressure (#540)", () => {
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(closed).toBe(false);
     (reply.raw as FakeRaw).destroy();
+  });
+});
+
+describe("SSE recovery (H41, H42)", () => {
+  it("closes a stream that skipped an event while draining, once it drains", async () => {
+    let ok = false;
+    const reply = fakeReply(() => ok);
+    let closed = false;
+    reply.raw.on("close", () => {
+      closed = true;
+    });
+    const delivered = new Promise<void>((resolve) => {
+      valkeySub.once("pmessage", () => resolve());
+    });
+
+    await subscribe("bp-missed-event", fakeReq("10.10.50.1"), reply);
+    await broadcast("bp-missed-event", EVENTS.DOMAIN_CHANGED, {});
+    await delivered;
+    ok = true;
+    (reply.raw as FakeRaw).emit("drain");
+
+    expect(closed).toBe(true);
+  });
+
+  it("ends open streams when the relay reconnects", async () => {
+    const reply = fakeReply(() => true);
+    let closed = false;
+    reply.raw.on("close", () => {
+      closed = true;
+    });
+    await subscribe("bp-relay-reconnect", fakeReq("10.10.50.2"), reply);
+    vi.spyOn(Math, "random").mockReturnValue(0);
+
+    valkeySub.emit("ready");
+
+    await expect.poll(() => closed).toBe(true);
+    vi.restoreAllMocks();
+  });
+
+  it("holds no budget for a client that left before the stream attached", async () => {
+    const req = fakeReq("10.10.50.3");
+    for (let i = 0; i < 3; i++) {
+      const reply = fakeReply(() => true);
+      (reply.raw as FakeRaw).destroyed = true;
+      Object.assign(reply, { hijack: () => undefined });
+      await subscribe(`bp-gone-${i}`, req, reply);
+    }
+
+    const live = fakeReply(() => true);
+    await expect(subscribe("bp-gone-live", req, live)).resolves.toBeUndefined();
+    (live.raw as FakeRaw).destroy();
   });
 });
 

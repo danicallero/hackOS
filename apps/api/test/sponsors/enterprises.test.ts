@@ -432,6 +432,43 @@ describe("enterprise membership (M4)", () => {
     expect(after.json().members).toHaveLength(0);
   });
 
+  it("keeps a member row that authors challenges as an unlinked anchor when removed (H43)", async () => {
+    const a = await getApp();
+    const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
+    const entId = await makeEnterprise(admin, "AnchorCo");
+    const author = await createUser();
+    const plain = await createUser();
+    await linkSponsor(author, entId);
+    await linkSponsor(plain, entId);
+    const sponsor = await pool.query(
+      `SELECT id FROM sponsors WHERE enterprise_id = $1 AND user_id = $2`,
+      [entId, author],
+    );
+    await pool.query(`INSERT INTO challenges (author, title) VALUES ($1, 'Authored')`, [
+      sponsor.rows[0].id,
+    ]);
+
+    for (const userId of [author, plain]) {
+      const res = await a.inject({
+        method: "DELETE",
+        url: `/api/enterprises/${entId}/members/${userId}`,
+        headers: asUser(admin),
+      });
+      expect(res.statusCode).toBe(200);
+    }
+    const rows = await pool.query(`SELECT id, user_id FROM sponsors WHERE enterprise_id = $1`, [
+      entId,
+    ]);
+    expect(rows.rows).toEqual([{ id: sponsor.rows[0].id, user_id: null }]);
+
+    const again = await a.inject({
+      method: "DELETE",
+      url: `/api/enterprises/${entId}/members/${author}`,
+      headers: asUser(admin),
+    });
+    expect(again.statusCode).toBe(404);
+  });
+
   it("requires SPONSORS_MANAGE to add members; 404 for unknown user/enterprise", async () => {
     const a = await getApp();
     const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
@@ -509,6 +546,45 @@ describe("enterprise membership (M4)", () => {
     const namesAfter = pubAfter.json().items.map((s: { name: string }) => s.name);
     expect(namesAfter).not.toContain("Bulk One");
     expect(namesAfter).toContain("Bulk Two");
+  });
+
+  it("bulk visibility changes clear a pending available_from (H45)", async () => {
+    const a = await getApp();
+    const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
+    const { rows } = await pool.query(
+      `INSERT INTO enterprises (name, visibility, available_from)
+       VALUES ('Trigger Hidden', 'hidden', now() - interval '1 minute'),
+              ('Trigger Visible', 'visible', now() - interval '1 minute')
+       RETURNING id, name`,
+    );
+    const idOf = (name: string) => rows.find((r) => r.name === name).id as number;
+
+    for (const [name, visible] of [
+      ["Trigger Hidden", true],
+      ["Trigger Visible", false],
+    ] as const) {
+      const res = await a.inject({
+        method: "POST",
+        url: "/api/enterprises/visibility",
+        headers: asUser(admin),
+        payload: { ids: [idOf(name)], visible },
+      });
+      expect(res.statusCode).toBe(200);
+    }
+    const after = await pool.query(
+      `SELECT name, visibility, available_from FROM enterprises WHERE id = ANY($1::int[])`,
+      [rows.map((r) => r.id)],
+    );
+    expect(after.rows.every((r) => r.available_from === null)).toBe(true);
+
+    const { runScheduledVisibilityPublisherOnce } = await import(
+      "../../src/modules/challenges/visibility-publisher.js"
+    );
+    await runScheduledVisibilityPublisherOnce();
+    const hidden = await pool.query(`SELECT visibility FROM enterprises WHERE id = $1`, [
+      idOf("Trigger Visible"),
+    ]);
+    expect(hidden.rows[0].visibility).toBe("hidden");
   });
 
   it("keeps synthetic sponsor graphs scoped to synthetic operators", async () => {

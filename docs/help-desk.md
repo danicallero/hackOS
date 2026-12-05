@@ -179,7 +179,8 @@ open / claimed ──cancel (requester)──▶ cancelled
 
 **Requester profile and presence.** `GET /api/helpdesk/requests/:id` adds
 `requesterProfile` (the requester's directory entry) for helpers the request
-was routed to, its claimer and `helpdesk:manage`, only while the requester
+was routed to, its claimer and `helpdesk:manage` (only for requesters with a
+request in the current edition), only while the requester
 shares their public profile; the requester's photo and CV routes open for the
 same viewers. A resolved request is a presence checkpoint at `resolved_at`
 for the claimer and the requester (see the logistics section of

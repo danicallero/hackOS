@@ -309,6 +309,18 @@ export interface EmailPayload {
   language?: string;
 }
 
+/** True when the channel has a registered template or caller-written text to send. */
+export function hasRenderableContent(payload: EmailPayload, channel: "email" | "push"): boolean {
+  if (typeof payload.subject === "string" || typeof payload.body === "string") return true;
+  const { template } = payload;
+  if (!template) return false;
+  return (
+    template === "generic" ||
+    emailTemplateExists(`mail.${template}.subject`, "en") ||
+    (channel === "push" && emailTemplateExists(`push.${template}.title`, "en"))
+  );
+}
+
 /** Renders subject/html/text for a template + language. Never throws — unknown template = generic. */
 export function renderEmailTemplate(payload: EmailPayload, language: Language): RenderedEmail {
   let templateName =

@@ -130,8 +130,12 @@ async function assertCodeFree(
       code: "stand_tag_in_use",
       usedBy: rows[0].used_by,
     });
-  const { rows: previous } = await db.query<{ id: number; enterprise_id: number }>(
-    `SELECT t.id, t.enterprise_id FROM sponsor_stand_tags t WHERE t.code = $1 FOR UPDATE OF t`,
+  const { rows: previous } = await db.query<{ id: number; enterprise_id: number; status: string }>(
+    `SELECT t.id, t.enterprise_id, ed.status
+       FROM sponsor_stand_tags t
+       JOIN enterprises e ON e.id = t.enterprise_id
+       JOIN editions ed ON ed.event_key = e.event_key
+      WHERE t.code = $1 FOR UPDATE OF t`,
     [code],
   );
   if (!previous[0]) return null;
@@ -141,7 +145,7 @@ async function assertCodeFree(
         target.enterpriseId,
       ])
     : { rows: [] };
-  if (!ok[0])
+  if (!ok[0] || previous[0].status !== "closed")
     throw new ConflictError(IN_USE_MESSAGE.stand, { code: "stand_tag_in_use", usedBy: "stand" });
   return { id: Number(previous[0].id), enterpriseId: Number(previous[0].enterprise_id) };
 }

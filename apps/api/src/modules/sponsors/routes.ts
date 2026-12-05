@@ -170,7 +170,8 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
       schema: {
         body: bulkVisibilityBody,
         summary: "Set enterprise visibility",
-        description: "Globally reveals or hides sponsor enterprises (H45).",
+        description:
+          "Globally reveals or hides sponsor enterprises and clears their pending scheduled reveal (H45).",
       },
     },
     async (req) => setEnterprisesVisibility(req.body.ids, req.body.visible, req.userId),

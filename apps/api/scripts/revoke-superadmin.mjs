@@ -1,4 +1,6 @@
-import { requireEmailFlag, withClientTransaction } from "./superadmin-cli.mjs";
+import { Queue } from "bullmq";
+import { Redis } from "ioredis";
+import { lockRoleGraph, requireEmailFlag, withClientTransaction } from "./superadmin-cli.mjs";
 
 /**
  * Revokes superadmin (system:superadmin) from an EXISTING user account (H8).
@@ -19,7 +21,36 @@ import { requireEmailFlag, withClientTransaction } from "./superadmin-cli.mjs";
 
 const email = requireEmailFlag();
 
-const message = await withClientTransaction(async (client) => {
+/** Same queue and job shape as enqueueWalletSync (logistics/wallet-sync.ts, H28). */
+async function enqueueWalletInvalidation(passIds) {
+  if (passIds.length === 0) return;
+  const url = process.env.VALKEY_URL;
+  if (!url) {
+    throw new Error(
+      `Superadmin revoked, but VALKEY_URL is not set: wallet passes ${passIds.join(",")} were voided without notifying devices.`,
+    );
+  }
+  const connection = new Redis(url, { maxRetriesPerRequest: 1, retryStrategy: () => null });
+  const queue = new Queue("logistics.wallet-sync", { connection });
+  try {
+    await queue.add(
+      `sync:invalidate:${passIds.join(",")}`,
+      { passIds, action: "invalidate" },
+      {
+        attempts: 5,
+        backoff: { type: "exponential", delay: 5_000 },
+        removeOnComplete: true,
+        removeOnFail: { age: 24 * 60 * 60, count: 1_000 },
+      },
+    );
+  } finally {
+    await queue.close();
+    connection.disconnect();
+  }
+}
+
+const { message, voidedPassIds } = await withClientTransaction(async (client) => {
+  await lockRoleGraph(client);
   const { rows: users } = await client.query(`SELECT id FROM users WHERE email = $1`, [email]);
   if (!users[0]) {
     throw new Error(`User not found: ${email}`);
@@ -81,23 +112,29 @@ const message = await withClientTransaction(async (client) => {
   // same live-ticket invariant here: historical `tickets` rows remain for
   // audit, while active ticket wallet passes are voided if this was the
   // user's last event-bearing role.
-  await client.query(
+  const { rows: voided } = await client.query(
     `UPDATE wallet_passes
         SET status = 'voided', last_updated_at = now(),
             update_tag = ((extract(epoch FROM now()) * 1000)::bigint)::text
       WHERE user_id = $1 AND purpose = 'ticket' AND status <> 'voided'
+        AND event_key = current_edition()
         AND NOT EXISTS (
           SELECT 1 FROM user_event_access uea WHERE uea.user_id = $1
-        )`,
+        )
+      RETURNING id`,
     [userId],
   );
 
   await client.query(
     `INSERT INTO audit_log (actor_id, entity_type, entity_id, action, source, before)
-     VALUES ($1, 'user', $1::text, 'revoke_superadmin', 'system', $2::jsonb)`,
+     VALUES ($1::int, 'user', $1::text, 'revoke_superadmin', 'system', $2::jsonb)`,
     [userId, JSON.stringify({ email, capability: "*", roleId })],
   );
 
-  return `Revoked superadmin from user #${userId} (${email}) (role #${roleId}).`;
+  return {
+    message: `Revoked superadmin from user #${userId} (${email}) (role #${roleId}).`,
+    voidedPassIds: voided.map((row) => row.id).sort((a, b) => a - b),
+  };
 });
 console.log(message);
+await enqueueWalletInvalidation(voidedPassIds);

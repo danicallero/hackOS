@@ -1180,6 +1180,81 @@ describe("H28 Wallet deployment defaults", () => {
 });
 
 describe("H28 badge rotation syncs both platforms", () => {
+  it.each([
+    "rotate",
+    "remove",
+  ])("lets a registered device refetch the voided pass after %s", async (action) => {
+    const staff = await createUserWithCapabilities([CAPABILITIES.ACCREDIT_SCAN]);
+    const uid = await createUser();
+    const { grantAttendeeRole } = await import("../helpers.js");
+    await grantAttendeeRole(uid, "participant");
+    await assignBadge(uid, "BADGE-REFETCH");
+    await app.inject({
+      method: "GET",
+      url: "/api/me/wallet/apple/badge.pkpass",
+      headers: asUser(uid),
+    });
+    const { pool } = await import("../../src/db/pool.js");
+    const { rows } = await pool.query(
+      `SELECT serial_number, authentication_token FROM wallet_passes WHERE user_id = $1`,
+      [uid],
+    );
+    const serial = rows[0].serial_number;
+    const auth = { authorization: `ApplePass ${rows[0].authentication_token}` };
+    const { PASS_TYPE_IDENTIFIER } = await import("../../src/modules/logistics/wallet-passes.js");
+    const registrations = `/api/wallet/apple/v1/devices/device-void/registrations/${PASS_TYPE_IDENTIFIER}`;
+    await app.inject({
+      method: "POST",
+      url: `${registrations}/${serial}`,
+      headers: auth,
+      payload: { pushToken: "push-void" },
+    });
+    const cursor = (await app.inject({ method: "GET", url: registrations })).json().lastUpdated;
+    const passUrl = `/api/wallet/apple/v1/passes/${PASS_TYPE_IDENTIFIER}/${serial}`;
+    const fresh = await app.inject({ method: "GET", url: passUrl, headers: auth });
+
+    const res = await app.inject({
+      method: "POST",
+      url: `/api/accreditation/${action}`,
+      headers: asUser(staff),
+      payload: {
+        userId: uid,
+        reason: "lost",
+        ...(action === "rotate" ? { newBadgeId: "BADGE-REFETCH-NEW" } : {}),
+      },
+    });
+    expect(res.json().voidedPasses).toBe(1);
+
+    const changed = await app.inject({
+      method: "GET",
+      url: `${registrations}?passesUpdatedSince=${cursor}`,
+    });
+    expect(changed.statusCode).toBe(200);
+    expect(changed.json().serialNumbers).toContain(serial);
+    const refetched = await app.inject({
+      method: "GET",
+      url: passUrl,
+      headers: { ...auth, "if-modified-since": fresh.headers["last-modified"] as string },
+    });
+    expect(refetched.statusCode).toBe(200);
+  });
+
+  it("bounds the Google expiry call with a timeout (H54)", async () => {
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) =>
+      url.includes("oauth2")
+        ? new Response(JSON.stringify({ access_token: "test-token", expires_in: 3600 }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          })
+        : new Response("{}", { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const { expireGoogleObject } = await import("../../src/modules/logistics/google-wallet.js");
+    await expireGoogleObject("test-issuer.timeout");
+    const patch = fetchMock.mock.calls.find(([, init]) => init?.method === "PATCH");
+    expect(patch?.[1]?.signal).toBeInstanceOf(AbortSignal);
+  });
+
   it("pushes the voided Apple pass to its devices and expires the Google object", async () => {
     const staff = await createUserWithCapabilities([CAPABILITIES.ACCREDIT_SCAN]);
     const uid = await createUser();

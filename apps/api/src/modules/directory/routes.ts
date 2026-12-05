@@ -163,7 +163,7 @@ export function registerDirectoryRoutes(app: FastifyInstance): void {
         body: publicProfileBody,
         summary: "Edit a person's public profile",
         description:
-          "User-management moderation: replaces someone's public profile settings with the same body and validation as PUT /api/me/public-profile. Staff may stop sharing (`directoryVisible: false`), which also removes the person from the public TV graph, but never start it: turning it on answers 409 `profile_consent_required`. Audited as `public_profile.updated` with source `admin` and the changed field names only; repeating the stored settings writes nothing. 404 for an unknown or out-of-scope account; accounts being removed (H54) answer 409 (#935, H8, H53).",
+          "User-management moderation: replaces someone's public profile settings with the same body and validation as PUT /api/me/public-profile. Staff may stop sharing (`directoryVisible: false` also removes the person from the public TV graph) but never start it: turning on `directoryVisible`, `shareCv` or any `show*` switch answers 409 `profile_consent_required`. Audited as `public_profile.updated` with source `admin` and the changed field names only; repeating the stored settings writes nothing. 404 for an unknown or out-of-scope account; accounts being removed (H54) answer 409 (#935, H8, H53).",
       },
     },
     async (req) => {
@@ -295,7 +295,7 @@ export function registerDirectoryRoutes(app: FastifyInstance): void {
         params: userParams,
         summary: "Download a shared CV",
         description:
-          "Streams the CV of an opted-in person who shares it: their application CV when there is one, otherwise their upload. A hidden profile, an unshared CV and a missing CV all answer 404. Readable only by attendees who saved this person (a speaker or company representative opened without a scan answers 404; the access check runs on every request and the reader must also have event access, #935), and by help desk readers (`helpdesk:request`, `helpdesk:offer` or `helpdesk:coverage`) when the person has a published helper profile and shares their CV, without a badge scan (H61, H63), and by the requester and team members of a request that helper claimed (H64, H66), and by the helpers a help request reached or claimed, for the requester's CV while their public profile and CV are shared (H64, H66).",
+          "Streams the CV of an opted-in person who shares it: their application CV when there is one, otherwise their upload. A hidden profile, an unshared CV and a missing CV all answer 404. Readable only by attendees who saved this person (a speaker or company representative opened without a scan answers 404; the access check runs on every request and the reader must also have event access, #935), and by help desk readers (`helpdesk:request`, `helpdesk:offer` or `helpdesk:coverage`) when the person has a published helper profile and shares their CV, without a badge scan (H61, H63), and by the requester and team members of a request that helper claimed (H64, H66), and by the helpers a help request reached or claimed, and by `helpdesk:manage` for people with a help request this edition, for the requester's CV while their public profile and CV are shared (H64, H66).",
       },
     },
     async (req, reply) => {

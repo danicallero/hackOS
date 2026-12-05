@@ -376,7 +376,8 @@ describe("H63 helper profile detail", () => {
     const viewer = await createUserWithCapabilities(participantCaps);
     const h = await helper([], { scheduled: false, present: false });
     const { rows } = await pool.query(
-      `INSERT INTO enterprises (name, logo_url, logo_negative_url) VALUES ('GPUL', $1, $2) RETURNING id`,
+      `INSERT INTO enterprises (name, visibility, logo_url, logo_negative_url)
+       VALUES ('GPUL', 'visible', $1, $2) RETURNING id`,
       ["https://example.com/logo.png", "https://example.com/logo-dark.png"],
     );
     await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
@@ -389,6 +390,29 @@ describe("H63 helper profile detail", () => {
       affiliationLogoUrl: "https://example.com/logo.png",
       affiliationLogoNegativeUrl: "https://example.com/logo-dark.png",
     });
+  });
+
+  it("shows no affiliation for a hidden enterprise", async () => {
+    const viewer = await createUserWithCapabilities(participantCaps);
+    const h = await helper([], { scheduled: false, present: false });
+    const { rows } = await pool.query(
+      `INSERT INTO enterprises (name, visibility, logo_url, logo_negative_url)
+       VALUES ('Hidden Co', 'hidden', 'https://example.com/a.png', 'https://example.com/b.png')
+       RETURNING id`,
+    );
+    await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+      rows[0].id,
+      h,
+    ]);
+    const hidden = await call("GET", `/api/helpdesk/helpers/${h}`, viewer);
+    expect(hidden.json()).toMatchObject({
+      affiliation: null,
+      affiliationLogoUrl: null,
+      affiliationLogoNegativeUrl: null,
+    });
+    await pool.query(`UPDATE enterprises SET visibility = 'visible' WHERE id = $1`, [rows[0].id]);
+    const visible = await call("GET", `/api/helpdesk/helpers/${h}`, viewer);
+    expect(visible.json()).toMatchObject({ affiliation: "Hidden Co" });
   });
 
   it("returns the public-profile entry honoring switches, without scan consent or diary rows", async () => {
@@ -760,6 +784,23 @@ describe("H66 claiming", () => {
       "claimed",
       "resolved",
     ]);
+  });
+
+  it("does not notify a claimer whose account is being removed when the request resolves (H54)", async () => {
+    const { p, helpers, id } = await openRequest();
+    const h = helpers[0] as number;
+    await call("POST", `/api/helpdesk/requests/${id}/claim`, h, { mode: "on_my_way" });
+    await pool.query(`UPDATE users SET account_state = 'removal_pending' WHERE id = $1`, [h]);
+    // The H54 trigger normally blocks writes to a row that still references the pending user.
+    await pool.query(`ALTER TABLE help_requests DISABLE TRIGGER h54_active_user_claimed_by`);
+    let resolved: Awaited<ReturnType<typeof call>>;
+    try {
+      resolved = await call("POST", `/api/helpdesk/requests/${id}/resolve`, p);
+    } finally {
+      await pool.query(`ALTER TABLE help_requests ENABLE TRIGGER h54_active_user_claimed_by`);
+    }
+    expect(resolved.json()).toMatchObject({ status: "resolved" });
+    expect((await outbox(h)).filter((n) => n.kind === "request_resolved")).toHaveLength(0);
   });
 
   it("tells the claimer when the requester cancels", async () => {
@@ -1360,6 +1401,43 @@ describe("H64-H66 requester profile for helpers", () => {
       [p],
     );
     expect((await call("GET", `/api/directory/${p}/cv`, routed)).statusCode).toBe(404);
+  });
+
+  it("lets helpdesk:manage open the CV only of people with a request this edition", async () => {
+    const withRequest = await createUserWithCapabilities(participantCaps);
+    const withoutRequest = await createUserWithCapabilities(participantCaps);
+    const manager = await createUserWithCapabilities([CAPABILITIES.HELPDESK_MANAGE]);
+    const t = await topic("Cv topic", withRequest);
+    await helper([t]);
+    await ask(withRequest, t);
+    const { putObject } = await import("../../src/lib/storage.js");
+    const pdf = Buffer.from("%PDF-1.4\n%%EOF\n");
+    for (const userId of [withRequest, withoutRequest]) {
+      await share(userId);
+      const stored = `profiles/${userId}/cv/${crypto.randomUUID().replaceAll("-", "")}.pdf`;
+      await putObject(stored, pdf, "application/pdf");
+      await pool.query(
+        `UPDATE user_public_profiles SET share_cv = true, cv_key = $2, cv_filename = 'cv.pdf', cv_uploaded_at = now()
+          WHERE user_id = $1`,
+        [userId, stored],
+      );
+    }
+    const allowed = await call("GET", `/api/directory/${withRequest}/cv`, manager);
+    expect(allowed.statusCode).toBe(200);
+    expect(allowed.rawPayload.equals(pdf)).toBe(true);
+    expect((await call("GET", `/api/directory/${withoutRequest}/cv`, manager)).statusCode).not.toBe(
+      200,
+    );
+
+    await pool.query(
+      `INSERT INTO editions (event_key, name, status) VALUES ('prev', 'Prev', 'active')`,
+    );
+    await pool.query(`UPDATE help_requests SET event_key = 'prev' WHERE requester_id = $1`, [
+      withRequest,
+    ]);
+    expect((await call("GET", `/api/directory/${withRequest}/cv`, manager)).statusCode).not.toBe(
+      200,
+    );
   });
 
   it("keeps a limited sponsor away from requests without their challenge", async () => {

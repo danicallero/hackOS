@@ -29,6 +29,8 @@ import { type RepositoryAccessScope, repositoryIdsForScope } from "./access.js";
 import { nativeEditable, nativeForm, nativeProjects, snapshotProjectSubmission } from "./native.js";
 import { assertProjectWindow, canViewGallery, projectPhase } from "./policy.js";
 
+const TERMINAL_QUEUE_STATUSES = ["cancelled", "disqualified", "completed"];
+
 interface EnqueueOutcome {
   entry: Record<string, unknown> & { id: number; challenge_id: number };
   inserted: boolean;
@@ -75,7 +77,7 @@ export async function enqueueRepoOnChallenge(
   );
   if (existing.rows[0]) {
     const entry = existing.rows[0] as { id: number; status: string };
-    if (!["cancelled", "disqualified", "completed"].includes(entry.status)) return null;
+    if (!TERMINAL_QUEUE_STATUSES.includes(entry.status)) return null;
     const position = await allocatePosition();
     const revived = await client.query(
       `UPDATE queue_entries
@@ -829,7 +831,8 @@ export async function removeRepoChallenge(
       action: "challenge_remove",
       before: { challengeId },
     });
-    if (!old.rows[0]) return null;
+    // Finished entries keep their result.
+    if (!old.rows[0] || TERMINAL_QUEUE_STATUSES.includes(old.rows[0].status)) return null;
     const status = ["waiting", "called"].includes(old.rows[0].status)
       ? "cancelled"
       : "disqualified";
@@ -931,7 +934,7 @@ export async function bulkRemoveRepoChallenge(actorId: number, challengeId: numb
       `SELECT r.id AS repo_id,
               (EXISTS(SELECT 1 FROM project_challenges pc WHERE pc.repo_id=r.id AND pc.challenge_id=$1)
                OR EXISTS(SELECT 1 FROM queue_entries qe WHERE qe.repo_id=r.id AND qe.challenge_id=$1
-                           AND qe.status NOT IN('cancelled','disqualified'))) AS active
+                           AND qe.status NOT IN('cancelled','disqualified','completed'))) AS active
          FROM repos r
         WHERE r.is_test_account=$2
           AND r.event_key=(SELECT event_key FROM challenges WHERE id=$1)
@@ -961,7 +964,9 @@ export async function bulkRemoveRepoChallenge(actorId: number, challengeId: numb
     );
     const { rows: old } = await db.query(
       `SELECT id,status FROM queue_entries
-        WHERE challenge_id=$1 AND repo_id=ANY($2::int[]) ORDER BY id FOR UPDATE`,
+        WHERE challenge_id=$1 AND repo_id=ANY($2::int[])
+          AND status NOT IN('cancelled','disqualified','completed')
+        ORDER BY id FOR UPDATE`,
       [challengeId, repoIds],
     );
     await auditMany(
@@ -999,6 +1004,18 @@ export async function bulkRemoveRepoChallenge(actorId: number, challengeId: numb
         old.map((o: { status: string }) => o.status),
         next,
       ],
+    );
+    // plan/07 invariant 5: one audit row per queue entry, next to its history row.
+    await auditMany(
+      db,
+      old.map((o: { id: number; status: string }, i: number) => ({
+        actorId,
+        entityType: "queue_entry",
+        entityId: o.id,
+        action: "remove_from_challenge",
+        before: { status: o.status },
+        after: { status: next[i] },
+      })),
     );
     await compactQueueGroupPositions(db, challengeId);
     result.updated = entries;

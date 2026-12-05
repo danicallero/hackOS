@@ -22,6 +22,30 @@ describe("csv", () => {
     expect(csvCell(new Date("2026-01-02T03:04:05Z"))).toBe("2026-01-02T03:04:05.000Z");
   });
 
+  it("prefixes formula-like text, including a leading tab or carriage return (H54)", () => {
+    expect(csvCell("=1+1")).toBe("'=1+1");
+    expect(csvCell("+cmd")).toBe("'+cmd");
+    expect(csvCell("-cmd")).toBe("'-cmd");
+    expect(csvCell("@SUM(A1)")).toBe("'@SUM(A1)");
+    expect(csvCell("  =1+1")).toBe("'  =1+1");
+    expect(csvCell("\t=1+1")).toBe("'\t=1+1");
+    expect(csvCell("\r=1+1")).toBe('"\'\r=1+1"');
+    expect(csvCell("=A,B")).toBe(`"'=A,B"`);
+  });
+
+  it("leaves numbers, signed numeric text and E.164 phones as plain values", () => {
+    expect(csvCell(-5)).toBe("-5");
+    expect(csvCell("-5.25")).toBe("-5.25");
+    expect(csvCell("+34600111222")).toBe("+34600111222");
+    expect(csvCell("+34 600 111 222")).toBe("'+34 600 111 222");
+    expect(csvCell("+0123456")).toBe("'+0123456");
+    expect(csvCell("-1+1")).toBe("'-1+1");
+  });
+
+  it("escapes header cells too", () => {
+    expect(toCsv(["=evil", "ok"], [["a", "b"]])).toBe("\uFEFF'=evil,ok\r\na,b\r\n");
+  });
+
   it("renders a BOM-prefixed CRLF document", () => {
     expect(toCsv(["a", "b"], [["x\ry", 1]])).toBe('﻿a,b\r\n"x\ry",1\r\n');
   });

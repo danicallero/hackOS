@@ -227,7 +227,8 @@ export function registerChallengeRoutes(app: FastifyInstance): void {
       schema: {
         body: bulkVisibilityBody,
         summary: "Set challenge visibility",
-        description: "Globally reveals or hides selected challenges (H45).",
+        description:
+          "Globally reveals or hides selected challenges and clears their pending scheduled reveal; each is versioned and audited (H44, H45).",
       },
     },
     async (req) => setChallengesVisibility(req.body.ids, req.body.visible, req.userId as number),

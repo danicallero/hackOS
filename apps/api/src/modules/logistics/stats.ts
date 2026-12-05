@@ -113,11 +113,16 @@ export async function accreditationCountsByRole() {
  */
 export async function hourlyFlow() {
   const accreditations = await pool.query<{ bucket: Date; n: number }>(
-    `SELECT date_trunc('hour', badge_assigned_at) AS bucket, count(*)::int AS n
-       FROM users
-      WHERE badge_event_key = current_edition()
-        AND account_state = 'active' AND anonymized_at IS NULL
-        AND is_test_account = false
+    `SELECT date_trunc('hour', first_check_in) AS bucket, count(*)::int AS n
+       FROM (
+         SELECT min(c.checked_in_at) AS first_check_in
+           FROM check_in_logs c
+           JOIN users u ON u.id = c.user_id
+            AND u.account_state = 'active' AND u.anonymized_at IS NULL
+            AND u.is_test_account = false
+          WHERE c.event_key = current_edition()
+          GROUP BY c.user_id
+       ) AS accredited
       GROUP BY 1 ORDER BY 1`,
   );
   const scans = await pool.query<{ bucket: Date; meal: boolean; n: number }>(

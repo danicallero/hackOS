@@ -231,7 +231,7 @@ export function registerUniversityRoutes(app: FastifyInstance): void {
         body: z.object({ targetId: z.number().int().positive() }),
         summary: "Consolidate duplicate universities",
         description:
-          "Staff-only consolidation of two university catalog rows. Every affected profile and application response is reassigned to the retained university before the duplicate row is deleted.",
+          "Staff-only consolidation of two university catalog rows. Every affected application response is reassigned to the retained university before the duplicate row is deleted.",
       },
     },
     async (req) => normalizeUniversity(req.userId as number, req.params.id, req.body.targetId),

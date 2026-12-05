@@ -60,6 +60,10 @@ the account language.
 
 ## Gating rules
 
+Once the current edition is closed no kind is live: `GET
+/api/me/live-activities` returns nothing and the worker ends the open
+activities without an alert.
+
 ### Queue (H38)
 
 - Exists only while the judging window is open:
@@ -122,7 +126,7 @@ the account language.
   (review fixture) operator counts only synthetic subjects, and a real
   operator only real ones.
 - `accredited` (live only, H24/H25): the denominator of `scanned`, active
-  accounts with a badge, the desk's `accredited` (`loadAccreditationCounts`,
+  accounts with a badge of the current edition, the desk's `accredited` (`loadAccreditationCounts`,
   read once per tick and shared with the desk): the people the operator's
   people finder lists with a badge (`scannerSubjectScope`).
   Upcoming activities get `null`; they show the countdown. **Decision:** this
@@ -174,8 +178,8 @@ the account language.
   Event Director), so Organizer, Day Staff or a role holding only `*` get no
   countdown unless organizers tick them in the editor (and, without `*`,
   grant `queue:status`).
-- `submission`: every project the user is an active member of (`submissions`,
-  H54 boundary included). `submitted` only when all are submitted, `draft`
+- `submission`: every project of the current edition the user is an active
+  member of (`submissions`, H54 boundary included). `submitted` only when all are submitted, `draft`
   when one is not, and `null` when the user has none in hackOS. A `null`
   status is unknown and is never shown as "not submitted".
 - `phase`: `submitted`; `closing` in the last **closing window** (event
@@ -197,7 +201,7 @@ the account language.
 - Who: holders of `accredit:scan` (or `*`).
 - Counts follow the scanner home tile (`scannerRoleStats`): `eligible` is
   active accounts with event access, and `accredited` is active accounts
-  with a badge. `recentArrivals` is badges assigned in the last 10 minutes.
+  with a badge of the current edition. `recentArrivals` is badges assigned in the last 10 minutes.
   These cover the operator's scanner roster (`scannerSubjectScope`, the
   people finder's population): every real account for a real operator, only
   the synthetic participant fixtures for a synthetic one (H54). `inside` is the presence

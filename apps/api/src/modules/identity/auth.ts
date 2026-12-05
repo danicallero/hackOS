@@ -280,7 +280,9 @@ export const auth = betterAuth({
       "/verify-email": { window: 3600, max: 30 },
     },
   },
-  disabledPaths: ["/update-user"],
+  // HTTP only: auth.api.sendVerificationEmail still works behind the
+  // rate-limited resend route (H3).
+  disabledPaths: ["/update-user", "/send-verification-email"],
   plugins: [expo()],
   user: {
     modelName: "users",

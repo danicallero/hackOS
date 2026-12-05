@@ -975,9 +975,9 @@ export async function resolveRequest(userId: number, id: number): Promise<HelpRe
       [id],
     );
     // H66: progress is delivered transactionally with the state change.
-    const targets = [...new Set([...side, Number(req.claimed_by)])].filter(
-      (target) => target !== userId,
-    );
+    // A claimer being removed (H54) has nobody to notify.
+    const claimer = await requestingSide(client, Number(req.claimed_by));
+    const targets = [...new Set([...side, ...claimer])].filter((target) => target !== userId);
     if (targets.length > 0) {
       const actorName = await helperName(client, userId);
       await notifyMany(

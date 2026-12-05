@@ -141,8 +141,9 @@ export async function idempotencyGuard(req: FastifyRequest, reply: FastifyReply)
       const reclaimed = await pool.query(
         `UPDATE idempotency_keys SET created_at = now()
          WHERE key = $1 AND scope = $2 AND response_status IS NULL
+           AND created_at < now() - make_interval(secs => $3)
          RETURNING key`,
-        [key, scope],
+        [key, scope, STALE_IN_FLIGHT_MS / 1000],
       );
       if (reclaimed.rowCount === 1) {
         req.idempotency = { key, scope, hash, replayed: false };

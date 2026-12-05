@@ -119,4 +119,20 @@ describe("environment config", () => {
   ])("refuses to boot production with %s secret (#537)", async (_label, secret) => {
     await expect(bootWith("production", secret)).rejects.toThrow(/BETTER_AUTH_SECRET/);
   });
+
+  // H53: audit rows and IP rate limits need the client address behind the proxy.
+  it.each([
+    ["production", undefined, true],
+    ["production", "false", false],
+    ["test", undefined, false],
+    ["test", "true", true],
+  ])("resolves trustProxy for %s with TRUST_PROXY=%s", async (nodeEnv, value, expected) => {
+    vi.resetModules();
+    vi.stubEnv("NODE_ENV", nodeEnv);
+    vi.stubEnv("TRUST_PROXY", value);
+    vi.stubEnv("BETTER_AUTH_SECRET", "q8Zr2LxN5vTa9KdW3mYh7PcJ4sGf6BnE1uRo0iXt");
+    const { config: fresh } = await import("../src/config.js");
+    expect(fresh.trustProxy).toBe(expected);
+    vi.unstubAllEnvs();
+  });
 });

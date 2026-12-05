@@ -7,7 +7,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { pool } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
 import { requireCapability } from "../../lib/capabilities.js";
-import { csvCell, toCsv } from "../../lib/csv.js";
+import { toCsv } from "../../lib/csv.js";
 import { BadRequestError } from "../../lib/errors.js";
 import { contentDisposition } from "../../lib/http-headers.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
@@ -865,7 +865,7 @@ export function registerApplicationBatchExportRoutes(app: FastifyInstance): void
       const archive = new ZipArchive({ zlib: { level: 9 } });
       const sent = reply.send(archive);
       try {
-        archive.append(toCsv(headers.map(csvCell), csvRows), { name: "applications.csv" });
+        archive.append(toCsv(headers, csvRows), { name: "applications.csv" });
         for (const document of readableDocuments) {
           try {
             const object = await getObject(document.fileKey);

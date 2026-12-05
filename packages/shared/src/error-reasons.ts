@@ -157,6 +157,8 @@ export const FIELD_ERROR_REASONS = {
   MUST_NOT_CONTAIN_TEXT: "must_not_contain_text",
   INVALID_EMAIL: "invalid_email",
   INVALID_URL: "invalid_url",
+  MUST_BE_IMAGE_LIST: "must_be_image_list",
+  TOO_MANY_IMAGES: "too_many_images",
 } as const;
 
 export type FieldErrorReason = (typeof FIELD_ERROR_REASONS)[keyof typeof FIELD_ERROR_REASONS];

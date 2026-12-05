@@ -33,6 +33,31 @@ export function maskStatus(status: string): string {
   return status;
 }
 
+/** The only response columns an applicant may receive (H14). */
+const APPLICANT_FIELDS = [
+  "id",
+  "user_id",
+  "application_id",
+  "application_form_version_id",
+  "status",
+  "responses",
+  "submitted_at",
+  "decision_sent_at",
+  "confirmed_at",
+  "declined_at",
+  "rejection_reason",
+  "allow_resubmit_after_close",
+  "auto_accept_on_resubmit",
+  "created_at",
+  "updated_at",
+  "confirmation_expires_at",
+  "application_name",
+  "application_description",
+  "open_at",
+  "close_at",
+  "can_delete_draft",
+];
+
 /**
  * Applicant-facing copy of a response row: allowed columns only, masked status,
  * and the rejection reason only once the rejection has been sent (H14),
@@ -42,8 +67,11 @@ export function maskStatus(status: string): string {
 export function maskResponse<T extends { status: string; rejection_reason?: string | null }>(
   row: T,
 ): T {
+  const visible = Object.fromEntries(
+    Object.entries(row).filter(([key]) => APPLICANT_FIELDS.includes(key)),
+  ) as T;
   return {
-    ...row,
+    ...visible,
     status: maskStatus(row.status),
     rejection_reason:
       row.status === "rejected" || row.status === "draft" ? (row.rejection_reason ?? null) : null,

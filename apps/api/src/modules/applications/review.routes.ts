@@ -265,7 +265,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Send a decision to the applicant",
         description:
-          "Sends the already-recorded internal decision as the applicant-facing accept/reject email (H14); a reject-and-return instead returns the response to the applicant as a draft and emails them the reason. No-op if there is no unsent internal decision.",
+          "Sends the already-recorded internal decision as the applicant-facing accept/reject email (H14); a reject-and-return instead returns the response to the applicant as a draft and emails them the reason. 409 if there is no unsent internal decision.",
         params: responseIdParamSchema,
       },
     },
@@ -382,7 +382,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Move a response to the waitlist",
         description:
-          "Moves a response that has not been communicated (in review, or with an unsent internal decision) to the waitlist and notifies the applicant that the places are gone and they are on the waitlist (H13, H14), in the active decision wave unless `wave` names an earlier one with pending decisions. It holds no place and does not count against capacity; staff can later accept it with the normal decision. An Idempotency-Key replays the first result instead of notifying again.",
+          "Moves a response that has not been communicated (in review, or with an unsent internal decision) to the waitlist as an unsent decision (H13, H14): the applicant is told only when decisions are sent. It is placed in the active decision wave unless `wave` names an earlier one with pending decisions. It holds no place and does not count against capacity; staff can later accept it with the normal decision. An Idempotency-Key replays the first result.",
         params: responseIdParamSchema,
         body: waitlistSchema,
       },
@@ -602,7 +602,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Batch move responses to the waitlist",
         description:
-          "Moves each response id to the waitlist and notifies its applicant (H13, H14). Per-row failures are collected rather than aborting the batch, each with a stable `code`. An Idempotency-Key replays the completed batch without notifying again.",
+          "Moves each response id to the waitlist as an unsent decision (H13, H14); applicants are told when decisions are sent. Per-row failures are collected rather than aborting the batch, each with a stable `code`. An Idempotency-Key replays the completed batch.",
         body: batchWaitlistSchema,
       },
     },

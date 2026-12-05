@@ -203,4 +203,47 @@ describe("judging panel builder (H44)", () => {
     });
     expect(preview.json().locked).toBe(true);
   });
+
+  it("holds the panel lock check against a concurrent first evaluation (H44, H46)", async () => {
+    const { pool } = await import("../../src/db/pool.js");
+    const a = await getApp();
+    const admin = await createUserWithCapabilities([CAPABILITIES.QUEUE_ADMIN]);
+    const owner = await createUser();
+    const challengeId = await seedChallenge(owner);
+    const repo = await pool.query(`INSERT INTO repos (name) VALUES ('Racing team') RETURNING id`);
+    const entry = await pool.query(
+      `INSERT INTO queue_entries (challenge_id, repo_id, status) VALUES ($1, $2, 'called') RETURNING id`,
+      [challengeId, repo.rows[0].id],
+    );
+
+    // The evaluation submission takes the group lock, then the entry lock, and is still
+    // uncommitted when the organizer's save arrives.
+    const evaluator = await pool.connect();
+    try {
+      await evaluator.query("BEGIN");
+      await evaluator.query(
+        `SELECT qg.id FROM queue_group_challenges qgc
+           JOIN queue_groups qg ON qg.id = qgc.queue_group_id
+          WHERE qgc.challenge_id = $1 FOR UPDATE OF qg`,
+        [challengeId],
+      );
+      await evaluator.query(
+        `UPDATE queue_entries SET status = 'completed', completed_at = now() WHERE id = $1`,
+        [entry.rows[0].id],
+      );
+      const save = a.inject({
+        method: "PATCH",
+        url: `/api/challenges/${challengeId}`,
+        headers: asUser(admin),
+        payload: { judgingPanelCriteria: samplePanel() },
+      });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await evaluator.query("COMMIT");
+      const res = await save;
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error.details.code).toBe("panel_locked");
+    } finally {
+      evaluator.release();
+    }
+  });
 });

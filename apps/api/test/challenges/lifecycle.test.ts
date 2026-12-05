@@ -409,6 +409,45 @@ describe("challenge lifecycle (H43-H45)", () => {
     });
   });
 
+  it("bulk visibility changes clear a pending available_from so the publisher cannot undo them (H45)", async () => {
+    const server = await getApp();
+    const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
+    const hiddenOne = await createOwnedChallenge(await createUser());
+    const visibleOne = await createOwnedChallenge(await createUser(), "visible");
+    await pool.query(
+      `UPDATE challenges SET available_from = now() - interval '1 minute' WHERE id = ANY($1::int[])`,
+      [[hiddenOne, visibleOne]],
+    );
+
+    const hide = await server.inject({
+      method: "POST",
+      url: "/api/challenges/visibility",
+      headers: asUser(admin),
+      payload: { ids: [visibleOne], visible: false },
+    });
+    expect(hide.statusCode).toBe(200);
+    const reveal = await server.inject({
+      method: "POST",
+      url: "/api/challenges/visibility",
+      headers: asUser(admin),
+      payload: { ids: [hiddenOne], visible: true },
+    });
+    expect(reveal.statusCode).toBe(200);
+
+    const { rows } = await pool.query(
+      `SELECT id, visibility, available_from FROM challenges WHERE id = ANY($1::int[])`,
+      [[hiddenOne, visibleOne]],
+    );
+    expect(rows.every((r) => r.available_from === null)).toBe(true);
+
+    const { runScheduledVisibilityPublisherOnce } = await import(
+      "../../src/modules/challenges/visibility-publisher.js"
+    );
+    await runScheduledVisibilityPublisherOnce();
+    const after = await pool.query(`SELECT visibility FROM challenges WHERE id = $1`, [visibleOne]);
+    expect(after.rows[0].visibility).toBe("hidden");
+  });
+
   it("bulk-reveals and hides challenges from the list (H45)", async () => {
     const server = await getApp();
     const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);

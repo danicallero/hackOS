@@ -78,7 +78,7 @@ export function registerAnnouncementRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Published announcements",
         description:
-          "Anonymous H50 announcement feed. It contains only announcements inside their configured publication and expiry window.",
+          "Anonymous H50 announcement feed. It contains only announcements inside their configured publication and expiry window; notify-only announcements addressed to specific recipients or food intolerances are never listed.",
       },
     },
     async () => {
@@ -326,7 +326,9 @@ export function registerAnnouncementRoutes(app: FastifyInstance): void {
       schema: { params: announcementIdParamsSchema },
     },
     async (req) => {
-      await markAnnouncementRead(pool, req.userId as number, req.params.id);
+      await withTransaction((client) =>
+        markAnnouncementRead(client, req.userId as number, req.params.id),
+      );
       return { ok: true };
     },
   );

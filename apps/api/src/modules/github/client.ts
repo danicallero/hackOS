@@ -102,11 +102,15 @@ export interface GithubRepo {
 
 export async function listInstallationRepos(installationId: number): Promise<GithubRepo[]> {
   const token = await installationToken(installationId);
-  const res = await gh<{ repositories: GithubRepo[] }>(
-    "/installation/repositories?per_page=100",
-    token,
-  );
-  return res.repositories;
+  const out: GithubRepo[] = [];
+  for (let page = 1; ; page++) {
+    const { repositories } = await gh<{ repositories: GithubRepo[] }>(
+      `/installation/repositories?per_page=100&page=${page}`,
+      token,
+    );
+    out.push(...repositories);
+    if (repositories.length < 100) return out;
+  }
 }
 
 export interface GithubCommit {

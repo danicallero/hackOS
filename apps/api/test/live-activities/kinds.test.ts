@@ -467,3 +467,40 @@ describe("accreditation desk (H22, H24)", () => {
     expect((await mine(people[2]!)).accreditation).toBeNull();
   });
 });
+
+describe("edition scope (H19, H22)", () => {
+  async function nextEdition() {
+    const pool = await db();
+    await pool.query(
+      `INSERT INTO editions (event_key, name, status) VALUES ('e0', 'e0', 'active')`,
+    );
+    return pool;
+  }
+
+  it("ignores projects of another edition", async () => {
+    const { loadSubmissionFacts } = await import("../../src/modules/live-activities/kinds.js");
+    const pool = await nextEdition();
+    const { repoId, memberIds } = await createRepoWithTeam();
+    expect((await loadSubmissionFacts(memberIds)).size).toBe(1);
+
+    await pool.query(`UPDATE repos SET event_key = 'e0' WHERE id = $1`, [repoId]);
+    expect((await loadSubmissionFacts(memberIds)).size).toBe(0);
+  });
+
+  it("does not count a badge from another edition", async () => {
+    const { loadAccreditationCounts } = await import("../../src/modules/live-activities/kinds.js");
+    const pool = await nextEdition();
+    const userId = await createUser();
+    await pool.query(
+      `UPDATE users SET badge_id = 'B-old', badge_assigned_at = now() WHERE id = $1`,
+      [userId],
+    );
+    expect((await loadAccreditationCounts()).get(false)).toMatchObject({ accredited: 1 });
+
+    await pool.query(`UPDATE users SET badge_event_key = 'e0' WHERE id = $1`, [userId]);
+    expect((await loadAccreditationCounts()).get(false)).toMatchObject({
+      accredited: 0,
+      recentArrivals: 0,
+    });
+  });
+});

@@ -8,6 +8,7 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { config } from "../config.js";
+import { ServiceUnavailableError } from "./errors.js";
 
 /**
  * Object storage (H44 sponsor logos). MinIO in dev/prod is S3-compatible;
@@ -36,17 +37,42 @@ export async function getObject(key: string): Promise<GetObjectCommandOutput> {
   return s3.send(new GetObjectCommand({ Bucket: config.S3_BUCKET, Key: key }));
 }
 
+function isObjectMissing(err: unknown): boolean {
+  const { name, $metadata } = (err ?? {}) as {
+    name?: string;
+    $metadata?: { httpStatusCode?: number };
+  };
+  if (name === "NoSuchBucket") return false;
+  return name === "NoSuchKey" || name === "NotFound" || $metadata?.httpStatusCode === 404;
+}
+
+function storageUnavailable(err: unknown): ServiceUnavailableError {
+  console.error("[storage] object storage request failed", err);
+  return new ServiceUnavailableError("File storage is unavailable, try again");
+}
+
+export async function getObjectIfPresent(key: string): Promise<GetObjectCommandOutput | null> {
+  try {
+    return await getObject(key);
+  } catch (err) {
+    if (isObjectMissing(err)) return null;
+    throw storageUnavailable(err);
+  }
+}
+
 /**
  * Cheap existence check (metadata only, no body) — used to pre-flight a batch
  * of keys before committing to a streamed response, where a failure can no
  * longer become a clean HTTP error once headers are sent (H56 bulk export).
+ * Only a missing object is `false`; a storage failure throws 503.
  */
 export async function objectExists(key: string): Promise<boolean> {
   try {
     await s3.send(new HeadObjectCommand({ Bucket: config.S3_BUCKET, Key: key }));
     return true;
-  } catch {
-    return false;
+  } catch (err) {
+    if (isObjectMissing(err)) return false;
+    throw storageUnavailable(err);
   }
 }
 

@@ -134,6 +134,13 @@ export async function processWalletOperations(): Promise<number> {
           continue;
         }
         if (delivery.platform === "apple") {
+          if (!config.appleWalletConfigured) {
+            await pool.query(
+              `UPDATE wallet_operation_passes SET status='skipped',last_error='Apple Wallet is not configured' WHERE operation_id=$1 AND pass_id=$2`,
+              [delivery.operation_id, delivery.id],
+            );
+            continue;
+          }
           const devices = await pool.query(
             `SELECT device_library_identifier,push_token FROM wallet_pass_devices WHERE pass_id=$1`,
             [delivery.id],

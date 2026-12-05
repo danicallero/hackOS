@@ -21,7 +21,6 @@ export interface RequestAdmissionHealth {
 
 interface Waiter {
   lane: RequestLane;
-  rolePosition: number | null;
   queuedAt: bigint;
   resolve: (lease: RequestAdmissionLease) => void;
   reject: (error: Error) => void;
@@ -145,25 +144,9 @@ export class RequestAdmission {
     };
   }
 
-  /**
-   * Acquire a slot for a request. Higher role positions are served first;
-   * the lane remains the tie-breaker for requests from users at the same
-   * hierarchy level (H8, #544).
-   */
-  async acquire(lane: RequestLane, signal?: AbortSignal): Promise<RequestAdmissionLease>;
-  async acquire(
-    lane: RequestLane,
-    rolePosition?: number | null,
-    signal?: AbortSignal,
-  ): Promise<RequestAdmissionLease>;
-  async acquire(
-    lane: RequestLane,
-    rolePositionOrSignal: number | null | AbortSignal = null,
-    signal?: AbortSignal,
-  ): Promise<RequestAdmissionLease> {
-    const rolePosition = isAbortSignal(rolePositionOrSignal) ? null : rolePositionOrSignal;
-    const waitSignal = isAbortSignal(rolePositionOrSignal) ? rolePositionOrSignal : signal;
-    if (waitSignal?.aborted) throw new Error("Request aborted while waiting for admission");
+  /** Acquire a slot; queued requests are served by lane, then arrival (H8, #544). */
+  async acquire(lane: RequestLane, signal?: AbortSignal): Promise<RequestAdmissionLease> {
+    if (signal?.aborted) throw new Error("Request aborted while waiting for admission");
     const queuedAt = process.hrtime.bigint();
     if (this.canAdmit(lane)) return this.start(lane, queuedAt);
 
@@ -177,11 +160,10 @@ export class RequestAdmission {
     return new Promise<RequestAdmissionLease>((resolve, reject) => {
       const waiter: Waiter = {
         lane,
-        rolePosition,
         queuedAt,
         resolve,
         reject,
-        signal: waitSignal,
+        signal,
         settled: false,
       };
       // Both ways out of the queue without a slot: the client left, or the
@@ -199,7 +181,7 @@ export class RequestAdmission {
         this.drain();
       };
       waiter.onAbort = () => giveUp(new Error("Request aborted while waiting for admission"));
-      waitSignal?.addEventListener("abort", waiter.onAbort, { once: true });
+      signal?.addEventListener("abort", waiter.onAbort, { once: true });
       if (this.maxWaitMs !== undefined) {
         waiter.waitTimer = setTimeout(() => {
           this.metrics.waitTimedOut(lane);
@@ -276,7 +258,7 @@ export class RequestAdmission {
       for (let index = 0; index < this.waiters.length; index++) {
         const waiter = this.waiters[index];
         if (!waiter || !this.canAdmit(waiter.lane)) continue;
-        if (!bestWaiter || compareWaiterPriority(waiter, bestWaiter) < 0) {
+        if (!bestWaiter || requestLaneRank(waiter.lane) < requestLaneRank(bestWaiter.lane)) {
           bestIndex = index;
           bestWaiter = waiter;
         }
@@ -302,21 +284,4 @@ export class RequestAdmission {
       );
     }
   }
-}
-
-function compareWaiterPriority(left: Waiter, right: Waiter): number {
-  // A missing role is lower than every persisted role position, including
-  // migrated negative positions. `roles.position` is globally unique, so a
-  // same-position comparison only occurs for anonymous requests.
-  const leftRolePosition = left.rolePosition ?? Number.NEGATIVE_INFINITY;
-  const rightRolePosition = right.rolePosition ?? Number.NEGATIVE_INFINITY;
-  if (leftRolePosition !== rightRolePosition) {
-    return leftRolePosition > rightRolePosition ? -1 : 1;
-  }
-
-  return requestLaneRank(left.lane) - requestLaneRank(right.lane);
-}
-
-function isAbortSignal(value: number | null | AbortSignal): value is AbortSignal {
-  return typeof value === "object" && value !== null && "aborted" in value;
 }

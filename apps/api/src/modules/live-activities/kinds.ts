@@ -169,6 +169,7 @@ export async function loadSubmissionFacts(
        JOIN repos r ON r.id = s.repo_id
        JOIN users u ON u.id = s.user_id AND u.is_test_account = r.is_test_account
       WHERE s.user_id = ANY($1::int[]) AND s.status = 'active'
+        AND r.event_key = current_edition()
       ORDER BY 1, 2`,
     [userIds],
   );
@@ -274,8 +275,8 @@ export async function loadAccreditationCounts(
   for (const fixtureOnly of [false, true]) {
     const { rows } = await db.query<{ eligible: number; accredited: number; recent: number }>(
       `SELECT count(*) FILTER (WHERE EXISTS (SELECT 1 FROM user_event_access uea WHERE uea.user_id = u.id))::int AS eligible,
-              count(*) FILTER (WHERE u.badge_id IS NOT NULL)::int AS accredited,
-              count(*) FILTER (WHERE u.badge_id IS NOT NULL
+              count(*) FILTER (WHERE u.badge_event_key = current_edition())::int AS accredited,
+              count(*) FILTER (WHERE u.badge_event_key = current_edition()
                                  AND u.badge_assigned_at >= now() - make_interval(mins => $1))::int AS recent
          FROM users u
         WHERE u.account_state = 'active' AND u.anonymized_at IS NULL${scannerSubjectScope(fixtureOnly)}`,

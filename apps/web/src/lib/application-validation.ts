@@ -166,6 +166,8 @@ const FIELD_SHAPE_KEYS: Record<string, MessageKey> = {
   [FIELD_ERROR_REASONS.MUST_BE_UNIVERSITY_ID]: "fieldMustBeUniversity",
   [FIELD_ERROR_REASONS.MUST_BE_DEGREE_ID]: "fieldMustBeDegree",
   [FIELD_ERROR_REASONS.MUST_BE_CITY]: "fieldMustBeCity",
+  [FIELD_ERROR_REASONS.MUST_BE_IMAGE_LIST]: "fieldMustBeImageList",
+  [FIELD_ERROR_REASONS.TOO_MANY_IMAGES]: "fieldTooManyImages",
 };
 
 function validationMessageKey(reason: string, field?: ValidationField): MessageKey {

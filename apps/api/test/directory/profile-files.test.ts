@@ -816,6 +816,33 @@ describe("user-management moderation (#935)", () => {
     expect((await get("/api/users/999999/public-profile", staffReader)).statusCode).toBe(404);
   });
 
+  it("refuses staff turning on any sharing switch but lets them turn switches off", async () => {
+    const me = await person();
+    const staff = await createUserWithCapabilities([CAPABILITIES.USERS_WRITE]);
+    expect(
+      (await upload("/api/me/public-profile/cv", me, PDF, "cv.pdf", "application/pdf")).statusCode,
+    ).toBe(200);
+    const owned = { ...VISIBLE, showProject: false, showGithub: false };
+    await putProfile(me, owned);
+
+    for (const field of ["showSurname", "showPhoto", "showProject", "showGithub", "shareCv"]) {
+      const res = await staffPut(staff, me, { ...owned, [field]: true });
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error.code).toBe("profile_consent_required");
+    }
+    const { rows } = await pool.query(
+      `SELECT show_surname, show_photo, show_project, show_github, share_cv
+         FROM user_public_profiles WHERE user_id = $1`,
+      [me],
+    );
+    expect(Object.values(rows[0])).toEqual([false, false, false, false, false]);
+
+    await putProfile(me, { ...owned, showSurname: true, shareCv: true });
+    const off = await staffPut(staff, me, { ...owned, shareCv: false });
+    expect(off.statusCode).toBe(200);
+    expect(off.json()).toMatchObject({ showSurname: false, shareCv: false });
+  });
+
   it("edits with the owner's validation, stops sharing, and audits as admin", async () => {
     const me = await person();
     await putProfile(me, { ...VISIBLE, headline: "Rude", bio: "Rude bio" });

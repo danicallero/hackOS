@@ -110,6 +110,26 @@ describe("stand tags across editions", () => {
     expect(audits.rowCount).toBe(1);
   });
 
+  it("refuses a tag held by a company of an edition that is not closed", async () => {
+    const { admin } = await setup();
+    const app = await getApp();
+    const previous = await enterprise("Old Co", "old");
+    const current = await enterprise("New Co", "e2026");
+    await tagOf("04AA0000000003", previous);
+    const res = await app.inject({
+      method: "POST",
+      url: `/api/enterprises/${current}/stand-tags`,
+      headers: idem(admin),
+      payload: { kind: "nfc", uid: "04AA0000000003" },
+    });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.details.code).toBe("stand_tag_in_use");
+    const { rows } = await pool.query(
+      "SELECT enterprise_id FROM sponsor_stand_tags WHERE code = '04AA0000000003'",
+    );
+    expect(rows).toEqual([{ enterprise_id: previous }]);
+  });
+
   it("refuses a tag held by a company of the current edition", async () => {
     const { admin } = await setup();
     const app = await getApp();

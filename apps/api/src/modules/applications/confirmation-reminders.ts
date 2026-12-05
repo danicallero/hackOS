@@ -14,6 +14,7 @@ import { formatConfirmationDeadline } from "./decision-delivery.js";
  * above half the window, or within 12 hours of the previous one, would arrive
  * right after the decision or the reminder before it.
  *
+ * Only rows owed a reminder count towards the batch limit.
  * If the sweep falls behind (worker down), only the latest threshold reached
  * is mailed. Rows are claimed FOR UPDATE SKIP LOCKED and the level advances
  * in the transaction that queues the email, so overlapping ticks never
@@ -51,21 +52,27 @@ interface Candidate {
   language: string;
 }
 
-export async function sendDueConfirmationReminders(): Promise<{ sent: number }> {
-  return withTransaction(async (client) => {
-    if (await isScopedEditionClosed(client)) return { sent: 0 };
-    const { rows } = await client.query<Candidate>(
-      `SELECT r.id, r.user_id, r.application_id, a.name AS application_name,
-              a.confirmation_window_hours AS window_hours, r.decision_sent_at,
-              r.decision_sent_at + make_interval(hours => a.confirmation_window_hours) AS expires_at,
-              r.confirmation_reminder_level AS level, r.confirmation_reminder_basis AS basis,
-              t.token, u.email, u.name, u.language
+type Progress = Pick<
+  Candidate,
+  "window_hours" | "decision_sent_at" | "expires_at" | "level" | "basis"
+>;
+
+/** Thresholds reached now, and how many of them were already mailed for this offer. */
+function reminderProgress(row: Progress) {
+  const thresholds = reminderThresholds(row.window_hours);
+  const hoursLeft = (row.expires_at.getTime() - Date.now()) / 3_600_000;
+  const reached = thresholds.filter((t) => hoursLeft <= t).length;
+  const alreadySent =
+    row.basis && row.basis.getTime() === row.decision_sent_at.getTime() ? row.level : 0;
+  return { thresholds, reached, alreadySent };
+}
+
+const OPEN_OFFERS = `
          FROM application_responses r
          JOIN applications a ON a.id = r.application_id
-         JOIN users u ON u.id = r.user_id
-         LEFT JOIN email_verification_tokens t
-           ON t.id = r.confirmation_token_id AND t.type = 'spot_confirmation'
-          AND t.used_at IS NULL AND t.expires_at > now()
+         JOIN users u ON u.id = r.user_id`;
+
+const OPEN_OFFERS_WHERE = `
         WHERE r.status = 'accepted'
           AND a.event_key = current_edition()
           AND r.decision_sent_at IS NOT NULL
@@ -73,22 +80,44 @@ export async function sendDueConfirmationReminders(): Promise<{ sent: number }> 
           -- Nothing is due before half the window has passed.
           AND r.decision_sent_at + make_interval(hours => a.confirmation_window_hours) / 2 <= now()
           AND u.account_state = 'active' AND u.anonymized_at IS NULL
-          AND NOT u.is_test_account
+          AND NOT u.is_test_account`;
+
+const OFFER_PROGRESS = `r.id, a.confirmation_window_hours AS window_hours, r.decision_sent_at,
+              r.decision_sent_at + make_interval(hours => a.confirmation_window_hours) AS expires_at,
+              r.confirmation_reminder_level AS level, r.confirmation_reminder_basis AS basis`;
+
+export async function sendDueConfirmationReminders(): Promise<{ sent: number }> {
+  return withTransaction(async (client) => {
+    if (await isScopedEditionClosed(client)) return { sent: 0 };
+    const { rows: open } = await client.query<Progress & { id: string }>(
+      `SELECT ${OFFER_PROGRESS} ${OPEN_OFFERS} ${OPEN_OFFERS_WHERE} ORDER BY r.id`,
+    );
+    const dueIds = open
+      .filter((row) => {
+        const { reached, alreadySent } = reminderProgress(row);
+        return reached > alreadySent;
+      })
+      .map((row) => row.id);
+    if (dueIds.length === 0) return { sent: 0 };
+    const { rows } = await client.query<Candidate>(
+      `SELECT ${OFFER_PROGRESS}, r.user_id, r.application_id, a.name AS application_name,
+              t.token, u.email, u.name, u.language
+         ${OPEN_OFFERS}
+         LEFT JOIN email_verification_tokens t
+           ON t.id = r.confirmation_token_id AND t.type = 'spot_confirmation'
+          AND t.used_at IS NULL AND t.expires_at > now()
+         ${OPEN_OFFERS_WHERE} AND r.id = ANY($1)
         ORDER BY r.id
-        LIMIT $1
+        LIMIT $2
           FOR UPDATE OF r SKIP LOCKED`,
-      [BATCH_SIZE],
+      [dueIds, BATCH_SIZE],
     );
     if (rows.length === 0) return { sent: 0 };
     const eventName = await getEventName(client);
     const timeZone = await getEventTimezone(client);
     let sent = 0;
     for (const row of rows) {
-      const thresholds = reminderThresholds(row.window_hours);
-      const hoursLeft = (row.expires_at.getTime() - Date.now()) / 3_600_000;
-      const reached = thresholds.filter((t) => hoursLeft <= t).length;
-      const alreadySent =
-        row.basis && row.basis.getTime() === row.decision_sent_at.getTime() ? row.level : 0;
+      const { thresholds, reached, alreadySent } = reminderProgress(row);
       if (reached <= alreadySent) continue;
 
       const language = normalizeLanguage(row.language);

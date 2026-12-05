@@ -321,16 +321,41 @@ export async function listActiveWalletPassIds(): Promise<number[]> {
  * new tag is past every Apple device cursor (max tag) and at least one second
  * past the pass's own, so both the serial poll and `If-Modified-Since` see it.
  */
-export async function voidTicketPasses(client: pg.PoolClient, userId: number): Promise<number[]> {
-  const { rows } = await client.query(
+async function voidPasses(
+  client: pg.PoolClient,
+  userId: number,
+  purpose: Purpose,
+): Promise<number[]> {
+  const { rows } = await client.query<{ id: number }>(
     `UPDATE wallet_passes
         SET status = 'voided',
             last_updated_at = now(),
-            update_tag = ((extract(epoch FROM now()) * 1000)::bigint)::text
-      WHERE user_id = $1 AND purpose = 'ticket' AND status <> 'voided'
+            update_tag = GREATEST(
+              (extract(epoch FROM clock_timestamp()) * 1000)::bigint,
+              update_tag::numeric::bigint + 1000,
+              (SELECT COALESCE(MAX(update_tag::numeric)::bigint, 0) + 1
+                 FROM wallet_passes WHERE platform = 'apple')
+            )::text
+      WHERE user_id = $1 AND purpose = $2 AND status <> 'voided'
         AND event_key = current_edition()
       RETURNING id`,
-    [userId],
+    [userId, purpose],
   );
-  return rows.map((row: { id: number }) => row.id);
+  return rows.map((row) => row.id);
+}
+
+/** Badge passes die on badge rotation or removal (H23, H28). */
+export function voidBadgePasses(client: pg.PoolClient, userId: number): Promise<number[]> {
+  return voidPasses(client, userId, "badge");
+}
+
+/**
+ * Voids any active ticket-purpose wallet passes for a user who just lost
+ * event access (declined/revoked after confirming). The underlying `tickets`
+ * row is untouched (plan/07 invariant 7); this only closes off the wallet pass
+ * representation, which the caller then pushes to devices via
+ * `enqueueWalletSync`.
+ */
+export function voidTicketPasses(client: pg.PoolClient, userId: number): Promise<number[]> {
+  return voidPasses(client, userId, "ticket");
 }

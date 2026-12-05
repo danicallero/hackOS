@@ -1,5 +1,6 @@
 import { EDITION_HEADER, EDITION_KEY_PATTERN, type EditionStatus } from "@hackos/shared/editions";
 import type { FastifyRequest } from "fastify";
+import type pg from "pg";
 import type { Queryable } from "../db/pool.js";
 import { BadRequestError, EditionClosedError, ForbiddenError, NotFoundError } from "./errors.js";
 import { getRequestContext } from "./request-context.js";
@@ -52,7 +53,7 @@ export function allowClosedEditionWrites(): void {
  * while `fn` runs (system flows: erasure, closing).
  */
 export async function withClosedEditionWrites<T>(
-  client: Queryable,
+  client: pg.PoolClient,
   fn: () => Promise<T>,
 ): Promise<T> {
   await client.query("SELECT set_config('hackos.edition_write_override', 'on', true)");

@@ -203,6 +203,41 @@ describe("scanner view of a mentor", () => {
     });
   });
 
+  it("a mentor-only card carries no talks or companies", async () => {
+    const { id } = await mentor("Noa");
+    await put(id, { published: true });
+    const schedule = await pool.query(
+      `INSERT INTO schedule (title, starts_at, ends_at, visibility, audiences)
+       VALUES ('Talk', now() + interval '1 hour', now() + interval '2 hours', 'shown', ARRAY['participant'])
+       RETURNING id`,
+    );
+    await pool.query(`INSERT INTO schedule_speakers (schedule_id, user_id) VALUES ($1, $2)`, [
+      schedule.rows[0].id,
+      id,
+    ]);
+    const enterprise = await pool.query(
+      `INSERT INTO enterprises (name, visibility) VALUES ('Mentor Co', 'visible') RETURNING id`,
+    );
+    await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+      enterprise.rows[0].id,
+      id,
+    ]);
+    const viewer = await reader(id);
+
+    const only = (await card(viewer, id)).json();
+    expect(only.mentor).toBeTruthy();
+    expect(only.activities).toEqual([]);
+    expect(only.enterprises).toEqual([]);
+
+    await pool.query(
+      `INSERT INTO user_public_profiles (user_id, directory_visible, consented_at) VALUES ($1, true, now())`,
+      [id],
+    );
+    const full = (await card(viewer, id)).json();
+    expect(full.activities).toHaveLength(1);
+    expect(full.enterprises).toHaveLength(1);
+  });
+
   it("an unpublished mentor and a hidden person stay 404", async () => {
     const { id } = await mentor("Nia");
     await put(id, { published: false });

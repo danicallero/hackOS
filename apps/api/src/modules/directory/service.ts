@@ -186,7 +186,7 @@ const DISPLAY_NAME_JOIN = `
  * never typed text. `profiles` is the FROM item that binds `p`:
  * the stored table or the owner's unsaved preview.
  */
-function entrySql(profiles: string, accountLinks = true): string {
+function entrySql(profiles: string, mentorOnly = false): string {
   return `
   SELECT u.id AS user_id,
          e.display_name,
@@ -199,7 +199,7 @@ function entrySql(profiles: string, accountLinks = true): string {
          || COALESCE((SELECT jsonb_build_array(
                         jsonb_build_object('kind', 'github', 'url', 'https://github.com/' || ga.login))
                         FROM github_accounts ga
-                       WHERE ga.user_id = u.id AND p.show_github AND ${accountLinks}), '[]'::jsonb) AS socials,
+                       WHERE ga.user_id = u.id AND p.show_github AND ${!mentorOnly}), '[]'::jsonb) AS socials,
          (p.share_cv AND COALESCE(fcv.key, p.cv_key) IS NOT NULL) AS has_cv,
          COALESCE((
            SELECT jsonb_agg(jsonb_build_object('kind', 'project', 'id', sr.id, 'name', sr.name) ORDER BY sr.id)
@@ -223,7 +223,7 @@ function entrySql(profiles: string, accountLinks = true): string {
                             ORDER BY s.starts_at, s.id)
              FROM schedule_speakers ss
              JOIN schedule s ON s.id = ss.schedule_id
-            WHERE ss.user_id = u.id AND s.event_key = current_edition()
+            WHERE ss.user_id = u.id AND ${!mentorOnly} AND s.event_key = current_edition()
               AND s.visibility = 'shown'
               AND (s.publish_at IS NULL OR s.publish_at <= now())
               AND 'participant' = ANY (s.audiences)
@@ -233,7 +233,7 @@ function entrySql(profiles: string, accountLinks = true): string {
              FROM (SELECT e.id, e.name, e.logo_url, e.logo_negative_url, min(sp.id) AS sp_id
                      FROM sponsors sp
                      JOIN enterprises e ON e.id = sp.enterprise_id
-                    WHERE sp.user_id = u.id AND e.event_key = current_edition() AND e.visibility = 'visible' AND NOT ${ENTERPRISE_HAS_SYNTHETIC}
+                    WHERE sp.user_id = u.id AND ${!mentorOnly} AND e.event_key = current_edition() AND e.visibility = 'visible' AND NOT ${ENTERPRISE_HAS_SYNTHETIC}
                     GROUP BY e.id, e.name, e.logo_url, e.logo_negative_url) m
          ), '[]'::jsonb) AS enterprises
     FROM ${profiles}
@@ -394,7 +394,7 @@ export async function getDirectoryEntry(readerId: number, userId: number): Promi
   if (!rows[0]) {
     if (!mentor) throw new NotFoundError("Person not found");
     const { rows: only } = await pool.query<EntryRow>(
-      `${entrySql(MENTOR_ONLY_PROFILE, false)}
+      `${entrySql(MENTOR_ONLY_PROFILE, true)}
         WHERE u.is_test_account = false AND u.id = $1
           AND EXISTS (SELECT 1 FROM user_event_access a WHERE a.user_id = u.id)`,
       [userId],
@@ -658,6 +658,15 @@ const FIELD_COLUMNS = {
 
 const SETTINGS_FIELDS = Object.keys(FIELD_COLUMNS) as (keyof ProfileSettings)[];
 
+const SHARING_FIELDS = [
+  "directoryVisible",
+  "showSurname",
+  "showPhoto",
+  "showProject",
+  "showGithub",
+  "shareCv",
+] as const;
+
 function sameValue(a: unknown, b: unknown): boolean {
   return typeof a === "object" && a !== null ? JSON.stringify(a) === JSON.stringify(b) : a === b;
 }
@@ -736,7 +745,10 @@ export async function updatePublicProfile(
         profile: await presentProfile(db, userId, before, cvPathFor(userId, actor)),
       };
     }
-    if (actor.source === "admin" && next.directoryVisible && !before.directory_visible) {
+    if (
+      actor.source === "admin" &&
+      SHARING_FIELDS.some((field) => next[field] && !before[FIELD_COLUMNS[field]])
+    ) {
       throw new AppError(
         409,
         "profile_consent_required",
