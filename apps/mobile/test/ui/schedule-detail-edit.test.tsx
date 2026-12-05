@@ -22,6 +22,9 @@ const mockActivity = {
 } as unknown as ScheduleItem;
 mockData.push(mockActivity);
 
+jest.mock("@/lib/use-rsvp-attending", () => ({
+  useRsvpAttending: () => ({ count: 12, error: null, load: jest.fn() }),
+}));
 jest.mock("@/components/person-avatar", () => ({ PersonAvatar: () => null }));
 jest.mock("expo-router", () => ({
   useFocusEffect: () => {},

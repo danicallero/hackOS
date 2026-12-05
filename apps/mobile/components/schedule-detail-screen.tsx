@@ -56,6 +56,7 @@ import {
 } from "@/lib/schedule";
 import { canManageSchedule, canReadFullSchedule } from "@/lib/tabs";
 import { useCachedApi } from "@/lib/use-cached-api";
+import { useRsvpAttending } from "@/lib/use-rsvp-attending";
 import { itemCategory, useScheduleNotifications } from "@/lib/use-schedule-notifications";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { colors, radius, space, type } from "@/theme";
@@ -182,6 +183,8 @@ export function ScheduleDetailScreen({
   useEffect(() => {
     if (waitingForStaffCopy && canReadFull) void loadAdmin();
   }, [waitingForStaffCopy, canReadFull, loadAdmin]);
+
+  const rsvp = useRsvpAttending(id, canManage, data);
 
   const rawItem = data?.find((candidate) => String(candidate.id) === id) ?? null;
   // H50 extension: resolve into the viewer's language here so the rest of
@@ -518,12 +521,18 @@ export function ScheduleDetailScreen({
 
             {staffItem ? (
               <>
-                <View>
+                <View style={{ gap: space.sm }}>
+                  {rsvp.error ? (
+                    <RequestFeedback error={rsvp.error} onRetry={() => void rsvp.load()} />
+                  ) : null}
                   <DetailCard title={t("scheduleStaffInformation")}>
                     <PlainInfoRow
                       label={t("scheduleFilterAudience")}
                       value={scheduleAudienceSummary(staffItem, t)}
                     />
+                    {rsvp.count !== null ? (
+                      <PlainInfoRow label={t("scheduleRsvpAttending")} value={String(rsvp.count)} />
+                    ) : null}
                     {!staffOnly && adminItem ? (
                       <PlainInfoRow
                         label={t("scheduleRequiresScanLabel")}

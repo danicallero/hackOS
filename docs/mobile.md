@@ -1342,6 +1342,9 @@ restart. The same decode also records whether the artwork reaches its own
 edges (`useImageBleed`); the company album's round medallions shrink such a
 logo from 74% to 62% so the circle does not cut its corners.
 
+**Staff information.** Schedule managers also see how many said yes when the activity asks an
+RSVP (`GET /api/schedule/:id/rsvp`).
+
 **Speakers and companies on activities.** The schedule detail adds Speakers
 (avatar, name, companies as a truncated subtitle joined with " · "; opens `people/[id]`; without a photo the avatar shows the first letters of first name and surname on the account avatar's blue, via `UserAvatar`, as do the company's Representatives) and Companies (logo,
 name; opens `companies/[id]`) rows between the description and Information,

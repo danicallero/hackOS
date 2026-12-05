@@ -187,6 +187,7 @@
   "scheduleDescription": "Descripción",
   "scheduleInformation": "Información",
   "scheduleStaffInformation": "Información para el staff",
+  "scheduleRsvpAttending": "RSVP: sí",
   "scheduleType": "Tipo",
   "scheduleDuration": "Duración",
   "scheduleDurationMinutes": "{minutes} min",

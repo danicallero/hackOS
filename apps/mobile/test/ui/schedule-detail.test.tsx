@@ -30,6 +30,9 @@ const mockActivity: MockScheduleItem = {
 
 let mockSchedule: MockScheduleItem[] = [mockActivity];
 
+jest.mock("@/lib/use-rsvp-attending", () => ({
+  useRsvpAttending: () => ({ count: 12, error: null, load: jest.fn() }),
+}));
 jest.mock("@/components/person-avatar", () => ({ PersonAvatar: () => null }));
 jest.mock("expo-router", () => ({
   useFocusEffect: (callback: () => undefined | (() => void)) => {
