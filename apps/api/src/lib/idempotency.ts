@@ -11,9 +11,9 @@ import { ConflictError } from "./errors.js";
  * accept an `Idempotency-Key` header. Same key + same request target/body replays
  * the stored response instead of re-executing; same key with a DIFFERENT
  * body is a 409; a concurrent in-flight duplicate is a 409 with retry hint.
- * A 5xx response is never replayed — it is a transient/server-side failure,
- * not a stable client-visible outcome, so the record is released instead
- * (see `idempotencyOnSend`) and the same key/body can retry immediately (#534).
+ * A 5xx response is never replayed: it is a transient failure, not a stable
+ * client-visible outcome, so the record is released instead (see
+ * `idempotencyOnSend`) and the same key/body can retry (#534).
  *
  * Usage: add `preHandler: idempotencyGuard` to the route and wrap the
  * handler result normally — the onSend hook persists the response.
@@ -137,8 +137,7 @@ export async function idempotencyGuard(req: FastifyRequest, reply: FastifyReply)
   if (row.response_status === null) {
     const ageMs = Date.now() - new Date(row.created_at).getTime();
     if (ageMs > STALE_IN_FLIGHT_MS) {
-      // Reclaim an abandoned first attempt. The UPDATE only affects a row
-      // still NULL, so concurrent reclaim attempts have exactly one winner.
+      // Re-checking the age in the UPDATE gives concurrent reclaims one winner.
       const reclaimed = await pool.query(
         `UPDATE idempotency_keys SET created_at = now()
          WHERE key = $1 AND scope = $2 AND response_status IS NULL
@@ -224,10 +223,10 @@ export async function idempotencyOnSend(
           [req.idempotency.key, req.idempotency.scope],
         );
       } else {
-        // A 5xx is a transient/server-side failure, not a stable client-visible
-        // outcome (issue #534) — persisting it would replay the same error
-        // forever, and mobile's offline scan queue reuses the scan id as the
-        // key, so this is exactly the H22/H25/H26 recovery path. Release the
+        // A 5xx is a transient failure, not a stable client-visible outcome
+        // (issue #534) — persisting it would replay the same error forever,
+        // and mobile's offline scan queue reuses the scan id as the key, so
+        // this is exactly the H22/H25/H26 recovery path. Release the
         // record instead so the same key/body can retry and actually
         // re-execute; guard on response_status IS NULL keeps exactly one
         // winner if a concurrent request is racing this same row.

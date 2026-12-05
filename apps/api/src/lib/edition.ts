@@ -47,7 +47,10 @@ export function allowClosedEditionWrites(): void {
   if (ctx) ctx.editionWriteOverride = true;
 }
 
-/** Run `fn` with closed-edition writes allowed (system flows: erasure, closing). */
+/**
+ * Allow closed-edition writes on `client` until its transaction ends, not only
+ * while `fn` runs (system flows: erasure, closing).
+ */
 export async function withClosedEditionWrites<T>(
   client: Queryable,
   fn: () => Promise<T>,

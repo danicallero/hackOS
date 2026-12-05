@@ -95,7 +95,7 @@ export async function sendDueConfirmationReminders(): Promise<{ sent: number }> 
       // The last-chance copy promises under 24 hours left.
       const lastChance = (thresholds[reached - 1] as number) <= LAST_CHANCE_HOURS;
       const deadline = formatConfirmationDeadline(row.expires_at, language, timeZone);
-      // Without a live token (legacy row, staff override) the web page still confirms.
+      // Without a live token the links open the response page.
       const links = row.token
         ? {
             confirmUrl: `${config.WEB_URL}/applications/confirm#token=${row.token}`,

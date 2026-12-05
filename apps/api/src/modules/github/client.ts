@@ -123,7 +123,10 @@ export interface GithubPull {
   openedAt: string;
 }
 
-/** Up to 300 commits since the window opens; the webhook carries the rest. */
+/**
+ * The newest 300 commits of the default branch since the window opens. The
+ * webhook adds pushes (any branch) made after linking; nothing else is fetched.
+ */
 export async function listCommits(
   installationId: number,
   fullName: string,

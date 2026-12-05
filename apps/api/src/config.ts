@@ -168,7 +168,8 @@ const envSchema = z.object({
   /**
    * Trust X-Forwarded-* headers. Enable when the API sits behind a reverse
    * proxy (Caddy) so the real client IP reaches the audit trail
-   * (H53) instead of the proxy's address. Never enable when directly exposed.
+   * (H53) instead of the proxy's address. Unset means on in production and off
+   * elsewhere. Never enable when directly exposed.
    */
   TRUST_PROXY: z
     .string()

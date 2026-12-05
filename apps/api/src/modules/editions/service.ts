@@ -24,8 +24,9 @@ import type { QueueEntryRow } from "../queue/types.js";
  * windows and onboarding, or starts a new edition with empty values. People's data is never
  * copied. Closing is one transaction: project drafts become not_submitted,
  * pending queue entries are canceled (not evaluated), open/claimed help
- * requests are canceled, help windows end and judging sessions end — with
- * no notification of any kind. Reopening only restores the ability to edit.
+ * requests are canceled, help windows end, judging sessions end and pending
+ * announcement and pre-event notifications are dropped — nobody is notified.
+ * Reopening only restores the ability to edit.
  */
 
 interface EditionRow {

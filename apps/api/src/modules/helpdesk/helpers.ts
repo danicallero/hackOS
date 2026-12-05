@@ -26,8 +26,8 @@ import { assertTopicsExist } from "./topics.js";
  * H61-H63 helper profiles. A helper card projects the person's existing
  * identity (users) and public profile (user_public_profiles: headline, bio,
  * surname and photo switches) — nothing is copied, so the bio is the same on
- * both profiles. Publication here is independent of public-profile sharing
- * (#934): it makes the card browsable and is the consent that shows the
+ * both profiles. Publishing also turns public-profile sharing (#934) on (H61);
+ * it makes the card browsable and is the consent that shows the
  * person's public profile (`HelperDetail.profile`, the directory's own entry)
  * to help desk readers.
  */
@@ -661,8 +661,8 @@ export async function mayOpenHelper(
  * Whether `viewerId` may open `requesterId`'s photo and CV through a help
  * request: a notified recipient or the claimer of one of their requests
  * (a helper limited to some challenges only through those, or ones they
- * claimed), or `helpdesk:manage`. The profile's own sharing switches are
- * applied by the caller.
+ * claimed), or `helpdesk:manage` for anyone with a request this edition.
+ * The profile's own sharing switches are applied by the caller.
  */
 export async function mayOpenRequester(
   req: FastifyRequest,

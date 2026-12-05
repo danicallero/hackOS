@@ -69,11 +69,7 @@ function challengeReadModel(row: Record<string, unknown>) {
   };
 }
 
-/**
- * The judging window is owned by the queue workstream (queue_settings). Its
- * start doubles as the panel-edit deadline: once judging has started, the
- * questions are frozen (H44 + the operator's timing config).
- */
+/** Informational only: the scheduled start does not lock the panel. */
 export async function judgingStartsAt(): Promise<Date | null> {
   const { rows } = await pool.query(`SELECT schedule_start_at FROM queue_settings WHERE id = 1`);
   const raw = rows[0]?.schedule_start_at;
@@ -447,11 +443,7 @@ export async function unpublishChallenge(challengeId: number, actorId: number) {
   });
 }
 
-/**
- * Admin-only bulk visibility flip (H45). Making challenges visible reveals them
- * immediately; hiding pulls them from the public route. `available_from` is a
- * trigger, not a visibility filter, so bulk changes leave it untouched.
- */
+/** H45: clears any pending `available_from` so the scheduled publisher cannot undo the choice. */
 export async function setChallengesVisibility(
   challengeIds: number[],
   visible: boolean,
@@ -742,10 +734,7 @@ export async function listVersions(challengeId: number) {
   return rows;
 }
 
-/**
- * Render the judging panel for preview (H44). Returns the typed questions plus
- * whether the panel is still editable and when it freezes.
- */
+/** H44 */
 export async function previewPanel(challengeId: number, fixtureMarker = false) {
   const { rows } = await pool.query(
     `SELECT title, judging_panel_criteria FROM challenges WHERE id = $1 AND is_test_account = $2`,

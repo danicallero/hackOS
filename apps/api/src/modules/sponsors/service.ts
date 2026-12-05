@@ -359,12 +359,7 @@ export async function updateEnterprise(
   }
 }
 
-/**
- * Admin bulk visibility flip from the enterprises list (H45). Making enterprises
- * visible reveals them immediately; hiding pulls them from the public sponsor
- * reveal. `available_from` is a trigger, not a visibility filter, so bulk
- * changes leave it untouched. Each enterprise is audited.
- */
+/** H45: clears any pending `available_from` so the scheduled publisher cannot undo the choice. */
 export async function setEnterprisesVisibility(
   ids: number[],
   visible: boolean,

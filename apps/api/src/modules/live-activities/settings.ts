@@ -35,8 +35,8 @@ const DEFAULT_MAX_CONCURRENT = 2;
  * Minutes before a schedule item starts that its staff or attendee Live
  * Activity appears (H25, H26, H59). An organizer override wins; without one
  * the deployment's `LIVE_ACTIVITY_LEAD_MINUTES` applies (R018: only intentional
- * overrides are stored). The deadline and accreditation leads stay
- * deployment-only: they anchor to the hacking window, not to schedule items.
+ * overrides are stored). The deadline and accreditation leads are separate
+ * overrides (`readLiveActivityTimings`): they anchor to the hacking window.
  */
 export async function readLeadMinutes(db: Queryable = pool): Promise<number> {
   const { rows } = await db.query<{ lead_minutes: number | null }>(

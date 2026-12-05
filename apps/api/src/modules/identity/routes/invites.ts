@@ -244,8 +244,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
 
       const row = await withTransaction(async (client) => {
         // An invitation is a deferred membership assignment. Validate its
-        // targets while the graph is locked, so a permissions manager cannot
-        // smuggle wildcard access through account creation (H8/H10, H53).
+        // targets while the graph is locked (H8/H10, H53).
         await lockRoleGraph(client);
         const wildcardAuthorized = await requireWildcardInviteAuthority(
           client,
@@ -726,15 +725,11 @@ export function registerInviteRoutes(app: FastifyInstance): void {
     async (req, reply) => {
       const { token, name, surname, password } = req.body;
 
-      // The whole acceptance runs in ONE transaction holding a FOR UPDATE
-      // lock on the email token or reusable-link row, so concurrent submits
-      // serialize: exactly one winner consumes a one-use invite (or advances
-      // a bounded redemption count), and the loser gets a 409 (plan/07 §2:
-      // one winner per transition). Better Auth's own user/account writes
-      // commit on its own connections, so a rollback here after signUpEmail
-      // can leave the account created without consuming the invite; a retry
-      // then 409s on "email already exists" and staff resolves it. The audit
-      // trail stays consistent either way.
+      // The whole acceptance, account creation included, runs in ONE
+      // transaction holding a FOR UPDATE lock on the email token or
+      // reusable-link row, so concurrent submits serialize: exactly one winner
+      // consumes a one-use invite (or advances a bounded redemption count), and
+      // the loser gets a 409 (plan/07 §2: one winner per transition).
       const result = await withTransaction(async (client) => {
         await lockRoleGraph(client);
         const { rows } = await client.query(
@@ -826,7 +821,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
         const userId = Number(signup.user.id);
 
         // An email-bound link proves mailbox ownership. A reusable link does
-        // not, so it keeps the verification email Better Auth queued.
+        // not, so it gets the sign-up verification email.
         await client.query(
           `UPDATE users
            SET email_verified = CASE WHEN $6 THEN true ELSE email_verified END,
@@ -934,10 +929,9 @@ export function registerInviteRoutes(app: FastifyInstance): void {
 
         // H8/H10: pre-assigned roles (`role_ids` holds roles.id), assigned in
         // the active edition at redemption time (user_roles.event_key defaults
-        // to current_edition(); protected roles stay global). The
-        // invitation creator validated every assignment under the same
-        // role-graph lock. A deleted role is intentionally skipped: deletion
-        // revokes deferred grants.
+        // to current_edition(); protected roles stay global). Authority was
+        // checked when the invitation was issued. A deleted role is skipped,
+        // implication rules included: deletion revokes deferred grants.
         for (const roleId of invite?.role_ids ?? userLink?.role_ids ?? []) {
           await client.query(
             `INSERT INTO user_roles (user_id, role_id, assigned_by, source)

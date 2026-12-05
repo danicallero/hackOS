@@ -78,10 +78,9 @@ export async function postExpoPushMessages(
     );
   }
 
-  // undici surfaces network/DNS failures as a bare `TypeError: fetch failed`
-  // whose real reason (EAI_AGAIN, ECONNRESET, timeout, …) lives on `.cause`.
-  // Unwrap it so the outbox `last_error` names the actual failure instead of
-  // an opaque "fetch failed" that hides e.g. a container DNS misconfiguration.
+  // undici reports network/DNS failures as `TypeError: fetch failed`, with the
+  // code (EAI_AGAIN, ECONNRESET, …) on `.cause`. Only that code or the error
+  // name reaches the outbox `last_error`: no token, URL or body.
   const res = await fetch(EXPO_PUSH_URL, {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },
@@ -241,8 +240,8 @@ async function fetchExpoReceipts(
  * user in one batched request. A user with zero tokens is a no-op success —
  * they simply haven't installed/opened the mobile app, which isn't a
  * transient failure worth retrying 8 times. `DeviceNotRegistered` tickets
- * mean the token is stale (uninstalled, etc.) and are cleaned up here so the
- * next attempt doesn't keep hitting a dead token.
+ * mean the token is stale (uninstalled, etc.) and are cleaned up here, or by
+ * the delayed receipt check (push-receipts.ts).
  *
  * The outbox dispatcher retries a whole row by calling this again, which
  * resends to ALL of the user's current tokens (there's no per-token retry

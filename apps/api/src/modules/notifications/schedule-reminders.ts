@@ -11,31 +11,15 @@ import {
   resolveChannelsMany,
 } from "./service.js";
 
-/**
- * Activity reminder job (H51: "apuntarme a recordatorios de actividades
- * concretas del horario, o de todas las de un tipo"; issue #80). Opting in —
- * individually (`schedule:<id>`) or by kind (`schedule:type:<kind>`, e.g.
- * "all meals") — is a plain membership marker (any enabled=true row), unlike
- * notify()'s default-enabled fallback for ordinary categories. What channels
- * actually fire is a separate, shared decision: the `schedule` category,
- * resolved the same default-enabled-unless-overridden way as any other
- * category (see resolveChannels in service.ts) — one config for every
- * reminder a user gets, not one per activity. Shape mirrors
- * announcements-publisher.ts + fanOutAnnouncement: FOR UPDATE SKIP LOCKED
- * claim, per-recipient notify(), then a bookkeeping timestamp (reminded_at)
- * so a later poll never repeats it.
- */
+// H51: opting in (`schedule:<id>` or `schedule:type:<kind>`) is a plain membership marker (any
+// enabled=true row), unlike notify()'s default-enabled fallback. Channels come from the shared
+// `schedule` category: one config for every reminder, not one per activity.
 
 const QUEUE_NAME = "schedule-reminders";
 
 /** A device report older than this is ignored, so a stale device falls back to the server push. */
 const LOCAL_REMINDER_FRESH_HOURS = 48;
 
-/**
- * Users whose every registered device reported (recently, with this lead)
- * scheduling a local reminder for this item at this start. For them the push
- * channel is skipped; inbox and email still come from the server.
- */
 async function usersCoveredByLocalReminders(
   client: Queryable,
   userIds: number[],

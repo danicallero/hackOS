@@ -16,10 +16,10 @@ import {
 
 import type { ResponseRow } from "./types.js";
 
-/** H12/H14: give an applicant their response back for revision. A confirmed
- * applicant keeps their application-granted role only when the next submit is
- * configured for auto-accept; otherwise the role and live ticket access are
- * revoked until a later review/confirmation restores them. */
+/** H12/H14: give an applicant their response back for revision. An applicant
+ * keeps an application-granted role only when the next submit is configured
+ * for auto-accept; otherwise the role and live ticket access are revoked until
+ * a later review/confirmation restores them. */
 export async function returnToDraft(
   actorId: number,
   responseId: number,

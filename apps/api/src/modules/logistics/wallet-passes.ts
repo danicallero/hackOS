@@ -292,8 +292,8 @@ export async function bumpAllAppleWalletUpdateTags(db: Queryable = pool): Promis
   // H28 / #896: a device cursor is the maximum tag across its passes.
   // Advance beyond all existing Apple tags even when the DB clock lags
   // issuance's Node clock; the row floor also protects concurrent bumps.
-  // Numeric casts accept fractional legacy tags still written on badge
-  // rotation, while the resulting tag remains integer milliseconds.
+  // Numeric casts accept fractional-second tags stored on older voided badge
+  // passes; the resulting tag is integer milliseconds.
   const { rows } = await db.query(
     `UPDATE wallet_passes SET update_tag = GREATEST(
         (extract(epoch FROM clock_timestamp()) * 1000)::bigint,
@@ -317,12 +317,9 @@ export async function listActiveWalletPassIds(): Promise<number[]> {
 }
 
 /**
- * Voids any active ticket-purpose wallet passes for a user who just lost
- * event access (declined/revoked after confirming) — mirrors
- * `voidBadgePasses` in `accreditation.ts`. The underlying `tickets` row is
- * untouched (plan/07 invariant 7); this only closes off the wallet pass
- * representation, which the caller then pushes to devices via
- * `enqueueWalletSync`.
+ * H28: voids a user's active passes of one purpose and returns only those. The
+ * new tag is past every Apple device cursor (max tag) and at least one second
+ * past the pass's own, so both the serial poll and `If-Modified-Since` see it.
  */
 export async function voidTicketPasses(client: pg.PoolClient, userId: number): Promise<number[]> {
   const { rows } = await client.query(

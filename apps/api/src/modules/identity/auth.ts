@@ -115,10 +115,8 @@ function withFrontendCallback(token: string, path: string): string {
 }
 
 /**
- * Verification link for the reminder emails (H1): same signed token and web
- * landing page as the sign-up email, but minted outside Better Auth's send
- * endpoint (which would queue the sign-up template) and valid longer, since a
- * reminder is read days after it is sent.
+ * Minted outside Better Auth's send endpoint, which would queue the sign-up
+ * template, for reminder emails (H1) and invite acceptance (H10).
  */
 export async function createVerificationReminderLink(
   email: string,
@@ -196,7 +194,7 @@ function frontendPathFromBetterAuthUrl(url: string): string | undefined {
  * - `sendVerificationEmail` / `sendResetPassword` never send mail directly:
  *   they enqueue a `notification_outbox` row (outbox.ts) for the
  *   notifications workstream to actually deliver.
- * - `disabledPaths: ["/update-user"]` — profile edits go exclusively through
+ * - `disabledPaths` `/update-user` — profile edits go exclusively through
  *   this module's own GET/PATCH /me and staff routes (H7), which apply
  *   field-level restrictions, capability guards and audit() that Better
  *   Auth's generic update-user endpoint doesn't know about.
@@ -304,8 +302,8 @@ export const auth = betterAuth({
   session: {
     // H28: Better Auth gates list-sessions behind a "fresh" session (created
     // within freshAge, default 1 day) and 403s SESSION_NOT_FRESH otherwise,
-    // so Active devices broke for anyone signed in for more than a day. We
-    // have no re-authentication flow; revoking still requires a live session.
+    // so Active devices broke for anyone signed in for more than a day.
+    // Revoking asks for the password on a stale session (index.ts).
     freshAge: 0,
     modelName: "sessions",
     fields: {

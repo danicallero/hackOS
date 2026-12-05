@@ -235,8 +235,8 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
     logisticsRead: { kind: "capability", anyOf: SCANNER_ROSTER_CAPABILITIES } as const,
   } satisfies Record<string, RouteAccessPolicy>;
 
-  // Full replace-all seed for the native SQLite scanners. Each successful
-  // refresh also distributes the complete revoked-badge set (H23).
+  // Full replace-all seed for the native SQLite scanners. Revoked badges travel
+  // as each person's history; the global revoked lists are always empty (H23).
   typed.get(
     "/api/scanner/snapshot",
     {

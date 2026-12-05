@@ -374,9 +374,9 @@ export function registerProjectRoutes(app: FastifyInstance): void {
   // ── H19/H20: policy-gated participant self-service (edit, invites, leave,
   // delete) — product decision superseding H20's literal read-only text
   // while the event's H19 policy is on; recorded in docs/projects.md.
-  // Every mutation here is additionally gated by the hacking window and by
-  // "admitted participant" eligibility (assertWithinHackingWindow /
-  // hasEventAccess in service.ts).
+  // Edits require active membership and the editing window (nativeEditable,
+  // skipped for reopened projects). "Admitted participant" eligibility
+  // (hasEventAccess) is checked only on create, invite and invite accept.
 
   r.patch(
     "/api/me/projects/:id",

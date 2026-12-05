@@ -194,8 +194,8 @@ export async function hasEventAccess(db: Queryable, userId: number): Promise<boo
 
 /**
  * H8/H10 full-replacement: grants the seeded Mentor/Participant role
- * that matches `category`, replacing whichever of the two the user
- * previously held from this same mechanism (a re-classification switches
+ * that matches `category`, replacing the other of the two however it was
+ * assigned (a re-classification switches
  * type, it doesn't stack both). This is the write-side counterpart to
  * mentorOrParticipantType — used by PUT /api/users/:id/attendee-role and
  * accreditation's walk-in classification. A genuinely explicit,

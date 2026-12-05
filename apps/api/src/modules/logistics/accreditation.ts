@@ -483,7 +483,7 @@ export async function rotateBadge(
   return result;
 }
 
-/** Remove an active accreditation while keeping the old badge permanently revoked and audited. */
+/** Remove an active accreditation; the old code moves to the edition's history and is audited. */
 export async function removeBadge(actorId: number, input: { userId: number; reason: string }) {
   let voidedPassIds: number[] = [];
   const result = await withTransaction(async (client) => {

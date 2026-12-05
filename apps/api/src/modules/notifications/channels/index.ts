@@ -23,13 +23,12 @@ interface QueuePushPayload {
 }
 
 /**
- * A `queue`-category push describes a specific transition ("you were called
+ * A `queue`-category push or email describes a specific transition ("you were called
  * to room X"). Retry backoff (dispatcher.ts) can delay delivery long enough
  * that the entry has since moved on — requeued, called to a different room,
  * or finished — in which case sending it now would read as a stale/duplicate
- * "you were called" for a turn that's already over (H51, H52). Only `push`
- * is checked: `in_app` is the durable inbox history and should keep showing
- * what happened even after the fact.
+ * "you were called" for a turn that's already over (H51, H52). `in_app` is not
+ * checked: it is the durable inbox history and keeps showing what happened.
  */
 async function isStaleQueuePush(db: Queryable, payload: QueuePushPayload): Promise<boolean> {
   if (typeof payload.entryId !== "number") return false;

@@ -209,7 +209,8 @@ function assertPayloadFreePublicInvalidation(topic: string, type: string, data: 
  * `SSE_WRITE_TIMEOUT_MS` for `drain`; if it doesn't arrive in time, destroy
  * the connection (triggers the normal `close` cleanup below) instead of
  * buffering unboundedly. While a reply is draining, further writes to it are
- * skipped rather than queued.
+ * skipped rather than queued, and skipping an event closes the stream on
+ * `drain`.
  */
 function writeChunk(reply: FastifyReply, chunk: string): void {
   if (draining.has(reply)) return;

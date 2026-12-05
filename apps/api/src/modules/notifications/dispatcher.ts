@@ -11,7 +11,8 @@ import { PermanentDispatchError, SupersededDispatchError } from "./errors.js";
  * status queued AND next_attempt_at <= now(). `FOR UPDATE SKIP LOCKED`
  * inside one transaction is what makes running several worker processes safe
  * — a row locked by one drain is invisible to a concurrent drain rather than
- * blocking it, so nothing is ever sent twice.
+ * blocking it, so concurrent drains don't send the same row. A process dying
+ * between the send and the commit can still repeat that one row.
  *
  * Outcomes per row:
  *   - success            -> status='sent', sent_at=now()

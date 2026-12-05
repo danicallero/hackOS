@@ -39,9 +39,9 @@ import { assertTopicsExist } from "./topics.js";
  * only once claimed, by the claimer or the requester. At most one request per
  * person is active at a time.
  *
- * Routing (H65) happens once, at creation: the audience is every listed
- * helper who is both inside a stated availability interval (H62) and present
- * at the venue (H24). Helpers whose knowledge matches ANY requested topic are
+ * Routing (H65) runs at creation and again on edit: the audience is every
+ * listed helper present at the venue (H24); stated availability (H62) is
+ * advisory. Helpers whose knowledge matches ANY requested topic are
  * notified; when Other is selected or nobody matches, the whole audience is
  * notified (fallback). Nobody available leaves the request open with routing
  * `none`; it stays visible in every helper's inbox.
@@ -236,7 +236,7 @@ async function toViews(
   });
 }
 
-/** Eligible AND published: what claiming and the helper inbox require. */
+/** Eligible AND published: what claiming requires (the inbox needs eligibility only). */
 async function isActiveHelper(db: Queryable, userId: number): Promise<boolean> {
   const { rows } = await db.query(
     "SELECT 1 FROM helper_profiles WHERE user_id = $1 AND event_key = current_edition() AND published",
@@ -379,7 +379,7 @@ async function lockActiveUser(db: Queryable, userId: number): Promise<void> {
   }
 }
 
-/** The requester while still able to receive notices; empty once removed (H54). */
+/** The user while still able to receive notices; empty once removed (H54). */
 async function requestingSide(db: Queryable, requesterId: number | null): Promise<number[]> {
   if (requesterId == null) return [];
   const { rows } = await db.query<{ id: number }>(

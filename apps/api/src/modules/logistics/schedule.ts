@@ -593,7 +593,7 @@ export async function createScheduleItem(actorId: number | null, input: Schedule
  * automatically for the manage table's quick "New item" row, which has no UI
  * of its own for translations. Every locale on a new item starts blank, so
  * this can never clobber anything; a provider hiccup (or none configured)
- * just leaves the item exactly as created, no error surfaced.
+ * just leaves the item exactly as created: the failure is only logged.
  */
 async function autoTranslateOnCreate<T extends ReturnType<typeof serialize>>(
   actorId: number | null,

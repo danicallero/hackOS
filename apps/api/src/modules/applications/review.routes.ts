@@ -373,7 +373,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       }),
   );
 
-  // ── H13/H14: tell a reviewed applicant they are on the waitlist ──────────────
+  // ── H13/H14: record an unsent waitlist decision ──────────────
   r.post(
     "/api/responses/:responseId/waitlist",
     {

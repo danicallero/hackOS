@@ -152,8 +152,8 @@ export interface SubmissionFact {
 }
 
 /**
- * Each user's hackOS project status: every project they are an active member
- * of (`submissions`, H54 fixture boundary included), submitted only when all
+ * Each user's hackOS project status: every project of the current edition they
+ * are an active member of (`submissions`, H54 fixture boundary included), submitted only when all
  * of them are. No project in hackOS → `null` (e.g. a participant who has not
  * started a project): unknown, never "not submitted".
  */
@@ -262,7 +262,7 @@ export interface AccreditationCounts {
 /**
  * The scanner home tile's totals (`scannerRoleStats` in logistics/stats.ts):
  * eligible = active accounts with event access, accredited = active accounts
- * with a badge; plus badges assigned in the last 10 minutes. Keyed by the
+ * with a badge of the current edition; plus badges assigned in the last 10 minutes. Keyed by the
  * operator's H54 side, over the same people the scanner roster (the people
  * finder) shows that side (`scannerSubjectScope`). Also the staff activity
  * denominator (`accredited`, H24/H25).

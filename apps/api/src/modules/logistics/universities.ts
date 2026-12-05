@@ -28,8 +28,6 @@ const proposalRateLimit = rateLimitGuard(
   keyByUser,
 );
 
-/** Postgres unique_violation — thrown by the unique `universities.name` index. */
-
 function normalizeUniversityName(name: string): string {
   return name.trim().replace(/\s+/g, " ");
 }

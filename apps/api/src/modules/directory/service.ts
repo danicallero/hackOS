@@ -89,7 +89,7 @@ interface EntryRow {
  * every active repository submission the person belongs to (#935: a person
  * can work on several); challenges are
  * the published ones any of them still takes part in (canceled/disqualified
- * queue entries excluded, as in projects/lifecycle.ts). Both are suppressed
+ * queue entries excluded). Both are suppressed
  * when show_project is off.
  */
 const SHOWN_REPOS_SQL = `
@@ -285,7 +285,7 @@ function toEntry(row: EntryRow, cvPath = `/api/directory/${row.user_id}/cv`): Di
 /**
  * A person who published a mentor profile but keeps the networking opt-in
  * off: only the name as they would show it by default (surname initial) and
- * the expertise; no photo, bio, links, CV or projects.
+ * the expertise; no photo, bio, links, CV, projects, talks or companies.
  */
 const MENTOR_ONLY_PROFILE = `(SELECT user_id, false AS directory_visible, false AS show_surname,
     false AS show_photo, false AS show_project, false AS show_github, NULL::text AS headline, NULL::text AS bio,

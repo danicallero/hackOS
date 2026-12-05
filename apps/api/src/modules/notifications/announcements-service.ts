@@ -553,7 +553,10 @@ export async function listAnnouncementsAdmin(
   return rows;
 }
 
-/** Public feed (H49/H50): only announcements currently inside their vigencia window. */
+/**
+ * Public feed (H49/H50): announcements inside their vigencia window. Notify-only
+ * rows addressed to specific people or dietary groups are private.
+ */
 export async function listAnnouncementsPublic(db: Queryable): Promise<PublicAnnouncement[]> {
   const fixtureMarkerSql = announcementFixtureMarkerSql();
   const { rows } = await db.query(

@@ -176,7 +176,7 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
     async (req) => setEnterprisesVisibility(req.body.ids, req.body.visible, req.userId),
   );
 
-  // Manual order inside one (kind, priority) group (H45).
+  // Manual order inside one priority tier (H45).
   r.post(
     "/api/enterprises/reorder",
     {

@@ -766,8 +766,7 @@ describe("H28 Apple Wallet PassKit", () => {
     );
     expect(passes.rows.map((r: { status: string }) => r.status)).toEqual(["voided", "active"]);
 
-    // H28 / #896: event-wide bumps include voided passes whose rotation
-    // path still writes legacy fractional-second tags.
+    // H28 / #896: event-wide bumps include voided passes.
     const { bumpAllAppleWalletUpdateTags } = await import(
       "../../src/modules/logistics/wallet-passes.js"
     );

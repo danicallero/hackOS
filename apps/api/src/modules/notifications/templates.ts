@@ -13,9 +13,9 @@ import { emailTemplateExists, translateEmail } from "../../lib/i18n.js";
  * dispatcher always resolves language from `users.language`, falling back
  * to "en" (plan/07 §2 i18n).
  *
- * Unknown template names fall back to `generic`, which renders whatever the
- * caller put in payload.subject/payload.body (or a minimal default) so a
- * sibling module's typo never turns into a lost, unrenderable email.
+ * Unknown template names fall back to `generic`, which renders the caller's
+ * payload.subject/payload.body. Without either, the dispatcher parks the row
+ * (`hasRenderableContent`).
  */
 
 export type { Language };

@@ -26,9 +26,8 @@ type RemovalPinUser = {
 };
 
 function digestPin(userId: number, email: string, nonce: string, pin: string): string {
-  // The server secret prevents an offline database reader from enumerating
-  // the six-digit space. The short expiry, database attempt counter, and
-  // per-user cooldown still enforce the online brute-force boundary.
+  // Keyed with the server secret so a database reader cannot enumerate the
+  // six-digit space offline.
   return createHmac("sha256", config.BETTER_AUTH_SECRET)
     .update(`hackos:account-removal-pin:v1:${userId}:${email}:${nonce}:${pin}`)
     .digest("hex");
@@ -156,7 +155,11 @@ export async function issueRemovalPin(
   return { status: "sent", expiresAt: expiresAt.toISOString() };
 }
 
-/** Consume and verify the PIN while the account-removal transaction owns the user lock. */
+/**
+ * Consume and verify the PIN while the account-removal transaction owns the user
+ * lock. A refusal is returned, not thrown: the caller must let the transaction
+ * commit (writing nothing else) so the attempt counter persists, then throw it.
+ */
 export async function consumeRemovalPin(
   client: pg.PoolClient,
   user: Pick<RemovalPinUser, "id" | "email" | "email_verified" | "is_test_account">,

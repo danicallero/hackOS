@@ -26,7 +26,7 @@ import type { ApplicationRow, ResponseRow } from "./types.js";
 
 /**
  * Issue a fresh spot_confirmation token (email_verification_tokens) whose
- * expiry mirrors decision_sent_at + confirmation_window_hours, supersede this
+ * expiry is the form's confirmation_window_hours from now, supersede this
  * response's prior one, and point the response at it. Only this response's
  * token is superseded: the same user can hold an acceptance on another form
  * whose link must keep working (H15).

@@ -34,9 +34,10 @@ export function maskStatus(status: string): string {
 }
 
 /**
- * Applicant-facing copy of a response row: masked status, and the rejection
- * reason only once the rejection has been sent (H14) — including a sent
- * reject-and-return, whose reason stays on the draft until resubmission.
+ * Applicant-facing copy of a response row: allowed columns only, masked status,
+ * and the rejection reason only once the rejection has been sent (H14),
+ * including a sent reject-and-return, whose reason stays on the draft until
+ * resubmission.
  */
 export function maskResponse<T extends { status: string; rejection_reason?: string | null }>(
   row: T,

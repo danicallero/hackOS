@@ -166,7 +166,7 @@ export async function assertCapacityAvailable(
 
 /**
  * Undo the role grant from doConfirm's `application_confirmed` roles when a
- * confirmed spot is lost (H15 decline, M2 admin revoke) — mirrors the manual
+ * spot is lost (H15 decline, M2 admin revoke) — mirrors the manual
  * role-removal path (identity/routes/roles.ts) including its revoke-rule
  * cascade. Only rows this application granted and that are still tagged
  * `source = 'application_confirmed'` are touched, so a role an admin later

@@ -99,7 +99,7 @@ const IN_USE_MESSAGE = {
   stand: "This tag is already a company tag",
 } as const;
 
-/** A tag that belongs to a company of another edition (plan §9). */
+/** A tag that belongs to a company of a closed edition (plan §9). */
 interface ReassignableTag {
   id: number;
   enterpriseId: number;
@@ -108,10 +108,9 @@ interface ReassignableTag {
 /**
  * #935: person badges and stand tags are independent assignments. Ticket
  * tokens remain reserved; a tag can belong to only one company at a time.
- * Plan §9: the code stays globally unique, but a tag whose company is NOT in
- * the scoped edition (a previous one) is free to be reassigned to a company of
- * the scoped edition; the existing tag is returned in that case. A tag held
- * by a company of the scoped edition is in use.
+ * Plan §9: the code stays globally unique, but a tag whose company belongs to
+ * a closed edition is free to be reassigned to a company of the scoped
+ * edition; the existing tag is returned in that case. Any other holder keeps it.
  */
 async function assertCodeFree(
   db: pg.PoolClient,
@@ -136,7 +135,7 @@ async function assertCodeFree(
     [code],
   );
   if (!previous[0]) return null;
-  // Held by another edition: reassignable only to a company of the scoped one.
+  // Held by another edition: reassignable once closed, to a company of the scoped one.
   const { rows: ok } = target
     ? await db.query(`SELECT 1 FROM enterprises WHERE id = $1 AND event_key = current_edition()`, [
         target.enterpriseId,
@@ -159,7 +158,7 @@ export async function addStandTag(
     const code = input.kind === "nfc" ? input.uid : newQrToken();
     const previous = await assertCodeFree(db, code, { enterpriseId });
     if (previous) {
-      // Plan §9: an explicit, audited staff action moves a previous edition's
+      // Plan §9: an explicit, audited staff action moves a closed edition's
       // tag to this edition's company; its history keeps pointing at the old one.
       const { rows: moved } = await db.query(
         `UPDATE sponsor_stand_tags SET enterprise_id = $2, kind = $3, label = $4
