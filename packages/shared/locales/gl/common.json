@@ -106,7 +106,6 @@
   "apiError_session_expired": "A túa sesión caducou. Volve iniciar sesión.",
   "apiErrorNetwork": "Non se puido contactar co servidor. Comproba a túa conexión.",
   "apiError_client_read_timeout": "A solicitude tardou demasiado. Téntao de novo.",
-  "apiErrorTimeout": "O servidor non responde. Téntao de novo nun momento.",
   "apiErrorServer": "Algo fallou da nosa parte. Téntao de novo ou avisa ao staff se persiste.",
   "apiError_review_field_lease_required": "O teu bloqueo de edición caducou ou pertence a outro xurado.",
   "apiError_certificate_review_required": "Pendente de revisión de asistencia",

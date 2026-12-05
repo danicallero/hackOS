@@ -22,7 +22,7 @@ export function apiErrorReason(err: unknown): string | null {
  * neither. Never returns `ApiError.message` (English server copy, #1013).
  */
 export function apiErrorCopy(err: unknown, t: Translate): string | null {
-  if (err instanceof RequestTimeoutError) return t("apiErrorTimeout");
+  if (err instanceof RequestTimeoutError) return t("apiError_client_read_timeout");
   if (!(err instanceof ApiError)) return null;
   const reason = apiErrorReason(err);
   if (reason === EDITION_CLOSED_CODE) return t("editionClosedError");

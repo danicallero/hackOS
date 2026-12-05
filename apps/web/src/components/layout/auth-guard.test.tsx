@@ -42,7 +42,7 @@ describe("AuthGuard when the profile cannot load (#1367)", () => {
   };
 
   it.each([
-    ["a timeout", new RequestTimeoutError(), "apiErrorTimeout"],
+    ["a timeout", new RequestTimeoutError(), "apiError_client_read_timeout"],
     ["a server fault", new ApiError(503, "unavailable", "down"), "apiErrorServer"],
   ])("shows %s with Retry instead of redirecting", (_name, error, copy) => {
     render(error);

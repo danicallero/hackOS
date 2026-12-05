@@ -42,7 +42,7 @@ describe("stalled API (#1367)", () => {
 
   it("names the timeout in the reader's language, never in raw English", () => {
     const error = new RequestTimeoutError();
-    expect(apiErrorText(error, (key) => key, "fallback")).toBe("apiErrorTimeout");
-    expect(errorText(error, (key) => key, "fallback")).toBe("apiErrorTimeout");
+    expect(apiErrorText(error, (key) => key, "fallback")).toBe("apiError_client_read_timeout");
+    expect(errorText(error, (key) => key, "fallback")).toBe("apiError_client_read_timeout");
   });
 });

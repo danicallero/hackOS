@@ -61,7 +61,7 @@ export function RequestFeedback({
 
   // #1367: the device is online but the server did not answer in time.
   if (error instanceof RequestTimeoutError) {
-    return <ErrorNotice message={t("apiErrorTimeout")} onRetry={onRetry} />;
+    return <ErrorNotice message={t("apiError_client_read_timeout")} onRetry={onRetry} />;
   }
 
   // Offline (no status): the device, not the server, is the problem.

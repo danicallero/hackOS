@@ -77,7 +77,7 @@ export function isRetryable(error: unknown): boolean {
  * anything rarer shows the server's own message verbatim.
  */
 export function failureReason(error: unknown, t: Translate): string {
-  if (error instanceof RequestTimeoutError) return t("apiErrorTimeout");
+  if (error instanceof RequestTimeoutError) return t("apiError_client_read_timeout");
   if (!(error instanceof ApiError)) return t("apiErrorNetwork");
   const reason = apiErrorReason(error)?.toLowerCase();
   const key = reason ? errorReasonCopyKey(reason) : null;
