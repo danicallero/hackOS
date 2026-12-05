@@ -43,7 +43,8 @@ export const personEntity = (person: {
   name: [person.name, person.surname].filter(Boolean).join(" ").trim() || person.email || "",
   detail: person.email ?? null,
   userId: person.id,
-  photoUrl: person.photoUrl ?? null,
+  // Candidates carry no photo URL: the account photo route answers for any account that has one.
+  photoUrl: person.photoUrl ?? `/api/users/${person.id}/photo`,
 });
 
 export const companyEntity = (company: {

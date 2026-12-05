@@ -16,6 +16,7 @@ jest.mock("@/components/pressable-feedback", () => ({ PressableFeedback: () => n
 jest.mock("@/components/app-activity-indicator", () => ({ AppActivityIndicator: () => null }));
 jest.mock("@/components/native-ui", () => ({
   Section: ({ children }: { children: ReactNode }) => <MockView>{children}</MockView>,
+  Separator: () => null,
   ToggleRow: () => null,
 }));
 jest.mock("@/components/form-modal-sections", () => ({
