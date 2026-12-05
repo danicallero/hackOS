@@ -705,7 +705,7 @@ build a universal page component with domain flags.
 | `PageLayout` | Content 1280 px, reading 896 px, or a genuinely wider operational workspace. One canvas; shell owns viewport padding. |
 | `PageHeader` | One page title with optional real identity, metadata/state and page actions. |
 | `SearchField` | Labeled search input, decorative search icon and accessible clear action that returns focus to the input. `/` focuses it (§9). |
-| `ListToolbar` | Users-style broad search, shared `FilterMenu`, trailing view/export actions and optional feedback; active chips occupy a separate row. `searchOwnRowWhenNarrow` gives the search its own row when the toolbar itself is narrower than 42 rem and the actions are wide (Schedule, application responses). It measures the toolbar, not the viewport: the sidebar takes its share of a mid-width window. |
+| `ListToolbar` | Users-style broad search, shared `FilterMenu`, trailing view/export actions and optional feedback; applied filters form one horizontally scrollable row directly below search. `stackActionsWhenNarrow` keeps search beside its filter trigger and moves wide trailing actions to their own row when the toolbar is narrower than 42 rem. It measures the toolbar, not the viewport: the sidebar takes its share of a mid-width window. |
 | `PageToolbar` | Lower-level labeled control region for specialized operational controls that do not fit the list composition. |
 | `TabBar` | One segmented selector using Radix Tabs. `full` distributes width; `content` hugs labels. Same selection/focus behavior. |
 | `SectionCard` | Common heading/state/actions/body; `plain` for related open sections, bounded default for independent objects. |

@@ -8,6 +8,7 @@ import { PauseIcon } from "@phosphor-icons/react/dist/csr/Pause";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
+import { AlertModal } from "@/components/common/alert-modal";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
@@ -52,7 +53,6 @@ export function RoomManagement({ embedded = false }: { embedded?: boolean }) {
   const { t } = useLocale();
   const { can } = useSessionContext();
   const canAdmin = can(CAPABILITIES.QUEUE_ADMIN);
-  const tab = "rooms";
   const [rooms, setRooms] = useState<Room[]>([]);
   const [assignments, setAssignments] = useState<Record<number, RoomAssignments | null>>({});
   const [enterprises, setEnterprises] = useState<EnterpriseSummary[]>([]);
@@ -61,9 +61,11 @@ export function RoomManagement({ embedded = false }: { embedded?: boolean }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null);
   const [roomDetailsError, setRoomDetailsError] = useState<string | null>(null);
+  const panelTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [panelMode, setPanelMode] = useState<"create" | "edit" | null>(null);
-  const [draftOpen, setDraftOpen] = useState(false);
-  const [draftSaving, setDraftSaving] = useState(false);
+  const [roomToDelete, setRoomToDelete] = useState<Room | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
 
@@ -137,14 +139,15 @@ export function RoomManagement({ embedded = false }: { embedded?: boolean }) {
     },
   );
 
-  const openCreatePanel = () => {
-    setDraftOpen(false);
+  const openCreatePanel = (trigger: HTMLButtonElement) => {
+    panelTriggerRef.current = trigger;
     setSelectedRoomId(null);
     setRoomDetailsError(null);
     setPanelMode("create");
   };
 
-  const openEditPanel = (roomId: number) => {
+  const openEditPanel = (roomId: number, trigger: HTMLButtonElement) => {
+    panelTriggerRef.current = trigger;
     setSelectedRoomId(roomId);
     setRoomDetailsError(null);
     setPanelMode("edit");
@@ -177,22 +180,6 @@ export function RoomManagement({ embedded = false }: { embedded?: boolean }) {
     },
     [t],
   );
-
-  const createRoomFromDraft = async (name: string, location: string) => {
-    setDraftSaving(true);
-    try {
-      const created = await createRoom({ name, location: location || null });
-      toast.success(t("roomCreated"), { compactTitle: t("createRoom") });
-      setDraftOpen(false);
-      await load();
-      setSelectedRoomId(created.id);
-      setPanelMode("edit");
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotCreateRoom")), t("createRoom"));
-    } finally {
-      setDraftSaving(false);
-    }
-  };
 
   const submitRoomPanel = async (values: RoomFormValues) => {
     if (panelMode === "create") {
@@ -247,17 +234,25 @@ export function RoomManagement({ embedded = false }: { embedded?: boolean }) {
     if (selectedRoom) await assignEnterprise(selectedRoom, null);
   };
 
-  const removeSelectedRoom = async () => {
-    if (!selectedRoom) return;
-    await deleteRoom(selectedRoom.id);
-    setRooms((current) => current.filter((room) => room.id !== selectedRoom.id));
-    setAssignments((current) => {
-      const next = { ...current };
-      delete next[selectedRoom.id];
-      return next;
-    });
-    closePanel();
-    toast.success(t("roomDeleted"), { compactTitle: t("deleteRoom") });
+  const removeRoom = async () => {
+    if (!roomToDelete || deleting) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await deleteRoom(roomToDelete.id);
+      setRooms((current) => current.filter((room) => room.id !== roomToDelete.id));
+      setAssignments((current) => {
+        const next = { ...current };
+        delete next[roomToDelete.id];
+        return next;
+      });
+      setRoomToDelete(null);
+      toast.success(t("roomDeleted"), { compactTitle: t("deleteRoom") });
+    } catch (err) {
+      setDeleteError(apiErrorText(err, t, t("couldNotDeleteRoom")));
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const filteredRooms = useMemo(
@@ -277,12 +272,7 @@ export function RoomManagement({ embedded = false }: { embedded?: boolean }) {
     >
       {t("clearFilters")}
     </Button>
-  ) : (
-    <Button size="sm" onClick={openCreatePanel}>
-      <PlusIcon className="size-4" aria-hidden="true" />
-      {t("createRoom")}
-    </Button>
-  );
+  ) : null;
 
   if (!canAdmin) return <AccessDenied ask={t("roomAdminDeniedDesc")} />;
 
@@ -290,62 +280,82 @@ export function RoomManagement({ embedded = false }: { embedded?: boolean }) {
     <PageLayout width="workspace">
       {!embedded && <PageHeader title={t("roomConfigurationTitle")} />}
 
-      {tab === "rooms" && (
-        <div className="space-y-4">
-          <ListToolbar
-            search={{
-              id: "room-search",
-              label: t("filterRooms"),
-              placeholder: t("filterRoomsPlaceholder"),
-              value: query,
-              onValueChange: setQuery,
-            }}
-            filters={[
-              {
-                id: "status",
-                label: t("statusColumn"),
-                icon: PauseIcon,
-                type: "single",
-                value: statusFilter,
-                resetValue: "all",
-                onChange: setStatusFilter,
-                options: [
-                  { value: "all", label: t("allRoomStatuses") },
-                  { value: "active", label: t("roomStatusActive") },
-                  { value: "paused", label: t("roomStatusPaused") },
-                ],
-              },
-            ]}
-          />
+      <div className="space-y-4">
+        <ListToolbar
+          stackActionsWhenNarrow
+          feedback={
+            <p role="status" className="sr-only">
+              {!loading && !loadError && t("tableResultCount", { count: filteredRooms.length })}
+            </p>
+          }
+          actions={
+            <Button onClick={(event) => openCreatePanel(event.currentTarget)}>
+              <PlusIcon className="size-4" aria-hidden="true" />
+              {t("createRoom")}
+            </Button>
+          }
+          search={{
+            id: "room-search",
+            label: t("filterRooms"),
+            placeholder: t("filterRoomsPlaceholder"),
+            value: query,
+            onValueChange: setQuery,
+          }}
+          filters={[
+            {
+              id: "status",
+              label: t("statusColumn"),
+              icon: PauseIcon,
+              type: "single",
+              value: statusFilter,
+              resetValue: "all",
+              onChange: setStatusFilter,
+              options: [
+                { value: "all", label: t("allRoomStatuses") },
+                { value: "active", label: t("roomStatusActive") },
+                { value: "paused", label: t("roomStatusPaused") },
+              ],
+            },
+          ]}
+        />
 
-          <RoomsTable
-            rooms={filteredRooms}
-            enterprises={enterprises}
-            onAssignEnterprise={assignEnterprise}
-            loading={loading && !hasLoadedRef.current}
-            error={loadError}
-            onRetry={() => void load()}
-            emptyTitle={hasFilters ? t("noMatchingRooms") : t("noRoomsConfigured")}
-            emptyAction={emptyAction}
-            draftOpen={draftOpen}
-            draftSaving={draftSaving}
-            onDraftOpen={() => setDraftOpen(true)}
-            onDraftCancel={() => setDraftOpen(false)}
-            onDraftCreate={(name, location) => void createRoomFromDraft(name, location)}
-            onSave={saveInlineRoom}
-            onOpenEdit={openEditPanel}
-          />
-        </div>
-      )}
+        <RoomsTable
+          rooms={filteredRooms}
+          enterprises={enterprises}
+          onAssignEnterprise={assignEnterprise}
+          loading={loading && !hasLoadedRef.current}
+          error={loadError}
+          onRetry={() => void load()}
+          emptyTitle={hasFilters ? t("noMatchingRooms") : t("noRoomsConfigured")}
+          emptyAction={emptyAction}
+          onSave={saveInlineRoom}
+          onOpenEdit={openEditPanel}
+          onOpenDelete={(room) => {
+            setDeleteError(null);
+            setRoomToDelete(room);
+          }}
+        />
+      </div>
 
-      {tab === "rooms" && (loading || loadError || rooms.length > 0) && (
-        <div className="pointer-events-none sticky bottom-6 z-20 flex h-0 items-end justify-end">
-          <Button className="pointer-events-auto shadow-floating" onClick={openCreatePanel}>
-            <PlusIcon className="size-4" aria-hidden="true" />
-            {t("createRoom")}
-          </Button>
-        </div>
-      )}
+      <AlertModal
+        open={roomToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setRoomToDelete(null);
+        }}
+        title={t("deleteRoom")}
+        description={t("deleteRoomDesc", { room: roomToDelete?.name ?? "" })}
+        cancelLabel={t("cancel")}
+        confirmLabel={t("deleteRoom")}
+        destructive
+        pending={deleting}
+        onConfirm={() => void removeRoom()}
+      >
+        {deleteError && (
+          <p role="alert" className="text-sm text-destructive">
+            {deleteError}
+          </p>
+        )}
+      </AlertModal>
 
       {panelMode && (
         <RoomFormPanel
@@ -361,8 +371,13 @@ export function RoomManagement({ embedded = false }: { embedded?: boolean }) {
           onOpenChange={(open) => {
             if (!open) closePanel();
           }}
+          onCloseAutoFocus={(event) => {
+            if (panelTriggerRef.current?.isConnected) {
+              event.preventDefault();
+              panelTriggerRef.current.focus();
+            }
+          }}
           onSubmit={submitRoomPanel}
-          onDelete={removeSelectedRoom}
           onSetEnterprise={setRoomEnterprise}
           onClearEnterprise={clearRoomEnterprise}
         />

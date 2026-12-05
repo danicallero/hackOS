@@ -544,7 +544,7 @@ export function ResponsesTab({
             )}
           </div>
         }
-        searchOwnRowWhenNarrow
+        stackActionsWhenNarrow
         search={{
           id: "response-search",
           label: t("searchResponses"),

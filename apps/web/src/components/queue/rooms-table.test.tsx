@@ -67,11 +67,7 @@ describe("RoomsTable enterprise assignment", () => {
             onRetry={() => {}}
             emptyTitle=""
             emptyAction={null}
-            draftOpen={false}
-            draftSaving={false}
-            onDraftOpen={() => {}}
-            onDraftCancel={() => {}}
-            onDraftCreate={() => {}}
+            onOpenDelete={() => {}}
             onSave={async () => true}
           />
         </LocaleProvider>,

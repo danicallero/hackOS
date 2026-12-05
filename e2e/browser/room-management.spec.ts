@@ -11,10 +11,13 @@ test.beforeEach(async ({ page }) => {
     if (path === "/api/me/public-profile") return route.fallback();
     if (path === "/api/me") {
       return route.fulfill({
-        json: { ...shellUser, capabilities: [CAPABILITIES.QUEUE_ADMIN] },
+        json: {
+          ...shellUser,
+          capabilities: [CAPABILITIES.QUEUE_ADMIN, CAPABILITIES.QUEUE_OPERATE],
+        },
       });
     }
-    if (path === "/api/events/stream") {
+    if (path === "/api/realtime/stream") {
       return route.fulfill({ contentType: "text/event-stream", body: ": ready\n\n" });
     }
     if (path === "/api/queue/rooms") {
@@ -63,4 +66,61 @@ for (const entry of ["/queue/rooms", "/queue?tab=configuration"]) {
 test("legacy judging window URL redirects to event settings (H39)", async ({ page }) => {
   await page.goto("/queue/rooms?tab=window");
   await expect(page).toHaveURL(/\/settings\/event\?tab=judging$/);
+});
+
+test("room actions open the side panel and confirm deletion (H29, H46)", async ({ page }) => {
+  let deleteRequests = 0;
+  await page.route("**/api/queue/rooms/7", async (route) => {
+    if (route.request().method() === "PATCH") {
+      expect(route.request().postDataJSON()).toEqual({
+        name: "North room",
+        location: "Second floor",
+      });
+      return route.fulfill({ json: { location: "Second floor" } });
+    }
+    expect(route.request().method()).toBe("DELETE");
+    deleteRequests += 1;
+    await route.fulfill({ json: { ok: true } });
+  });
+  await page.goto("/queue?tab=configuration");
+  const search = await page.getByRole("searchbox", { name: "Filter rooms" }).boundingBox();
+  const filter = await page.getByRole("button", { name: "Filters", exact: true }).boundingBox();
+  expect(search).not.toBeNull();
+  expect(filter).not.toBeNull();
+  expect(Math.abs(search!.y - filter!.y)).toBeLessThan(2);
+  expect(filter!.x - search!.x - search!.width).toBeLessThan(12);
+  const actions = page.getByRole("button", { name: "Actions for North room" });
+  const edit = page.getByRole("button", { name: "Edit North room", exact: true });
+  await edit.press("Enter");
+  const panel = page.getByRole("dialog", { name: "North room" });
+  await expect(panel.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("North room");
+  await expect(panel.getByText("Paused", { exact: true })).toBeVisible();
+  const location = panel.getByRole("textbox", { name: "Location", exact: true });
+  await location.fill("Second floor");
+  await panel.getByRole("button", { name: "Save room", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Edit Location: Second floor" })).toBeVisible();
+  await expect(edit).toBeFocused();
+
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Delete room" }).click();
+  const confirmation = page.getByRole("alertdialog", { name: "Delete room" });
+  await expect(confirmation).toContainText("North room");
+  await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
+  expect(deleteRequests).toBe(0);
+  await expect(actions).toBeFocused();
+
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Delete room" }).click();
+  await confirmation.getByRole("button", { name: "Delete room", exact: true }).click();
+  await expect(actions).toHaveCount(0);
+  expect(deleteRequests).toBe(1);
+});
+
+test("Judging shows an empty state when the room lookup returns no rooms (H29)", async ({
+  page,
+}) => {
+  await page.route("**/api/queue/rooms", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/challenges", (route) => route.fulfill({ json: { challenges: [] } }));
+  await page.goto("/judging");
+  await expect(page.getByText("No judging rooms available", { exact: true })).toBeVisible();
 });

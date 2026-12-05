@@ -6,6 +6,9 @@ import { SearchField, type SearchFieldProps } from "@/components/common/search-f
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
+const FILTER_CHIPS =
+  "col-span-full min-w-0 flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain px-1 py-1 [&>button]:shrink-0";
+
 /** Canonical dense-list control row, derived from the audited Users composition. */
 export function ListToolbar({
   search,
@@ -13,7 +16,7 @@ export function ListToolbar({
   actions,
   actionsBeforeFilters = false,
   feedback,
-  searchOwnRowWhenNarrow = false,
+  stackActionsWhenNarrow = false,
   scope,
   scopeSelector,
 }: {
@@ -27,8 +30,8 @@ export function ListToolbar({
   /** Puts the actions right after the search field, e.g. the button that submits it. */
   actionsBeforeFilters?: boolean;
   feedback?: React.ReactNode;
-  /** In a narrow toolbar the search takes its own row so wide actions cannot shrink it (#1178). */
-  searchOwnRowWhenNarrow?: boolean;
+  /** Moves wide trailing actions below search and filters when the toolbar is narrow. */
+  stackActionsWhenNarrow?: boolean;
 }) {
   const { t } = useLocale();
   const hasFilters = Boolean(filters?.length);
@@ -86,7 +89,7 @@ export function ListToolbar({
                   ? "col-start-3 row-start-2 @2xl:col-start-4 @2xl:row-start-1"
                   : "col-start-2 row-start-2 @2xl:col-start-3 @2xl:row-start-1"
               }
-              chipsClassName="col-span-full row-start-3 flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain pb-1 @2xl:row-start-2"
+              chipsClassName={cn(FILTER_CHIPS, "row-start-3 @2xl:row-start-2")}
             />
           )}
         </PageToolbar>
@@ -94,6 +97,14 @@ export function ListToolbar({
       </div>
     );
   }
+  const stackActions = Boolean(actions && stackActionsWhenNarrow);
+  const trailingActions = stackActions ? (
+    <div className="contents @max-2xl:order-last @max-2xl:col-span-full @max-2xl:flex @max-2xl:justify-end">
+      {actions}
+    </div>
+  ) : (
+    actions
+  );
   const toolbar = (
     <PageToolbar
       label={t("pageDataControls")}
@@ -104,29 +115,21 @@ export function ListToolbar({
           : hasFilters || actions
             ? "grid-cols-[minmax(0,1fr)_auto]"
             : "grid-cols-1",
-        searchOwnRowWhenNarrow &&
-          hasFilters &&
-          actions &&
-          "@max-2xl:grid-cols-[auto_minmax(0,1fr)]",
+        stackActions &&
+          (hasFilters ? "@max-2xl:grid-cols-[minmax(0,1fr)_auto]" : "@max-2xl:grid-cols-1"),
       )}
     >
-      <SearchField
-        {...search}
-        className={cn(searchOwnRowWhenNarrow && "@max-2xl:col-span-full", search.className)}
-      />
-      {actionsBeforeFilters && actions}
+      <SearchField {...search} />
+      {actionsBeforeFilters && trailingActions}
       {hasFilters && (
         <FilterMenu
           filters={filters!}
           iconOnly
           className="contents"
-          chipsClassName={cn(
-            "col-span-full row-start-2 flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain pb-1",
-            searchOwnRowWhenNarrow && actions && "@max-2xl:row-start-3",
-          )}
+          chipsClassName={cn(FILTER_CHIPS, "row-start-2")}
         />
       )}
-      {!actionsBeforeFilters && actions}
+      {!actionsBeforeFilters && trailingActions}
     </PageToolbar>
   );
   return (

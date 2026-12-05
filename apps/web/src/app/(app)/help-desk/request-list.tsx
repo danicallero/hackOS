@@ -277,7 +277,6 @@ export function RequestTable({
         }}
         filters={filters}
         scope={scope}
-        searchOwnRowWhenNarrow
       />
       <DataTable
         data={rows}
