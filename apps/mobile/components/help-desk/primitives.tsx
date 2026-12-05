@@ -17,6 +17,7 @@ import { AppRefreshControl } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EntryBackToolbar } from "@/components/header-back-button";
+import { HeaderLeading } from "@/components/header-leading";
 import { CircleButton, NavRow } from "@/components/project-ui";
 import { SearchField } from "@/components/searchable-picker";
 import { useBarTitleOptions } from "@/lib/bar-title";
@@ -198,7 +199,9 @@ export function HelpPage({
             ...(onClose && !glass
               ? {
                   headerLeft: () => (
-                    <CircleButton icon="xmark" label={t("cancel")} size={48} onPress={onClose} />
+                    <HeaderLeading>
+                      <CircleButton icon="xmark" label={t("cancel")} size={48} onPress={onClose} />
+                    </HeaderLeading>
                   ),
                 }
               : {}),
