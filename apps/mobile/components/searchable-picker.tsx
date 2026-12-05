@@ -201,6 +201,9 @@ export function SearchablePickerSheet({
               placeholder: searchPlaceholder,
               autoCapitalize: "none",
               hideWhenScrolling: false,
+              // Searching must keep the sheet's title, Close and confirm, and the list live.
+              hideNavigationBar: false,
+              obscureBackground: false,
               ...searchBarTextHandlers(onQuery),
             },
           }
