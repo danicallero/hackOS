@@ -49,39 +49,34 @@ export function EntityAvatar({ entity }: { entity: PickerEntity }) {
 const separatorInset = (entity: PickerEntity) =>
   entity.kind === "plain" ? undefined : space.lg + AVATAR + space.md;
 
-/** Rows still on their way, in the shape of the ones that will replace them. */
-function SkeletonChoices({ pictured }: { pictured: boolean }) {
+/** The answer still on its way, in the shape of the row that will replace it. */
+function SkeletonChoice({ pictured }: { pictured: boolean }) {
   const rowHeight = Math.round((pictured ? 60 : 50) * useWindowDimensions().fontScale);
   return (
     <SkeletonGroup>
-      <View>
-        {["58%", "72%", "46%"].map((width) => (
+      <View
+        style={{
+          alignItems: "center",
+          flexDirection: "row",
+          gap: space.md,
+          minHeight: rowHeight,
+          paddingHorizontal: space.lg,
+        }}
+      >
+        {pictured ? (
           <View
-            key={width}
             style={{
-              alignItems: "center",
-              flexDirection: "row",
-              gap: space.md,
-              minHeight: rowHeight,
-              paddingHorizontal: space.lg,
+              backgroundColor: colors.hover,
+              borderRadius: AVATAR / 2,
+              height: AVATAR,
+              width: AVATAR,
             }}
-          >
-            {pictured ? (
-              <View
-                style={{
-                  backgroundColor: colors.hover,
-                  borderRadius: AVATAR / 2,
-                  height: AVATAR,
-                  width: AVATAR,
-                }}
-              />
-            ) : null}
-            <View style={{ flex: 1, gap: space.sm }}>
-              <SkeletonBar width={width as `${number}%`} />
-              {pictured ? <SkeletonBar width="40%" height={type.footnote.fontSize} /> : null}
-            </View>
-          </View>
-        ))}
+          />
+        ) : null}
+        <View style={{ flex: 1, gap: space.sm }}>
+          <SkeletonBar width="58%" />
+          {pictured ? <SkeletonBar width="40%" height={type.footnote.fontSize} /> : null}
+        </View>
       </View>
     </SkeletonGroup>
   );
@@ -166,7 +161,7 @@ export function EntityChoices({
   const kept = needle ? outside(matches) : [];
   const [keptHeight, setKeptHeight] = useState(0);
   const [resultsHeight, setResultsHeight] = useState(0);
-  const lead = kept.length > 0 && (matches.length > 0 || add) ? keptHeight : 0;
+  const lead = kept.length > 0 && (matches.length > 0 || add || loading) ? keptHeight : 0;
   const results = lead > 0 ? resultsHeight : 0;
   const reportExtent = useContext(SearchLead);
   useEffect(() => {
@@ -228,8 +223,6 @@ export function EntityChoices({
             title={section.title}
             footer={last && !needle ? footer : undefined}
           >
-            {/* Earlier results stay while the next load; placeholders only fill an empty list. */}
-            {loading && rows.length === 0 ? <SkeletonChoices pictured={pictured} /> : null}
             {kept.length > 0 ? (
               <View onLayout={({ nativeEvent }) => setKeptHeight(nativeEvent.layout.height)}>
                 {kept.map(row)}
@@ -238,6 +231,8 @@ export function EntityChoices({
             ) : null}
             <View onLayout={({ nativeEvent }) => setResultsHeight(nativeEvent.layout.height)}>
               {section.rows.map(row)}
+              {/* Where the answer will land; earlier results stay while the next ones load. */}
+              {loading && rows.length === 0 ? <SkeletonChoice pictured={pictured} /> : null}
               {last && add ? (
                 <>
                   {section.rows.length || loading ? <Separator /> : null}

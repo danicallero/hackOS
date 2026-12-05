@@ -27,18 +27,22 @@ export function AvatarRow({
   size = 92,
   kind = "person",
   inset = 16,
+  bleed = 0,
 }: {
   items: AvatarRowItem[];
   size?: number;
   kind?: "person" | "sponsor";
   /** Leading and trailing padding; 0 inside an already padded column. */
   inset?: number;
+  /** The gutter of a padded column: the row scrolls to the screen's edge, resting inside it. */
+  bleed?: number;
 }) {
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ gap: 16, paddingHorizontal: inset }}
+      style={bleed ? { marginHorizontal: -bleed } : undefined}
+      contentContainerStyle={{ gap: 16, paddingHorizontal: bleed || inset }}
     >
       {items.map((item) => (
         <Link key={item.key} href={item.href} asChild>

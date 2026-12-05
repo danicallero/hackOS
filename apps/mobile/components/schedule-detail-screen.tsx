@@ -106,6 +106,7 @@ export function ScheduleDetailScreen({
   const insets = useSafeAreaInsets();
   const androidHeaderInset = useAndroidDetailHeaderInset();
   const readable = useParticipantLayout("form");
+  const gutter = embedded ? CONTENT_PADDING : readable.gutter;
   const canManage = canManageSchedule(me?.capabilities ?? []);
   const canReadFull = canReadFullSchedule(me?.capabilities ?? []);
   const focusedRef = useRef(false);
@@ -249,7 +250,7 @@ export function ScheduleDetailScreen({
   const shownTitle = item?.title ?? knownTitle ?? t("scheduleDetails");
   const time =
     startsAt && endsAt
-      ? `${formatEventTime(startsAt, language, clock, eventZone)}–${formatEventTime(endsAt, language, clock, eventZone)}${zoneHint ? ` ${zoneHint}` : ""}`
+      ? `${formatEventTime(startsAt, language, clock, eventZone)} – ${formatEventTime(endsAt, language, clock, eventZone)}${zoneHint ? ` ${zoneHint}` : ""}`
       : null;
 
   return (
@@ -457,7 +458,7 @@ export function ScheduleDetailScreen({
                 <Text style={sectionHeaderStyle}>{t("scheduleSpeakers")}</Text>
                 <View>
                   <AvatarRow
-                    inset={0}
+                    bleed={gutter}
                     items={(detailItem?.speakers ?? []).map((speaker) => ({
                       key: String(speaker.userId),
                       userId: speaker.userId,
@@ -479,7 +480,7 @@ export function ScheduleDetailScreen({
                 <Text style={sectionHeaderStyle}>{t("scheduleCompanies")}</Text>
                 <View>
                   <AvatarRow
-                    inset={0}
+                    bleed={gutter}
                     kind="sponsor"
                     items={(detailItem?.enterprises ?? []).map((company) => ({
                       key: String(company.id),

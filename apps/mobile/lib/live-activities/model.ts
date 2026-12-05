@@ -531,7 +531,7 @@ function activityGlyph(category: string): LiveUpdateGlyph {
 
 function activitySpec(props: ActivityLiveProps, now: number): LiveUpdateSpec {
   const { labels } = props;
-  const when = `${clock(props.startsAt)}–${clock(props.endsAt)}`;
+  const when = `${clock(props.startsAt)} – ${clock(props.endsAt)}`;
   const where = props.location ? `${when} · ${props.location}` : when;
   const icon = activityGlyph(props.category);
   const base = {
@@ -608,7 +608,7 @@ function attendeeGlyph(category: string): LiveUpdateGlyph {
 function attendeeSpec(props: AttendeeActivityLiveProps, now: number): LiveUpdateSpec {
   const labels = props.labels ?? ({} as Partial<AttendeeActivityLiveProps["labels"]>);
   const live = props.phase === "live";
-  const when = `${clock(props.startsAt)}–${clock(props.endsAt)}`;
+  const when = `${clock(props.startsAt)} – ${clock(props.endsAt)}`;
   const where = props.location ? `${when} · ${props.location}` : when;
   const icon = attendeeGlyph(props.category);
   const caption = (live ? labels.endsIn : labels.startsIn) ?? null;

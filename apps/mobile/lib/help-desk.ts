@@ -62,7 +62,7 @@ const CLOCK = { hour: "2-digit", minute: "2-digit" } as const;
 
 /** "10:00–13:00" in the event's time zone. */
 export function clockRange(interval: AvailabilityInterval, language: string): string {
-  return `${formatEventTime(interval.startsAt, language, CLOCK)}–${formatEventTime(interval.endsAt, language, CLOCK)}`;
+  return `${formatEventTime(interval.startsAt, language, CLOCK)} – ${formatEventTime(interval.endsAt, language, CLOCK)}`;
 }
 
 /** An event-zone day heading ("Sat 27 Nov"). */

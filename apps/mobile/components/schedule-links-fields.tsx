@@ -22,8 +22,12 @@ export function SpeakersField({
   const source = useMemo(
     () => ({
       type: "search" as const,
+      // No email here: a saved speaker comes without one, so it would vanish once the search ends.
       search: async (query: string) =>
-        (await fetchScheduleOwnerCandidates(query)).map(personEntity),
+        (await fetchScheduleOwnerCandidates(query)).map((candidate) => ({
+          ...personEntity(candidate),
+          detail: null,
+        })),
     }),
     [],
   );
