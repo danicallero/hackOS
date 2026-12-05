@@ -755,7 +755,7 @@ function IconInfoRow({
   );
 }
 
-/** H59: a coordinator, with their photo, or a silhouette for a name that has no account. */
+/** H59: a coordinator, with their photo or generated mascot (also for a name with no account). */
 function OwnerRow({ owner }: { owner: ScheduleOwner }) {
   const name = ownerDisplayName(owner);
   return (
@@ -767,32 +767,12 @@ function OwnerRow({ owner }: { owner: ScheduleOwner }) {
         paddingVertical: space.md,
       }}
     >
-      {owner.userId !== null ? (
-        <PersonAvatar
-          size={OWNER_AVATAR}
-          userId={owner.userId}
-          name={name}
-          uri={`/api/users/${owner.userId}/photo`}
-        />
-      ) : (
-        <View
-          style={{
-            alignItems: "center",
-            backgroundColor: colors.hover,
-            borderRadius: radius.full,
-            height: OWNER_AVATAR,
-            justifyContent: "center",
-            width: OWNER_AVATAR,
-          }}
-        >
-          <SymbolView
-            accessible={false}
-            name="person.fill"
-            size={20}
-            tintColor={colors.secondaryLabel}
-          />
-        </View>
-      )}
+      <PersonAvatar
+        size={OWNER_AVATAR}
+        userId={owner.userId ?? undefined}
+        name={name}
+        uri={owner.userId !== null ? `/api/users/${owner.userId}/photo` : null}
+      />
       <View style={{ flex: 1, gap: space.hair }}>
         <Text selectable style={[noTextShadow, { ...type.body, color: colors.label }]}>
           {name}
