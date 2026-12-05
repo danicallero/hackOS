@@ -582,7 +582,7 @@ export function PersonProfileScreen({
       ) : null}
       {titleShown && shown ? (
         // Drawn in the row of the floating back circle and the role pill, so the three share
-        // one center line; the native bar's title sits 8 pt higher than that row.
+        // one center line, the native bar's.
         <Animated.View
           entering={FadeIn.duration(150)}
           pointerEvents="none"
@@ -593,7 +593,7 @@ export function PersonProfileScreen({
             left: roleName ? 112 : 76,
             position: "absolute",
             right: roleName ? 112 : 76,
-            top: insets.top + 8,
+            top: insets.top,
           }}
         >
           <Text
@@ -618,7 +618,7 @@ export function PersonProfileScreen({
             justifyContent: "center",
             position: "absolute",
             right: 16,
-            top: insets.top + 8,
+            top: insets.top,
           }}
         >
           <StatusPill tone="accent">{roleName}</StatusPill>
