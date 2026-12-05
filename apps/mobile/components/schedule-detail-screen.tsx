@@ -6,8 +6,8 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { AvatarRow } from "@/components/avatar-row";
+import { FloatingBackButton } from "@/components/floating-back-button";
 import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { HeaderBackButton } from "@/components/header-back-button";
 import {
   AndroidDetailHeader,
   EmptyState,
@@ -22,6 +22,7 @@ import {
 } from "@/components/schedule-form-modal";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { SymbolView } from "@/components/symbol";
+import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { eventZoneHint, formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -50,7 +51,6 @@ import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { colors, radius, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
 import { useParticipantLayout } from "@/theme/layout-participant";
-import { NATIVE_HEADER_MEASUREMENT_FONT_SIZE } from "@/theme/screen-title";
 
 const CONTENT_PADDING = 20;
 const sectionHeaderStyle = {
@@ -65,6 +65,10 @@ const sectionHeaderStyle = {
  * One schedule item. As a route it owns its native header; `embedded` (the detail pane of a
  * two-pane Schedule on an expanded window) draws a plain title row instead and has no back.
  */
+/** Symbol size and slot width of a native bar action grouped with another, as in the Schedule bar. */
+const NATIVE_BAR_ICON_SIZE = 22;
+const NATIVE_BAR_GROUP_WIDTH = 50;
+
 export function ScheduleDetailScreen({
   id: idProp,
   embedded = false,
@@ -86,8 +90,6 @@ export function ScheduleDetailScreen({
   // The list that opened this page already showed the title: use it while the item loads.
   const knownTitle = idProp ? undefined : params.title;
   const router = useRouter();
-  // Decided at mount, like the person profile (H59).
-  const [coldLink] = useState(() => !router.canGoBack());
   const { t, language } = useLocale();
   const { me } = useMeContext();
   const insets = useSafeAreaInsets();
@@ -261,80 +263,63 @@ export function ScheduleDetailScreen({
       ) : (
         <Stack.Screen
           options={{
-            // A native large title collapses on its own while the card is dragged back,
-            // moving the header and the back circle off their line. The title is drawn in the
-            // content instead; the native one stays populated but invisible, which is what
-            // makes the bar draw its blur.
-            title: shownTitle,
-            headerLargeTitle: false,
-            headerTitle: shownTitle,
-            headerTitleStyle: {
-              color: "transparent",
-              fontSize: NATIVE_HEADER_MEASUREMENT_FONT_SIZE,
-            },
-            scrollEdgeEffects: { top: titleShown ? "soft" : "hidden" },
-            // The native back item is a glass circle while the root Stack
-            // keeps its minimal display mode. A cold deep link has nothing to
-            // pop, so it gets an equivalent explicit back action (H59).
-            headerBackVisible: !coldLink,
-            headerLeft: coldLink
-              ? () => <HeaderBackButton onPress={() => safeBack(router, "/(tabs)/schedule")} />
-              : undefined,
-            headerRight:
-              item && reminderOn !== null && !glassAvailable
-                ? () => (
-                    <Pressable
-                      accessibilityLabel={t(
-                        reminderOn ? "scheduleReminderOn" : "scheduleReminderOff",
-                        {
-                          name: item.title,
-                        },
-                      )}
-                      accessibilityRole="button"
-                      accessibilityState={{
-                        selected: reminderOn,
-                        busy: notifications.savingKey === itemCategory(item.id),
-                      }}
-                      disabled={notifications.savingKey === itemCategory(item.id)}
-                      hitSlop={12}
-                      onPress={() => void notifications.toggleEntry(item)}
-                      style={{
-                        opacity: notifications.savingKey === itemCategory(item.id) ? 0.4 : 1,
-                      }}
-                    >
-                      <SymbolView
-                        name={reminderOn ? "bell.fill" : "bell"}
-                        tintColor={reminderOn ? colors.accent : colors.label}
-                        size={20}
-                      />
-                    </Pressable>
-                  )
-                : undefined,
+            // No native bar: it moved its items while the card was dragged back, and once it
+            // held a title it took the touches of the buttons drawn over it. The screen draws
+            // its own back, actions, title and top blur.
+            headerShown: false,
           }}
         />
       )}
-      {!embedded && glassAvailable && !usesCustomAndroidHeader && item ? (
-        <Stack.Toolbar placement="right">
-          {reminderOn !== null ? (
-            <Stack.Toolbar.Button
-              icon={reminderOn ? "bell.fill" : "bell"}
-              accessibilityLabel={t(reminderOn ? "scheduleReminderOn" : "scheduleReminderOff", {
-                name: item.title,
-              })}
-              disabled={notifications.savingKey === itemCategory(item.id)}
-              selected={reminderOn}
-              tintColor={reminderOn ? colors.accent : undefined}
-              onPress={() => void notifications.toggleEntry(item)}
-            />
+      {!embedded && !usesCustomAndroidHeader ? (
+        <>
+          {titleShown ? <TopEdgeBlur height={insets.top + 44 + 12} /> : null}
+          <FloatingBackButton onPress={() => safeBack(router, "/(tabs)/schedule")} />
+          {item && (reminderOn !== null || (canManage && glassAvailable)) ? (
+            <GlassView
+              colorScheme="auto"
+              glassEffectStyle="regular"
+              isInteractive
+              style={{
+                alignItems: "center",
+                borderRadius: radius.full,
+                flexDirection: "row",
+                height: 44,
+                position: "absolute",
+                right: 16,
+                top: insets.top,
+                zIndex: 10,
+              }}
+            >
+              {reminderOn !== null ? (
+                <LegacyHeaderIconButton
+                  accessibilityLabel={t(reminderOn ? "scheduleReminderOn" : "scheduleReminderOff", {
+                    name: item.title,
+                  })}
+                  accessibilityState={{ selected: reminderOn }}
+                  icon={reminderOn ? "bell.fill" : "bell"}
+                  iconSize={NATIVE_BAR_ICON_SIZE}
+                  weight="regular"
+                  width={canManage && glassAvailable ? NATIVE_BAR_GROUP_WIDTH : 44}
+                  tintColor={reminderOn ? colors.accent : colors.label}
+                  onPress={() => {
+                    if (notifications.savingKey !== itemCategory(item.id))
+                      void notifications.toggleEntry(item);
+                  }}
+                />
+              ) : null}
+              {canManage && glassAvailable ? (
+                <LegacyHeaderIconButton
+                  accessibilityLabel={t("scheduleEdit")}
+                  icon="pencil"
+                  iconSize={NATIVE_BAR_ICON_SIZE}
+                  weight="regular"
+                  width={NATIVE_BAR_GROUP_WIDTH}
+                  onPress={() => setEditing(true)}
+                />
+              ) : null}
+            </GlassView>
           ) : null}
-          {canManage ? (
-            <Stack.Toolbar.Button
-              icon="pencil"
-              accessibilityLabel={t("scheduleEdit")}
-              onPress={() => setEditing(true)}
-            />
-          ) : null}
-        </Stack.Toolbar>
+        </>
       ) : null}
       {!embedded && !usesCustomAndroidHeader && titleShown ? (
         <Animated.View
@@ -363,7 +348,7 @@ export function ScheduleDetailScreen({
         </Animated.View>
       ) : null}
       <ScrollView
-        contentInsetAdjustmentBehavior={embedded ? "never" : "automatic"}
+        contentInsetAdjustmentBehavior="never"
         onScroll={(event) => {
           const offset = event.nativeEvent.contentOffset.y;
           if (embedded) onScrollOffset?.(offset);
@@ -378,7 +363,11 @@ export function ScheduleDetailScreen({
           paddingBottom: 40,
           // Embedded in the two-pane layout the pane already bounds the column.
           ...(embedded ? { paddingHorizontal: CONTENT_PADDING } : readable.content),
-          paddingTop: embedded ? topInset + 8 : usesCustomAndroidHeader ? androidHeaderInset : 0,
+          paddingTop: embedded
+            ? topInset + 8
+            : usesCustomAndroidHeader
+              ? androidHeaderInset
+              : insets.top + 44,
         }}
         style={{ backgroundColor: colors.background, flex: 1 }}
       >
@@ -392,8 +381,8 @@ export function ScheduleDetailScreen({
               ...type.largeTitle,
               color: colors.label,
               fontWeight: "700",
-              paddingBottom: 8,
-              paddingTop: 8,
+              paddingBottom: 20,
+              paddingTop: 12,
             }}
           >
             {shownTitle}

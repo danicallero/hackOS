@@ -655,12 +655,19 @@ export function LegacyHeaderIconButton({
   accessibilityState,
   tintColor,
   onPress,
+  iconSize = 19,
+  weight = "semibold",
+  width = 44,
 }: {
   icon: SymbolViewProps["name"];
   accessibilityLabel: string;
   accessibilityState?: { expanded?: boolean; selected?: boolean };
   tintColor?: ColorValue;
   onPress: () => void;
+  /** Native bar actions use a larger, regular-weight symbol in a wider slot when grouped. */
+  iconSize?: number;
+  weight?: SymbolViewProps["weight"];
+  width?: number;
 }) {
   return (
     <Pressable
@@ -678,15 +685,15 @@ export function LegacyHeaderIconButton({
         height: 44,
         justifyContent: "center",
         opacity: pressed ? 0.6 : 1,
-        width: 44,
+        width,
       })}
     >
       <SymbolView
         accessible={false}
         name={icon}
         tintColor={tintColor ?? colors.label}
-        size={19}
-        weight="semibold"
+        size={iconSize}
+        weight={weight}
       />
     </Pressable>
   );
