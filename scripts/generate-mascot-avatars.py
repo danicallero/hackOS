@@ -16,6 +16,13 @@ LEAN_DEGREES = 12
 # The shrimp artwork already points upward, so it turns further to point downward.
 SHRIMP_LEAN_DEGREES = 32
 SHRIMP_ENLARGE = 1.3
+# Where the face goes, as fractions of the canvas.
+SHRIMP_ANCHORS = {
+    "left": (0.66, 0.42),
+    "right": (0.34, 0.42),
+    "top": (0.68, 0.36),
+    "peek": (0.68, 0.58),
+}
 FRAMES = ("center", "left", "right", "close", "top", "peek")
 # Complete silhouettes, measured in a 700px-wide preview, and their face anchors.
 ARTWORK = (
@@ -102,8 +109,10 @@ for name, bounds, face in ARTWORK:
                 y = 0.23
             if name == "crab" and frame in ("left", "right"):
                 y = 0.52
-            if name == "shrimp" and frame == "top":
-                y = 0.18
+            # The shrimp's face is at its tip: anchor it past the middle so the body stays
+            # inside the circular mask.
+            if name == "shrimp" and frame in SHRIMP_ANCHORS:
+                x, y = SHRIMP_ANCHORS[frame]
             if name == "crab" and frame == "peek":
                 y = 0.81
             if name == "crab" and frame == "close":
