@@ -1,6 +1,15 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Children,
+  type ComponentProps,
+  isValidElement,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -14,6 +23,7 @@ import {
   LegacyHeaderIconButton,
   useAndroidDetailHeaderInset,
 } from "@/components/native-ui";
+import { PersonAvatar } from "@/components/person-avatar";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import {
   ScheduleFormModal,
@@ -48,11 +58,12 @@ import { canManageSchedule, canReadFullSchedule } from "@/lib/tabs";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { itemCategory, useScheduleNotifications } from "@/lib/use-schedule-notifications";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
-import { colors, radius, type } from "@/theme";
+import { colors, radius, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 const CONTENT_PADDING = 20;
+const OWNER_AVATAR = 36;
 const sectionHeaderStyle = {
   color: colors.secondaryLabel,
   fontSize: type.footnote.fontSize,
@@ -481,45 +492,36 @@ export function ScheduleDetailScreen({
               </View>
             ) : null}
 
-            <View style={{ gap: 8 }}>
-              <Text style={sectionHeaderStyle}>{t("scheduleInformation")}</Text>
-              <View
-                style={{
-                  backgroundColor: colors.surface,
-                  borderCurve: "continuous",
-                  borderRadius: radius.container,
-                  paddingHorizontal: 16,
-                }}
-              >
-                <PlainInfoRow label={t("scheduleType")} value={scheduleTypeLabel(item.type, t)} />
-                <PlainInfoRow
-                  label={t("scheduleDuration")}
-                  value={scheduleDurationLabel(item, t)}
+            <DetailCard title={t("scheduleInformation")}>
+              {date ? (
+                <IconInfoRow
+                  icon="calendar"
+                  label={t("scheduleDate")}
+                  title={date}
+                  detail={[time, scheduleDurationLabel(item, t)].filter(Boolean).join(" · ")}
                 />
-                {date ? <PlainInfoRow label={t("scheduleDate")} value={date} /> : null}
-                {time ? <PlainInfoRow label={t("scheduleTime")} value={time} /> : null}
-                {item.location ? (
-                  <PlainInfoRow label={t("scheduleLocation")} value={item.location} last />
-                ) : null}
-              </View>
-            </View>
+              ) : null}
+              <IconInfoRow
+                icon="tag"
+                label={t("scheduleType")}
+                title={scheduleTypeLabel(item.type, t)}
+              />
+              {item.location ? (
+                <IconInfoRow
+                  icon="mappin.and.ellipse"
+                  label={t("scheduleLocation")}
+                  title={item.location}
+                />
+              ) : null}
+            </DetailCard>
 
             {staffItem ? (
               <>
                 <View style={{ gap: 8 }}>
-                  <Text style={sectionHeaderStyle}>{t("scheduleStaffInformation")}</Text>
-                  <View
-                    style={{
-                      backgroundColor: colors.surface,
-                      borderCurve: "continuous",
-                      borderRadius: radius.container,
-                      paddingHorizontal: 16,
-                    }}
-                  >
+                  <DetailCard title={t("scheduleStaffInformation")}>
                     <PlainInfoRow
                       label={t("scheduleFilterAudience")}
                       value={scheduleAudienceSummary(staffItem, t)}
-                      last={staffOnly}
                     />
                     {!staffOnly && adminItem ? (
                       <PlainInfoRow
@@ -531,7 +533,6 @@ export function ScheduleDetailScreen({
                       <PlainInfoRow
                         label={t("scheduleVisibilityLabel")}
                         value={staffItem.visibility === "shown" ? t("yesLabel") : t("noLabel")}
-                        last={!showStaffPublishAt}
                       />
                     ) : null}
                     {showStaffPublishAt ? (
@@ -547,10 +548,9 @@ export function ScheduleDetailScreen({
                               )
                             : t("accountNotSet")
                         }
-                        last
                       />
                     ) : null}
-                  </View>
+                  </DetailCard>
                   <Text
                     style={[
                       noTextShadow,
@@ -578,20 +578,24 @@ export function ScheduleDetailScreen({
               />
             ) : null}
             {detailItem?.owners ? (
-              <View style={{ gap: 8 }}>
-                <Text style={sectionHeaderStyle}>{t("scheduleOwnersLabel")}</Text>
-                <Text
-                  selectable
-                  style={[
-                    noTextShadow,
-                    { color: colors.label, fontSize: type.callout.fontSize, lineHeight: 24 },
-                  ]}
-                >
-                  {detailItem.owners.length > 0
-                    ? detailItem.owners.map(ownerDisplayName).join(", ")
-                    : t("scheduleOwnersEmpty")}
-                </Text>
-              </View>
+              <DetailCard title={t("scheduleOwnersLabel")}>
+                {detailItem.owners.length > 0 ? (
+                  detailItem.owners.map((owner) => <OwnerRow key={owner.id} owner={owner} />)
+                ) : (
+                  <Text
+                    style={[
+                      noTextShadow,
+                      {
+                        color: colors.secondaryLabel,
+                        fontSize: type.callout.fontSize,
+                        paddingVertical: space.md,
+                      },
+                    ]}
+                  >
+                    {t("scheduleOwnersEmpty")}
+                  </Text>
+                )}
+              </DetailCard>
             ) : null}
           </View>
         )}
@@ -685,26 +689,134 @@ function DetailTextSection({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** Full-bleed label/value row, no card — mirrors Podcasts' plain "Information" list. */
-function PlainInfoRow({
+/** A titled grouped card with a separator between each of its rows. */
+function DetailCard({ title, children }: { title: string; children: ReactNode }) {
+  const rows = Children.toArray(children);
+  return (
+    <View style={{ gap: space.sm }}>
+      <Text style={sectionHeaderStyle}>{title}</Text>
+      <View
+        style={{
+          backgroundColor: colors.surface,
+          borderCurve: "continuous",
+          borderRadius: radius.container,
+          paddingHorizontal: space.lg,
+        }}
+      >
+        {rows.map((row, index) => (
+          <View
+            key={isValidElement(row) ? row.key : index}
+            style={{
+              borderTopColor: colors.separator,
+              borderTopWidth: index > 0 ? 0.5 : 0,
+            }}
+          >
+            {row}
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** A fact the icon already names; `label` is what VoiceOver calls it. */
+function IconInfoRow({
+  icon,
   label,
-  value,
-  last = false,
+  title,
+  detail,
 }: {
+  icon: ComponentProps<typeof SymbolView>["name"];
   label: string;
-  value: string;
-  last?: boolean;
+  title: string;
+  detail?: string;
 }) {
+  return (
+    <View
+      accessible
+      accessibilityLabel={[label, title, detail].filter(Boolean).join(", ")}
+      style={{
+        alignItems: "center",
+        flexDirection: "row",
+        gap: space.md,
+        paddingVertical: space.md,
+      }}
+    >
+      <View style={{ alignItems: "center", width: OWNER_AVATAR }}>
+        <SymbolView accessible={false} name={icon} size={20} tintColor={colors.accent} />
+      </View>
+      <View style={{ flex: 1, gap: space.hair }}>
+        <Text selectable style={[noTextShadow, { ...type.body, color: colors.label }]}>
+          {title}
+        </Text>
+        {detail ? (
+          <Text
+            selectable
+            style={[noTextShadow, { ...type.compact, color: colors.secondaryLabel }]}
+          >
+            {detail}
+          </Text>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/** H59: a coordinator, with their photo, or a silhouette for a name that has no account. */
+function OwnerRow({ owner }: { owner: ScheduleOwner }) {
+  const name = ownerDisplayName(owner);
   return (
     <View
       style={{
         alignItems: "center",
-        borderBottomColor: colors.separator,
-        borderBottomWidth: last ? 0 : 0.5,
         flexDirection: "row",
-        gap: 12,
+        gap: space.md,
+        paddingVertical: space.md,
+      }}
+    >
+      {owner.userId !== null ? (
+        <PersonAvatar
+          size={OWNER_AVATAR}
+          userId={owner.userId}
+          name={name}
+          uri={`/api/users/${owner.userId}/photo`}
+        />
+      ) : (
+        <View
+          style={{
+            alignItems: "center",
+            backgroundColor: colors.hover,
+            borderRadius: radius.full,
+            height: OWNER_AVATAR,
+            justifyContent: "center",
+            width: OWNER_AVATAR,
+          }}
+        >
+          <SymbolView
+            accessible={false}
+            name="person.fill"
+            size={20}
+            tintColor={colors.secondaryLabel}
+          />
+        </View>
+      )}
+      <Text selectable style={[noTextShadow, { ...type.body, color: colors.label, flex: 1 }]}>
+        {name}
+      </Text>
+    </View>
+  );
+}
+
+/** Label/value row inside a DetailCard. */
+function PlainInfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View
+      style={{
+        alignItems: "center",
+        flexDirection: "row",
+        gap: space.md,
         justifyContent: "space-between",
-        paddingVertical: 14,
+        paddingVertical: space.md,
       }}
     >
       <Text

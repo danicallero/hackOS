@@ -22,6 +22,7 @@ const mockActivity = {
 } as unknown as ScheduleItem;
 mockData.push(mockActivity);
 
+jest.mock("@/components/person-avatar", () => ({ PersonAvatar: () => null }));
 jest.mock("expo-router", () => ({
   useFocusEffect: () => {},
   useLocalSearchParams: () => ({ id: "1" }),

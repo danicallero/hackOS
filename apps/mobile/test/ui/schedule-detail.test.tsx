@@ -30,6 +30,7 @@ const mockActivity: MockScheduleItem = {
 
 let mockSchedule: MockScheduleItem[] = [mockActivity];
 
+jest.mock("@/components/person-avatar", () => ({ PersonAvatar: () => null }));
 jest.mock("expo-router", () => ({
   useFocusEffect: (callback: () => undefined | (() => void)) => {
     const { useEffect } = jest.requireActual("react");
