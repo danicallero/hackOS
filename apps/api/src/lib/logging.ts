@@ -3,14 +3,11 @@
  * environment, personal data and tokens are stripped before they are written,
  * and every captured error is counted so Prometheus can alert on it.
  */
-import { createRequire } from "node:module";
 import client from "@prometheus-io/client";
 import type { FastifyRequest } from "fastify";
 import { pino } from "pino";
 import { config } from "../config.js";
 import { register } from "./metrics.js";
-
-const pkg = createRequire(import.meta.url)("../../package.json") as { version: string };
 
 const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/g;
 /** Path segments after these prefixes are credentials. */
@@ -70,7 +67,7 @@ export function loggerOptions(service: "api" | "worker") {
     base: {
       service,
       environment: config.APP_ENVIRONMENT,
-      release: config.APP_RELEASE || pkg.version,
+      release: config.APP_RELEASE || "unknown",
     },
     serializers: {
       err: serializeError,
