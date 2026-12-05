@@ -160,7 +160,6 @@ export function EntityPicker({
   onRemove,
   onMove,
   emptyLabel,
-  flat = false,
 }: {
   title: string;
   addLabel: string;
@@ -174,8 +173,6 @@ export function EntityPicker({
   /** Enables the order controls: the list order is meaningful (speakers). */
   onMove?: (from: number, to: number) => void;
   emptyLabel?: string;
-  /** Rows on the page, no card: for a picker nested inside another group. */
-  flat?: boolean;
 }) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
@@ -197,7 +194,7 @@ export function EntityPicker({
 
   return (
     <>
-      <Section title={title} flat={flat}>
+      <Section title={title}>
         <PressableFeedback
           feedback="row"
           accessibilityRole="button"
@@ -208,7 +205,7 @@ export function EntityPicker({
             flexDirection: "row",
             gap: space.md,
             minHeight: 52,
-            paddingHorizontal: flat ? 0 : space.lg,
+            paddingHorizontal: space.lg,
           }}
         >
           <View style={{ alignItems: "center", width: AVATAR }}>
@@ -224,14 +221,14 @@ export function EntityPicker({
         </PressableFeedback>
         {items.map((entity, index) => (
           <View key={entity.key}>
-            <Separator inset={(flat ? 0 : space.lg) + AVATAR + space.md} />
+            <Separator inset={space.lg + AVATAR + space.md} />
             <View
               style={{
                 alignItems: "center",
                 flexDirection: "row",
                 gap: space.md,
                 minHeight: 56,
-                paddingLeft: flat ? 0 : space.lg,
+                paddingLeft: space.lg,
                 paddingRight: space.xs,
                 paddingVertical: space.xs,
               }}
@@ -273,7 +270,7 @@ export function EntityPicker({
           </View>
         ))}
         {items.length === 0 && emptyLabel ? (
-          <View style={{ paddingHorizontal: flat ? 0 : space.lg, paddingBottom: space.md }}>
+          <View style={{ paddingHorizontal: space.lg, paddingBottom: space.md }}>
             <Text style={{ color: colors.secondaryLabel, fontSize: type.compact.fontSize }}>
               {emptyLabel}
             </Text>

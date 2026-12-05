@@ -5,7 +5,7 @@ import {
 } from "@hackos/shared/activity-kinds";
 import type { Language } from "@hackos/shared/locale";
 import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { type ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { type ScrollView, Text, TextInput, View } from "react-native";
 import { MenuView } from "@/components/app-menu";
 import { DateTimeField } from "@/components/date-time-field";
 import { EntityPicker, type PickerEntity, personEntity } from "@/components/entity-picker";
@@ -39,16 +39,6 @@ import { prepareScheduleSubmission, scheduleSaveError } from "@/lib/schedule-sav
 import { colors, radius, space, type } from "@/theme";
 
 const LANGUAGES: Language[] = ["es", "gl", "en"];
-
-/** A text field nested in a flat group: no card, a hairline under it. */
-const nestedInput = {
-  borderBottomColor: colors.separator,
-  borderBottomWidth: StyleSheet.hairlineWidth,
-  color: colors.label,
-  fontSize: type.callout.fontSize,
-  lineHeight: 22,
-  paddingVertical: space.md,
-} as const;
 
 /** A label with its control at the trailing edge, as Calendar lays out Starts, Ends and Repeat. */
 function InlineRow({ label, children }: { label: string; children: ReactNode }) {
@@ -85,14 +75,12 @@ function FieldRow({
   label,
   stacked = false,
   top = false,
-  flat = false,
   children,
 }: {
   icon: ComponentProps<typeof SymbolView>["name"];
   label: string;
   stacked?: boolean;
   top?: boolean;
-  flat?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -103,7 +91,7 @@ function FieldRow({
         flexDirection: "row",
         gap: space.md,
         minHeight: 50,
-        paddingHorizontal: flat ? 0 : space.lg,
+        paddingHorizontal: space.lg,
         paddingVertical: stacked ? space.md : 0,
       }}
     >
@@ -652,16 +640,7 @@ export function ScheduleFormModal({
       </PressableFeedback>
 
       {moreOpen ? (
-        // A guide line down the left edge: what is inside "More options" is nested, not another card.
-        <View
-          style={{
-            borderLeftColor: colors.separator,
-            borderLeftWidth: 2,
-            gap: 22,
-            marginLeft: space.lg,
-            paddingLeft: space.lg,
-          }}
-        >
+        <View style={{ gap: 22 }}>
           <FormModalTranslationsDisclosure
             alwaysOpen
             expanded={translationsOpen}
@@ -677,55 +656,54 @@ export function ScheduleFormModal({
             translating={translating}
           >
             {targetLanguages.map((language) => (
-              <View key={language} style={{ gap: space.xs }}>
-                <Text
-                  accessibilityRole="header"
-                  style={{
-                    color: colors.secondaryLabel,
-                    fontSize: type.footnote.fontSize,
-                    fontWeight: "600",
-                  }}
-                >
-                  {languageTag(language, t)}
-                </Text>
-                <TextInput
-                  accessibilityLabel={`${t("scheduleTitleLabel")} · ${languageTag(language, t)}`}
-                  onChangeText={(title) =>
-                    setTranslations((current) => ({
-                      ...current,
-                      [language]: { ...current[language], title },
-                    }))
-                  }
-                  placeholder={t("scheduleTitleLabel")}
-                  placeholderTextColor={colors.tertiaryLabel}
-                  style={nestedInput}
-                  value={translations[language]?.title ?? ""}
-                />
-                <TextInput
-                  accessibilityLabel={`${t("scheduleDescriptionLabel")} · ${languageTag(language, t)}`}
-                  multiline
-                  onChangeText={(description) =>
-                    setTranslations((current) => ({
-                      ...current,
-                      [language]: { ...current[language], description },
-                    }))
-                  }
-                  placeholder={t("scheduleDescriptionLabel")}
-                  placeholderTextColor={colors.tertiaryLabel}
-                  style={[nestedInput, { minHeight: 64, textAlignVertical: "top" }]}
-                  value={translations[language]?.description ?? ""}
-                />
+              <View key={language} style={{ gap: 8 }}>
+                <Section title={`${t("scheduleTitleLabel")} · ${languageTag(language, t)}`}>
+                  <TextInput
+                    accessibilityLabel={t("scheduleTitleLabel")}
+                    onChangeText={(title) =>
+                      setTranslations((current) => ({
+                        ...current,
+                        [language]: { ...current[language], title },
+                      }))
+                    }
+                    placeholderTextColor={colors.tertiaryLabel}
+                    style={{ color: colors.label, fontSize: type.callout.fontSize, padding: 16 }}
+                    value={translations[language]?.title ?? ""}
+                  />
+                </Section>
+                <Section title={`${t("scheduleDescriptionLabel")} · ${languageTag(language, t)}`}>
+                  <TextInput
+                    accessibilityLabel={t("scheduleDescriptionLabel")}
+                    multiline
+                    onChangeText={(description) =>
+                      setTranslations((current) => ({
+                        ...current,
+                        [language]: { ...current[language], description },
+                      }))
+                    }
+                    placeholderTextColor={colors.tertiaryLabel}
+                    style={{
+                      color: colors.label,
+                      fontSize: type.callout.fontSize,
+                      lineHeight: 22,
+                      minHeight: 70,
+                      padding: 16,
+                      textAlignVertical: "top",
+                    }}
+                    value={translations[language]?.description ?? ""}
+                  />
+                </Section>
               </View>
             ))}
           </FormModalTranslationsDisclosure>
 
-          <SpeakersField flat speakers={speakers} onChange={setSpeakers} />
+          <SpeakersField speakers={speakers} onChange={setSpeakers} />
 
-          <CompaniesField flat enterpriseIds={enterpriseIds} onChange={setEnterpriseIds} />
+          <CompaniesField enterpriseIds={enterpriseIds} onChange={setEnterpriseIds} />
 
-          <OwnersField flat owners={owners} onChange={setOwners} scheduleId={scheduleId} />
+          <OwnersField owners={owners} onChange={setOwners} scheduleId={scheduleId} />
 
-          <Section flat title={t("scheduleStaffInformation")}>
+          <Section title={t("scheduleStaffInformation")}>
             <FieldRow
               icon="person.crop.circle.badge.questionmark"
               label={t("scheduleContactNoteLabel")}
@@ -746,8 +724,8 @@ export function ScheduleFormModal({
                 value={values.contactNote ?? ""}
               />
             </FieldRow>
-            <Separator inset={FIELD_ICON_SLOT} />
-            <FieldRow flat icon="note.text" label={t("scheduleNotesLabel")} top>
+            <Separator inset={space.lg + FIELD_ICON_SLOT} />
+            <FieldRow icon="note.text" label={t("scheduleNotesLabel")} top>
               <TextInput
                 accessibilityLabel={t("scheduleNotesLabel")}
                 multiline
@@ -792,12 +770,10 @@ function OwnersField({
   owners,
   onChange,
   scheduleId,
-  flat,
 }: {
   owners: ScheduleOwner[];
   onChange: (owners: ScheduleOwner[]) => void;
   scheduleId?: number;
-  flat?: boolean;
 }) {
   const { t } = useLocale();
   const source = useMemo(
@@ -867,7 +843,6 @@ function OwnersField({
 
   return (
     <EntityPicker
-      flat={flat}
       title={t("scheduleOwnersLabel")}
       addLabel={t("pickerAddCoordinator")}
       searchPlaceholder={t("scheduleOwnerSearchPlaceholder")}
