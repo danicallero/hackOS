@@ -1351,15 +1351,14 @@ export async function listScheduleForAudiences(
       descriptionI18n: (row.description_i18n as Record<string, string | null> | null) ?? {},
       ...(linksByScheduleId.get(Number(row.id)) ?? NO_LINKS),
     };
-    // Staff sees owners/contact/notes for every item, regardless of that
-    // item's own audience tags — operational detail is a staff concern, not
-    // gated by who the content is themed for. A sponsor rep only gets
-    // owners/contact for items explicitly tagged `sponsor`, and never the
-    // (staff-internal) notes.
+    // Staff sees overseers/contact/notes for every item, regardless of that
+    // item's own audience tags. A sponsor rep only gets the contact note for
+    // items explicitly tagged `sponsor`; overseers and notes stay staff-only.
     if (!caller.isStaff && !sharesSponsorAudience) return base;
+    const withContact = { ...base, contactNote: (row.contact_note as string | null) ?? null };
+    if (!caller.isStaff) return withContact;
     return {
-      ...base,
-      contactNote: (row.contact_note as string | null) ?? null,
+      ...withContact,
       owners: (ownersByScheduleId.get(Number(row.id)) ?? []).map((o) => ({
         id: o.id,
         userId: o.userId,
@@ -1367,12 +1366,8 @@ export async function listScheduleForAudiences(
         surname: o.surname,
         freeTextName: o.freeTextName,
       })),
-      ...(caller.isStaff
-        ? {
-            notes: (row.notes as string | null) ?? null,
-            visibility: row.visibility as "shown" | "hidden",
-          }
-        : {}),
+      notes: (row.notes as string | null) ?? null,
+      visibility: row.visibility as "shown" | "hidden",
     };
   });
 }
