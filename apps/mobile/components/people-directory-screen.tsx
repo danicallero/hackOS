@@ -31,6 +31,7 @@ import { RequestFeedback } from "@/components/RequestFeedback";
 import { OfflineNotice } from "@/components/status-notice";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
+import { prefetchImageTint } from "@/lib/image-tint";
 import { emitManualActivityScan } from "@/lib/manual-activity-scan";
 import { safeBack } from "@/lib/navigation";
 import { filterMenuBarItem, withBarGaps } from "@/lib/pane-header-items";
@@ -328,11 +329,13 @@ export function PeopleDirectoryScreen({
         onSelect(person);
         return;
       }
+      prefetchImageTint(person.photoUrl);
       seedPeople([
         {
           userId: person.userId,
           displayName: [person.name, person.surname].filter(Boolean).join(" ") || person.email,
           photoUrl: person.photoUrl ?? null,
+          email: person.email || null,
         },
       ]);
       router.push({

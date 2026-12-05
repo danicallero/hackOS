@@ -270,7 +270,8 @@ export function PersonOperationsScreen({
   const [headerWidth, setHeaderWidth] = useState(0);
   // H44/H48: the photo's colors, or the assigned mascot's color without one.
   const noPhotoTint = mascotBackgroundRgb(userId);
-  const nameColor = useImageHeroForeground(person?.photoUrl, dark, noPhotoTint);
+  const seed = personSeed(userId);
+  const nameColor = useImageHeroForeground(person?.photoUrl ?? seed?.photoUrl, dark, noPhotoTint);
   const [loadState, setLoadState] = useState<PersonLoadState>("loading");
   const [loadError, setLoadError] = useState<Error | null>(null);
   const [attendeeRole, setAttendeeRole] = useState<"participant" | "mentor" | null>(null);
@@ -610,35 +611,98 @@ export function PersonOperationsScreen({
     }
   }
 
+  // The profile owns the visible heading while the transparent native header
+  // owns the back action. Android has no `contentInsetAdjustmentBehavior` (an
+  // iOS-only prop), so content there has to clear that header itself.
+  const contentPaddingTop = embedded
+    ? topInset + SCAN_DETAIL_TOP_GAP
+    : process.env.EXPO_OS === "ios"
+      ? 0
+      : insets.top + ANDROID_HEADER_CLEARANCE;
+
   if (loadState === "loading" && !person) {
-    const seed = personSeed(userId);
+    // The same frame as the loaded profile (hero, avatar, name, email), so the data replaces
+    // the skeleton below it without moving the header.
+    const name = seed?.displayName ?? "";
     return (
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ padding: 16 }}
+      <View
+        onLayout={(event) => setViewportWidth(event.nativeEvent.layout.width)}
+        style={{ backgroundColor: colors.background, flex: 1 }}
       >
-        {seed ? (
-          <View style={{ alignItems: "center", gap: 14, marginBottom: 24 }}>
-            <PersonAvatar
-              name={seed.displayName}
-              uri={seed.photoUrl}
-              userId={userId}
-              size={avatarSize}
-            />
-            <Text
-              accessibilityRole="header"
-              style={{ ...type.title, color: colors.label, textAlign: "center" }}
+        <ScrollView
+          contentInsetAdjustmentBehavior={embedded ? "never" : "automatic"}
+          contentContainerStyle={{
+            alignSelf: listColumn.alignSelf,
+            gap: 22,
+            maxWidth: listColumn.maxWidth,
+            paddingBottom: Math.max(40, tabBarBottomInset + 16),
+            paddingHorizontal: CONTENT_PADDING,
+            width: listColumn.width,
+            paddingTop: contentPaddingTop,
+          }}
+          style={{ backgroundColor: colors.background, flex: 1 }}
+        >
+          <View
+            onLayout={(event) => setHeaderWidth(event.nativeEvent.layout.width)}
+            style={{ gap: 2 }}
+          >
+            <View
+              pointerEvents="none"
+              style={{
+                height: 0,
+                marginHorizontal: -Math.max(CONTENT_PADDING, (viewportWidth - headerWidth) / 2),
+              }}
             >
-              {seed.displayName}
-            </Text>
+              <ImageHero
+                uri={seed?.photoUrl}
+                dark={dark}
+                fallback={noPhotoTint}
+                transition={0}
+                testID="person-hero"
+              />
+            </View>
+            <View style={{ alignItems: "center", gap: 14 }}>
+              {seed ? (
+                <PersonAvatar userId={userId} name={name} uri={seed.photoUrl} size={avatarSize} />
+              ) : (
+                <SkeletonProfileHeader size={avatarSize} />
+              )}
+              {seed ? (
+                <View style={{ alignItems: "center", gap: 4, paddingHorizontal: 8 }}>
+                  <Text
+                    accessibilityRole="header"
+                    numberOfLines={2}
+                    style={{
+                      ...type.title,
+                      color: nameColor ?? colors.label,
+                      fontWeight: "700",
+                      textAlign: "center",
+                    }}
+                  >
+                    {name}
+                  </Text>
+                  {seed.email ? (
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        ...type.callout,
+                        color: seed.photoUrl ? colors.label : colors.secondaryLabel,
+                        textAlign: "center",
+                      }}
+                    >
+                      {seed.email}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+            </View>
           </View>
-        ) : null}
-        <SkeletonGroup>
-          {seed ? null : <SkeletonProfileHeader size={avatarSize} />}
-          <SkeletonSection rows={3} />
-          <SkeletonSection title />
-        </SkeletonGroup>
-      </ScrollView>
+          <SkeletonGroup>
+            <SkeletonSection rows={3} />
+            <SkeletonSection title />
+          </SkeletonGroup>
+        </ScrollView>
+      </View>
     );
   }
 
@@ -927,15 +991,6 @@ export function PersonOperationsScreen({
       </Section>
     ) : null;
 
-  // The profile owns the visible heading while the transparent native header
-  // owns the back action. Android has no `contentInsetAdjustmentBehavior` (an
-  // iOS-only prop), so content there has to clear that header itself.
-  const contentPaddingTop = embedded
-    ? topInset + SCAN_DETAIL_TOP_GAP
-    : process.env.EXPO_OS === "ios"
-      ? 0
-      : insets.top + ANDROID_HEADER_CLEARANCE;
-
   return (
     <>
       <ScannerCodeEntry
@@ -1008,6 +1063,7 @@ export function PersonOperationsScreen({
                 uri={person.photoUrl}
                 dark={dark}
                 fallback={noPhotoTint}
+                transition={0}
                 testID="person-hero"
               />
             </View>

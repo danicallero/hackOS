@@ -35,11 +35,14 @@ export function ImageHero({
   dark,
   fallback,
   testID,
+  transition = 600,
 }: {
   uri: string | null | undefined;
   dark: boolean;
   fallback?: RGB;
   testID?: string;
+  /** Fade-in ms; 0 when the photo is already on screen elsewhere. */
+  transition?: number;
 }) {
   if (!uri || !canBlur) {
     return (
@@ -70,7 +73,7 @@ export function ImageHero({
           contentFit="cover"
           source={apiImageSource(uri)}
           // A slow connection fades the colors in instead of popping them.
-          transition={600}
+          transition={transition}
           style={[
             StyleSheet.absoluteFill,
             {
