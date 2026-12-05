@@ -281,8 +281,10 @@ export function PersonProfileScreen({
       {process.env.EXPO_OS === "ios" ? (
         <Stack.Screen
           options={{
-            title: "",
-            headerTitle: "",
+            // Populated but invisible: a title in the native bar is what makes it draw its blur.
+            title: titleShown && shown ? shown.displayName : "",
+            headerTitle: titleShown && shown ? shown.displayName : "",
+            headerTitleStyle: { color: "transparent", fontSize: 1 },
             headerBackVisible: !floatingBack,
             scrollEdgeEffects: { top: titleShown ? "soft" : "hidden" },
           }}
