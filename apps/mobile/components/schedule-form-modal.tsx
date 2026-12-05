@@ -5,7 +5,7 @@ import {
 } from "@hackos/shared/activity-kinds";
 import type { Language } from "@hackos/shared/locale";
 import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { type ScrollView, Text, TextInput, View } from "react-native";
+import { type ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { MenuView } from "@/components/app-menu";
 import { DateTimeField } from "@/components/date-time-field";
 import { EntityPicker, type PickerEntity, personEntity } from "@/components/entity-picker";
@@ -474,35 +474,39 @@ export function ScheduleFormModal({
           />
         </InlineRow>
         <Separator inset={space.lg} />
-        <MenuView
-          actions={ACTIVITY_KINDS.map((kind) => ({
-            id: kind,
-            title: scheduleTypeLabel(kind, t),
-            state: values.type === kind ? ("on" as const) : ("off" as const),
-          }))}
-          onPressAction={({ nativeEvent }) =>
-            setValues((current) => {
-              const type = nativeEvent.event as ActivityKind;
-              return {
-                ...current,
-                type,
-                requiresScan: isMealActivityKind(type) || current.requiresScan,
-              };
-            })
-          }
-        >
-          <InlineRow label={t("scheduleTypeLabel")}>
-            <View style={{ flex: 1 }} />
-            <Text style={{ color: colors.secondaryLabel, fontSize: type.callout.fontSize }}>
-              {scheduleTypeLabel(values.type, t)}
-            </Text>
-            <SymbolView
-              name="chevron.up.chevron.down"
-              tintColor={colors.secondaryLabel}
-              size={14}
-            />
-          </InlineRow>
-        </MenuView>
+        <InlineRow label={t("scheduleTypeLabel")}>
+          <MenuView
+            actions={ACTIVITY_KINDS.map((kind) => ({
+              id: kind,
+              title: scheduleTypeLabel(kind, t),
+              state: values.type === kind ? ("on" as const) : ("off" as const),
+            }))}
+            onPressAction={({ nativeEvent }) =>
+              setValues((current) => {
+                const type = nativeEvent.event as ActivityKind;
+                return {
+                  ...current,
+                  type,
+                  requiresScan: isMealActivityKind(type) || current.requiresScan,
+                };
+              })
+            }
+          >
+            <View
+              style={{ alignItems: "center", flexDirection: "row", gap: space.sm, minHeight: 44 }}
+            >
+              <Text style={{ color: colors.secondaryLabel, fontSize: type.callout.fontSize }}>
+                {scheduleTypeLabel(values.type, t)}
+              </Text>
+              <SymbolView
+                accessible={false}
+                name="chevron.up.chevron.down"
+                tintColor={colors.secondaryLabel}
+                size={14}
+              />
+            </View>
+          </MenuView>
+        </InlineRow>
       </Section>
 
       <Section>
@@ -608,35 +612,46 @@ export function ScheduleFormModal({
         </Section>
       ) : null}
 
-      <Section>
-        <PressableFeedback
-          feedback="row"
-          accessibilityRole="button"
-          accessibilityState={{ expanded: moreOpen }}
-          onPress={() => setMoreOpen((open) => !open)}
-          style={{
-            alignItems: "center",
-            flexDirection: "row",
-            gap: space.md,
-            minHeight: 50,
-            paddingHorizontal: space.lg,
-          }}
-        >
-          <Text style={{ color: colors.label, flex: 1, fontSize: type.callout.fontSize }}>
-            {t("scheduleMoreOptions")}
-          </Text>
-          <SymbolView
-            accessible={false}
-            name={moreOpen ? "chevron.up" : "chevron.down"}
-            size={14}
-            tintColor={colors.secondaryLabel}
-          />
-        </PressableFeedback>
-      </Section>
+      <PressableFeedback
+        feedback="opacity"
+        accessibilityRole="button"
+        accessibilityState={{ expanded: moreOpen }}
+        onPress={() => setMoreOpen((open) => !open)}
+        style={{
+          alignItems: "center",
+          alignSelf: "flex-start",
+          flexDirection: "row",
+          gap: space.sm,
+          minHeight: 44,
+          paddingHorizontal: space.lg,
+        }}
+      >
+        <SymbolView
+          accessible={false}
+          name="chevron.right"
+          size={13}
+          tintColor={colors.accent}
+          weight="semibold"
+          style={{ transform: [{ rotate: moreOpen ? "90deg" : "0deg" }] }}
+        />
+        <Text style={{ color: colors.accent, fontSize: type.callout.fontSize }}>
+          {t("scheduleMoreOptions")}
+        </Text>
+      </PressableFeedback>
 
       {moreOpen ? (
-        <>
+        // A guide line down the left edge: what is inside "More options" is nested, not another card.
+        <View
+          style={{
+            borderLeftColor: colors.separator,
+            borderLeftWidth: 2,
+            gap: 22,
+            marginLeft: space.lg,
+            paddingLeft: space.lg,
+          }}
+        >
           <FormModalTranslationsDisclosure
+            alwaysOpen
             expanded={translationsOpen}
             onToggle={() => setTranslationsOpen((open) => !open)}
             onTranslate={() => void autoTranslate()}
@@ -651,7 +666,7 @@ export function ScheduleFormModal({
           >
             {targetLanguages.map((language) => (
               <View key={language} style={{ gap: 8 }}>
-                <Section title={`${t("scheduleTitleLabel")} · ${languageTag(language, t)}`}>
+                <Section flat title={`${t("scheduleTitleLabel")} · ${languageTag(language, t)}`}>
                   <TextInput
                     accessibilityLabel={t("scheduleTitleLabel")}
                     onChangeText={(title) =>
@@ -664,12 +679,17 @@ export function ScheduleFormModal({
                     style={{
                       color: colors.label,
                       fontSize: type.callout.fontSize,
-                      padding: 16,
+                      paddingVertical: space.md,
+                      borderBottomColor: colors.separator,
+                      borderBottomWidth: StyleSheet.hairlineWidth,
                     }}
                     value={translations[language]?.title ?? ""}
                   />
                 </Section>
-                <Section title={`${t("scheduleDescriptionLabel")} · ${languageTag(language, t)}`}>
+                <Section
+                  flat
+                  title={`${t("scheduleDescriptionLabel")} · ${languageTag(language, t)}`}
+                >
                   <TextInput
                     accessibilityLabel={t("scheduleDescriptionLabel")}
                     multiline
@@ -685,7 +705,9 @@ export function ScheduleFormModal({
                       fontSize: type.callout.fontSize,
                       lineHeight: 22,
                       minHeight: 70,
-                      padding: 16,
+                      paddingVertical: space.md,
+                      borderBottomColor: colors.separator,
+                      borderBottomWidth: StyleSheet.hairlineWidth,
                       textAlignVertical: "top",
                     }}
                     value={translations[language]?.description ?? ""}
@@ -695,13 +717,13 @@ export function ScheduleFormModal({
             ))}
           </FormModalTranslationsDisclosure>
 
-          <SpeakersField speakers={speakers} onChange={setSpeakers} />
+          <SpeakersField flat speakers={speakers} onChange={setSpeakers} />
 
-          <CompaniesField enterpriseIds={enterpriseIds} onChange={setEnterpriseIds} />
+          <CompaniesField flat enterpriseIds={enterpriseIds} onChange={setEnterpriseIds} />
 
-          <OwnersField owners={owners} onChange={setOwners} scheduleId={scheduleId} />
+          <OwnersField flat owners={owners} onChange={setOwners} scheduleId={scheduleId} />
 
-          <Section title={t("scheduleStaffInformation")}>
+          <Section flat title={t("scheduleStaffInformation")}>
             <FieldRow
               icon="person.crop.circle.badge.questionmark"
               label={t("scheduleContactNoteLabel")}
@@ -745,7 +767,7 @@ export function ScheduleFormModal({
               />
             </FieldRow>
           </Section>
-        </>
+        </View>
       ) : null}
     </FormModalShell>
   );
@@ -768,10 +790,12 @@ function OwnersField({
   owners,
   onChange,
   scheduleId,
+  flat,
 }: {
   owners: ScheduleOwner[];
   onChange: (owners: ScheduleOwner[]) => void;
   scheduleId?: number;
+  flat?: boolean;
 }) {
   const { t } = useLocale();
   const source = useMemo(
@@ -841,6 +865,7 @@ function OwnersField({
 
   return (
     <EntityPicker
+      flat={flat}
       title={t("scheduleOwnersLabel")}
       addLabel={t("pickerAddCoordinator")}
       searchPlaceholder={t("scheduleOwnerSearchPlaceholder")}

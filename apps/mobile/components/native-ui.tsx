@@ -44,10 +44,13 @@ import { CHROME_MAX_FONT_SIZE_MULTIPLIER, CHROME_MIN_FONT_SCALE } from "@/theme/
 export function Section({
   title,
   footer,
+  flat = false,
   children,
 }: {
   title?: string;
   footer?: string;
+  /** No card: rows sit on the page itself, for content nested inside another group. */
+  flat?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -67,12 +70,16 @@ export function Section({
         </Text>
       ) : null}
       <View
-        style={{
-          backgroundColor: colors.surface,
-          borderCurve: "continuous",
-          borderRadius: radius.container,
-          overflow: "hidden",
-        }}
+        style={
+          flat
+            ? undefined
+            : {
+                backgroundColor: colors.surface,
+                borderCurve: "continuous",
+                borderRadius: radius.container,
+                overflow: "hidden",
+              }
+        }
       >
         {children}
       </View>

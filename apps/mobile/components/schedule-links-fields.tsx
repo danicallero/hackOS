@@ -14,9 +14,11 @@ const speakerEntity = (speaker: SpeakerEntry) =>
 export function SpeakersField({
   speakers,
   onChange,
+  flat,
 }: {
   speakers: SpeakerEntry[];
   onChange: (speakers: SpeakerEntry[]) => void;
+  flat?: boolean;
 }) {
   const { t } = useLocale();
   const source = useMemo(
@@ -29,6 +31,7 @@ export function SpeakersField({
   );
   return (
     <EntityPicker
+      flat={flat}
       title={t("scheduleSpeakersLabel")}
       addLabel={t("pickerAddSpeaker")}
       searchPlaceholder={t("scheduleOwnerSearchPlaceholder")}
@@ -57,9 +60,11 @@ type CompanyOption = { id: number; name: string };
 export function CompaniesField({
   enterpriseIds,
   onChange,
+  flat,
 }: {
   enterpriseIds: number[];
   onChange: (enterpriseIds: number[]) => void;
+  flat?: boolean;
 }) {
   const { t } = useLocale();
   const [options, setOptions] = useState<CompanyOption[] | null>(null);
@@ -86,6 +91,7 @@ export function CompaniesField({
   if (failed || (options !== null && options.length === 0)) return null;
   return (
     <EntityPicker
+      flat={flat}
       title={t("scheduleCompaniesLabel")}
       addLabel={t("pickerAddCompany")}
       searchPlaceholder={t("scheduleCompaniesLabel")}

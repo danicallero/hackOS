@@ -132,7 +132,10 @@ export function FormModalTranslationsDisclosure({
   translateButtonStyle,
   translateDisabled,
   translating,
+  alwaysOpen = false,
 }: {
+  /** Shown as a plain heading with its content already visible, for use inside another disclosure. */
+  alwaysOpen?: boolean;
   children: ReactNode;
   expanded: boolean;
   onToggle: () => void;
@@ -152,7 +155,8 @@ export function FormModalTranslationsDisclosure({
           feedback="opacity"
           accessibilityRole="button"
           accessibilityLabel={t("translationsAndSettings")}
-          accessibilityState={{ expanded }}
+          accessibilityState={{ expanded: alwaysOpen || expanded }}
+          disabled={alwaysOpen}
           hitSlop={8}
           onPress={onToggle}
           style={{
@@ -163,13 +167,15 @@ export function FormModalTranslationsDisclosure({
             paddingVertical: 8,
           }}
         >
-          <SymbolView
-            name="chevron.right"
-            tintColor={colors.secondaryLabel}
-            size={13}
-            weight="semibold"
-            style={{ transform: [{ rotate: expanded ? "90deg" : "0deg" }] }}
-          />
+          {alwaysOpen ? null : (
+            <SymbolView
+              name="chevron.right"
+              tintColor={colors.secondaryLabel}
+              size={13}
+              weight="semibold"
+              style={{ transform: [{ rotate: expanded ? "90deg" : "0deg" }] }}
+            />
+          )}
           <Text
             style={{
               color: colors.secondaryLabel,
@@ -177,7 +183,7 @@ export function FormModalTranslationsDisclosure({
               fontWeight: "600",
             }}
           >
-            {t("translationsAndSettings")}
+            {alwaysOpen ? t("scheduleTranslationsLabel") : t("translationsAndSettings")}
           </Text>
         </PressableFeedback>
         {translateAvailable ? (
@@ -216,7 +222,7 @@ export function FormModalTranslationsDisclosure({
           </PressableFeedback>
         ) : null}
       </View>
-      {expanded ? children : null}
+      {alwaysOpen || expanded ? children : null}
     </View>
   );
 }

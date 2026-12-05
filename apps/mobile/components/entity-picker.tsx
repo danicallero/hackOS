@@ -160,6 +160,7 @@ export function EntityPicker({
   onRemove,
   onMove,
   emptyLabel,
+  flat = false,
 }: {
   title: string;
   addLabel: string;
@@ -173,6 +174,8 @@ export function EntityPicker({
   /** Enables the order controls: the list order is meaningful (speakers). */
   onMove?: (from: number, to: number) => void;
   emptyLabel?: string;
+  /** Rows on the page, no card: for a picker nested inside another group. */
+  flat?: boolean;
 }) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
@@ -194,7 +197,7 @@ export function EntityPicker({
 
   return (
     <>
-      <Section title={title}>
+      <Section title={title} flat={flat}>
         <PressableFeedback
           feedback="row"
           accessibilityRole="button"
