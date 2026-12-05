@@ -71,24 +71,15 @@ for (const entry of ["/queue/rooms", "/queue?tab=configuration"]) {
       expect(
         Math.abs(createBounds!.x + createBounds!.width - headerBounds!.x - headerBounds!.width),
       ).toBeLessThan(2);
-      const roomName = page.getByRole("button", { name: "Edit Room: North room", exact: true });
-      const roomLocation = page.getByRole("button", {
-        name: "Edit Location: First floor",
-        exact: true,
-      });
-      for (const field of [
-        roomName,
-        roomLocation,
-        page.getByRole("button", { name: "Edit Room: South workshop room", exact: true }),
-        page.getByRole("button", {
-          name: "Edit Location: Ground floor, east entrance",
-          exact: true,
-        }),
+      for (const text of [
+        "North room",
+        "First floor",
+        "South workshop room",
+        "Ground floor, east entrance",
+        "Open Innovation Lab",
       ]) {
+        const field = page.getByText(text, { exact: true }).filter({ visible: true });
         await expect(field).toBeVisible();
-        expect(await field.evaluate((element) => getComputedStyle(element).whiteSpace)).toBe(
-          "normal",
-        );
         expect(await field.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
           true,
         );
@@ -121,21 +112,19 @@ for (const entry of ["/queue/rooms", "/queue?tab=configuration"]) {
       });
     }
     const search = page.getByRole("searchbox", { name: "Filter rooms", exact: true });
-    await expect(
-      page.getByRole("button", { name: "Edit Room: North room", exact: true }),
-    ).toBeVisible();
-    await page.getByRole("button", { name: "Edit Room: North room", exact: true }).click();
-    const editor = page.getByRole("textbox", { name: "Edit Room: North room", exact: true });
-    await expect(editor).toHaveValue("North room");
-    await editor.press("Escape");
+    if (test.info().project.name !== "mobile-chromium") {
+      const field = page.getByRole("button", { name: "Edit Room: North room", exact: true });
+      await field.click();
+      const editor = page.getByRole("textbox", { name: "Edit Room: North room", exact: true });
+      await expect(editor).toHaveValue("North room");
+      await editor.press("Escape");
+    }
+    const room = page.getByText("North room", { exact: true }).filter({ visible: true });
+    await expect(room).toBeVisible();
     await search.fill("missing");
-    await expect(
-      page.getByRole("button", { name: "Edit Room: North room", exact: true }),
-    ).toHaveCount(0);
+    await expect(room).toHaveCount(0);
     await search.fill("North");
-    await expect(
-      page.getByRole("button", { name: "Edit Room: North room", exact: true }),
-    ).toBeVisible();
+    await expect(room).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`${entry.replace("?", "\\?")}$`));
   });
 }
@@ -189,7 +178,9 @@ test("room actions open the side panel and confirm deletion (H29, H46)", async (
   const location = panel.getByRole("textbox", { name: "Location", exact: true });
   await location.fill("Second floor");
   await panel.getByRole("button", { name: "Save room", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Edit Location: Second floor" })).toBeVisible();
+  await expect(
+    page.getByText("Second floor", { exact: true }).filter({ visible: true }),
+  ).toBeVisible();
   await expect(narrow ? actions : edit).toBeFocused();
 
   await actions.click();

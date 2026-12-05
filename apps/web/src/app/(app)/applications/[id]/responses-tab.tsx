@@ -5,7 +5,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { ChecksIcon } from "@phosphor-icons/react/dist/csr/Checks";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
@@ -548,7 +547,7 @@ export function ResponsesTab({
         search={{
           id: "response-search",
           label: t("searchResponses"),
-          placeholder: t("searchApplicantsOrReviews"),
+          placeholder: t(isMobile ? "searchResponses" : "searchApplicantsOrReviews"),
           value: search,
           onValueChange: (value) => {
             setSearch(value);
@@ -1036,7 +1035,7 @@ export function ResponsesTab({
       )}
       <DataTable
         renderMobileRow={(row) => (
-          <div className="flex items-start gap-3 px-4 py-3">
+          <div className="flex min-w-0 items-start gap-2.5 px-2 py-3">
             {canDecide && (
               <Checkbox
                 className="mt-1"
@@ -1052,25 +1051,21 @@ export function ResponsesTab({
                 }
               />
             )}
-            <div className="min-w-0 flex-1 space-y-2">
+            <div className="min-w-0 flex-1 space-y-1.5">
               <button
                 type="button"
                 onClick={() => setSelectedId(row.id)}
-                className="button-interaction focus-visible:ring-ring flex min-h-11 w-full items-start gap-2 rounded-sm text-left outline-none focus-visible:ring-2"
+                className="button-interaction block w-full min-w-0 rounded-sm text-left"
               >
-                <span className="min-w-0 flex-1">
-                  <span className="block wrap-break-word font-medium">{row.name ?? row.email}</span>
-                  <span className="text-muted-foreground block wrap-break-word text-xs">
+                <span className="block font-semibold wrap-anywhere">{row.name ?? row.email}</span>
+                {row.name && (
+                  <span className="block text-xs text-muted-foreground wrap-anywhere">
                     {row.email}
                   </span>
-                </span>
-                <CaretRightIcon
-                  className="mt-1 size-4 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
+                )}
               </button>
               <ResponseStatus response={row} t={t} />
-              <dl className="flex min-w-0 flex-wrap items-start gap-x-4 gap-y-1.5 text-xs">
+              <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
                 {columns
                   .filter((column) => {
                     if (column.id === "applicant" || column.id === "status") return false;
@@ -1085,7 +1080,7 @@ export function ResponsesTab({
                       key={column.id}
                       className="flex max-w-full items-baseline gap-1 wrap-anywhere"
                     >
-                      <dt className="text-muted-foreground shrink-0">{column.header}:</dt>
+                      <dt className="text-muted-foreground">{column.header}</dt>
                       <dd className="min-w-0">{column.cell(row)}</dd>
                     </div>
                   ))}

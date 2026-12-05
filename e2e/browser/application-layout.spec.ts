@@ -112,6 +112,23 @@ test("mobile responses use readable rows and one export menu opens a persistent 
   await page.goto("/applications/1?tab=sent");
   const cookies = page.locator('aside[aria-labelledby="cookie-notice-title"]');
   if (await cookies.isVisible()) await cookies.locator("button").first().click();
+  const sidebar = page.getByRole("button", { name: "Toggle sidebar", exact: true });
+  const title = page.getByRole("heading", { name: "Participant form", exact: true });
+  const back = page.getByRole("link", { name: "Back to Applications", exact: true });
+  const sidebarBounds = await sidebar.boundingBox();
+  const titleBounds = await title.boundingBox();
+  const arrowBounds = await back.locator("svg").boundingBox();
+  expect(sidebarBounds).not.toBeNull();
+  expect(titleBounds).not.toBeNull();
+  expect(arrowBounds).not.toBeNull();
+  expect(
+    Math.abs(
+      titleBounds!.y + titleBounds!.height / 2 - sidebarBounds!.y - sidebarBounds!.height / 2,
+    ),
+  ).toBeLessThan(3);
+  expect(arrowBounds!.y).toBeGreaterThan(sidebarBounds!.y + sidebarBounds!.height);
+  expect(Math.abs(arrowBounds!.x - sidebarBounds!.x)).toBeLessThan(2);
+
   const row = page.getByRole("button", { name: "Sofía Martínez sofia@example.test", exact: true });
   await expect(row).toBeVisible();
   await expect(page.getByRole("table")).toBeHidden();
@@ -207,4 +224,39 @@ test("applied filters stay in one scrollable row below mobile search", async ({ 
   expect(await pillRow.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
   await pills.last().click();
   await expect(pills).toHaveCount(4);
+});
+
+test("mobile form directory keeps long names readable as links (H11)", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile-chromium", "Mobile composition regression");
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.route("**/api/applications", (route) =>
+    route.fulfill({
+      json: {
+        applications: [
+          {
+            id: 1,
+            name: "Participant registration and project application",
+            template: [],
+            granted_role_name: "Participant",
+            capacity: 100,
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/applications");
+  const cookie = page.locator('aside[aria-labelledby="cookie-notice-title"]');
+  if (await cookie.isVisible()) await cookie.locator("button").first().click();
+  const row = page.getByRole("link", {
+    name: /Participant registration and project application/,
+  });
+  await expect(row).toBeVisible();
+  await expect(row).toHaveAttribute("href", "/applications/1");
+  await expect(page.getByRole("table")).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({
+    path: "artifacts/surfaces/application-directory-mobile.png",
+    animations: "disabled",
+    style: "nextjs-portal { visibility: hidden }",
+  });
 });

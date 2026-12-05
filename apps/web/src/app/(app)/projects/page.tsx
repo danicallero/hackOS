@@ -143,7 +143,7 @@ export default function ProjectsPage() {
           <>
             <ProjectListRow project={project} href={`/projects/${project.id}`} variant="plain" />
             {activity.data && (
-              <dl className="flex flex-wrap gap-x-6 gap-y-2 px-4 pb-3 text-sm">
+              <dl className="flex flex-wrap gap-x-3 gap-y-1 px-4 pb-3 text-sm">
                 <div className="flex items-baseline gap-2">
                   <dt className="text-muted-foreground">{t("githubCommits")}</dt>
                   <dd className="tabular-nums">{activityOf.get(project.id)?.commits ?? "–"}</dd>

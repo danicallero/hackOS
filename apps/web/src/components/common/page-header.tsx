@@ -60,6 +60,7 @@ export function PageHeader({
   actions?: React.ReactNode;
   className?: string;
 }) {
+  const contextBelowTitle = Boolean(context && reserveNavigation);
   const Heading = headingLevel === 1 ? "h1" : "h2";
   const actionContent =
     primaryAction || secondaryActions ? (
@@ -84,28 +85,63 @@ export function PageHeader({
         className={cn(
           "relative flex min-w-0 items-start gap-(--space-related) md:pl-0",
           aside && "md:flex-1",
+          contextBelowTitle &&
+            "max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)_auto] max-md:gap-x-0 max-md:gap-y-2",
           // The sidebar control sits beside a shell notice when one is shown, not over the title.
           reserveNavigation && "pl-12 group-has-[[data-shell-notice]]/shell:pl-0 md:pl-0",
         )}
       >
-        {leading && <div className="shrink-0">{leading}</div>}
-        <div className={cn("min-w-0 space-y-1", aside && "flex-1")}>
-          {context && <div className="type-meta">{context}</div>}
+        {leading && (
+          <div
+            className={cn(
+              "shrink-0",
+              contextBelowTitle && "max-md:col-start-1 max-md:row-start-1 max-md:mr-2",
+            )}
+          >
+            {leading}
+          </div>
+        )}
+        <div
+          className={cn(
+            "min-w-0 space-y-1",
+            aside && "flex-1",
+            contextBelowTitle && "max-md:contents",
+          )}
+        >
+          {context && (
+            <div
+              className={cn(
+                "type-meta",
+                contextBelowTitle &&
+                  "max-md:col-span-full max-md:row-start-2 max-md:-ml-13 max-md:sm:-ml-15 max-md:group-has-[[data-shell-notice]]/shell:-ml-1 max-md:sm:group-has-[[data-shell-notice]]/shell:-ml-3",
+              )}
+            >
+              {context}
+            </div>
+          )}
           <div
             className={cn(
               "heading-row min-h-(--line-height-page-title) flex flex-wrap items-center gap-(--space-related)",
+              contextBelowTitle &&
+                "max-md:col-start-2 max-md:row-start-1 max-md:m-0 max-md:min-w-0 max-md:flex-nowrap",
               // Centre the title on the floating sidebar control beside it (a touch-sized target on phones).
               reserveNavigation &&
                 "max-md:min-h-(--control-height-compact) max-md:group-has-[[data-shell-notice]]/shell:min-h-(--line-height-page-title)",
             )}
           >
-            <Heading className="type-page-title text-balance">{title}</Heading>
+            <Heading
+              className={cn(
+                "type-page-title text-balance",
+                contextBelowTitle && "max-md:min-w-0 max-md:wrap-anywhere",
+              )}
+            >
+              {title}
+            </Heading>
             {aside && (
               <div
                 className={cn(
                   "ml-auto flex items-center gap-2",
-                  // On phones the actions share the floating sidebar control's row.
-                  context && reserveNavigation && "max-md:absolute max-md:top-0 max-md:right-0",
+                  contextBelowTitle && "max-md:shrink-0 max-md:self-start",
                 )}
               >
                 {aside}
@@ -113,16 +149,37 @@ export function PageHeader({
             )}
           </div>
           {(state || meta) && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div
+              className={cn(
+                "flex flex-wrap items-center gap-x-3 gap-y-1",
+                contextBelowTitle && "max-md:col-span-full",
+              )}
+            >
               {state}
               {meta}
             </div>
           )}
           {description && (
-            <p className="max-w-prose text-muted-foreground text-pretty text-sm">{description}</p>
+            <p
+              className={cn(
+                "max-w-prose text-muted-foreground text-pretty text-sm",
+                contextBelowTitle && "max-md:col-span-full",
+              )}
+            >
+              {description}
+            </p>
           )}
         </div>
-        {mobileAction && <div className="ml-auto shrink-0 md:hidden">{mobileAction}</div>}
+        {mobileAction && (
+          <div
+            className={cn(
+              "ml-auto shrink-0 md:hidden",
+              contextBelowTitle && "col-start-3 row-start-1 ml-2",
+            )}
+          >
+            {mobileAction}
+          </div>
+        )}
       </div>
       {nav && <div className="min-w-0 md:mr-auto md:ml-4">{nav}</div>}
       {actionContent && (

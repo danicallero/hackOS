@@ -3,6 +3,8 @@
 // The room administration grid (H29, H46): the small, high-frequency fields
 // and enterprise assignments stay editable in place.
 
+import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
+import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useState } from "react";
@@ -89,7 +91,7 @@ function EditableRoomTextCell({
         data-room-focusable="true"
         data-room-activate="true"
         aria-label={roomFieldAria(t, fieldLabel, value)}
-        className="button-interaction hover:bg-muted -mx-1 block w-full rounded @2xl:truncate @max-2xl:whitespace-normal @max-2xl:wrap-anywhere @max-2xl:min-h-8 px-1 py-0.5 text-left"
+        className="button-interaction hover:bg-muted -mx-1 block w-full rounded truncate px-1 py-0.5 text-left"
       >
         {value || <span className="text-muted-foreground">{placeholder ?? "—"}</span>}
       </button>
@@ -97,7 +99,7 @@ function EditableRoomTextCell({
   }
 
   return (
-    <div className="bg-popover border-border absolute inset-y-0 left-0 z-20 flex items-center rounded-md border shadow-md @2xl:w-[max(100%,12rem)] @max-2xl:w-full">
+    <div className="bg-popover border-border absolute inset-y-0 left-0 z-20 flex items-center rounded-md border shadow-md w-[max(100%,12rem)]">
       <Input
         size="sm"
         ref={inputRef}
@@ -148,7 +150,7 @@ function RoomEnterpriseCell({
   const labelId = `room-enterprise-inline-${room.id}`;
 
   return (
-    <div className="min-w-0 space-y-2 @2xl:max-w-56">
+    <div className="max-w-56 space-y-2">
       <span id={labelId} className="sr-only">
         {t("editRoomAssignmentsAria", { room: room.name })}
       </span>
@@ -160,7 +162,7 @@ function RoomEnterpriseCell({
         aria-labelledby={labelId}
         searchPlaceholder={t("searchEnterprisesPlaceholder")}
         disabled={pending}
-        className="h-auto min-h-8 border-transparent bg-transparent px-2 hover:border-border @max-2xl:[&>span]:whitespace-normal @max-2xl:[&>span]:wrap-anywhere"
+        className="h-8 border-transparent bg-transparent px-2 hover:border-border"
         onChange={async (value) => {
           const enterpriseId = value ? Number(value) : null;
           if (enterpriseId === (room.enterprise_id ?? null) || pending) return;
@@ -212,8 +214,8 @@ export function RoomsTable({
   const { t } = useLocale();
 
   return (
-    <div className="@container overflow-hidden rounded-lg border">
-      <Table role="table" className="table-fixed @max-2xl:block">
+    <div className="@container @2xl:overflow-hidden @2xl:rounded-lg @2xl:border">
+      <Table className="table-fixed">
         <TableHeader className="bg-muted @max-2xl:sr-only">
           <TableRow className="hover:bg-transparent">
             <TableHead className="w-[22%] pl-4">{t("columnRoom")}</TableHead>
@@ -225,10 +227,10 @@ export function RoomsTable({
             </TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody role="rowgroup" className="@max-2xl:block">
+        <TableBody>
           {error ? (
-            <TableRow className="hover:bg-transparent @max-2xl:block">
-              <TableCell colSpan={5} className="p-4 @max-2xl:block">
+            <TableRow className="hover:bg-transparent">
+              <TableCell colSpan={5} className="p-4">
                 <ContextualError message={error} onRetry={onRetry} />
               </TableCell>
             </TableRow>
@@ -237,7 +239,7 @@ export function RoomsTable({
               <TableRow
                 // biome-ignore lint/suspicious/noArrayIndexKey: skeleton placeholder rows.
                 key={index}
-                className="hover:bg-transparent @max-2xl:grid @max-2xl:grid-cols-2 @max-2xl:[&>td:last-child]:hidden"
+                className="hover:bg-transparent"
               >
                 {Array.from({ length: 5 }, (_, cellIndex) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: skeleton placeholder cells.
@@ -248,8 +250,8 @@ export function RoomsTable({
               </TableRow>
             ))
           ) : rooms.length === 0 ? (
-            <TableRow className="hover:bg-transparent @max-2xl:block">
-              <TableCell colSpan={5} className="p-0 @max-2xl:block">
+            <TableRow className="hover:bg-transparent">
+              <TableCell colSpan={5} className="p-0">
                 <div className="sticky left-0 w-full max-w-[calc(100vw-2rem)]">
                   <EmptyState title={emptyTitle} action={emptyAction} />
                 </div>
@@ -264,78 +266,16 @@ export function RoomsTable({
                 destructive: true,
                 onSelect: () => onOpenDelete(room),
               };
+              const status = (
+                <StatusBadge tone={room.status === "active" ? "success" : "warning"}>
+                  {room.status === "active" ? t("roomStatusActive") : t("roomStatusPaused")}
+                </StatusBadge>
+              );
               return (
-                <TableRow
-                  key={room.id}
-                  role="row"
-                  className="@max-2xl:grid @max-2xl:grid-cols-[minmax(0,1fr)_auto] @max-2xl:items-center @max-2xl:gap-x-3 @max-2xl:px-4 @max-2xl:py-2"
-                >
-                  <TableCell
-                    role="cell"
-                    className="relative min-w-0 pl-4 font-medium @max-2xl:col-start-1 @max-2xl:row-start-1 @max-2xl:p-0"
-                    {...roomCellProps(room.id, "name")}
-                  >
-                    <EditableRoomTextCell
-                      fieldLabel={t("columnRoom")}
-                      value={room.name}
-                      onSave={async (name) => onSave(room, { name: name.trim() })}
-                    />
-                  </TableCell>
-                  <TableCell
-                    role="cell"
-                    className="relative min-w-0 text-muted-foreground @max-2xl:col-start-1 @max-2xl:row-start-2 @max-2xl:p-0"
-                    {...roomCellProps(room.id, "location")}
-                  >
-                    <EditableRoomTextCell
-                      fieldLabel={t("locationLabel")}
-                      value={room.location ?? ""}
-                      placeholder={t("noLocationSet")}
-                      onSave={async (location) =>
-                        onSave(room, { location: location.trim() || null })
-                      }
-                    />
-                  </TableCell>
-                  <TableCell
-                    role="cell"
-                    className="@max-2xl:col-span-2 @max-2xl:row-start-3 @max-2xl:flex @max-2xl:items-center @max-2xl:gap-2 @max-2xl:p-0 @max-2xl:pt-1"
-                  >
-                    <span className="text-sm text-muted-foreground @2xl:hidden">
-                      {t("roomEnterpriseColumn")}
-                    </span>
-                    <RoomEnterpriseCell
-                      room={room}
-                      enterprises={enterprises}
-                      onAssign={onAssignEnterprise}
-                    />
-                  </TableCell>
-                  <TableCell
-                    role="cell"
-                    className="@max-2xl:col-start-2 @max-2xl:row-start-2 @max-2xl:p-0 @max-2xl:text-right"
-                  >
-                    <StatusBadge tone={room.status === "active" ? "success" : "warning"}>
-                      {room.status === "active" ? t("roomStatusActive") : t("roomStatusPaused")}
-                    </StatusBadge>
-                  </TableCell>
-                  <TableCell
-                    role="cell"
-                    className="pr-3 @max-2xl:col-start-2 @max-2xl:row-start-1 @max-2xl:p-0"
-                  >
-                    <div className="hidden items-center justify-end gap-1 @2xl:flex">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={t("editRoomAria", { room: room.name })}
-                        onClick={(event) => onOpenEdit(room.id, event.currentTarget)}
-                      >
-                        <span>{t("editRoom")}</span>
-                      </Button>
-                      <RowActions
-                        menuOnly
-                        menuLabel={t("roomActionsAria", { room: room.name })}
-                        actions={[deleteAction]}
-                      />
-                    </div>
-                    <div className="@2xl:hidden">
+                <TableRow key={room.id}>
+                  <TableCell colSpan={5} className="px-1 py-2.5 whitespace-normal @2xl:hidden">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="min-w-0 font-semibold wrap-anywhere">{room.name}</span>
                       <RowActions
                         menuOnly
                         menuLabel={t("roomActionsAria", { room: room.name })}
@@ -348,6 +288,75 @@ export function RoomsTable({
                           },
                           deleteAction,
                         ]}
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      {room.location && (
+                        <span className="inline-flex min-w-0 items-center gap-1 wrap-anywhere">
+                          <MapPinIcon
+                            className="size-3.5 shrink-0"
+                            aria-label={t("locationLabel")}
+                          />
+                          {room.location}
+                        </span>
+                      )}
+                      {room.enterprise_name && (
+                        <span className="inline-flex min-w-0 items-center gap-1 wrap-anywhere">
+                          <BuildingsIcon
+                            className="size-3.5 shrink-0"
+                            aria-label={t("roomEnterpriseColumn")}
+                          />
+                          {room.enterprise_name}
+                        </span>
+                      )}
+                      {status}
+                    </div>
+                  </TableCell>
+                  <TableCell
+                    className="relative pl-4 font-medium @max-2xl:hidden"
+                    {...roomCellProps(room.id, "name")}
+                  >
+                    <EditableRoomTextCell
+                      fieldLabel={t("columnRoom")}
+                      value={room.name}
+                      onSave={async (name) => onSave(room, { name: name.trim() })}
+                    />
+                  </TableCell>
+                  <TableCell
+                    className="relative text-muted-foreground @max-2xl:hidden"
+                    {...roomCellProps(room.id, "location")}
+                  >
+                    <EditableRoomTextCell
+                      fieldLabel={t("locationLabel")}
+                      value={room.location ?? ""}
+                      placeholder={t("noLocationSet")}
+                      onSave={async (location) =>
+                        onSave(room, { location: location.trim() || null })
+                      }
+                    />
+                  </TableCell>
+                  <TableCell className="@max-2xl:hidden">
+                    <RoomEnterpriseCell
+                      room={room}
+                      enterprises={enterprises}
+                      onAssign={onAssignEnterprise}
+                    />
+                  </TableCell>
+                  <TableCell className="@max-2xl:hidden">{status}</TableCell>
+                  <TableCell className="pr-3 @max-2xl:hidden">
+                    <div className="flex items-center justify-end gap-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={t("editRoomAria", { room: room.name })}
+                        onClick={(event) => onOpenEdit(room.id, event.currentTarget)}
+                      >
+                        <span>{t("editRoom")}</span>
+                      </Button>
+                      <RowActions
+                        menuOnly
+                        menuLabel={t("roomActionsAria", { room: room.name })}
+                        actions={[deleteAction]}
                       />
                     </div>
                   </TableCell>

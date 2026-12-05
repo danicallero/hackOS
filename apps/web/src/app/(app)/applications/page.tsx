@@ -152,6 +152,46 @@ export default function ApplicationsPage() {
         error={loadError ? { message: loadError, onRetry: () => refetch() } : undefined}
         getRowHref={(f) => `/applications/${f.id}`}
         getRowLabel={(f) => f.name}
+        renderMobileRow={(form) => {
+          const status = windowState(form, t);
+          return (
+            <Link
+              href={`/applications/${form.id}`}
+              className="button-interaction block min-w-0 space-y-1.5 rounded px-2 py-3"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <span className="font-semibold wrap-anywhere">{form.name}</span>
+                <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+              </div>
+              <p className="text-sm text-muted-foreground wrap-anywhere">
+                {[
+                  grantedRoleNameLabel(form.granted_role_name, t),
+                  t(form.template.length === 1 ? "questionCountOne" : "questionCountOther", {
+                    count: form.template.length,
+                  }),
+                ].join(" · ")}
+              </p>
+              <dl className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                {form.open_at && (
+                  <div className="flex flex-wrap gap-x-1">
+                    <dt className="text-muted-foreground">{t("colOpens")}</dt>
+                    <dd>{formatEventDate(form.open_at, language, "dateTime")}</dd>
+                  </div>
+                )}
+                {form.close_at && (
+                  <div className="flex flex-wrap gap-x-1">
+                    <dt className="text-muted-foreground">{t("colCloses")}</dt>
+                    <dd>{formatEventDate(form.close_at, language, "dateTime")}</dd>
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-x-1">
+                  <dt className="text-muted-foreground">{t("colQuota")}</dt>
+                  <dd>{form.capacity ?? t("unlimitedDash")}</dd>
+                </div>
+              </dl>
+            </Link>
+          );
+        }}
         searchable={(f) => `${f.name} ${grantedRoleNameLabel(f.granted_role_name, t)}`}
         searchPlaceholder={t("searchFormsPlaceholder")}
         empty={{

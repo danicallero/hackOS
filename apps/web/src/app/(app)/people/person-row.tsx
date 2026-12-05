@@ -177,11 +177,11 @@ export function PersonMobileRow({
   return (
     <div
       className={cn(
-        "relative min-w-0 space-y-2 px-4 py-3 transition-colors",
+        "relative min-w-0 space-y-2 px-2 py-3 transition-colors",
         href && "hover:bg-muted/50 has-[a:active]:bg-muted",
       )}
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-2.5">
         {person && href ? (
           <Link
             href={href}

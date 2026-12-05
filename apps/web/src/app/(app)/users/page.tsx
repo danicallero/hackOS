@@ -299,20 +299,28 @@ function UserMobileRow({
   return (
     <Link
       href={`/users/${user.id}`}
-      className="focus-visible:ring-ring flex min-w-0 items-start gap-3 px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
+      className="focus-visible:ring-ring flex min-w-0 items-start gap-2.5 px-2 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
     >
       <UserPhotoSlot user={user} className="mt-0.5 size-9" />
-      <div className="min-w-0 flex-1 space-y-2">
+      <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex min-w-0 flex-wrap items-start gap-2">
-          <span className="min-w-0 flex-1 wrap-break-word font-medium">{name}</span>
+          <span className="min-w-0 flex-1 wrap-anywhere font-semibold">{name}</span>
           {user.isTestAccount && <StatusBadge tone="warning">{t("reviewFixture")}</StatusBadge>}
         </div>
-        <dl className="flex min-w-0 flex-wrap items-start gap-x-4 gap-y-1.5 text-xs">
+        {columns.some((column) => column.id === "email") && (
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs">
+            <span className="text-muted-foreground wrap-anywhere">{values.email}</span>
+            <StatusBadge tone={user.emailVerified ? "success" : "warning"}>
+              {user.emailVerified ? t("verified") : t("unverified")}
+            </StatusBadge>
+          </div>
+        )}
+        <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
           {columns
-            .filter((column) => column.id !== "name")
+            .filter((column) => column.id !== "name" && column.id !== "email")
             .map((column) => (
               <div key={column.id} className="flex max-w-full items-baseline gap-1 wrap-anywhere">
-                <dt className="text-muted-foreground shrink-0">{column.header}:</dt>
+                <dt className="text-muted-foreground">{column.header}</dt>
                 <dd className="min-w-0">
                   {column.id === "application" ? (
                     <StatusBadge tone={applicationStatusTone(user.applicationStatus ?? "")}>
@@ -322,13 +330,6 @@ function UserMobileRow({
                     <StatusBadge tone={presentIds.has(user.id) ? "success" : "neutral"}>
                       {values.presence}
                     </StatusBadge>
-                  ) : column.id === "email" ? (
-                    <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                      <span>{values.email}</span>
-                      <StatusBadge tone={user.emailVerified ? "success" : "warning"}>
-                        {user.emailVerified ? t("verified") : t("unverified")}
-                      </StatusBadge>
-                    </span>
                   ) : (
                     values[column.id as UserColumnId]
                   )}
