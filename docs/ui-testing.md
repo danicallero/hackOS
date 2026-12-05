@@ -93,7 +93,11 @@ the judging-room transition scenario, whose API read model and SSE connection
 are deterministic in-process fixtures. Firefox, WebKit, and mobile Chromium
 run nightly (and on manual dispatch) in the informational `Browser cross-engine
 (nightly)` workflow, sharded three ways per project; it has no pull-request
-trigger and is not a required check. Like the Chromium PR subset it serves
+trigger and is not a required check. Its browser setup
+(`.github/scripts/install-playwright-browser.sh`) stops package processes a
+timed-out attempt left holding the dpkg lock before retrying, then launches the
+browser: if it cannot start, setup fails with Playwright's missing-library
+diagnostic and no tests run (#1546). Like the Chromium PR subset it serves
 the production build (`next build` + `next start`, via `E2E_WEB_URL`); on the
 dev server WebKit sometimes took over five seconds to commit a client-side
 navigation after the route's RSC payload and chunks had already loaded, failing

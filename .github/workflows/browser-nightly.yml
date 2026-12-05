@@ -38,16 +38,12 @@ jobs:
         uses: ./.github/actions/setup-node-pnpm
 
       - name: Install browser
-        timeout-minutes: 12
+        # Room for two timed-out attempts, apt recovery and the fallback.
+        timeout-minutes: 22
         env:
           BROWSER: ${{ matrix.project == 'mobile-chromium' && 'chromium' || matrix.project }}
         shell: bash
-        run: |
-          for attempt in 1 2; do
-            timeout 360 pnpm exec playwright install --with-deps "$BROWSER" && exit 0
-            echo "Install with system packages failed (attempt $attempt)"
-          done
-          pnpm exec playwright install "$BROWSER"
+        run: ./.github/scripts/install-playwright-browser.sh "$BROWSER"
 
       - name: Serve production build
         shell: bash
