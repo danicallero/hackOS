@@ -1154,7 +1154,7 @@ function ScheduleCard({
               ? selection.select(item.id)
               : router.push({
                   pathname: "/schedule/[id]",
-                  params: { id: String(item.id) },
+                  params: { id: String(item.id), title: item.title },
                 })
           }
           style={{

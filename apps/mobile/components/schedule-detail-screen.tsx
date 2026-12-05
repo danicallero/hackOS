@@ -78,8 +78,10 @@ export function ScheduleDetailScreen({
   /** Embedded: the host's top band the content starts below. */
   topInset?: number;
 }) {
-  const params = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string; title?: string }>();
   const id = idProp ?? params.id;
+  // The list that opened this page already showed the title: use it while the item loads.
+  const knownTitle = idProp ? undefined : params.title;
   const router = useRouter();
   // Decided at mount, like the person profile (H59).
   const [coldLink] = useState(() => !router.canGoBack());
@@ -96,7 +98,8 @@ export function ScheduleDetailScreen({
   const { data, loading, error, staleSince, load, setData } = useCachedApi(
     "schedule",
     fetchPublicSchedule,
-    { pollMs: SCHEDULE_POLL_MS, pollWhen: whileFocused },
+    // The list already fetched and stored it: open from that copy, then revalidate.
+    { cacheFirst: true, pollMs: SCHEDULE_POLL_MS, pollWhen: whileFocused },
   );
   // Schedule edits arrive over the payload-free stream; the poll is only a
   // backup while that stream is disconnected.
@@ -223,7 +226,7 @@ export function ScheduleDetailScreen({
     <>
       {embedded ? null : usesCustomAndroidHeader ? (
         <AndroidDetailHeader
-          title={item?.title ?? t("scheduleDetails")}
+          title={item?.title ?? knownTitle ?? t("scheduleDetails")}
           onBack={() => safeBack(router, "/(tabs)/schedule")}
           trailing={
             item && reminderOn !== null ? (
@@ -252,7 +255,7 @@ export function ScheduleDetailScreen({
             // Let UIKit own the large-to-compact title transition. It keeps
             // the activity name alongside the explicit back and reminder items
             // and applies its own single-line tail ellipsis when collapsed.
-            title: item?.title ?? t("scheduleDetails"),
+            title: item?.title ?? knownTitle ?? t("scheduleDetails"),
             // The native back item is a glass circle while the root Stack
             // keeps its minimal display mode. A cold deep link has nothing to
             // pop, so it gets an equivalent explicit back action (H59).

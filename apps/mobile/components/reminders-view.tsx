@@ -318,7 +318,12 @@ function ReminderRow({
         feedback="opacity"
         accessibilityRole="button"
         accessibilityLabel={[item.title, showDay ? day : null, time].filter(Boolean).join(", ")}
-        onPress={() => router.push({ pathname: "/schedule/[id]", params: { id: String(item.id) } })}
+        onPress={() =>
+          router.push({
+            pathname: "/schedule/[id]",
+            params: { id: String(item.id), title: item.title },
+          })
+        }
         style={{ alignItems: "center", flex: 1, flexDirection: "row", gap: 12 }}
       >
         <View style={{ width: timeColumnWidth }}>
