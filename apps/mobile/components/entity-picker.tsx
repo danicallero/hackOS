@@ -12,7 +12,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { NavRow } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { CheckRow, SearchablePickerSheet, SearchField } from "@/components/searchable-picker";
-import { SortableList } from "@/components/sortable-list";
+import { SORTABLE_HANDLE_WIDTH, SortableList } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
 import { colors, space, type } from "@/theme";
@@ -248,9 +248,9 @@ export function EntityPicker({
           <SortableList
             keys={items.map((entity) => entity.key)}
             height={rowHeight}
-            separatorInset={space.lg + AVATAR + space.md}
+            separatorInset={SORTABLE_HANDLE_WIDTH + AVATAR + space.md}
             separateFirst
-            rowStyle={{ gap: space.md, paddingLeft: space.lg }}
+            rowStyle={{ gap: space.md, paddingRight: space.xs }}
             onReorder={(order) =>
               onReorder(order.flatMap((key) => items.filter((entity) => entity.key === key)))
             }

@@ -39,8 +39,11 @@ export interface SortableHandleText {
   moveDown: string;
 }
 
+/** Width of the leading drag handle, for callers' separator insets. */
+export const SORTABLE_HANDLE_WIDTH = 44;
+
 /**
- * Rows reordered by dragging their trailing handle (or with the VoiceOver move actions). Every
+ * Rows reordered by dragging their leading handle, away from the side a thumb scrolls with, (or with the VoiceOver move actions). Every
  * row has the same `height`, so a drag maps to a slot by division.
  */
 export function SortableList<K extends string>({
@@ -56,7 +59,7 @@ export function SortableList<K extends string>({
   keys: readonly K[];
   height: number;
   onReorder: (order: K[]) => void;
-  /** The row's content, laid out before the handle. */
+  /** The row's content, laid out after the handle. */
   renderRow: (key: K) => ReactNode;
   handleText: (key: K, index: number) => SortableHandleText;
   separatorInset: number;
@@ -188,9 +191,12 @@ function SortableRow({
     return {
       transform: [{ translateY: top.value }],
       zIndex: lifted ? 1 : 0,
-      boxShadow: lifted ? "0px 4px 12px rgba(0, 0, 0, 0.18)" : "none",
     };
   });
+  // The shadow is a layer whose opacity animates: an animated `boxShadow` never settled back.
+  const shadowStyle = useAnimatedStyle(() => ({
+    opacity: withTiming(active.value === id ? 1 : 0, { duration }),
+  }));
   const separatorStyle = useAnimatedStyle(() => ({
     opacity: (separateFirst || (slots.value[id] ?? 0) > 0) && active.value === null ? 1 : 0,
   }));
@@ -215,13 +221,27 @@ function SortableRow({
       ]}
     >
       <Animated.View
+        pointerEvents="none"
+        style={[
+          {
+            backgroundColor: colors.surface,
+            bottom: 0,
+            boxShadow: "0px 4px 12px rgba(0, 0, 0, 0.18)",
+            left: 0,
+            position: "absolute",
+            right: 0,
+            top: 0,
+          },
+          shadowStyle,
+        ]}
+      />
+      <Animated.View
         style={[
           { backgroundColor: colors.separator, height: 0.5, marginLeft: separatorInset },
           separatorStyle,
         ]}
       />
       <View style={[{ alignItems: "center", flex: 1, flexDirection: "row" }, rowStyle]}>
-        {children}
         <GestureDetector gesture={pan}>
           <View
             accessible
@@ -236,7 +256,7 @@ function SortableRow({
               alignItems: "center",
               alignSelf: "stretch",
               justifyContent: "center",
-              width: 52,
+              width: SORTABLE_HANDLE_WIDTH,
             }}
           >
             <SymbolView
@@ -247,6 +267,7 @@ function SortableRow({
             />
           </View>
         </GestureDetector>
+        {children}
       </View>
     </Animated.View>
   );

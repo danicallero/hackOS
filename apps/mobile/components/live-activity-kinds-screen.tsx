@@ -13,7 +13,11 @@ import {
   SWITCH_IN_ROW_STYLE,
 } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { SortableList, SortableScrollLock } from "@/components/sortable-list";
+import {
+  SORTABLE_HANDLE_WIDTH,
+  SortableList,
+  SortableScrollLock,
+} from "@/components/sortable-list";
 import { useLocale } from "@/lib/i18n";
 import { useLiveActivityKinds } from "@/lib/live-activities/use-live-activity-kinds";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
@@ -131,8 +135,8 @@ function KindOrderList({
       keys={order}
       height={height}
       onReorder={onReorder}
-      separatorInset={16}
-      rowStyle={{ paddingLeft: 16 }}
+      separatorInset={SORTABLE_HANDLE_WIDTH}
+      rowStyle={{ paddingRight: 16 }}
       handleText={(kind, index) => ({
         label: t("liveActivityReorder", { kind: t(LIVE_ACTIVITY_KIND_LABEL[kind]) }),
         position: t("liveActivityOrderPosition", {
