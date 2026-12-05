@@ -1942,11 +1942,9 @@ enabled. Ordinary help pages and Android modals retain the full-height wrapper.
 
 **Requests (H64–H66).** New request (sheet, Close / Send), always for the person sending it: details and location in one
 group, Knowledge topics and Challenge rows in another, and a "Prefer a sponsor"
-switch with its one-line consequence. "Other" is its own group above the catalog in the topic
-picker (`app/help-topics.tsx`, laid out like the challenge picker's None; the
-draft in `lib/help-topic-selection.ts` carries `other`). Other and catalog
-topics exclude each other (choosing one clears the other); the API still gets
-`other: true` with `topicIds: []`. The form row shows the choice; requests
+switch with its one-line consequence. A request with no topic chosen reads Unspecified and
+is sent as `other: true` with `topicIds: []`; neither picker has a row for it, and the
+challenge picker clears on a second tap of the chosen one. The form row shows the choice; requests
 only list knowledge areas currently offered by helpers present at the venue.
 Every picker sheet (`SearchablePickerSheet`) has xmark (Close: restores the
 draft as it was
@@ -3231,3 +3229,12 @@ One installation hosts one edition per year (`docs/multi-edition-plan.md`). The 
 - **Selector**: a labeled `Edition` row in Account's Profile section using the same native menu as Language; shown only when `shouldShowEditionSelector` (more than one edition).
 - **Read-only notice**: `EditionClosedNotice` at the top of Account while `me.edition.status` is `closed`. `edition_closed` errors map to `editionClosedError` in `apiErrorCopy`.
 - **Project detail** shows an `Edition` row when the project payload carries `edition` and more than one edition exists. The app has no certificates screen yet, so nothing to group there.
+
+**Android sheets and icons.** `SheetModal` (`components/app-sheet.tsx`) draws the card below the
+status bar even when opened from another sheet, moves above the keyboard and closes when its
+header is pulled down. Every SF Symbol needs a Material alias in `components/symbol.tsx`, or the
+icon is blank on Android (`test/android-symbol-coverage.test.ts`).
+
+On Android a person profile hides the native bar: the floating circle is its only back control, and the top band turns opaque once the name scrolls under it (H55, H63).
+
+Request help (H64): a request with no knowledge topic or challenge reads as Unspecified, and tapping the chosen challenge again clears it. With a request already open or claimed, the toolbar action shows an alert that leads to it instead of opening the form.

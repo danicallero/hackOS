@@ -3,6 +3,7 @@ import Stack from "expo-router/stack";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { HeaderLeading } from "@/components/header-leading";
 import { Section, Separator } from "@/components/native-ui";
 import { PersonAvatar } from "@/components/person-avatar";
 import { CircleButton } from "@/components/project-ui";
@@ -136,7 +137,9 @@ export function InviteTeammatesScreen() {
         ? { headerLeft: undefined, headerRight: undefined }
         : {
             headerLeft: () => (
-              <CircleButton icon="xmark" label={t("cancel")} onPress={() => router.back()} />
+              <HeaderLeading>
+                <CircleButton icon="xmark" label={t("cancel")} onPress={() => router.back()} />
+              </HeaderLeading>
             ),
             headerRight: () => (
               <CircleButton

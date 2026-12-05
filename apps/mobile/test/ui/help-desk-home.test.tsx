@@ -10,6 +10,9 @@ import { HelpDeskScreen } from "@/components/help-desk/home-screen";
 let mockCaps: string[] = [];
 let mockEligible = false;
 let mockClosed = false;
+let mockOwn: { id: number; status: string }[] = [];
+const mockAlert = jest.fn();
+jest.mock("@/lib/alert", () => ({ alert: (...args: unknown[]) => mockAlert(...args) }));
 jest.mock("@/lib/use-help-schedule", () => ({
   useHelpSchedule: () => ({ closed: mockClosed, schedule: null }),
   helpClosedText: () => "closedText",
@@ -87,7 +90,7 @@ jest.mock("@/components/help-desk/primitives", () => ({
 }));
 jest.mock("@/lib/use-help-resource", () => ({
   useHelpResource: () => ({
-    data: { eligible: mockEligible },
+    data: { eligible: mockEligible, requests: mockOwn },
     loading: false,
     error: null,
     load: jest.fn(),
@@ -98,6 +101,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockEligible = false;
   mockClosed = false;
+  mockOwn = [];
 });
 
 describe("Help desk tab root (H64-H67)", () => {
@@ -111,6 +115,22 @@ describe("Help desk tab root (H64-H67)", () => {
     await fireEvent.press(screen.getByLabelText("helpRequest"));
     expect(mockPush).toHaveBeenCalledWith("/help-desk/new-request");
     expect(screen.queryByText("helpCoverage")).toBeNull();
+  });
+  it("points at the request in progress instead of opening a second form (H64)", async () => {
+    mockCaps = ["helpdesk:request"];
+    mockOwn = [
+      { id: 3, status: "resolved" },
+      { id: 4, status: "claimed" },
+    ];
+    await render(<HelpDeskScreen />);
+    await fireEvent.press(screen.getByLabelText("helpRequest"));
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockAlert).toHaveBeenCalledWith("helpActiveRequest", undefined, expect.any(Array));
+    mockAlert.mock.calls[0][2][1].onPress();
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: "/help-desk/request/[id]",
+      params: { id: 4 },
+    });
   });
   it("defaults a helper to the open inbox and offers claims and the helper profile", async () => {
     mockCaps = ["helpdesk:offer"];

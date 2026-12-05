@@ -101,12 +101,16 @@ export function DateTimeField({
   );
 }
 
+const TIME_CHIP_MIN_WIDTH = 116;
+
 function DateTimeChip({
   accessibilityLabel,
   icon,
   label,
+  minWidth,
   onPress,
 }: {
+  minWidth?: number;
   accessibilityLabel: string;
   icon: "calendar.badge.clock" | "clock";
   label: string;
@@ -124,6 +128,8 @@ function DateTimeChip({
         borderRadius: radius.chip,
         flexDirection: "row",
         gap: 6,
+        justifyContent: "center",
+        minWidth,
         paddingHorizontal: 12,
         paddingVertical: 10,
       }}
@@ -191,6 +197,8 @@ function AndroidDateTimeField({
         <DateTimeChip
           accessibilityLabel={timeAccessibilityLabel}
           icon="clock"
+          // One width for every hour, so stacked start and end rows line up.
+          minWidth={TIME_CHIP_MIN_WIDTH}
           label={[
             formatEventTime(value, language, { hour: "2-digit", minute: "2-digit" }, timeZone),
             eventZoneHint(language, timeZone, value.getTime()),

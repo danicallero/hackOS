@@ -1,4 +1,5 @@
 import { Pressable, Text, View } from "react-native";
+import { useColorScheme } from "@/components/useColorScheme";
 import { haptic } from "@/lib/haptics";
 import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, CHROME_MIN_FONT_SCALE } from "@/theme/dynamic-type";
@@ -18,12 +19,15 @@ export function SegmentedControl({
   onChange,
   label,
 }: SegmentedControlProps) {
+  // The thumb must stand out from the track in both appearances.
+  const thumb = useColorScheme() === "dark" ? colors.separator : colors.surface;
   return (
     <View
       accessibilityLabel={label}
       accessibilityRole="tablist"
       style={{
-        backgroundColor: colors.elevatedSurface,
+        // A wash, not a surface color: Android's elevated surface is the page's own color.
+        backgroundColor: colors.hover,
         borderCurve: "continuous",
         borderRadius: radius.control,
         flexDirection: "row",
@@ -50,7 +54,7 @@ export function SegmentedControl({
             }}
             style={({ pressed }) => ({
               alignItems: "center",
-              backgroundColor: selected ? colors.surface : colors.transparent,
+              backgroundColor: selected ? thumb : colors.transparent,
               borderCurve: "continuous",
               borderRadius: radius.chip,
               boxShadow: selected ? colors.controlShadow : undefined,

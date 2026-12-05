@@ -258,11 +258,14 @@ export function CircleButton({
       style={{
         alignItems: "center",
         // H55: Android bars have no glass platter behind their items, so the circle is drawn.
+        // On Android `elevatedSurface` is the page's own color, so the circle would not show.
         backgroundColor: active
           ? colors.accent
-          : filled || process.env.EXPO_OS === "android"
-            ? colors.elevatedSurface
-            : undefined,
+          : process.env.EXPO_OS === "android"
+            ? colors.surface
+            : filled
+              ? colors.elevatedSurface
+              : undefined,
         borderRadius: size / 2,
         height: size,
         justifyContent: "center",

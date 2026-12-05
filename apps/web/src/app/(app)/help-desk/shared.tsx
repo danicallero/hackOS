@@ -71,14 +71,12 @@ export function HelpdeskLoading() {
     </div>
   );
 }
-const OTHER = "other";
 export function TopicsPicker({
   value,
   onChange,
   disabled,
   id,
   inDialog = false,
-  other,
   allowAdd = false,
 }: {
   value: HelpTopic[];
@@ -86,8 +84,6 @@ export function TopicsPicker({
   disabled?: boolean;
   id?: string;
   inDialog?: boolean;
-  /** Request forms only: Other is the last row of the same list. */
-  other?: { value: boolean; onChange: (other: boolean) => void };
   /** Support profile only: eligible people may add topics to the catalog (the API refuses others). */
   allowAdd?: boolean;
 }) {
@@ -95,11 +91,11 @@ export function TopicsPicker({
   const [q, setQ] = useState("");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<unknown>(null);
-  const resource = useServerResource(["helpdesk", "topics", q, Boolean(other)], (signal) =>
+  const resource = useServerResource(["helpdesk", "topics", q, allowAdd], (signal) =>
     api.get<{ topics: HelpTopic[] }>("/api/helpdesk/topics", {
       signal,
       // A request form only offers what a helper in the venue can help with.
-      query: { q, limit: 50, available: other ? "1" : undefined },
+      query: { q, limit: 50, available: allowAdd ? undefined : "1" },
     }),
   );
   const canOffer = useCan(CAPABILITIES.HELPDESK_OFFER);
@@ -119,12 +115,6 @@ export function TopicsPicker({
       [...value, ...(resource.data?.topics ?? [])].map((topic) => [topic.id, topic]),
     ).values(),
   ];
-  const choices = [
-    ...(other
-      ? [{ value: OTHER, label: t("helpDeskOther"), description: t("helpDeskOtherHint") }]
-      : []),
-    ...options.map((topic) => ({ value: String(topic.id), label: topic.name })),
-  ];
   return (
     <div className="space-y-2">
       <MultiSelect
@@ -132,17 +122,13 @@ export function TopicsPicker({
         aria-label={id ? undefined : t("helpDeskKnowledge")}
         disabled={disabled}
         inDialog={inDialog}
-        options={choices}
-        value={[...value.map((topic) => String(topic.id)), ...(other?.value ? [OTHER] : [])]}
-        onChange={(ids) => {
-          // Other excludes the catalog: picking one side clears the other.
-          const pickedOther = ids.includes(OTHER) && !other?.value;
-          const topicIds = pickedOther ? [] : ids.filter((id) => id !== OTHER);
-          other?.onChange(pickedOther || (ids.includes(OTHER) && topicIds.length === 0));
+        options={options.map((topic) => ({ value: String(topic.id), label: topic.name }))}
+        value={value.map((topic) => String(topic.id))}
+        onChange={(ids) =>
           onChange(
-            topicIds.map((id) => options.find((topic) => String(topic.id) === id)!).filter(Boolean),
-          );
-        }}
+            ids.map((id) => options.find((topic) => String(topic.id) === id)!).filter(Boolean),
+          )
+        }
         creating={creating}
         searchPlaceholder={t(allowAdd ? "helpDeskFindOrAddTopic" : "helpDeskFindTopic")}
         onCreateOption={
@@ -154,7 +140,6 @@ export function TopicsPicker({
                   const result = await api.post<{ topic: HelpTopic }>("/api/helpdesk/topics", {
                     name,
                   });
-                  other?.onChange(false);
                   onChange([
                     ...value.filter((topic) => topic.id !== result.topic.id),
                     result.topic,
@@ -172,7 +157,7 @@ export function TopicsPicker({
         }
         searchQuery={q}
         onSearchChange={setQ}
-        placeholder={t("selectPlaceholder")}
+        placeholder={t(allowAdd ? "selectPlaceholder" : "helpDeskOther")}
       />
       {createError ? <HelpdeskError error={createError} /> : null}
       {resource.error ? <HelpdeskError error={resource.error} retry={resource.reload} /> : null}
