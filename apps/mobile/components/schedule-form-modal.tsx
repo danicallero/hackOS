@@ -4,19 +4,13 @@ import {
   isMealActivityKind,
 } from "@hackos/shared/activity-kinds";
 import type { Language } from "@hackos/shared/locale";
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { type ScrollView, Text, TextInput, useWindowDimensions, View } from "react-native";
-import { AppActivityIndicator } from "@/components/app-activity-indicator";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ScrollView, Text, TextInput, View } from "react-native";
 import { MenuView } from "@/components/app-menu";
 import { DateTimeField } from "@/components/date-time-field";
-import {
-  FormModalPeoplePicker,
-  type FormModalPersonCandidate,
-  FormModalShell,
-  FormModalTranslationsDisclosure,
-} from "@/components/form-modal-sections";
+import { EntityPicker, type PickerEntity, personEntity } from "@/components/entity-picker";
+import { FormModalShell, FormModalTranslationsDisclosure } from "@/components/form-modal-sections";
 import { Section, ToggleRow } from "@/components/native-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
 import {
   CompaniesField,
   type SpeakerEntry,
@@ -42,7 +36,6 @@ import {
 } from "@/lib/schedule";
 import { prepareScheduleSubmission, scheduleSaveError } from "@/lib/schedule-save";
 import { colors, radius, type } from "@/theme";
-import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
 const LANGUAGES: Language[] = ["es", "gl", "en"];
 
@@ -649,18 +642,19 @@ export function ScheduleFormModal({
   );
 }
 
-/**
- * Responsible-person picker. In create mode there's no `scheduleId` yet, so
- * additions/removals just mutate local state; the caller assigns
- * `pendingOwnerIds` after the item is created. In edit mode, each tap hits
- * the owner endpoints immediately (mirrors the web admin table's picker).
- */
-/** A candidate returned by the owner-candidates search. */
-type OwnerCandidate = FormModalPersonCandidate;
-
 /** Negative, decrementing — real owner ids from the API are always positive. */
 let nextLocalOwnerId = -1;
 
+const ownerName = (owner: ScheduleOwner) =>
+  owner.freeTextName ??
+  ([owner.name, owner.surname].filter(Boolean).join(" ").trim() || owner.email || "");
+
+/**
+ * Responsible-person picker. In create mode there's no `scheduleId` yet, so additions/removals
+ * just mutate local state; the caller assigns the owners after the item is created. In edit mode
+ * each change hits the owner endpoints immediately (mirrors the web admin table's picker). A
+ * person without an account is added by typing the name.
+ */
 function OwnersField({
   owners,
   onChange,
@@ -670,264 +664,83 @@ function OwnersField({
   onChange: (owners: ScheduleOwner[]) => void;
   scheduleId?: number;
 }) {
-  const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const { t } = useLocale();
-  const [query, setQuery] = useState("");
-  const [freeTextName, setFreeTextName] = useState("");
-  const [results, setResults] = useState<OwnerCandidate[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [searched, setSearched] = useState(false);
-  const [searchError, setSearchError] = useState<Error | null>(null);
-  const [mutation, setMutation] = useState<string | null>(null);
-  const requestId = useRef(0);
+  const source = useMemo(
+    () => ({
+      type: "search" as const,
+      search: async (query: string) =>
+        (await fetchScheduleOwnerCandidates(query)).map(personEntity),
+    }),
+    [],
+  );
+  const items: PickerEntity[] = owners.map((owner) =>
+    owner.userId !== null
+      ? personEntity({
+          id: owner.userId,
+          email: owner.email,
+          name: owner.name,
+          surname: owner.surname,
+        })
+      : {
+          key: `text:${owner.id}`,
+          kind: "text",
+          name: ownerName(owner),
+          detail: t("pickerNotInHackos"),
+        },
+  );
 
-  const ownerIds = new Set(owners.flatMap((owner) => (owner.userId ? [owner.userId] : [])));
-
-  async function search() {
-    const trimmed = query.trim();
-    // Matches the API's own minimum (schemas.ts scheduleOwnerCandidatesQuery)
-    // — searching below it would just 400.
-    if (trimmed.length < 2) return;
-    const currentRequest = ++requestId.current;
-    setSearching(true);
-    setSearchError(null);
-    try {
-      const users = await fetchScheduleOwnerCandidates(trimmed);
-      if (currentRequest === requestId.current) {
-        setResults(users);
-        setSearched(true);
-      }
-    } catch (cause) {
-      if (currentRequest === requestId.current) {
-        setResults([]);
-        setSearchError(cause instanceof Error ? cause : new Error("Search failed"));
-      }
-    } finally {
-      if (currentRequest === requestId.current) setSearching(false);
+  async function add(entity: PickerEntity) {
+    if (entity.userId === undefined || owners.some((owner) => owner.userId === entity.userId))
+      return;
+    if (scheduleId) {
+      const created = await addScheduleOwner(scheduleId, { userId: entity.userId });
+      onChange([...owners, created]);
+    } else {
+      const [name, ...rest] = entity.name.split(" ");
+      onChange([
+        ...owners,
+        {
+          id: nextLocalOwnerId--,
+          userId: entity.userId,
+          name: name ?? null,
+          surname: rest.join(" ") || null,
+          email: entity.detail ?? undefined,
+          freeTextName: null,
+        },
+      ]);
     }
   }
 
-  async function add(candidate: OwnerCandidate) {
-    if (ownerIds.has(candidate.id)) return;
-    setMutation(`add-user:${candidate.id}`);
-    setSearchError(null);
-    try {
-      if (scheduleId) {
-        const created = await addScheduleOwner(scheduleId, { userId: candidate.id });
-        onChange([...owners, created]);
-      } else {
-        onChange([
-          ...owners,
-          {
-            id: nextLocalOwnerId--,
-            userId: candidate.id,
-            name: candidate.name,
-            surname: candidate.surname,
-            email: candidate.email,
-            freeTextName: null,
-          },
-        ]);
-      }
-    } catch (cause) {
-      setSearchError(cause instanceof Error ? cause : new Error("Add failed"));
-    } finally {
-      setMutation(null);
+  async function addText(name: string) {
+    if (scheduleId) {
+      const created = await addScheduleOwner(scheduleId, { freeTextName: name });
+      onChange([...owners, created]);
+    } else {
+      onChange([
+        ...owners,
+        { id: nextLocalOwnerId--, userId: null, name: null, surname: null, freeTextName: name },
+      ]);
     }
   }
 
-  async function addFreeText() {
-    const name = freeTextName.trim();
-    if (!name) return;
-    setMutation("add-text");
-    setSearchError(null);
-    try {
-      if (scheduleId) {
-        const created = await addScheduleOwner(scheduleId, { freeTextName: name });
-        onChange([...owners, created]);
-      } else {
-        onChange([
-          ...owners,
-          {
-            id: nextLocalOwnerId--,
-            userId: null,
-            name: null,
-            surname: null,
-            freeTextName: name,
-          },
-        ]);
-      }
-      setFreeTextName("");
-    } catch (cause) {
-      setSearchError(cause instanceof Error ? cause : new Error("Add failed"));
-    } finally {
-      setMutation(null);
-    }
-  }
-
-  async function remove(ownerId: number) {
-    setMutation(`remove:${ownerId}`);
-    setSearchError(null);
-    try {
-      if (scheduleId && ownerId > 0) await removeScheduleOwner(scheduleId, ownerId);
-      onChange(owners.filter((owner) => owner.id !== ownerId));
-    } catch (cause) {
-      setSearchError(cause instanceof Error ? cause : new Error("Remove failed"));
-    } finally {
-      setMutation(null);
-    }
+  async function remove(entity: PickerEntity) {
+    const owner = owners.find((candidate, index) => items[index]?.key === entity.key && candidate);
+    if (!owner) return;
+    if (scheduleId && owner.id > 0) await removeScheduleOwner(scheduleId, owner.id);
+    onChange(owners.filter((candidate) => candidate.id !== owner.id));
   }
 
   return (
-    <FormModalPeoplePicker
+    <EntityPicker
       title={t("scheduleOwnersLabel")}
-      accessibilityLabel={t("scheduleOwnerSearchPlaceholder")}
-      query={query}
-      onChangeQuery={(value) => {
-        setQuery(value);
-        setResults([]);
-        setSearched(false);
-      }}
-      onClear={() => {
-        setQuery("");
-        setResults([]);
-        setSearched(false);
-      }}
-      onSearch={() => void search()}
-      editable={mutation === null && !searching}
-      searching={searching}
-      searched={searched}
-      searchError={searchError}
-      candidates={results}
-      emptyResultsLabel={t("scheduleOwnerSearchEmpty")}
-      renderCandidateAction={(candidate) =>
-        mutation === `add-user:${candidate.id}` ? (
-          <AppActivityIndicator size="small" color={colors.accent} />
-        ) : (
-          <PressableFeedback
-            feedback="opacity"
-            accessibilityRole="button"
-            accessibilityLabel={t("scheduleOwnerAdd")}
-            disabled={mutation !== null}
-            onPress={() => void add(candidate)}
-            hitSlop={8}
-            style={{
-              alignItems: "center",
-              justifyContent: "center",
-              minHeight: 44,
-              minWidth: 44,
-            }}
-          >
-            <Text style={{ color: colors.accent, fontSize: type.callout.fontSize }}>
-              {t("add")}
-            </Text>
-          </PressableFeedback>
-        )
-      }
-    >
-      <View
-        style={{
-          alignItems: "center",
-          borderTopColor: colors.separator,
-          borderTopWidth: 0.5,
-          flexDirection: "row",
-          gap: 8,
-          padding: 16,
-        }}
-      >
-        <TextInput
-          accessibilityLabel={t("ownerFreeTextPlaceholder")}
-          editable={mutation === null}
-          onChangeText={setFreeTextName}
-          onSubmitEditing={() => void addFreeText()}
-          placeholder={t("ownerFreeTextPlaceholder")}
-          placeholderTextColor={colors.tertiaryLabel}
-          returnKeyType="done"
-          value={freeTextName}
-          hitSlop={{ top: 4, bottom: 4 }}
-          style={{
-            backgroundColor: colors.elevatedSurface,
-            borderCurve: "continuous",
-            borderRadius: radius.chip,
-            color: colors.label,
-            flex: 1,
-            fontSize: type.callout.fontSize,
-            minHeight: 36,
-            paddingHorizontal: 8,
-          }}
-        />
-        {mutation === "add-text" ? (
-          <AppActivityIndicator size="small" color={colors.accent} />
-        ) : (
-          <PressableFeedback
-            feedback="opacity"
-            accessibilityRole="button"
-            accessibilityLabel={t("scheduleOwnerAdd")}
-            disabled={mutation !== null || !freeTextName.trim()}
-            onPress={() => void addFreeText()}
-            hitSlop={{ top: 12, bottom: 12, left: 7, right: 7 }}
-          >
-            <Text style={{ color: colors.accent, fontSize: type.callout.fontSize }}>
-              {t("add")}
-            </Text>
-          </PressableFeedback>
-        )}
-      </View>
-      {owners.length === 0 ? (
-        <View style={{ borderTopColor: colors.separator, borderTopWidth: 0.5, padding: 16 }}>
-          <Text style={{ color: colors.secondaryLabel, fontSize: type.compact.fontSize }}>
-            {t("scheduleOwnersEmpty")}
-          </Text>
-        </View>
-      ) : (
-        owners.map((owner) => (
-          <View key={owner.id}>
-            <View style={{ backgroundColor: colors.separator, height: 0.5, marginLeft: 16 }} />
-            <View
-              style={{
-                alignItems: "center",
-                flexDirection: "row",
-                gap: 12,
-                minHeight: 44,
-                paddingHorizontal: 16,
-                paddingVertical: 6,
-              }}
-            >
-              <Text
-                selectable
-                numberOfLines={accessibilityText ? undefined : 1}
-                style={{ color: colors.label, flex: 1, fontSize: type.callout.fontSize }}
-              >
-                {owner.freeTextName ??
-                  ([owner.name, owner.surname].filter(Boolean).join(" ").trim() ||
-                    owner.email ||
-                    "")}
-              </Text>
-              {mutation === `remove:${owner.id}` ? (
-                <AppActivityIndicator size="small" color={colors.destructive} />
-              ) : (
-                <PressableFeedback
-                  feedback="opacity"
-                  accessibilityLabel={t("scheduleDelete")}
-                  accessibilityRole="button"
-                  disabled={mutation !== null}
-                  onPress={() => void remove(owner.id)}
-                  hitSlop={8}
-                  style={{
-                    alignItems: "center",
-                    justifyContent: "center",
-                    minHeight: 44,
-                    minWidth: 44,
-                  }}
-                >
-                  <Text style={{ color: colors.destructive, fontSize: type.callout.fontSize }}>
-                    {t("remove")}
-                  </Text>
-                </PressableFeedback>
-              )}
-            </View>
-          </View>
-        ))
-      )}
-    </FormModalPeoplePicker>
+      addLabel={t("pickerAddOverseer")}
+      searchPlaceholder={t("scheduleOwnerSearchPlaceholder")}
+      items={items}
+      source={source}
+      onAdd={add}
+      onAddText={addText}
+      onRemove={remove}
+      emptyLabel={t("scheduleOwnersEmpty")}
+    />
   );
 }

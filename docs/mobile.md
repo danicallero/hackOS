@@ -1185,9 +1185,12 @@ they are not device screenshots or proof of native toolbar behavior.
   responsible-person picker, ordered speakers and linked companies from
   `components/schedule-links-fields.tsx`; speakers and companies are sent with the item as
   replace-all `speakerUserIds`/`enterpriseIds`). Attendance questions (RSVP) at creation are
-  not in the mobile form yet. Its sheet shell, translation disclosure and
-  people picker UI are shared with the announcement form in
-  `components/form-modal-sections.tsx`. Title and description are required in
+  not in the mobile form yet. Its sheet shell and translation disclosure are shared with the announcement form in
+  `components/form-modal-sections.tsx`; every list of accounts, companies and loose names
+  (overseers, speakers, linked companies, announcement recipients) is one `EntityPicker`
+  (`components/entity-picker.tsx`): an accent "Add…" row leads a grouped card of avatar rows with a
+  remove control, "Add…" opens a searchable sheet where a tap chooses or un-chooses, and, where
+  the list allows it (overseers), a typed name that has no account is added from the same sheet. Title and description are required in
   only one language: when the editor's own language is blank,
   `prepareScheduleSubmission`
   (`lib/schedule-save.ts`) promotes the first filled translation and sends its

@@ -21,7 +21,7 @@ export function TopEdgeBlur({ height }: { height: number }) {
         zIndex: 5,
       }}
     >
-      <SystemBlur intensity={100} />
+      <SystemBlur intensity={45} />
       <View
         style={{
           backgroundColor: colors.separator,
