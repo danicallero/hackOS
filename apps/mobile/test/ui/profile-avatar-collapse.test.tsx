@@ -1022,6 +1022,17 @@ describe("profile avatar snap on release (#935)", () => {
     });
   });
 
+  it("tracks the pull-down bounce so the ambient hero can stay pinned", async () => {
+    const { handlers, drag, controller } = await setup();
+    // The automatic inset settles the true top before the first drag.
+    handlers.onScroll(event(-59));
+    drag(-59, -74);
+    expect(controller.overscroll.value).toBe(-15);
+    // Scrolling back past the top is normal scroll again, not a bounce.
+    handlers.onScroll(event(-19));
+    expect(controller.overscroll.value).toBe(0);
+  });
+
   it("falls back to the nearer rest for a release with no movement", async () => {
     const { handlers, scrollTo } = await setup();
     handlers.onScroll(event(80));

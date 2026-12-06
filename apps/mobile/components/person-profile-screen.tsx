@@ -331,7 +331,13 @@ export function PersonProfileScreen({
         }
       >
         {shown ? (
-          <ImageHero uri={shown.photoUrl} dark={dark} fallback={noPhotoTint} testID="person-hero" />
+          <ImageHero
+            uri={shown.photoUrl}
+            dark={dark}
+            fallback={noPhotoTint}
+            overscroll={avatarCollapse.overscroll}
+            testID="person-hero"
+          />
         ) : null}
         {loadError && state.status === "ready" ? (
           <RequestFeedback
