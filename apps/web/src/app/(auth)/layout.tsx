@@ -16,7 +16,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
   const claim = pathname === "/claim-account";
   const duplicate = pathname === "/applications/duplicate";
   return (
-    <div className="bg-secondary relative flex min-h-dvh flex-col overflow-hidden">
+    <div className="bg-shell relative flex min-h-dvh flex-col overflow-hidden">
       <PublicTopBar access={false} />
       <main
         id="main-content"
