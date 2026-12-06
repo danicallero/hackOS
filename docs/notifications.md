@@ -138,7 +138,14 @@ their email is off by default (`EMAIL_OPT_IN_CATEGORIES` in
 clients). `resolveChannels` applies one rule:
 
 - **No mobile device** (no row in `push_tokens`): email is on, because it is the
-  only way to reach the person outside the web app.
+  only way to reach the person outside the web app. A token belongs to the
+  session that registered it (`push_tokens.session_id`, set by
+  `POST /api/me/push-tokens`) and is deleted with it: sign-out, revoking it in
+  the devices panel, opening the app on an expired session (Better Auth deletes
+  it) or the daily `expired-sessions-purger`, which removes sessions seven days
+  after they expired. An install whose session expired on its own keeps
+  receiving push until one of those happens. Tokens from before sessions were
+  recorded have no session and stay until the app registers again.
 - **A device is registered**: push replaces it; email is sent only if the person
   chose it (explicit `notification_preferences` row).
 - **`queue` always reaches someone**: in-app and push cannot be switched off,

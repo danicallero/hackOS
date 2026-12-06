@@ -1,2 +1,11 @@
 pnpm exec lint-staged
 pnpm check:copy
+
+# A migration changes the schema the checked-in ERD describes (apps/api/db/schema.dbml);
+# CI fails on a stale one. Needs the local database (pnpm infra:up).
+if git diff --cached --name-only | grep -q '^apps/api/db/migrations/'; then
+  pnpm migrate && pnpm --filter @hackos/api schema:check || {
+    echo "schema.dbml is stale: run 'pnpm --filter @hackos/api schema:dump' and stage it." >&2
+    exit 1
+  }
+fi

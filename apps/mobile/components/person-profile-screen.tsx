@@ -96,7 +96,7 @@ export function PersonProfileScreen({
   const userId = Number(id);
   const router = useRouter();
   const { t, language } = useLocale();
-  const readable = useParticipantLayout("list");
+  const readable = useParticipantLayout("detail");
   const dark = useColorScheme() === "dark";
   const insets = useSafeAreaInsets();
   const tabBarBottomInset = useRouterTabBarBottomInset();
@@ -323,7 +323,6 @@ export function PersonProfileScreen({
           // A short profile still scrolls to the collapsed avatar (#935).
           minHeight: shown ? avatarCollapse.contentMinHeight : undefined,
           paddingBottom: Math.max(40, tabBarBottomInset + 24),
-          ...readable.content,
           paddingTop: insets.top + (usesCustomAndroidHeader ? 64 : 52),
         }}
         refreshControl={
@@ -339,217 +338,238 @@ export function PersonProfileScreen({
             testID="person-hero"
           />
         ) : null}
-        {loadError && state.status === "ready" ? (
-          <RequestFeedback
-            error={loadError}
-            onRetry={isTransientError(loadError) ? () => load() : undefined}
-            retrying={refreshing}
-          />
-        ) : null}
-        {state.status === "missing" ? (
-          <EmptyState icon="person.crop.circle" title={t("directoryPersonNotFound")} />
-        ) : !shown ? (
-          state.status === "error" ? (
+        <View style={{ gap: 24, ...readable.content }}>
+          {loadError && state.status === "ready" ? (
             <RequestFeedback
-              error={state.error}
-              onRetry={isTransientError(state.error) ? () => load() : undefined}
+              error={loadError}
+              onRetry={isTransientError(loadError) ? () => load() : undefined}
+              retrying={refreshing}
             />
+          ) : null}
+          {state.status === "missing" ? (
+            <EmptyState icon="person.crop.circle" title={t("directoryPersonNotFound")} />
+          ) : !shown ? (
+            state.status === "error" ? (
+              <RequestFeedback
+                error={state.error}
+                onRetry={isTransientError(state.error) ? () => load() : undefined}
+              />
+            ) : (
+              // Opened without a list behind it (a deep link): the page's shape, not a spinner.
+              <SkeletonGroup testID="person-profile-skeleton">
+                <SkeletonProfileHeader size={avatarSize} />
+                <SkeletonSection rows={3} />
+                <SkeletonSection title rows={2} />
+              </SkeletonGroup>
+            )
           ) : (
-            // Opened without a list behind it (a deep link): the page's shape, not a spinner.
-            <SkeletonGroup testID="person-profile-skeleton">
-              <SkeletonProfileHeader size={avatarSize} />
-              <SkeletonSection rows={3} />
-              <SkeletonSection title rows={2} />
-            </SkeletonGroup>
-          )
-        ) : (
-          <>
-            <ProfileCard
-              placeholder={
-                person ? undefined : state.status === "error" ? (
-                  // Keep the header the list gave us; only the rest failed.
-                  <RequestFeedback
-                    error={state.error}
-                    message={t("profileRestError")}
-                    onRetry={isTransientError(state.error) ? () => load() : undefined}
-                  />
-                ) : (
-                  <SkeletonGroup testID="person-profile-skeleton">
-                    <SkeletonSection rows={3} />
-                    <SkeletonSection title rows={2} />
-                  </SkeletonGroup>
-                )
-              }
-              revealBody
-              beforeKnowledge={
-                person &&
-                helper?.affiliation &&
-                !(person.enterprises ?? []).some(
-                  (company) => company.name === helper.affiliation,
-                ) ? (
-                  <HelperCompany helper={helper} />
-                ) : undefined
-              }
-              data={shown}
-              nameColor={nameColor}
-              onImageHero={Boolean(shown?.photoUrl)}
-              onNameLayout={(event: LayoutChangeEvent) => {
-                avatarCollapse.onNameLayout(event);
-                const { y, height } = event.nativeEvent.layout;
-                // Content starts 8 pt below the bar; the name is under it once its bottom edge passes.
-                setNameBottom(y + height + 8);
-              }}
-              avatar={
-                <ProfileAvatarCollapseAnchor controller={avatarCollapse} size={avatarSize}>
-                  <Link.AppleZoomTarget>
-                    <PersonAvatar
-                      userId={shown.userId}
-                      size={avatarSize}
-                      name={shown.displayName}
-                      uri={shown.photoUrl}
+            <>
+              <ProfileCard
+                placeholder={
+                  person ? undefined : state.status === "error" ? (
+                    // Keep the header the list gave us; only the rest failed.
+                    <RequestFeedback
+                      error={state.error}
+                      message={t("profileRestError")}
+                      onRetry={isTransientError(state.error) ? () => load() : undefined}
                     />
-                  </Link.AppleZoomTarget>
-                </ProfileAvatarCollapseAnchor>
-              }
-              actions={
-                <View style={{ flexDirection: "row", gap: 10 }}>
-                  {entry ? (
-                    <QuickAction
-                      icon={entry.starred ? "star.fill" : "star"}
-                      iconTint={entry.starred ? colors.warning : colors.accent}
-                      label={t(entry.starred ? "diaryUnfavourite" : "diaryFavourite")}
-                      title={t("diaryFavourite")}
-                      selected={entry.starred}
-                      iconNode={<FavouriteStar on={entry.starred} size={22} />}
-                      busy={busy === "star"}
-                      onPress={() => patch({ starred: !entry.starred }, "star")}
-                    />
-                  ) : null}
-                  {entry ? (
-                    // With a note, its section below shows it; the tile edits it.
-                    <QuickAction
-                      icon="note.text"
-                      label={t(entry.note ? "diaryEditNote" : "diaryNote")}
-                      title={t(entry.note ? "diaryEditNote" : "diaryNote")}
-                      busy={busy === "note"}
-                      onPress={() => setEditingNote(true)}
-                    />
-                  ) : null}
-                  {person?.cvUrl && showCv ? (
-                    <QuickAction
-                      icon="doc.text"
-                      label={t("directoryCv")}
-                      title={t("directoryCv")}
-                      busy={cv.opening}
-                      onPress={() => {
-                        if (person.cvUrl) cv.open(person.displayName, person.cvUrl);
-                      }}
-                    />
-                  ) : null}
-                </View>
-              }
-              afterBio={
-                entry?.note ? (
-                  <Section title={t("diaryNote")}>
-                    <NoteRow
-                      note={entry.note}
-                      hint={t("diaryEditNote")}
-                      onPress={() => setEditingNote(true)}
-                    />
-                  </Section>
-                ) : null
-              }
-            />
-
-            {person ? (
-              <RevealView>
-                {(person.enterprises ?? []).length > 0 ? (
-                  <Section>
-                    {(person.enterprises ?? []).map((company, index) => (
-                      <View key={company.id}>
-                        {index > 0 ? <Separator inset={68} /> : null}
-                        <Link href={`/companies/${company.id}`} asChild>
-                          <PressableFeedback
-                            feedback="row"
-                            accessibilityRole="button"
-                            accessibilityLabel={company.name}
-                            style={{
-                              alignItems: "center",
-                              flexDirection: "row",
-                              gap: 12,
-                              minHeight: 60,
-                              paddingHorizontal: 16,
-                              paddingVertical: 8,
-                            }}
-                          >
-                            <Link.AppleZoom>
-                              <View>
-                                <PersonAvatar
-                                  size={40}
-                                  kind="sponsor"
-                                  name={company.name}
-                                  uri={company.logoUrl}
-                                  logoNegativeUrl={company.logoNegativeUrl}
-                                />
-                              </View>
-                            </Link.AppleZoom>
-                            <Text
-                              numberOfLines={1}
-                              style={{
-                                color: colors.label,
-                                flex: 1,
-                                fontSize: type.body.fontSize,
-                                fontWeight: "600",
-                              }}
-                            >
-                              {company.name}
-                            </Text>
-                            <SymbolView
-                              name="chevron.right"
-                              size={13}
-                              tintColor={colors.tertiaryLabel}
-                              accessible={false}
-                            />
-                          </PressableFeedback>
-                        </Link>
-                      </View>
-                    ))}
-                  </Section>
-                ) : null}
-
-                <ActivityLinkSection title={t("personTalks")} items={person.activities ?? []} />
-
-                {helper ? (
-                  <Section title={t("helpSchedule")} footer={t("helpScheduleNote")}>
-                    {helper.challenges.length > 0 ? (
-                      <InfoRow
-                        label={t("helpChallengeAlerts")}
-                        value={helper.challenges.map((challenge) => challenge.name).join(", ")}
+                  ) : (
+                    <SkeletonGroup testID="person-profile-skeleton">
+                      <SkeletonSection rows={3} />
+                      <SkeletonSection title rows={2} />
+                    </SkeletonGroup>
+                  )
+                }
+                revealBody
+                beforeKnowledge={
+                  person &&
+                  helper?.affiliation &&
+                  !(person.enterprises ?? []).some(
+                    (company) => company.name === helper.affiliation,
+                  ) ? (
+                    <HelperCompany helper={helper} />
+                  ) : undefined
+                }
+                data={shown}
+                nameColor={nameColor}
+                onImageHero={Boolean(shown?.photoUrl)}
+                onNameLayout={(event: LayoutChangeEvent) => {
+                  avatarCollapse.onNameLayout(event);
+                  const { y, height } = event.nativeEvent.layout;
+                  // Content starts 8 pt below the bar; the name is under it once its bottom edge passes.
+                  setNameBottom(y + height + 8);
+                }}
+                avatar={
+                  <ProfileAvatarCollapseAnchor controller={avatarCollapse} size={avatarSize}>
+                    <Link.AppleZoomTarget>
+                      <PersonAvatar
+                        userId={shown.userId}
+                        size={avatarSize}
+                        name={shown.displayName}
+                        uri={shown.photoUrl}
+                      />
+                    </Link.AppleZoomTarget>
+                  </ProfileAvatarCollapseAnchor>
+                }
+                actions={
+                  <View style={{ flexDirection: "row", gap: 10 }}>
+                    {entry ? (
+                      <QuickAction
+                        icon={entry.starred ? "star.fill" : "star"}
+                        iconTint={entry.starred ? colors.warning : colors.accent}
+                        label={t(entry.starred ? "diaryUnfavourite" : "diaryFavourite")}
+                        title={t("diaryFavourite")}
+                        selected={entry.starred}
+                        iconNode={<FavouriteStar on={entry.starred} size={22} />}
+                        busy={busy === "star"}
+                        onPress={() => patch({ starred: !entry.starred }, "star")}
                       />
                     ) : null}
-                    <View style={{ padding: 16 }}>
-                      <HelperPresence helper={helper} />
-                    </View>
-                    {availabilityDays(helper.availability, language).map((day) => (
-                      <View key={day.key}>
-                        <Separator inset={16} />
-                        <InfoRow
-                          label={day.label}
-                          value={day.ranges.map((range) => range.label).join(", ")}
-                        />
-                      </View>
-                    ))}
-                  </Section>
-                ) : null}
+                    {entry ? (
+                      // With a note, its section below shows it; the tile edits it.
+                      <QuickAction
+                        icon="note.text"
+                        label={t(entry.note ? "diaryEditNote" : "diaryNote")}
+                        title={t(entry.note ? "diaryEditNote" : "diaryNote")}
+                        busy={busy === "note"}
+                        onPress={() => setEditingNote(true)}
+                      />
+                    ) : null}
+                    {person?.cvUrl && showCv ? (
+                      <QuickAction
+                        icon="doc.text"
+                        label={t("directoryCv")}
+                        title={t("directoryCv")}
+                        busy={cv.opening}
+                        onPress={() => {
+                          if (person.cvUrl) cv.open(person.displayName, person.cvUrl);
+                        }}
+                      />
+                    ) : null}
+                  </View>
+                }
+                afterBio={
+                  entry?.note ? (
+                    <Section title={t("diaryNote")}>
+                      <NoteRow
+                        note={entry.note}
+                        hint={t("diaryEditNote")}
+                        onPress={() => setEditingNote(true)}
+                      />
+                    </Section>
+                  ) : null
+                }
+              />
 
-                {entry ? (
+              {person ? (
+                <RevealView>
+                  {(person.enterprises ?? []).length > 0 ? (
+                    <Section>
+                      {(person.enterprises ?? []).map((company, index) => (
+                        <View key={company.id}>
+                          {index > 0 ? <Separator inset={68} /> : null}
+                          <Link href={`/companies/${company.id}`} asChild>
+                            <PressableFeedback
+                              feedback="row"
+                              accessibilityRole="button"
+                              accessibilityLabel={company.name}
+                              style={{
+                                alignItems: "center",
+                                flexDirection: "row",
+                                gap: 12,
+                                minHeight: 60,
+                                paddingHorizontal: 16,
+                                paddingVertical: 8,
+                              }}
+                            >
+                              <Link.AppleZoom>
+                                <View>
+                                  <PersonAvatar
+                                    size={40}
+                                    kind="sponsor"
+                                    name={company.name}
+                                    uri={company.logoUrl}
+                                    logoNegativeUrl={company.logoNegativeUrl}
+                                  />
+                                </View>
+                              </Link.AppleZoom>
+                              <Text
+                                numberOfLines={1}
+                                style={{
+                                  color: colors.label,
+                                  flex: 1,
+                                  fontSize: type.body.fontSize,
+                                  fontWeight: "600",
+                                }}
+                              >
+                                {company.name}
+                              </Text>
+                              <SymbolView
+                                name="chevron.right"
+                                size={13}
+                                tintColor={colors.tertiaryLabel}
+                                accessible={false}
+                              />
+                            </PressableFeedback>
+                          </Link>
+                        </View>
+                      ))}
+                    </Section>
+                  ) : null}
+
+                  <ActivityLinkSection title={t("personTalks")} items={person.activities ?? []} />
+
+                  {helper ? (
+                    <Section title={t("helpSchedule")} footer={t("helpScheduleNote")}>
+                      {helper.challenges.length > 0 ? (
+                        <InfoRow
+                          label={t("helpChallengeAlerts")}
+                          value={helper.challenges.map((challenge) => challenge.name).join(", ")}
+                        />
+                      ) : null}
+                      <View style={{ padding: 16 }}>
+                        <HelperPresence helper={helper} />
+                      </View>
+                      {availabilityDays(helper.availability, language).map((day) => (
+                        <View key={day.key}>
+                          <Separator inset={16} />
+                          <InfoRow
+                            label={day.label}
+                            value={day.ranges.map((range) => range.label).join(", ")}
+                          />
+                        </View>
+                      ))}
+                    </Section>
+                  ) : null}
+
+                  {entry ? (
+                    <Section>
+                      <PressableFeedback
+                        feedback="row"
+                        accessibilityRole="button"
+                        accessibilityState={{ disabled: busy !== null, busy: busy === "remove" }}
+                        disabled={busy !== null}
+                        onPress={confirmRemove}
+                        style={{
+                          alignItems: "center",
+                          minHeight: 50,
+                          justifyContent: "center",
+                          paddingHorizontal: 16,
+                        }}
+                      >
+                        <Text
+                          style={{ color: colors.destructive, fontSize: type.callout.fontSize }}
+                        >
+                          {t("diaryRemoveFromDiary")}
+                        </Text>
+                      </PressableFeedback>
+                    </Section>
+                  ) : null}
                   <Section>
                     <PressableFeedback
                       feedback="row"
                       accessibilityRole="button"
-                      accessibilityState={{ disabled: busy !== null, busy: busy === "remove" }}
-                      disabled={busy !== null}
-                      onPress={confirmRemove}
+                      onPress={() => reportContent({ userId: person.userId }, t)}
                       style={{
                         alignItems: "center",
                         minHeight: 50,
@@ -558,32 +578,15 @@ export function PersonProfileScreen({
                       }}
                     >
                       <Text style={{ color: colors.destructive, fontSize: type.callout.fontSize }}>
-                        {t("diaryRemoveFromDiary")}
+                        {t("reportContent")}
                       </Text>
                     </PressableFeedback>
                   </Section>
-                ) : null}
-                <Section>
-                  <PressableFeedback
-                    feedback="row"
-                    accessibilityRole="button"
-                    onPress={() => reportContent({ userId: person.userId }, t)}
-                    style={{
-                      alignItems: "center",
-                      minHeight: 50,
-                      justifyContent: "center",
-                      paddingHorizontal: 16,
-                    }}
-                  >
-                    <Text style={{ color: colors.destructive, fontSize: type.callout.fontSize }}>
-                      {t("reportContent")}
-                    </Text>
-                  </PressableFeedback>
-                </Section>
-              </RevealView>
-            ) : null}
-          </>
-        )}
+                </RevealView>
+              ) : null}
+            </>
+          )}
+        </View>
       </Animated.ScrollView>
       {shown ? (
         <ProfileAvatarCollapse

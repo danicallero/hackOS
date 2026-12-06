@@ -95,7 +95,8 @@ export function ProjectDetailScreen({
       navigation.setOptions({
         title: project.name,
         headerLargeTitle: largeTitle,
-        headerTransparent: !largeTitle,
+        // The image wash starts at the top of the scroll content: an opaque bar would cut it off under the title.
+        headerTransparent: true,
         headerTitleAlign: largeTitle ? undefined : "center",
         scrollEdgeEffects: largeTitle ? undefined : { top: "soft" },
         headerLargeTitleShadowVisible: false,

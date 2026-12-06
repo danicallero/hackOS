@@ -192,7 +192,7 @@ pnpm schema:check                     # compare a migrated DB with the checked-i
 pnpm infra:down                       # stop local infrastructure
 ```
 
-API tests run against real Postgres, Valkey, MinIO and Mailpit, in five shards
+API tests run against real Postgres, Valkey, MinIO and Mailpit, in six shards
 with their own databases. How the runner works, and how to point it at
 isolated services, is in [`docs/testing.md`](docs/testing.md). Load tests and
 the pre-event qualification run are in
@@ -210,6 +210,12 @@ the pre-event qualification run are in
 - Open every pull request as a draft against `staging` (development) or
   `main` (production). Drafts run lint, contract tests and typecheck; marking
   a PR ready runs the full test matrix.
+- Commits run a Husky pre-commit hook (`.husky/pre-commit`): Biome on the
+  staged files (`lint-staged`), `pnpm check:copy`, and, when the commit
+  includes a migration, `pnpm migrate` plus `schema:check` so a stale
+  `apps/api/db/schema.dbml` never reaches CI. The migration check needs the
+  local services (`pnpm infra:up`); if it fails, run `pnpm schema:dump` and
+  stage the file.
 - A change that alters a screen ships screenshots in a PR comment
   ([`docs/ui-testing.md`](docs/ui-testing.md)).
 

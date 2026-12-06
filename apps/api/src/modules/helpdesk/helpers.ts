@@ -237,7 +237,7 @@ export async function getMyHelperProfile(
       ),
       isEligibleHelper(db, userId),
       namedHelperChallenges(db, userId),
-      eventChallengeOptions(db),
+      eventChallengeOptions(db, userId),
       suggestedAvailability(db),
     ]);
   const row = profile.rows[0];
@@ -297,15 +297,30 @@ async function namedHelperChallenges(
 }
 
 /**
- * H65: the challenges a helper may choose from, the same set a help request
- * may be about (visible, non-test).
+ * H65: a helper may choose the visible, non-test challenges a help request may
+ * be about, plus the hidden ones of their own company when they are a sponsor
+ * representative, so they can prepare before everything is public. Binds the
+ * caller as `$1`.
  */
-async function eventChallengeOptions(db: Queryable): Promise<{ id: number; name: string }[]> {
+const CHOOSABLE_CHALLENGE = `c.is_test_account = false AND c.event_key = current_edition()
+  AND (c.visibility = 'visible'
+    OR EXISTS (
+      SELECT 1 FROM sponsors own
+        JOIN sponsors author ON author.enterprise_id = own.enterprise_id
+       WHERE own.user_id = $1 AND author.id = c.author))`;
+
+/**
+ * H65: the challenges a helper may choose from (see {@link CHOOSABLE_CHALLENGE}).
+ */
+async function eventChallengeOptions(
+  db: Queryable,
+  userId: number,
+): Promise<{ id: number; name: string }[]> {
   const { rows } = await db.query<{ id: number; title: string }>(
-    `SELECT id, title FROM challenges
-      WHERE visibility = 'visible' AND is_test_account = false
-        AND event_key = current_edition()
+    `SELECT id, title FROM challenges c
+      WHERE ${CHOOSABLE_CHALLENGE}
       ORDER BY lower(title), id`,
+    [userId],
   );
   return rows.map((r) => ({ id: Number(r.id), name: r.title }));
 }
@@ -387,10 +402,9 @@ export async function updateMyHelperProfile(
       challengeIds = [...new Set(input.challengeIds)].sort((a, b) => a - b);
       if (challengeIds.length > 0) {
         const { rows } = await client.query<{ id: number }>(
-          `SELECT id FROM challenges
-            WHERE id = ANY($1::int[]) AND visibility = 'visible' AND is_test_account = false
-              AND event_key = current_edition()`,
-          [challengeIds],
+          `SELECT id FROM challenges c
+            WHERE id = ANY($2::int[]) AND ${CHOOSABLE_CHALLENGE}`,
+          [userId, challengeIds],
         );
         const known = new Set(rows.map((r) => Number(r.id)));
         const unknown = challengeIds.filter((c) => !known.has(c));

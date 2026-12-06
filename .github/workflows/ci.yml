@@ -98,7 +98,7 @@ jobs:
         run: pnpm --parallel --filter @hackos/api --filter @hackos/web --filter @hackos/mobile typecheck
 
   api-test:
-    name: API integration shard ${{ matrix.shard }}/5
+    name: API integration shard ${{ matrix.shard }}/6
     needs: changes
     # Fail open: if the path classification itself failed its output is empty and
     # the suite runs.
@@ -108,7 +108,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 4, 5, 6]
     env:
       CI: true
       API_TEST_SHARD: ${{ matrix.shard }}

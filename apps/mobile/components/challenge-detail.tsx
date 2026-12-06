@@ -214,7 +214,7 @@ export function ChallengeDetailBody({
 
 /** Route `/projects/challenge?challengeId=…`, pushed from a project's challenge rows. */
 export function ChallengeDetailScreen() {
-  const readable = useParticipantLayout("form");
+  const readable = useParticipantLayout("detail");
   const { challengeId } = useLocalSearchParams<{ challengeId: string }>();
   const id = Number(challengeId);
   const { t } = useLocale();
@@ -252,22 +252,23 @@ export function ChallengeDetailScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
-          gap: 24,
           paddingVertical: 16,
-          ...readable.content,
           paddingBottom: 32,
           ...(android ? { paddingTop: insets.top + 64 } : null),
         }}
         style={{ backgroundColor: colors.background }}
       >
+        {/* The wash spans the window; only the content is a bounded, centered column. */}
         <ImageHero uri={logo} dark={dark} fallback={NO_PHOTO_TINT} testID="challenge-hero" />
-        {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
-        <ChallengeDetailBody
-          challenge={challenge}
-          showTitle
-          titleColor={titleColor}
-          onOpenProjects={openProjects}
-        />
+        <View style={{ gap: 24, ...readable.content }}>
+          {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
+          <ChallengeDetailBody
+            challenge={challenge}
+            showTitle
+            titleColor={titleColor}
+            onOpenProjects={openProjects}
+          />
+        </View>
       </ScrollView>
     );
   return (
