@@ -6,19 +6,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { PageTitle } from "@/components/common/page-title";
-import { PasswordInput } from "@/components/common/password-input";
+import { AuthCard } from "@/components/auth/auth-card";
+import { AuthFormError, AuthPasswordField } from "@/components/auth/auth-fields";
 import { SubmitButton } from "@/components/common/submit-button";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
+import { Form } from "@/components/ui/form";
 import { authClient } from "@/lib/auth-client";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { passwordSchema } from "@/lib/password-schema";
@@ -87,65 +78,31 @@ function ResetPasswordForm() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <PageTitle title={t("setNewPassword")} />
-        <h1 className="type-page-title text-balance">{t("setNewPassword")}</h1>
-      </CardHeader>
-      <CardContent>
-        {!token ? (
-          <p className="text-destructive text-sm">
-            {t("resetTokenMissing")}{" "}
-            <Link
-              href={withReturnPath("/forgot-password", rawNext)}
-              className="underline underline-offset-4"
-            >
-              {t("resetPassword").toLowerCase()}
-            </Link>
-            .
-          </p>
-        ) : (
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              <FormField
-                control={form.control}
-                name="password"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("newPassword")}</FormLabel>
-                    <FormControl>
-                      <PasswordInput autoComplete="new-password" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="confirm"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("confirmPassword")}</FormLabel>
-                    <FormControl>
-                      <PasswordInput autoComplete="new-password" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              {form.formState.errors.root && (
-                <Alert variant="destructive" role="alert">
-                  <AlertDescription>{form.formState.errors.root.message}</AlertDescription>
-                </Alert>
-              )}
-              <SubmitButton className="w-full" pending={form.formState.isSubmitting}>
-                {t("updatePassword")}
-              </SubmitButton>
-            </form>
-          </Form>
-        )}
-      </CardContent>
-    </Card>
+    <AuthCard title={t("setNewPassword")}>
+      {!token ? (
+        <p className="text-destructive text-sm">
+          {t("resetTokenMissing")}{" "}
+          <Link
+            href={withReturnPath("/forgot-password", rawNext)}
+            className="underline underline-offset-4"
+          >
+            {t("resetPassword").toLowerCase()}
+          </Link>
+          .
+        </p>
+      ) : (
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <AuthPasswordField control={form.control} name="password" label={t("newPassword")} />
+            <AuthPasswordField control={form.control} name="confirm" label={t("confirmPassword")} />
+            <AuthFormError message={form.formState.errors.root?.message} />
+            <SubmitButton className="w-full" pending={form.formState.isSubmitting}>
+              {t("updatePassword")}
+            </SubmitButton>
+          </form>
+        </Form>
+      )}
+    </AuthCard>
   );
 }
 

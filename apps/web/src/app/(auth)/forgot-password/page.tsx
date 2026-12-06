@@ -6,19 +6,10 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { PageTitle } from "@/components/common/page-title";
+import { AuthCard, AuthCardFooter } from "@/components/auth/auth-card";
+import { AuthEmailField, AuthFormError } from "@/components/auth/auth-fields";
 import { SubmitButton } from "@/components/common/submit-button";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
+import { Form } from "@/components/ui/form";
 import { authClient } from "@/lib/auth-client";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { withReturnPath } from "@/lib/return-path";
@@ -68,65 +59,37 @@ function ForgotPasswordForm() {
 
   if (sent) {
     return (
-      <Card>
-        <CardHeader className="items-center justify-items-center text-center">
-          <PageTitle title={t("checkEmail")} />
-          <h1 ref={confirmationHeading} tabIndex={-1} className="type-page-title text-balance">
-            {t("checkEmail")}
-          </h1>
-          <CardDescription>{t("resetEmailSent")}</CardDescription>
-        </CardHeader>
-        <CardContent className="text-center">
-          <Link
-            href={withReturnPath("/login", rawNext)}
-            className="text-sm underline underline-offset-4"
-          >
-            {t("backToSignIn")}
-          </Link>
-        </CardContent>
-      </Card>
+      <AuthCard
+        centered
+        title={t("checkEmail")}
+        headingRef={confirmationHeading}
+        description={t("resetEmailSent")}
+      >
+        <Link
+          href={withReturnPath("/login", rawNext)}
+          className="text-sm underline underline-offset-4"
+        >
+          {t("backToSignIn")}
+        </Link>
+      </AuthCard>
     );
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <PageTitle title={t("resetPassword")} />
-        <h1 className="type-page-title text-balance">{t("resetPassword")}</h1>
-      </CardHeader>
-      <CardContent>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            {form.formState.errors.root && (
-              <Alert variant="destructive" role="alert">
-                <AlertDescription>{form.formState.errors.root.message}</AlertDescription>
-              </Alert>
-            )}
-            <FormField
-              control={form.control}
-              name="email"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("email")}</FormLabel>
-                  <FormControl>
-                    <Input type="email" autoComplete="email" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <SubmitButton className="w-full" pending={form.formState.isSubmitting}>
-              {t("sendResetLink")}
-            </SubmitButton>
-          </form>
-        </Form>
-      </CardContent>
-      <div className="text-muted-foreground px-6 pb-6 text-center text-sm">
-        <Link href="/login" className="text-foreground underline underline-offset-4">
-          {t("signIn")}
-        </Link>
-      </div>
-    </Card>
+    <AuthCard
+      title={t("resetPassword")}
+      footer={<AuthCardFooter href="/login">{t("signIn")}</AuthCardFooter>}
+    >
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          <AuthFormError message={form.formState.errors.root?.message} />
+          <AuthEmailField control={form.control} name="email" label={t("email")} />
+          <SubmitButton className="w-full" pending={form.formState.isSubmitting}>
+            {t("sendResetLink")}
+          </SubmitButton>
+        </form>
+      </Form>
+    </AuthCard>
   );
 }
 

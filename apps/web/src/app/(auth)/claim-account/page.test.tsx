@@ -36,6 +36,7 @@ vi.mock("@/lib/i18n", () => ({
     language: "en",
     setLanguage: vi.fn(),
   }),
+  LANGS: ["es", "gl", "en"],
   languageName: (language: string) => language,
   pickText: (value: unknown) => String(value),
 }));

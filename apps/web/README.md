@@ -359,6 +359,9 @@ src/
     page.tsx           public landing; signed-in app entry opens /event
   components/
     ui/                shadcn primitives — generated structure + shared tokens
+    auth/              AuthCard shell and the shared sign-in/sign-up/claim fields
+                       (email, password, name, language, form error) — new
+                       unauthenticated forms compose these instead of copying them
     common/            reusable app widgets (the shared library, below)
     layout/            app shell pieces (sidebar, user menu, guards, banners)
     public/            surfaces rendered outside the authed shell (schedule
