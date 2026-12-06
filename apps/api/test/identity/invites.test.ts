@@ -843,6 +843,7 @@ describe("H9/H10 accepting an invite onto an existing account", () => {
     const { token } = await createEnterpriseInviteLink(a, actor, {
       enterpriseId: entId,
       maxRedeems: 1,
+      expiresInMinutes: null,
     });
     const first = await createUser();
     const second = await createUser();
