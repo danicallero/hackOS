@@ -4271,6 +4271,7 @@
   "helpDeskRelease": "Deixar solicitude libre",
   "helpDeskAssigned": "As miñas asignacións",
   "helpDeskMaxCategories": "Selecciona ata cinco categorías.",
+  "helpDeskCategoriesPresentOnly": "Só aparecen as categorías de mentores que están no recinto. Intentaremos asignarte alguén da categoría que escollas, aínda que che pode atender outra persoa. Déixao en branco se a túa consulta non encaixa en ningunha.",
   "helpDeskCategoryCoverage": "{scheduled} con dispoñibilidade · {available} dentro e dispoñibles",
   "helpDeskViewRequest": "Ver solicitude de axuda",
   "helpDeskNoAudience": "Ninguén do equipo de apoio está dispoñible agora. A túa solicitude segue aberta na bandexa de axuda.",

@@ -4271,6 +4271,7 @@
   "helpDeskRelease": "Dejar solicitud libre",
   "helpDeskAssigned": "Mis asignaciones",
   "helpDeskMaxCategories": "Selecciona hasta cinco categorías.",
+  "helpDeskCategoriesPresentOnly": "Solo aparecen las categorías de mentores presentes en el recinto. Intentaremos asignarte a alguien de la categoría que elijas, aunque puede atenderte otra persona. Déjalo en blanco si tu consulta no encaja en ninguna.",
   "helpDeskCategoryCoverage": "{scheduled} con disponibilidad · {available} dentro y disponibles",
   "helpDeskViewRequest": "Ver solicitud de ayuda",
   "helpDeskNoAudience": "Nadie del equipo de apoyo está disponible ahora. Tu solicitud sigue abierta en la bandeja de ayuda.",

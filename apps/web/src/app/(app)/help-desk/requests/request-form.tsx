@@ -127,6 +127,9 @@ export function RequestForm({
             onChange={setTopics}
             disabled={pending}
           />
+          <p className="text-muted-foreground text-sm text-pretty">
+            {t("helpDeskCategoriesPresentOnly")}
+          </p>
           {topics.length > 5 ? (
             <p role="alert" className="text-destructive text-sm">
               {t("helpDeskMaxCategories")}

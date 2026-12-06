@@ -4271,6 +4271,7 @@
   "helpDeskRelease": "Release request",
   "helpDeskAssigned": "My assignments",
   "helpDeskMaxCategories": "Select up to five categories.",
+  "helpDeskCategoriesPresentOnly": "Only categories from mentors in venue appear. We'll try to match your request with someone matching the category, though you might be assigned someone else. Leave this blank if your issue matches none of these.",
   "helpDeskCategoryCoverage": "{scheduled} scheduled · {available} inside and available",
   "helpDeskViewRequest": "View help request",
   "helpDeskNoAudience": "Nobody from support is available right now. Your request remains open in the help inbox.",
