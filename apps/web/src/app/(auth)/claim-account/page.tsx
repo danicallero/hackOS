@@ -42,7 +42,7 @@ import { ONBOARDING_PATH } from "@/lib/onboarding";
 import { passwordSchema } from "@/lib/password-schema";
 import { withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
-import type { InviteLookup, Language } from "@/lib/types";
+import type { InviteLookup, Language, Me } from "@/lib/types";
 
 function claimSchema(t: Translate) {
   return z
@@ -97,6 +97,46 @@ function localizedLinkError(error: ApiError, t: Translate): string {
     return t("shirtSizeRequiredDesc");
   }
   return t("couldNotLinkAccount");
+}
+
+function OpenedAsHeader({ me, t }: { me: Me; t: Translate }) {
+  const name = [me.name, me.surname].filter(Boolean).join(" ") || me.email;
+  return (
+    <CardHeader>
+      <PageTitle title={t("inviteOpenedAs", { name })} />
+      <h1 className="type-page-title text-balance">{t("inviteOpenedAs", { name })}</h1>
+      <p className="text-muted-foreground text-sm break-all">{me.email}</p>
+    </CardHeader>
+  );
+}
+
+function ShirtSizeSelect({
+  value,
+  onValueChange,
+  sizes,
+  t,
+  ...triggerProps
+}: {
+  value: string;
+  onValueChange: (value: string) => void;
+  sizes: string[];
+  t: Translate;
+} & Omit<React.ComponentProps<typeof SelectTrigger>, "value" | "onChange">) {
+  return (
+    <Select value={value} onValueChange={onValueChange}>
+      <SelectTrigger className="w-full" {...triggerProps}>
+        <SelectValue placeholder={t("notSet")} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={NONE}>{t("notSet")}</SelectItem>
+        {sizes.map((size) => (
+          <SelectItem key={size} value={size}>
+            {size}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
 }
 
 function ClaimInner() {
@@ -293,16 +333,9 @@ function ClaimInner() {
     boundEmail &&
     me.email.toLowerCase() !== boundEmail.toLowerCase()
   ) {
-    const displayName = [me.name, me.surname].filter(Boolean).join(" ") || me.email;
     return (
       <Card>
-        <CardHeader>
-          <PageTitle title={t("inviteOpenedAs", { name: displayName })} />
-          <h1 className="type-page-title text-balance">
-            {t("inviteOpenedAs", { name: displayName })}
-          </h1>
-          <p className="text-muted-foreground text-sm break-all">{me.email}</p>
-        </CardHeader>
+        <OpenedAsHeader me={me} t={t} />
         <CardContent className="space-y-5">
           <p className="text-sm">{t("inviteForOtherEmail", { email: boundEmail })}</p>
           {linkError && (
@@ -320,16 +353,9 @@ function ClaimInner() {
 
   if (status === "authenticated" && me && !createInstead) {
     const needsShirtSize = lookup.requireShirtSize && !me.shirtSize;
-    const displayName = [me.name, me.surname].filter(Boolean).join(" ") || me.email;
     return (
       <Card>
-        <CardHeader>
-          <PageTitle title={t("inviteOpenedAs", { name: displayName })} />
-          <h1 className="type-page-title text-balance">
-            {t("inviteOpenedAs", { name: displayName })}
-          </h1>
-          <p className="text-muted-foreground text-sm break-all">{me.email}</p>
-        </CardHeader>
+        <OpenedAsHeader me={me} t={t} />
         <CardContent className="space-y-5">
           <ul className="space-y-1 text-sm">
             {lookup.enterpriseName && (
@@ -352,19 +378,13 @@ function ClaimInner() {
               {shirtSizesError ? (
                 <ContextualError message={t("couldNotLoadDictionary")} onRetry={reloadShirtSizes} />
               ) : null}
-              <Select value={linkShirtSize} onValueChange={setLinkShirtSize}>
-                <SelectTrigger id="link-shirt-size" className="w-full">
-                  <SelectValue placeholder={t("notSet")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NONE}>{t("notSet")}</SelectItem>
-                  {shirtSizes.map((size) => (
-                    <SelectItem key={size} value={size}>
-                      {size}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <ShirtSizeSelect
+                id="link-shirt-size"
+                value={linkShirtSize}
+                onValueChange={setLinkShirtSize}
+                sizes={shirtSizes}
+                t={t}
+              />
             </div>
           )}
           <SubmitButton
@@ -541,21 +561,14 @@ function ClaimInner() {
                           onRetry={reloadShirtSizes}
                         />
                       ) : null}
-                      <Select onValueChange={field.onChange} value={field.value}>
-                        <FormControl>
-                          <SelectTrigger className="w-full">
-                            <SelectValue placeholder={t("notSet")} />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value={NONE}>{t("notSet")}</SelectItem>
-                          {shirtSizes.map((s) => (
-                            <SelectItem key={s} value={s}>
-                              {s}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <FormControl>
+                        <ShirtSizeSelect
+                          value={field.value}
+                          onValueChange={field.onChange}
+                          sizes={shirtSizes}
+                          t={t}
+                        />
+                      </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
