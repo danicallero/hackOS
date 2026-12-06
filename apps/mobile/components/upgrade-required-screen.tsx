@@ -1,27 +1,27 @@
 import { MASCOT_BACKGROUNDS } from "@hackos/shared/mascot-avatars";
-import { nativeApplicationVersion, nativeBuildVersion } from "expo-application";
+import { nativeBuildVersion } from "expo-application";
 import { Image, Linking, Platform, Text, View } from "react-native";
 
 import { AuthButton, AuthHeader, AuthScreen } from "@/components/auth-ui";
+import { PressableFeedback } from "@/components/pressable-feedback";
+import { appVersionLabel } from "@/lib/app-version";
 import { storeUrl } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
+import { useApiModeSwitcher } from "@/lib/use-api-mode-switcher";
 import { colors, radius, space, type } from "@/theme";
 
 const MASCOT_SIZE = 132;
 const mascot = require("@hackos/shared/assets/avatars/emilia-center.png");
 
-/** The installed version, for the person and for support to read off a screenshot. */
-function installedVersion(): string | null {
-  if (!nativeApplicationVersion) return null;
-  return nativeBuildVersion
-    ? `${nativeApplicationVersion} (${nativeBuildVersion})`
-    : nativeApplicationVersion;
-}
+/** The installed version and build, for the person and for support to read off a screenshot. */
+const installedVersion = nativeBuildVersion
+  ? `${appVersionLabel} (${nativeBuildVersion})`
+  : appVersionLabel;
 
 /** Blocking screen shown once the API answers 426 `upgrade_required` (#999). */
 export function UpgradeRequiredScreen() {
   const { t } = useLocale();
-  const version = installedVersion();
+  const revealDeveloperMode = useApiModeSwitcher();
   return (
     <AuthScreen scrollable={false}>
       <View style={{ alignItems: "center", gap: space.xxl }}>
@@ -52,9 +52,14 @@ export function UpgradeRequiredScreen() {
           onPress={() => void Linking.openURL(storeUrl(Platform.OS))}
           testID="upgrade-required-action"
         />
-        {version ? (
+        <PressableFeedback
+          accessibilityLabel={installedVersion}
+          feedback="opacity"
+          hitSlop={10}
+          onPress={revealDeveloperMode}
+          style={{ alignSelf: "center", padding: space.xs }}
+        >
           <Text
-            selectable
             style={{
               color: colors.secondaryLabel,
               fontSize: type.compact.fontSize,
@@ -62,9 +67,9 @@ export function UpgradeRequiredScreen() {
               textAlign: "center",
             }}
           >
-            hackOS {version}
+            {installedVersion}
           </Text>
-        ) : null}
+        </PressableFeedback>
       </View>
     </AuthScreen>
   );
