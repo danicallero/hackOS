@@ -69,6 +69,7 @@ export function ProfileCard({
   actions,
   afterBio,
   beforeCategories,
+  afterName,
   identityAccessory,
   nameColor,
   onImageHero = false,
@@ -87,6 +88,8 @@ export function ProfileCard({
   revealBody?: boolean;
   /** Optional feature metadata above knowledge, within the same public profile. */
   beforeCategories?: ReactNode;
+  /** A live state under the name (presence), not a section of its own. */
+  afterName?: ReactNode;
   identityAccessory?: ReactNode;
   /** Over an image hero the headline uses the label color: muted gray fails contrast there. */
   onImageHero?: boolean;
@@ -276,6 +279,7 @@ export function ProfileCard({
             {headline}
           </Text>
         ) : null}
+        {afterName}
       </View>
     </View>
   );

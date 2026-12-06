@@ -10,7 +10,7 @@ import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { AvailabilityInterval } from "./model";
 import { DAY_MINUTES, daysFrom, nextDayOf } from "./schedule";
-import { HourAxis, useDayLabel, useIntervalLabel } from "./schedule-view";
+import { HourAxis, NowLine, useDayLabel, useIntervalLabel } from "./schedule-view";
 
 /** Dragging snaps to this many minutes. */
 export const SNAP_MINUTES = 30;
@@ -335,6 +335,7 @@ export function AvailabilityTimeline({
                       style={{ left: `${(hour / 24) * 100}%` }}
                     />
                   ))}
+                  <NowLine day={day} zone={zone} />
                   {hatched > 0 ? (
                     <span
                       aria-hidden="true"
