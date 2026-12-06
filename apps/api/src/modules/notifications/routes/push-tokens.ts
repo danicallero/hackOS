@@ -52,10 +52,11 @@ export function registerPushTokenRoutes(app: FastifyInstance): void {
         );
         if (!userRows[0]) throw new NotFoundError("User not found");
         await client.query(
-          `INSERT INTO push_tokens (user_id, token, platform)
-           VALUES ($1, $2, $3)
-           ON CONFLICT (token) DO UPDATE SET user_id = $1, platform = $3, updated_at = now()`,
-          [userId, token, platform ?? null],
+          `INSERT INTO push_tokens (user_id, token, platform, session_id)
+           VALUES ($1, $2, $3, (SELECT id FROM sessions WHERE token = $4 AND user_id = $1))
+           ON CONFLICT (token) DO UPDATE
+             SET user_id = $1, platform = $3, session_id = EXCLUDED.session_id, updated_at = now()`,
+          [userId, token, platform ?? null, req.sessionToken],
         );
       });
       if (config.logExpoPushUnsafeDebug) {

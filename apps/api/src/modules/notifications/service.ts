@@ -49,10 +49,21 @@ export interface NotifyOptions {
   fixtureMarker?: boolean;
 }
 
+/**
+ * SQL condition for a `push_tokens` row (aliased `alias`) of a mobile app that is
+ * still signed in: its registering session has not expired. Rows without a
+ * session are tokens from before sessions were recorded.
+ */
+export function liveTokenSql(alias: string): string {
+  return `(${alias}.session_id IS NULL OR EXISTS (
+    SELECT 1 FROM sessions live_session
+     WHERE live_session.id = ${alias}.session_id AND live_session.expires_at > now()))`;
+}
+
 /** True when this person has at least one registered push device (mobile app signed in). */
 export async function hasPushDevice(db: Queryable, userId: number): Promise<boolean> {
   const { rows } = await db.query(
-    `SELECT EXISTS (SELECT 1 FROM push_tokens WHERE user_id = $1) AS present`,
+    `SELECT EXISTS (SELECT 1 FROM push_tokens pt WHERE pt.user_id = $1 AND ${liveTokenSql("pt")}) AS present`,
     [userId],
   );
   return rows[0]?.present === true;
@@ -145,7 +156,8 @@ export async function resolveChannelsMany(
   const withDevice = new Set<number>();
   if (needsDeviceUsers.length > 0) {
     const { rows } = await db.query<{ user_id: number }>(
-      `SELECT DISTINCT user_id FROM push_tokens WHERE user_id = ANY($1::int[])`,
+      `SELECT DISTINCT pt.user_id FROM push_tokens pt
+        WHERE pt.user_id = ANY($1::int[]) AND ${liveTokenSql("pt")}`,
       [needsDeviceUsers],
     );
     for (const r of rows) withDevice.add(r.user_id);

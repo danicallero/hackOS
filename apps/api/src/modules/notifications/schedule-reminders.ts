@@ -9,6 +9,7 @@ import { attendeeScheduleAudiencesForUsers, type ScheduleAudience } from "../log
 import { readNotificationAutomationSettings } from "./automation-settings.js";
 import {
   DEFAULT_CHANNELS,
+  liveTokenSql,
   type NotifyOptions,
   notifyMany,
   REMINDER_CHANNEL_CATEGORY,
@@ -34,9 +35,9 @@ async function usersCoveredByLocalReminders(
 ): Promise<Set<number>> {
   if (userIds.length === 0) return new Set();
   const { rows } = await client.query<{ user_id: number }>(
-    `SELECT user_id FROM push_tokens
-      WHERE user_id = ANY($1::int[])
-      GROUP BY user_id
+    `SELECT pt.user_id FROM push_tokens pt
+      WHERE pt.user_id = ANY($1::int[]) AND ${liveTokenSql("pt")}
+      GROUP BY pt.user_id
      HAVING bool_and(
               local_reminders_synced_at > now() - make_interval(hours => $2)
               AND local_reminders_lead_minutes = $3

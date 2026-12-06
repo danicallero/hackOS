@@ -177,3 +177,39 @@ describe("first-run onboarding", () => {
     expect((await me(attendee)).notificationOnboardingRequired).toBe(false);
   });
 });
+
+describe("a device counts only while its mobile session is alive (H51)", () => {
+  async function deviceWithSession(userId: number, expiresInMs: number) {
+    const { rows } = await pool.query(
+      `INSERT INTO sessions (user_id, token, expires_at)
+       VALUES ($1, $2, now() + make_interval(secs => $3)) RETURNING id`,
+      [userId, `session-${userId}-${expiresInMs}`, expiresInMs / 1000],
+    );
+    await pool.query(`INSERT INTO push_tokens (user_id, token, session_id) VALUES ($1, $2, $3)`, [
+      userId,
+      `ExponentPushToken[${userId}]`,
+      rows[0].id,
+    ]);
+    return rows[0].id as number;
+  }
+
+  it("replaces email with push while the session is alive", async () => {
+    const userId = await createUser();
+    await deviceWithSession(userId, 3_600_000);
+    expect(await channelsFor(userId, "challenge")).toEqual(["in_app", "push"]);
+  });
+
+  it("goes back to email once the session expired", async () => {
+    const userId = await createUser();
+    await deviceWithSession(userId, -1000);
+    expect(await channelsFor(userId, "challenge")).toEqual(["in_app", "email", "push"]);
+  });
+
+  it("drops the token with a revoked session", async () => {
+    const userId = await createUser();
+    const sessionId = await deviceWithSession(userId, 3_600_000);
+    await pool.query("DELETE FROM sessions WHERE id = $1", [sessionId]);
+    const { rowCount } = await pool.query("SELECT 1 FROM push_tokens WHERE user_id = $1", [userId]);
+    expect(rowCount).toBe(0);
+  });
+});
