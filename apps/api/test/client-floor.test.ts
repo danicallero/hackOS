@@ -161,4 +161,17 @@ describe("minimum supported mobile build (#999)", () => {
     });
     expect(res.statusCode).toBe(426);
   });
+
+  it("reads the build from the app's user-agent when the header is missing", async () => {
+    config.MOBILE_MIN_BUILD = 192;
+    const agent = (build: number) => `hackOS/${build} (iPhone 15 Pro; iOS 18.1)`;
+    expect((await get({ "expo-origin": "hackos://", "user-agent": agent(196) })).statusCode).toBe(
+      200,
+    );
+    const old = await get({ "expo-origin": "hackos://", "user-agent": agent(171) });
+    expect(old.statusCode).toBe(426);
+    expect(old.json().error.details).toMatchObject({ minBuild: 192, build: 171 });
+    // The header wins when both are present.
+    expect((await get({ "x-hackos-build": "196", "user-agent": agent(171) })).statusCode).toBe(200);
+  });
 });

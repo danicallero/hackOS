@@ -21,6 +21,11 @@ export type MobilePlatform = "ios" | "android";
 export function mobileBuildOf(req: FastifyRequest): number | null {
   const raw = req.headers[BUILD_HEADER];
   if (typeof raw === "string" && /^\d{1,7}$/.test(raw.trim())) return Number(raw);
+  // The app's own user-agent (`hackOS/196 (…)`) carries the same number; a
+  // request that lost the header still says which build it is.
+  const agent = req.headers["user-agent"];
+  const fromAgent = typeof agent === "string" ? /^hackOS\/(\d{1,7})\b/.exec(agent)?.[1] : undefined;
+  if (fromAgent) return Number(fromAgent);
   return req.headers["expo-origin"] !== undefined || raw !== undefined ? 0 : null;
 }
 
@@ -68,7 +73,7 @@ export const clientFloorPlugin = fp(async (app: FastifyInstance) => {
     if (isProbePath(requestPath)) return;
     const platform = mobilePlatformOf(req);
     const minBuild = minBuildFor(platform);
-    const reported = typeof req.headers[BUILD_HEADER] === "string" && build > 0;
+    const reported = build > 0;
     const label = reported ? String(build) : "unreported";
     if (build < minBuild) {
       observeMobileClient(platform ?? "unknown", label, "rejected");
