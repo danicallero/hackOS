@@ -1928,8 +1928,9 @@ screen and only a user pull spins the refresh control.
 (`helper/[id]`) is `PersonProfileScreen` — the scanned-person profile with the
 avatar that collapses into the Dynamic Island — fed by
 `GET /api/helpdesk/helpers/:id` (`profile` has the directory entry's shape), plus
-one "Planned availability" section: a Now row (scheduled vs inside the venue,
-H24) and the editor's 24-hour day lines read-only (`AvailabilityOverview`); a stretch
+a presence row (inside or outside the venue, H24: an actual state, kept out of the
+plan) and one "Planned availability" section: a "Scheduled now" row when the plan
+covers the moment and the editor's 24-hour day lines read-only (`AvailabilityOverview`); a stretch
 past midnight names its end day ("13:30 – Thu 10:00") and continues on the next day's
 line. Editing happens in the same public profile
 editor: `components/help-desk/helper-profile-section.tsx` sits under the card
@@ -1961,7 +1962,7 @@ are optimistic (controls never disable or fade while one is in flight, so toggle
 do not flicker); the server's last answer replaces the guess.
 
 **Directory (H63).** The Support team: photo rows with the name over a
-"role · company" line and the categories, presence on the avatar, the same native header
+"role · company" line, the categories and the presence (inside or outside the venue), the same native header
 search as People, and Schedule's persistent `FilterMenu` beside it (Role and
 Category multi-selects over the loaded list, `filterHelpers` in
 `lib/help-desk.ts`). The root's first row opens it with "N available".

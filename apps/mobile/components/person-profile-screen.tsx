@@ -521,23 +521,37 @@ export function PersonProfileScreen({
                   <ActivityLinkSection title={t("personTalks")} items={person.activities ?? []} />
 
                   {helper ? (
-                    <Section title={t("helpSchedule")} footer={t("helpScheduleNote")}>
-                      {helper.challenges.length > 0 ? (
-                        <InfoRow
-                          label={t("helpChallengeAlerts")}
-                          value={helper.challenges.map((challenge) => challenge.name).join(", ")}
+                    <>
+                      <Section>
+                        <View style={{ padding: 16 }}>
+                          <HelperPresence helper={helper} />
+                        </View>
+                      </Section>
+                      <Section title={t("helpSchedule")} footer={t("helpScheduleNote")}>
+                        {helper.challenges.length > 0 ? (
+                          <InfoRow
+                            label={t("helpChallengeAlerts")}
+                            value={helper.challenges.map((challenge) => challenge.name).join(", ")}
+                          />
+                        ) : null}
+                        {helper.scheduledNow ? (
+                          <>
+                            {helper.challenges.length > 0 ? <Separator inset={16} /> : null}
+                            <Text style={{ ...type.subhead, color: colors.label, padding: 16 }}>
+                              {t("helpScheduledNow")}
+                            </Text>
+                          </>
+                        ) : null}
+                        {helper.challenges.length > 0 || helper.scheduledNow ? (
+                          <Separator inset={16} />
+                        ) : null}
+                        <AvailabilityOverview
+                          days={overviewDays(helper.availability, language)}
+                          intervals={helper.availability}
+                          language={language}
                         />
-                      ) : null}
-                      <View style={{ padding: 16 }}>
-                        <HelperPresence helper={helper} />
-                      </View>
-                      <Separator inset={16} />
-                      <AvailabilityOverview
-                        days={overviewDays(helper.availability, language)}
-                        intervals={helper.availability}
-                        language={language}
-                      />
-                    </Section>
+                      </Section>
+                    </>
                   ) : null}
 
                   {entry ? (

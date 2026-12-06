@@ -184,27 +184,33 @@ export function HelperCompany({ helper }: { helper: HelperCard }) {
   );
 }
 
-/** Presence is an explicit label and symbol; the plan is a separate secondary line. */
-export function HelperPresence({ helper }: { helper: HelperCard }) {
+/** Presence is an actual state, never a plan: an explicit label and symbol. */
+export function HelperPresence({
+  helper,
+  compact = false,
+}: {
+  helper: HelperCard;
+  compact?: boolean;
+}) {
   const { t } = useLocale();
   return (
-    <View style={{ gap: space.xxs }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
-        <SymbolView
-          name={helper.present ? "checkmark.circle.fill" : "circle"}
-          tintColor={helper.present ? colors.success : colors.secondaryLabel}
-          size={15}
-          accessible={false}
-        />
-        <Text style={{ ...type.subhead, color: colors.label, fontWeight: "600", flexShrink: 1 }}>
-          {t(helper.present ? "helpInside" : "helpOutside")}
-        </Text>
-      </View>
-      {helper.scheduledNow ? (
-        <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
-          {t("helpScheduledNow")}
-        </Text>
-      ) : null}
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
+      <SymbolView
+        name={helper.present ? "checkmark.circle.fill" : "circle"}
+        tintColor={helper.present ? colors.success : colors.secondaryLabel}
+        size={compact ? 13 : 15}
+        accessible={false}
+      />
+      <Text
+        style={{
+          ...(compact ? type.footnote : type.subhead),
+          color: helper.present ? colors.label : colors.secondaryLabel,
+          fontWeight: "600",
+          flexShrink: 1,
+        }}
+      >
+        {t(helper.present ? "helpInside" : "helpOutside")}
+      </Text>
     </View>
   );
 }
@@ -244,25 +250,6 @@ export function HelperRow({ helper, href }: { helper: HelperCard; href: Href }) 
               name={helper.displayName}
               uri={helper.photoUrl}
             />
-            {helper.present ? (
-              <View
-                style={{
-                  position: "absolute",
-                  bottom: 0,
-                  right: 0,
-                  backgroundColor: colors.surface,
-                  padding: space.hair,
-                  borderRadius: radius.full,
-                }}
-              >
-                <SymbolView
-                  name="circle.fill"
-                  tintColor={colors.success}
-                  size={8}
-                  accessible={false}
-                />
-              </View>
-            ) : null}
           </View>
         </Link.AppleZoom>
         <View style={{ flex: 1, gap: space.xxs }}>
@@ -279,6 +266,7 @@ export function HelperRow({ helper, href }: { helper: HelperCard; href: Href }) 
               {topics}
             </Text>
           ) : null}
+          <HelperPresence helper={helper} compact />
         </View>
         {chevron}
       </PressableFeedback>
