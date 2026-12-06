@@ -4647,5 +4647,14 @@
   "lateGrantNone": "Ningunha conta habilitada",
   "lateGrantOutcomeColumn": "Ao presentar",
   "lateGrantRevoke": "Revogar",
-  "lateGrantsTab": "Fóra de prazo"
+  "lateGrantsTab": "Fóra de prazo",
+  "addToThisAccount": "Usala nesta conta",
+  "createNewAccountInstead": "Crear unha conta nova",
+  "useExistingAccountInstead": "Iniciar sesión nunha conta existente",
+  "couldNotLinkAccount": "Non puidemos engadir a invitación á túa conta.",
+  "inviteEmailMismatch": "Esta invitación enviouse a outro correo. Inicia sesión coa conta verificada que o usa.",
+  "inviteOpenedAs": "Abriches esta ligazón como {name}",
+  "inviteLinkAddsEnterprise": "Engádete a {enterprise}",
+  "inviteLinkAddsRoles": "Outórgache o rol {roles}",
+  "orSeparator": "ou"
 }

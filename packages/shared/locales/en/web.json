@@ -4647,5 +4647,14 @@
   "lateGrantNone": "No accounts enabled",
   "lateGrantOutcomeColumn": "On submit",
   "lateGrantRevoke": "Revoke",
-  "lateGrantsTab": "Late submissions"
+  "lateGrantsTab": "Late submissions",
+  "addToThisAccount": "Use it on this account",
+  "createNewAccountInstead": "Create a new account",
+  "useExistingAccountInstead": "Sign in to an existing account",
+  "couldNotLinkAccount": "We couldn't add the invitation to your account.",
+  "inviteEmailMismatch": "This invitation was sent to another email address. Sign in with the verified account that uses it.",
+  "inviteOpenedAs": "You opened this link as {name}",
+  "inviteLinkAddsEnterprise": "Adds you to {enterprise}",
+  "inviteLinkAddsRoles": "Grants the role {roles}",
+  "orSeparator": "or"
 }

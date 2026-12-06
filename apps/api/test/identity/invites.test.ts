@@ -733,6 +733,144 @@ describe("H9/H10 invite acceptance", () => {
   });
 });
 
+describe("H9/H10 accepting an invite onto an existing account", () => {
+  const verifiedUser = (email: string) => createUser({ email, emailVerified: true });
+
+  it("links a sponsor to the enterprise and grants the invite roles to the matching verified account", async () => {
+    const a = await getApp();
+    const actor = await inviter();
+    const entId = await createEnterprise("LinkCo");
+    const { pool } = await import("../../src/db/pool.js");
+    const { createRole } = await import("../helpers.js");
+    const roleId = await createRole([CAPABILITIES.QUEUE_OPERATE]);
+    const invite = await createInvite(a, actor, {
+      email: "existing@example.com",
+      kind: "sponsor",
+      enterpriseId: entId,
+      roleIds: [roleId],
+    });
+    // The invitee signs up on their own before opening the link.
+    const user = await verifiedUser("existing@example.com");
+
+    const res = await a.inject({
+      method: "POST",
+      url: "/api/invites/link-account",
+      headers: asUser(user),
+      payload: { token: invite.token },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ userId: user, kind: "sponsor" });
+
+    const { rows: sponsors } = await pool.query(
+      `SELECT 1 FROM sponsors WHERE user_id = $1 AND enterprise_id = $2`,
+      [user, entId],
+    );
+    expect(sponsors).toHaveLength(1);
+    const { rows: roles } = await pool.query(
+      `SELECT source FROM user_roles WHERE user_id = $1 AND role_id = $2`,
+      [user, roleId],
+    );
+    expect(roles).toEqual([{ source: "invite" }]);
+    const { rows: audits } = await pool.query(
+      `SELECT after FROM audit_log WHERE entity_type = 'invite' AND entity_id = $1 AND action = 'accept'`,
+      [String(invite.id)],
+    );
+    expect(audits[0].after).toMatchObject({ userId: user, linkedExistingAccount: true });
+
+    const again = await a.inject({
+      method: "POST",
+      url: "/api/invites/link-account",
+      headers: asUser(user),
+      payload: { token: invite.token },
+    });
+    expect(again.statusCode).toBe(409);
+  });
+
+  it("refuses an email-bound invite for another or unverified account, and anonymous callers", async () => {
+    const a = await getApp();
+    const actor = await inviter();
+    const invite = await createInvite(a, actor, { email: "bound@example.com", kind: "staff" });
+    const other = await verifiedUser("other@example.com");
+    const unverified = await createUser({ email: "bound@example.com", emailVerified: false });
+
+    for (const headers of [asUser(other), asUser(unverified)]) {
+      const res = await a.inject({
+        method: "POST",
+        url: "/api/invites/link-account",
+        headers,
+        payload: { token: invite.token },
+      });
+      expect(res.statusCode).toBe(403);
+    }
+    const anonymous = await a.inject({
+      method: "POST",
+      url: "/api/invites/link-account",
+      payload: { token: invite.token },
+    });
+    expect(anonymous.statusCode).toBe(401);
+  });
+
+  it("requires a shirt size for participants who have none, and stores it", async () => {
+    const a = await getApp();
+    const actor = await inviter();
+    const invite = await createInvite(a, actor, { email: "late@example.com", kind: "participant" });
+    const user = await verifiedUser("late@example.com");
+
+    const missing = await a.inject({
+      method: "POST",
+      url: "/api/invites/link-account",
+      headers: asUser(user),
+      payload: { token: invite.token },
+    });
+    expect(missing.statusCode).toBe(400);
+
+    const ok = await a.inject({
+      method: "POST",
+      url: "/api/invites/link-account",
+      headers: asUser(user),
+      payload: { token: invite.token, shirtSize: "M" },
+    });
+    expect(ok.statusCode).toBe(200);
+    const { pool } = await import("../../src/db/pool.js");
+    const { rows } = await pool.query(`SELECT shirt_size FROM users WHERE id = $1`, [user]);
+    expect(rows[0].shirt_size).toBe("M");
+  });
+
+  it("lets any signed-in account redeem a reusable link once and counts it", async () => {
+    const a = await getApp();
+    const actor = await inviter();
+    const entId = await createEnterprise("LinkReuse");
+    const { token } = await createEnterpriseInviteLink(a, actor, {
+      enterpriseId: entId,
+      maxRedeems: 1,
+    });
+    const first = await createUser();
+    const second = await createUser();
+
+    const ok = await a.inject({
+      method: "POST",
+      url: "/api/invites/link-account",
+      headers: asUser(first),
+      payload: { token },
+    });
+    expect(ok.statusCode).toBe(200);
+    const repeat = await a.inject({
+      method: "POST",
+      url: "/api/invites/link-account",
+      headers: asUser(first),
+      payload: { token },
+    });
+    expect(repeat.statusCode).toBe(409);
+    const exhausted = await a.inject({
+      method: "POST",
+      url: "/api/invites/link-account",
+      headers: asUser(second),
+      payload: { token },
+    });
+    expect(exhausted.statusCode).toBe(409);
+  });
+});
+
 describe("H10 event-configurable shirt/dietary requirements for invited sponsors/staff", () => {
   async function setInviteRequirements(a: App, overrides: Record<string, boolean>): Promise<void> {
     const manager = await createUserWithCapabilities([CAPABILITIES.INVITES_MANAGE]);
@@ -1015,6 +1153,7 @@ describe("H9 invite regeneration", () => {
       redeemedCount: 0,
       remainingRedeems: null,
       expired: false,
+      roleNames: [],
       requireShirtSize: true,
       requireDietary: true,
     });
