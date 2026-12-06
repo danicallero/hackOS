@@ -7,9 +7,8 @@ import { Suspense, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AuthCard } from "@/components/auth/auth-card";
-import { AuthFormError, AuthPasswordField } from "@/components/auth/auth-fields";
-import { SubmitButton } from "@/components/common/submit-button";
-import { Form } from "@/components/ui/form";
+import { AuthPasswordField } from "@/components/auth/auth-fields";
+import { AuthForm } from "@/components/auth/auth-form";
 import { authClient } from "@/lib/auth-client";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { passwordSchema } from "@/lib/password-schema";
@@ -91,16 +90,10 @@ function ResetPasswordForm() {
           .
         </p>
       ) : (
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <AuthPasswordField control={form.control} name="password" label={t("newPassword")} />
-            <AuthPasswordField control={form.control} name="confirm" label={t("confirmPassword")} />
-            <AuthFormError message={form.formState.errors.root?.message} />
-            <SubmitButton className="w-full" pending={form.formState.isSubmitting}>
-              {t("updatePassword")}
-            </SubmitButton>
-          </form>
-        </Form>
+        <AuthForm form={form} onSubmit={onSubmit} submit={t("updatePassword")}>
+          <AuthPasswordField control={form.control} name="password" label={t("newPassword")} />
+          <AuthPasswordField control={form.control} name="confirm" label={t("confirmPassword")} />
+        </AuthForm>
       )}
     </AuthCard>
   );

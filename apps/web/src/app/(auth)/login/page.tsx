@@ -8,12 +8,11 @@ import { Suspense, useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { AuthCard, AuthCardFooter } from "@/components/auth/auth-card";
-import { AuthEmailField, AuthFormError, AuthPasswordField } from "@/components/auth/auth-fields";
+import { AuthEmailField, AuthPasswordField } from "@/components/auth/auth-fields";
+import { AuthForm } from "@/components/auth/auth-form";
 import { Spinner } from "@/components/common/spinner";
-import { SubmitButton } from "@/components/common/submit-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Form } from "@/components/ui/form";
 import { signIn } from "@/lib/auth-client";
 import { API_URL } from "@/lib/env";
 import { type Translate, useLocale } from "@/lib/i18n";
@@ -126,70 +125,63 @@ function LoginInner() {
         </AuthCardFooter>
       }
     >
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-          {removalProgress ? (
-            <Alert>
-              <AlertDescription>
-                <p>
-                  {removalProgress.status === "pending_exit"
-                    ? t("accountRemovalPendingExit")
-                    : removalProgress.status === "device_cleanup_pending"
-                      ? t("accountRemovalDeviceCleanupPending")
-                      : t("accountRemovalPending")}
-                </p>
-                <div className="flex flex-wrap gap-x-3 gap-y-1">
-                  <Link href="/privacy" className="underline underline-offset-2">
-                    {t("privacyPolicy")}
-                  </Link>
-                  <Button
-                    type="button"
-                    variant="link"
-                    size="xs"
-                    className="text-inherit"
-                    onClick={dismissRemovalProgress}
-                  >
-                    {t("dismiss")}
-                  </Button>
-                </div>
-              </AlertDescription>
-            </Alert>
-          ) : null}
-          <AuthFormError
-            message={form.formState.errors.root?.message}
-            testId={UI_TEST_IDS.auth.error}
-          />
-          <AuthEmailField
-            control={form.control}
-            name="email"
-            label={t("email")}
-            readOnly={lockedEmail !== null}
-            testId={UI_TEST_IDS.auth.email}
-          />
-          <AuthPasswordField
-            control={form.control}
-            name="password"
-            label={t("password")}
-            autoComplete="current-password"
-            testId={UI_TEST_IDS.auth.password}
-            labelAction={
-              <Link
-                href={forgotHref}
-                className="text-muted-foreground text-xs underline underline-offset-4"
-              >
-                {t("forgotPassword")}
-              </Link>
-            }
-          />
-          <SubmitButton
-            data-testid={UI_TEST_IDS.auth.submit}
-            className="w-full"
-            pending={form.formState.isSubmitting}
-          >
-            {t("signIn")}
-          </SubmitButton>
-        </form>
-      </Form>
+      <AuthForm
+        form={form}
+        onSubmit={onSubmit}
+        submit={t("signIn")}
+        submitTestId={UI_TEST_IDS.auth.submit}
+        errorTestId={UI_TEST_IDS.auth.error}
+      >
+        {removalProgress ? (
+          <Alert>
+            <AlertDescription>
+              <p>
+                {removalProgress.status === "pending_exit"
+                  ? t("accountRemovalPendingExit")
+                  : removalProgress.status === "device_cleanup_pending"
+                    ? t("accountRemovalDeviceCleanupPending")
+                    : t("accountRemovalPending")}
+              </p>
+              <div className="flex flex-wrap gap-x-3 gap-y-1">
+                <Link href="/privacy" className="underline underline-offset-2">
+                  {t("privacyPolicy")}
+                </Link>
+                <Button
+                  type="button"
+                  variant="link"
+                  size="xs"
+                  className="text-inherit"
+                  onClick={dismissRemovalProgress}
+                >
+                  {t("dismiss")}
+                </Button>
+              </div>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        <AuthEmailField
+          control={form.control}
+          name="email"
+          label={t("email")}
+          readOnly={lockedEmail !== null}
+          testId={UI_TEST_IDS.auth.email}
+        />
+        <AuthPasswordField
+          control={form.control}
+          name="password"
+          label={t("password")}
+          autoComplete="current-password"
+          testId={UI_TEST_IDS.auth.password}
+          labelAction={
+            <Link
+              href={forgotHref}
+              className="text-muted-foreground text-xs underline underline-offset-4"
+            >
+              {t("forgotPassword")}
+            </Link>
+          }
+        />
+      </AuthForm>
     </AuthCard>
   );
 }

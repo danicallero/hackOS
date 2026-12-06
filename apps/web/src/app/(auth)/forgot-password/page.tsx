@@ -7,9 +7,8 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AuthCard, AuthCardFooter } from "@/components/auth/auth-card";
-import { AuthEmailField, AuthFormError } from "@/components/auth/auth-fields";
-import { SubmitButton } from "@/components/common/submit-button";
-import { Form } from "@/components/ui/form";
+import { AuthEmailField } from "@/components/auth/auth-fields";
+import { AuthForm } from "@/components/auth/auth-form";
 import { authClient } from "@/lib/auth-client";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { withReturnPath } from "@/lib/return-path";
@@ -80,15 +79,9 @@ function ForgotPasswordForm() {
       title={t("resetPassword")}
       footer={<AuthCardFooter href="/login">{t("signIn")}</AuthCardFooter>}
     >
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-          <AuthFormError message={form.formState.errors.root?.message} />
-          <AuthEmailField control={form.control} name="email" label={t("email")} />
-          <SubmitButton className="w-full" pending={form.formState.isSubmitting}>
-            {t("sendResetLink")}
-          </SubmitButton>
-        </form>
-      </Form>
+      <AuthForm form={form} onSubmit={onSubmit} submit={t("sendResetLink")}>
+        <AuthEmailField control={form.control} name="email" label={t("email")} />
+      </AuthForm>
     </AuthCard>
   );
 }

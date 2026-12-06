@@ -8,11 +8,9 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AccountFields, accountShape, passwordsMatch } from "@/components/auth/account-fields";
 import { AuthCard, AuthCardFooter } from "@/components/auth/auth-card";
-import { AuthFormError } from "@/components/auth/auth-fields";
+import { AuthForm } from "@/components/auth/auth-form";
 import { Spinner } from "@/components/common/spinner";
-import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
-import { Form } from "@/components/ui/form";
 import { useVerificationResend } from "@/hooks/use-verification-resend";
 import { signIn, signUp } from "@/lib/auth-client";
 import { type Translate, useLocale } from "@/lib/i18n";
@@ -191,13 +189,11 @@ function SignUpInner() {
         </AuthCardFooter>
       }
     >
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-          <AccountFields control={form.control} />
-          <AuthFormError message={form.formState.errors.root?.message} />
-          <SubmitButton className="w-full" pending={form.formState.isSubmitting}>
-            {t("createAccount")}
-          </SubmitButton>
+      <AuthForm
+        form={form}
+        onSubmit={onSubmit}
+        submit={t("createAccount")}
+        note={
           <p className="text-muted-foreground text-pretty text-center text-xs leading-5">
             {t("signUpLegalPrefix")}{" "}
             <Link className="text-foreground underline underline-offset-4" href="/terms">
@@ -209,8 +205,10 @@ function SignUpInner() {
             </Link>
             .
           </p>
-        </form>
-      </Form>
+        }
+      >
+        <AccountFields control={form.control} />
+      </AuthForm>
     </AuthCard>
   );
 }
