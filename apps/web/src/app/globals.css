@@ -586,7 +586,7 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) {
-    animation: none !important;
+    animation: none;
   }
 }
 
