@@ -638,32 +638,3 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
     animation: none;
   }
 }
-
-/* The auth card's perched flyer: two wing positions swapped in turn. */
-@keyframes auth-flap {
-  0%,
-  49.9% {
-    opacity: 1;
-  }
-  50%,
-  100% {
-    opacity: 0;
-  }
-}
-.auth-flap-up {
-  animation: auth-flap 1.4s steps(1) infinite;
-}
-.auth-flap-down {
-  animation: auth-flap 1.4s steps(1) infinite reverse;
-  opacity: 0;
-}
-@media (prefers-reduced-motion: reduce) {
-  .auth-flap-up {
-    animation: none;
-    opacity: 1;
-  }
-  .auth-flap-down {
-    animation: none;
-    opacity: 0;
-  }
-}
