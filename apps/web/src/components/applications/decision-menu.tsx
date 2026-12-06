@@ -2,7 +2,6 @@
 
 // Administrative decision actions for the response open in the review modal.
 
-import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
 import { GavelIcon } from "@phosphor-icons/react/dist/csr/Gavel";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { useState } from "react";
@@ -19,9 +18,6 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { api } from "@/lib/api";
@@ -139,26 +135,22 @@ export function DecisionMenu({
         onChoose={choose}
         onClose={() => setOpen(false)}
       />
-      {reviewActions && (
-        <>
-          {status === "waitlist" && (
-            <DropdownMenuItem
-              disabled={busy}
-              onSelect={() =>
-                void run(
-                  t("movedBackToReview"),
-                  () =>
-                    api.post(`/api/responses/${responseId}/revert-decision`, {
-                      decision: "review",
-                    }),
-                  { refresh: false, nextStatus: "review" },
-                )
-              }
-            >
-              {t("backToReview")}
-            </DropdownMenuItem>
-          )}
-        </>
+      {reviewActions && status === "waitlist" && (
+        <DropdownMenuItem
+          disabled={busy}
+          onSelect={() =>
+            void run(
+              t("movedBackToReview"),
+              () =>
+                api.post(`/api/responses/${responseId}/revert-decision`, {
+                  decision: "review",
+                }),
+              { refresh: false, nextStatus: "review" },
+            )
+          }
+        >
+          {t("backToReview")}
+        </DropdownMenuItem>
       )}
       {outboxActions && (
         <>

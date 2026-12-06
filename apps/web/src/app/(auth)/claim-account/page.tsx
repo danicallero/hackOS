@@ -6,18 +6,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { AccountFields, accountShape, passwordsMatch } from "@/components/auth/account-fields";
 import { AuthCard, AuthCardFooter } from "@/components/auth/auth-card";
-import {
-  AuthEmailField,
-  AuthFormError,
-  AuthLanguageField,
-  AuthNameFields,
-  AuthPasswordField,
-} from "@/components/auth/auth-fields";
+import { AuthFormError } from "@/components/auth/auth-fields";
 import { ContextualError } from "@/components/common/contextual-error";
-import { MultiSelect } from "@/components/common/multi-select";
 import { Spinner } from "@/components/common/spinner";
 import { SubmitButton } from "@/components/common/submit-button";
+import { DietaryFields } from "@/components/profile/dietary-fields";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import {
@@ -35,15 +30,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
-import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useShirtSizes } from "@/hooks/use-shirt-sizes";
 import { ApiError, api } from "@/lib/api";
 import { signIn, signOut } from "@/lib/auth-client";
-import { pickText, type Translate, useLocale } from "@/lib/i18n";
+import { type Translate, useLocale } from "@/lib/i18n";
 import { destinationForKind } from "@/lib/invite-destination";
 import { ONBOARDING_PATH } from "@/lib/onboarding";
-import { passwordSchema } from "@/lib/password-schema";
 import { withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
 import type { InviteLookup, Me } from "@/lib/types";
@@ -51,21 +43,15 @@ import type { InviteLookup, Me } from "@/lib/types";
 function claimSchema(t: Translate) {
   return z
     .object({
+      ...accountShape(t),
       email: z.string().email(t("validEmail")).or(z.literal("")),
-      name: z.string().min(1, t("required")).max(200),
-      surname: z.string().min(1, t("required")).max(200),
-      password: passwordSchema(t),
-      confirmPassword: z.string(),
-      language: z.enum(["en", "es", "gl"]),
       shirtSize: z.string(),
+      noRestrictions: z.boolean(),
       foodIntolerances: z.array(z.string()),
       // Optional free-text dietary notes (M1.3). Optional here and everywhere else.
       foodIntoleranceNotes: z.string().max(2000),
     })
-    .refine((values) => values.password === values.confirmPassword, {
-      message: t("passwordsDontMatch"),
-      path: ["confirmPassword"],
-    });
+    .refine(...passwordsMatch(t));
 }
 type Values = z.infer<ReturnType<typeof claimSchema>>;
 const NONE = "__none__";
@@ -141,7 +127,7 @@ function ShirtSizeSelect({
 }
 
 function ClaimInner() {
-  const { t, language, setLanguage } = useLocale();
+  const { t, language } = useLocale();
   const schema = useMemo(() => claimSchema(t), [t]);
   const token = useSearchParams().get("token");
   const router = useRouter();
@@ -157,7 +143,6 @@ function ClaimInner() {
     if (done) confirmationHeading.current?.focus();
   }, [done]);
   const { sizes: shirtSizes, error: shirtSizesError, reload: reloadShirtSizes } = useShirtSizes();
-  const { intolerances, error: dictionaryError, reload: reloadDictionary } = useFoodIntolerances();
 
   const form = useForm<Values>({
     mode: "onBlur",
@@ -171,6 +156,7 @@ function ClaimInner() {
       confirmPassword: "",
       language,
       shirtSize: NONE,
+      noRestrictions: false,
       foodIntolerances: [],
       foodIntoleranceNotes: "",
     },
@@ -199,6 +185,17 @@ function ClaimInner() {
     if (!token) return;
     if (lookup !== null && lookup !== "error" && lookup.reusable && !values.email?.trim()) {
       form.setError("email", { message: t("validEmail") });
+      return;
+    }
+    if (
+      lookup !== null &&
+      lookup !== "error" &&
+      lookup.requireDietary &&
+      !values.noRestrictions &&
+      values.foodIntolerances.length === 0 &&
+      !values.foodIntoleranceNotes.trim()
+    ) {
+      form.setError("noRestrictions", { message: t("dietaryAnswerRequired") });
       return;
     }
     const requireShirtSize = lookup !== null && lookup !== "error" && lookup.requireShirtSize;
@@ -385,10 +382,6 @@ function ClaimInner() {
     );
   }
 
-  const intoleranceOptions = intolerances.map((i) => ({
-    value: String(i.id),
-    label: pickText(i.label, language),
-  }));
   const inviteRole =
     lookup.kind === "staff"
       ? t("roleStaff")
@@ -431,25 +424,11 @@ function ClaimInner() {
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
           <AuthFormError message={form.formState.errors.root?.message} />
-          {lookup.reusable && (
-            <AuthEmailField
-              control={form.control}
-              name="email"
-              label={t("email")}
-              hint={t("enterpriseInviteEmailNote")}
-            />
-          )}
-          <AuthNameFields control={form.control} nameKey="name" surnameKey="surname" />
-          <div className="grid gap-3 sm:grid-cols-2">
-            <AuthPasswordField control={form.control} name="password" label={t("password")} />
-            <AuthPasswordField
-              control={form.control}
-              name="confirmPassword"
-              label={t("confirmPassword")}
-            />
-          </div>
-          <div className="grid items-start gap-3 sm:grid-cols-2">
-            <AuthLanguageField control={form.control} name="language" />
+          <AccountFields
+            control={form.control}
+            showEmail={lookup.reusable}
+            emailHint={t("enterpriseInviteEmailNote")}
+          >
             {lookup.requireShirtSize && (
               <FormField
                 control={form.control}
@@ -476,52 +455,13 @@ function ClaimInner() {
                 )}
               />
             )}
-          </div>
+          </AccountFields>
           {lookup.requireDietary && (
             <fieldset className="border-border/60 space-y-4 border-t pt-6">
               <legend className="type-label text-muted-foreground pr-2">
                 {t("dietaryRestrictions")}
               </legend>
-              <FormField
-                control={form.control}
-                name="foodIntolerances"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("foodIntolerances")}</FormLabel>
-                    {dictionaryError ? (
-                      <ContextualError
-                        message={t("couldNotLoadDictionary")}
-                        onRetry={reloadDictionary}
-                      />
-                    ) : null}
-                    <FormControl>
-                      <MultiSelect
-                        options={intoleranceOptions}
-                        value={field.value}
-                        onChange={field.onChange}
-                        placeholder={t("selectIntolerances")}
-                        searchPlaceholder={t("searchIntolerances")}
-                        emptyText={t("noIntolerances")}
-                      />
-                    </FormControl>
-                    <p className="text-muted-foreground text-xs">{t("dietaryDataHandlingNote")}</p>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="foodIntoleranceNotes"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("otherDietaryNotes")}</FormLabel>
-                    <FormControl>
-                      <Textarea rows={3} placeholder={t("cateringNotes")} {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <DietaryFields note={t("dietaryDataHandlingNote")} />
             </fieldset>
           )}
           <SubmitButton className="w-full" pending={form.formState.isSubmitting}>

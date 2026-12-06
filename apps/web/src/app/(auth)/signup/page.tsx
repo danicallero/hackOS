@@ -6,14 +6,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { AccountFields, accountShape, passwordsMatch } from "@/components/auth/account-fields";
 import { AuthCard, AuthCardFooter } from "@/components/auth/auth-card";
-import {
-  AuthEmailField,
-  AuthFormError,
-  AuthLanguageField,
-  AuthNameFields,
-  AuthPasswordField,
-} from "@/components/auth/auth-fields";
+import { AuthFormError } from "@/components/auth/auth-fields";
 import { Spinner } from "@/components/common/spinner";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
@@ -21,24 +16,13 @@ import { Form } from "@/components/ui/form";
 import { useVerificationResend } from "@/hooks/use-verification-resend";
 import { signIn, signUp } from "@/lib/auth-client";
 import { type Translate, useLocale } from "@/lib/i18n";
-import { passwordSchema } from "@/lib/password-schema";
 import { safeReturnPath, withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
 
 function signupSchema(t: Translate) {
   return z
-    .object({
-      name: z.string().min(1, t("required")),
-      surname: z.string().min(1, t("required")),
-      email: z.string().email(t("validEmail")),
-      password: passwordSchema(t),
-      confirmPassword: z.string(),
-      language: z.enum(["en", "es", "gl"]),
-    })
-    .refine((values) => values.password === values.confirmPassword, {
-      message: t("passwordsDontMatch"),
-      path: ["confirmPassword"],
-    });
+    .object({ ...accountShape(t), email: z.string().email(t("validEmail")) })
+    .refine(...passwordsMatch(t));
 }
 
 type Values = z.infer<ReturnType<typeof signupSchema>>;
@@ -66,7 +50,7 @@ function localizedSignUpError(error: AuthError, t: Translate): string {
 function SignUpInner() {
   const router = useRouter();
   const { status, refresh } = useSessionContext();
-  const { t, language, setLanguage } = useLocale();
+  const { t, language } = useLocale();
   // The application (or other same-origin destination) the visitor was
   // trying to reach — carried through verification so they land back there
   // instead of the schedule (#188: applicant return-path continuity).
@@ -209,15 +193,7 @@ function SignUpInner() {
     >
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-          <AuthNameFields control={form.control} nameKey="name" surnameKey="surname" />
-          <AuthEmailField control={form.control} name="email" label={t("email")} />
-          <AuthPasswordField control={form.control} name="password" label={t("password")} />
-          <AuthPasswordField
-            control={form.control}
-            name="confirmPassword"
-            label={t("confirmPassword")}
-          />
-          <AuthLanguageField control={form.control} name="language" />
+          <AccountFields control={form.control} />
           <AuthFormError message={form.formState.errors.root?.message} />
           <SubmitButton className="w-full" pending={form.formState.isSubmitting}>
             {t("createAccount")}
