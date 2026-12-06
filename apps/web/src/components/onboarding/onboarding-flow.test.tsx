@@ -302,8 +302,8 @@ describe("OnboardingFlow", () => {
     expect(container.querySelector("h1")?.textContent).toBe("onboardingIntroTitle");
     const items = [...container.querySelectorAll("li")].map((li) => li.textContent);
     expect(items).toEqual([
-      "1title:networkingdesc:networking",
-      "2title:mentor_profiledesc:mentor_profile",
+      "title:networkingdesc:networking",
+      "title:mentor_profiledesc:mentor_profile",
     ]);
     await click("onboardingStart");
     expect(mocks.replace).toHaveBeenCalledWith("/onboarding?step=networking", { scroll: false });

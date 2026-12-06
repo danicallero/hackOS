@@ -357,7 +357,45 @@ export function ShareCard({
 }
 
 export function ShareStep({ decide }: StepProps) {
-  return <ShareCard onContinue={() => decide("complete")} onSkip={() => decide("skip")} />;
+  return (
+    <ShareCard hideTitle onContinue={() => decide("complete")} onSkip={() => decide("skip")} />
+  );
+}
+
+/** Store listings of the HackUDC OS mobile app. */
+export const APP_STORE_LINKS = {
+  android: "https://play.google.com/store/apps/details?id=com.hackudc.os",
+  ios: "https://apps.apple.com/es/app/hackudc-os/id6790912214",
+} as const;
+
+/** Suggests the mobile app, where queue calls and reminders arrive as notifications. */
+export function GetTheApp() {
+  const { t } = useLocale();
+  return (
+    <section
+      aria-labelledby="onboarding-app"
+      className="bg-muted/50 flex flex-wrap items-center justify-between gap-4 rounded-surface px-4 py-4"
+    >
+      <div className="min-w-0 space-y-1">
+        <h2 id="onboarding-app" className="type-section-title">
+          {t("onboardingGetApp")}
+        </h2>
+        <p className="text-muted-foreground text-sm text-pretty">{t("onboardingGetAppBody")}</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline">
+          <a href={APP_STORE_LINKS.ios} target="_blank" rel="noopener noreferrer">
+            App Store
+          </a>
+        </Button>
+        <Button asChild variant="outline">
+          <a href={APP_STORE_LINKS.android} target="_blank" rel="noopener noreferrer">
+            Google Play
+          </a>
+        </Button>
+      </div>
+    </section>
+  );
 }
 
 /** Where a still-open step can be finished later, so nothing needs to be remembered. */
@@ -380,8 +418,12 @@ export function CompletionStep({
   );
   return (
     <div className="space-y-6">
-      <Confetti />
-      <p className="text-lg text-pretty">{t("onboardingCompletionBody")}</p>
+      {open.length === 0 && (
+        <>
+          <Confetti />
+          <p className="text-lg text-pretty">{t("onboardingCompletionBody")}</p>
+        </>
+      )}
       {open.length > 0 && (
         <section aria-labelledby="onboarding-open" className="space-y-2">
           <h2 id="onboarding-open" className="type-label text-muted-foreground">
@@ -399,6 +441,7 @@ export function CompletionStep({
           </ul>
         </section>
       )}
+      <GetTheApp />
       {me?.hasEventAccess && !isPureApplicant && hasPass && (
         <section aria-labelledby="onboarding-wallet" className="space-y-3">
           <h2 id="onboarding-wallet" className="type-section-title">

@@ -27,6 +27,10 @@ persists each answer. Nothing here gates event access.
 
 ## Journey
 
+Every step shows a labelled progress bar (one segment per numbered step, labels
+from `sm` up, "Step n of N" above it); each segment is a marker that opens that
+step. The intro lists the open steps as a timeline of icon, title and purpose.
+
 `/onboarding` (`apps/web/src/app/(app)/onboarding/page.tsx` →
 `components/onboarding/onboarding-flow.tsx`):
 
@@ -40,7 +44,7 @@ persists each answer. Nothing here gates event access.
 | `rsvp` | Per-activity attendance (catering RSVP component); only while the person has an open item to answer for their kind | complete, skip, defer |
 | `notifications` | First-run email choices (`NotificationChoices`, shared with the entry dialog) | complete, skip, defer |
 | `share` | `SocialSharing` card | complete, skip |
-| `completion` | Confetti (nothing under `prefers-reduced-motion`), steps still open with a Finish action, Wallet passes, a pointer to My profile | complete |
+| `completion` | Confetti and the closing line only when nothing is left open (nothing under `prefers-reduced-motion`), steps still open with a Complete action, the mobile app (App Store / Google Play links, `APP_STORE_LINKS`), Wallet passes, a pointer to My profile | complete |
 
 - **Resumable.** The step shown is `?step=` when valid, otherwise the first
   pending step. After a decision the flow re-reads the server state and moves to
