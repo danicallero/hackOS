@@ -51,6 +51,7 @@ export function AuthTextField<T extends FieldValues>({
               type={type}
               autoComplete={autoComplete}
               readOnly={readOnly}
+              className={readOnly ? "bg-muted text-muted-foreground" : undefined}
               {...field}
             />
           </FormControl>
