@@ -136,9 +136,8 @@ export function RequestRow({
 
 /** Whether a helper can be found right now: their schedule and the venue door (H24) apart. */
 export function helperNowLabel(helper: HelperCard, t: (key: MessageKey) => string): string {
-  return `${t(helper.scheduledNow ? "helpScheduledNow" : "helpNotScheduledNow")} · ${t(
-    helper.present ? "helpInside" : "helpOutside",
-  )}`;
+  const presence = t(helper.present ? "helpInside" : "helpOutside");
+  return helper.scheduledNow ? `${t("helpScheduledNow")} · ${presence}` : presence;
 }
 
 /** H63: a neutral, readable label for the person's actual public role. */
@@ -201,9 +200,11 @@ export function HelperPresence({ helper }: { helper: HelperCard }) {
           {t(helper.present ? "helpInside" : "helpOutside")}
         </Text>
       </View>
-      <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
-        {t(helper.scheduledNow ? "helpScheduledNow" : "helpNotScheduledNow")}
-      </Text>
+      {helper.scheduledNow ? (
+        <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
+          {t("helpScheduledNow")}
+        </Text>
+      ) : null}
     </View>
   );
 }
