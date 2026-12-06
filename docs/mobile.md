@@ -452,11 +452,11 @@ or a fold posture, only on the window the app has right now (`lib/window-size.ts
   navigator the whole window instead: navigation belongs at the display edge,
   not inside a centered reading column. Schedule uses a proportional list beside
   a detail column capped at 760 dp and aligned to the divider. The Scanner
-  profile uses the same alignment.
+  profile uses the same alignment and its color wash covers the full pane.
   Company profiles, Help requests, the project editor and My queue center their
   reading columns within the full window. Company and project editor hero
   backgrounds still span the viewport. On wide windows the project editor uses
-  a centered inline title above its reading column.
+  a centered inline title in a transparent bar so the wash reaches the top.
   The Scanner uses the same list/detail rule (`lib/scan-pane.ts`): where
   `listDetailLayout().enabled`, the reader stays on the left and a scanned badge or QR opens that
   person's profile (`PersonOperationsScreen` with `embedded`) on the right instead of pushing

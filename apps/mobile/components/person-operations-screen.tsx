@@ -51,7 +51,11 @@ import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { radius, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
-import { SCAN_DETAIL_TOP_GAP } from "@/theme/layout-scan-pane";
+import {
+  profileHeroMargins,
+  SCAN_DETAIL_MAX_WIDTH,
+  SCAN_DETAIL_TOP_GAP,
+} from "@/theme/layout-scan-pane";
 import { useOperatorListColumn } from "@/theme/layout-screens";
 
 interface PersonDetails extends ScannerPerson {
@@ -955,9 +959,9 @@ export function PersonOperationsScreen({
           {...trueTop.scrollProps}
           contentInsetAdjustmentBehavior={embedded ? "never" : "automatic"}
           contentContainerStyle={{
-            alignSelf: listColumn.alignSelf,
+            alignSelf: embedded ? "flex-start" : listColumn.alignSelf,
             gap: 22,
-            maxWidth: listColumn.maxWidth,
+            maxWidth: embedded ? SCAN_DETAIL_MAX_WIDTH : listColumn.maxWidth,
             paddingBottom: Math.max(40, tabBarBottomInset + 16),
             paddingHorizontal: CONTENT_PADDING,
             width: listColumn.width,
@@ -988,7 +992,7 @@ export function PersonOperationsScreen({
               pointerEvents="none"
               style={{
                 height: 0,
-                marginHorizontal: -Math.max(CONTENT_PADDING, (viewportWidth - headerWidth) / 2),
+                ...profileHeroMargins(viewportWidth, headerWidth, CONTENT_PADDING, embedded),
               }}
             >
               <ImageHero

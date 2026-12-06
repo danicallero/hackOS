@@ -95,7 +95,9 @@ export function ProjectDetailScreen({
       navigation.setOptions({
         title: project.name,
         headerLargeTitle: largeTitle,
+        headerTransparent: !largeTitle,
         headerTitleAlign: largeTitle ? undefined : "center",
+        scrollEdgeEffects: largeTitle ? undefined : { top: "soft" },
         headerLargeTitleShadowVisible: false,
         headerShadowVisible: false,
       });

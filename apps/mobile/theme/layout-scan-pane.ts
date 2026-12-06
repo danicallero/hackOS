@@ -23,3 +23,17 @@ export const FINDER_HEADER_TOP =
 
 /** Leading and trailing inset of the profile pane's title, matching the profile's content gutter. */
 export const SCAN_DETAIL_TITLE_INSET = 16;
+
+/** H55: the hero reaches the full viewport from either a centered or leading profile column. */
+export function profileHeroMargins(
+  viewportWidth: number,
+  headerWidth: number,
+  padding: number,
+  leading: boolean,
+) {
+  const extra = Math.max(0, viewportWidth - headerWidth - padding * 2);
+  return {
+    marginStart: -padding - (leading ? 0 : extra / 2),
+    marginEnd: -padding - (leading ? extra : extra / 2),
+  };
+}
