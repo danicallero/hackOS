@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { DietaryFields } from "@/components/dietary-fields";
 import { FloatingGlassButton, Section, Separator, ToggleRow } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RsvpFields } from "@/components/rsvp-fields";
@@ -167,52 +168,7 @@ export default function ProfileTasksScreen() {
       >
         {showDietary ? (
           <>
-            <Section>
-              <ToggleRow
-                label={t("noRestrictions")}
-                value={dietary.noRestrictions}
-                onChange={(on) =>
-                  setDietary((current) => current && setNoRestrictions(current, on))
-                }
-              />
-            </Section>
-
-            {intolerances.length > 0 ? (
-              <Section title={t("accountFoodIntolerances")}>
-                {intolerances.map((item, index) => (
-                  <View key={item.id}>
-                    {index > 0 ? <Separator /> : null}
-                    <ToggleRow
-                      label={item.label[language]}
-                      value={dietary.intolerances.includes(item.id)}
-                      onChange={(on) =>
-                        setDietary((current) => current && toggleIntolerance(current, item.id, on))
-                      }
-                    />
-                  </View>
-                ))}
-              </Section>
-            ) : null}
-
-            <Section title={t("accountDietaryNotes")} footer={t("dietaryDataHandlingNote")}>
-              <TextInput
-                accessibilityLabel={t("accountDietaryNotes")}
-                editable={!dietary.noRestrictions}
-                multiline
-                onChangeText={(notes) => setDietary((current) => current && { ...current, notes })}
-                placeholder={t("accountDietaryNotes")}
-                placeholderTextColor={colors.tertiaryLabel}
-                style={{
-                  color: dietary.noRestrictions ? colors.tertiaryLabel : colors.label,
-                  fontSize: type.callout.fontSize,
-                  lineHeight: 22,
-                  minHeight: 90,
-                  padding: 16,
-                  textAlignVertical: "top",
-                }}
-                value={dietary.notes}
-              />
-            </Section>
+            <DietaryFields dietary={dietary} setDietary={setDietary} intolerances={intolerances} />
           </>
         ) : null}
 

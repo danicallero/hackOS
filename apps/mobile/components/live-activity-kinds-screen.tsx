@@ -116,7 +116,7 @@ export function LiveActivityKindsScreen() {
   );
 }
 
-function KindOrderList({
+export function KindOrderList({
   kinds,
   busyKind,
   onToggle,

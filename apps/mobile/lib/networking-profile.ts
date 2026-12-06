@@ -102,6 +102,8 @@ export function sameDraft(a: NetworkingDraft, b: NetworkingDraft): boolean {
 export function saveNetworkingProfile(
   draft: NetworkingDraft,
   idempotencyKey: string = createIdempotencyKey(),
+  /** Onboarding: records the explicit answer, including a hidden profile, without implying consent. */
+  completeOnboarding = false,
 ): Promise<NetworkingProfile> {
   return apiFetch<NetworkingProfile>("/api/me/public-profile", {
     method: "PUT",
@@ -117,6 +119,7 @@ export function saveNetworkingProfile(
       bio: draft.bio.trim() || null,
       socials: savedSocials(draft.socials),
       ...(draft.shareCv === null ? {} : { shareCv: draft.shareCv }),
+      ...(completeOnboarding ? { completeOnboarding: true } : {}),
     }),
   });
 }
