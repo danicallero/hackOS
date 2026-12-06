@@ -491,22 +491,6 @@ landing, sign-in/sign-up flows) shares one `PublicTopBar`
   and the same content without personal-area navigation
   (`PublicContentShell`). Never fork a public copy of an app page.
 
-### Branding a deployment
-
-A deployment's look comes from four places; change nothing else:
-
-| What | Where |
-|---|---|
-| Palette (`--brand-ink`, `-red`, `-blue`, `-cream`, `-yellow`) and the tints derived from them (`--secondary`, `--muted`, `--hackos-shell`, …) | `apps/web/src/styles/theme.css`. Mix tints with `color-mix` at the proportions in the edition's brand guide (HackUDC: <https://hackudc.com/brand>); never hard-code a hex in a component. |
-| Typefaces (`--brand-display` for titles, `--brand-sans` for text) | `theme.css` and the `@font-face` files in `apps/web/public/fonts`. |
-| Illustration on the auth screens and error pages (flyer, landmark, mascot, cloud) | `apps/web/src/lib/brand-artwork.ts` (files under `public/brand`); set `BRAND_ARTWORK` to `null` for none. |
-| Wordmark | `components/common/brand.tsx` and `public/icons/brand-mark.svg`. |
-
-Auth screens sit on `--hackos-auth-canvas` (the edition's sky, the page
-background in dark mode) with the card on the theme surface, so a new palette
-restyles them with no component change. The HackUDC brand and artwork are not
-open-licensed: see `BRANDING.md` for what a fork must replace.
-
 ## 3. Containers
 
 **Summary: three explicit levels — border-only `Surface`, titled `Section`,

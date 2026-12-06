@@ -1,15 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { useLocale } from "@/lib/i18n";
 
-/** Legal links closing every public surface; same container and type as `PublicTopBar`. A `mascot` stands on the footer's top line. */
-export function PublicFooter({ mascot }: { mascot?: ReactNode }) {
+/** Legal links closing every public surface; same container and type as `PublicTopBar`. */
+export function PublicFooter() {
   const { t } = useLocale();
   return (
-    <footer className="text-muted-foreground relative border-t text-sm">
-      {mascot}
+    <footer className="text-muted-foreground border-t text-sm">
       <nav
         aria-label={t("legalLinksLabel")}
         className="mx-auto flex w-full max-w-7xl flex-wrap justify-center gap-x-5 gap-y-1 px-4 py-6 sm:px-6"

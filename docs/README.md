@@ -32,7 +32,6 @@ One line per doc. Each topic has one home: link to it instead of restating it.
 
 | Doc | Read it for |
 |---|---|
-| [Branding and licensing](../BRANDING.md) | What the AGPL does not cover (HackUDC/GPUL brand and artwork) and where each brand asset lives |
 | [API reference](./api-reference.md) | What each `apps/api` module owns and the conventions shared by all of them |
 | [Architecture & infrastructure](./architecture.md) | Services, network boundary, state ownership, scaling and the big decisions |
 | [Database schema](./database-schema.md) | Generated ERD and the migration identity/checksum rules |

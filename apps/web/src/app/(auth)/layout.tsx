@@ -1,13 +1,12 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { FooterMascot } from "@/components/auth/footer-mascot";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { PublicTopBar } from "@/components/layout/public-top-bar";
 import { cn } from "@/lib/utils";
 
 /**
- * Shell for unauthenticated flows (H1-H5): pale-blue canvas, with the brand mascot standing on the footer line
+ * Shell for unauthenticated flows (H1-H5): centered card on a plain canvas
  * under the shared public top bar. Every auth screen renders inside it.
  */
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
@@ -16,7 +15,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
   const claim = pathname === "/claim-account";
   const duplicate = pathname === "/applications/duplicate";
   return (
-    <div className="bg-secondary relative flex min-h-dvh flex-col overflow-hidden">
+    <div className="relative flex min-h-dvh flex-col overflow-hidden">
       <PublicTopBar access={false} />
       <main
         id="main-content"
@@ -32,7 +31,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           {children}
         </div>
       </main>
-      <PublicFooter mascot={<FooterMascot />} />
+      <PublicFooter />
     </div>
   );
 }

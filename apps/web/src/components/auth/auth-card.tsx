@@ -31,7 +31,7 @@ export function AuthCard({
   children,
 }: AuthCardProps) {
   return (
-    <Card className="shadow-floating">
+    <Card>
       <CardHeader className={cn(centered && "items-center justify-items-center text-center")}>
         <PageTitle title={title} />
         <h1
