@@ -1223,6 +1223,7 @@ Table push_tokens {
   local_reminders_lead_minutes integer
   local_reminders_synced_at "timestamp with time zone"
   platform text
+  session_id integer
   token text [unique, not null]
   updated_at "timestamp with time zone" [not null, default: `now()`]
   user_id integer [not null]
@@ -2016,6 +2017,7 @@ Ref: project_form_versions.created_by > users.id
 Ref: project_submission_versions.actor_id > users.id
 Ref: project_submission_versions.form_version_id > project_form_versions.id
 Ref: project_submission_versions.repo_id > repos.id
+Ref: push_tokens.session_id > sessions.id
 Ref: push_tokens.user_id > users.id
 Ref: queue_entries.assigned_room_id > rooms.id
 Ref: queue_entries.challenge_id > challenges.id
