@@ -4,7 +4,6 @@ import { BrainIcon } from "@phosphor-icons/react/dist/csr/Brain";
 import { useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import type { Column } from "@/components/common/data-table";
-import { DataTable } from "@/components/common/data-table";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { SubmitButton } from "@/components/common/submit-button";
@@ -26,6 +25,7 @@ import { normalizeSearchText } from "@/lib/search-text";
 import { expireServerStatePrefix } from "@/lib/server-state";
 import { toast } from "@/lib/toast";
 import { libraryRowActions } from "./library-row-actions";
+import { LibraryTable } from "./library-table";
 import { LibraryToolbar } from "./library-toolbar";
 
 interface Area {
@@ -144,14 +144,15 @@ export function CategoryManager() {
         searchLabel={t("searchCategoriesPlaceholder")}
         count={entries.length}
       />
-      <DataTable
+      <LibraryTable
         columns={columns}
-        data={entries}
-        getRowId={(row) => String(row.id)}
+        entries={entries}
         loading={loading}
-        filteredEmpty={{ active: search.trim().length > 0, onClear: () => setSearch("") }}
-        error={error ? { message: error, onRetry: () => load() } : undefined}
-        empty={{ title: t("noCategoriesYetTitle") }}
+        search={search}
+        onClearSearch={() => setSearch("")}
+        error={error}
+        onRetry={() => load()}
+        emptyTitle={t("noCategoriesYetTitle")}
         rowActions={(row) =>
           libraryRowActions(t, {
             onEdit: () => {
