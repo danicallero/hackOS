@@ -341,15 +341,17 @@ export function PublicProfileCard({
         {saveError && <ContextualError message={saveError} />}
         {/* Locked while saving, so no edit is lost when the response lands. */}
         <fieldset disabled={pending} className="min-w-0 space-y-(--space-within-section)">
-          <div className="flex min-w-0 items-center gap-4">
-            <ProfilePhoto />
-            <div className="min-w-0">
-              <p className="truncate font-medium">
-                {[me.name, me.surname].filter(Boolean).join(" ")}
-              </p>
-              <p className="text-muted-foreground truncate text-sm">{me.email}</p>
+          {!(onboarding && phase === "why") && (
+            <div className="flex min-w-0 items-center gap-4">
+              <ProfilePhoto />
+              <div className="min-w-0">
+                <p className="truncate font-medium">
+                  {[me.name, me.surname].filter(Boolean).join(" ")}
+                </p>
+                <p className="text-muted-foreground truncate text-sm">{me.email}</p>
+              </div>
             </div>
-          </div>
+          )}
           {onboarding ? (
             !editing && (
               <div className="space-y-5">

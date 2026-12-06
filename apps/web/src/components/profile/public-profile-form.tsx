@@ -190,6 +190,7 @@ export function ProfileTextFields({
       <div className={className}>
         <TextField
           label={t("publicProfileHeadline")}
+          placeholder={t("publicProfileHeadlinePlaceholder")}
           max={HEADLINE_MAX}
           value={settings.headline}
           onChange={(headline) => onChange({ headline })}
