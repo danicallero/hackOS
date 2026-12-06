@@ -95,7 +95,10 @@ jest.mock("@/lib/use-notification-preferences", () => ({
 jest.mock("@/lib/push", () => ({
   registerForPushNotifications: jest.fn().mockResolvedValue(undefined),
 }));
-jest.mock("@/components/live-activity-kinds-screen", () => ({ LIVE_ACTIVITY_KIND_LABEL: {} }));
+jest.mock("@/components/live-activity-kinds-screen", () => ({ KindOrderList: () => null }));
+jest.mock("@/components/sortable-list", () => ({
+  SortableScrollLock: { Provider: ({ children }: { children: unknown }) => children },
+}));
 jest.mock("@/components/notification-settings-screen", () => ({ categoryTitle: (c: string) => c }));
 jest.mock("@/lib/live-activities/use-live-activities-setting", () => ({
   useLiveActivitiesSetting: () => ({ available: false }),

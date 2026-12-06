@@ -866,7 +866,7 @@ they are not device screenshots or proof of native toolbar behavior.
   profile saved with `completeOnboarding`), and complete only after the profile
   is actually shared or published. The notifications step first registers this
   phone for push; when it is registered it walks three sub-steps with the same
-  layout (push notifications, Live Activities and kinds, email), the first two
+  layout (push notifications, Live Activities with the kinds in the same sortable priority list as Settings, email), the first two
   saved as each switch changes, and the email choices, where email is opt-in by default and queue calls can
   be turned off. Without a registered phone only the email choices appear
   (queue email stays on). Identity and the share card stay on the web.

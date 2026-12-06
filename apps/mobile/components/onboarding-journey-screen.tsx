@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DietaryFields } from "@/components/dietary-fields";
-import { LIVE_ACTIVITY_KIND_LABEL } from "@/components/live-activity-kinds-screen";
+import { KindOrderList } from "@/components/live-activity-kinds-screen";
 import {
   ActionButton,
   FloatingGlassButton,
@@ -15,6 +15,7 @@ import {
 import { categoryTitle } from "@/components/notification-settings-screen";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RsvpFields } from "@/components/rsvp-fields";
+import { SortableScrollLock } from "@/components/sortable-list";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { apiFetch } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
@@ -95,6 +96,7 @@ export default function OnboardingJourneyScreen() {
   const [error, setError] = useState<Error | null>(null);
   // -1 is the intro; the queue is fixed at entry so answered steps do not shift the progress.
   const [index, setIndex] = useState(-1);
+  const [dragging, setDragging] = useState(false);
   const meId = me?.id;
 
   const load = useCallback(async () => {
@@ -131,49 +133,52 @@ export default function OnboardingJourneyScreen() {
 
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
-      <ScrollView
-        alwaysBounceVertical
-        automaticallyAdjustKeyboardInsets
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardDismissMode="interactive"
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
-          gap: 22,
-          ...readable.content,
-          paddingBottom: Math.max(32, insets.bottom + 16),
-          paddingTop: 16 + topInset,
-        }}
-      >
-        <View style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: 52 }}>
-          <Text
-            accessibilityRole="header"
-            selectable
-            style={{
-              color: colors.label,
-              fontSize: type.title3.fontSize,
-              fontWeight: "700",
-              textAlign: "center",
-            }}
-          >
-            {step ? t(TITLES[step]) : t("onboardingTitle")}
-          </Text>
-        </View>
+      <SortableScrollLock.Provider value={setDragging}>
+        <ScrollView
+          scrollEnabled={!dragging}
+          alwaysBounceVertical
+          automaticallyAdjustKeyboardInsets
+          contentInsetAdjustmentBehavior="automatic"
+          keyboardDismissMode="interactive"
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{
+            gap: 22,
+            ...readable.content,
+            paddingBottom: Math.max(32, insets.bottom + 16),
+            paddingTop: 16 + topInset,
+          }}
+        >
+          <View style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: 52 }}>
+            <Text
+              accessibilityRole="header"
+              selectable
+              style={{
+                color: colors.label,
+                fontSize: type.title3.fontSize,
+                fontWeight: "700",
+                textAlign: "center",
+              }}
+            >
+              {step ? t(TITLES[step]) : t("onboardingTitle")}
+            </Text>
+          </View>
 
-        {!queue ? (
-          <RequestFeedback loading={!error} error={error} onRetry={() => void load()} />
-        ) : step ? (
-          <>
-            <Progress count={queue.length} index={index} />
-            <StepBody step={step} onDone={next} onLeave={() => router.back()} />
-          </>
-        ) : (
-          <Intro
-            steps={queue}
-            onStart={() => (queue.length ? setIndex(0) : router.back())}
-            onLater={() => router.back()}
-          />
-        )}
-      </ScrollView>
+          {!queue ? (
+            <RequestFeedback loading={!error} error={error} onRetry={() => void load()} />
+          ) : step ? (
+            <>
+              <Progress count={queue.length} index={index} />
+              <StepBody step={step} onDone={next} onLeave={() => router.back()} />
+            </>
+          ) : (
+            <Intro
+              steps={queue}
+              onStart={() => (queue.length ? setIndex(0) : router.back())}
+              onLater={() => router.back()}
+            />
+          )}
+        </ScrollView>
+      </SortableScrollLock.Provider>
       <FloatingGlassButton
         top={16 + topInset}
         side="left"
@@ -709,19 +714,20 @@ function LiveActivitiesPhase() {
         />
       </Section>
       {liveActivities.enabled && kinds.kinds.length > 0 ? (
-        <Section title={t("onboardingLiveKinds")}>
-          {kinds.kinds.map((item, position) => (
-            <View key={item.kind}>
-              {position > 0 ? <Separator /> : null}
-              <ToggleRow
-                label={t(LIVE_ACTIVITY_KIND_LABEL[item.kind])}
-                busy={kinds.busyKind === item.kind}
-                value={item.enabled}
-                onChange={(on) => void kinds.toggle(item.kind, on)}
-              />
-            </View>
-          ))}
+        <Section
+          title={t("onboardingLiveKinds")}
+          footer={kinds.kinds.length > 1 ? t("liveActivityOrderFooter") : undefined}
+        >
+          <KindOrderList
+            kinds={kinds.kinds}
+            busyKind={kinds.busyKind}
+            onToggle={(kind, on) => void kinds.toggle(kind, on)}
+            onReorder={(order) => void kinds.reorder(order)}
+          />
         </Section>
+      ) : null}
+      {kinds.actionError ? (
+        <RequestFeedback error={kinds.actionError} onRetry={kinds.retry} />
       ) : null}
     </>
   );
