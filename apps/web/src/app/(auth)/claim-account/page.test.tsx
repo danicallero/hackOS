@@ -36,6 +36,7 @@ vi.mock("@/lib/i18n", () => ({
     language: "en",
     setLanguage: vi.fn(),
   }),
+  LANGS: ["es", "gl", "en"],
   languageName: (language: string) => language,
   pickText: (value: unknown) => String(value),
 }));
@@ -86,6 +87,14 @@ function button(label: string): HTMLButtonElement {
 }
 
 beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   container = document.createElement("div");
   document.body.append(container);
@@ -182,5 +191,16 @@ describe("claim-account page with an existing account", () => {
     await render();
     expect(button("addToThisAccount")).toBeTruthy();
     expect(() => button("createNewAccountInstead")).toThrow();
+  });
+
+  it("asks for an explicit no-restrictions answer instead of free text saying nothing", async () => {
+    state.get.mockResolvedValue({ ...lookup, requireDietary: true });
+    await render();
+    expect(container.querySelector("textarea")).not.toBeNull();
+
+    const toggle = container.querySelector<HTMLButtonElement>('button[role="checkbox"]');
+    expect(toggle).not.toBeNull();
+    await act(async () => toggle?.click());
+    expect(container.querySelector("textarea")).toBeNull();
   });
 });

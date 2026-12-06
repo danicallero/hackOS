@@ -32,7 +32,7 @@ export function MaintenanceGate({ children }: { children: React.ReactNode }) {
     );
   }, [active]);
 
-  return phase === null ? <>{children}</> : <MaintenanceScreen phase={phase} />;
+  return phase === null ? children : <MaintenanceScreen phase={phase} />;
 }
 
 function MaintenanceScreen({ phase }: { phase: string }) {

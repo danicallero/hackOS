@@ -7,22 +7,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
-import { PageTitle } from "@/components/common/page-title";
-import { PasswordInput } from "@/components/common/password-input";
+import { AuthCard, AuthCardFooter } from "@/components/auth/auth-card";
+import { AuthEmailField, AuthPasswordField } from "@/components/auth/auth-fields";
+import { AuthForm } from "@/components/auth/auth-form";
 import { Spinner } from "@/components/common/spinner";
-import { SubmitButton } from "@/components/common/submit-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
 import { signIn } from "@/lib/auth-client";
 import { API_URL } from "@/lib/env";
 import { type Translate, useLocale } from "@/lib/i18n";
@@ -127,110 +117,72 @@ function LoginInner() {
   );
 
   return (
-    <Card>
-      <CardHeader>
-        <PageTitle title={t("signIn")} />
-        <h1 className="type-page-title text-balance">{t("signIn")}</h1>
-      </CardHeader>
-      <CardContent>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            {removalProgress ? (
-              <Alert>
-                <AlertDescription>
-                  <p>
-                    {removalProgress.status === "pending_exit"
-                      ? t("accountRemovalPendingExit")
-                      : removalProgress.status === "device_cleanup_pending"
-                        ? t("accountRemovalDeviceCleanupPending")
-                        : t("accountRemovalPending")}
-                  </p>
-                  <div className="flex flex-wrap gap-x-3 gap-y-1">
-                    <Link href="/privacy" className="underline underline-offset-2">
-                      {t("privacyPolicy")}
-                    </Link>
-                    <Button
-                      type="button"
-                      variant="link"
-                      size="xs"
-                      className="text-inherit"
-                      onClick={dismissRemovalProgress}
-                    >
-                      {t("dismiss")}
-                    </Button>
-                  </div>
-                </AlertDescription>
-              </Alert>
-            ) : null}
-            {form.formState.errors.root && (
-              <Alert data-testid={UI_TEST_IDS.auth.error} variant="destructive">
-                <AlertDescription>{form.formState.errors.root.message}</AlertDescription>
-              </Alert>
-            )}
-            <FormField
-              control={form.control}
-              name="email"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("email")}</FormLabel>
-                  <FormControl>
-                    <Input
-                      data-testid={UI_TEST_IDS.auth.email}
-                      type="email"
-                      autoComplete="email"
-                      readOnly={lockedEmail !== null}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="password"
-              render={({ field }) => (
-                <FormItem>
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                    <FormLabel>{t("password")}</FormLabel>
-                    <Link
-                      href={forgotHref}
-                      className="text-muted-foreground text-xs underline underline-offset-4"
-                    >
-                      {t("forgotPassword")}
-                    </Link>
-                  </div>
-                  <FormControl>
-                    <PasswordInput
-                      data-testid={UI_TEST_IDS.auth.password}
-                      autoComplete="current-password"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <SubmitButton
-              data-testid={UI_TEST_IDS.auth.submit}
-              className="w-full"
-              pending={form.formState.isSubmitting}
-            >
-              {t("signIn")}
-            </SubmitButton>
-          </form>
-        </Form>
-      </CardContent>
-      <CardFooter className="text-muted-foreground flex-col items-center gap-1 border-t text-center text-sm">
-        {t("newToHackos")}
-        <Link
-          href={withReturnPath("/signup", rawNext)}
-          className="text-foreground underline underline-offset-4"
-        >
+    <AuthCard
+      title={t("signIn")}
+      footer={
+        <AuthCardFooter lead={t("newToHackos")} href={withReturnPath("/signup", rawNext)}>
           {t("createAccount")}
-        </Link>
-      </CardFooter>
-    </Card>
+        </AuthCardFooter>
+      }
+    >
+      <AuthForm
+        form={form}
+        onSubmit={onSubmit}
+        submit={t("signIn")}
+        submitTestId={UI_TEST_IDS.auth.submit}
+        errorTestId={UI_TEST_IDS.auth.error}
+      >
+        {removalProgress ? (
+          <Alert>
+            <AlertDescription>
+              <p>
+                {removalProgress.status === "pending_exit"
+                  ? t("accountRemovalPendingExit")
+                  : removalProgress.status === "device_cleanup_pending"
+                    ? t("accountRemovalDeviceCleanupPending")
+                    : t("accountRemovalPending")}
+              </p>
+              <div className="flex flex-wrap gap-x-3 gap-y-1">
+                <Link href="/privacy" className="underline underline-offset-2">
+                  {t("privacyPolicy")}
+                </Link>
+                <Button
+                  type="button"
+                  variant="link"
+                  size="xs"
+                  className="text-inherit"
+                  onClick={dismissRemovalProgress}
+                >
+                  {t("dismiss")}
+                </Button>
+              </div>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        <AuthEmailField
+          control={form.control}
+          name="email"
+          label={t("email")}
+          readOnly={lockedEmail !== null}
+          testId={UI_TEST_IDS.auth.email}
+        />
+        <AuthPasswordField
+          control={form.control}
+          name="password"
+          label={t("password")}
+          autoComplete="current-password"
+          testId={UI_TEST_IDS.auth.password}
+          labelAction={
+            <Link
+              href={forgotHref}
+              className="text-muted-foreground text-xs underline underline-offset-4"
+            >
+              {t("forgotPassword")}
+            </Link>
+          }
+        />
+      </AuthForm>
+    </AuthCard>
   );
 }
 

@@ -2,14 +2,13 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { LockSimpleIcon } from "@phosphor-icons/react/dist/csr/LockSimple";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { ContextualError } from "@/components/common/contextual-error";
 import { FormActions } from "@/components/common/form-actions";
-import { MultiSelect } from "@/components/common/multi-select";
+import { DietaryFields } from "@/components/profile/dietary-fields";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Form,
   FormControl,
@@ -26,13 +25,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
-import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useShirtSizes } from "@/hooks/use-shirt-sizes";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { languageName, pickText, type Translate, useLocale } from "@/lib/i18n";
+import { languageName, type Translate, useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import type { Language, Me } from "@/lib/types";
@@ -138,11 +135,8 @@ function PersonalDetailsForm({
 }) {
   const { refresh } = useSessionContext();
   const { t } = useLocale();
-  const lang = (me.language as Language) ?? "es";
+  const _lang = (me.language as Language) ?? "es";
   const schema = useMemo(() => profileSchema(t), [t]);
-  // Dictionary options for the pickers (H12/H25).
-  const dictionary = useFoodIntolerances();
-  const intolerances = dictionary.intolerances;
   const shirtSizeList = useShirtSizes();
   const shirtSizes = shirtSizeList.sizes;
 
@@ -162,9 +156,6 @@ function PersonalDetailsForm({
   useUnsavedChangesGuard(isDirty);
   useEffect(() => onDirtyChange(isDirty), [onDirtyChange, isDirty]);
   useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
-  const noRestrictions = form.watch("noRestrictions");
-  // Restored when "No restrictions" is unticked again.
-  const dietaryBeforeNone = useRef({ foodIntolerances: [] as string[], foodIntoleranceNotes: "" });
 
   async function onSubmit(values: Values) {
     setSaveError(null);
@@ -217,12 +208,6 @@ function PersonalDetailsForm({
       toast.error(apiErrorText(err, t, t("couldNotSaveProfile")), t("toastSaveProfile"));
     }
   }
-
-  const intoleranceOptions = intolerances.map((i) => ({
-    value: String(i.id),
-    label: pickText(i.label, lang),
-    description: i.description ? pickText(i.description, lang) : undefined,
-  }));
 
   return (
     <Form {...form}>
@@ -282,156 +267,68 @@ function PersonalDetailsForm({
             </>
           )}
           {SHOWS[part].prefs && (
-            <>
-              <div className="grid min-w-0 items-start gap-4 @xl:grid-cols-2">
-                <FormField
-                  control={form.control}
-                  name="language"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t("language")}</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
-                        <FormControl>
-                          <SelectTrigger className="w-full">
-                            <SelectValue />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {LANGS.map((language) => (
-                            <SelectItem key={language} value={language}>
-                              {languageName(language)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="shirtSize"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t("shirtSize")}</FormLabel>
-                      {shirtSizeList.error ? (
-                        <ContextualError
-                          message={t("couldNotLoadDictionary")}
-                          onRetry={shirtSizeList.reload}
-                        />
-                      ) : null}
-                      <Select onValueChange={field.onChange} value={field.value} disabled={locked}>
-                        <FormControl>
-                          <SelectTrigger className="w-full">
-                            <SelectValue placeholder={t("notSet")} />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value={NONE}>{t("notSet")}</SelectItem>
-                          {shirtSizes.map((s) => (
-                            <SelectItem key={s} value={s}>
-                              {s}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-            </>
+            <div className="grid min-w-0 items-start gap-4 @xl:grid-cols-2">
+              <FormField
+                control={form.control}
+                name="language"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t("language")}</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {LANGS.map((language) => (
+                          <SelectItem key={language} value={language}>
+                            {languageName(language)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="shirtSize"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t("shirtSize")}</FormLabel>
+                    {shirtSizeList.error ? (
+                      <ContextualError
+                        message={t("couldNotLoadDictionary")}
+                        onRetry={shirtSizeList.reload}
+                      />
+                    ) : null}
+                    <Select onValueChange={field.onChange} value={field.value} disabled={locked}>
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder={t("notSet")} />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value={NONE}>{t("notSet")}</SelectItem>
+                        {shirtSizes.map((s) => (
+                          <SelectItem key={s} value={s}>
+                            {s}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
           )}
           {SHOWS[part].dietary && (
             <section className="space-y-4 pt-2">
               <h3 className="type-label text-muted-foreground">{t("dietaryRestrictions")}</h3>
-              <FormField
-                control={form.control}
-                name="noRestrictions"
-                render={({ field }) => (
-                  <FormItem className="flex flex-wrap items-center gap-2">
-                    <FormControl>
-                      <Checkbox
-                        checked={field.value}
-                        disabled={dietaryLocked}
-                        onCheckedChange={(checked) => {
-                          const none = checked === true;
-                          field.onChange(none);
-                          form.clearErrors("noRestrictions");
-                          const opts = { shouldDirty: true };
-                          if (none) {
-                            dietaryBeforeNone.current = {
-                              foodIntolerances: form.getValues("foodIntolerances"),
-                              foodIntoleranceNotes: form.getValues("foodIntoleranceNotes"),
-                            };
-                            form.setValue("foodIntolerances", [], opts);
-                            form.setValue("foodIntoleranceNotes", "", opts);
-                          } else {
-                            const before = dietaryBeforeNone.current;
-                            form.setValue("foodIntolerances", before.foodIntolerances, opts);
-                            form.setValue(
-                              "foodIntoleranceNotes",
-                              before.foodIntoleranceNotes,
-                              opts,
-                            );
-                          }
-                        }}
-                      />
-                    </FormControl>
-                    <FormLabel className="font-normal">{t("noRestrictions")}</FormLabel>
-                    <FormMessage className="basis-full" />
-                  </FormItem>
-                )}
-              />
-              {!noRestrictions && (
-                <div className="space-y-4">
-                  <FormField
-                    control={form.control}
-                    name="foodIntolerances"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t("foodIntolerances")}</FormLabel>
-                        {dictionary.error ? (
-                          <ContextualError
-                            message={t("couldNotLoadDictionary")}
-                            onRetry={dictionary.reload}
-                          />
-                        ) : null}
-                        <FormControl>
-                          <MultiSelect
-                            options={intoleranceOptions}
-                            value={field.value}
-                            onChange={field.onChange}
-                            placeholder={t("selectIntolerances")}
-                            searchPlaceholder={t("searchIntolerances")}
-                            emptyText={t("noIntolerances")}
-                            disabled={dietaryLocked || noRestrictions}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="foodIntoleranceNotes"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t("otherDietaryNotes")}</FormLabel>
-                        <FormControl>
-                          <Textarea
-                            rows={3}
-                            placeholder={t("cateringNotes")}
-                            disabled={dietaryLocked || noRestrictions}
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-              )}
+              <DietaryFields locked={dietaryLocked} />
             </section>
           )}
         </div>
