@@ -1,7 +1,14 @@
 "use client";
 
 import type { OnboardingAction, OnboardingStep } from "@hackos/shared/onboarding";
+import { BellIcon } from "@phosphor-icons/react/dist/csr/Bell";
+import { CalendarCheckIcon } from "@phosphor-icons/react/dist/csr/CalendarCheck";
+import { ChalkboardTeacherIcon } from "@phosphor-icons/react/dist/csr/ChalkboardTeacher";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
+import { ForkKnifeIcon } from "@phosphor-icons/react/dist/csr/ForkKnife";
+import { IdentificationBadgeIcon } from "@phosphor-icons/react/dist/csr/IdentificationBadge";
+import { ShareNetworkIcon } from "@phosphor-icons/react/dist/csr/ShareNetwork";
+import { UserIcon } from "@phosphor-icons/react/dist/csr/User";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -187,33 +194,9 @@ export function OnboardingFlow() {
     );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader title={t(STEP_TITLES[step.step])} />
-      <ol className="flex flex-wrap gap-2" aria-label={t("onboardingProgress")}>
-        {numbered.map((item, index) => {
-          const done = item.status === "completed";
-          const current = item.step === step.step;
-          return (
-            <li key={item.step}>
-              <button
-                type="button"
-                onClick={() => void goTo(item.step)}
-                aria-current={current ? "step" : undefined}
-                aria-label={`${t(STEP_TITLES[item.step])}${done ? ` · ${t("onboardingStatusDone")}` : ""}`}
-                className={cn(
-                  "button-interaction inline-flex size-8 items-center justify-center rounded-full border text-sm tabular-nums transition-colors",
-                  done && "border-success bg-success text-success-foreground",
-                  !done && current && "border-primary bg-primary text-primary-foreground",
-                  !done && !current && "text-muted-foreground hover:bg-accent",
-                  done && current && "ring-2 ring-primary ring-offset-2 ring-offset-background",
-                )}
-              >
-                {done ? <CheckIcon aria-hidden weight="bold" className="size-4" /> : index + 1}
-              </button>
-            </li>
-          );
-        })}
-      </ol>
+      <Stepper steps={numbered} current={step.step} onGo={(target) => void goTo(target)} />
       <LeaveContext.Provider value={leave}>
         <section aria-labelledby="onboarding-step">
           <span id="onboarding-step" className="sr-only">
@@ -272,6 +255,81 @@ function welcomeText(state: OnboardingState, language: Language): string {
   return message ? pickText({ es: "", gl: "", en: "", ...message }, language) : "";
 }
 
+const STEP_ICONS: Partial<Record<OnboardingStep, typeof UserIcon>> = {
+  profile: UserIcon,
+  dietary: ForkKnifeIcon,
+  networking: IdentificationBadgeIcon,
+  mentor_profile: ChalkboardTeacherIcon,
+  rsvp: CalendarCheckIcon,
+  notifications: BellIcon,
+  share: ShareNetworkIcon,
+};
+
+/**
+ * Progress through the numbered steps: one segment per step, labelled from sm up.
+ * Every segment is a marker the person can jump to (edits are saved first, see goTo).
+ */
+function Stepper({
+  steps,
+  current,
+  onGo,
+}: {
+  steps: { step: OnboardingStep; status: string }[];
+  current: OnboardingStep;
+  onGo: (step: OnboardingStep) => void;
+}) {
+  const { t } = useLocale();
+  const position = steps.findIndex((item) => item.step === current);
+  return (
+    <nav aria-label={t("onboardingProgress")} className="space-y-3">
+      {position >= 0 && (
+        <p className="type-label text-muted-foreground tabular-nums">
+          {t("onboardingStepOf", { n: position + 1, total: steps.length })}
+        </p>
+      )}
+      <ol className="flex gap-2">
+        {steps.map((item) => {
+          const done = item.status === "completed";
+          const active = item.step === current;
+          return (
+            <li key={item.step} className="min-w-0 flex-1">
+              <button
+                type="button"
+                onClick={() => onGo(item.step)}
+                aria-current={active ? "step" : undefined}
+                aria-label={`${t(STEP_TITLES[item.step])}${done ? ` · ${t("onboardingStatusDone")}` : ""}`}
+                className="button-interaction group block w-full space-y-2 rounded-sm py-1 text-left"
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    "block h-1.5 rounded-full transition-colors",
+                    done
+                      ? "bg-success"
+                      : active
+                        ? "bg-primary"
+                        : "bg-border group-hover:bg-muted-foreground/40",
+                  )}
+                />
+                <span
+                  aria-hidden
+                  className={cn(
+                    "hidden items-center gap-1 truncate text-sm sm:flex",
+                    active ? "text-foreground font-medium" : "text-muted-foreground",
+                  )}
+                >
+                  {done && <CheckIcon weight="bold" className="text-success size-3.5 shrink-0" />}
+                  <span className="truncate">{t(STEP_TITLES[item.step])}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
 /** Entry page: what is left, before the first step. */
 function Intro({
   steps,
@@ -283,20 +341,33 @@ function Intro({
   onLater: () => void;
 }) {
   const { t } = useLocale();
+  const { me } = useSessionContext();
   return (
-    <div className="space-y-6">
-      <PageHeader title={t("onboardingIntroTitle")} meta={t("onboardingIntroSub")} />
-      <ol className="divide-y divide-border/60 rounded-surface border">
+    <div className="space-y-8">
+      <PageHeader
+        title={me?.name ? t("onboardingGreeting", { name: me.name }) : t("onboardingIntroTitle")}
+        meta={t("onboardingIntroSub")}
+      />
+      <ol>
         {steps.map((item, index) => {
+          const Icon = STEP_ICONS[item.step];
           const description = STEP_DESCRIPTIONS[item.step];
+          const last = index === steps.length - 1;
           return (
-            <li key={item.step} className="flex items-start gap-3 px-4 py-3">
-              <span className="text-muted-foreground w-5 shrink-0 text-sm tabular-nums">
-                {index + 1}
+            <li key={item.step} className="relative flex gap-4 pb-6 last:pb-0">
+              {!last && (
+                <span aria-hidden className="bg-border absolute top-10 bottom-0 left-5 w-px" />
+              )}
+              <span className="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-full">
+                {Icon ? <Icon aria-hidden weight="duotone" className="size-5" /> : index + 1}
               </span>
-              <div className="min-w-0">
+              <div className="min-w-0 pt-1.5">
                 <p className="font-medium">{t(STEP_TITLES[item.step])}</p>
-                {description && <p className="text-muted-foreground text-sm">{t(description)}</p>}
+                {description && (
+                  <p className="text-muted-foreground max-w-prose text-sm text-pretty">
+                    {t(description)}
+                  </p>
+                )}
               </div>
             </li>
           );

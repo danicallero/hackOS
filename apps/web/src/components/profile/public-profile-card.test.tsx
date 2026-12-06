@@ -122,6 +122,10 @@ describe("PublicProfileCard", () => {
     vi.mocked(showErrorToast).mockReset();
   });
 
+  async function press(label: string) {
+    const button = [...container.querySelectorAll("button")].find((b) => b.textContent === label);
+    await act(async () => button?.click());
+  }
   const submit = () => container.querySelector<HTMLButtonElement>("button[type=submit]");
   const save = () =>
     act(async () => (container.querySelector("form") as HTMLFormElement).requestSubmit());
@@ -448,12 +452,15 @@ describe("PublicProfileCard", () => {
     expect(submit()?.disabled).toBe(true);
   });
 
-  it("shows the form immediately and Create profile saves sharing without an early write", async () => {
+  it("explains first, then Set up my profile opens the form and Create saves sharing without an early write", async () => {
     vi.mocked(api.get).mockResolvedValue(profile());
     const onFinished = vi.fn();
     await render(<PublicProfileCard onboarding={{ onFinished, onLater: vi.fn() }} />);
     expect(byLabel("publicProfileVisible")).toBeNull();
-    expect(container.textContent).toContain("publicProfileAudience");
+    expect(container.textContent).toContain("publicProfileExplainScreensBody");
+    expect(api.put).not.toHaveBeenCalled();
+    expect(byLabel("publicProfileHeadline")).toBeNull();
+    await press("networkingOnboardingSetUp");
     expect(api.put).not.toHaveBeenCalled();
     expect(byLabel("publicProfileVisible")).toBeNull();
     expect(byLabel("publicProfileHeadline")).not.toBeNull();
@@ -465,6 +472,20 @@ describe("PublicProfileCard", () => {
       expect.anything(),
     );
     expect(onFinished).toHaveBeenCalledOnce();
+  });
+
+  it("walks why, what it shows and about you, and only Create writes", async () => {
+    vi.mocked(api.get).mockResolvedValue(profile());
+    const onFinished = vi.fn();
+    await render(<PublicProfileCard onboarding={{ onFinished, onLater: vi.fn() }} />);
+    await press("networkingOnboardingSetUp");
+    await press("onboardingNext");
+    expect(api.put).not.toHaveBeenCalled();
+    expect(onFinished).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("networkingOnboardingCreate");
+    vi.mocked(api.put).mockResolvedValue(profile({ directoryVisible: true }));
+    await press("networkingOnboardingCreate");
+    expect(onFinished).toHaveBeenCalledWith("create");
   });
 
   it("the hidden-profile choice records no sharing without a manual toggle", async () => {
@@ -489,6 +510,7 @@ describe("PublicProfileCard", () => {
     vi.mocked(api.get).mockResolvedValue(profile({ headline: "Stored headline" }));
     const onFinished = vi.fn();
     await render(<PublicProfileCard onboarding={{ onFinished, onLater: vi.fn() }} />);
+    await press("networkingOnboardingSetUp");
     const user = userEvent.setup();
     await act(async () =>
       user.type(byLabel("publicProfileHeadline") as HTMLInputElement, " unsaved"),
@@ -500,6 +522,7 @@ describe("PublicProfileCard", () => {
       "Idempotency-Key",
     );
     vi.mocked(api.put).mockResolvedValue(profile());
+    await press("onboardingBack");
     const hidden = [...container.querySelectorAll("button")].find(
       (button) => button.textContent === "networkingOnboardingHidden",
     );
@@ -540,6 +563,7 @@ describe("PublicProfileCard", () => {
     );
     const onFinished = vi.fn();
     await render(<PublicProfileCard onboarding={{ onFinished, onLater: vi.fn() }} />);
+    await press("networkingOnboardingSetUp");
     expect(container.textContent).toContain("application-cv.pdf");
     expect(container.textContent).toContain("cvFromApplication");
     expect(container.querySelector("input[type=file]")).toBeNull();

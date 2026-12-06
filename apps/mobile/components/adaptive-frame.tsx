@@ -2,6 +2,7 @@ import type { ComponentType, ReactNode } from "react";
 import { useWindowDimensions, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { isIPadAppOnMac } from "@/lib/apple-platform";
 import { bookCrease, useDivisionRegion } from "@/lib/fold-region";
 import { SideRegionProvider, sideRegionForInsets } from "@/lib/side-region";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
@@ -52,7 +53,9 @@ export function AdaptiveFrame({
   // A fold running across the display (laptop or tabletop pose) is not avoided either: the whole
   // display stays available, so lists scroll and bars sit at the real bottom edge.
   const columnWidth =
-    root && (book || isTabletLandscapeWindow(width, height)) ? width : readableContentWidth(width);
+    root && (book || isIPadAppOnMac() || isTabletLandscapeWindow(width, height))
+      ? width
+      : readableContentWidth(width);
   return (
     <View
       style={{

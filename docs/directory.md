@@ -268,7 +268,7 @@ no API field changes, and no identity is sent to an image service. Components wi
 no known user id fall back to a normalized display-name seed; real person data
 passes its user id. Missing/hidden person records keep the generic unavailable state.
 
-`packages/shared/assets/avatars/` contains the transparent 384 px PNGs; backgrounds
+`packages/shared/assets/avatars/` contains the transparent 384 px PNGs (256-color palette); backgrounds
 are applied by the UI or share-image canvas, and circular masks belong to the avatar
 component. `assets/mascots/` retains the supplied original PNGs. Rebuild compositions
 with `python3 scripts/generate-mascot-avatars.py` (Pillow): crop/scale/mirror/rotate

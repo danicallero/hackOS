@@ -292,8 +292,9 @@ Storage (migration `0604_live_activities.sql`): the singleton
 unique priority, and `live_activity_kind_roles (kind, role_id)` (cascade on a
 hard role delete; a soft-deleted role is ignored when reading). The migration
 seeds every kind enabled in the order `activity`, `attendee_activity`,
-`queue`, `accreditation`, `deadline` (the product owner ranks
-meals and activities above the submission countdown). Role lists are seeded
+`queue`, `accreditation`, `deadline`, and `0610_live_activity_queue_second.sql`
+moves `queue` to second (`activity`, `queue`, `attendee_activity`,
+`accreditation`, `deadline`) unless organizers already saved their own order. Role lists are seeded
 from the roles that explicitly allow the kind's capability (`activity`,
 `accreditation`, `deadline`), or from every role with event access for the
 data-gated kinds. **Roles created
@@ -357,9 +358,9 @@ device keeps at most `maxConcurrent` of them:
   device's sessions. Without `deviceId`, it treats the device as showing
   nothing yet.
 
-**Product note:** with the default order, a participant with two opted-in
-schedule items running gets no queue activity when `maxConcurrent` is 2.
-Organizers can rank `queue` higher.
+**Product note:** with the default order, `queue` outranks opted-in schedule
+items, so a call into a room is never displaced by them; only staff activities
+rank above it.
 
 ## Registry
 

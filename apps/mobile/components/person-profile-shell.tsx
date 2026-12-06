@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
 import { PersonAvatar } from "@/components/person-avatar";
@@ -10,7 +10,11 @@ import { personSeed } from "@/lib/profile-seed";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { isPadIdiom } from "@/lib/tabs";
 import { colors, type } from "@/theme";
-import { SCAN_DETAIL_TOP_GAP } from "@/theme/layout-scan-pane";
+import {
+  profileHeroMargins,
+  SCAN_DETAIL_MAX_WIDTH,
+  SCAN_DETAIL_TOP_GAP,
+} from "@/theme/layout-scan-pane";
 import { useOperatorListColumn } from "@/theme/layout-screens";
 
 export const PROFILE_CONTENT_PADDING = 16;
@@ -37,7 +41,6 @@ export function PersonProfileShell({
   const insets = useSafeAreaInsets();
   const listColumn = useOperatorListColumn();
   const tabBarBottomInset = useRouterTabBarScrollBottomInset();
-  useWindowDimensions();
   const [viewportWidth, setViewportWidth] = useState(profileWidths.viewport);
   const [headerWidth, setHeaderWidth] = useState(profileWidths.header);
   const seed = personSeed(userId);
@@ -60,9 +63,9 @@ export function PersonProfileShell({
       <ScrollView
         contentInsetAdjustmentBehavior={embedded ? "never" : "automatic"}
         contentContainerStyle={{
-          alignSelf: listColumn.alignSelf,
+          alignSelf: embedded ? "flex-start" : listColumn.alignSelf,
           gap: 22,
-          maxWidth: listColumn.maxWidth,
+          maxWidth: embedded ? SCAN_DETAIL_MAX_WIDTH : listColumn.maxWidth,
           paddingBottom: Math.max(40, tabBarBottomInset + 16),
           paddingHorizontal: PROFILE_CONTENT_PADDING,
           width: listColumn.width,
@@ -81,10 +84,7 @@ export function PersonProfileShell({
             pointerEvents="none"
             style={{
               height: 0,
-              marginHorizontal: -Math.max(
-                PROFILE_CONTENT_PADDING,
-                (viewportWidth - headerWidth) / 2,
-              ),
+              ...profileHeroMargins(viewportWidth, headerWidth, PROFILE_CONTENT_PADDING, embedded),
             }}
           >
             <ImageHero

@@ -63,7 +63,7 @@ const POLL_MS = 15_000;
 /** Live participant queue, matching the web read model and SSE events. */
 export default function QueueScreen({ embedded = false }: { embedded?: boolean } = {}) {
   useColorScheme();
-  const readable = useParticipantLayout("list");
+  const readable = useParticipantLayout("detail");
   const { t } = useLocale();
   const { me } = useMeContext();
   const userId = me?.id ?? null;

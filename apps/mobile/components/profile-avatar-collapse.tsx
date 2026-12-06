@@ -105,6 +105,7 @@ export function useProfileAvatarCollapse(
   } = {},
 ) {
   const scrollOffset = useSharedValue(0);
+  const overscroll = useSharedValue(0);
   const contentOffset = useSharedValue(0);
   const restingOffset = useSharedValue(0);
   const hasDragged = useSharedValue(false);
@@ -224,7 +225,10 @@ export function useProfileAvatarCollapse(
         if (delta !== 0) lastDelta.value = delta;
         contentOffset.value = event.contentOffset.y;
         const previous = scrollOffset.value;
-        scrollOffset.value = Math.max(0, event.contentOffset.y - restingOffset.value);
+        const relative = event.contentOffset.y - restingOffset.value;
+        scrollOffset.value = Math.max(0, relative);
+        // The pull-down bounce, for the ambient hero to keep itself pinned.
+        overscroll.value = Math.min(0, relative);
         // The plain collapse never meets a camera cutout.
         if (simple) return;
         // Tap once each time the photo reaches the island on the way up, and
@@ -334,13 +338,16 @@ export function useProfileAvatarCollapse(
     const bound = profileAvatarRestingOffsetBound(safeAreaTop, hostOrigin.y, headerHeight);
     if (bound >= restingOffset.value) return;
     restingOffset.value = bound;
-    scrollOffset.value = Math.max(0, contentOffset.value - bound);
+    const relative = contentOffset.value - bound;
+    scrollOffset.value = Math.max(0, relative);
+    overscroll.value = Math.min(0, relative);
   }, [
     anchorFrame,
     contentOffset,
     headerHeight,
     hostOrigin.y,
     insetAdjusted,
+    overscroll,
     restingOffset,
     safeAreaTop,
     scrollOffset,
@@ -421,6 +428,8 @@ export function useProfileAvatarCollapse(
       measureAfterLayout();
     },
     onScroll,
+    /** Pull-down elastic offset (≤0), for a header that stays pinned through the bounce. */
+    overscroll,
     /** Content offset of the true top (negative under an automatic inset). */
     restingOffset,
     scrollOffset,

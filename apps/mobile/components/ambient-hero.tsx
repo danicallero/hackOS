@@ -2,6 +2,7 @@ import MaskedView from "@react-native-masked-view/masked-view";
 import { BlurView } from "expo-blur";
 import { Image } from "expo-image";
 import { Platform, StyleSheet, View } from "react-native";
+import Animated, { type SharedValue, useAnimatedStyle } from "react-native-reanimated";
 import { apiImageSource } from "@/lib/directory";
 import { ambientVeil, heroTint, type RGB } from "@/lib/hero-tint";
 
@@ -29,6 +30,10 @@ const canBlur = Platform.OS !== "android" || Number(Platform.Version) >= 31;
  * filter, since Glide would fetch a transformed one again. Private photos stay
  * in memory only, like the avatar (#934). Without an image the hero is the
  * single-color wash (`fallback`, blue for people and projects).
+ *
+ * `overscroll` (the pull-down distance beyond the resting top, 0 or negative)
+ * cancels the elastic bounce: the wash stays pinned to the top while a natural
+ * scroll still carries it up with the content.
  */
 export function ImageHero({
   uri,
@@ -36,6 +41,7 @@ export function ImageHero({
   fallback,
   testID,
   transition = 600,
+  overscroll,
 }: {
   uri: string | null | undefined;
   dark: boolean;
@@ -43,18 +49,32 @@ export function ImageHero({
   testID?: string;
   /** Fade-in ms; 0 when the photo is already on screen elsewhere. */
   transition?: number;
+  /** Pull-down elastic offset (≤0): moves the wash back up to keep it pinned. */
+  overscroll?: SharedValue<number>;
 }) {
+  const pinned = useAnimatedStyle(
+    () => ({ transform: [{ translateY: overscroll?.value ?? 0 }] }),
+    [overscroll],
+  );
   if (!uri || !canBlur) {
     return (
-      <View
+      <Animated.View
         testID={testID}
         pointerEvents="none"
-        style={[box, { experimental_backgroundImage: heroTint(null, dark, fallback).gradient }]}
+        style={[
+          box,
+          { experimental_backgroundImage: heroTint(null, dark, fallback).gradient },
+          pinned,
+        ]}
       />
     );
   }
   return (
-    <View testID={testID} pointerEvents="none" style={[box, { overflow: "hidden" }]}>
+    <Animated.View
+      testID={testID}
+      pointerEvents="none"
+      style={[box, { overflow: "hidden" }, pinned]}
+    >
       <MaskedView
         style={StyleSheet.absoluteFill}
         maskElement={
@@ -93,7 +113,7 @@ export function ImageHero({
         ) : null}
         <View style={[StyleSheet.absoluteFill, { backgroundColor: ambientVeil(dark) }]} />
       </MaskedView>
-    </View>
+    </Animated.View>
   );
 }
 

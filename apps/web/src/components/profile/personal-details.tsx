@@ -96,12 +96,15 @@ export function PersonalDetails({
   onSaved,
   part = "all",
   actions,
+  submitLabel,
 }: {
   onDirtyChange: (dirty: boolean) => void;
   onSaved?: () => void;
   part?: PersonalDetailsPart;
-  /** Extra trailing actions beside Save (onboarding's Skip / Later). */
+  /** Extra trailing actions beside Save (onboarding's Later). */
   actions?: React.ReactNode;
+  /** Inside onboarding the one primary action is "Continue": it saves any edits, then moves on. */
+  submitLabel?: string;
 }) {
   const { me } = useSessionContext();
   if (!me) return null;
@@ -113,6 +116,7 @@ export function PersonalDetails({
       onSaved={onSaved}
       part={part}
       actions={actions}
+      submitLabel={submitLabel}
     />
   );
 }
@@ -123,12 +127,14 @@ function PersonalDetailsForm({
   onSaved,
   part,
   actions,
+  submitLabel,
 }: {
   me: Me;
   onDirtyChange: (dirty: boolean) => void;
   onSaved?: () => void;
   part: PersonalDetailsPart;
   actions?: React.ReactNode;
+  submitLabel?: string;
 }) {
   const { refresh } = useSessionContext();
   const { t } = useLocale();
@@ -162,7 +168,20 @@ function PersonalDetailsForm({
 
   async function onSubmit(values: Values) {
     setSaveError(null);
-    if (!form.formState.isDirty) return;
+    const answeredDietary =
+      values.noRestrictions ||
+      values.foodIntolerances.length > 0 ||
+      values.foodIntoleranceNotes.trim() !== "";
+    if (!form.formState.isDirty) {
+      if (!submitLabel) return;
+      // Continuing without an answer would complete the step with nothing recorded.
+      if (part === "dietary" && !dietaryLocked && !answeredDietary) {
+        form.setError("noRestrictions", { message: t("dietaryAnswerRequired") });
+        return;
+      }
+      onSaved?.();
+      return;
+    }
     const dirty = form.formState.dirtyFields;
     // Sending dietary fields records an answer (#933), so only send them when edited.
     const dietaryEdited = Boolean(
@@ -422,6 +441,7 @@ function PersonalDetailsForm({
             disabled={!isDirty}
             state={saveError ? "error" : isDirty ? "unsaved" : "saved"}
             secondaryActions={actions}
+            submitLabel={submitLabel}
           />
         </div>
       </form>

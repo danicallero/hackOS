@@ -664,6 +664,7 @@ export function ActivityScannerScreen({
       )}
       <View style={{ flex: 1, marginTop: nativePane ? 0 : embedded ? topInset : insets.top + 56 }}>
         <NfcScannerSurface
+          alignLeading={embedded}
           header={(layout) => (
             <>
               {!activity && !activityLoaded ? <RequestFeedback loading compact /> : null}

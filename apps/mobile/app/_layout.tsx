@@ -41,6 +41,13 @@ import {
 } from "@/lib/notification-onboarding";
 import { setupNotificationListeners } from "@/lib/notifications-setup";
 import {
+  journeySteps,
+  ONBOARDING_PATH,
+  type OnboardingJourney,
+  readOnboarding,
+  shouldPresentOnboarding,
+} from "@/lib/onboarding-journey";
+import {
   PROFILE_TASKS_PATH,
   promptableProfileTasks,
   shouldPresentProfileTasks,
@@ -172,11 +179,7 @@ function RootLayoutSessionContents() {
       <NotificationListeners />
       <MobileAccessGate authenticated={authenticated} helperAccess={helperAccess} />
       <PersonalEventStream authenticated={authenticated} />
-      <ProfileTasksPrompt authenticated={authenticated} sessionPending={initialSessionPending} />
-      <NotificationOnboardingPrompt
-        authenticated={authenticated}
-        sessionPending={initialSessionPending}
-      />
+      <OnboardingPrompts authenticated={authenticated} sessionPending={initialSessionPending} />
       <PendingCompanyTagResume authenticated={authenticated} />
       <AdaptiveFrame padSides={false}>
         <AppBackGesture>
@@ -372,6 +375,70 @@ function NotificationListeners() {
   );
 
   return null;
+}
+
+/**
+ * One first-entry prompt at a time. The onboarding journey goes first and covers food,
+ * attendance and notifications; the older sheets only serve what it does not (a new RSVP
+ * offer or email choice later on), and wait until the journey has been read.
+ */
+function OnboardingPrompts({
+  authenticated,
+  sessionPending,
+}: {
+  authenticated: boolean;
+  sessionPending: boolean;
+}) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const { me, offline } = useMeContext();
+  const navigationState = useRootNavigationState();
+  const [journey, setJourney] = useState<OnboardingJourney | null | "failed">(null);
+  const entitled = authenticated && Boolean(me?.hasEventAccess) && !offline;
+  const meId = me?.id;
+
+  useEffect(() => {
+    if (!entitled || meId === undefined) return;
+    let active = true;
+    readOnboarding()
+      .then((next) => active && setJourney(next))
+      // A failed read never blocks the older sheets: the journey is optional.
+      .catch(() => active && setJourney("failed"));
+    return () => {
+      active = false;
+    };
+  }, [entitled, meId]);
+
+  const steps = journeySteps(journey === "failed" ? null : journey, me);
+  const present =
+    authenticated &&
+    shouldPresentOnboarding({
+      me,
+      offline,
+      navigationReady: Boolean(navigationState?.key),
+      sessionPending,
+      pathname,
+      steps,
+    });
+  const requestedFrom = useRef<string | null>(null);
+  useEffect(() => {
+    if (!present || requestedFrom.current === pathname) return;
+    requestedFrom.current = pathname;
+    router.push(ONBOARDING_PATH);
+  }, [pathname, present, router]);
+  useEffect(() => {
+    if (requestedFrom.current !== pathname) requestedFrom.current = null;
+  }, [pathname]);
+
+  // Until the journey is read (or while it still has steps) the older sheets stay quiet.
+  const olderSheets = journey !== null && steps.length === 0;
+  if (!olderSheets) return null;
+  return (
+    <>
+      <ProfileTasksPrompt authenticated={authenticated} sessionPending={sessionPending} />
+      <NotificationOnboardingPrompt authenticated={authenticated} sessionPending={sessionPending} />
+    </>
+  );
 }
 
 /**
@@ -756,6 +823,10 @@ function RootLayoutNav({
           />
           <Stack.Screen
             name="profile-tasks"
+            options={{ contentStyle: noSidePadding, headerShown: false, ...sheetPresentation }}
+          />
+          <Stack.Screen
+            name="onboarding"
             options={{ contentStyle: noSidePadding, headerShown: false, ...sheetPresentation }}
           />
           <Stack.Screen

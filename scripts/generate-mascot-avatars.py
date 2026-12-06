@@ -35,6 +35,12 @@ ARTWORK = (
 
 OUTPUT.mkdir(exist_ok=True)
 
+
+def save(image, name):
+    # A 256-color palette keeps the flat artwork and ships several times smaller in the apps.
+    image.quantize(256, method=Image.Quantize.FASTOCTREE).save(OUTPUT / name, optimize=True)
+
+
 # Remove the original portrait's blue matte, including blue antialiasing at edges.
 original = Image.open(ROOT / "apps/web/public/onboarding/emilia-portrait.png").convert("RGBA")
 matte = original.getpixel((0, 0))[:3]
@@ -52,9 +58,7 @@ for y in range(original.height):
             )
             pixels.append(rgb + (round(255 * alpha),))
 original.putdata(pixels)
-original.resize((SIZE, SIZE), Image.Resampling.LANCZOS).save(
-    OUTPUT / "emilia-original.png", optimize=True
-)
+save(original.resize((SIZE, SIZE), Image.Resampling.LANCZOS), "emilia-original.png")
 
 for name, bounds, face in ARTWORK:
     image = Image.open(SOURCE / f"{name}.png").convert("RGBA")
@@ -121,4 +125,4 @@ for name, bounds, face in ARTWORK:
             top = round(SIZE * y - art.height * face_y)
         canvas = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
         canvas.alpha_composite(art, (left, top))
-        canvas.save(OUTPUT / f"{name}-{frame}.png", optimize=True)
+        save(canvas, f"{name}-{frame}.png")

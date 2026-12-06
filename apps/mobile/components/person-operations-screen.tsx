@@ -9,6 +9,7 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Platform, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
+import { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
 import { BadgeLinkActions } from "@/components/badge-link-actions";
@@ -51,7 +52,11 @@ import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { radius, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
-import { SCAN_DETAIL_TOP_GAP } from "@/theme/layout-scan-pane";
+import {
+  profileHeroMargins,
+  SCAN_DETAIL_MAX_WIDTH,
+  SCAN_DETAIL_TOP_GAP,
+} from "@/theme/layout-scan-pane";
 import { useOperatorListColumn } from "@/theme/layout-screens";
 
 interface PersonDetails extends ScannerPerson {
@@ -207,6 +212,10 @@ export function PersonOperationsScreen({
   const scrollRef = useRef<ScrollView>(null);
   const scrollViewportRef = useRef<View>(null);
   const scrollOffsetRef = useRef(0);
+  // Pull-down distance past the true top, so the ambient hero stays pinned through the bounce.
+  const heroOverscroll = useSharedValue(0);
+  const heroTopRef = useRef<number | null>(null);
+  const heroDraggedRef = useRef(false);
   const autoScrolledFocusRef = useRef<string | null>(null);
   const [badgeReaderVisible, setBadgeReaderVisible] = useState(false);
   const [badgeCodeMethod, setBadgeCodeMethod] = useState<"manual" | "qr" | null>(null);
@@ -955,18 +964,29 @@ export function PersonOperationsScreen({
           {...trueTop.scrollProps}
           contentInsetAdjustmentBehavior={embedded ? "never" : "automatic"}
           contentContainerStyle={{
-            alignSelf: listColumn.alignSelf,
+            alignSelf: embedded ? "flex-start" : listColumn.alignSelf,
             gap: 22,
-            maxWidth: listColumn.maxWidth,
+            maxWidth: embedded ? SCAN_DETAIL_MAX_WIDTH : listColumn.maxWidth,
             paddingBottom: Math.max(40, tabBarBottomInset + 16),
             paddingHorizontal: CONTENT_PADDING,
             width: listColumn.width,
             paddingTop: contentPaddingTop,
           }}
           onScroll={(event) => {
-            scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
-            onScrollOffset?.(event.nativeEvent.contentOffset.y);
+            const y = event.nativeEvent.contentOffset.y;
+            scrollOffsetRef.current = y;
+            onScrollOffset?.(y);
             trueTop.scrollProps.onScroll(event);
+            // Before the first drag, offsets are the automatic inset settling: their minimum is the top.
+            if (!heroDraggedRef.current) heroTopRef.current = Math.min(heroTopRef.current ?? y, y);
+            heroOverscroll.value = Math.min(0, y - (heroTopRef.current ?? 0));
+          }}
+          onScrollBeginDrag={(event) => {
+            // The inset's scroll event may arrive before this handler attaches; capture the top here.
+            const y = event.nativeEvent.contentOffset.y;
+            heroTopRef.current = Math.min(heroTopRef.current ?? y, y);
+            heroDraggedRef.current = true;
+            trueTop.scrollProps.onScrollBeginDrag?.();
           }}
           style={{ backgroundColor: colors.background, flex: 1 }}
         >
@@ -988,13 +1008,14 @@ export function PersonOperationsScreen({
               pointerEvents="none"
               style={{
                 height: 0,
-                marginHorizontal: -Math.max(CONTENT_PADDING, (viewportWidth - headerWidth) / 2),
+                ...profileHeroMargins(viewportWidth, headerWidth, CONTENT_PADDING, embedded),
               }}
             >
               <ImageHero
                 uri={person.photoUrl}
                 dark={dark}
                 fallback={noPhotoTint}
+                overscroll={heroOverscroll}
                 transition={0}
                 testID="person-hero"
               />

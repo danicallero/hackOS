@@ -701,7 +701,7 @@ Promoted-To: `docs/projects.md` (form definition owns questions and exports)
 Status: active
 Scope: module:mobile
 Source: user-correction
-Date: 2026-10-20
+Date: 2026-12-06
 
 ### Trigger
 Adapting a phone or foldable layout to a large tablet window.
@@ -710,13 +710,15 @@ Adapting a phone or foldable layout to a large tablet window.
 Moved the tab bar to a rail but left the whole navigator capped inside a centered column. Large empty margins remained, while the list and detail competed for the restricted width.
 
 ### Lesson
-A navigation rail alone does not establish a tablet layout. The navigator must use the available window; reading limits belong to the content panes.
+A navigation rail alone does not establish a tablet layout. The navigator must use the available window; reading limits belong to the content panes. A full-bleed hero follows the viewport edges, including
+under transparent chrome, while its readable content follows the pane cap.
 
 ### Action
 Review the outer frame, navigation anchoring, pane widths and header alignment together. Match the navigation canvas to screen backgrounds, including native reserved side columns. Preserve existing smaller foldable geometry when changing the tablet policy.
 
 ### Validation
-Inspect native tablet screenshots at full size and compare foldable portrait/landscape captures. Confirm selection and drafts survive rotation, not just that controls remain on screen.
+Inspect native tablet screenshots at full size and compare foldable portrait/landscape captures. Confirm selection and drafts survive rotation, not just that controls remain on screen. Check the edges of the hero at rest
+and while scrolling.
 
 ### Exceptions
 Sheets and focused single-column editors retain their own readable content bounds.
