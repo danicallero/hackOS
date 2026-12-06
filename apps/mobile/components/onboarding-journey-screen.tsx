@@ -3,6 +3,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { DietaryFields } from "@/components/dietary-fields";
 import {
   ActionButton,
   FloatingGlassButton,
@@ -49,7 +50,7 @@ import {
 import { useRsvps } from "@/lib/rsvps";
 import { useFoodIntolerances } from "@/lib/use-food-intolerances";
 import { useNotificationPreferences } from "@/lib/use-notification-preferences";
-import { colors, space, type } from "@/theme";
+import { colors, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 const TITLES: Record<JourneyStep, MessageKey> = {
@@ -201,7 +202,7 @@ function Progress({ count, index }: { count: number; index: number }) {
                   : position === index
                     ? colors.accent
                     : colors.separator,
-              borderRadius: 3,
+              borderRadius: radius.full,
               flex: 1,
               height: 5,
             }}
@@ -258,7 +259,7 @@ function PointRow({
         style={{
           alignItems: "center",
           backgroundColor: colors.accentSurface,
-          borderRadius: 20,
+          borderRadius: radius.full,
           height: 40,
           justifyContent: "center",
           width: 40,
@@ -371,48 +372,7 @@ function DietaryStep({ onDone }: { onDone: () => void }) {
   if (!dietary) return null;
   return (
     <>
-      <Section>
-        <ToggleRow
-          label={t("noRestrictions")}
-          value={dietary.noRestrictions}
-          onChange={(on) => setDietary((current) => current && setNoRestrictions(current, on))}
-        />
-      </Section>
-      {intolerances.length > 0 ? (
-        <Section title={t("accountFoodIntolerances")}>
-          {intolerances.map((item, position) => (
-            <View key={item.id}>
-              {position > 0 ? <Separator /> : null}
-              <ToggleRow
-                label={item.label[language]}
-                value={dietary.intolerances.includes(item.id)}
-                onChange={(on) =>
-                  setDietary((current) => current && toggleIntolerance(current, item.id, on))
-                }
-              />
-            </View>
-          ))}
-        </Section>
-      ) : null}
-      <Section title={t("accountDietaryNotes")} footer={t("dietaryDataHandlingNote")}>
-        <TextInput
-          accessibilityLabel={t("accountDietaryNotes")}
-          editable={!dietary.noRestrictions}
-          multiline
-          onChangeText={(notes) => setDietary((current) => current && { ...current, notes })}
-          placeholder={t("accountDietaryNotes")}
-          placeholderTextColor={colors.tertiaryLabel}
-          style={{
-            color: dietary.noRestrictions ? colors.tertiaryLabel : colors.label,
-            fontSize: type.callout.fontSize,
-            lineHeight: 22,
-            minHeight: 90,
-            padding: 16,
-            textAlignVertical: "top",
-          }}
-          value={dietary.notes}
-        />
-      </Section>
+      <DietaryFields dietary={dietary} setDietary={setDietary} intolerances={intolerances} />
       {needsAnswer ? (
         <Text style={{ ...type.footnote, color: colors.destructive }}>
           {t("dietaryAnswerRequired")}
