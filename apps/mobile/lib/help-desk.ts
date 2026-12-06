@@ -40,7 +40,7 @@ export interface HelperFilter {
   topicIds: number[];
 }
 
-/** H63: roles and knowledge are multi-select (any of each group); search matches name or topic. */
+/** H63: roles and categories are multi-select (any of each group); search matches name or topic. */
 export function filterHelpers(helpers: HelperCard[], filter: HelperFilter): HelperCard[] {
   const needle = filter.query.trim().toLocaleLowerCase();
   return helpers.filter(
@@ -62,7 +62,12 @@ const CLOCK = { hour: "2-digit", minute: "2-digit" } as const;
 
 /** "10:00–13:00" in the event's time zone. */
 export function clockRange(interval: AvailabilityInterval, language: string): string {
-  return `${formatEventTime(interval.startsAt, language, CLOCK)} – ${formatEventTime(interval.endsAt, language, CLOCK)}`;
+  // An end on a later day names it: "13:30 – Thu 10:00" reads as one overnight stretch.
+  const endFormat =
+    eventDayKey(interval.endsAt) === eventDayKey(interval.startsAt)
+      ? CLOCK
+      : ({ weekday: "short", ...CLOCK } as const);
+  return `${formatEventTime(interval.startsAt, language, CLOCK)} – ${formatEventTime(interval.endsAt, language, endFormat)}`;
 }
 
 /** An event-zone day heading ("Sat 27 Nov"). */
@@ -106,6 +111,26 @@ export function availabilityDays(
     days.set(key, day);
   }
   return [...days.values()];
+}
+
+/**
+ * H62: the days to draw for read-only availability: those where a stretch starts
+ * plus the day an overnight stretch ends on, which has no range of its own.
+ */
+export function overviewDays(
+  intervals: AvailabilityInterval[],
+  language: string,
+): AvailabilityDay[] {
+  const days = new Map(availabilityDays(intervals, language).map((day) => [day.key, day]));
+  for (const interval of intervals) {
+    // The last millisecond: a stretch ending at midnight does not reach the next day.
+    const last = new Date(Date.parse(interval.endsAt) - 1).toISOString();
+    const key = eventDayKey(last);
+    if (!days.has(key)) {
+      days.set(key, { key, label: dayLabel(last, language), ranges: [] });
+    }
+  }
+  return [...days.values()].sort((a, b) => a.key.localeCompare(b.key));
 }
 
 export interface PlanDay extends AvailabilityDay {
@@ -201,6 +226,18 @@ export function dayPieces(
     })
     .filter((piece) => piece.end > piece.start)
     .sort((a, b) => a.start - b.start);
+}
+
+/** Where the current time falls on a day's 24-hour line, or null when that day is not today. */
+export function minuteNow(
+  dayKey: string,
+  now: number = Date.now(),
+  timeZone: string = getEventTimeZone(),
+): number | null {
+  const midnight = dayStart(dayKey, timeZone);
+  if (!Number.isFinite(midnight)) return null;
+  const minute = (now - midnight) / MINUTE;
+  return minute >= 0 && minute < DAY_MINUTES ? minute : null;
 }
 
 /** Minutes of a day line that fall before `notBefore` (the start of hacking), 0..1440. */

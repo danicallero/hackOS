@@ -67,7 +67,7 @@ export function HelpCoverageScreen() {
             </Section>
           ) : null}
           {report.now.topics.length ? (
-            <Section title={t("helpCoverageTopics")}>
+            <Section title={t("helpCoverageCategories")}>
               {report.now.topics.map((topic, index) => (
                 <View key={topic.id}>
                   {index > 0 ? <Separator inset={16} /> : null}

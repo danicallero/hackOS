@@ -516,14 +516,14 @@ alongside. Accounts that can both request and offer help keep both views.
 When space is tight, Contacts moves to overflow; staff scanners remain
 directly accessible (H55).
 
-**H61. Publish my helper profile and knowledge**
+**H61. Publish my helper profile and categories**
 As an accepted mentor, sponsor representative or staff member I want to create
 and publish a helper profile connected to my public profile, edit my bio and
-select the topics I can help with, so participants know what to ask me about.
-My bio is the same on both profiles. Knowledge topics come from one shared,
+select the categories I can help with, so participants know what to ask me about.
+My bio is the same on both profiles. Categories come from one shared,
 searchable catalogue, like the university or degree picker — for example
 Frontend, Angular and Vite — reused by helper profiles and help requests.
-My selected knowledge is visible on my helper profile and when someone views
+My selected categories are visible on my helper profile and when someone views
 my shared public profile. Accepted mentors can prepare their helper profile
 after acceptance; sponsor representatives and staff can do so without a mentor
 application.
@@ -538,16 +538,15 @@ availability interval. Actual presence uses the same attendance/presence
 system as H24.
 
 **H63. Browse helpers at the help desk**
-As a participant I want to browse published helpers, see their bio, knowledge
-topics and stated availability schedule, and find people who can help with a
-topic without first scanning their badge. I can distinguish scheduled
+As a participant I want to browse published helpers, see their bio, categories and stated availability schedule, and find people who can help with a
+category without first scanning their badge. I can distinguish scheduled
 availability from current venue presence. Browsing a helper does not create a
 badge-scan contact or grant access to unrelated private profile data.
 
 **H64. Request help for myself or my team**
 As a participant I want to send a help request for myself or my project team,
-describe what I need, select one or more topics from the shared knowledge
-catalogue and say where we are, so a suitable helper can find us. The topic
+describe what I need, select one or more categories from the shared category
+catalogue and say where we are, so a suitable helper can find us. The category
 picker also offers Other for needs outside the catalogue. I can follow the
 request and see who has claimed it and their meeting instructions; for a team
 request, those updates are visible to the team. I can also pick a specific
@@ -556,16 +555,16 @@ available. The sponsor preference requires a selected challenge.
 
 **H65. Notify suitable helpers and fall back to general help**
 As a participant requesting help I want the system to notify available helpers
-who are currently inside the venue and whose knowledge matches any requested
-topic. Availability follows actual venue presence (H24); the stated intervals (H62)
+who are currently inside the venue and whose categories match any requested
+category. Availability follows actual venue presence (H24); the stated intervals (H62)
 are a plan and do not prevent a published helper inside the venue from receiving requests. If Other is selected, the request goes to all
-available, present helpers, regardless of knowledge. If no available, present
-helper matches the requested knowledge, the system uses that same Other
+available, present helpers, regardless of category. If no available, present
+helper matches the requested category, the system uses that same Other
 fallback rather than leaving the request without a general-help audience.
 Mentors, sponsor representatives and staff with published helper profiles all
 participate in this routing; a scheduled helper outside the venue is not
 counted as present. Sponsors of the chosen challenge are notified regardless of
-topic; if the requester prefers a sponsor and one from the chosen challenge’s company is available, only those sponsors
+category; if the requester prefers a sponsor and one from the chosen challenge’s company is available, only those sponsors
 are notified. A sponsor can choose to be notified of, and see, only requests
 about their own challenges.
 
@@ -581,8 +580,7 @@ verified in-person presence checkpoint for the helper and the requester (H24).
 
 **H67. See helper coverage throughout the event**
 As the organization I want to view helper availability across the event,
-including how many helpers are scheduled at any given time and which knowledge
-topics they cover, so I can identify gaps and plan support. For the current
+including how many helpers are scheduled at any given time and which categories they cover, so I can identify gaps and plan support. For the current
 time I can also distinguish scheduled coverage from helpers actually inside
 the venue, using H24 presence rather than assuming everyone scheduled arrived.
 Mentor, sponsor and staff helpers all count toward coverage.

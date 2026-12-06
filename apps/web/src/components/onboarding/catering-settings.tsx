@@ -21,7 +21,6 @@ import {
   settingsDraftError,
   settingsToDraft,
 } from "@/lib/rsvp";
-import { cn } from "@/lib/utils";
 
 /** What the host needs to fold the RSVP settings into its own Save. */
 export interface RsvpSaveController {

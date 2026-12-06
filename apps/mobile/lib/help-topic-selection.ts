@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import type { HelpTopic } from "./help-desk";
 
 /**
- * H61/H64: the knowledge-topic picker is its own sheet, so the form that opened
+ * H61/H64: the category picker is its own sheet, so the form that opened
  * it and the sheet share one draft selection. The form seeds it on open; the
  * sheet edits it; the form reads it back. Only one form is mounted at a time.
  */

@@ -249,7 +249,7 @@ export function HelpRequestScreen() {
                 <>
                   <Separator />
                   <InfoRow
-                    label={t("helpTopics")}
+                    label={t("helpCategories")}
                     value={[
                       ...request.topics.map((topic) => topic.name),
                       ...(request.other ? [t("helpOther")] : []),

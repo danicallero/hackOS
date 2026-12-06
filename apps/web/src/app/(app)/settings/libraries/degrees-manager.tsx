@@ -4,7 +4,6 @@ import { GraduationCapIcon } from "@phosphor-icons/react/dist/csr/GraduationCap"
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import type { Column } from "@/components/common/data-table";
-import { DataTable } from "@/components/common/data-table";
 import { DegreePicker } from "@/components/common/degree-picker";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
@@ -21,6 +20,7 @@ import { toast } from "@/lib/toast";
 // Curated degree directory: same self-service proposal limits as universities,
 // with staff create, rename and deletion controls in the shared Libraries area.
 import { libraryRowActions } from "./library-row-actions";
+import { LibraryTable } from "./library-table";
 import { LibraryToolbar } from "./library-toolbar";
 
 interface Degree {
@@ -135,14 +135,15 @@ export function DegreesManager() {
         addLabel={t("addDegree")}
         onAdd={() => openEditor(null)}
       />
-      <DataTable
+      <LibraryTable
         columns={columns}
-        data={entries}
-        getRowId={(row) => String(row.id)}
+        entries={entries}
         loading={loading}
-        filteredEmpty={{ active: search.trim().length > 0, onClear: () => setSearch("") }}
-        error={error ? { message: error, onRetry: () => load() } : undefined}
-        empty={{ title: t("noDegreesYetTitle") }}
+        search={search}
+        onClearSearch={() => setSearch("")}
+        error={error}
+        onRetry={() => load()}
+        emptyTitle={t("noDegreesYetTitle")}
         rowActions={(row) =>
           libraryRowActions(t, {
             onEdit: () => openEditor(row),

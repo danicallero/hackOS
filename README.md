@@ -257,4 +257,14 @@ a mobile release are tracked in
 
 ## License
 
-[AGPL-3.0-only](LICENSE.md).
+The source code is released under [AGPL-3.0-only](LICENSE.md).
+
+### What the license does not cover
+
+The AGPL applies to the code only. It does not cover the **HackUDC and GPUL
+brand and artwork**: the names and logos, the hexagon mark, the mascots
+(Emilia and the avatar set) and the illustrations. They are the property of
+GPUL, for and by HackUDC, with all rights reserved, and other events or
+deployments may not use them. A fork replaces them with its own before going
+live. [BRANDING.md](BRANDING.md) lists where each one lives and how the
+branding of a deployment is changed.

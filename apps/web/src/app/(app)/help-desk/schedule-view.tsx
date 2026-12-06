@@ -4,7 +4,14 @@ import { formatEventClock, formatEventDate } from "@/lib/datetime";
 import { useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import type { AvailabilityInterval } from "./model";
-import { DAY_MINUTES, type DayInterval, dayInstant, scheduleDays } from "./schedule";
+import {
+  DAY_MINUTES,
+  type DayInterval,
+  dayInstant,
+  eventDay,
+  minuteOfDay,
+  scheduleDays,
+} from "./schedule";
 
 const TICKS = [0, 6, 12, 18, 24];
 
@@ -153,6 +160,19 @@ function DayTrack({ intervals, labels }: { intervals: DayInterval[]; labels: boo
       </div>
       {labels ? <HourAxis /> : null}
     </div>
+  );
+}
+
+/** A hairline at the current time on a day-wide track; nothing on any other day. */
+export function NowLine({ day, zone }: { day: string; zone: string }) {
+  const now = new Date().toISOString();
+  if (eventDay(now, zone) !== day) return null;
+  return (
+    <span
+      aria-hidden="true"
+      className="bg-foreground pointer-events-none absolute inset-y-0 z-10 w-px shadow-[0_0_0_1px_var(--background)]"
+      style={{ left: `${(minuteOfDay(now, zone) / DAY_MINUTES) * 100}%` }}
+    />
   );
 }
 

@@ -136,9 +136,8 @@ export function RequestRow({
 
 /** Whether a helper can be found right now: their schedule and the venue door (H24) apart. */
 export function helperNowLabel(helper: HelperCard, t: (key: MessageKey) => string): string {
-  return `${t(helper.scheduledNow ? "helpScheduledNow" : "helpNotScheduledNow")} · ${t(
-    helper.present ? "helpInside" : "helpOutside",
-  )}`;
+  const presence = t(helper.present ? "helpInside" : "helpOutside");
+  return helper.scheduledNow ? `${t("helpScheduledNow")} · ${presence}` : presence;
 }
 
 /** H63: a neutral, readable label for the person's actual public role. */
@@ -162,7 +161,7 @@ export function RoleBadge({ role }: { role: string | null }) {
   );
 }
 
-/** H63: the affiliated company is its own profile section before knowledge. */
+/** H63: the affiliated company is its own profile section before categories. */
 export function HelperCompany({ helper }: { helper: HelperCard }) {
   const { t } = useLocale();
   if (!helper.affiliation) return null;
@@ -185,33 +184,49 @@ export function HelperCompany({ helper }: { helper: HelperCard }) {
   );
 }
 
-/** Presence is an explicit label and symbol; the plan is a separate secondary line. */
-export function HelperPresence({ helper }: { helper: HelperCard }) {
+/** Presence is an actual state, never a plan: an explicit label and symbol. */
+export function HelperPresence({
+  helper,
+  compact = false,
+}: {
+  helper: HelperCard;
+  compact?: boolean;
+}) {
   const { t } = useLocale();
   return (
-    <View style={{ gap: space.xxs }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
-        <SymbolView
-          name={helper.present ? "checkmark.circle.fill" : "circle"}
-          tintColor={helper.present ? colors.success : colors.secondaryLabel}
-          size={15}
-          accessible={false}
-        />
-        <Text style={{ ...type.subhead, color: colors.label, fontWeight: "600", flexShrink: 1 }}>
-          {t(helper.present ? "helpInside" : "helpOutside")}
-        </Text>
-      </View>
-      <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
-        {t(helper.scheduledNow ? "helpScheduledNow" : "helpNotScheduledNow")}
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
+      <SymbolView
+        name={helper.present ? "checkmark.circle.fill" : "circle"}
+        tintColor={helper.present ? colors.success : colors.secondaryLabel}
+        size={compact ? 13 : 15}
+        accessible={false}
+      />
+      <Text
+        style={{
+          ...(compact ? type.footnote : type.subhead),
+          color: helper.present ? colors.label : colors.secondaryLabel,
+          fontWeight: "600",
+          flexShrink: 1,
+        }}
+      >
+        {t(
+          compact
+            ? helper.present
+              ? "helpInsideShort"
+              : "helpOutsideShort"
+            : helper.present
+              ? "helpInside"
+              : "helpOutside",
+        )}
       </Text>
     </View>
   );
 }
 
-/** H63: a Contacts-style row with a clear identity, role, company, knowledge and presence. */
+/** H63: a Contacts-style row with a clear identity, role, company and presence. */
 export function HelperRow({ helper, href }: { helper: HelperCard; href: Href }) {
   const { t } = useLocale();
-  const topics = helper.topics.map((topic) => topic.name).join(", ");
+  const identity = [helper.visibleRoleName, helper.affiliation].filter(Boolean).join(" · ");
   return (
     <Link href={href} asChild>
       <PressableFeedback
@@ -221,7 +236,6 @@ export function HelperRow({ helper, href }: { helper: HelperCard; href: Href }) 
           helper.displayName,
           helper.visibleRoleName,
           helper.affiliation,
-          topics,
           helperNowLabel(helper, t),
         ]
           .filter(Boolean)
@@ -242,51 +256,23 @@ export function HelperRow({ helper, href }: { helper: HelperCard; href: Href }) 
               name={helper.displayName}
               uri={helper.photoUrl}
             />
-            {helper.present ? (
-              <View
-                style={{
-                  position: "absolute",
-                  bottom: 0,
-                  right: 0,
-                  backgroundColor: colors.surface,
-                  padding: space.hair,
-                  borderRadius: radius.full,
-                }}
-              >
-                <SymbolView
-                  name="circle.fill"
-                  tintColor={colors.success}
-                  size={8}
-                  accessible={false}
-                />
-              </View>
-            ) : null}
           </View>
         </Link.AppleZoom>
         <View style={{ flex: 1, gap: space.xxs }}>
-          <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
-            <Text style={{ ...type.body, fontWeight: "500", color: colors.label, flex: 1 }}>
+          <View style={{ alignItems: "baseline", flexDirection: "row", gap: space.sm }}>
+            <Text
+              numberOfLines={2}
+              style={{ ...type.body, fontWeight: "500", color: colors.label, flex: 1 }}
+            >
               {helper.displayName}
             </Text>
-            {helper.visibleRoleName ? (
-              <View style={{ maxWidth: "55%", flexShrink: 1 }}>
-                <RoleBadge role={helper.visibleRoleName} />
-              </View>
-            ) : null}
+            <HelperPresence helper={helper} compact />
           </View>
-          {helper.affiliation ? (
+          {identity ? (
             <Text numberOfLines={1} style={{ ...type.subhead, color: colors.secondaryLabel }}>
-              {helper.affiliation}
+              {identity}
             </Text>
           ) : null}
-          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-            <Text
-              numberOfLines={1}
-              style={{ ...type.footnote, color: colors.secondaryLabel, flex: 1 }}
-            >
-              {topics}
-            </Text>
-          </View>
         </View>
         {chevron}
       </PressableFeedback>

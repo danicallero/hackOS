@@ -4,7 +4,6 @@ import { BrainIcon } from "@phosphor-icons/react/dist/csr/Brain";
 import { useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import type { Column } from "@/components/common/data-table";
-import { DataTable } from "@/components/common/data-table";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { SubmitButton } from "@/components/common/submit-button";
@@ -26,6 +25,7 @@ import { normalizeSearchText } from "@/lib/search-text";
 import { expireServerStatePrefix } from "@/lib/server-state";
 import { toast } from "@/lib/toast";
 import { libraryRowActions } from "./library-row-actions";
+import { LibraryTable } from "./library-table";
 import { LibraryToolbar } from "./library-toolbar";
 
 interface Area {
@@ -36,12 +36,12 @@ interface Area {
 }
 
 /**
- * Knowledge areas (H61): the one catalog behind a mentor's areas and the help
+ * Categories (H61): the one catalog behind a mentor's areas and the help
  * desk's topics. Helpers add areas from their own profile; staff with
  * `helpdesk:manage` rename and merge duplicates here and delete an area nobody
  * uses (one in use is merged into another instead).
  */
-export function KnowledgeManager() {
+export function CategoryManager() {
   const { t } = useLocale();
   const [search, setSearch] = useState("");
   const {
@@ -51,10 +51,10 @@ export function KnowledgeManager() {
     stale,
     refetch: load,
   } = useLibraryList(
-    ["libraries", "knowledge"],
+    ["libraries", "categories"],
     async (signal) =>
       (await api.get<{ topics: Area[] }>("/api/helpdesk/topics/manage", { signal })).topics,
-    "couldNotLoadKnowledge",
+    "couldNotLoadCategories",
   );
   const all = data ?? [];
   const entries = useMemo(() => {
@@ -67,7 +67,7 @@ export function KnowledgeManager() {
   const [deleting, setDeleting] = useState<Area | null>(null);
   const [merging, setMerging] = useState<Area | null>(null);
   const [target, setTarget] = useState("");
-  const toastTitle = t("toastKnowledge");
+  const toastTitle = t("toastCategories");
 
   async function run(action: () => Promise<unknown>, success: string, failure: string) {
     setSaving(true);
@@ -88,8 +88,8 @@ export function KnowledgeManager() {
     if (!editing || !name.trim()) return;
     const done = await run(
       () => api.patch(`/api/helpdesk/topics/${editing?.id}`, { name }),
-      t("knowledgeSaved"),
-      t("couldNotSaveKnowledge"),
+      t("categorySaved"),
+      t("couldNotSaveCategory"),
     );
     if (done) setEditing(undefined);
   }
@@ -98,8 +98,8 @@ export function KnowledgeManager() {
     if (
       await run(
         () => api.delete(`/api/helpdesk/topics/${deleting.id}`),
-        t("knowledgeDeleted"),
-        t("couldNotSaveKnowledge"),
+        t("categoryDeleted"),
+        t("couldNotSaveCategory"),
       )
     )
       setDeleting(null);
@@ -108,8 +108,8 @@ export function KnowledgeManager() {
     if (!merging || !target) return;
     const done = await run(
       () => api.post(`/api/helpdesk/topics/${merging.id}/merge`, { targetId: Number(target) }),
-      t("knowledgeMerged"),
-      t("couldNotSaveKnowledge"),
+      t("categoriesMerged"),
+      t("couldNotSaveCategory"),
     );
     if (done) {
       setMerging(null);
@@ -126,11 +126,11 @@ export function KnowledgeManager() {
     },
     {
       id: "usage",
-      header: t("knowledgeUsageColumn"),
+      header: t("categoryUsageColumn"),
       sortValue: (row) => row.helpers + row.requests,
       cell: (row) => (
         <span className="text-muted-foreground">
-          {t("knowledgeUsage", { helpers: row.helpers, requests: row.requests })}
+          {t("categoryUsage", { helpers: row.helpers, requests: row.requests })}
         </span>
       ),
     },
@@ -141,17 +141,18 @@ export function KnowledgeManager() {
       <LibraryToolbar
         search={search}
         onSearchChange={setSearch}
-        searchLabel={t("searchKnowledgePlaceholder")}
+        searchLabel={t("searchCategoriesPlaceholder")}
         count={entries.length}
       />
-      <DataTable
+      <LibraryTable
         columns={columns}
-        data={entries}
-        getRowId={(row) => String(row.id)}
+        entries={entries}
         loading={loading}
-        filteredEmpty={{ active: search.trim().length > 0, onClear: () => setSearch("") }}
-        error={error ? { message: error, onRetry: () => load() } : undefined}
-        empty={{ title: t("noKnowledgeYetTitle") }}
+        search={search}
+        onClearSearch={() => setSearch("")}
+        error={error}
+        onRetry={() => load()}
+        emptyTitle={t("noCategoriesYetTitle")}
         rowActions={(row) =>
           libraryRowActions(t, {
             onEdit: () => {
@@ -159,7 +160,7 @@ export function KnowledgeManager() {
               setName(row.name);
             },
             merge: {
-              label: t("mergeKnowledge"),
+              label: t("mergeCategory"),
               onSelect: () => {
                 setMerging(row);
                 setTarget("");
@@ -173,7 +174,7 @@ export function KnowledgeManager() {
         open={editing !== undefined}
         onOpenChange={(open) => !open && setEditing(undefined)}
         icon={BrainIcon}
-        title={t("renameKnowledgeTitle")}
+        title={t("renameCategoryTitle")}
         footer={
           <>
             <Button type="button" variant="outline" onClick={() => setEditing(undefined)}>
@@ -186,9 +187,9 @@ export function KnowledgeManager() {
         }
       >
         <div className="space-y-2">
-          <Label htmlFor="knowledge-name">{t("name")}</Label>
+          <Label htmlFor="category-name">{t("name")}</Label>
           <Input
-            id="knowledge-name"
+            id="category-name"
             maxLength={60}
             value={name}
             onChange={(event) => setName(event.target.value)}
@@ -198,8 +199,8 @@ export function KnowledgeManager() {
       <AlertModal
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}
-        title={t("deleteKnowledgeTitle")}
-        description={deleting ? t("deleteKnowledgeDesc", { name: deleting.name }) : ""}
+        title={t("deleteCategoryTitle")}
+        description={deleting ? t("deleteCategoryDesc", { name: deleting.name }) : ""}
         cancelLabel={t("cancel")}
         confirmLabel={t("deleteAction")}
         destructive
@@ -214,18 +215,18 @@ export function KnowledgeManager() {
             setTarget("");
           }
         }}
-        title={t("mergeKnowledge")}
-        description={merging ? t("mergeKnowledgeDesc", { name: merging.name }) : ""}
+        title={t("mergeCategory")}
+        description={merging ? t("mergeCategoryDesc", { name: merging.name }) : ""}
         cancelLabel={t("cancel")}
-        confirmLabel={t("mergeKnowledge")}
+        confirmLabel={t("mergeCategory")}
         destructive
         pending={saving}
         onConfirm={merge}
       >
         <div className="space-y-2">
-          <Label htmlFor="knowledge-target">{t("knowledgeToKeep")}</Label>
+          <Label htmlFor="category-target">{t("categoryToKeep")}</Label>
           <Select value={target} onValueChange={setTarget}>
-            <SelectTrigger id="knowledge-target" className="w-full">
+            <SelectTrigger id="category-target" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

@@ -78,7 +78,7 @@ export const sheetPresentation = (
 };
 
 /**
- * H61-H67: the help desk's modal sheets (request form, knowledge picker) share
+ * H61-H67: the help desk's modal sheets (request form, categories picker) share
  * the help desk pages' header: transparent, inline title, soft scroll edge.
  */
 export const helpSheetOptions = {

@@ -67,7 +67,7 @@ export const ERROR_REASONS = {
   MEAL_PLAN_NOT_ELIGIBLE: "meal_plan_not_eligible",
   /** 403: help desk actions need `helpdesk:offer` or an accepted helper application (H61). */
   HELPER_NOT_ELIGIBLE: "helper_not_eligible",
-  /** 409: a knowledge topic in use cannot be deleted; merge it instead (H61). */
+  /** 409: a category in use cannot be deleted; merge it instead (H61). */
   TOPIC_IN_USE: "topic_in_use",
   /** 403: user management cannot publish a person's help desk profile; publishing is their own consent (H61). */
   HELPER_PUBLISH_OWN_CONSENT: "helper_publish_own_consent",
@@ -89,7 +89,7 @@ export const ERROR_REASONS = {
   TOPIC_NAME_TAKEN: "topic_name_taken",
   /** 400: "Other" is a request flag, not a catalog topic (H61, H64). */
   TOPIC_RESERVED: "topic_reserved",
-  /** 400: a referenced knowledge topic does not exist. */
+  /** 400: a referenced category does not exist. */
   TOPIC_UNKNOWN: "topic_unknown",
   /** 400: planned availability intervals overlap (H62). */
   AVAILABILITY_OVERLAP: "availability_overlap",

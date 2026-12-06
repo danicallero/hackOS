@@ -359,6 +359,9 @@ src/
     page.tsx           public landing; signed-in app entry opens /event
   components/
     ui/                shadcn primitives — generated structure + shared tokens
+    auth/              AuthCard shell and the shared sign-in/sign-up/claim fields
+                       (email, password, name, language, form error) — new
+                       unauthenticated forms compose these instead of copying them
     common/            reusable app widgets (the shared library, below)
     layout/            app shell pieces (sidebar, user menu, guards, banners)
     public/            surfaces rendered outside the authed shell (schedule
@@ -1067,7 +1070,7 @@ page header and sibling navigation come from `HelpDeskSectionHeader`
 layout. A helper record renders the same `PersonProfile` as the people reader,
 fed by the API's `profile`. Helpers edit it in My profile → Help desk
 (`settings/profile/helper-section.tsx`: Available to mentor, then the Mentor
-profile: sponsor challenge limit, knowledge, day-by-day availability); Request help is the header action of every help desk
+profile: sponsor challenge limit, categories, day-by-day availability); Request help is the header action of every help desk
 page (`RequestHelpAction`); the
 old `/help-desk/profile` route redirects there and stays reachable for accepted
 mentors before confirmation. See [web help desk](../../docs/help-desk-web.md)

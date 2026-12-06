@@ -277,6 +277,7 @@ export interface InviteLookup {
   redeemedCount: number;
   remainingRedeems: number | null;
   expired: boolean;
+  roleNames: string[];
   /** Whether this claim must supply a shirt size / should show dietary fields (H10). */
   requireShirtSize: boolean;
   requireDietary: boolean;

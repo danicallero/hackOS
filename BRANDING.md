@@ -1,0 +1,26 @@
+# Branding and licensing
+
+hackOS's **code** is licensed under [AGPL-3.0-only](LICENSE.md).
+
+The HackUDC and GPUL **brand and artwork are not covered by that license**.
+They are the property of GPUL, for and by HackUDC, and may not be used by other
+events or deployments. That includes the HackUDC and GPUL names and logos, the
+hexagon mark, the mascots (Emilia and the avatar set), and the illustrations
+(seagull, cloud, wallet pass and certificate art). A fork or another
+event's deployment must replace them with its own before going live.
+
+## Where the HackUDC brand lives
+
+| What | Where |
+|---|---|
+| Palette, typefaces | `apps/web/src/styles/theme.css`, `apps/web/public/fonts` |
+| Hexagon mark and wordmark | `apps/web/public/icons/brand-mark.svg`, `apps/web/src/components/common/brand.tsx`, mobile splash/icon assets |
+| Auth and error illustration | `apps/web/src/lib/brand-artwork.ts`, `apps/web/public/brand`, `apps/web/public/errors` |
+| Cookie notice, onboarding and share-card art | `apps/web/public/ursula-cookie.png`, `apps/web/public/onboarding` |
+| Mascot avatars | `packages/shared/src/mascot-avatars.ts`, `packages/shared/assets/avatars` |
+| Wallet pass, certificate and email art | `apps/api/assets`, `apps/api/src/modules/notifications/templates.ts` |
+
+Not every entry above is configurable yet: the auth and error artwork is
+(`brand-artwork.ts`); the rest are fixed files to be replaced in place until
+they move behind the same kind of registry. See
+[docs/DESIGN.md § Branding a deployment](docs/DESIGN.md#branding-a-deployment).

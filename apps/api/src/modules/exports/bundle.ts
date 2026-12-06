@@ -124,7 +124,7 @@ export async function buildExportBundle(
       [subjectUserId],
     )
   ).rows;
-  // H61-H64: the help desk card (knowledge and stated schedule) and the help
+  // H61-H64: the help desk card (categories and stated schedule) and the help
   // requests the subject opened, without other people's identities.
   const helperProfile =
     (

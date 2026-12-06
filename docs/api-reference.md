@@ -176,7 +176,8 @@ pending task ("Later" hides it for the browser session via `sessionStorage`),
 and My profile shows a sponsor-only Meals section plus an explicit "No
 restrictions" option; the profile form only sends dietary fields when they were
 edited, so saving a name never records an empty dietary answer, and both
-refuse an empty answer unless "No restrictions" is ticked. Both surfaces share
+refuse an empty answer unless "No restrictions" is ticked; the invite claim uses the
+same `DietaryFields` component, so nobody has to type "nothing" into the notes. Both surfaces share
 one copy of the meal plan; a save refused because the plan changed
 (`meal_plan_incomplete`, `meal_plan_locked`, `meal_not_offered`) reloads it.
 
@@ -378,7 +379,7 @@ lives in identity but follows the profile's photo switch. Full detail:
 
 ### helpdesk (H61–H67)
 Help desk: helper profiles (`/api/me/helper-profile`, projected from the
-public profile so the bio is shared), the self-service knowledge catalog,
+public profile so the bio is shared), the self-service category catalog,
 planned availability, browsing helpers, help requests with H65 routing to
 available present helpers (with admin-set opening hours for new requests), single-winner claims and organizer coverage under
 `/api/helpdesk`. Full detail: [`help-desk.md`](./help-desk.md); client
@@ -575,7 +576,9 @@ other event-driven workers are listed separately in `background-workers.md`.
 ### sponsors (H43–H45, H58)
 Enterprises (each with an optional public-logo `priority` — the only tier key, 1 first, e.g. 1 root / 2 admin / 3 user / 4 collaborators — and a `position` manual order inside one priority, set with `POST /api/enterprises/reorder`, which rejects ids of different priorities unless a target `priority` is sent, which moves them into that tier (drag and drop); ties keep that order, then creation order; `kind` (`sponsor`/`collaborator`) is only a label: `GET /api/public/sponsors` returns everything and `?kind=` filters; challenges are not tied to the kind), sponsor (rep) membership on an enterprise, and the
 enterprise-invite-link flow that lets an org self-serve rep accounts without
-staff creating each one by hand. Also owns the sponsor-only FAQ singleton
+staff creating each one by hand. Any invite (email-bound or reusable link) can also be
+redeemed on a signed-in account with `POST /api/invites/link-account` instead of creating
+one; an email-bound invite only links to the verified account holding that address. Also owns the sponsor-only FAQ singleton
 (`GET/PUT /api/sponsor-faq`, H58) — an ordered `items` array, each item either
 a Q&A pair (`kind: 'qa'`) or a free-form text block (`kind: 'text'`), trilingual,
 saved wholesale (same "admin-edited jsonb array" shape as
@@ -663,7 +666,7 @@ Attendance certificates issued by the organization and verifiable by public
 code. Full detail: [`certificates.md`](./certificates.md).
 
 ### form-libraries
-Question-owned catalogs (universities, degrees, knowledge topics) with
+Question-owned catalogs (universities, degrees, categories) with
 participant proposals and `users:write` curation. Full detail: [`form-libraries.md`](./form-libraries.md).
 
 ### github

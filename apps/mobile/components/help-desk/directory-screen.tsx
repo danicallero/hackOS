@@ -12,7 +12,7 @@ import { useHelpResource } from "@/lib/use-help-resource";
 import { HelpPage, HelpText } from "./primitives";
 import { HelperRow } from "./rows";
 
-/** H63: published helpers, searchable by name or knowledge, available ones first (server order). */
+/** H63: published helpers, searchable by name or category, available ones first (server order). */
 export function HelpersScreen() {
   const { t } = useLocale();
   const { me } = useMeContext();
@@ -39,7 +39,7 @@ export function HelpersScreen() {
   const helpers = result.data
     ? filterHelpers(all, { query, kinds: [], roles, topicIds })
     : undefined;
-  // Roles and knowledge present in the list; the menu stays open while they are toggled.
+  // Roles and categories present in the list; the menu stays open while they are toggled.
   const roleOptions = [
     ...new Set(
       all.map((helper) => helper.visibleRoleName).filter((role): role is string => !!role),
@@ -66,7 +66,7 @@ export function HelpersScreen() {
           id: `topic:${topic.id}`,
           label: topic.name,
           selected: topicIds.includes(topic.id),
-          section: t("helpFilterKnowledge"),
+          section: t("helpFilterCategory"),
         })),
         ...(active ? [{ id: "clear", label: t("scheduleFilterClear"), selected: false }] : []),
       ]}
