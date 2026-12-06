@@ -212,6 +212,7 @@ export function HelperPresence({ helper }: { helper: HelperCard }) {
 export function HelperRow({ helper, href }: { helper: HelperCard; href: Href }) {
   const { t } = useLocale();
   const topics = helper.topics.map((topic) => topic.name).join(", ");
+  const identity = [helper.visibleRoleName, helper.affiliation].filter(Boolean).join(" · ");
   return (
     <Link href={href} asChild>
       <PressableFeedback
@@ -264,29 +265,19 @@ export function HelperRow({ helper, href }: { helper: HelperCard; href: Href }) 
           </View>
         </Link.AppleZoom>
         <View style={{ flex: 1, gap: space.xxs }}>
-          <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
-            <Text style={{ ...type.body, fontWeight: "500", color: colors.label, flex: 1 }}>
-              {helper.displayName}
-            </Text>
-            {helper.visibleRoleName ? (
-              <View style={{ maxWidth: "55%", flexShrink: 1 }}>
-                <RoleBadge role={helper.visibleRoleName} />
-              </View>
-            ) : null}
-          </View>
-          {helper.affiliation ? (
+          <Text numberOfLines={2} style={{ ...type.body, fontWeight: "500", color: colors.label }}>
+            {helper.displayName}
+          </Text>
+          {identity ? (
             <Text numberOfLines={1} style={{ ...type.subhead, color: colors.secondaryLabel }}>
-              {helper.affiliation}
+              {identity}
             </Text>
           ) : null}
-          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-            <Text
-              numberOfLines={1}
-              style={{ ...type.footnote, color: colors.secondaryLabel, flex: 1 }}
-            >
+          {topics ? (
+            <Text numberOfLines={1} style={{ ...type.footnote, color: colors.tertiaryLabel }}>
               {topics}
             </Text>
-          </View>
+          ) : null}
         </View>
         {chevron}
       </PressableFeedback>

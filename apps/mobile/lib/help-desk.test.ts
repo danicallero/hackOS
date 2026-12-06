@@ -3,12 +3,15 @@ import helpDeskEn from "@hackos/shared/locales/en/mobile.json";
 import helpDeskEs from "@hackos/shared/locales/es/mobile.json";
 import helpDeskGl from "@hackos/shared/locales/gl/mobile.json";
 import { apiFetch } from "./api";
+import { setEventTimeZone } from "./event-time";
 import {
   canBrowseHelpDesk,
+  clockRange,
   dayPieces,
   helpMutation,
   minuteAt,
   minutesBefore,
+  overviewDays,
   planDays,
   slotInterval,
 } from "./help-desk";
@@ -132,6 +135,21 @@ describe("availability timeline (H62)", () => {
       { index: 0, interval: night, start: 0, end: 120, fromPrev: true, toNext: false },
     ]);
     expect(dayPieces([night], "2026-11-29", zone)).toEqual([]);
+  });
+  it("names the day an overnight stretch ends on and gives it a line of its own", () => {
+    setEventTimeZone(zone);
+    const night = { startsAt: "2026-11-27T12:30:00.000Z", endsAt: "2026-11-28T09:00:00.000Z" };
+    expect(clockRange(night, "en")).toMatch(/Sat/);
+    expect(clockRange({ ...night, endsAt: "2026-11-27T20:00:00.000Z" }, "en")).not.toMatch(/Sat/);
+    expect(overviewDays([night], "en").map((day) => [day.key, day.ranges.length])).toEqual([
+      ["2026-11-27", 1],
+      ["2026-11-28", 0],
+    ]);
+    const untilMidnight = {
+      startsAt: "2026-11-27T12:30:00.000Z",
+      endsAt: "2026-11-27T23:00:00.000Z",
+    };
+    expect(overviewDays([untilMidnight], "en")).toHaveLength(1);
   });
   it("dims only the time before hacking starts", () => {
     const hacking = "2026-11-27T19:00:00.000Z"; // 20:00 in Madrid

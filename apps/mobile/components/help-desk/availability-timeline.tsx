@@ -6,6 +6,7 @@ import {
   type AvailabilityInterval,
   clockRange,
   DAY_MINUTES,
+  type DayPiece,
   dayPieces,
   minuteAt,
   minutesBefore,
@@ -41,31 +42,14 @@ export function AvailabilityTimeline({
   onEdit: (index: number) => void;
 }) {
   const { t, language } = useLocale();
-  const [width, setWidth] = useState(0);
   return (
     <View style={{ gap: 16, paddingHorizontal: 16, paddingVertical: 14 }}>
       {days.map((day) => {
         const pieces = dayPieces(intervals, day.key);
         const dimmed = minutesBefore(day.key, notBefore);
-        // Each stretch is named once, on the day it starts.
-        const summary = pieces
-          .filter((piece) => !piece.fromPrev)
-          .map((piece) => clockRange(piece.interval, language))
-          .join(", ");
         return (
           <View key={day.key} style={{ gap: 8 }}>
-            <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
-              <AppText variant="subhead" style={{ fontWeight: "600" }}>
-                {day.label}
-              </AppText>
-              <AppText
-                variant="subhead"
-                tone="secondary"
-                numberOfLines={1}
-                style={{ flex: 1, fontVariant: ["tabular-nums"], textAlign: "right" }}
-              >
-                {summary}
-              </AppText>
+            <DayHeading label={day.label} summary={stretchSummary(pieces, language)}>
               <PressableFeedback
                 feedback="opacity"
                 accessibilityRole="button"
@@ -75,85 +59,188 @@ export function AvailabilityTimeline({
               >
                 <SymbolView name="plus.circle.fill" size={24} tintColor={colors.accent} />
               </PressableFeedback>
-            </View>
-            <Pressable
-              accessible={false}
-              onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-              onPress={(event) => onAdd(day, minuteAt(event.nativeEvent.locationX, width))}
-              style={{
-                backgroundColor: colors.elevatedSurface,
-                borderCurve: "continuous",
-                borderRadius: radius.chip,
-                height: TRACK_HEIGHT,
-                overflow: "hidden",
-              }}
-            >
-              {dimmed > 0 ? (
-                <View
-                  pointerEvents="none"
-                  style={{
-                    backgroundColor: colors.separator,
-                    bottom: 0,
-                    left: 0,
-                    opacity: 0.6,
-                    position: "absolute",
-                    top: 0,
-                    width: percent(dimmed),
-                  }}
-                />
-              ) : null}
-              {[6, 12, 18].map((hour) => (
-                <View
-                  key={hour}
-                  pointerEvents="none"
-                  style={{
-                    backgroundColor: colors.separator,
-                    bottom: 0,
-                    left: percent(hour * 60),
-                    position: "absolute",
-                    top: 0,
-                    width: 1,
-                  }}
-                />
-              ))}
-              {pieces.map((piece) => (
-                <Pressable
-                  key={piece.index}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${day.label}, ${clockRange(piece.interval, language)}`}
-                  // A half-hour stretch is only a few points wide.
-                  hitSlop={{ bottom: 4, left: 8, right: 8, top: 4 }}
-                  onPress={() => onEdit(piece.index)}
-                  style={{
-                    backgroundColor: colors.accent,
-                    borderBottomLeftRadius: piece.fromPrev ? 0 : 6,
-                    borderBottomRightRadius: piece.toNext ? 0 : 6,
-                    borderCurve: "continuous",
-                    borderTopLeftRadius: piece.fromPrev ? 0 : 6,
-                    borderTopRightRadius: piece.toNext ? 0 : 6,
-                    bottom: 4,
-                    left: percent(piece.start),
-                    position: "absolute",
-                    top: 4,
-                    width: percent(piece.end - piece.start),
-                  }}
-                />
-              ))}
-            </Pressable>
+            </DayHeading>
+            <DayTrack
+              dayLabel={day.label}
+              pieces={pieces}
+              dimmed={dimmed}
+              language={language}
+              onTouch={(minute) => onAdd(day, minute)}
+              onEdit={onEdit}
+            />
           </View>
         );
       })}
-      <View
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={{ flexDirection: "row", justifyContent: "space-between", marginTop: -8 }}
+      <HourScale />
+    </View>
+  );
+}
+
+/** Each stretch is named once, on the day it starts. */
+function stretchSummary(pieces: DayPiece[], language: string): string {
+  return pieces
+    .filter((piece) => !piece.fromPrev)
+    .map((piece) => clockRange(piece.interval, language))
+    .join(", ");
+}
+
+function DayHeading({
+  label,
+  summary,
+  children,
+}: {
+  label: string;
+  summary: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
+      <AppText variant="subhead" style={{ fontWeight: "600" }}>
+        {label}
+      </AppText>
+      <AppText
+        variant="subhead"
+        tone="secondary"
+        numberOfLines={1}
+        style={{ flex: 1, fontVariant: ["tabular-nums"], textAlign: "right" }}
       >
-        {[0, 6, 12, 18, 24].map((hour) => (
-          <AppText key={hour} variant="caption" tone="secondary">
-            {hour}
-          </AppText>
-        ))}
-      </View>
+        {summary}
+      </AppText>
+      {children}
+    </View>
+  );
+}
+
+/** One day's 24-hour line: stretches marked, the time before hacking dimmed; touchable only when handlers are given. */
+export function DayTrack({
+  dayLabel,
+  pieces,
+  dimmed,
+  language,
+  onTouch,
+  onEdit,
+}: {
+  dayLabel: string;
+  pieces: DayPiece[];
+  dimmed: number;
+  language: string;
+  onTouch?: (minute: number) => void;
+  onEdit?: (index: number) => void;
+}) {
+  const [width, setWidth] = useState(0);
+  return (
+    <Pressable
+      accessible={false}
+      disabled={!onTouch}
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      onPress={(event) => onTouch?.(minuteAt(event.nativeEvent.locationX, width))}
+      style={{
+        backgroundColor: colors.elevatedSurface,
+        borderCurve: "continuous",
+        borderRadius: radius.chip,
+        height: TRACK_HEIGHT,
+        overflow: "hidden",
+      }}
+    >
+      {dimmed > 0 ? (
+        <View
+          pointerEvents="none"
+          style={{
+            backgroundColor: colors.separator,
+            bottom: 0,
+            left: 0,
+            opacity: 0.6,
+            position: "absolute",
+            top: 0,
+            width: percent(dimmed),
+          }}
+        />
+      ) : null}
+      {[6, 12, 18].map((hour) => (
+        <View
+          key={hour}
+          pointerEvents="none"
+          style={{
+            backgroundColor: colors.separator,
+            bottom: 0,
+            left: percent(hour * 60),
+            position: "absolute",
+            top: 0,
+            width: 1,
+          }}
+        />
+      ))}
+      {pieces.map((piece) => (
+        <Pressable
+          key={piece.index}
+          accessible={onEdit !== undefined}
+          accessibilityRole={onEdit ? "button" : undefined}
+          accessibilityLabel={`${dayLabel}, ${clockRange(piece.interval, language)}`}
+          disabled={!onEdit}
+          // A half-hour stretch is only a few points wide.
+          hitSlop={{ bottom: 4, left: 8, right: 8, top: 4 }}
+          onPress={() => onEdit?.(piece.index)}
+          style={{
+            backgroundColor: colors.accent,
+            borderBottomLeftRadius: piece.fromPrev ? 0 : 6,
+            borderBottomRightRadius: piece.toNext ? 0 : 6,
+            borderCurve: "continuous",
+            borderTopLeftRadius: piece.fromPrev ? 0 : 6,
+            borderTopRightRadius: piece.toNext ? 0 : 6,
+            bottom: 4,
+            left: percent(piece.start),
+            position: "absolute",
+            top: 4,
+            width: percent(piece.end - piece.start),
+          }}
+        />
+      ))}
+    </Pressable>
+  );
+}
+
+/** The hours beneath the last line. */
+export function HourScale() {
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ flexDirection: "row", justifyContent: "space-between", marginTop: -8 }}
+    >
+      {[0, 6, 12, 18, 24].map((hour) => (
+        <AppText key={hour} variant="caption" tone="secondary">
+          {hour}
+        </AppText>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * Planned availability read-only (H62, H63): the same day lines as the editor,
+ * with each stretch named once, on the day it starts.
+ */
+export function AvailabilityOverview({
+  days,
+  intervals,
+  language,
+}: {
+  days: { key: string; label: string }[];
+  intervals: AvailabilityInterval[];
+  language: string;
+}) {
+  return (
+    <View style={{ gap: 16, paddingHorizontal: 16, paddingVertical: 14 }}>
+      {days.map((day) => {
+        const pieces = dayPieces(intervals, day.key);
+        return (
+          <View key={day.key} style={{ gap: 8 }}>
+            <DayHeading label={day.label} summary={stretchSummary(pieces, language)} />
+            <DayTrack dayLabel={day.label} pieces={pieces} dimmed={0} language={language} />
+          </View>
+        );
+      })}
+      <HourScale />
     </View>
   );
 }

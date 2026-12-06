@@ -1929,7 +1929,9 @@ screen and only a user pull spins the refresh control.
 avatar that collapses into the Dynamic Island — fed by
 `GET /api/helpdesk/helpers/:id` (`profile` has the directory entry's shape), plus
 one "Planned availability" section: a Now row (scheduled vs inside the venue,
-H24) and one row per event day. Editing happens in the same public profile
+H24) and the editor's 24-hour day lines read-only (`AvailabilityOverview`); a stretch
+past midnight names its end day ("13:30 – Thu 10:00") and continues on the next day's
+line. Editing happens in the same public profile
 editor: `components/help-desk/helper-profile-section.tsx` sits under the card
 for eligible helpers, as a **Help desk** section under the card and its share
 switch (there is no separate help desk page: `/helper-profile` is the same
@@ -1958,10 +1960,10 @@ be available before the hacking time (checked on the client and by the API). Sav
 are optimistic (controls never disable or fade while one is in flight, so toggles
 do not flicker); the server's last answer replaces the guess.
 
-**Directory (H63).** The Support team: photo rows with the role (a sponsor's
-company), categories and a scheduled / inside-the-venue line, the same native header
+**Directory (H63).** The Support team: photo rows with the name over a
+"role · company" line and the categories, presence on the avatar, the same native header
 search as People, and Schedule's persistent `FilterMenu` beside it (Role and
-Knowledge multi-selects over the loaded list, `filterHelpers` in
+Category multi-selects over the loaded list, `filterHelpers` in
 `lib/help-desk.ts`). The root's first row opens it with "N available".
 
 The Request help sheet (H64) keeps its `ScrollView` directly under the native

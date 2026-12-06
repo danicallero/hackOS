@@ -11,6 +11,7 @@ import { useCvViewer } from "@/components/cv-viewer";
 import { DiaryNoteEditor } from "@/components/diary-note-editor";
 import { FavouriteStar } from "@/components/favourite-star";
 import { FloatingBackButton } from "@/components/floating-back-button";
+import { AvailabilityOverview } from "@/components/help-desk/availability-timeline";
 import { HelperCompany, HelperPresence } from "@/components/help-desk/rows";
 import { EmptyState, InfoRow, Section, Separator, StatusPill } from "@/components/native-ui";
 import { PersonAvatar } from "@/components/person-avatar";
@@ -37,7 +38,7 @@ import { ApiError, apiFetch } from "@/lib/api";
 import type { DiaryEntry } from "@/lib/diary";
 import type { DirectoryEntry } from "@/lib/directory";
 import { haptic } from "@/lib/haptics";
-import { availabilityDays, type HelperDetail } from "@/lib/help-desk";
+import { type HelperDetail, overviewDays } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { mascotBackgroundRgb } from "@/lib/mascot-avatar";
 import { safeBack } from "@/lib/navigation";
@@ -530,15 +531,12 @@ export function PersonProfileScreen({
                       <View style={{ padding: 16 }}>
                         <HelperPresence helper={helper} />
                       </View>
-                      {availabilityDays(helper.availability, language).map((day) => (
-                        <View key={day.key}>
-                          <Separator inset={16} />
-                          <InfoRow
-                            label={day.label}
-                            value={day.ranges.map((range) => range.label).join(", ")}
-                          />
-                        </View>
-                      ))}
+                      <Separator inset={16} />
+                      <AvailabilityOverview
+                        days={overviewDays(helper.availability, language)}
+                        intervals={helper.availability}
+                        language={language}
+                      />
                     </Section>
                   ) : null}
 
