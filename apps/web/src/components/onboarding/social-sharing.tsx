@@ -79,6 +79,8 @@ export interface SocialSharingProps {
   photoAction?: React.ReactNode;
   /** Onboarding layout: the preview beside three numbered actions (format, photo, post). */
   guided?: boolean;
+  /** Guided layout only: a line under the post actions. */
+  postNote?: React.ReactNode;
 }
 
 export type ShareFormat = "landscape" | "square" | "portrait" | "story";
@@ -987,6 +989,7 @@ export function SocialSharing({
   hideTitle = false,
   photoAction,
   guided = false,
+  postNote,
 }: SocialSharingProps) {
   const { language } = useLocale();
   const copy = copyFragments[language];
@@ -1147,114 +1150,117 @@ export function SocialSharing({
               </p>
             )}
           </div>
-          <ol className="space-y-5">
-            <li className="space-y-2">
-              <p className="type-label flex items-center gap-2">
-                <span className="bg-primary/10 text-primary flex size-5 items-center justify-center rounded-full text-xs tabular-nums">
-                  1
-                </span>
-                {copy.format}
-              </p>
-              <fieldset className="flex flex-wrap gap-1 -ml-2">
-                {formats.map(({ value, label }) => (
-                  <label
-                    key={value}
-                    className={cn(
-                      "type-label inline-flex h-[var(--control-height-compact)] cursor-pointer items-center rounded-button px-3 transition-colors",
-                      "has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
-                      format === value
-                        ? "bg-secondary text-secondary-foreground"
-                        : "text-muted-foreground hover:bg-muted",
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      name={`${ids}-format`}
-                      value={value}
-                      checked={format === value}
-                      onChange={() => setFormat(value)}
-                      className="sr-only"
-                    />
-                    {label}
-                  </label>
-                ))}
-              </fieldset>
-            </li>
-            <li className="space-y-2">
-              <p className="type-label flex items-center gap-2">
-                <span className="bg-primary/10 text-primary flex size-5 items-center justify-center rounded-full text-xs tabular-nums">
-                  2
-                </span>
-                {copy.stepPhoto}
-              </p>
-              {photoAction}
-            </li>
-            <li className="space-y-2">
-              <p className="type-label flex items-center gap-2">
-                <span className="bg-primary/10 text-primary flex size-5 items-center justify-center rounded-full text-xs tabular-nums">
-                  3
-                </span>
-                {copy.stepPost}
-              </p>
-              <div className="flex flex-col-reverse gap-2">
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="outline" disabled={!blob} className="w-full">
-                      <ShareNetworkIcon aria-hidden />
-                      {copy.shareMenu}
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-64">
-                    <DropdownMenuLabel className="text-muted-foreground text-xs font-normal text-pretty">
-                      {copy.attachNote}
-                    </DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem asChild>
-                      <a
-                        href={linkedInShareUrl(caption)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={shareOnNetwork(linkedInShareUrl(caption), copy.linkedin)}
-                      >
-                        <LinkedinLogoIcon aria-hidden />
-                        {copy.linkedin}
-                      </a>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <a
-                        href={xShareUrl(caption)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={shareOnNetwork(xShareUrl(caption), copy.x)}
-                      >
-                        <XLogoIcon aria-hidden />
-                        {copy.x}
-                      </a>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => void copyCaption()}>
-                      <CopyIcon aria-hidden />
-                      {copy.copy}
-                    </DropdownMenuItem>
-                    {canShareFile && (
-                      <DropdownMenuItem onSelect={() => void nativeShare()}>
+          <div className="space-y-4">
+            <ol className="space-y-5">
+              <li className="space-y-2">
+                <p className="type-label flex items-center gap-2">
+                  <span className="bg-primary/10 text-primary flex size-5 items-center justify-center rounded-full text-xs tabular-nums">
+                    1
+                  </span>
+                  {copy.format}
+                </p>
+                <fieldset className="flex flex-wrap gap-1 -ml-2">
+                  {formats.map(({ value, label }) => (
+                    <label
+                      key={value}
+                      className={cn(
+                        "type-label inline-flex h-[var(--control-height-compact)] cursor-pointer items-center rounded-button px-3 transition-colors",
+                        "has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
+                        format === value
+                          ? "bg-secondary text-secondary-foreground"
+                          : "text-muted-foreground hover:bg-muted",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name={`${ids}-format`}
+                        value={value}
+                        checked={format === value}
+                        onChange={() => setFormat(value)}
+                        className="sr-only"
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </fieldset>
+              </li>
+              <li className="space-y-2">
+                <p className="type-label flex items-center gap-2">
+                  <span className="bg-primary/10 text-primary flex size-5 items-center justify-center rounded-full text-xs tabular-nums">
+                    2
+                  </span>
+                  {copy.stepPhoto}
+                </p>
+                {photoAction}
+              </li>
+              <li className="space-y-2">
+                <p className="type-label flex items-center gap-2">
+                  <span className="bg-primary/10 text-primary flex size-5 items-center justify-center rounded-full text-xs tabular-nums">
+                    3
+                  </span>
+                  {copy.stepPost}
+                </p>
+                <div className="flex flex-col-reverse gap-2">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline" disabled={!blob} className="w-full">
                         <ShareNetworkIcon aria-hidden />
-                        {copy.share}
+                        {copy.shareMenu}
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-64">
+                      <DropdownMenuLabel className="text-muted-foreground text-xs font-normal text-pretty">
+                        {copy.attachNote}
+                      </DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem asChild>
+                        <a
+                          href={linkedInShareUrl(caption)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={shareOnNetwork(linkedInShareUrl(caption), copy.linkedin)}
+                        >
+                          <LinkedinLogoIcon aria-hidden />
+                          {copy.linkedin}
+                        </a>
                       </DropdownMenuItem>
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                <Button
-                  variant={acted ? "outline" : "default"}
-                  onClick={() => void download()}
-                  disabled={!blob}
-                  className="w-full"
-                >
-                  <DownloadSimpleIcon aria-hidden />
-                  {copy.download}
-                </Button>
-              </div>
-            </li>
-          </ol>
+                      <DropdownMenuItem asChild>
+                        <a
+                          href={xShareUrl(caption)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={shareOnNetwork(xShareUrl(caption), copy.x)}
+                        >
+                          <XLogoIcon aria-hidden />
+                          {copy.x}
+                        </a>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => void copyCaption()}>
+                        <CopyIcon aria-hidden />
+                        {copy.copy}
+                      </DropdownMenuItem>
+                      {canShareFile && (
+                        <DropdownMenuItem onSelect={() => void nativeShare()}>
+                          <ShareNetworkIcon aria-hidden />
+                          {copy.share}
+                        </DropdownMenuItem>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                  <Button
+                    variant={acted ? "outline" : "default"}
+                    onClick={() => void download()}
+                    disabled={!blob}
+                    className="w-full"
+                  >
+                    <DownloadSimpleIcon aria-hidden />
+                    {copy.download}
+                  </Button>
+                </div>
+              </li>
+            </ol>
+            {postNote}
+          </div>
         </div>
         {onContinue && (
           <div className="flex justify-end border-t pt-4">

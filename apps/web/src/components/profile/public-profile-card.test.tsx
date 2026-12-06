@@ -474,6 +474,20 @@ describe("PublicProfileCard", () => {
     expect(onFinished).toHaveBeenCalledOnce();
   });
 
+  it("walks why, what it shows and about you, and only Create writes", async () => {
+    vi.mocked(api.get).mockResolvedValue(profile());
+    const onFinished = vi.fn();
+    await render(<PublicProfileCard onboarding={{ onFinished, onLater: vi.fn() }} />);
+    await press("networkingOnboardingSetUp");
+    await press("onboardingNext");
+    expect(api.put).not.toHaveBeenCalled();
+    expect(onFinished).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("networkingOnboardingCreate");
+    vi.mocked(api.put).mockResolvedValue(profile({ directoryVisible: true }));
+    await press("networkingOnboardingCreate");
+    expect(onFinished).toHaveBeenCalledWith("create");
+  });
+
   it("the hidden-profile choice records no sharing without a manual toggle", async () => {
     vi.mocked(api.get).mockResolvedValue(profile());
     const onFinished = vi.fn();

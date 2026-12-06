@@ -1,14 +1,17 @@
 "use client";
 
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
+import { AddressBookIcon } from "@phosphor-icons/react/dist/csr/AddressBook";
 import { FilePdfIcon } from "@phosphor-icons/react/dist/csr/FilePdf";
+import { ToggleRightIcon } from "@phosphor-icons/react/dist/csr/ToggleRight";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
+import { UsersThreeIcon } from "@phosphor-icons/react/dist/csr/UsersThree";
 import { useEffect, useId, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { FormActions } from "@/components/common/form-actions";
 import { SectionCard } from "@/components/common/section-card";
-import { Explainer } from "@/components/onboarding/explainer";
+import { WhyIntro } from "@/components/onboarding/why-intro";
 import { CvViewer } from "@/components/profile/cv-viewer";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
 import {
@@ -127,7 +130,8 @@ export function PublicProfileCard({
   // Unsaved edits; null means the form shows the stored settings.
   const [edits, setEdits] = useState<Settings | null>(null);
   // Journey only: the first screen explains and asks; the fields open once the person wants a profile.
-  const [editing, setEditing] = useState(false);
+  const [phase, setPhase] = useState<"why" | "shows" | "about">("why");
+  const editing = phase !== "why";
   const [savingChoice, setSavingChoice] = useState<"create" | "hidden" | null>(null);
   const pending = savingChoice !== null;
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -296,7 +300,7 @@ export function PublicProfileCard({
               >
                 {t("networkingOnboardingHidden")}
               </Button>
-              <Button type="button" disabled={pending} onClick={() => setEditing(true)}>
+              <Button type="button" disabled={pending} onClick={() => setPhase("shows")}>
                 {t("networkingOnboardingSetUp")}
               </Button>
             </div>
@@ -306,13 +310,24 @@ export function PublicProfileCard({
                 type="button"
                 variant="ghost"
                 disabled={pending}
-                onClick={() => setEditing(false)}
+                onClick={() => setPhase(phase === "about" ? "shows" : "why")}
               >
                 {t("onboardingBack")}
               </Button>
-              <Button type="submit" disabled={pending} loading={savingChoice === "create"}>
-                {t("networkingOnboardingCreate")}
-              </Button>
+              {phase === "shows" ? (
+                <Button key="next" type="button" onClick={() => setPhase("about")}>
+                  {t("onboardingNext")}
+                </Button>
+              ) : (
+                <Button
+                  key="create"
+                  type="submit"
+                  disabled={pending}
+                  loading={savingChoice === "create"}
+                >
+                  {t("networkingOnboardingCreate")}
+                </Button>
+              )}
             </div>
           ) : (
             <FormActions
@@ -337,13 +352,24 @@ export function PublicProfileCard({
           </div>
           {onboarding ? (
             !editing && (
-              <div className="space-y-3">
-                <p className="text-pretty">{t("publicProfileExplainIntro")}</p>
-                <Explainer
-                  items={[
-                    { question: "publicProfileQ1", answer: "publicProfileA1" },
-                    { question: "publicProfileQ2", answer: "publicProfileA2" },
-                    { question: "publicProfileQ3", answer: "publicProfileA3" },
+              <div className="space-y-5">
+                <WhyIntro
+                  points={[
+                    {
+                      icon: UsersThreeIcon,
+                      title: "publicProfileWhy1Title",
+                      body: "publicProfileWhy1Body",
+                    },
+                    {
+                      icon: AddressBookIcon,
+                      title: "publicProfileWhy2Title",
+                      body: "publicProfileWhy2Body",
+                    },
+                    {
+                      icon: ToggleRightIcon,
+                      title: "publicProfileWhy3Title",
+                      body: "publicProfileWhy3Body",
+                    },
                   ]}
                 />
                 <p className="text-muted-foreground text-sm text-pretty">
@@ -374,36 +400,44 @@ export function PublicProfileCard({
                 !fieldsOpen && "opacity-55",
               )}
             >
-              {onboarding && <h3 className="type-label pt-2">{t("publicProfileShowsHeading")}</h3>}
-              <ProfileVisibilityFields settings={settings} onChange={update} className="" rows />
-              <ProfileTextFields
-                settings={settings}
-                onChange={update}
-                ownAccount
-                githubStatus={githubStatus.data ?? null}
-                className={
-                  onboarding
-                    ? "grid items-start gap-4 sm:grid-cols-2"
-                    : "grid items-start gap-4 @xl:grid-cols-2"
-                }
-              />
-              {(!onboarding || profile.cv?.source === "application") && (
-                <CvField
-                  cv={profile.cv}
-                  ownerName={displayName(me, true)}
-                  shareCv={settings.shareCv}
-                  onShareChange={(shareCv) => update({ shareCv })}
-                  onSaved={(next) => {
-                    commit(next);
-                    // A removed CV is no longer shared; drop a pending share too.
-                    if (!next.cv) {
-                      setEdits((current) =>
-                        current?.shareCv ? { ...current, shareCv: false } : current,
-                      );
-                    }
-                  }}
+              <div hidden={onboarding && phase === "about"} className="space-y-3">
+                {onboarding && <h3 className="type-label">{t("publicProfileShowsHeading")}</h3>}
+                <ProfileVisibilityFields settings={settings} onChange={update} className="" rows />
+              </div>
+              <div
+                hidden={onboarding && phase === "shows"}
+                className="min-w-0 space-y-(--space-within-section)"
+              >
+                {onboarding && <h3 className="type-label">{t("publicProfileAboutHeading")}</h3>}
+                <ProfileTextFields
+                  settings={settings}
+                  onChange={update}
+                  ownAccount
+                  githubStatus={githubStatus.data ?? null}
+                  className={
+                    onboarding
+                      ? "grid items-start gap-4 sm:grid-cols-2"
+                      : "grid items-start gap-4 @xl:grid-cols-2"
+                  }
                 />
-              )}
+                {(!onboarding || profile.cv?.source === "application") && (
+                  <CvField
+                    cv={profile.cv}
+                    ownerName={displayName(me, true)}
+                    shareCv={settings.shareCv}
+                    onShareChange={(shareCv) => update({ shareCv })}
+                    onSaved={(next) => {
+                      commit(next);
+                      // A removed CV is no longer shared; drop a pending share too.
+                      if (!next.cv) {
+                        setEdits((current) =>
+                          current?.shareCv ? { ...current, shareCv: false } : current,
+                        );
+                      }
+                    }}
+                  />
+                )}
+              </div>
             </fieldset>
           )}
         </fieldset>

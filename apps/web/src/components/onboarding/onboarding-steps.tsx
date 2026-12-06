@@ -1,6 +1,9 @@
 "use client";
 
 import type { OnboardingAction, OnboardingStep } from "@hackos/shared/onboarding";
+import { CalendarCheckIcon } from "@phosphor-icons/react/dist/csr/CalendarCheck";
+import { ChatsCircleIcon } from "@phosphor-icons/react/dist/csr/ChatsCircle";
+import { HandHeartIcon } from "@phosphor-icons/react/dist/csr/HandHeart";
 import Link from "next/link";
 import {
   createContext,
@@ -15,7 +18,6 @@ import { AvailabilityEditor } from "@/app/(app)/help-desk/availability-editor";
 import { ContextualError } from "@/components/common/contextual-error";
 import { Spinner } from "@/components/common/spinner";
 import { Confetti } from "@/components/onboarding/confetti";
-import { Explainer } from "@/components/onboarding/explainer";
 import {
   emailChoiceItems,
   initialEmailChoices,
@@ -23,6 +25,7 @@ import {
 } from "@/components/onboarding/notification-choices";
 import { useShareEvent } from "@/components/onboarding/share-card-preview";
 import { SocialSharing } from "@/components/onboarding/social-sharing";
+import { WhyIntro } from "@/components/onboarding/why-intro";
 import { MentorProfileEditor } from "@/components/profile/mentor-profile-editor";
 import { PersonalDetails } from "@/components/profile/personal-details";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
@@ -115,11 +118,17 @@ export const STEP_DESCRIPTIONS: Partial<Record<OnboardingStep, MessageKey>> = {
 };
 
 /** Steps whose answers live in My profile: say where to change them afterwards. */
-export function ChangeLaterNote({ tab }: { tab: string }) {
+export function ChangeLaterNote({
+  tab,
+  label = "onboardingEditLater",
+}: {
+  tab: string;
+  label?: MessageKey;
+}) {
   const { t } = useLocale();
   return (
     <p className="text-muted-foreground text-sm text-pretty">
-      {t("onboardingEditLater")}{" "}
+      {t(label)}{" "}
       <Link className="underline underline-offset-4" href={`/settings/profile?tab=${tab}`}>
         {t("myProfile")}
       </Link>
@@ -212,30 +221,86 @@ export function NetworkingStep({ decide }: StepProps) {
   );
 }
 
+/** Why first (with the opt-out), then what the mentor helps with, then when; reaching the end publishes. */
 export function MentorStep(props: StepProps) {
   const { t } = useLocale();
   const own = useOwnHelperProfile();
   const [dirty, setDirty] = useState(false);
+  const [phase, setPhase] = useState<"why" | "what" | "when">("why");
   const root = useFormSubmit(dirty);
+  const submit = () => root.current?.querySelector("form")?.requestSubmit();
   return (
     <div ref={root} className="space-y-6">
-      <Explainer
-        items={[
-          { question: "mentorQ1", answer: "mentorA1" },
-          { question: "mentorQ2", answer: "mentorA2" },
-          { question: "mentorQ3", answer: "mentorA3" },
-        ]}
-      />
-      <MentorProfileEditor
-        onDirtyChange={setDirty}
-        onSaved={() => props.decide("complete")}
-        // When the mentor plans to be at the venue; each change saves on its own (H62).
-        extra={
-          own.data?.eligible ? <AvailabilityEditor profile={own.data} onSaved={own.mutate} /> : null
-        }
-        submitLabel={t("onboardingContinue")}
-        actions={<StepAlternatives {...props} />}
-      />
+      {phase === "why" && (
+        <>
+          <WhyIntro
+            points={[
+              { icon: HandHeartIcon, title: "mentorWhy1Title", body: "mentorWhy1Body" },
+              { icon: ChatsCircleIcon, title: "mentorWhy2Title", body: "mentorWhy2Body" },
+              { icon: CalendarCheckIcon, title: "mentorWhy3Title", body: "mentorWhy3Body" },
+            ]}
+          />
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {props.allowed.includes("defer") && (
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={props.pending}
+                onClick={() => props.decide("defer")}
+              >
+                {t("onboardingLater")}
+              </Button>
+            )}
+            {props.allowed.includes("skip") && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={props.pending}
+                onClick={() => props.decide("skip")}
+              >
+                {t("onboardingNoThanks")}
+              </Button>
+            )}
+            <Button type="button" onClick={() => setPhase("what")}>
+              {t("onboardingMentorYes")}
+            </Button>
+          </div>
+        </>
+      )}
+      <div hidden={phase === "why"}>
+        <MentorProfileEditor
+          onDirtyChange={setDirty}
+          onSaved={() => props.decide("complete")}
+          guidedPhase={phase === "when" ? "when" : "what"}
+          publishOnSave={phase === "when"}
+          // When the mentor plans to be at the venue; each change saves on its own (H62).
+          extra={
+            own.data?.eligible ? (
+              <AvailabilityEditor profile={own.data} onSaved={own.mutate} />
+            ) : null
+          }
+        />
+      </div>
+      {phase !== "why" && (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => setPhase(phase === "when" ? "what" : "why")}
+          >
+            {t("onboardingBack")}
+          </Button>
+          {phase === "what" ? (
+            <Button key="next" type="button" onClick={() => setPhase("when")}>
+              {t("onboardingNext")}
+            </Button>
+          ) : (
+            <Button key="publish" type="button" onClick={submit}>
+              {t("onboardingMentorPublish")}
+            </Button>
+          )}
+        </div>
+      )}
       <ChangeLaterNote tab="mentoring" />
     </div>
   );
@@ -343,7 +408,10 @@ export function ShareCard({
       )}
       <SocialSharing
         hideTitle={hideTitle}
-        photoAction={<ProfilePhoto variant="button" />}
+        photoAction={<ProfilePhoto />}
+        postNote={
+          guided ? <ChangeLaterNote tab="wallet" label="onboardingShareFindIt" /> : undefined
+        }
         guided={guided}
         event={event}
         attendee={{

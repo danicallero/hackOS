@@ -38,6 +38,8 @@ export function MentorProfileEditor({
   submitLabel,
   extra,
   subjectId,
+  guidedPhase,
+  publishOnSave = false,
 }: {
   onSaved?: (profile: MentorProfile) => void;
   onDirtyChange?: (dirty: boolean) => void;
@@ -49,6 +51,13 @@ export function MentorProfileEditor({
   extra?: React.ReactNode;
   /** User management: edit this person's profile instead of the caller's. */
   subjectId?: number;
+  /**
+   * Onboarding splits the form into parts shown one at a time (the rest stay mounted, so
+   * nothing typed is lost) and drops the switch and the actions: the host owns the buttons.
+   */
+  guidedPhase?: "what" | "when";
+  /** Saving publishes: in the guided flow reaching the end is the opt-in. */
+  publishOnSave?: boolean;
 }) {
   const { t } = useLocale();
   const labelId = useId();
@@ -103,15 +112,16 @@ export function MentorProfileEditor({
     setError(null);
     try {
       // One switch, both profiles: each side is written only when this person has it.
+      const publishNow = publishOnSave || shownPublished;
       const [saved, savedHelper] = await Promise.all([
-        stored?.eligible ? saveMentorProfile(shownPublished, subjectId) : Promise.resolve(stored),
+        stored?.eligible ? saveMentorProfile(publishNow, subjectId) : Promise.resolve(stored),
         helper
           ? api.put<MyHelperProfile>(
               subjectId === undefined
                 ? "/api/me/helper-profile"
                 : `/api/users/${subjectId}/helper-profile`,
               {
-                published: shownPublished,
+                published: publishNow,
                 topicIds: shownTopics.map((topic) => topic.id),
                 challengeIds: shownChallenges,
               },
@@ -135,69 +145,75 @@ export function MentorProfileEditor({
 
   return (
     <form onSubmit={save} className="space-y-5" aria-label={t("mentorProfileTitle")}>
-      <ShareToggleCard
-        checked={shownPublished}
-        onChange={setPublished}
-        label={t("mentorPublish")}
-        hint={ownConsentOnly ? t("mentorPublishOwnConsent") : t("mentorPublishHint")}
-        disabled={ownConsentOnly}
-      />
-      {helper && (
-        <div className="space-y-2">
-          <Label htmlFor={`${labelId}-knowledge`}>{t("mentorExpertise")}</Label>
-          <TopicsPicker
-            id={`${labelId}-knowledge`}
-            value={shownTopics}
-            onChange={setTopics}
-            disabled={pending}
-            allowAdd
-          />
-        </div>
+      {!guidedPhase && (
+        <ShareToggleCard
+          checked={shownPublished}
+          onChange={setPublished}
+          label={t("mentorPublish")}
+          hint={ownConsentOnly ? t("mentorPublishOwnConsent") : t("mentorPublishHint")}
+          disabled={ownConsentOnly}
+        />
       )}
-      {helper && helper.challengeOptions.length > 0 && (
-        <div className="space-y-2">
-          <Label htmlFor={`${labelId}-challenges`}>{t("helpDeskChallengeAlerts")}</Label>
-          <MultiSelect
-            id={`${labelId}-challenges`}
-            options={helper.challengeOptions.map((option) => ({
-              value: String(option.id),
-              label: option.name,
-            }))}
-            value={shownChallenges.map(String)}
-            onChange={(values) => setChallengeIds(values.map(Number))}
-            placeholder={t("helpDeskAllChallenges")}
-            searchPlaceholder={t("helpDeskSearchChallenges")}
-            disabled={pending}
-          />
-          <p className="text-muted-foreground text-sm text-pretty">
-            {t("helpDeskChallengeAlertsNote")}
-          </p>
-        </div>
-      )}
-      {extra}
+      <div hidden={guidedPhase === "when"} className="space-y-5">
+        {helper && (
+          <div className="space-y-2">
+            <Label htmlFor={`${labelId}-knowledge`}>{t("mentorExpertise")}</Label>
+            <TopicsPicker
+              id={`${labelId}-knowledge`}
+              value={shownTopics}
+              onChange={setTopics}
+              disabled={pending}
+              allowAdd
+            />
+          </div>
+        )}
+        {helper && helper.challengeOptions.length > 0 && (
+          <div className="space-y-2">
+            <Label htmlFor={`${labelId}-challenges`}>{t("helpDeskChallengeAlerts")}</Label>
+            <MultiSelect
+              id={`${labelId}-challenges`}
+              options={helper.challengeOptions.map((option) => ({
+                value: String(option.id),
+                label: option.name,
+              }))}
+              value={shownChallenges.map(String)}
+              onChange={(values) => setChallengeIds(values.map(Number))}
+              placeholder={t("helpDeskAllChallenges")}
+              searchPlaceholder={t("helpDeskSearchChallenges")}
+              disabled={pending}
+            />
+            <p className="text-muted-foreground text-sm text-pretty">
+              {t("helpDeskChallengeAlertsNote")}
+            </p>
+          </div>
+        )}
+      </div>
+      <div hidden={guidedPhase === "what"}>{extra}</div>
       {error && (
         <p role="alert" className="text-destructive text-sm">
           {error}
         </p>
       )}
-      <FormActions
-        pending={pending}
-        state={state}
-        disabled={!dirty}
-        secondaryActions={
-          <>
-            {actions}
-            {helper?.published && canBrowse && (
-              <Button asChild variant="ghost">
-                <Link href={`/help-desk/helpers/${helper.preview.userId}`}>
-                  {t("helpDeskViewPublished")}
-                </Link>
-              </Button>
-            )}
-          </>
-        }
-        submitLabel={submitLabel}
-      />
+      {!guidedPhase && (
+        <FormActions
+          pending={pending}
+          state={state}
+          disabled={!dirty}
+          secondaryActions={
+            <>
+              {actions}
+              {helper?.published && canBrowse && (
+                <Button asChild variant="ghost">
+                  <Link href={`/help-desk/helpers/${helper.preview.userId}`}>
+                    {t("helpDeskViewPublished")}
+                  </Link>
+                </Button>
+              )}
+            </>
+          }
+          submitLabel={submitLabel}
+        />
+      )}
     </form>
   );
 }

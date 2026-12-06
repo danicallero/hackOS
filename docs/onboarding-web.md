@@ -30,11 +30,13 @@ persists each answer. Nothing here gates event access.
 Details and food end in one primary **Continue** that saves any edits and moves
 on (food needs an answer first, "No restrictions" counts); the only alternative
 is **Remind me later**. Notifications offer Skip, not Later. The public-profile
-step is two screens: first the explanation with Remind me on next login, Do not
-create and **Set up my profile**; the fields open only then, with Back and Create
-profile. The share step lays the preview beside three numbered actions (format,
-photo, post). The public-profile and mentor steps explain themselves with short questions that open on demand
-(`Explainer`): the networking step the virtual business card, who sees it and
+and mentor steps are sub-steps inside the step: first why (three short points)
+with the opt-out (Remind me later, Do not create / No thanks) and the opt-in;
+then public profile: what it shows, then about you, ending in Create profile;
+mentor: what you help with, then when, ending in Become a mentor (reaching the
+end is the opt-in; the earlier parts stay mounted so nothing typed is lost). The
+share step lays the preview beside three numbered actions (format, photo, post)
+and points to Profile and account › Wallet, where the image stays available.
 how to withdraw, the mentor step how requests arrive and what to do with them.
 
 Every step shows a labelled progress bar (one segment per numbered step, labels
