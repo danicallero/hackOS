@@ -464,13 +464,13 @@ export function StoreLinks() {
   );
 }
 
-/** Suggests the mobile app: schedule, live queue, badge in Wallet and notifications. */
+/** Suggests the mobile app: schedule, live queue and notifications. */
 export function GetTheApp() {
   const { t } = useLocale();
   return (
     <section
       aria-labelledby="onboarding-app"
-      className="bg-muted/50 flex flex-wrap items-center justify-between gap-4 rounded-surface px-4 py-4"
+      className="bg-muted/50 space-y-3 rounded-surface px-4 py-4"
     >
       <div className="min-w-0 space-y-1">
         <h2 id="onboarding-app" className="type-section-title">
@@ -511,14 +511,17 @@ export function CompletionStep({
           <p className="text-lg text-pretty">{t("onboardingCompletionBody")}</p>
         </>
       )}
-      {me?.hasEventAccess && !isPureApplicant && hasPass && (
-        <section aria-labelledby="onboarding-wallet" className="space-y-3">
-          <h2 id="onboarding-wallet" className="type-section-title">
-            {t("onboardingGetTicket")}
-          </h2>
-          <WalletSection ticketOnly />
-        </section>
-      )}
+      <div className="grid items-start gap-6 md:grid-cols-[auto_1fr]">
+        {me?.hasEventAccess && !isPureApplicant && hasPass && (
+          <section aria-labelledby="onboarding-wallet" className="space-y-3">
+            <h2 id="onboarding-wallet" className="type-section-title">
+              {t("onboardingGetTicket")}
+            </h2>
+            <WalletSection ticketOnly />
+          </section>
+        )}
+        <GetTheApp />
+      </div>
       {open.length > 0 && (
         <section aria-labelledby="onboarding-open" className="space-y-2">
           <h2 id="onboarding-open" className="type-label text-muted-foreground">
@@ -536,7 +539,6 @@ export function CompletionStep({
           </ul>
         </section>
       )}
-      <GetTheApp />
       <p className="text-muted-foreground text-sm text-pretty">
         {t("onboardingEditLater")}{" "}
         <Link className="underline underline-offset-4" href="/settings/profile">
