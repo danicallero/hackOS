@@ -1,5 +1,5 @@
 import { fireEvent, screen } from "@testing-library/react-native";
-import { Linking } from "react-native";
+import { Alert, Linking } from "react-native";
 
 import { UpgradeRequiredScreen } from "@/components/upgrade-required-screen";
 import { renderMobile } from "./render";
@@ -16,5 +16,15 @@ describe("UpgradeRequiredScreen (#999)", () => {
     expect(screen.getByText("upgradeRequiredTitle")).toBeTruthy();
     fireEvent.press(screen.getByTestId("upgrade-required-action"));
     expect(open).toHaveBeenCalledWith(expect.stringMatching(/^(itms-apps|market|https):/));
+  });
+
+  it("lets the environment be changed from the version label, the only thing reachable here", async () => {
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    await renderMobile(<UpgradeRequiredScreen />);
+    const version = screen.getByLabelText(/^v?\S+/, { exact: false });
+    for (let tap = 0; tap < 6; tap += 1) fireEvent.press(version);
+    expect(alertSpy).not.toHaveBeenCalled();
+    fireEvent.press(version);
+    expect(alertSpy).toHaveBeenCalledWith("apiModeTitle", expect.any(String), expect.any(Array));
   });
 });
