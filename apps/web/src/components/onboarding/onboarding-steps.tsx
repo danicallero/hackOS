@@ -325,21 +325,26 @@ export function ShareCard({
   onSkip,
   hideTitle = false,
   lead,
+  guided = false,
 }: {
   onContinue?: () => void;
   onSkip?: () => void;
   hideTitle?: boolean;
   lead?: string;
+  guided?: boolean;
 }) {
   const { me } = useSessionContext();
   const event = useShareEvent();
   if (!me || !event) return <Spinner className="size-5" />;
   return (
     <div className="space-y-4">
-      {lead && <p className="mx-auto w-full max-w-xl text-pretty">{lead}</p>}
+      {lead && (
+        <p className={guided ? "text-pretty" : "mx-auto w-full max-w-xl text-pretty"}>{lead}</p>
+      )}
       <SocialSharing
         hideTitle={hideTitle}
         photoAction={<ProfilePhoto variant="button" />}
+        guided={guided}
         event={event}
         attendee={{
           userId: me.id,
@@ -359,6 +364,7 @@ export function ShareStep({ decide }: StepProps) {
   return (
     <ShareCard
       hideTitle
+      guided
       lead={t("onboardingShareLead")}
       onContinue={() => decide("complete")}
       onSkip={() => decide("skip")}

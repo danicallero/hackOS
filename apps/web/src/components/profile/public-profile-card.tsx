@@ -126,6 +126,8 @@ export function PublicProfileCard({
   const [saved, setSaved] = useState<Snapshot | null>(null);
   // Unsaved edits; null means the form shows the stored settings.
   const [edits, setEdits] = useState<Settings | null>(null);
+  // Journey only: the first screen explains and asks; the fields open once the person wants a profile.
+  const [editing, setEditing] = useState(false);
   const [savingChoice, setSavingChoice] = useState<"create" | "hidden" | null>(null);
   const pending = savingChoice !== null;
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -280,7 +282,7 @@ export function PublicProfileCard({
         stickyFooter={!onboarding}
         variant="plain"
         footer={
-          onboarding ? (
+          onboarding && !editing ? (
             <div className="flex w-full flex-wrap justify-end gap-2">
               <Button type="button" variant="ghost" disabled={pending} onClick={onboarding.onLater}>
                 {t("networkingOnboardingLater")}
@@ -293,6 +295,20 @@ export function PublicProfileCard({
                 onClick={(event) => void onSubmit(event, false)}
               >
                 {t("networkingOnboardingHidden")}
+              </Button>
+              <Button type="button" disabled={pending} onClick={() => setEditing(true)}>
+                {t("networkingOnboardingSetUp")}
+              </Button>
+            </div>
+          ) : onboarding ? (
+            <div className="flex w-full flex-wrap justify-end gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={pending}
+                onClick={() => setEditing(false)}
+              >
+                {t("onboardingBack")}
               </Button>
               <Button type="submit" disabled={pending} loading={savingChoice === "create"}>
                 {t("networkingOnboardingCreate")}
@@ -320,19 +336,21 @@ export function PublicProfileCard({
             </div>
           </div>
           {onboarding ? (
-            <div className="space-y-3">
-              <p className="text-pretty">{t("publicProfileExplainIntro")}</p>
-              <Explainer
-                items={[
-                  { question: "publicProfileQ1", answer: "publicProfileA1" },
-                  { question: "publicProfileQ2", answer: "publicProfileA2" },
-                  { question: "publicProfileQ3", answer: "publicProfileA3" },
-                ]}
-              />
-              <p className="text-muted-foreground text-sm text-pretty">
-                {t("publicProfileExplainScreensBody")}
-              </p>
-            </div>
+            !editing && (
+              <div className="space-y-3">
+                <p className="text-pretty">{t("publicProfileExplainIntro")}</p>
+                <Explainer
+                  items={[
+                    { question: "publicProfileQ1", answer: "publicProfileA1" },
+                    { question: "publicProfileQ2", answer: "publicProfileA2" },
+                    { question: "publicProfileQ3", answer: "publicProfileA3" },
+                  ]}
+                />
+                <p className="text-muted-foreground text-sm text-pretty">
+                  {t("publicProfileExplainScreensBody")}
+                </p>
+              </div>
+            )
           ) : (
             <ShareToggleCard
               checked={settings.directoryVisible}
@@ -341,51 +359,53 @@ export function PublicProfileCard({
               hint={t("publicProfileAudience")}
             />
           )}
-          {!settings.directoryVisible && helperPublished && (
+          {!(onboarding && !editing) && !settings.directoryVisible && helperPublished && (
             <p className="text-muted-foreground text-sm">{t("publicProfileHelpDeskOnly")}</p>
           )}
           {!fieldsOpen && (
             <p className="text-muted-foreground text-sm">{t("publicProfileFieldsOffHint")}</p>
           )}
           {/* What sharing would show stays in view while it is off, but cannot be edited. */}
-          <fieldset
-            disabled={!fieldsOpen}
-            className={cn(
-              "min-w-0 space-y-(--space-within-section) transition-opacity",
-              !fieldsOpen && "opacity-55",
-            )}
-          >
-            {onboarding && <h3 className="type-label pt-2">{t("publicProfileShowsHeading")}</h3>}
-            <ProfileVisibilityFields settings={settings} onChange={update} className="" rows />
-            <ProfileTextFields
-              settings={settings}
-              onChange={update}
-              ownAccount
-              githubStatus={githubStatus.data ?? null}
-              className={
-                onboarding
-                  ? "grid items-start gap-4 sm:grid-cols-2"
-                  : "grid items-start gap-4 @xl:grid-cols-2"
-              }
-            />
-            {(!onboarding || profile.cv?.source === "application") && (
-              <CvField
-                cv={profile.cv}
-                ownerName={displayName(me, true)}
-                shareCv={settings.shareCv}
-                onShareChange={(shareCv) => update({ shareCv })}
-                onSaved={(next) => {
-                  commit(next);
-                  // A removed CV is no longer shared; drop a pending share too.
-                  if (!next.cv) {
-                    setEdits((current) =>
-                      current?.shareCv ? { ...current, shareCv: false } : current,
-                    );
-                  }
-                }}
+          {!(onboarding && !editing) && (
+            <fieldset
+              disabled={!fieldsOpen}
+              className={cn(
+                "min-w-0 space-y-(--space-within-section) transition-opacity",
+                !fieldsOpen && "opacity-55",
+              )}
+            >
+              {onboarding && <h3 className="type-label pt-2">{t("publicProfileShowsHeading")}</h3>}
+              <ProfileVisibilityFields settings={settings} onChange={update} className="" rows />
+              <ProfileTextFields
+                settings={settings}
+                onChange={update}
+                ownAccount
+                githubStatus={githubStatus.data ?? null}
+                className={
+                  onboarding
+                    ? "grid items-start gap-4 sm:grid-cols-2"
+                    : "grid items-start gap-4 @xl:grid-cols-2"
+                }
               />
-            )}
-          </fieldset>
+              {(!onboarding || profile.cv?.source === "application") && (
+                <CvField
+                  cv={profile.cv}
+                  ownerName={displayName(me, true)}
+                  shareCv={settings.shareCv}
+                  onShareChange={(shareCv) => update({ shareCv })}
+                  onSaved={(next) => {
+                    commit(next);
+                    // A removed CV is no longer shared; drop a pending share too.
+                    if (!next.cv) {
+                      setEdits((current) =>
+                        current?.shareCv ? { ...current, shareCv: false } : current,
+                      );
+                    }
+                  }}
+                />
+              )}
+            </fieldset>
+          )}
         </fieldset>
       </SectionCard>
     </form>

@@ -77,6 +77,8 @@ export interface SocialSharingProps {
   hideTitle?: boolean;
   /** The host's control for changing the photo shown on the card, beside the format choice. */
   photoAction?: React.ReactNode;
+  /** Onboarding layout: the preview beside three numbered actions (format, photo, post). */
+  guided?: boolean;
 }
 
 export type ShareFormat = "landscape" | "square" | "portrait" | "story";
@@ -984,6 +986,7 @@ export function SocialSharing({
   className,
   hideTitle = false,
   photoAction,
+  guided = false,
 }: SocialSharingProps) {
   const { language } = useLocale();
   const copy = copyFragments[language];
@@ -1092,6 +1095,179 @@ export function SocialSharing({
     { value: "portrait", label: copy.formatPortrait },
     { value: "story", label: copy.formatStory },
   ];
+
+  if (guided)
+    return (
+      <section aria-labelledby={`${ids}-title`} className={cn("w-full space-y-6", className)}>
+        <h2 id={`${ids}-title`} className={hideTitle ? "sr-only" : "type-section-title"}>
+          {copy.title}
+        </h2>
+        <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_16rem]">
+          <div className="space-y-2">
+            <figure
+              className={cn(
+                "mx-auto w-full overflow-hidden rounded-surface border",
+                format === "square" && "max-w-sm",
+                format === "portrait" && "max-w-xs",
+                format === "story" && "max-w-60",
+              )}
+              style={{ aspectRatio: `${size.width} / ${size.height}` }}
+              aria-busy={render.status === "loading"}
+            >
+              {render.status === "ready" && (
+                // biome-ignore lint/performance/noImgElement: a generated blob URL, not an optimisable asset.
+                <img
+                  src={render.url}
+                  alt={text("previewAlt", { event: title, name: attendee.displayName })}
+                  className="size-full object-contain"
+                />
+              )}
+              {render.status === "loading" && (
+                <Skeleton
+                  role="status"
+                  aria-label={copy.generating}
+                  className="size-full rounded-none"
+                />
+              )}
+              {render.status === "error" && (
+                <div className="flex size-full flex-col items-center justify-center gap-3 p-4 text-center">
+                  <p role="alert" className="text-destructive text-sm">
+                    {copy.renderError}
+                  </p>
+                  <Button size="sm" variant="outline" onClick={retry}>
+                    {copy.retry}
+                  </Button>
+                </div>
+              )}
+            </figure>
+
+            {render.status === "ready" && render.photoFailed && (
+              <p role="status" className="type-meta">
+                {copy.photoFallback}
+              </p>
+            )}
+          </div>
+          <ol className="space-y-5">
+            <li className="space-y-2">
+              <p className="type-label flex items-center gap-2">
+                <span className="bg-primary/10 text-primary flex size-5 items-center justify-center rounded-full text-xs tabular-nums">
+                  1
+                </span>
+                {copy.format}
+              </p>
+              <fieldset className="flex flex-wrap gap-1 -ml-2">
+                {formats.map(({ value, label }) => (
+                  <label
+                    key={value}
+                    className={cn(
+                      "type-label inline-flex h-[var(--control-height-compact)] cursor-pointer items-center rounded-button px-3 transition-colors",
+                      "has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
+                      format === value
+                        ? "bg-secondary text-secondary-foreground"
+                        : "text-muted-foreground hover:bg-muted",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name={`${ids}-format`}
+                      value={value}
+                      checked={format === value}
+                      onChange={() => setFormat(value)}
+                      className="sr-only"
+                    />
+                    {label}
+                  </label>
+                ))}
+              </fieldset>
+            </li>
+            <li className="space-y-2">
+              <p className="type-label flex items-center gap-2">
+                <span className="bg-primary/10 text-primary flex size-5 items-center justify-center rounded-full text-xs tabular-nums">
+                  2
+                </span>
+                {copy.stepPhoto}
+              </p>
+              {photoAction}
+            </li>
+            <li className="space-y-2">
+              <p className="type-label flex items-center gap-2">
+                <span className="bg-primary/10 text-primary flex size-5 items-center justify-center rounded-full text-xs tabular-nums">
+                  3
+                </span>
+                {copy.stepPost}
+              </p>
+              <div className="flex flex-col-reverse gap-2">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" disabled={!blob} className="w-full">
+                      <ShareNetworkIcon aria-hidden />
+                      {copy.shareMenu}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-64">
+                    <DropdownMenuLabel className="text-muted-foreground text-xs font-normal text-pretty">
+                      {copy.attachNote}
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <a
+                        href={linkedInShareUrl(caption)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={shareOnNetwork(linkedInShareUrl(caption), copy.linkedin)}
+                      >
+                        <LinkedinLogoIcon aria-hidden />
+                        {copy.linkedin}
+                      </a>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <a
+                        href={xShareUrl(caption)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={shareOnNetwork(xShareUrl(caption), copy.x)}
+                      >
+                        <XLogoIcon aria-hidden />
+                        {copy.x}
+                      </a>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => void copyCaption()}>
+                      <CopyIcon aria-hidden />
+                      {copy.copy}
+                    </DropdownMenuItem>
+                    {canShareFile && (
+                      <DropdownMenuItem onSelect={() => void nativeShare()}>
+                        <ShareNetworkIcon aria-hidden />
+                        {copy.share}
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <Button
+                  variant={acted ? "outline" : "default"}
+                  onClick={() => void download()}
+                  disabled={!blob}
+                  className="w-full"
+                >
+                  <DownloadSimpleIcon aria-hidden />
+                  {copy.download}
+                </Button>
+              </div>
+            </li>
+          </ol>
+        </div>
+        {onContinue && (
+          <div className="flex justify-end border-t pt-4">
+            <Button
+              variant={acted ? "default" : "ghost"}
+              onClick={acted ? onContinue : (onSkip ?? onContinue)}
+            >
+              {acted ? copy.continue : copy.skip}
+            </Button>
+          </div>
+        )}
+      </section>
+    );
 
   return (
     <section

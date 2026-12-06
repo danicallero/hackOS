@@ -32,7 +32,9 @@
     "captionIn": "en {place}",
     "captionDatesSame": "del {start} al {end} de {month}",
     "captionDatesDiff": "del {start} de {startMonth} al {end} de {endMonth}",
-    "networkReady": "Imagen descargada y texto copiado. Pégalo en {network}."
+    "networkReady": "Imagen descargada y texto copiado. Pégalo en {network}.",
+    "stepPhoto": "Foto",
+    "stepPost": "Publícala"
   },
   "gl": {
     "title": "Conta o nas redes",
@@ -67,7 +69,9 @@
     "captionIn": "en {place}",
     "captionDatesSame": "do {start} ao {end} de {month}",
     "captionDatesDiff": "do {start} de {startMonth} ao {end} de {endMonth}",
-    "networkReady": "Imaxe descargada e texto copiado. Pégao en {network}."
+    "networkReady": "Imaxe descargada e texto copiado. Pégao en {network}.",
+    "stepPhoto": "Foto",
+    "stepPost": "Publícaa"
   },
   "en": {
     "title": "Share it",
@@ -102,6 +106,8 @@
     "captionIn": "in {place}",
     "captionDatesSame": "from {month} {start} to {end}",
     "captionDatesDiff": "from {startMonth} {start} to {endMonth} {end}",
-    "networkReady": "Image downloaded and text copied. Paste it in {network}."
+    "networkReady": "Image downloaded and text copied. Paste it in {network}.",
+    "stepPhoto": "Photo",
+    "stepPost": "Post it"
   }
 }
