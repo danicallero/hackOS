@@ -182,7 +182,7 @@ describe("OnboardingJourneyScreen", () => {
     onlyNotificationsOpen();
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
-    expect(await screen.findByText("On this phone")).toBeTruthy();
+    expect(await screen.findByText("Push notifications")).toBeTruthy();
     expect(screen.queryByText("You can change these any time in Account.")).toBeNull();
     await fireEvent.press(screen.getByLabelText("Continue"));
     expect(await screen.findByText("You can change these any time in Account.")).toBeTruthy();
@@ -194,6 +194,6 @@ describe("OnboardingJourneyScreen", () => {
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));
     expect(await screen.findByText("You can change these any time in Account.")).toBeTruthy();
-    expect(screen.queryByText("On this phone")).toBeNull();
+    expect(screen.queryByText("Push notifications")).toBeNull();
   });
 });

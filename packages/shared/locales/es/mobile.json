@@ -1177,12 +1177,12 @@
   "onboardingStepNetworking": "Perfil público",
   "onboardingStepMentor": "Perfil de mentor",
   "onboardingStepRsvp": "Asistencia",
-  "onboardingStepNotifications": "Notificaciones por correo",
+  "onboardingStepNotifications": "Notificaciones",
   "onboardingDescDietary": "Para que el catering pueda planificar tus comidas.",
   "onboardingDescNetworking": "Deja que quien escanee tu acreditación sepa quién eres.",
   "onboardingDescMentor": "En qué puedes ayudar a otras personas.",
   "onboardingDescRsvp": "A qué actividades asistirás.",
-  "onboardingDescNotifications": "Qué correos quieres recibir.",
+  "onboardingDescNotifications": "Qué avisos y correos quieres recibir.",
   "publicProfileWhy1Title": "Conecta en el evento",
   "publicProfileWhy1Body": "Cuando alguien escanee tu pulsera, ambos veréis el perfil del otro, si los dos hicisteis opt-in.",
   "publicProfileWhy2Title": "No pierdas ningún contacto",
@@ -1201,5 +1201,6 @@
   "onboardingMentorYes": "Sí, quiero ayudar",
   "onboardingNotificationsEditLater": "Puedes cambiarlo cuando quieras en Cuenta.",
   "dietaryAnswerRequired": "Elige tus restricciones o marca Sin restricciones.",
-  "onboardingPhoneAlerts": "En este móvil"
+  "onboardingPhoneAlerts": "Notificaciones push",
+  "onboardingLiveKinds": "Mostrar en Live Activities"
 }

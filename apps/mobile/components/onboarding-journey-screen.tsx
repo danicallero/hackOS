@@ -384,23 +384,25 @@ function DietaryStep({ onDone }: { onDone: () => void }) {
         </Text>
       ) : null}
       <Failure error={decide.error} retrying={decide.busy} />
-      <ActionButton
-        label={t("onboardingContinue")}
-        variant="filled"
-        busy={decide.busy}
-        onPress={() => {
-          if (!isDietaryAnswered(dietary)) return setNeedsAnswer(true);
-          void decide.answer("complete", async () => {
-            await saveDietary(dietary);
-            await refetch();
-          });
-        }}
-      />
-      <ActionButton
-        label={t("onboardingLater")}
-        disabled={decide.busy}
-        onPress={() => void decide.later()}
-      />
+      <View style={{ gap: space.sm }}>
+        <ActionButton
+          label={t("onboardingContinue")}
+          variant="filled"
+          busy={decide.busy}
+          onPress={() => {
+            if (!isDietaryAnswered(dietary)) return setNeedsAnswer(true);
+            void decide.answer("complete", async () => {
+              await saveDietary(dietary);
+              await refetch();
+            });
+          }}
+        />
+        <ActionButton
+          label={t("onboardingLater")}
+          disabled={decide.busy}
+          onPress={() => void decide.later()}
+        />
+      </View>
     </>
   );
 }
@@ -540,20 +542,22 @@ function RsvpStep({ onDone }: { onDone: () => void }) {
         onChange={(id, answer) => rsvps.setDraft((draft) => ({ ...draft, [id]: answer }))}
       />
       <Failure error={decide.error} retrying={decide.busy} />
-      <ActionButton
-        label={t("onboardingContinue")}
-        variant="filled"
-        busy={decide.busy}
-        disabled={!rsvps.data}
-        onPress={() =>
-          void decide.answer("complete", () => (rsvps.changed ? rsvps.save() : Promise.resolve()))
-        }
-      />
-      <ActionButton
-        label={t("onboardingLater")}
-        disabled={decide.busy}
-        onPress={() => void decide.later()}
-      />
+      <View style={{ gap: space.sm }}>
+        <ActionButton
+          label={t("onboardingContinue")}
+          variant="filled"
+          busy={decide.busy}
+          disabled={!rsvps.data}
+          onPress={() =>
+            void decide.answer("complete", () => (rsvps.changed ? rsvps.save() : Promise.resolve()))
+          }
+        />
+        <ActionButton
+          label={t("onboardingLater")}
+          disabled={decide.busy}
+          onPress={() => void decide.later()}
+        />
+      </View>
     </>
   );
 }
@@ -579,8 +583,9 @@ function NotificationsStep({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     if (prefs && deviceChecked && draft === null) setDraft(onboardingEmailDraft(prefs));
   }, [prefs, deviceChecked, draft]);
-  const [phase, setPhase] = useState<"phone" | "email" | null>(null);
+  const [phase, setPhase] = useState<"phone" | "live" | "email" | null>(null);
   const phoneAlerts = prefs?.hasPushDevice === true;
+  const liveActivitiesAvailable = useLiveActivitiesSetting().available;
   useEffect(() => {
     if (prefs && deviceChecked && phase === null) setPhase(phoneAlerts ? "phone" : "email");
   }, [prefs, deviceChecked, phase, phoneAlerts]);
@@ -604,18 +609,29 @@ function NotificationsStep({ onDone }: { onDone: () => void }) {
         <ActionButton
           label={t("onboardingContinue")}
           variant="filled"
+          onPress={() => setPhase(liveActivitiesAvailable ? "live" : "email")}
+        />
+      </>
+    );
+  if (phase === "live")
+    return (
+      <>
+        <LiveActivitiesPhase />
+        <ActionButton
+          label={t("onboardingContinue")}
+          variant="filled"
           onPress={() => setPhase("email")}
         />
       </>
     );
   return (
     <>
-      <Section footer={t("onboardingNotificationsEditLater")}>
+      <Section title={t("emailLabel")} footer={t("onboardingNotificationsEditLater")}>
         {ONBOARDING_CATEGORIES.map((category, position) => (
           <View key={category}>
             {position > 0 ? <Separator /> : null}
             <ToggleRow
-              label={`${labels[category]} · ${t("emailLabel")}`}
+              label={labels[category]}
               value={draft[category] === true}
               disabled={decide.busy || onboardingEmailLocked(prefs, category)}
               onChange={(on) => setDraft((current) => current && { ...current, [category]: on })}
@@ -624,36 +640,36 @@ function NotificationsStep({ onDone }: { onDone: () => void }) {
         ))}
       </Section>
       <Failure error={decide.error} retrying={decide.busy} />
-      <ActionButton
-        label={t("onboardingContinue")}
-        variant="filled"
-        busy={decide.busy}
-        onPress={() =>
-          void decide.answer("complete", async () => {
-            emitNotificationPreferenceChange(await completeNotificationOnboarding(prefs, draft));
-          })
-        }
-      />
-      <ActionButton
-        label={t("onboardingSkip")}
-        disabled={decide.busy}
-        onPress={() => void decide.answer("skip")}
-      />
+      <View style={{ gap: space.sm }}>
+        <ActionButton
+          label={t("onboardingContinue")}
+          variant="filled"
+          busy={decide.busy}
+          onPress={() =>
+            void decide.answer("complete", async () => {
+              emitNotificationPreferenceChange(await completeNotificationOnboarding(prefs, draft));
+            })
+          }
+        />
+        <ActionButton
+          label={t("onboardingSkip")}
+          disabled={decide.busy}
+          onPress={() => void decide.answer("skip")}
+        />
+      </View>
     </>
   );
 }
 
 const PHONE_CATEGORIES = ["announcements", "schedule", "challenge"] as const;
 
-/** Push alerts and Live Activities for this phone; every switch saves as it changes. */
+/** Push alerts for this phone; every switch saves as it changes. */
 function PhoneAlerts({
   preferences,
 }: {
   preferences: ReturnType<typeof useNotificationPreferences>;
 }) {
   const { t } = useLocale();
-  const liveActivities = useLiveActivitiesSetting();
-  const kinds = useLiveActivityKinds(liveActivities.available && liveActivities.enabled);
   return (
     <>
       <Section title={t("onboardingPhoneAlerts")}>
@@ -672,27 +688,39 @@ function PhoneAlerts({
       {preferences.actionError ? (
         <RequestFeedback error={preferences.actionError} onRetry={preferences.retry} />
       ) : null}
-      {liveActivities.available ? (
-        <Section>
-          <ToggleRow
-            label={t(liveActivities.platform === "android" ? "liveUpdates" : "liveActivities")}
-            busy={liveActivities.busy}
-            value={liveActivities.enabled}
-            onChange={(on) => void liveActivities.toggle(on)}
-          />
-          {liveActivities.enabled
-            ? kinds.kinds.map((item) => (
-                <View key={item.kind}>
-                  <Separator />
-                  <ToggleRow
-                    label={t(LIVE_ACTIVITY_KIND_LABEL[item.kind])}
-                    busy={kinds.busyKind === item.kind}
-                    value={item.enabled}
-                    onChange={(on) => void kinds.toggle(item.kind, on)}
-                  />
-                </View>
-              ))
-            : null}
+    </>
+  );
+}
+
+/** Live Activities: the master switch, then which kinds may take a slot. */
+function LiveActivitiesPhase() {
+  const { t } = useLocale();
+  const liveActivities = useLiveActivitiesSetting();
+  const kinds = useLiveActivityKinds(liveActivities.available && liveActivities.enabled);
+  const name = t(liveActivities.platform === "android" ? "liveUpdates" : "liveActivities");
+  return (
+    <>
+      <Section>
+        <ToggleRow
+          label={name}
+          busy={liveActivities.busy}
+          value={liveActivities.enabled}
+          onChange={(on) => void liveActivities.toggle(on)}
+        />
+      </Section>
+      {liveActivities.enabled && kinds.kinds.length > 0 ? (
+        <Section title={t("onboardingLiveKinds")}>
+          {kinds.kinds.map((item, position) => (
+            <View key={item.kind}>
+              {position > 0 ? <Separator /> : null}
+              <ToggleRow
+                label={t(LIVE_ACTIVITY_KIND_LABEL[item.kind])}
+                busy={kinds.busyKind === item.kind}
+                value={item.enabled}
+                onChange={(on) => void kinds.toggle(item.kind, on)}
+              />
+            </View>
+          ))}
         </Section>
       ) : null}
     </>

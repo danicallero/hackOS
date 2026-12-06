@@ -1177,12 +1177,12 @@
   "onboardingStepNetworking": "Public profile",
   "onboardingStepMentor": "Mentor profile",
   "onboardingStepRsvp": "Attendance",
-  "onboardingStepNotifications": "Email notifications",
+  "onboardingStepNotifications": "Notifications",
   "onboardingDescDietary": "So catering can plan meals for you.",
   "onboardingDescNetworking": "Let people who scan your badge see who you are.",
   "onboardingDescMentor": "What you can help others with.",
   "onboardingDescRsvp": "Which activities you will attend.",
-  "onboardingDescNotifications": "Which emails you want to receive.",
+  "onboardingDescNotifications": "Which alerts and emails you want to receive.",
   "publicProfileWhy1Title": "Connect at the event",
   "publicProfileWhy1Body": "When someone scans your wristband, you both see each other's profile, if you both opted in.",
   "publicProfileWhy2Title": "Never lose a contact",
@@ -1201,5 +1201,6 @@
   "onboardingMentorYes": "Yes, I want to help",
   "onboardingNotificationsEditLater": "You can change these any time in Account.",
   "dietaryAnswerRequired": "Choose your restrictions or tick No restrictions.",
-  "onboardingPhoneAlerts": "On this phone"
+  "onboardingPhoneAlerts": "Push notifications",
+  "onboardingLiveKinds": "Show in Live Activities"
 }

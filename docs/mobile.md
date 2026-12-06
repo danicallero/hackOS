@@ -865,9 +865,9 @@ they are not device screenshots or proof of native toolbar behavior.
   profile and mentor start with why and an opt-out ("No thanks" / hidden
   profile saved with `completeOnboarding`), and complete only after the profile
   is actually shared or published. The notifications step first registers this
-  phone for push; when it is registered it asks which push alerts and Live
-  Activities (and kinds) to show on the phone, saved as each switch changes, and
-  then the email choices, where email is opt-in by default and queue calls can
+  phone for push; when it is registered it walks three sub-steps with the same
+  layout (push notifications, Live Activities and kinds, email), the first two
+  saved as each switch changes, and the email choices, where email is opt-in by default and queue calls can
   be turned off. Without a registered phone only the email choices appear
   (queue email stays on). Identity and the share card stay on the web.
   `OnboardingPrompts` in `_layout.tsx` pushes it once per session while steps are
