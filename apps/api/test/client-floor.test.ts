@@ -130,4 +130,35 @@ describe("minimum supported mobile build (#999)", () => {
     );
     expect((await get({ "x-hackos-build": "5", "x-hackos-platform": "ios" })).statusCode).toBe(426);
   });
+
+  it("tells the platform from the app's user-agent when the header is missing", async () => {
+    config.MOBILE_MIN_BUILD = 0;
+    config.MOBILE_MIN_BUILD_IOS = 200;
+    config.MOBILE_MIN_BUILD_ANDROID = 20;
+    const withAgent = (build: string, agent: string) =>
+      get({ "x-hackos-build": build, "user-agent": agent });
+    expect((await withAgent("150", "hackOS/150 (iPhone 15 Pro; iOS 18.1)")).statusCode).toBe(426);
+    expect((await withAgent("150", "hackOS/150 (iPad; iPadOS 18.1)")).statusCode).toBe(426);
+    expect((await withAgent("150", "hackOS/150 (Samsung SM-G991B; Android 14)")).statusCode).toBe(
+      200,
+    );
+    expect((await withAgent("19", "hackOS/19 (Pixel 8; Android 15)")).statusCode).toBe(426);
+    expect(
+      (await withAgent("150", "hackOS/150 CFNetwork/1498.700.2 Darwin/23.6.0")).statusCode,
+    ).toBe(426);
+    expect((await withAgent("19", "okhttp/4.12.0")).statusCode).toBe(426);
+    // Nothing identifies the store: only the shared minimum can apply.
+    expect((await withAgent("5", "curl/8.4.0")).statusCode).toBe(200);
+  });
+
+  it("prefers the platform header over the user-agent", async () => {
+    config.MOBILE_MIN_BUILD_IOS = 200;
+    config.MOBILE_MIN_BUILD_ANDROID = 0;
+    const res = await get({
+      "x-hackos-build": "150",
+      "x-hackos-platform": "ios",
+      "user-agent": "hackOS/150 (Pixel 8; Android 15)",
+    });
+    expect(res.statusCode).toBe(426);
+  });
 });

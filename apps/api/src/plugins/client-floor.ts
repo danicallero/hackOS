@@ -24,11 +24,24 @@ export function mobileBuildOf(req: FastifyRequest): number | null {
   return req.headers["expo-origin"] !== undefined || raw !== undefined ? 0 : null;
 }
 
-/** The store the build was compiled for, or null for builds that do not say. */
+/**
+ * The store the build was compiled for: the `X-HackOS-Platform` header when
+ * sent; otherwise the app's own user-agent (`hackOS/201 (iPhone 15; iOS 18.1)`,
+ * sent by every release since the Active devices list, H4) or the networking
+ * stack's default one (CFNetwork on iOS, okhttp on Android). Null when none
+ * says.
+ */
 export function mobilePlatformOf(req: FastifyRequest): MobilePlatform | null {
   const raw = req.headers[PLATFORM_HEADER];
   const value = typeof raw === "string" ? raw.trim().toLowerCase() : "";
-  return value === "ios" || value === "android" ? value : null;
+  if (value === "ios" || value === "android") return value;
+  const agent = req.headers["user-agent"];
+  if (typeof agent !== "string") return null;
+  const system = /^hackOS\/\d+ \([^)]*;\s*(iOS|iPadOS|Android)\b/i.exec(agent)?.[1]?.toLowerCase();
+  if (system) return system === "android" ? "android" : "ios";
+  if (/\b(CFNetwork|Darwin)\//.test(agent)) return "ios";
+  if (/\bokhttp\//i.test(agent)) return "android";
+  return null;
 }
 
 /** The platform's own minimum when set, otherwise the shared `MOBILE_MIN_BUILD`. */
