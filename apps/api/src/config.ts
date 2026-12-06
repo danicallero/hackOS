@@ -194,9 +194,23 @@ const envSchema = z.object({
   /**
    * Oldest native build (the number in `X-HackOS-Build`) still allowed to call
    * the API (#999). Mobile requests below it, including builds that predate the
-   * header, get `426 upgrade_required`. 0 disables the floor.
+   * header, get `426 upgrade_required`. 0 disables the floor. Applies to every
+   * build that does not name its platform.
    */
   MOBILE_MIN_BUILD: z.coerce.number().int().min(0).max(1_000_000).default(0),
+  /**
+   * Per-store minimum for builds that send `X-HackOS-Platform`: iOS and Android
+   * number their builds independently, so one number cannot serve both. Unset
+   * (or empty) falls back to `MOBILE_MIN_BUILD`.
+   */
+  MOBILE_MIN_BUILD_IOS: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.coerce.number().int().min(0).max(1_000_000).optional(),
+  ),
+  MOBILE_MIN_BUILD_ANDROID: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.coerce.number().int().min(0).max(1_000_000).optional(),
+  ),
 
   /**
    * Directory holding the host-written `state.json` maintenance lock (#539).
