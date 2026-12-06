@@ -477,58 +477,50 @@ export function GeneralScannerScreen() {
               paddingLeft: paneLayout.gutter,
             }}
           >
-            <View
-              style={{
-                alignSelf: "center",
-                flex: 1,
-                maxWidth: SCAN_DETAIL_MAX_WIDTH,
-                width: "100%",
-              }}
-            >
-              {selection ? (
-                <>
-                  <PersonOperationsScreen
-                    key={selectionKey(selection)}
-                    embedded
-                    focusLogId={selection.focusLogId}
-                    focusSource={selection.focusSource}
-                    onTitle={setDetailTitle}
-                    topInset={detailBand}
-                    userId={selection.userId}
-                  />
-                  {/* The profile's top band: its name on the same line as the scanner title (no blur). */}
-                  <View
-                    pointerEvents="none"
-                    style={{
-                      height: detailBand,
-                      left: 0,
-                      paddingHorizontal: SCAN_DETAIL_TITLE_INSET,
-                      paddingTop: SCREEN_TITLE_CENTER - SCREEN_TITLE.lineHeight / 2,
-                      position: "absolute",
-                      right: 0,
-                      top: 0,
-                    }}
-                  >
-                    <Text
-                      accessibilityRole="header"
-                      numberOfLines={1}
-                      maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-                      adjustsFontSizeToFit
-                      minimumFontScale={CHROME_MIN_FONT_SCALE}
-                      style={{ color: colors.label, ...SCREEN_TITLE }}
-                    >
-                      {detailTitle}
-                    </Text>
-                  </View>
-                </>
-              ) : (
-                <PanePlaceholder
-                  body={t("panePlaceholderScanBody")}
-                  icon="qrcode.viewfinder"
-                  title={t("panePlaceholderScanTitle")}
+            {selection ? (
+              <>
+                <PersonOperationsScreen
+                  key={selectionKey(selection)}
+                  embedded
+                  focusLogId={selection.focusLogId}
+                  focusSource={selection.focusSource}
+                  onTitle={setDetailTitle}
+                  topInset={detailBand}
+                  userId={selection.userId}
                 />
-              )}
-            </View>
+                {/* The profile's top band: its name on the same line as the scanner title (no blur). */}
+                <View
+                  pointerEvents="none"
+                  style={{
+                    height: detailBand,
+                    left: 0,
+                    maxWidth: SCAN_DETAIL_MAX_WIDTH,
+                    paddingHorizontal: SCAN_DETAIL_TITLE_INSET,
+                    paddingTop: SCREEN_TITLE_CENTER - SCREEN_TITLE.lineHeight / 2,
+                    position: "absolute",
+                    right: 0,
+                    top: 0,
+                  }}
+                >
+                  <Text
+                    accessibilityRole="header"
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+                    adjustsFontSizeToFit
+                    minimumFontScale={CHROME_MIN_FONT_SCALE}
+                    style={{ color: colors.label, ...SCREEN_TITLE }}
+                  >
+                    {detailTitle}
+                  </Text>
+                </View>
+              </>
+            ) : (
+              <PanePlaceholder
+                body={t("panePlaceholderScanBody")}
+                icon="qrcode.viewfinder"
+                title={t("panePlaceholderScanTitle")}
+              />
+            )}
           </View>
         ) : null}
       </View>

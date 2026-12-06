@@ -778,7 +778,7 @@
   "scannerNfcIdle": "Toca para escanear",
   "scannerNfcScan": "Escanear acreditación NFC",
   "scannerNfcPrompt": "Achega a acreditación ao teléfono.",
-  "scannerNfcUnavailable": "Este dispositivo non pode ler acreditacións NFC.",
+  "scannerNfcUnavailable": "O NFC integrado non está dispoñible.",
   "scannerNfcDisabled": "Activa NFC nos axustes do teléfono.",
   "scannerNfcInvalidTag": "Usa unha acreditación cun número de serie NFC de sete bytes.",
   "scannerNfcError": "Non se puido ler a acreditación. Téntao de novo.",

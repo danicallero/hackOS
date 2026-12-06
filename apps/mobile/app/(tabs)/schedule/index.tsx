@@ -52,11 +52,13 @@ import {
 } from "@/components/schedule-form-modal";
 import { ScheduleSwipeRow } from "@/components/schedule-swipe-row";
 import { ScrollEdgeContainer } from "@/components/scroll-edge-container";
+import { SearchField } from "@/components/searchable-picker";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { SymbolView } from "@/components/symbol";
 import { SystemBlur } from "@/components/system-blur";
 import { alert } from "@/lib/alert";
 import { ApiError } from "@/lib/api";
+import { isIPadAppOnMac } from "@/lib/apple-platform";
 import { eventDayKey, formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { useBookCrease } from "@/lib/fold-region";
 import { haptic } from "@/lib/haptics";
@@ -112,6 +114,9 @@ interface ScheduleSection {
   data: SectionRow[];
 }
 
+const DETAIL_MAX_WIDTH = 760;
+const DETAIL_TITLE_INSET = 20;
+const NATIVE_ACTIONS_WIDTH = 280;
 const SECTION_HEADER_HEIGHT = 34;
 // Size + placement of the floating "add" button — the list's own bottom
 // padding reserves this much space so its last card never renders behind it.
@@ -226,6 +231,7 @@ export default function ScheduleScreen() {
   // keep the original hand-rolled header because it supports the shared
   // action pill and in-place search expansion.
   const glassAvailable = isRealLiquidGlassAvailable();
+  const inlineMacSearch = isIPadAppOnMac();
   // An expanded window (an unfolded inner display in landscape) has room for the list and
   // an item side by side; narrower windows keep the pushed detail route.
   const { width: windowWidth, height: windowHeight, fontScale } = useWindowDimensions();
@@ -233,14 +239,17 @@ export default function ScheduleScreen() {
   const crease = useBookCrease();
   const paneLayout = listDetailLayout(windowWidth, windowHeight, Platform.OS, crease);
   const twoPane = paneLayout.enabled;
+  const insetListForNativeHeader = glassAvailable && !twoPane && !inlineMacSearch;
   const listWidth = resolveListPaneWidth(windowWidth, paneLayout, crease);
+  const [detailPaneWidth, setDetailPaneWidth] = useState(0);
+  const spaceAfterDetail = Math.max(0, detailPaneWidth - paneLayout.gutter - DETAIL_MAX_WIDTH);
+  const titleTrailingPadding = glassAvailable
+    ? Math.max(DETAIL_TITLE_INSET, NATIVE_ACTIONS_WIDTH - spaceAfterDetail)
+    : DETAIL_TITLE_INSET;
   const listRowPadding = scheduleRowPadding(twoPane ? listWidth : windowWidth);
   const androidTopInset = useAndroidTopInset();
   const legacyTopInset = process.env.EXPO_OS === "ios" ? insets.top : androidTopInset;
 
-  // Keep the native search on the glass path. The custom header below is the
-  // fallback for platforms where the native header cannot express the old
-  // compact action/search layout.
   useLayoutEffect(() => {
     if (!glassAvailable) {
       navigation.setOptions({ headerShown: false });
@@ -253,16 +262,19 @@ export default function ScheduleScreen() {
             scrollEdgeEffects: { top: "hidden", bottom: "hidden", left: "hidden", right: "hidden" },
           } as const)
         : {}),
-      headerSearchBarOptions: {
-        placeholder: t("scheduleSearchPlaceholder"),
-        autoCapitalize: "none",
-        hideWhenScrolling: true,
-        allowToolbarIntegration: false,
-        placement: "integratedButton",
-        ...searchBarTextHandlers(setSearchQuery),
-      },
+      // H47: activating integrated UIKit search crashes the iPad app on macOS.
+      headerSearchBarOptions: inlineMacSearch
+        ? undefined
+        : {
+            placeholder: t("scheduleSearchPlaceholder"),
+            autoCapitalize: "none",
+            hideWhenScrolling: true,
+            allowToolbarIntegration: false,
+            placement: "integratedButton",
+            ...searchBarTextHandlers(setSearchQuery),
+          },
     });
-  }, [navigation, t, glassAvailable, twoPane]);
+  }, [navigation, t, glassAvailable, twoPane, inlineMacSearch]);
 
   useFocusEffect(
     useCallback(() => {
@@ -374,12 +386,12 @@ export default function ScheduleScreen() {
           // so the row at data index N lives at itemIndex N + 1. Passing the raw
           // data index lands one card above the active one.
           itemIndex: rowIndex + 1,
-          viewOffset: glassAvailable && !twoPane ? nativeHeaderHeight + 8 : 80,
+          viewOffset: insetListForNativeHeader ? nativeHeaderHeight + 8 : 80,
           animated,
         });
       });
     },
-    [sections, todayKey, glassAvailable, twoPane, nativeHeaderHeight],
+    [sections, todayKey, insetListForNativeHeader, nativeHeaderHeight],
   );
 
   // scrollToLocation is a silent no-op whenever the target sits past the list's
@@ -607,6 +619,7 @@ export default function ScheduleScreen() {
           <View
             style={{
               flex: twoPane ? 0 : 1,
+              paddingTop: glassAvailable && inlineMacSearch && !twoPane ? nativeHeaderHeight : 0,
               width: twoPane ? listWidth : undefined,
             }}
           >
@@ -628,6 +641,16 @@ export default function ScheduleScreen() {
                 </Text>
               </View>
             ) : null}
+            {glassAvailable && inlineMacSearch && legacySearchOpen ? (
+              <View style={{ paddingHorizontal: listRowPadding, paddingVertical: 8 }}>
+                <SearchField
+                  autoFocus
+                  placeholder={t("scheduleSearchPlaceholder")}
+                  value={searchQuery}
+                  onChange={setSearchQuery}
+                />
+              </View>
+            ) : null}
             <ScheduleScrollGestureBoundary
               enabled={scheduleScrollGuardEnabled}
               gesture={scheduleScrollGesture}
@@ -638,10 +661,10 @@ export default function ScheduleScreen() {
                 keyExtractor={(row) => (row.kind === "now" ? row.id : String(row.id))}
                 contentInsetAdjustmentBehavior={twoPane || glassAvailable ? "never" : "automatic"}
                 contentInset={
-                  glassAvailable && !twoPane ? { top: nativeHeaderHeight, bottom: 0 } : undefined
+                  insetListForNativeHeader ? { top: nativeHeaderHeight, bottom: 0 } : undefined
                 }
                 contentOffset={
-                  glassAvailable && !twoPane ? { x: 0, y: -nativeHeaderHeight } : undefined
+                  insetListForNativeHeader ? { x: 0, y: -nativeHeaderHeight } : undefined
                 }
                 contentContainerStyle={{
                   flexGrow: 1,
@@ -774,6 +797,7 @@ export default function ScheduleScreen() {
           </View>
           {twoPane ? (
             <View
+              onLayout={({ nativeEvent }) => setDetailPaneWidth(nativeEvent.layout.width)}
               style={{
                 borderLeftColor: colors.separator,
                 borderLeftWidth: StyleSheet.hairlineWidth,
@@ -781,8 +805,15 @@ export default function ScheduleScreen() {
                 paddingLeft: paneLayout.gutter,
               }}
             >
-              <View style={{ alignSelf: "center", flex: 1, maxWidth: 760, width: "100%" }}>
-                {selectedId !== null ? (
+              <View
+                style={{
+                  alignSelf: "flex-start",
+                  flex: 1,
+                  maxWidth: DETAIL_MAX_WIDTH,
+                  width: "100%",
+                }}
+              >
+                {selectedId !== null && selectedVisible ? (
                   <ScheduleDetailScreen
                     editSignal={editSignal}
                     embedded
@@ -800,9 +831,9 @@ export default function ScheduleScreen() {
                   style={{
                     height: detailBand,
                     left: 0,
-                    paddingLeft: 20,
+                    paddingLeft: DETAIL_TITLE_INSET,
                     paddingTop: SCREEN_TITLE_CENTER - SCREEN_TITLE.lineHeight / 2,
-                    paddingRight: 136,
+                    paddingRight: titleTrailingPadding,
                     position: "absolute",
                     right: 0,
                     top: 0,
@@ -860,11 +891,21 @@ export default function ScheduleScreen() {
               onPress={() => setFormTarget("create")}
             />
           ) : null}
-          {canManage && twoPane && selectedId !== null ? (
+          {canManage && twoPane && selectedVisible ? (
             <Stack.Toolbar.Button
               icon="pencil"
               accessibilityLabel={t("scheduleEdit")}
               onPress={() => setEditSignal((count) => count + 1)}
+            />
+          ) : null}
+          {inlineMacSearch ? (
+            <Stack.Toolbar.Button
+              icon={legacySearchOpen ? "xmark" : "magnifyingglass"}
+              accessibilityLabel={t(legacySearchOpen ? "cancel" : "scheduleSearch")}
+              onPress={() => {
+                if (legacySearchOpen) setSearchQuery("");
+                setLegacySearchOpen(!legacySearchOpen);
+              }}
             />
           ) : null}
         </Stack.Toolbar>

@@ -94,7 +94,7 @@ export function HelpPage({
   onClose?: () => void;
   search?: { placeholder: string; onChange: (text: string) => void };
 }) {
-  const layout = useParticipantLayout(form ? "form" : "list");
+  const layout = useParticipantLayout(form ? "form" : inlineTitle ? "detail" : "list");
   const bottom = useRouterTabBarScrollBottomInset();
   const { t } = useLocale();
   const barTitle = useBarTitleOptions(title);

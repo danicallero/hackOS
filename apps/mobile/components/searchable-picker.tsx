@@ -29,16 +29,19 @@ import { useParticipantLayout } from "@/theme/layout-participant";
  */
 export function SearchField({
   placeholder,
+  autoFocus,
   value,
   onChange,
 }: {
   placeholder: string;
+  autoFocus?: boolean;
   value?: string;
   onChange: (text: string) => void;
 }) {
   return (
     <TextInput
       accessibilityLabel={placeholder}
+      autoFocus={autoFocus}
       autoCapitalize="none"
       autoCorrect={false}
       clearButtonMode="while-editing"

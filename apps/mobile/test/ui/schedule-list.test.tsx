@@ -2,6 +2,14 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 
 const mockPush = jest.fn();
+const mockSetOptions = jest.fn();
+const mockMac = jest.fn(() => false);
+
+jest.mock("@/lib/apple-platform", () => ({ isIPadAppOnMac: () => mockMac() }));
+jest.mock("@/components/glass-view", () => ({
+  ...jest.requireActual("@/components/glass-view"),
+  isRealLiquidGlassAvailable: () => mockMac(),
+}));
 
 jest.mock("@/lib/use-unread-notifications", () => ({ useUnreadNotificationCount: () => 0 }));
 jest.mock("expo-router", () => ({
@@ -13,13 +21,28 @@ jest.mock("expo-router", () => ({
   useNavigation: () => ({
     addListener: () => () => {},
     isFocused: () => true,
-    setOptions: jest.fn(),
+    setOptions: mockSetOptions,
   }),
   useRouter: () => ({ push: mockPush }),
 }));
 jest.mock("expo-router/stack", () => {
   const Toolbar = Object.assign(({ children }: { children?: unknown }) => children ?? null, {
-    Button: () => null,
+    Button: ({
+      accessibilityLabel,
+      onPress,
+    }: {
+      accessibilityLabel: string;
+      onPress: () => void;
+    }) => {
+      const { Pressable } = jest.requireActual("react-native");
+      return (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={accessibilityLabel}
+          onPress={onPress}
+        />
+      );
+    },
     View: ({ children }: { children?: unknown }) => children ?? null,
   });
   return { __esModule: true, default: { Screen: () => null, Toolbar } };
@@ -111,6 +134,7 @@ function mockApi(
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockMac.mockReturnValue(false);
   mockApi();
 });
 
@@ -227,4 +251,26 @@ describe("schedule list (#374)", () => {
     });
     await waitFor(() => expect(screen.getAllByLabelText("Reminder off")).toHaveLength(2));
   });
+});
+
+it("opens and cancels Mac search without installing a native search controller", async () => {
+  mockMac.mockReturnValue(true);
+  await renderMobile(<ScheduleScreen />);
+  await screen.findByText("Check-in");
+
+  const openSearch = () => fireEvent.press(screen.getByRole("button", { name: "scheduleSearch" }));
+  await openSearch();
+  await fireEvent.changeText(screen.getByPlaceholderText("scheduleSearchPlaceholder"), "check-in");
+  expect(screen.queryByText("Comida Sábado")).toBeNull();
+  expect(screen.getByText("Check-in")).toBeTruthy();
+
+  await fireEvent.press(screen.getByRole("button", { name: "cancel" }));
+  expect(screen.queryByPlaceholderText("scheduleSearchPlaceholder")).toBeNull();
+  expect(screen.getByText("Comida Sábado")).toBeTruthy();
+  await openSearch();
+  expect(screen.getByPlaceholderText("scheduleSearchPlaceholder").props.value).toBe("");
+  expect(mockSetOptions).toHaveBeenCalled();
+  expect(
+    mockSetOptions.mock.calls.every(([options]) => options.headerSearchBarOptions === undefined),
+  ).toBe(true);
 });

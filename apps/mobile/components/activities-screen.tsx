@@ -309,12 +309,6 @@ export function ActivitiesScreen({
     [filterItems, selectKind, selectedKinds.length, t],
   );
 
-  // Forces the FlatList back to the top on focus so the native large-title
-  // header re-syncs its collapsed/expanded state with the actual scroll
-  // offset — otherwise entering this tab fresh can leave the header (and
-  // therefore the list start) stuck lower than it should be. Skipped when
-  // coming back from the pushed scanner screen, so that back-navigation
-  // preserves wherever the list was scrolled to.
   useFocusEffect(
     useCallback(() => {
       if (!returningFromScanner.current) {
@@ -401,11 +395,12 @@ export function ActivitiesScreen({
               {...trueTop.scrollProps}
               style={{ flex: 1 }}
               testID="activities-list"
-              contentInsetAdjustmentBehavior={twoPane && !nativePane ? "never" : "automatic"}
+              contentInsetAdjustmentBehavior={twoPane ? "never" : "automatic"}
               contentContainerStyle={{
                 flexGrow: 1,
                 paddingVertical: 16,
-                paddingTop: 16,
+                // H55: iPad can restore the native pane list to offset zero after mounting.
+                paddingTop: nativePane ? pane.band + 16 : 16,
                 ...(twoPane
                   ? { paddingHorizontal: screenGutter(pane.listWidth) }
                   : readable.content),
@@ -568,12 +563,9 @@ const ActivityRow = memo(function ActivityRow({
       onPress={() => onPress(item)}
       style={({ pressed }) => ({
         alignItems: "center",
-        backgroundColor: colors.elevatedSurface,
-        borderColor: marker || selected ? colors.accent : colors.transparent,
+        backgroundColor: selected ? colors.accentSurface : colors.surface,
         borderCurve: "continuous",
-        borderRadius: radius.full,
-        borderWidth: selected ? 2 : marker ? 1.5 : 0,
-        boxShadow: "0 2px 8px rgba(0, 0, 0, 0.08)",
+        borderRadius: radius.container,
         flexDirection: "row",
         gap: 12,
         minHeight: 64,
@@ -585,8 +577,8 @@ const ActivityRow = memo(function ActivityRow({
       <View
         style={{
           alignItems: "center",
-          backgroundColor: colors.accentSurface,
-          borderRadius: radius.full,
+          backgroundColor: selected ? colors.surface : colors.accentSurface,
+          borderRadius: radius.control,
           height: 42,
           justifyContent: "center",
           width: 42,

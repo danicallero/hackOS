@@ -448,10 +448,15 @@ or a fold posture, only on the window the app has right now (`lib/window-size.ts
 - **Readable column.** `components/adaptive-frame.tsx` wraps the navigator in
   `app/_layout.tsx` and every `Modal` sheet (and, as `SheetFrame`, every native
   modal route). Compact/medium content is capped at 720 dp, expanded content at
-  960 dp. Large landscape windows (at least 1100 × 800 dp) give the root
+  960 dp. Large landscape windows (at least 1100 × 800 dp) and Mac windows give the root
   navigator the whole window instead: navigation belongs at the display edge,
-  not inside a centered reading column. Schedule uses a 420 dp list beside a
-  detail pane capped at 760 dp; smaller expanded windows retain the 380 dp list.
+  not inside a centered reading column. Schedule uses a proportional list beside
+  a detail column capped at 760 dp and aligned to the divider. The Scanner
+  profile uses the same alignment and its color wash covers the full pane.
+  Company profiles, Help requests, the project editor and My queue center their
+  reading columns within the full window. Company and project editor hero
+  backgrounds still span the viewport. On wide windows the project editor uses
+  a centered inline title in a transparent bar so the wash reaches the top.
   The Scanner uses the same list/detail rule (`lib/scan-pane.ts`): where
   `listDetailLayout().enabled`, the reader stays on the left and a scanned badge or QR opens that
   person's profile (`PersonOperationsScreen` with `embedded`) on the right instead of pushing
@@ -472,7 +477,11 @@ or a fold posture, only on the window the app has right now (`lib/window-size.ts
   ContentUnavailableView-style symbol, headline and line that fade out when a result replaces them.
   The scanner surface (`NfcScannerSurface`) never scrolls: it measures its own height and
   `surfaceFit`/`readerFit` (`theme/layout-screens.ts`) switch to a dense stats line and a row of
-  icon-over-label actions, then shrink and hide the reader symbol, instead.
+  icon-over-label actions, then shrink and hide the reader symbol, instead. On
+  tablet-width windows without NFC, the availability message and alternative
+  actions stay together below the stats. The embedded Activities scanner aligns
+  that column with the leading edge of its pane, with regular-width actions
+  grouped below the statistics.
   Sheets retain their own content cap. The tree is identical at every width, so fold, unfold and window resizing never
   remount the navigator or lose a draft; `test/ui/adaptive-layout.test.tsx` covers it.
 - **Asymmetric safe areas.** On a foldable iPhone the system status indicators and
@@ -508,7 +517,9 @@ or a fold posture, only on the window the app has right now (`lib/window-size.ts
   bar edge. Android, older systems and binaries without the module use the JS
   `VerticalTabBar` (symbol only, overflow circle underneath); the number of direct tabs
   follows the height left below the indicators (`routerTabBarVerticalBudget`).
-  iPad never has a side column: its tabs stay along the bottom in both orientations.
+  iPad and the iPad app on Mac keep bottom tabs as the window changes size. The
+  Mac path ignores UIKit’s vertical-bar trait because it can promote the side-bar
+  controller to a top tab bar that overlaps the screen header.
   Other iOS landscape windows at least 600 pt tall without a system column keep a 64 pt
   leading column. Native navigation bars in foldable tab screens span the full window,
   so the system moves their icon items (back, bell, add, edit) into the same column,
@@ -1123,7 +1134,10 @@ they are not device screenshots or proof of native toolbar behavior.
   real adjacent `UIBarButtonItem`s the OS groups into one Liquid Glass capsule
   on its own, no manual divider or shadow to get wrong — and Apple's own
   integrated search button (`headerSearchBarOptions`, which owns its
-  expand/collapse animation and Cancel affordance). Everywhere else (iOS
+  expand/collapse animation and Cancel affordance). On Mac, the same toolbar
+  position opens a focused field above the list and changes to Close. Closing
+  clears the query. This avoids activating the UIKit search controller that
+  crashes there. Everywhere else (iOS
   <26, Android) the shared `LegacyScreenHeader` from
   `components/native-ui.tsx` renders the original hand-rolled header in the
   screen body instead: a title row with a glass bell+filter pill and a
@@ -2191,6 +2205,7 @@ On iOS each pane is its own native stack (`components/pane-native-stack.ios.tsx`
 an independent navigation tree) and the route sets `headerShown: false`, so no
 transparent bar sits over the panes. The list pane's bar carries the shared
 screen title, the kind filter as a native menu item and the integrated search.
+The list pads its content below the header so its first row clears the transparent bar on iPad.
 The scanner pane's root bar carries the activity name and the queue status as a
 native button item (`lib/pane-header-items.ts`; the queue sheet is hosted by
 `ScannerQueueStatus triggerless`). "View people" pushes the Scanner's
@@ -2210,8 +2225,8 @@ fallback, including the inline magnifying-glass search transition and native
 filtering/marker helpers sit in `lib/activity-list.ts`
 (`lib/activity-list.test.ts`). Each row shows its start time and its real
 kind pill (`scheduleTypeLabel`, so a talk no longer reads "Activity"), and
-the activity closest to the current time is outlined and labeled
-"Now"/"Next" — "Now" only while it started within the last two hours, since
+the selected row has a tinted background. The activity closest to the current
+time is labeled "Now"/"Next" — "Now" only while it started within the last two hours, since
 the scanner snapshot carries no end time. Two things kept the list visibly
 flickering and snapping back under the large title: the `RefreshControl` was
 wired to `sync.syncing`, so the background 15s scan-queue tick opened the
@@ -2245,6 +2260,11 @@ required to contain NDEF records. This supersedes the physical QR-card medium
 still described in `plan/historias-hackos.md`, following the product decision
 for NFC badges; the normative plan remains unchanged pending human revision.
 Existing ticket and Wallet QR codes remain readable by the camera.
+External readers that emulate a keyboard can enter the full badge UID in
+Enter code manually. Configure the reader to emit all 14 hexadecimal digits in
+badge order, including leading zeros and without separators. This uses the text
+field and register action. Continuous reading and direct USB/PC/SC reader
+integration require a separate input path.
 
 Mobile list filters share `components/filter-menu` across Schedule, Activities,
 People Finder, Queue operations, scanner roles and the offline sync queue. The

@@ -144,7 +144,7 @@ export function CompanyProfileScreen() {
   const navigation = useNavigation();
   const { t, language } = useLocale();
   const insets = useSafeAreaInsets();
-  const readable = useParticipantLayout("list");
+  const readable = useParticipantLayout("detail");
   const dark = useColorScheme() === "dark";
   const [state, setState] = useState<State>({ status: "loading" });
   const [refreshing, setRefreshing] = useState(false);
@@ -541,19 +541,19 @@ export function CompanyProfileScreen() {
                 ) : null}
 
                 {profile.representatives.length > 0 ? (
-                  <View style={{ gap: 8 }}>
+                  <View style={{ gap: 8, ...readable.content }}>
                     <Text
                       accessibilityRole="header"
                       style={{
                         color: colors.secondaryLabel,
                         fontSize: type.footnote.fontSize,
                         fontWeight: "600",
-                        paddingHorizontal: 32,
                       }}
                     >
                       {t("companyRepresentatives")}
                     </Text>
                     <AvatarRow
+                      inset={0}
                       items={profile.representatives.map((person) => ({
                         key: String(person.userId),
                         userId: person.userId,
