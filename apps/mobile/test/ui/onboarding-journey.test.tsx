@@ -48,7 +48,22 @@ jest.mock("@/components/native-ui", () => {
         ReactLib.createElement(Native.Text, null, label),
       ),
     FloatingGlassButton: () => null,
-    Section: wrap,
+    Section: ({
+      title,
+      footer,
+      children,
+    }: {
+      title?: string;
+      footer?: string;
+      children?: unknown;
+    }) =>
+      ReactLib.createElement(
+        Native.View,
+        null,
+        title ? ReactLib.createElement(Native.Text, null, title) : null,
+        children,
+        footer ? ReactLib.createElement(Native.Text, null, footer) : null,
+      ),
     Separator: () => null,
     ToggleRow: () => null,
   };
@@ -57,8 +72,36 @@ jest.mock("@/components/rsvp-fields", () => ({ RsvpFields: () => null }));
 jest.mock("@/lib/use-food-intolerances", () => ({
   useFoodIntolerances: () => ({ intolerances: [], error: null, loading: false, reload: jest.fn() }),
 }));
+let mockHasPushDevice = true;
 jest.mock("@/lib/use-notification-preferences", () => ({
-  useNotificationPreferences: () => ({ prefs: null, loading: true, error: null, load: jest.fn() }),
+  useNotificationPreferences: () => ({
+    prefs: {
+      channels: ["in_app", "email", "push"],
+      mandatoryCategories: ["queue"],
+      emailOptInCategories: ["queue", "schedule", "challenge"],
+      hasPushDevice: mockHasPushDevice,
+      overrides: [],
+    },
+    channels: ["in_app", "email", "push"],
+    loading: false,
+    error: null,
+    load: jest.fn().mockResolvedValue(undefined),
+    enabledFor: () => true,
+    toggle: jest.fn(),
+    savingKey: null,
+    actionError: null,
+  }),
+}));
+jest.mock("@/lib/push", () => ({
+  registerForPushNotifications: jest.fn().mockResolvedValue(undefined),
+}));
+jest.mock("@/components/live-activity-kinds-screen", () => ({ LIVE_ACTIVITY_KIND_LABEL: {} }));
+jest.mock("@/components/notification-settings-screen", () => ({ categoryTitle: (c: string) => c }));
+jest.mock("@/lib/live-activities/use-live-activities-setting", () => ({
+  useLiveActivitiesSetting: () => ({ available: false }),
+}));
+jest.mock("@/lib/live-activities/use-live-activity-kinds", () => ({
+  useLiveActivityKinds: () => ({ kinds: [] }),
 }));
 jest.mock("@/lib/rsvps", () => ({
   useRsvps: () => ({ data: null, items: [], draft: {}, setDraft: jest.fn(), load: jest.fn() }),
@@ -91,6 +134,18 @@ beforeEach(() => {
   );
 });
 
+function onlyNotificationsOpen() {
+  mockApiFetch.mockImplementation((path: string, init?: { method?: string }) =>
+    path === "/api/me/onboarding" && !init?.method
+      ? Promise.resolve({
+          eventKey: "default",
+          revision: 1,
+          steps: [step("notifications", "pending")],
+        })
+      : Promise.resolve({}),
+  );
+}
+
 describe("OnboardingJourneyScreen", () => {
   it("lists only what is still open, never what was completed or declined", async () => {
     await render(<OnboardingJourneyScreen />);
@@ -120,5 +175,25 @@ describe("OnboardingJourneyScreen", () => {
       ([path]) => path === "/api/me/onboarding/mentor_profile",
     );
     expect(JSON.parse(call?.[1].body).action).toBe("defer");
+  });
+
+  it("asks what this phone shows before the email choices when the app is registered", async () => {
+    mockHasPushDevice = true;
+    onlyNotificationsOpen();
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    expect(await screen.findByText("On this phone")).toBeTruthy();
+    expect(screen.queryByText("You can change these any time in Account.")).toBeNull();
+    await fireEvent.press(screen.getByLabelText("Continue"));
+    expect(await screen.findByText("You can change these any time in Account.")).toBeTruthy();
+  });
+
+  it("goes straight to email without a registered phone", async () => {
+    mockHasPushDevice = false;
+    onlyNotificationsOpen();
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    expect(await screen.findByText("You can change these any time in Account.")).toBeTruthy();
+    expect(screen.queryByText("On this phone")).toBeNull();
   });
 });

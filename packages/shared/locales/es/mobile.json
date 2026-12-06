@@ -1200,5 +1200,6 @@
   "mentorWhy3Body": "Indica cuándo estarás en el recinto. Solo recibes peticiones mientras estás dentro.",
   "onboardingMentorYes": "Sí, quiero ayudar",
   "onboardingNotificationsEditLater": "Puedes cambiarlo cuando quieras en Cuenta.",
-  "dietaryAnswerRequired": "Elige tus restricciones o marca Sin restricciones."
+  "dietaryAnswerRequired": "Elige tus restricciones o marca Sin restricciones.",
+  "onboardingPhoneAlerts": "En este móvil"
 }

@@ -864,7 +864,12 @@ they are not device screenshots or proof of native toolbar behavior.
   later" defers to the next morning and the server brings the step back. Public
   profile and mentor start with why and an opt-out ("No thanks" / hidden
   profile saved with `completeOnboarding`), and complete only after the profile
-  is actually shared or published. Identity and the share card stay on the web.
+  is actually shared or published. The notifications step first registers this
+  phone for push; when it is registered it asks which push alerts and Live
+  Activities (and kinds) to show on the phone, saved as each switch changes, and
+  then the email choices, where email is opt-in by default and queue calls can
+  be turned off. Without a registered phone only the email choices appear
+  (queue email stays on). Identity and the share card stay on the web.
   `OnboardingPrompts` in `_layout.tsx` pushes it once per session while steps are
   open; the two older sheets below wait until the journey has nothing left.
   The same `app/profile-tasks.tsx` modal is the next-entry prompt: the root

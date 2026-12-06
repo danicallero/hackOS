@@ -1200,5 +1200,6 @@
   "mentorWhy3Body": "Say when you will be at the venue. You only get requests while inside.",
   "onboardingMentorYes": "Yes, I want to help",
   "onboardingNotificationsEditLater": "You can change these any time in Account.",
-  "dietaryAnswerRequired": "Choose your restrictions or tick No restrictions."
+  "dietaryAnswerRequired": "Choose your restrictions or tick No restrictions.",
+  "onboardingPhoneAlerts": "On this phone"
 }

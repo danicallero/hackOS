@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DietaryFields } from "@/components/dietary-fields";
+import { LIVE_ACTIVITY_KIND_LABEL } from "@/components/live-activity-kinds-screen";
 import {
   ActionButton,
   FloatingGlassButton,
@@ -11,12 +12,15 @@ import {
   Separator,
   ToggleRow,
 } from "@/components/native-ui";
+import { categoryTitle } from "@/components/notification-settings-screen";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RsvpFields } from "@/components/rsvp-fields";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { apiFetch } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import { useLiveActivitiesSetting } from "@/lib/live-activities/use-live-activities-setting";
+import { useLiveActivityKinds } from "@/lib/live-activities/use-live-activity-kinds";
 import { useMeContext } from "@/lib/me-context";
 import {
   draftFromProfile,
@@ -47,6 +51,7 @@ import {
   setNoRestrictions,
   toggleIntolerance,
 } from "@/lib/profile-tasks";
+import { registerForPushNotifications } from "@/lib/push";
 import { useRsvps } from "@/lib/rsvps";
 import { useFoodIntolerances } from "@/lib/use-food-intolerances";
 import { useNotificationPreferences } from "@/lib/use-notification-preferences";
@@ -559,21 +564,49 @@ function NotificationsStep({ onDone }: { onDone: () => void }) {
   const prefs = preferences.prefs;
   const [draft, setDraft] = useState<Record<string, boolean> | null>(null);
   const decide = useDecide("notifications", onDone);
+  const { me } = useMeContext();
+  const meId = me?.id;
+  const [deviceChecked, setDeviceChecked] = useState(false);
+  const loadPreferences = preferences.load;
+  // Email defaults and the queue lock depend on this device being registered, so register first.
   useEffect(() => {
-    if (prefs && draft === null) setDraft(onboardingEmailDraft(prefs));
-  }, [prefs, draft]);
+    if (meId === undefined) return;
+    void registerForPushNotifications(meId)
+      .catch(() => undefined)
+      .then(() => loadPreferences())
+      .finally(() => setDeviceChecked(true));
+  }, [meId, loadPreferences]);
+  useEffect(() => {
+    if (prefs && deviceChecked && draft === null) setDraft(onboardingEmailDraft(prefs));
+  }, [prefs, deviceChecked, draft]);
+  const [phase, setPhase] = useState<"phone" | "email" | null>(null);
+  const phoneAlerts = prefs?.hasPushDevice === true;
+  useEffect(() => {
+    if (prefs && deviceChecked && phase === null) setPhase(phoneAlerts ? "phone" : "email");
+  }, [prefs, deviceChecked, phase, phoneAlerts]);
   const labels = {
     queue: t("queueCalls"),
     schedule: t("notificationsActivityReminders"),
     challenge: t("notificationsChallenges"),
   };
-  if (!prefs || !draft)
+  if (!prefs || !draft || !deviceChecked || phase === null)
     return (
       <RequestFeedback
         loading={preferences.loading}
         error={preferences.error}
         onRetry={() => void preferences.load()}
       />
+    );
+  if (phase === "phone")
+    return (
+      <>
+        <PhoneAlerts preferences={preferences} />
+        <ActionButton
+          label={t("onboardingContinue")}
+          variant="filled"
+          onPress={() => setPhase("email")}
+        />
+      </>
     );
   return (
     <>
@@ -606,6 +639,62 @@ function NotificationsStep({ onDone }: { onDone: () => void }) {
         disabled={decide.busy}
         onPress={() => void decide.answer("skip")}
       />
+    </>
+  );
+}
+
+const PHONE_CATEGORIES = ["announcements", "schedule", "challenge"] as const;
+
+/** Push alerts and Live Activities for this phone; every switch saves as it changes. */
+function PhoneAlerts({
+  preferences,
+}: {
+  preferences: ReturnType<typeof useNotificationPreferences>;
+}) {
+  const { t } = useLocale();
+  const liveActivities = useLiveActivitiesSetting();
+  const kinds = useLiveActivityKinds(liveActivities.available && liveActivities.enabled);
+  return (
+    <>
+      <Section title={t("onboardingPhoneAlerts")}>
+        {PHONE_CATEGORIES.map((category, position) => (
+          <View key={category}>
+            {position > 0 ? <Separator /> : null}
+            <ToggleRow
+              label={categoryTitle(category, t)}
+              value={preferences.enabledFor(category, "push")}
+              busy={preferences.savingKey === `${category}:push`}
+              onChange={(on) => void preferences.toggle(category, "push", on)}
+            />
+          </View>
+        ))}
+      </Section>
+      {preferences.actionError ? (
+        <RequestFeedback error={preferences.actionError} onRetry={preferences.retry} />
+      ) : null}
+      {liveActivities.available ? (
+        <Section>
+          <ToggleRow
+            label={t(liveActivities.platform === "android" ? "liveUpdates" : "liveActivities")}
+            busy={liveActivities.busy}
+            value={liveActivities.enabled}
+            onChange={(on) => void liveActivities.toggle(on)}
+          />
+          {liveActivities.enabled
+            ? kinds.kinds.map((item) => (
+                <View key={item.kind}>
+                  <Separator />
+                  <ToggleRow
+                    label={t(LIVE_ACTIVITY_KIND_LABEL[item.kind])}
+                    busy={kinds.busyKind === item.kind}
+                    value={item.enabled}
+                    onChange={(on) => void kinds.toggle(item.kind, on)}
+                  />
+                </View>
+              ))
+            : null}
+        </Section>
+      ) : null}
     </>
   );
 }
