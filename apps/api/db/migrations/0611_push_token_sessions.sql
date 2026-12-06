@@ -1,6 +1,8 @@
--- A push token belongs to the mobile session that registered it: once that
--- session is revoked it goes with it, and once it expires the token stops
--- counting as a signed-in device (no push, and email goes back to its default).
+-- A push token belongs to the mobile session that registered it and goes when
+-- that session is deleted: sign-out, revocation from the devices panel, opening
+-- the app on an expired session, or the expired-session purge
+-- (notifications/expired-sessions.ts). Without a token the person has no device,
+-- so push stops and email goes back to its default.
 --
 -- DELTA(H51): push_tokens.session_id. NULL only for tokens registered before
 -- this migration; the app re-registers its token on every launch, which sets it.

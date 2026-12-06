@@ -199,10 +199,24 @@ describe("a device counts only while its mobile session is alive (H51)", () => {
     expect(await channelsFor(userId, "challenge")).toEqual(["in_app", "push"]);
   });
 
-  it("goes back to email once the session expired", async () => {
+  it("goes back to email once the expired session is purged", async () => {
     const userId = await createUser();
-    await deviceWithSession(userId, -1000);
+    await deviceWithSession(userId, -8 * 24 * 3_600_000);
+    const { purgeExpiredSessions } = await import(
+      "../../src/modules/notifications/expired-sessions.js"
+    );
+    expect(await purgeExpiredSessions()).toBeGreaterThan(0);
     expect(await channelsFor(userId, "challenge")).toEqual(["in_app", "email", "push"]);
+  });
+
+  it("keeps the device inside the grace period after expiry", async () => {
+    const userId = await createUser();
+    await deviceWithSession(userId, -3_600_000);
+    const { purgeExpiredSessions } = await import(
+      "../../src/modules/notifications/expired-sessions.js"
+    );
+    await purgeExpiredSessions();
+    expect(await channelsFor(userId, "challenge")).toEqual(["in_app", "push"]);
   });
 
   it("drops the token with a revoked session", async () => {

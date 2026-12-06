@@ -1,7 +1,7 @@
 import { isLiveActivityPushCategory } from "@hackos/shared/live-activities";
 import { config } from "../../../config.js";
 import type { Queryable } from "../../../db/pool.js";
-import { liveTokenSql, QUEUE_CATEGORY, QUEUE_STAFF_CATEGORY } from "../service.js";
+import { QUEUE_CATEGORY, QUEUE_STAFF_CATEGORY } from "../service.js";
 import type { EmailPayload } from "../templates.js";
 import { normalizeLanguage, renderPushTemplate } from "../templates.js";
 import { assertOkResponse } from "./http.js";
@@ -142,8 +142,7 @@ export async function dispatchPush(
     `SELECT pt.id, pt.updated_at::text AS updated_at, pt.token, pt.platform
        FROM push_tokens pt
        JOIN users u ON u.id = pt.user_id
-      WHERE pt.user_id = $1 AND u.account_state = 'active' AND u.anonymized_at IS NULL
-        AND ${liveTokenSql("pt")}`,
+      WHERE pt.user_id = $1 AND u.account_state = 'active' AND u.anonymized_at IS NULL`,
     [userId],
   );
   if (tokenRows.length === 0) return;
