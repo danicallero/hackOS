@@ -23,10 +23,13 @@ The app sends its native build number (`expo-application`
 it with remote versioning) as `X-HackOS-Build`, and its platform (`ios` or
 `android`) as `X-HackOS-Platform`, on every API request and realtime stream
 (#999). iOS and Android number their builds independently, so each store has
-its own floor: `MOBILE_MIN_BUILD_IOS` and `MOBILE_MIN_BUILD_ANDROID`. A build
-that names its platform is compared with that platform's floor, falling back
-to `MOBILE_MIN_BUILD` when it is unset or empty; a build that does not (every
-release before the header existed) is compared with `MOBILE_MIN_BUILD` only. The API rejects mobile requests below the applicable floor with
+its own floor: `MOBILE_MIN_BUILD_IOS` and `MOBILE_MIN_BUILD_ANDROID`. The
+platform comes from that header and, for releases that predate it, from the
+app's own user-agent (`hackOS/201 (iPhone 15; iOS 18.1)`, sent since the
+Active devices list, H4) or the networking stack's default one (CFNetwork on
+iOS, okhttp on Android). A build is compared with its platform's floor, falling
+back to `MOBILE_MIN_BUILD` when that is unset or empty or when nothing
+identifies the platform. The API rejects mobile requests below the applicable floor with
 `426` and `{"error":{"code":"upgrade_required","details":{"minBuild","build","platform"?}}}`;
 the app then shows a blocking update screen that opens the store. Web and
 tooling never send the header and are unaffected. Installed builds that predate
@@ -40,13 +43,12 @@ To raise the floor:
 2. Check `hackos_mobile_client_requests_total{platform,build,outcome}` on
    `/metrics`: `build="unreported"` are pre-header installs; `outcome="rejected"`
    shows who a given floor would lock out (set the floor in staging first).
-   `platform="unknown"` are builds that do not name their platform, which only
+   `platform="unknown"` are builds nothing identifies, which only
    `MOBILE_MIN_BUILD` can reach. At most 64 distinct platform/build pairs are
    labeled, the rest fall into `other`.
 3. Set the floor for each store (`MOBILE_MIN_BUILD_IOS`,
    `MOBILE_MIN_BUILD_ANDROID`) in the deployment environment and restart the
-   API. A per-store floor only reaches installs of the first release that sends
-   `X-HackOS-Platform`; older ones keep following `MOBILE_MIN_BUILD`.
+   API; it applies to installs already in the field too.
    Do it before event day and leave store-review lead time.
 4. Record the floor below. Only once it passes a build may the installed-client
    surfaces tied to that build be deleted (legacy SSE endpoints after the #892
