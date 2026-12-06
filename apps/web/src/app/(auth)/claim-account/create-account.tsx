@@ -185,7 +185,7 @@ export function CreateAccount({
       }
       footer={
         signedIn ? (
-          <CardFooter className="text-muted-foreground flex-col items-stretch gap-3 border-t text-sm">
+          <CardFooter className="text-muted-foreground flex-col items-stretch gap-3 text-sm">
             <OrDivider />
             <Button variant="link" onClick={onLinkInstead}>
               {t("addToThisAccount")}
@@ -198,7 +198,7 @@ export function CreateAccount({
         )
       }
     >
-      <AuthForm form={form} onSubmit={onSubmit} submit={t("createAccount")}>
+      <AuthForm form={form} onSubmit={onSubmit} submit={t("createAccount")} legal>
         <AccountFields
           control={form.control}
           showEmail={lookup.reusable}

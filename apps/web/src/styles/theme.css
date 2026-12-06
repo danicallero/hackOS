@@ -120,6 +120,8 @@
   --chart-4: var(--brand-yellow);
   --chart-5: var(--brand-blue);
   --hackos-shell: color-mix(in srgb, var(--brand-blue) 12%, var(--brand-cream));
+  /* Canvas of the sign-in and sign-up screens: the edition's sky in light mode. */
+  --hackos-auth-canvas: var(--brand-blue);
   --sidebar: var(--brand-cream);
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
@@ -131,6 +133,7 @@
 }
 
 .dark {
+  --hackos-auth-canvas: var(--background);
   --schedule-activity: #aabbd5;
   --schedule-meal: #7ec8a6;
   --schedule-workshop: #c2a3e5;

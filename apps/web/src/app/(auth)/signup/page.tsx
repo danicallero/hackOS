@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -189,24 +188,7 @@ function SignUpInner() {
         </AuthCardFooter>
       }
     >
-      <AuthForm
-        form={form}
-        onSubmit={onSubmit}
-        submit={t("createAccount")}
-        note={
-          <p className="text-muted-foreground text-pretty text-center text-xs leading-5">
-            {t("signUpLegalPrefix")}{" "}
-            <Link className="text-foreground underline underline-offset-4" href="/terms">
-              {t("termsAndConditions").toLocaleLowerCase()}
-            </Link>{" "}
-            {t("signUpLegalJoin")}{" "}
-            <Link className="text-foreground underline underline-offset-4" href="/privacy">
-              {t("privacyPolicy").toLocaleLowerCase()}
-            </Link>
-            .
-          </p>
-        }
-      >
+      <AuthForm form={form} onSubmit={onSubmit} submit={t("createAccount")} legal>
         <AccountFields control={form.control} />
       </AuthForm>
     </AuthCard>

@@ -31,7 +31,7 @@ export function AuthCard({
   children,
 }: AuthCardProps) {
   return (
-    <Card>
+    <Card className="shadow-floating">
       <CardHeader className={cn(centered && "items-center justify-items-center text-center")}>
         <PageTitle title={title} />
         <h1
@@ -82,7 +82,13 @@ export function AuthCardFooter({
   children: ReactNode;
 }) {
   return (
-    <CardFooter className="text-muted-foreground flex-col items-stretch gap-3 border-t text-center text-sm">
+    <CardFooter
+      className={cn(
+        "text-muted-foreground flex-col items-stretch gap-3 text-center text-sm",
+        // The divider is the separator; a card border above it would double the rule.
+        !divided && "border-t",
+      )}
+    >
       {divided ? <OrDivider /> : lead}
       <Link href={href} className="text-foreground underline underline-offset-4">
         {children}

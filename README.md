@@ -257,4 +257,4 @@ a mobile release are tracked in
 
 ## License
 
-[AGPL-3.0-only](LICENSE.md).
+[AGPL-3.0-only](LICENSE.md) for the code. The HackUDC and GPUL brand and artwork are not licensed: see [BRANDING.md](BRANDING.md).
