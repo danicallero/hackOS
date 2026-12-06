@@ -20,9 +20,14 @@ documentation is in [`mobile.md`](./mobile.md).
 
 The app sends its native build number (`expo-application`
 `nativeBuildVersion`: iOS `CFBundleVersion`, Android `versionCode`; EAS assigns
-it with remote versioning) as `X-HackOS-Build` on every API request and realtime
-stream (#999). The API rejects mobile requests below `MOBILE_MIN_BUILD` with
-`426` and `{"error":{"code":"upgrade_required","details":{"minBuild","build"}}}`;
+it with remote versioning) as `X-HackOS-Build`, and its platform (`ios` or
+`android`) as `X-HackOS-Platform`, on every API request and realtime stream
+(#999). iOS and Android number their builds independently, so each store has
+its own floor: `MOBILE_MIN_BUILD_IOS` and `MOBILE_MIN_BUILD_ANDROID`. A build
+that names its platform is compared with that platform's floor, falling back
+to `MOBILE_MIN_BUILD` when it is unset or empty; a build that does not (every
+release before the header existed) is compared with `MOBILE_MIN_BUILD` only. The API rejects mobile requests below the applicable floor with
+`426` and `{"error":{"code":"upgrade_required","details":{"minBuild","build","platform"?}}}`;
 the app then shows a blocking update screen that opens the store. Web and
 tooling never send the header and are unaffected. Installed builds that predate
 the header are recognized by Better Auth's `expo-origin` header and count as
@@ -32,11 +37,16 @@ To raise the floor:
 
 1. Release the build that should become the minimum and wait for store approval
    and rollout; note its build number in the store candidate record.
-2. Check `hackos_mobile_client_requests_total{build,outcome}` on `/metrics`:
-   `build="unreported"` are pre-header installs; `outcome="rejected"` shows who
-   a given floor would lock out (set the floor in staging first). At most 64
-   distinct build values are labeled, the rest fall into `other`.
-3. Set `MOBILE_MIN_BUILD` in the deployment environment and restart the API.
+2. Check `hackos_mobile_client_requests_total{platform,build,outcome}` on
+   `/metrics`: `build="unreported"` are pre-header installs; `outcome="rejected"`
+   shows who a given floor would lock out (set the floor in staging first).
+   `platform="unknown"` are builds that do not name their platform, which only
+   `MOBILE_MIN_BUILD` can reach. At most 64 distinct platform/build pairs are
+   labeled, the rest fall into `other`.
+3. Set the floor for each store (`MOBILE_MIN_BUILD_IOS`,
+   `MOBILE_MIN_BUILD_ANDROID`) in the deployment environment and restart the
+   API. A per-store floor only reaches installs of the first release that sends
+   `X-HackOS-Platform`; older ones keep following `MOBILE_MIN_BUILD`.
    Do it before event day and leave store-review lead time.
 4. Record the floor below. Only once it passes a build may the installed-client
    surfaces tied to that build be deleted (legacy SSE endpoints after the #892
@@ -47,9 +57,9 @@ The update button opens the Play Store listing on Android, and on iOS the App
 Store page when `EXPO_PUBLIC_IOS_APP_STORE_ID` (the numeric `ascAppId`) is set
 at build time, otherwise the event website.
 
-| Floor | Build | Store version | Date | Retires |
-| --- | --- | --- | --- | --- |
-| 0 | — | — | — | nothing yet |
+| Floor | Platform | Build | Store version | Date | Retires |
+| --- | --- | --- | --- | --- | --- |
+| 0 | — | — | — | — | nothing yet |
 
 ## No AVIF decoder on iOS
 
