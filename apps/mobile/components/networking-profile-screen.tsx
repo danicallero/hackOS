@@ -367,7 +367,7 @@ export default function NetworkingProfileScreen() {
           identityAccessory={
             helperProfile ? <RoleBadge role={helperProfile.preview.visibleRoleName} /> : undefined
           }
-          beforeKnowledge={
+          beforeCategories={
             helperProfile ? <HelperCompany helper={helperProfile.preview} /> : undefined
           }
           avatar={

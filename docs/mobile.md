@@ -1225,7 +1225,7 @@ they are not device screenshots or proof of native toolbar behavior.
   (`components/entity-picker.tsx`): an accent "Add…" row leads a grouped card of avatar or logo
   rows with a remove control and, where order matters (speakers), a drag handle
   (`components/sortable-list.tsx`, shared with the Live Activities order). On iOS "Add…" opens the
-  same sheet as the Help desk topic and challenge pickers (`SearchablePickerSheet` with `CheckRow`),
+  same sheet as the Help desk category and challenge pickers (`SearchablePickerSheet` with `CheckRow`),
   so the system search sits above the keyboard. All of them list through `EntityChoices` (`components/entity-choices.tsx`):
   the tapped row spins while its change applies, and a search groups everything chosen above the
   other matches (closest names first) and Add, in the same list and a pull away when space is short; Android keeps a modal with an inset field. Where the
@@ -1890,7 +1890,7 @@ access gate lets only that route and `app/help-topics.tsx` through
 their own requests (`/api/helpdesk/requests/mine`); eligible helpers
 default to the open inbox (`inbox?scope=open`) with My claims; people with both
 get a segmented control over all three lists. Request rows show the ask, who and
-where, topics and a status pill; an empty list uses the shared empty state.
+where, categories and a status pill; an empty list uses the shared empty state.
 Support team, My support profile (opens the help desk settings page) and Support coverage follow as one
 grouped list, each gated by capability; a gear menu (Coverage, My support profile) sits left of the Request help
 button, which is the trailing toolbar button (`hand.raised`, `helpdesk:request` only; a native toolbar item, so it joins the system column on foldables like other trailing actions); coverage-only accounts see no request or
@@ -1918,7 +1918,7 @@ Contacts-style rows (avatar or status symbol, title, secondary line, chevron);
 status is a symbol plus label, not a pill. Catalog selection (`TopicField`)
 is one row that opens `app/help-topics.tsx`, built on the same
 `SearchablePickerSheet` / `CheckRow` as the project challenge picker; request
-forms filter to knowledge areas currently offered by helpers present at the
+forms filter to categories currently offered by helpers present at the
 venue, while helper profiles use the full catalog. The form and the sheet share
 one draft through `lib/help-topic-selection.ts`. Loading
 and live refresh live in `lib/use-help-resource.ts`: the last response stays on
@@ -1936,14 +1936,14 @@ switch (there is no separate help desk page: `/helper-profile` is the same
 screen, or only the section plus Sign out for an accepted mentor without event
 access). The pencil edits the card alone; the settings below are always live. The role
 renders as an accent pill. Then: an "Available to
-mentor" switch (the published state; it needs no knowledge area: a helper with none
+mentor" switch (the published state; it needs no category: a helper with none
 is a generalist who receives every request; publishing also turns the public profile's share
 switch on, and the screen mirrors it; unpublishing leaves sharing as is); for
 any eligible helper with challenges in the event, a "Challenge alerts" row
 (All requests, or the chosen challenge names) that opens the same searchable
 multi-select sheet used by the request creator (`challengeIds`; none selected
 = every request; the checkmark saves the draft, Close discards it); the
-knowledge topics; then
+categories; then
 "When you plan to be here" (`availability-timeline.tsx`), the web timeline on
 a phone: one 24-hour line per hacking day (`planDays` from `suggestedInterval`:
 hacking window, else event window, always including its last day), the stated
@@ -1959,7 +1959,7 @@ are optimistic (controls never disable or fade while one is in flight, so toggle
 do not flicker); the server's last answer replaces the guess.
 
 **Directory (H63).** The Support team: photo rows with the role (a sponsor's
-company), topics and a scheduled / inside-the-venue line, the same native header
+company), categories and a scheduled / inside-the-venue line, the same native header
 search as People, and Schedule's persistent `FilterMenu` beside it (Role and
 Knowledge multi-selects over the loaded list, `filterHelpers` in
 `lib/help-desk.ts`). The root's first row opens it with "N available".
@@ -1971,11 +1971,11 @@ transparent header still uses measured top padding, and keyboard insets remain
 enabled. Ordinary help pages and Android modals retain the full-height wrapper.
 
 **Requests (H64–H66).** New request (sheet, Close / Send), always for the person sending it: details and location in one
-group, Knowledge topics and Challenge rows in another, and a "Prefer a sponsor"
-switch with its one-line consequence. A request with no topic chosen reads Unspecified and
+group, categories and Challenge rows in another, and a "Prefer a sponsor"
+switch with its one-line consequence. A request with no category chosen reads Unspecified and
 is sent as `other: true` with `topicIds: []`; neither picker has a row for it, and the
 challenge picker clears on a second tap of the chosen one. The form row shows the choice; requests
-only list knowledge areas currently offered by helpers present at the venue.
+only list categories currently offered by helpers present at the venue.
 Every picker sheet (`SearchablePickerSheet`) has xmark (Close: restores the
 draft as it was
 when the sheet opened) left and checkmark (confirm) right; the project
@@ -1986,7 +1986,7 @@ the requester's own project challenges first; one tap chooses and closes.
 Request rows show the challenge and "Prefers a sponsor" on a secondary line;
 the detail has Challenge and Prefer a sponsor rows. Detail reads like a Calendar
 event: the ask as the title with a status row and time, then location,
-requester and topics, then a Helper section whose row opens the claiming
+requester and categories, then a Helper section whose row opens the claiming
 helper's profile (the API lets the requester read it) followed by the
 meeting row ("On the way to Table 20" / "Meet at …"). Actions follow the
 server's `viewer` permissions: Claim is the prominent toolbar item with a menu
@@ -1996,8 +1996,8 @@ sheet. A ref guard drops a second tap in the same frame; a competing claim
 shows the localized conflict and refetches.
 
 **Coverage (H67).** `coverage-screen.tsx` over the event window the API
-returns by default: Now (scheduled vs inside the venue), requested topics
-nobody available covers, topics covered now, then one section per event day in
+returns by default: Now (scheduled vs inside the venue), requested categories
+nobody available covers, categories covered now, then one section per event day in
 which consecutive hours with the same helpers merge into one range
 (`coverageDays`, `@hackos/shared/help-desk`), so a gap reads as one
 "Nobody scheduled" row. Each day opens with a 24-hour bar strip
@@ -3218,7 +3218,7 @@ company stays on its own line, followed by technologies. A green dot on the avat
 marks someone inside the venue; outside has no indicator. The accessible row label
 still describes presence. The schedule appears in the expanded profile. Its highest
 visible role uses the scanner's native toolbar label at the top right. A Company
-section with name and logo precedes Knowledge topics through `ProfileCard`'s
+section with name and logo precedes categories through `ProfileCard`'s
 `beforeKnowledge` slot, preserving CV, bio, projects, links and avatar collapse.
 The owner preview uses `identityAccessory` for its role label.
 
@@ -3273,4 +3273,4 @@ icon is blank on Android (`test/android-symbol-coverage.test.ts`).
 
 On Android a person profile hides the native bar: the floating circle is its only back control, and the top band turns opaque once the name scrolls under it (H55, H63).
 
-Request help (H64): a request with no knowledge topic or challenge reads as Unspecified, and tapping the chosen challenge again clears it. With a request already open or claimed, the toolbar action shows an alert that leads to it instead of opening the form.
+Request help (H64): a request with no category or challenge reads as Unspecified, and tapping the chosen challenge again clears it. With a request already open or claimed, the toolbar action shows an alert that leads to it instead of opening the form.

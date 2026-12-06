@@ -381,7 +381,7 @@ export function PersonProfileScreen({
                   )
                 }
                 revealBody
-                beforeKnowledge={
+                beforeCategories={
                   person &&
                   helper?.affiliation &&
                   !(person.enterprises ?? []).some(

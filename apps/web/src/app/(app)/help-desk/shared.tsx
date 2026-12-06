@@ -119,7 +119,7 @@ export function TopicsPicker({
     <div className="space-y-2">
       <MultiSelect
         id={id}
-        aria-label={id ? undefined : t("helpDeskKnowledge")}
+        aria-label={id ? undefined : t("helpDeskCategory")}
         disabled={disabled}
         inDialog={inDialog}
         options={options.map((topic) => ({ value: String(topic.id), label: topic.name }))}
@@ -130,7 +130,7 @@ export function TopicsPicker({
           )
         }
         creating={creating}
-        searchPlaceholder={t(allowAdd ? "helpDeskFindOrAddTopic" : "helpDeskFindTopic")}
+        searchPlaceholder={t(allowAdd ? "helpDeskFindOrAddCategory" : "helpDeskFindCategory")}
         onCreateOption={
           allowAdd
             ? async (name) => {

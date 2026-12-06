@@ -7,7 +7,7 @@ import type { Me } from "./types";
 export interface MentorProfile {
   eligible: boolean;
   published: boolean;
-  /** The person's help desk knowledge topics, which a scan shows. */
+  /** The person's help desk categories, which a scan shows. */
   expertise: { id: number; label: string }[];
 }
 

@@ -6,7 +6,7 @@ import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
 
 /**
  * Mentoring in My profile (H61, H62): one publication switch for the mentor and
- * help desk profiles, the areas, challenge alerts and knowledge, and when the
+ * help desk profiles, the areas, challenge alerts and categories, and when the
  * mentor plans to be at the venue (each interval saves as it is added).
  */
 export function MentoringSection({ onDirtyChange }: { onDirtyChange?: (dirty: boolean) => void }) {

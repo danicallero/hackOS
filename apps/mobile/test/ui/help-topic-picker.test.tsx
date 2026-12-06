@@ -27,7 +27,7 @@ jest.mock("@/lib/help-topic-selection", () => ({
 }));
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({
-    t: (key: string) => ({ helpNoTopics: "No matching topics", retry: "Retry" })[key] ?? key,
+    t: (key: string) => ({ helpNoCategories: "No matching topics", retry: "Retry" })[key] ?? key,
   }),
 }));
 jest.mock("@/components/native-ui", () => ({
@@ -147,7 +147,7 @@ describe("help topic picker: what a request can ask for (H64)", () => {
     expect(mockSetTopicSelection).toHaveBeenCalledWith([docker]);
   });
 
-  it("leaves a helper's own knowledge on the whole catalogue", async () => {
+  it("leaves a helper's own categories on the whole catalogue", async () => {
     Object.assign(mockSelection, { selected: [backEnd], allowAdd: true });
     await open();
     expect(mockApiFetch).toHaveBeenCalledWith(expect.not.stringContaining("available"));
@@ -163,12 +163,13 @@ describe("help topic picker: why the list can be short (H64)", () => {
 
   it("tells a requester that only people in the venue count", async () => {
     await renderMobile(<HelpTopicPickerScreen />);
-    expect(screen.getByText("helpTopicsPresentOnly")).toBeTruthy();
+    expect(screen.getByText("helpCategoriesPresentOnly")).toBeTruthy();
   });
 
-  it("says nothing on a support profile, which sees the whole catalog", async () => {
+  it("explains categories on a support profile, which sees the whole catalog", async () => {
     mockSelection.allowAdd = true;
     await renderMobile(<HelpTopicPickerScreen />);
-    expect(screen.queryByText("helpTopicsPresentOnly")).toBeNull();
+    expect(screen.queryByText("helpCategoriesPresentOnly")).toBeNull();
+    expect(screen.getByText("categoriesExplainer")).toBeTruthy();
   });
 });

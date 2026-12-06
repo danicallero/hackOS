@@ -394,7 +394,7 @@ export function RequestDetail({
     { id: "where", label: t("helpDeskWhere"), value: request.location },
     {
       id: "topics",
-      label: t("helpDeskTopics"),
+      label: t("helpDeskCategories"),
       value: topicNames(request, t),
     },
     ...(request.challenge

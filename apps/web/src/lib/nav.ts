@@ -608,7 +608,7 @@ export const WORKSPACES: Workspace[] = [
           sub("degreesTab", "/settings/libraries?tab=degrees", BooksIcon, {
             capability: CAPABILITIES.INTOLERANCES_MANAGE,
           }),
-          sub("knowledgeTab", "/settings/libraries?tab=knowledge", BrainIcon, {
+          sub("categoriesTab", "/settings/libraries?tab=categories", BrainIcon, {
             capability: CAPABILITIES.HELPDESK_MANAGE,
           }),
         ],

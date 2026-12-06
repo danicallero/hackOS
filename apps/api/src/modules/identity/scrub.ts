@@ -265,7 +265,7 @@ export async function scrubRelationships(
   // #934: the opted-in public profile is identity-bearing; anonymized rows
   // keep the users row, so the cascade alone would not remove it.
   await client.query(`DELETE FROM user_public_profiles WHERE user_id = $1`, [userId]);
-  // H61-H66: the helper card, its knowledge and schedule, and routed-audience
+  // H61-H66: the helper card, its categories and schedule, and routed-audience
   // rows go. The person's own requests lose their text and requester and
   // are canceled if still active; a claim held by
   // the person returns to open so the requester can be helped by someone else.

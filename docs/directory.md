@@ -79,8 +79,8 @@ Bio, headline, photo and links stay in the public profile; there is no second co
 | `GET/PUT /api/me/mentor-profile` | authenticated | `{ eligible, published, expertise: {id,label}[] }`; PUT takes `{ published }` |
 | `GET/PUT /api/users/:id/mentor-profile` | `users:read` / `users:write` | same shape, audited with source `admin` |
 
-- `expertise` is the person's help desk knowledge topics (`helper_topics`, edited with
-  `PUT /api/me/helper-profile`): one catalog, curated in Libraries › Knowledge areas.
+- `expertise` is the person's help desk categories (`helper_topics`, edited with
+  `PUT /api/me/helper-profile`): one catalog, curated in Libraries › Categories.
   The former mentor expertise library was retired (migration `0804`).
 - Without the capability PUT answers 403 `details.code: mentor_profile_not_eligible`.
   Stored data is never deleted: it is neither listed nor offered while ineligible and
@@ -244,7 +244,7 @@ unsaved, and no field is added by this rule.
 | `challenges[]` `{id, name}` | published, non-test challenges of any of those projects (`queue_entries`) or groups (`planned_work_group_challenges`) | `show_project` |
 | `activities[]` `{id, title, startsAt, endsAt, location}` | shown schedule items the person speaks at (`schedule_speakers`, H48), by start time; only items visible to the participant audience with a due `publishAt` | always (`[]` when none) |
 | `enterprises[]` `{id, name, logoUrl, logoNegativeUrl}` | every visible, non-synthetic company the person is a sponsor member of (`sponsors`, H44; a person can have several rows), oldest membership first, once each | always (`[]` when none) |
-| `helpTopics[]` `{id, name}` | the person's help desk knowledge (`helper_topics`, H61; [`help-desk.md`](./help-desk.md)) | their helper profile is published (`[]` otherwise) |
+| `helpTopics[]` `{id, name}` | the person's help desk categories (`helper_topics`, H61; [`help-desk.md`](./help-desk.md)) | their helper profile is published (`[]` otherwise) |
 
 Nothing else leaves the module: no email, DNI, badge, intolerances,
 university, size, application state, roles or capabilities, presence, test
@@ -468,7 +468,7 @@ optional fields while preserving their previous values for restoration when
 unticked. Email, password and GitHub live in Account and security; roles and
 account removal have their own sections.
 
-## Help desk knowledge (H61)
+## Help desk categories (H61)
 
 Public profile previews and scanned-person readers show `helpTopics` for published
 helpers. The helper profile is this profile: the bio is edited only here. Publishing a

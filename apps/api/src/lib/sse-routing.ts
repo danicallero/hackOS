@@ -149,7 +149,7 @@ export function directoryMutationForPath(url: string): boolean {
     // H54: anonymization removes the card (DELETE removal uses the paths above).
     path === "/api/me/anonymize" ||
     /^\/api\/users\/[^/]+\/anonymize$/.test(path) ||
-    // H61: the helper profile edits the shared bio and the card's knowledge.
+    // H61: the helper profile edits the shared bio and the card's categories.
     path === "/api/me/helper-profile" ||
     /^\/api\/users\/[^/]+$/.test(path) ||
     mutationDomainForPath(path) === SSE_TOPICS.PROJECTS ||

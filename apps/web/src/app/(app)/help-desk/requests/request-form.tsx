@@ -119,7 +119,7 @@ export function RequestForm({
     >
       <fieldset className="space-y-5" disabled={pending}>
         <div className="space-y-2">
-          <Label htmlFor={`${id}-topics`}>{t("helpDeskTopics")}</Label>
+          <Label htmlFor={`${id}-topics`}>{t("helpDeskCategories")}</Label>
           <TopicsPicker
             inDialog
             id={`${id}-topics`}
@@ -129,7 +129,7 @@ export function RequestForm({
           />
           {topics.length > 5 ? (
             <p role="alert" className="text-destructive text-sm">
-              {t("helpDeskMaxTopics")}
+              {t("helpDeskMaxCategories")}
             </p>
           ) : null}
         </div>

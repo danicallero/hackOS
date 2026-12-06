@@ -432,7 +432,7 @@ export function TopicField({
   const names = selected.map((topic) => topic.name);
   return (
     <NavRow
-      title={t("helpTopics")}
+      title={t("helpCategories")}
       value={names.length ? names.join(", ") : t(allowAdd ? "add" : "helpOther")}
       disabled={disabled}
       onPress={() => {

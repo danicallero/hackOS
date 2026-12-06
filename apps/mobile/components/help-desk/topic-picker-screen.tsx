@@ -14,7 +14,7 @@ import { colors, space, type } from "@/theme";
 const PAGE = 50;
 
 /**
- * H61/H64: the shared knowledge catalog in the same searchable sheet as the
+ * H61/H64: the shared category catalog in the same searchable sheet as the
  * project challenge picker. Tapping a row toggles it in the draft the form
  * that opened the sheet is holding; a name that is not in the catalog yet
  * can be added (it becomes a real topic everyone can pick). A request with
@@ -32,7 +32,7 @@ export function HelpTopicPickerScreen() {
   const [adding, setAdding] = useState(false);
   const [retry, setRetry] = useState(0);
   // H64: a request can only ask for what an available helper covers right now;
-  // a helper editing their own knowledge sees the whole catalog.
+  // a helper editing their own categories sees the whole catalog.
   const availableOnly = !allowAdd;
   const latestSelected = useRef(selected);
   latestSelected.current = selected;
@@ -111,8 +111,8 @@ export function HelpTopicPickerScreen() {
   }
   return (
     <SearchablePickerSheet
-      title={t("helpTopics")}
-      searchPlaceholder={t(allowAdd ? "helpSearchAddTopics" : "helpSearchTopics")}
+      title={t("helpCategories")}
+      searchPlaceholder={t(allowAdd ? "helpSearchAddCategories" : "helpSearchCategories")}
       query={query}
       onQuery={(next) => {
         setAddError(null);
@@ -155,15 +155,11 @@ export function HelpTopicPickerScreen() {
             ? { title: `${t("add")} “${name}”`, onPress: () => void add() }
             : undefined
         }
-        empty={<EmptyState icon="magnifyingglass" title={t("helpNoTopics")} />}
+        empty={<EmptyState icon="magnifyingglass" title={t("helpNoCategories")} />}
       />
-      {availableOnly ? (
-        <Text
-          style={{ ...type.compact, color: colors.secondaryLabel, paddingHorizontal: space.lg }}
-        >
-          {t("helpTopicsPresentOnly")}
-        </Text>
-      ) : null}
+      <Text style={{ ...type.compact, color: colors.secondaryLabel, paddingHorizontal: space.lg }}>
+        {t(availableOnly ? "helpCategoriesPresentOnly" : "categoriesExplainer")}
+      </Text>
     </SearchablePickerSheet>
   );
 }

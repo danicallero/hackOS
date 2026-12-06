@@ -15,36 +15,36 @@ import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { useUrlTab } from "@/lib/url-tab";
+import { CategoryManager } from "./category-manager";
 import { DegreesManager } from "./degrees-manager";
 import { IntolerancesManager } from "./intolerances-manager";
-import { KnowledgeManager } from "./knowledge-manager";
 import { ShirtSizesManager } from "./shirt-sizes-manager";
 import { UniversitiesManager } from "./universities-manager";
 
 export default function LibrariesSettingsPage() {
   const { t } = useLocale();
   const canManage = useCan(CAPABILITIES.INTOLERANCES_MANAGE);
-  const canManageKnowledge = useCan(CAPABILITIES.HELPDESK_MANAGE);
+  const canManageCategories = useCan(CAPABILITIES.HELPDESK_MANAGE);
 
-  if (!canManage && !canManageKnowledge) return <AccessDenied ask={t("noLibrariesAccessDesc")} />;
+  if (!canManage && !canManageCategories) return <AccessDenied ask={t("noLibrariesAccessDesc")} />;
 
-  return <LibrariesSettingsContent catalogues={canManage} knowledge={canManageKnowledge} />;
+  return <LibrariesSettingsContent catalogues={canManage} categories={canManageCategories} />;
 }
 
 function LibrariesSettingsContent({
   catalogues,
-  knowledge,
+  categories,
 }: {
   catalogues: boolean;
-  knowledge: boolean;
+  categories: boolean;
 }) {
   const { t } = useLocale();
   const { tab, setTab } = useUrlTab({
     values: [
       ...(catalogues ? (["intolerances", "shirt-sizes", "universities", "degrees"] as const) : []),
-      ...(knowledge ? (["knowledge"] as const) : []),
+      ...(categories ? (["categories"] as const) : []),
     ],
-    defaultValue: catalogues ? "intolerances" : "knowledge",
+    defaultValue: catalogues ? "intolerances" : "categories",
   });
   return (
     <PageLayout width="reading">
@@ -60,7 +60,7 @@ function LibrariesSettingsContent({
               <TabsTrigger value="degrees">{t("degreesTab")}</TabsTrigger>
             </>
           )}
-          {knowledge && <TabsTrigger value="knowledge">{t("knowledgeTab")}</TabsTrigger>}
+          {categories && <TabsTrigger value="categories">{t("categoriesTab")}</TabsTrigger>}
         </TabBar>
         {catalogues && (
           <>
@@ -78,9 +78,9 @@ function LibrariesSettingsContent({
             </TabsContent>
           </>
         )}
-        {knowledge && (
-          <TabsContent value="knowledge" className="pt-2">
-            <KnowledgeManager />
+        {categories && (
+          <TabsContent value="categories" className="pt-2">
+            <CategoryManager />
           </TabsContent>
         )}
       </Tabs>

@@ -41,7 +41,7 @@ export interface DirectoryEntry {
    * capability; independent of the networking opt-in (onboarding contract §5).
    */
   mentor: { expertise: string[] } | null;
-  /** H61: knowledge of a published helper profile; `[]` otherwise. */
+  /** H61: categories of a published helper profile; `[]` otherwise. */
   helpTopics: { id: number; name: string }[];
   /** H48: shown schedule items the person speaks at, by start time. */
   activities: DirectoryActivity[];
