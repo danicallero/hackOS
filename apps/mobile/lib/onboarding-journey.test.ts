@@ -1,0 +1,123 @@
+jest.mock("./api", () => ({ apiFetch: jest.fn() }));
+
+import type { ResolvedOnboardingStep } from "@hackos/shared/onboarding";
+import { apiFetch } from "./api";
+import {
+  decideStep,
+  deferUntilTomorrow,
+  journeySteps,
+  markOnboardingHandled,
+  type OnboardingJourney,
+  resetOnboardingHandled,
+  shouldPresentOnboarding,
+} from "./onboarding-journey";
+import { notifySignOut } from "./sign-out-events";
+import type { Me } from "./types";
+
+const me = { id: 1, hasEventAccess: true, accountState: "active", dietaryLocked: false } as Me;
+const step = (
+  name: ResolvedOnboardingStep["step"],
+  status: ResolvedOnboardingStep["status"],
+): ResolvedOnboardingStep => ({
+  step: name,
+  status,
+  required: false,
+  deferredUntil: null,
+  actions: [],
+});
+const journey = (...steps: ResolvedOnboardingStep[]): OnboardingJourney => ({
+  eventKey: "default",
+  revision: 1,
+  steps,
+});
+
+beforeEach(() => {
+  resetOnboardingHandled();
+  jest.mocked(apiFetch).mockReset();
+});
+
+describe("journeySteps", () => {
+  it("lists only steps still awaiting an answer", () => {
+    expect(
+      journeySteps(
+        journey(
+          step("dietary", "completed"),
+          step("networking", "declined"),
+          step("mentor_profile", "skipped"),
+          step("rsvp", "deferred"),
+          step("notifications", "pending"),
+        ),
+        me,
+      ),
+    ).toEqual(["notifications"]);
+  });
+
+  it("leaves identity, share and completion to the web", () => {
+    expect(
+      journeySteps(
+        journey(
+          step("profile", "pending"),
+          step("share", "pending"),
+          step("completion", "pending"),
+        ),
+        me,
+      ),
+    ).toEqual([]);
+  });
+
+  it("does not ask for dietary data the person can no longer change", () => {
+    const locked = { ...me, dietaryLocked: true } as Me;
+    expect(journeySteps(journey(step("dietary", "pending")), locked)).toEqual([]);
+  });
+
+  it("is empty until the journey and the person are known", () => {
+    expect(journeySteps(null, me)).toEqual([]);
+    expect(journeySteps(journey(step("dietary", "pending")), null)).toEqual([]);
+  });
+});
+
+describe("shouldPresentOnboarding", () => {
+  const ready = {
+    me,
+    offline: false,
+    navigationReady: true,
+    sessionPending: false,
+    pathname: "/schedule",
+    steps: ["dietary" as const],
+  };
+
+  it("opens once per session while steps are open", () => {
+    expect(shouldPresentOnboarding(ready)).toBe(true);
+    markOnboardingHandled(1);
+    expect(shouldPresentOnboarding(ready)).toBe(false);
+    notifySignOut();
+    expect(shouldPresentOnboarding(ready)).toBe(true);
+  });
+
+  it("stays away without steps, without event access, offline and over scanners", () => {
+    expect(shouldPresentOnboarding({ ...ready, steps: [] })).toBe(false);
+    expect(shouldPresentOnboarding({ ...ready, me: { ...me, hasEventAccess: false } as Me })).toBe(
+      false,
+    );
+    expect(shouldPresentOnboarding({ ...ready, offline: true })).toBe(false);
+    expect(shouldPresentOnboarding({ ...ready, pathname: "/scan" })).toBe(false);
+    expect(shouldPresentOnboarding({ ...ready, pathname: "/onboarding" })).toBe(false);
+  });
+});
+
+describe("decideStep", () => {
+  it("puts the decision to the step endpoint", async () => {
+    jest.mocked(apiFetch).mockResolvedValue({});
+    await decideStep("networking", "decline");
+    expect(apiFetch).toHaveBeenCalledWith(
+      "/api/me/onboarding/networking",
+      expect.objectContaining({ method: "PUT", body: JSON.stringify({ action: "decline" }) }),
+    );
+  });
+
+  it("defers until tomorrow morning", () => {
+    const at = deferUntilTomorrow(new Date(2026, 9, 28, 17, 30));
+    expect(new Date(at).getDate()).toBe(29);
+    expect(new Date(at).getHours()).toBe(9);
+  });
+});

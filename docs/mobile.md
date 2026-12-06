@@ -856,6 +856,17 @@ they are not device screenshots or proof of native toolbar behavior.
   unanswered or edited) submits the whole plan with `PUT`, so an unticked meal
   is an explicit "not attending", matching the web checklist. Locked meals are
   disabled, and offline the last cached plan is shown read-only.
+  **Onboarding journey.** `app/onboarding.tsx` (`components/onboarding-journey-screen.tsx`,
+  `lib/onboarding-journey.ts`) walks the server-driven `GET /api/me/onboarding`
+  one step at a time: food, public profile, mentor profile, attendance and email
+  notifications. Only steps with status `pending` are offered, so anything
+  completed on any device, skipped or declined never returns; "Remind me
+  later" defers to the next morning and the server brings the step back. Public
+  profile and mentor start with why and an opt-out ("No thanks" / hidden
+  profile saved with `completeOnboarding`), and complete only after the profile
+  is actually shared or published. Identity and the share card stay on the web.
+  `OnboardingPrompts` in `_layout.tsx` pushes it once per session while steps are
+  open; the two older sheets below wait until the journey has nothing left.
   The same `app/profile-tasks.tsx` modal is the next-entry prompt: the root
   `_layout.tsx` (`ProfileTasksPrompt`, `lib/profile-tasks.ts`) pushes it once per
   signed-in session when a fresh `/api/me` lists `pendingProfileTasks`, never

@@ -1,0 +1,124 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import OnboardingJourneyScreen from "@/components/onboarding-journey-screen";
+
+// The native journey: only steps still awaiting an answer, one at a time, each answer persisted.
+
+const mockBack = jest.fn();
+const mockApiFetch = jest.fn();
+
+jest.mock("@/lib/api", () => ({ apiFetch: (...args: unknown[]) => mockApiFetch(...args) }));
+jest.mock("expo-router", () => ({
+  useRouter: () => ({ push: jest.fn(), back: mockBack, replace: jest.fn() }),
+  useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
+}));
+jest.mock("@/lib/me-context", () => ({
+  useMeContext: () => ({
+    me: { id: 7, hasEventAccess: true, dietaryLocked: false },
+    refetch: jest.fn().mockResolvedValue(undefined),
+  }),
+}));
+jest.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+jest.mock("@/theme/layout-participant", () => ({
+  useParticipantLayout: () => ({ content: {}, gutter: 16 }),
+}));
+jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
+jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#000000" }) }));
+jest.mock("@/components/RequestFeedback", () => ({ RequestFeedback: () => null }));
+jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
+jest.mock("@/components/native-ui", () => {
+  const ReactLib = require("react");
+  const Native = require("react-native");
+  const wrap = ({ children }: { children?: unknown }) =>
+    ReactLib.createElement(Native.View, null, children);
+  return {
+    ActionButton: ({
+      label,
+      onPress,
+      disabled,
+    }: {
+      label: string;
+      onPress: () => void;
+      disabled?: boolean;
+    }) =>
+      ReactLib.createElement(
+        Native.Pressable,
+        { accessibilityRole: "button", accessibilityLabel: label, disabled, onPress },
+        ReactLib.createElement(Native.Text, null, label),
+      ),
+    FloatingGlassButton: () => null,
+    Section: wrap,
+    Separator: () => null,
+    ToggleRow: () => null,
+  };
+});
+jest.mock("@/components/rsvp-fields", () => ({ RsvpFields: () => null }));
+jest.mock("@/lib/use-food-intolerances", () => ({
+  useFoodIntolerances: () => ({ intolerances: [], error: null, loading: false, reload: jest.fn() }),
+}));
+jest.mock("@/lib/use-notification-preferences", () => ({
+  useNotificationPreferences: () => ({ prefs: null, loading: true, error: null, load: jest.fn() }),
+}));
+jest.mock("@/lib/rsvps", () => ({
+  useRsvps: () => ({ data: null, items: [], draft: {}, setDraft: jest.fn(), load: jest.fn() }),
+}));
+
+const step = (name: string, status: string) => ({
+  step: name,
+  status,
+  required: false,
+  deferredUntil: null,
+  actions: [],
+});
+
+beforeEach(() => {
+  mockBack.mockReset();
+  mockApiFetch.mockReset();
+  mockApiFetch.mockImplementation((path: string, init?: { method?: string }) =>
+    path === "/api/me/onboarding" && !init?.method
+      ? Promise.resolve({
+          eventKey: "default",
+          revision: 1,
+          steps: [
+            step("dietary", "completed"),
+            step("networking", "declined"),
+            step("mentor_profile", "pending"),
+            step("share", "pending"),
+          ],
+        })
+      : Promise.resolve({}),
+  );
+});
+
+describe("OnboardingJourneyScreen", () => {
+  it("lists only what is still open, never what was completed or declined", async () => {
+    await render(<OnboardingJourneyScreen />);
+    expect(await screen.findByText("Mentor profile")).toBeTruthy();
+    expect(screen.queryByText("Food and allergies")).toBeNull();
+    expect(screen.queryByText("Public profile")).toBeNull();
+    expect(screen.queryByText("Share that you're coming")).toBeNull();
+  });
+
+  it("records No thanks as a skip and leaves when nothing else is open", async () => {
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    await fireEvent.press(await screen.findByLabelText("No thanks"));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(mockApiFetch).toHaveBeenCalledWith(
+      "/api/me/onboarding/mentor_profile",
+      expect.objectContaining({ method: "PUT", body: JSON.stringify({ action: "skip" }) }),
+    );
+  });
+
+  it("puts a step off with Later", async () => {
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    await fireEvent.press(await screen.findByLabelText("Remind me later"));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    const call = mockApiFetch.mock.calls.find(
+      ([path]) => path === "/api/me/onboarding/mentor_profile",
+    );
+    expect(JSON.parse(call?.[1].body).action).toBe("defer");
+  });
+});
