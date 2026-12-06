@@ -41,7 +41,7 @@ import { assertTopicsExist } from "./topics.js";
  *
  * Routing (H65) runs at creation and again on edit: the audience is every
  * listed helper present at the venue (H24); stated availability (H62) is
- * advisory. Helpers whose knowledge matches ANY requested topic are
+ * advisory. Helpers whose categories matches ANY requested topic are
  * notified; when Other is selected or nobody matches, the whole audience is
  * notified (fallback). Nobody available leaves the request open with routing
  * `none`; it stays visible in every helper's inbox.

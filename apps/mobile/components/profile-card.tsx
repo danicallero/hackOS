@@ -68,7 +68,7 @@ export function ProfileCard({
   avatar,
   actions,
   afterBio,
-  beforeKnowledge,
+  beforeCategories,
   identityAccessory,
   nameColor,
   onImageHero = false,
@@ -86,7 +86,7 @@ export function ProfileCard({
   /** Fade the body in when it replaces `placeholder`. */
   revealBody?: boolean;
   /** Optional feature metadata above knowledge, within the same public profile. */
-  beforeKnowledge?: ReactNode;
+  beforeCategories?: ReactNode;
   identityAccessory?: ReactNode;
   /** Over an image hero the headline uses the label color: muted gray fails contrast there. */
   onImageHero?: boolean;
@@ -321,9 +321,9 @@ export function ProfileCard({
         </Section>
       ) : null}
 
-      {beforeKnowledge}
+      {beforeCategories}
       {data.helpTopics?.length ? (
-        <Section title={t("helpTopics")}>
+        <Section title={t("helpCategories")}>
           <Text selectable style={{ ...type.body, color: colors.label, padding: 16 }}>
             {data.helpTopics.map((topic) => topic.name).join(", ")}
           </Text>

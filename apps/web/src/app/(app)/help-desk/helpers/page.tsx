@@ -29,7 +29,7 @@ const NOW_FILTERS = {
   present: "helpDeskPresent",
 } as const satisfies Record<string, MessageKey>;
 
-/** H63: published helpers, found by name or knowledge, without scanning a badge. */
+/** H63: published helpers, found by name or category, without scanning a badge. */
 export default function HelpdeskPage() {
   const { t } = useLocale();
   const { canAny } = useSessionContext();
@@ -97,7 +97,7 @@ export default function HelpdeskPage() {
     },
     {
       id: "topics",
-      label: t("helpDeskKnowledge"),
+      label: t("helpDeskCategory"),
       icon: BookOpenIcon,
       type: "multiple",
       value: topics,
@@ -153,8 +153,8 @@ export default function HelpdeskPage() {
       sortValue: (helper) => helper.displayName,
     },
     {
-      id: "knowledge",
-      header: t("helpDeskKnowledge"),
+      id: "categories",
+      header: t("helpDeskCategory"),
       cell: (helper) => (
         <span className="line-clamp-2 max-w-xs whitespace-normal">
           {helper.topics.map((topic) => topic.name).join(" · ")}

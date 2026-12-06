@@ -109,7 +109,7 @@ async function requireCatalogueAccess(req: FastifyRequest): Promise<void> {
   });
 }
 
-/** Only people who can hold a helper profile add knowledge areas (H61). */
+/** Only people who can hold a helper profile add categories (H61). */
 async function requireTopicProposer(req: FastifyRequest): Promise<void> {
   await assertActiveAuthenticatedUser(req);
   if (await isEligibleHelper(pool, req.userId as number)) return;
@@ -127,7 +127,7 @@ const topicProposalLimit = rateLimitGuard(
 export function registerHelpdeskRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
 
-  // ── H61 knowledge catalog ────────────────────────────────────────────
+  // ── H61 category catalog ────────────────────────────────────────────
   r.get(
     "/api/helpdesk/topics",
     {
@@ -137,7 +137,7 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
         querystring: topicQuery,
         summary: "Search help desk topics",
         description:
-          "The shared knowledge catalog used by helper profiles and help requests (H61). Requesters, and any call with `available=1`, get only the topics offered by published helpers who are in the venue now (H24); eligible helpers and `helpdesk:manage` holders otherwise get the whole catalog. `q` matches anywhere in the name, ignoring case and accents; exact and prefix matches come first. Other is not a topic: requests carry `other`. Readable with any help desk capability or by an eligible helper (accepted mentor) preparing a profile.",
+          "The shared category catalog used by helper profiles and help requests (H61). Requesters, and any call with `available=1`, get only the topics offered by published helpers who are in the venue now (H24); eligible helpers and `helpdesk:manage` holders otherwise get the whole catalog. `q` matches anywhere in the name, ignoring case and accents; exact and prefix matches come first. Other is not a topic: requests carry `other`. Readable with any help desk capability or by an eligible helper (accepted mentor) preparing a profile.",
       },
     },
     async (req) => {
@@ -183,9 +183,9 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
       config: cap(CAPABILITIES.HELPDESK_MANAGE),
       preHandler: requireCapability(CAPABILITIES.HELPDESK_MANAGE),
       schema: {
-        summary: "List the knowledge catalog with its usage",
+        summary: "List the category catalog with its usage",
         description:
-          "Every help desk topic with `helpers` (profiles that list it) and `requests` (requests about it), for the knowledge areas manager in Libraries (H61). Requires `helpdesk:manage`.",
+          "Every help desk topic with `helpers` (profiles that list it) and `requests` (requests about it), for the categories manager in Libraries (H61). Requires `helpdesk:manage`.",
       },
     },
     async () => ({ topics: await listManagedTopics() }),

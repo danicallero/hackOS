@@ -80,7 +80,7 @@ export const CAPABILITIES = {
   HELPDESK_OFFER: "helpdesk:offer", // own helper profile/availability, helper inbox, claim requests
   HELPDESK_REQUEST: "helpdesk:request", // browse helpers, request help for yourself or your team
   HELPDESK_COVERAGE: "helpdesk:coverage", // organizer coverage view (H67)
-  HELPDESK_MANAGE: "helpdesk:manage", // rename and merge knowledge topics
+  HELPDESK_MANAGE: "helpdesk:manage", // rename and merge categories
 
   // comms & admin (H50-H54)
   NOTIFICATIONS_SEND: "notifications:send",
@@ -141,7 +141,7 @@ export const CAPABILITY_DESCRIPTIONS: Record<Capability, string> = {
   "helpdesk:offer": "Publish a helper profile and claim help requests",
   "helpdesk:request": "Browse helpers and request help",
   "helpdesk:coverage": "View help desk coverage across the event",
-  "helpdesk:manage": "Rename and merge help desk knowledge topics",
+  "helpdesk:manage": "Rename and merge help desk categories",
   "notifications:send": "Send notifications to users",
   "audit:read": "Read the audit log",
   "exports:run": "Run data exports",

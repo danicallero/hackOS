@@ -378,7 +378,7 @@ lives in identity but follows the profile's photo switch. Full detail:
 
 ### helpdesk (H61–H67)
 Help desk: helper profiles (`/api/me/helper-profile`, projected from the
-public profile so the bio is shared), the self-service knowledge catalog,
+public profile so the bio is shared), the self-service category catalog,
 planned availability, browsing helpers, help requests with H65 routing to
 available present helpers (with admin-set opening hours for new requests), single-winner claims and organizer coverage under
 `/api/helpdesk`. Full detail: [`help-desk.md`](./help-desk.md); client
@@ -665,7 +665,7 @@ Attendance certificates issued by the organization and verifiable by public
 code. Full detail: [`certificates.md`](./certificates.md).
 
 ### form-libraries
-Question-owned catalogs (universities, degrees, knowledge topics) with
+Question-owned catalogs (universities, degrees, categories) with
 participant proposals and `users:write` curation. Full detail: [`form-libraries.md`](./form-libraries.md).
 
 ### github

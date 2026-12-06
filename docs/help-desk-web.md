@@ -13,30 +13,30 @@ of help desk writes.
 | Route | Purpose | Access |
 | --- | --- | --- |
 | `/help-desk` | Unified request selector: My requests for requesters, Open and My assignments for eligible helpers; directory available to every browser | Any browse capability |
-| `/help-desk/helpers` | Support team: search by name, company or knowledge; Role, Knowledge and current-state filters; role at the right edge, company below the name, green presence dot on the avatar only when inside | Any browse capability |
+| `/help-desk/helpers` | Support team: search by name, company or category; Role, Category and current-state filters; role at the right edge, company below the name, green presence dot on the avatar only when inside | Any browse capability |
 | `/help-desk/helpers/:userId` | The helper's public profile (same `PersonProfile` as people), schedule and presence | Any browse capability |
-| `/settings/profile?tab=public` | Public profile tab, Help desk section below the editor: publish, challenge alerts, knowledge, availability (`/help-desk/profile` redirects here) | API eligibility, including accepted mentors before their role is assigned |
+| `/settings/profile?tab=public` | Public profile tab, Help desk section below the editor: publish, challenge alerts, categories, availability (`/help-desk/profile` redirects here) | API eligibility, including accepted mentors before their role is assigned |
 | `/help-desk/requests` | Create and follow own requests | `HELPDESK_REQUEST` |
 | `/help-desk/requests/:id/requester` | The requester's public profile (same `PersonProfile`), when the API's `requesterProfile` is non-null | Helpers who can read the request |
 | `/help-desk/requests/:id` | Follow a request, including notification links | API-authorized requester, helper or coverage reader |
 | `/help-desk/inbox` | Compatible entry to the unified selector, defaulting to Open for eligible helpers | `HELPDESK_OFFER` |
 | `/help-desk/hours` | Opening hours editor (H64) | `HELPDESK_MANAGE` |
-| `/help-desk/coverage` | Event coverage timeline, topic counts and current presence | `HELPDESK_COVERAGE` |
+| `/help-desk/coverage` | Event coverage timeline, category counts and current presence | `HELPDESK_COVERAGE` |
 
-The header's gear menu holds Coverage (`HELPDESK_COVERAGE`) and My support profile (eligible people, → Settings › Help desk); the sibling navigation keeps Requests and Support team, with a live available count on the directory link. My requests, Open and My assignments share one `TabBar` on the entry screen. Open/My assignments require both `HELPDESK_OFFER` and server eligibility; request capability remains additive. Coverage-only viewers retain directory access without querying request lists. Topic pickers allow adding to the catalog only in the support profile (`allowAdd`). Coverage bars show their count when slots are 1 h or wider. The personal sidebar entry uses capability constants. Each page renders
+The header's gear menu holds Coverage (`HELPDESK_COVERAGE`) and My support profile (eligible people, → Settings › Help desk); the sibling navigation keeps Requests and Support team, with a live available count on the directory link. My requests, Open and My assignments share one `TabBar` on the entry screen. Open/My assignments require both `HELPDESK_OFFER` and server eligibility; request capability remains additive. Coverage-only viewers retain directory access without querying request lists. Category pickers allow adding to the catalog only in the support profile (`allowAdd`). Coverage bars show their count when slots are 1 h or wider. The personal sidebar entry uses capability constants. Each page renders
 `HelpDeskSectionHeader` (title plus sibling links) as Home and Projects do; there
 is no layout. The helper record renders the people reader's `PersonProfile`
 (`people/[userId]/person-detail.tsx`) from the API's `profile`, followed by the
 planned availability and any challenge restrictions. Its role capsule sits at the right edge of the back-navigation row;
-company name and logo have their own row immediately before knowledge. Presence
+company name and logo have their own row immediately before categories. Presence
 is only a green dot at the avatar edge when inside (with a screen-reader label),
-never an outside placeholder. Knowledge falls back to the card's topics. Publishing
+never an outside placeholder. Categories fall back to the card's categories. Publishing
 also enables public-profile sharing; unpublishing support leaves that choice on.
 
 Helpers edit in My profile: the Public profile tab owns the bio, headline and
 CV (the same fields a badge scan shows), and there is no separate tab: below the public profile editor the same Public profile tab has a **Help desk** section (`?tab=help-desk` is an alias of `?tab=public`), in `settings/profile/helper-section.tsx`: the
 "Available to mentor" switch (publication), then, in the same order as mobile, "Challenge alerts" (checkboxes of the event's challenges, for any eligible helper;
-none = every request); knowledge; and the
+none = every request); categories; and the
 availability plan day by day (every day of the hacking window, else the event
 window, with its ranges, a 24-hour track and an Add availability action
 prefilled on that day; availability cannot start before the hacking time). Publishing also turns the
@@ -46,9 +46,9 @@ event access still reach it.
 
 ## Interaction rules
 
-Knowledge uses one searchable `MultiSelect` catalog across profile and request
-forms. New topics use the catalog endpoint; in the request form Other is the
-pinned first row of the same list, exclusive with the catalog topics (`TopicsPicker`'s `other` prop). The request form also
+Categories use one searchable `MultiSelect` catalog across profile and request
+forms. New categories use the catalog endpoint; in the request form Other is the
+pinned first row of the same list, exclusive with the catalog categories (`TopicsPicker`'s `other` prop). The request form also
 picks a challenge (None, then the requester's project challenges, then the
 rest, from `/api/helpdesk/challenges`) and a "Prefer a sponsor" switch.
 Request rows and detail show the challenge and the sponsor preference. Request
@@ -78,7 +78,7 @@ always render as distinct states.
 
 Coverage (`coverage/`) shows, for organizers: Right now (scheduled and inside the venue as independent totals, with no inferred intersection), a per-day bar timeline of helpers scheduled per slot
 with a legend (scale reads "0–N people"), the current-time line, gap markers for slots with no helper, a
-slot detail, and a knowledge table with gap flags. `coverage-model.ts` derives
+slot detail, and a categories table with gap flags. `coverage-model.ts` derives
 the view; bars are keyboard-navigable. Historical and future slots never acquire
 a fabricated presence count.
 
@@ -112,10 +112,10 @@ refuses the rest. Closed only blocks creating: `useHelpdeskSchedule`
 and Request help is disabled (header action and form) with one line,
 `HelpdeskClosedNotice`. Only an explicit `open: false` closes.
 
-The request form reuses the challenge and topic reads across opens. Public
+The request form reuses the challenge and category reads across opens. Public
 content invalidations refresh the challenge options. Help desk domain events
-refresh the current topic search for subscribers, and catalog edits expire
-cached topic searches so reopening the form reads the updated catalog (#1503).
+refresh the current category search for subscribers, and catalog edits expire
+cached category searches so reopening the form reads the updated catalog (#1503).
 
 ## Verification
 

@@ -7,6 +7,7 @@ import type { MyHelperProfile } from "@/app/(app)/help-desk/model";
 import { TopicsPicker } from "@/app/(app)/help-desk/shared";
 import { ContextualError } from "@/components/common/contextual-error";
 import { FormActions } from "@/components/common/form-actions";
+import { InfoHint } from "@/components/common/info-hint";
 import { MultiSelect } from "@/components/common/multi-select";
 import { Spinner } from "@/components/common/spinner";
 import { ShareToggleCard } from "@/components/profile/public-profile-form";
@@ -27,7 +28,7 @@ import { toast } from "@/lib/toast";
  * Mentoring: one publication switch for being a mentor, which publishes both the
  * mentor profile (what a badge scan shows) and, for a helper, the help desk
  * profile (H61). It edits the areas, and in My profile the help desk's challenge
- * alerts and knowledge; availability is passed in `extra`. Bio, headline, photo
+ * alerts and categories; availability is passed in `extra`. Bio, headline, photo
  * and links stay in the public profile. Publication does not depend on the
  * networking opt-in. Renders nothing for someone who can do neither.
  */
@@ -157,7 +158,10 @@ export function MentorProfileEditor({
       <div hidden={guidedPhase === "when"} className="space-y-5">
         {helper && (
           <div className="space-y-2">
-            <Label htmlFor={`${labelId}-knowledge`}>{t("mentorExpertise")}</Label>
+            <div className="flex items-center gap-1">
+              <Label htmlFor={`${labelId}-knowledge`}>{t("mentorExpertise")}</Label>
+              <InfoHint label={t("mentorExpertise")}>{t("categoriesExplainer")}</InfoHint>
+            </div>
             <TopicsPicker
               id={`${labelId}-knowledge`}
               value={shownTopics}

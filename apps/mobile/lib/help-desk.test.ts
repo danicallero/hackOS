@@ -69,7 +69,7 @@ describe("filterHelpers (H63)", () => {
     card(2, "Bo", "sponsor", [1, 2]),
     card(3, "Cy", "staff", []),
   ];
-  it("combines roles, knowledge and search", () => {
+  it("combines roles, categories and search", () => {
     const { filterHelpers } = require("./help-desk");
     expect(filterHelpers(list, { query: "", kinds: [], topicIds: [] })).toHaveLength(3);
     expect(

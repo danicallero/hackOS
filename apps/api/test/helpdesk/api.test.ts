@@ -108,7 +108,7 @@ async function team(members: number[]) {
   return rows[0].id as number;
 }
 
-describe("H61 knowledge catalogue", () => {
+describe("H61 category catalog", () => {
   it("dedupes equivalent names, reserves Other and searches without accents", async () => {
     const p = await createUserWithCapabilities(helperCaps);
     const first = await call("POST", "/api/helpdesk/topics", p, { name: "Diseño  UX" });
@@ -186,10 +186,10 @@ describe("H61 knowledge catalogue", () => {
 });
 
 describe("H61 helper profile", () => {
-  it("leaves the bio to the public profile, stays separate from sharing consent and shows knowledge on the public card", async () => {
+  it("leaves the bio to the public profile, stays separate from sharing consent and shows categories on the public card", async () => {
     const h = await createUserWithCapabilities(helperCaps);
     const t = await topic("Angular", h);
-    // A helper can publish without naming any knowledge: a generalist (H61, H65).
+    // A helper can publish without naming any categories: a generalist (H61, H65).
     const generalist = await call("PUT", "/api/me/helper-profile", h, {
       published: true,
       topicIds: [],
@@ -1932,7 +1932,7 @@ describe("user management edits a person's helper profile", () => {
   });
 });
 
-describe("knowledge catalog management (H61)", () => {
+describe("category catalog management (H61)", () => {
   it("lists usage, renames, merges and deletes only unused topics", async () => {
     const manager = await createUserWithCapabilities([CAPABILITIES.HELPDESK_MANAGE]);
     const helperUser = await createUserWithCapabilities(helperCaps);

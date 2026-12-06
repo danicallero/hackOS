@@ -221,8 +221,8 @@ export function PersonProfile({
     });
   if (entry.helpTopics?.length)
     rows.push({
-      id: "knowledge",
-      label: t("helpDeskKnowledge"),
+      id: "categories",
+      label: t("helpDeskCategory"),
       value: (
         <p className="wrap-anywhere">{entry.helpTopics.map((topic) => topic.name).join(" · ")}</p>
       ),

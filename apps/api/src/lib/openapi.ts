@@ -30,7 +30,7 @@ const TAG_DESCRIPTIONS: Record<string, string> = {
   exports: "Application and operational data exports (H54, H56).",
   directory: "Opt-in public participant profiles and their shared details (#934).",
   diary: "The attendee's saved people and sponsor stands (#935).",
-  helpdesk: "Helper profiles, knowledge topics, help requests and coverage (H61–H67).",
+  helpdesk: "Helper profiles, categories, help requests and coverage (H61–H67).",
   reports: "Attendee content reports and the organizer moderation inbox (H18).",
   certificates:
     "Attendance certificates, their policy, issue, revocation and verification (#1083).",

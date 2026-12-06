@@ -40,7 +40,7 @@ export interface HelperFilter {
   topicIds: number[];
 }
 
-/** H63: roles and knowledge are multi-select (any of each group); search matches name or topic. */
+/** H63: roles and categories are multi-select (any of each group); search matches name or topic. */
 export function filterHelpers(helpers: HelperCard[], filter: HelperFilter): HelperCard[] {
   const needle = filter.query.trim().toLocaleLowerCase();
   return helpers.filter(

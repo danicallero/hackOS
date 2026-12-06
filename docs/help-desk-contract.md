@@ -16,12 +16,12 @@ key + same body = same response, no second write or delivery).
 | `HELPDESK_OFFER` | `helpdesk:offer` | Own helper profile and availability; helper inbox; claim/release/resolve | Mentor, Sponsor, Organizer, Day Staff, Event Director |
 | `HELPDESK_REQUEST` | `helpdesk:request` | Browse helpers; create, follow and cancel own requests | Participant, Event Director |
 | `HELPDESK_COVERAGE` | `helpdesk:coverage` | Coverage view (H67) | Organizer, Event Director |
-| `HELPDESK_MANAGE` | `helpdesk:manage` | Rename and merge knowledge topics; set the opening hours | Event Director |
+| `HELPDESK_MANAGE` | `helpdesk:manage` | Rename and merge categories; set the opening hours | Event Director |
 
 `*` passes every check. **Browsing** helpers needs any of `helpdesk:request`, `helpdesk:offer`,
-`helpdesk:coverage`. The topic catalog (`GET /api/helpdesk/topics`)
+`helpdesk:coverage`. The category catalog (`GET /api/helpdesk/topics`)
 also accepts eligible helpers without a capability (accepted mentors); adding a
-topic (`POST`) needs eligibility or `helpdesk:manage`.
+category (`POST`) needs eligibility or `helpdesk:manage`.
 
 **Helper eligibility** (`eligible` in `GET /api/me/helper-profile`): the
 caller holds `helpdesk:offer`, **or** has an accepted/confirmed application
@@ -106,7 +106,7 @@ type HelpRequest = {
   challenge: { id: number; name: string } | null; // optional target challenge
   preferSponsor: boolean;       // requester prefers a sponsor to come
   requester: { userId: number; displayName: string } | null; // null after the requester's account removal
-  routing: RoutingOutcome;      // sponsor: preferSponsor applied; matched: knowledge match; fallback: Other / no match → all available helpers; none: nobody available
+  routing: RoutingOutcome;      // sponsor: preferSponsor applied; matched: categories match; fallback: Other / no match → all available helpers; none: nobody available
   notifiedCount: number;
   claim: null | {
     helper: { userId: number; displayName: string; photoUrl: string | null; kind: HelperKind; visibleRoleName: string | null; affiliation: string | null } | null;
@@ -136,16 +136,16 @@ type CoverageReport = {
     startsAt: string; endsAt: string;
     scheduled: number;          // published eligible helpers with an interval overlapping the slot
     byKind: Record<HelperKind, number>;
-    topics: { id: number; name: string; scheduled: number }[]; // only topics with >0, desc
+    categories: { id: number; name: string; scheduled: number }[]; // only categories with >0, desc
   }[];
   now: {
     at: string;
     scheduled: number;          // scheduledNow
     present: number;            // inside the venue (H24), scheduled or not
     available: number;          // present, whether scheduled or not
-    topics: { id: number; name: string; scheduled: number; available: number }[];
+    categories: { id: number; name: string; scheduled: number; available: number }[];
   };
-  uncoveredTopics: HelpTopic[]; // topics on open requests with no available helper now
+  uncoveredTopics: HelpTopic[]; // categories on open requests with no available helper now
 };
 ```
 
@@ -161,16 +161,16 @@ means always open. Only creating requests is gated.
 | `GET /api/helpdesk/schedule` | authenticated (no event access needed) | - | `HelpdeskSchedule`: `configured`, `open` (server clock; true when not configured), `windows` (ascending), `nextChangeAt` (next start when closed, end of the current continuous opening when open, else null), `suggestedInterval` |
 | `PUT /api/helpdesk/schedule` | `helpdesk:manage` | `{ windows: { startsAt, endsAt }[] }` (0-30, each end after start, no overlaps; replaces the set, `[]` clears it) | `HelpdeskSchedule`; 400 on invalid windows. Audited; idempotent. |
 
-### Knowledge catalog (H61)
+### Category catalog (H61)
 
 | Method & path | Guard | Body / query | Response |
 | --- | --- | --- | --- |
-| `GET /api/helpdesk/topics` | browse or eligible helper | `?q=<text>&limit=1..50&available=1` (default 20; `q` matches anywhere, case/accent-insensitive; `available=1` limits results to topics offered by published helpers currently at the venue) | `{ topics: HelpTopic[] }` |
+| `GET /api/helpdesk/topics` | browse or eligible helper | `?q=<text>&limit=1..50&available=1` (default 20; `q` matches anywhere, case/accent-insensitive; `available=1` limits results to categories offered by published helpers currently at the venue) | `{ topics: HelpTopic[] }` |
 | `POST /api/helpdesk/topics` | eligible helper or `helpdesk:manage` (else 403 `helper_not_eligible`) | `{ name: string }` (1-60 chars, trimmed, inner spaces collapsed) | `201 { topic, created: true }` or `200 { topic, created: false }` when an equivalent name exists. Rate-limited (20/hour/user). |
 | `PATCH /api/helpdesk/topics/:id` | `helpdesk:manage` | `{ name }` | `HelpTopic`; 409 `topic_name_taken` |
 | `POST /api/helpdesk/topics/:id/merge` | `helpdesk:manage` | `{ targetId }` | `HelpTopic` (target); moves profiles and requests, deletes source |
 
-"Other" is not a topic: requests carry `other: boolean`.
+"Other" is not a category: requests carry `other: boolean`.
 
 ### My helper profile (H61, H62)
 
@@ -221,7 +221,7 @@ readable by browsers through the existing photo route.
 
 `DirectoryEntry` (`GET /api/directory/:userId`, and `preview` in
 `GET /api/me/public-profile`) gains `helpTopics: HelpTopic[]`: the person's
-knowledge while their helper profile is published, `[]` otherwise.
+categories while their helper profile is published, `[]` otherwise.
 
 ## Error codes (`details.code`, `ERROR_REASONS` in `@hackos/shared/error-reasons`)
 
@@ -254,8 +254,8 @@ the destination.
 Sponsor preference requires `challengeId` on both creation and edit (400 without
 it). Preferred recipients are the available representatives of that challenge's
 company, using the existing challenge-sponsor relation; an unrelated sponsor
-matching a topic does not qualify for preference. If no preferred representative
-is inside, ordinary topic/Other fallback applies. Planned intervals never gate
+matching a category does not qualify for preference. If no preferred representative
+is inside, ordinary category/Other fallback applies. Planned intervals never gate
 current availability or notifications.
 
 Helper cards include `affiliationLogoNegativeUrl` alongside `affiliationLogoUrl`

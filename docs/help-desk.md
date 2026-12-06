@@ -14,7 +14,7 @@ Migration: `0901_help_desk.sql` includes the complete unmerged PR schema, challe
 | `helpdesk:offer` | Mentor, Sponsor, Organizer, Day Staff, Event Director | Own helper profile and availability, helper inbox, claim/release/resolve |
 | `helpdesk:request` | Participant, Event Director | Browse helpers, open/cancel/resolve own requests |
 | `helpdesk:coverage` | Organizer, Event Director | Coverage view (H67) |
-| `helpdesk:manage` | Event Director | Rename, merge and delete unused catalog topics (Libraries › Knowledge areas); set the opening hours (H64) |
+| `helpdesk:manage` | Event Director | Rename, merge and delete unused catalog categories (Libraries › Categories); set the opening hours (H64) |
 
 **Eligibility.** A helper is eligible while they hold `helpdesk:offer`, or
 have an accepted or confirmed application response to a form whose granted
@@ -24,7 +24,7 @@ profile right after acceptance (H61) without event access. Eligibility is
 evaluated on every read: an ineligible helper's card disappears from
 browsing, routing and coverage even if it was published, and they cannot
 claim. The catalog (`GET /api/helpdesk/topics`) also accepts eligible
-helpers for the same reason; `POST` (adding a topic) is limited to eligible
+helpers for the same reason; `POST` (adding a category) is limited to eligible
 helpers and `helpdesk:manage`, so requesters get 403 `helper_not_eligible`.
 
 **Public role.** Cards and expanded profiles expose `visibleRoleName`: the highest-position assigned visible, non-deleted role, using the same identity projection as badges. Hidden roles are never exposed. This label is independent of routing kind; sponsor company stays in `affiliation`.
@@ -49,7 +49,7 @@ profile alone does not publish a helper card. The card follows the public profil
 surname and photo switches; the photo route serves a published helper's photo
 to anyone with a help desk capability while the photo switch is on.
 
-Publishing does not need any topic: a helper with none is a generalist and is a candidate for every request (H65). While published, the topics also appear
+Publishing does not need any category: a helper with none is a generalist and is a candidate for every request (H65). While published, the categories also appear
 as `helpTopics` on the person's #934 public-profile card (`DirectoryEntry`)
 for the people who scanned them.
 
@@ -74,13 +74,13 @@ hatched and cannot be marked. A stretch drawn over existing ones absorbs them (a
 24 hours. The Add availability button and the keyboard-activated stretches are the
 keyboard route. A helper's page shows the same lines read-only.
 
-## Knowledge catalog
+## Category catalog
 
 `help_topics` is one self-service list shared by profiles and requests, like
-the university picker: eligible helpers and catalog managers can add a topic, and
+the university picker: eligible helpers and catalog managers can add a category, and
 equivalent names (case, accents, spacing; `name_key`) resolve to the existing
 row instead of a duplicate. "Other" is not a row — requests carry `other`, shown as Unspecified —
-and its translations are reserved. `helpdesk:manage` renames topics and
+and its translations are reserved. `helpdesk:manage` renames categories and
 merges duplicates (profiles and requests move to the target).
 
 ## Opening hours (H64)
@@ -106,7 +106,7 @@ payload-free `domain:helpdesk` refresh.
 ## Browsing (H63)
 
 `GET /api/helpdesk/helpers` lists published, eligible, real (non-fixture)
-helpers with topics, stated schedule, `scheduledNow`, `present` and
+helpers with categories, stated schedule, `scheduledNow`, `present` and
 `availableNow` (actual presence; the stated schedule is advisory). Exposing `present` for published helpers is a
 deliberate H63 requirement; nobody else's presence is exposed. Browsing
 creates no diary contact and returns nothing beyond the card.
@@ -125,15 +125,15 @@ audited history; it does not physically delete the record.
 
 1. The audience is every listed helper currently present at the venue,
    excluding the requester. Planned availability intervals do not gate it.
-2. Without Other, helpers knowing **any** requested topic are notified
+2. Without Other, helpers knowing **any** requested category are notified
    (`routing: matched`).
 3. With Other, or when no audience member matches, the whole audience is
    notified (`fallback`).
    A helper who chose challenges (`helper_profile_challenges`, any eligible
    helper; none means every request) is a candidate only for requests about one
    of those challenges, and their inbox and claims follow the same set.
-   Sponsors of the request's `challenge` match regardless of topic, in
-   addition to topic matches.
+   Sponsors of the request's `challenge` match regardless of category, in
+   addition to category matches.
 3b. `preferSponsor` requires a selected challenge. With at least one available
    sponsor from that challenge’s company, only those sponsors are notified (`routing: sponsor`); otherwise routing continues
    as above. A limited sponsor also sees and claims only requests about their
@@ -195,8 +195,8 @@ claimer, plus a payload-free `domain:helpdesk` refresh.
 
 `GET /api/helpdesk/coverage` counts listed helpers (mentor, sponsor and staff
 alike) scheduled in each slot of the range (default: the event window), by
-kind and by topic. For the current moment it separates `scheduled`, `present`
-(H24) and `available` (actual presence, independent of schedule), per topic too, and lists topics of open
+kind and by category. For the current moment it separates `scheduled`, `present`
+(H24) and `available` (actual presence, independent of schedule), per category too, and lists categories of open
 requests that no available helper covers.
 
 ## Realtime and notifications
@@ -213,30 +213,30 @@ requests that no available helper covers.
 
 ## Account removal and export (H54)
 
-Anonymization deletes the helper profile (topics and availability cascade)
+Anonymization deletes the helper profile (categories and availability cascade)
 and routed-audience rows, clears `help_topics.proposed_by`, and detaches the
 person from requests: their requests lose description, location and
 requester and are canceled if active; a claim they held returns to `open`. The data
 export includes `helperProfile` and the requests they opened.
 
-## Knowledge areas and staff edits
+## Categories and staff edits
 
 The catalog is also a mentor's list of areas (`GET /api/me/mentor-profile`
-reads the same topics). `GET /api/helpdesk/topics/manage` (`helpdesk:manage`)
-lists every topic with `helpers` and `requests` counts for the manager in
-Libraries › Knowledge areas; `DELETE /api/helpdesk/topics/:id` removes a topic
+reads the same categories). `GET /api/helpdesk/topics/manage` (`helpdesk:manage`)
+lists every category with `helpers` and `requests` counts for the manager in
+Libraries › Categories; `DELETE /api/helpdesk/topics/:id` removes a category
 nobody uses (409 `topic_in_use` otherwise: merge it).
 
 User management edits a person's helper profile with
 `GET/PUT /api/users/:id/helper-profile` and
 `PUT /api/users/:id/helper-profile/availability` (`users:read`/`users:write`),
-audited with source `admin`. Staff can change topics, challenge alerts and
+audited with source `admin`. Staff can change categories, challenge alerts and
 availability and can unpublish, but never publish: that is the person's own
 consent (403 `helper_publish_own_consent`).
 
-## Topics when asking for help
+## Categories when asking for help
 
-A request form lists only the knowledge areas that a published helper who is in
+A request form lists only the categories that a published helper who is in
 the venue now (door scan, H24) offers: `GET /api/helpdesk/topics` answers
 requesters, and any call with `available=1`, with those; eligible helpers and
 managers otherwise get the whole catalog. Only eligible helpers create areas
@@ -254,10 +254,10 @@ Help desk › Hours and is audited with the opening windows.
 
 Help desk data is per edition (`docs/multi-edition-plan.md`). Helper profiles are
 keyed `(user_id, event_key)`: a helper published in 2027 is not listed in 2028
-until they publish again, and their topics, challenge limits and availability
+until they publish again, and their categories, challenge limits and availability
 live in that edition's profile. Helper browsing, coverage, open windows, the
 request lists, the helper inbox and routing all use `current_edition()` (the
-viewed edition). The topic catalog is global, so topic proposals and manager
+viewed edition). The category catalog is global, so category proposals and manager
 edits are allowed in any edition and a merge re-points rows of every edition.
 Writes in a closed edition answer 409 `edition_closed`; the opening-hours
 schedule is a current-edition setting.

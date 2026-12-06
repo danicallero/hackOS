@@ -35,7 +35,7 @@ const KINDS = [
 /**
  * H67: organizers read coverage in three parts: right now (scheduled versus
  * actually inside the venue, H24), the timeline of scheduled helpers across
- * the event days, and knowledge with its gaps.
+ * the event days, and categories with its gaps.
  */
 export default function CoveragePage() {
   const { t } = useLocale();
@@ -211,16 +211,16 @@ function TopicsSection({ report }: { report: CoverageReport }) {
   const topics = topicCoverage(report);
   const gap = (topic: TopicCoverage) =>
     topic.uncovered ? (
-      <StatusBadge tone="warning">{t("helpDeskTopicUncovered")}</StatusBadge>
+      <StatusBadge tone="warning">{t("helpDeskCategoryUncovered")}</StatusBadge>
     ) : topic.coveredMinutes === 0 ? (
       <StatusBadge tone="warning">{t("helpDeskNoHelpersScheduled")}</StatusBadge>
     ) : topic.scheduledNow > 0 && topic.availableNow === 0 ? (
-      <StatusBadge tone="neutral">{t("helpDeskTopicNobodyInside")}</StatusBadge>
+      <StatusBadge tone="neutral">{t("helpDeskCategoryNobodyInside")}</StatusBadge>
     ) : null;
   const columns: Column<TopicCoverage>[] = [
     {
       id: "topic",
-      header: t("helpDeskKnowledge"),
+      header: t("helpDeskCategory"),
       cell: (topic) => <span className="font-medium">{topic.name}</span>,
       sortValue: (topic) => topic.name,
     },
@@ -245,7 +245,7 @@ function TopicsSection({ report }: { report: CoverageReport }) {
       header: t("helpDeskNowColumn"),
       cell: (topic) => (
         <span className="tabular-nums">
-          {t("helpDeskTopicCoverage", {
+          {t("helpDeskCategoryCoverage", {
             scheduled: topic.scheduledNow,
             available: topic.availableNow,
           })}
@@ -256,7 +256,7 @@ function TopicsSection({ report }: { report: CoverageReport }) {
     { id: "gap", header: t("helpDeskGapColumn"), cell: (topic) => gap(topic) },
   ];
   return (
-    <SectionCard variant="plain" title={t("helpDeskKnowledge")}>
+    <SectionCard variant="plain" title={t("helpDeskCategory")}>
       <DataTable
         data={topics}
         columns={columns}
@@ -272,7 +272,7 @@ function TopicsSection({ report }: { report: CoverageReport }) {
               {[
                 `${t("helpDeskCoveredTime")} ${formatDurationMinutes(topic.coveredMinutes, t)}`,
                 `${t("helpDeskPeak")} ${topic.peak}`,
-                t("helpDeskTopicCoverage", {
+                t("helpDeskCategoryCoverage", {
                   scheduled: topic.scheduledNow,
                   available: topic.availableNow,
                 }),

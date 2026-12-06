@@ -7,7 +7,7 @@ import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.
 import type { HelpTopic } from "./helpers.js";
 
 /**
- * H61 shared knowledge catalog, self-service like the university picker:
+ * H61 shared category catalog, self-service like the university picker:
  * anyone who offers or requests help can add a missing topic; equivalent
  * names (case, accents, spacing) resolve to the existing row. "Other" is not a
  * topic — requests carry `other` instead.

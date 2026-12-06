@@ -162,7 +162,7 @@ export function RoleBadge({ role }: { role: string | null }) {
   );
 }
 
-/** H63: the affiliated company is its own profile section before knowledge. */
+/** H63: the affiliated company is its own profile section before categories. */
 export function HelperCompany({ helper }: { helper: HelperCard }) {
   const { t } = useLocale();
   if (!helper.affiliation) return null;
@@ -208,7 +208,7 @@ export function HelperPresence({ helper }: { helper: HelperCard }) {
   );
 }
 
-/** H63: a Contacts-style row with a clear identity, role, company, knowledge and presence. */
+/** H63: a Contacts-style row with a clear identity, role, company, categories and presence. */
 export function HelperRow({ helper, href }: { helper: HelperCard; href: Href }) {
   const { t } = useLocale();
   const topics = helper.topics.map((topic) => topic.name).join(", ");

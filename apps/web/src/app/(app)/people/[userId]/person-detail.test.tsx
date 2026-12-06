@@ -255,7 +255,7 @@ describe("shared helper identity (H63)", () => {
     expect(container.querySelector('a[href="/companies/7"]')?.textContent).toContain("QA Corp");
     expect([...container.querySelectorAll("section > h2")].map((el) => el.textContent)).toEqual([
       "helpDeskCompany",
-      "helpDeskKnowledge",
+      "helpDeskCategory",
     ]);
     expect(container.textContent).toContain("helpDeskPresent");
     await act(async () => renderProfile(false));

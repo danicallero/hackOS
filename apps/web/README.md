@@ -1067,7 +1067,7 @@ page header and sibling navigation come from `HelpDeskSectionHeader`
 layout. A helper record renders the same `PersonProfile` as the people reader,
 fed by the API's `profile`. Helpers edit it in My profile → Help desk
 (`settings/profile/helper-section.tsx`: Available to mentor, then the Mentor
-profile: sponsor challenge limit, knowledge, day-by-day availability); Request help is the header action of every help desk
+profile: sponsor challenge limit, categories, day-by-day availability); Request help is the header action of every help desk
 page (`RequestHelpAction`); the
 old `/help-desk/profile` route redirects there and stays reachable for accepted
 mentors before confirmation. See [web help desk](../../docs/help-desk-web.md)
