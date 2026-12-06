@@ -35,7 +35,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useShirtSizes } from "@/hooks/use-shirt-sizes";
 import { ApiError, api } from "@/lib/api";
-import { signIn } from "@/lib/auth-client";
+import { signIn, signOut } from "@/lib/auth-client";
 import { languageName, pickText, type Translate, useLocale } from "@/lib/i18n";
 import { destinationForKind } from "@/lib/invite-destination";
 import { ONBOARDING_PATH } from "@/lib/onboarding";
@@ -202,6 +202,24 @@ function ClaimInner() {
     }
   }
 
+  const claimPath = `/claim-account?token=${encodeURIComponent(token ?? "")}`;
+  const boundEmail =
+    lookup !== null && lookup !== "error" && !lookup.reusable ? lookup.email : null;
+
+  async function switchToInvitedAccount() {
+    if (!boundEmail) return;
+    setLinkError(null);
+    setLinking(true);
+    try {
+      const result = await signOut();
+      if (result.error) throw new Error(result.error.message);
+      router.push(`${withReturnPath("/login", claimPath)}&email=${encodeURIComponent(boundEmail)}`);
+    } catch {
+      setLinkError(t("couldNotSignOut"));
+      setLinking(false);
+    }
+  }
+
   async function linkExistingAccount() {
     if (!token || lookup === null || lookup === "error") return;
     setLinkError(null);
@@ -269,6 +287,37 @@ function ClaimInner() {
     );
   }
 
+  if (
+    status === "authenticated" &&
+    me &&
+    boundEmail &&
+    me.email.toLowerCase() !== boundEmail.toLowerCase()
+  ) {
+    const displayName = [me.name, me.surname].filter(Boolean).join(" ") || me.email;
+    return (
+      <Card>
+        <CardHeader>
+          <PageTitle title={t("inviteOpenedAs", { name: displayName })} />
+          <h1 className="type-page-title text-balance">
+            {t("inviteOpenedAs", { name: displayName })}
+          </h1>
+          <p className="text-muted-foreground text-sm break-all">{me.email}</p>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <p className="text-sm">{t("inviteForOtherEmail", { email: boundEmail })}</p>
+          {linkError && (
+            <Alert variant="destructive">
+              <AlertDescription>{linkError}</AlertDescription>
+            </Alert>
+          )}
+          <SubmitButton className="w-full" pending={linking} onClick={switchToInvitedAccount}>
+            {t("signOutAndSignIn")}
+          </SubmitButton>
+        </CardContent>
+      </Card>
+    );
+  }
+
   if (status === "authenticated" && me && !createInstead) {
     const needsShirtSize = lookup.requireShirtSize && !me.shirtSize;
     const displayName = [me.name, me.surname].filter(Boolean).join(" ") || me.email;
@@ -326,13 +375,15 @@ function ClaimInner() {
           >
             {t("addToThisAccount")}
           </SubmitButton>
+          {!boundEmail && (
+            <>
+              <p className="text-muted-foreground text-center text-sm">{t("orSeparator")}</p>
+              <Button variant="outline" className="w-full" onClick={() => setCreateInstead(true)}>
+                {t("createNewAccountInstead")}
+              </Button>
+            </>
+          )}
         </CardContent>
-        <CardFooter className="text-muted-foreground flex-col items-center gap-1 border-t text-center text-sm">
-          {t("orSeparator")}
-          <Button variant="link" onClick={() => setCreateInstead(true)}>
-            {t("createNewAccountInstead")}
-          </Button>
-        </CardFooter>
       </Card>
     );
   }
@@ -578,10 +629,9 @@ function ClaimInner() {
           <>
             {t("orSeparator")}
             <Link
-              href={withReturnPath(
-                "/login",
-                `/claim-account?token=${encodeURIComponent(token ?? "")}`,
-              )}
+              href={`${withReturnPath("/login", claimPath)}${
+                boundEmail ? `&email=${encodeURIComponent(boundEmail)}` : ""
+              }`}
               className="text-foreground underline underline-offset-4"
             >
               {t("useExistingAccountInstead")}

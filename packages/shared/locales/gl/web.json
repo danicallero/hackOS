@@ -4656,5 +4656,7 @@
   "inviteOpenedAs": "Abriches esta ligazón como {name}",
   "inviteLinkAddsEnterprise": "Engádete a {enterprise}",
   "inviteLinkAddsRoles": "Outórgache o rol {roles}",
-  "orSeparator": "ou"
+  "orSeparator": "ou",
+  "inviteForOtherEmail": "Esta invitación é só para {email}.",
+  "signOutAndSignIn": "Pechar sesión e iniciar con ese correo"
 }

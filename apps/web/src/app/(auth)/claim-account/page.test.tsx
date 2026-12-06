@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
   push: vi.fn(),
+  signOut: vi.fn(async () => ({ error: null })),
   refresh: vi.fn(async () => {}),
   session: { status: "unauthenticated", me: null } as {
     status: string;
@@ -42,7 +43,10 @@ vi.mock("@/lib/api", () => ({
   ApiError: state.MockApiError,
   api: { get: state.get, post: state.post },
 }));
-vi.mock("@/lib/auth-client", () => ({ signIn: { email: vi.fn() } }));
+vi.mock("@/lib/auth-client", () => ({
+  signIn: { email: vi.fn() },
+  signOut: state.signOut,
+}));
 vi.mock("@/lib/session", () => ({
   useSessionContext: () => ({ ...state.session, refresh: state.refresh }),
 }));
@@ -148,5 +152,35 @@ describe("claim-account page with an existing account", () => {
     await act(async () => button("createNewAccountInstead").click());
     expect(container.querySelector('input[type="password"]')).not.toBeNull();
     expect(button("addToThisAccount")).toBeTruthy();
+  });
+
+  it("only offers sign-out, then login with the invited email, when an email-bound invite meets another account", async () => {
+    state.get.mockResolvedValue({ ...lookup, reusable: false, email: "invited@example.org" });
+    state.session = {
+      status: "authenticated",
+      me: { email: "me@example.org", name: "Ada", surname: "Lovelace", shirtSize: null },
+    };
+    await render();
+    expect(container.textContent).toContain("inviteForOtherEmail");
+    expect(button("signOutAndSignIn")).toBeTruthy();
+    expect(container.querySelectorAll("button")).toHaveLength(1);
+
+    await act(async () => button("signOutAndSignIn").click());
+    expect(state.signOut).toHaveBeenCalled();
+    expect(state.push).toHaveBeenCalledWith(
+      `/login?next=${encodeURIComponent("/claim-account?token=invite-token")}&email=invited%40example.org`,
+    );
+    expect(state.post).not.toHaveBeenCalled();
+  });
+
+  it("links an email-bound invite for the matching account without offering a new one", async () => {
+    state.get.mockResolvedValue({ ...lookup, reusable: false, email: "ME@example.org" });
+    state.session = {
+      status: "authenticated",
+      me: { email: "me@example.org", name: "Ada", surname: "Lovelace", shirtSize: null },
+    };
+    await render();
+    expect(button("addToThisAccount")).toBeTruthy();
+    expect(() => button("createNewAccountInstead")).toThrow();
   });
 });

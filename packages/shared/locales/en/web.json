@@ -4656,5 +4656,7 @@
   "inviteOpenedAs": "You opened this link as {name}",
   "inviteLinkAddsEnterprise": "Adds you to {enterprise}",
   "inviteLinkAddsRoles": "Grants the role {roles}",
-  "orSeparator": "or"
+  "orSeparator": "or",
+  "inviteForOtherEmail": "This invitation is only for {email}.",
+  "signOutAndSignIn": "Sign out and sign in with that email"
 }
