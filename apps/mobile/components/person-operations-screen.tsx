@@ -9,6 +9,7 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Platform, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
+import { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
 import { BadgeLinkActions } from "@/components/badge-link-actions";
@@ -211,6 +212,10 @@ export function PersonOperationsScreen({
   const scrollRef = useRef<ScrollView>(null);
   const scrollViewportRef = useRef<View>(null);
   const scrollOffsetRef = useRef(0);
+  // Pull-down distance past the true top, so the ambient hero stays pinned through the bounce.
+  const heroOverscroll = useSharedValue(0);
+  const heroTopRef = useRef<number | null>(null);
+  const heroDraggedRef = useRef(false);
   const autoScrolledFocusRef = useRef<string | null>(null);
   const [badgeReaderVisible, setBadgeReaderVisible] = useState(false);
   const [badgeCodeMethod, setBadgeCodeMethod] = useState<"manual" | "qr" | null>(null);
@@ -968,9 +973,20 @@ export function PersonOperationsScreen({
             paddingTop: contentPaddingTop,
           }}
           onScroll={(event) => {
-            scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
-            onScrollOffset?.(event.nativeEvent.contentOffset.y);
+            const y = event.nativeEvent.contentOffset.y;
+            scrollOffsetRef.current = y;
+            onScrollOffset?.(y);
             trueTop.scrollProps.onScroll(event);
+            // Before the first drag, offsets are the automatic inset settling: their minimum is the top.
+            if (!heroDraggedRef.current) heroTopRef.current = Math.min(heroTopRef.current ?? y, y);
+            heroOverscroll.value = Math.min(0, y - (heroTopRef.current ?? 0));
+          }}
+          onScrollBeginDrag={(event) => {
+            // The inset's scroll event may arrive before this handler attaches; capture the top here.
+            const y = event.nativeEvent.contentOffset.y;
+            heroTopRef.current = Math.min(heroTopRef.current ?? y, y);
+            heroDraggedRef.current = true;
+            trueTop.scrollProps.onScrollBeginDrag?.();
           }}
           style={{ backgroundColor: colors.background, flex: 1 }}
         >
@@ -999,6 +1015,7 @@ export function PersonOperationsScreen({
                 uri={person.photoUrl}
                 dark={dark}
                 fallback={noPhotoTint}
+                overscroll={heroOverscroll}
                 transition={0}
                 testID="person-hero"
               />
