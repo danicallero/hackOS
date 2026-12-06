@@ -39,8 +39,8 @@ export const LIVE_ACTIVITY_WIDGET_NAMES: Record<LiveActivityKind, string> = {
  */
 export const LIVE_ACTIVITY_CONFIG_KINDS = [
   "activity",
-  "attendee_activity",
   "queue",
+  "attendee_activity",
   "accreditation",
   "deadline",
 ] as const;
