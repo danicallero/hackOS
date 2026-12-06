@@ -1078,6 +1078,33 @@ describe("H64-H65 challenge help and sponsor preference", () => {
     expect(away.json().routing).toBe("matched");
   });
 
+  it("offers sponsor representatives the hidden challenges of their own company (H65)", async () => {
+    const own = await enterprise();
+    const other = await enterprise();
+    const ownHidden = await challenge(own, { visibility: "hidden" });
+    const otherHidden = await challenge(other, { visibility: "hidden" });
+    const visible = await challenge(other);
+    const t = await topic("Cloud", await createUserWithCapabilities(participantCaps));
+    const rep = await helper([t]);
+    await pool.query("INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)", [own, rep]);
+    const profile = (await call("GET", "/api/me/helper-profile", rep)).json();
+    expect(profile.challengeOptions.map((o: { id: number }) => o.id).sort()).toEqual(
+      [ownHidden, visible].sort(),
+    );
+    const ok = await call("PUT", "/api/me/helper-profile", rep, {
+      published: false,
+      topicIds: [t],
+      challengeIds: [ownHidden],
+    });
+    expect(ok.statusCode).toBe(200);
+    const refused = await call("PUT", "/api/me/helper-profile", rep, {
+      published: false,
+      topicIds: [t],
+      challengeIds: [otherHidden],
+    });
+    expect(refused.statusCode).toBe(400);
+  });
+
   it("lets any eligible helper choose challenges and validates them", async () => {
     const e = await enterprise();
     const c1 = await challenge(e);

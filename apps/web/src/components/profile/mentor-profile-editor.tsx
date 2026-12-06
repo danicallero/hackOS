@@ -165,6 +165,7 @@ export function MentorProfileEditor({
               disabled={pending}
               allowAdd
             />
+            <p className="text-muted-foreground text-sm text-pretty">{t("mentorExpertiseHint")}</p>
           </div>
         )}
         {helper && helper.challengeOptions.length > 0 && (
@@ -183,7 +184,7 @@ export function MentorProfileEditor({
               disabled={pending}
             />
             <p className="text-muted-foreground text-sm text-pretty">
-              {t("helpDeskChallengeAlertsNote")}
+              {t("helpDeskChallengeAlertsNote")} {t("mentorChallengesPartial")}
             </p>
           </div>
         )}
