@@ -27,6 +27,13 @@ persists each answer. Nothing here gates event access.
 
 ## Journey
 
+Details and food end in one primary **Continue** that saves any edits and moves
+on (food needs an answer first, "No restrictions" counts); the only alternative
+is **Remind me later**. Notifications offer Skip, not Later. The public-profile
+and mentor steps explain themselves with short questions that open on demand
+(`Explainer`): the networking step the virtual business card, who sees it and
+how to withdraw, the mentor step how requests arrive and what to do with them.
+
 Every step shows a labelled progress bar (one segment per numbered step, labels
 from `sm` up, "Step n of N" above it); each segment is a marker that opens that
 step. The intro lists the open steps as a timeline of icon, title and purpose.

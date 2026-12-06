@@ -8,6 +8,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { FormActions } from "@/components/common/form-actions";
 import { SectionCard } from "@/components/common/section-card";
+import { Explainer } from "@/components/onboarding/explainer";
 import { CvViewer } from "@/components/profile/cv-viewer";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
 import {
@@ -319,7 +320,19 @@ export function PublicProfileCard({
             </div>
           </div>
           {onboarding ? (
-            <p className="text-muted-foreground text-sm">{t("publicProfileAudience")}</p>
+            <div className="space-y-3">
+              <p className="text-pretty">{t("publicProfileExplainIntro")}</p>
+              <Explainer
+                items={[
+                  { question: "publicProfileQ1", answer: "publicProfileA1" },
+                  { question: "publicProfileQ2", answer: "publicProfileA2" },
+                  { question: "publicProfileQ3", answer: "publicProfileA3" },
+                ]}
+              />
+              <p className="text-muted-foreground text-sm text-pretty">
+                {t("publicProfileExplainScreensBody")}
+              </p>
+            </div>
           ) : (
             <ShareToggleCard
               checked={settings.directoryVisible}
@@ -342,6 +355,7 @@ export function PublicProfileCard({
               !fieldsOpen && "opacity-55",
             )}
           >
+            {onboarding && <h3 className="type-label pt-2">{t("publicProfileShowsHeading")}</h3>}
             <ProfileVisibilityFields settings={settings} onChange={update} className="" rows />
             <ProfileTextFields
               settings={settings}

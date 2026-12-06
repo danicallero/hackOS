@@ -15,6 +15,7 @@ import { AvailabilityEditor } from "@/app/(app)/help-desk/availability-editor";
 import { ContextualError } from "@/components/common/contextual-error";
 import { Spinner } from "@/components/common/spinner";
 import { Confetti } from "@/components/onboarding/confetti";
+import { Explainer } from "@/components/onboarding/explainer";
 import {
   emailChoiceItems,
   initialEmailChoices,
@@ -160,25 +161,6 @@ export function WelcomeStep({
   );
 }
 
-/** Continue only while there is nothing to save; with edits the form's Save completes the step. */
-function ContinueWhenClean({
-  dirty,
-  pending,
-  decide,
-}: {
-  dirty: boolean;
-  pending: boolean;
-  decide: StepProps["decide"];
-}) {
-  const { t } = useLocale();
-  if (dirty) return null;
-  return (
-    <Button type="button" variant="outline" disabled={pending} onClick={() => decide("complete")}>
-      {t("onboardingContinue")}
-    </Button>
-  );
-}
-
 /** Submits the step's own form, so leaving with edits validates and saves them. */
 export function useFormSubmit(dirty: boolean) {
   const root = useRef<HTMLDivElement>(null);
@@ -188,7 +170,8 @@ export function useFormSubmit(dirty: boolean) {
 }
 
 export function ProfileStep(props: StepProps & { part: "identity" | "dietary" }) {
-  const { part, decide, pending } = props;
+  const { t } = useLocale();
+  const { part } = props;
   const [dirty, setDirty] = useState(false);
   const root = useFormSubmit(dirty);
   return (
@@ -196,12 +179,10 @@ export function ProfileStep(props: StepProps & { part: "identity" | "dietary" })
       <PersonalDetails
         part={part}
         onDirtyChange={setDirty}
-        onSaved={() => decide("complete")}
+        onSaved={() => props.decide("complete")}
+        submitLabel={t("onboardingContinue")}
         actions={
-          <>
-            <StepAlternatives {...props} />
-            <ContinueWhenClean dirty={dirty} pending={pending} decide={decide} />
-          </>
+          <StepAlternatives {...props} allowed={props.allowed.filter((a) => a === "defer")} />
         }
       />
     </div>
@@ -238,6 +219,13 @@ export function MentorStep(props: StepProps) {
   const root = useFormSubmit(dirty);
   return (
     <div ref={root} className="space-y-6">
+      <Explainer
+        items={[
+          { question: "mentorQ1", answer: "mentorA1" },
+          { question: "mentorQ2", answer: "mentorA2" },
+          { question: "mentorQ3", answer: "mentorA3" },
+        ]}
+      />
       <MentorProfileEditor
         onDirtyChange={setDirty}
         onSaved={() => props.decide("complete")}
@@ -312,8 +300,17 @@ export function NotificationsStep(props: StepProps) {
         pending={busy}
         error={error}
       />
+      <div className="text-muted-foreground space-y-2 text-sm text-pretty">
+        <p>{t("onboardingNotificationsAppNote")}</p>
+        <StoreLinks />
+      </div>
+      <ChangeLaterNote tab="preferences" />
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <StepAlternatives {...props} pending={props.pending || busy} />
+        <StepAlternatives
+          {...props}
+          allowed={props.allowed.filter((a) => a !== "defer")}
+          pending={props.pending || busy}
+        />
         <Button type="button" loading={busy} disabled={props.pending} onClick={() => void save()}>
           {t("onboardingContinue")}
         </Button>
@@ -327,21 +324,22 @@ export function ShareCard({
   onContinue,
   onSkip,
   hideTitle = false,
+  lead,
 }: {
   onContinue?: () => void;
   onSkip?: () => void;
   hideTitle?: boolean;
+  lead?: string;
 }) {
   const { me } = useSessionContext();
   const event = useShareEvent();
   if (!me || !event) return <Spinner className="size-5" />;
   return (
     <div className="space-y-4">
-      <div className="mx-auto flex w-full max-w-xl justify-end">
-        <ProfilePhoto variant="button" />
-      </div>
+      {lead && <p className="mx-auto w-full max-w-xl text-pretty">{lead}</p>}
       <SocialSharing
         hideTitle={hideTitle}
+        photoAction={<ProfilePhoto variant="button" />}
         event={event}
         attendee={{
           userId: me.id,
@@ -357,8 +355,14 @@ export function ShareCard({
 }
 
 export function ShareStep({ decide }: StepProps) {
+  const { t } = useLocale();
   return (
-    <ShareCard hideTitle onContinue={() => decide("complete")} onSkip={() => decide("skip")} />
+    <ShareCard
+      hideTitle
+      lead={t("onboardingShareLead")}
+      onContinue={() => decide("complete")}
+      onSkip={() => decide("skip")}
+    />
   );
 }
 
@@ -368,7 +372,25 @@ export const APP_STORE_LINKS = {
   ios: "https://apps.apple.com/es/app/hackudc-os/id6790912214",
 } as const;
 
-/** Suggests the mobile app, where queue calls and reminders arrive as notifications. */
+/** Store badges as quiet outline buttons; both open in a new tab. */
+export function StoreLinks() {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button asChild variant="outline" size="sm">
+        <a href={APP_STORE_LINKS.ios} target="_blank" rel="noopener noreferrer">
+          App Store
+        </a>
+      </Button>
+      <Button asChild variant="outline" size="sm">
+        <a href={APP_STORE_LINKS.android} target="_blank" rel="noopener noreferrer">
+          Google Play
+        </a>
+      </Button>
+    </div>
+  );
+}
+
+/** Suggests the mobile app: schedule, live queue, badge in Wallet and notifications. */
 export function GetTheApp() {
   const { t } = useLocale();
   return (
@@ -380,20 +402,11 @@ export function GetTheApp() {
         <h2 id="onboarding-app" className="type-section-title">
           {t("onboardingGetApp")}
         </h2>
-        <p className="text-muted-foreground text-sm text-pretty">{t("onboardingGetAppBody")}</p>
+        <p className="text-muted-foreground max-w-prose text-sm text-pretty">
+          {t("onboardingGetAppBody")}
+        </p>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button asChild variant="outline">
-          <a href={APP_STORE_LINKS.ios} target="_blank" rel="noopener noreferrer">
-            App Store
-          </a>
-        </Button>
-        <Button asChild variant="outline">
-          <a href={APP_STORE_LINKS.android} target="_blank" rel="noopener noreferrer">
-            Google Play
-          </a>
-        </Button>
-      </div>
+      <StoreLinks />
     </section>
   );
 }
@@ -409,7 +422,7 @@ export function CompletionStep({
   const { me, isPureApplicant } = useSessionContext();
   // The Wallet block appears only when there is a ticket or badge to add.
   const ticket = useServerResource(["me-ticket"], () => logisticsApi.myTicket());
-  const hasPass = Boolean(ticket.data?.ticketToken || ticket.data?.badgeId);
+  const hasPass = Boolean(ticket.data?.ticketToken);
   const open = state.steps.filter(
     (step) =>
       step.step !== "completion" &&
@@ -423,6 +436,14 @@ export function CompletionStep({
           <Confetti />
           <p className="text-lg text-pretty">{t("onboardingCompletionBody")}</p>
         </>
+      )}
+      {me?.hasEventAccess && !isPureApplicant && hasPass && (
+        <section aria-labelledby="onboarding-wallet" className="space-y-3">
+          <h2 id="onboarding-wallet" className="type-section-title">
+            {t("onboardingGetTicket")}
+          </h2>
+          <WalletSection ticketOnly />
+        </section>
       )}
       {open.length > 0 && (
         <section aria-labelledby="onboarding-open" className="space-y-2">
@@ -442,14 +463,6 @@ export function CompletionStep({
         </section>
       )}
       <GetTheApp />
-      {me?.hasEventAccess && !isPureApplicant && hasPass && (
-        <section aria-labelledby="onboarding-wallet" className="space-y-3">
-          <h2 id="onboarding-wallet" className="type-section-title">
-            {t("wallet")}
-          </h2>
-          <WalletSection />
-        </section>
-      )}
       <p className="text-muted-foreground text-sm text-pretty">
         {t("onboardingEditLater")}{" "}
         <Link className="underline underline-offset-4" href="/settings/profile">

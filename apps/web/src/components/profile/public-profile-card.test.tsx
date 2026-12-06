@@ -453,7 +453,7 @@ describe("PublicProfileCard", () => {
     const onFinished = vi.fn();
     await render(<PublicProfileCard onboarding={{ onFinished, onLater: vi.fn() }} />);
     expect(byLabel("publicProfileVisible")).toBeNull();
-    expect(container.textContent).toContain("publicProfileAudience");
+    expect(container.textContent).toContain("publicProfileExplainScreensBody");
     expect(api.put).not.toHaveBeenCalled();
     expect(byLabel("publicProfileVisible")).toBeNull();
     expect(byLabel("publicProfileHeadline")).not.toBeNull();

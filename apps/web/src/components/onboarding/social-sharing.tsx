@@ -75,6 +75,8 @@ export interface SocialSharingProps {
   onSkip?: () => void;
   className?: string;
   hideTitle?: boolean;
+  /** The host's control for changing the photo shown on the card, beside the format choice. */
+  photoAction?: React.ReactNode;
 }
 
 export type ShareFormat = "landscape" | "square" | "portrait" | "story";
@@ -981,6 +983,7 @@ export function SocialSharing({
   onSkip,
   className,
   hideTitle = false,
+  photoAction,
 }: SocialSharingProps) {
   const { language } = useLocale();
   const copy = copyFragments[language];
@@ -1138,42 +1141,36 @@ export function SocialSharing({
         </p>
       )}
 
-      <fieldset className="flex flex-wrap justify-center gap-1 pt-2">
-        <legend className="sr-only">{copy.format}</legend>
-        {formats.map(({ value, label }) => (
-          <label
-            key={value}
-            className={cn(
-              "type-label inline-flex h-[var(--control-height-compact)] cursor-pointer items-center rounded-button px-3 transition-colors",
-              "has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
-              format === value
-                ? "bg-secondary text-secondary-foreground"
-                : "text-muted-foreground hover:bg-muted",
-            )}
-          >
-            <input
-              type="radio"
-              name={`${ids}-format`}
-              value={value}
-              checked={format === value}
-              onChange={() => setFormat(value)}
-              className="sr-only"
-            />
-            {label}
-          </label>
-        ))}
-      </fieldset>
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+        <fieldset className="flex flex-wrap gap-1">
+          <legend className="sr-only">{copy.format}</legend>
+          {formats.map(({ value, label }) => (
+            <label
+              key={value}
+              className={cn(
+                "type-label inline-flex h-[var(--control-height-compact)] cursor-pointer items-center rounded-button px-3 transition-colors",
+                "has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
+                format === value
+                  ? "bg-secondary text-secondary-foreground"
+                  : "text-muted-foreground hover:bg-muted",
+              )}
+            >
+              <input
+                type="radio"
+                name={`${ids}-format`}
+                value={value}
+                checked={format === value}
+                onChange={() => setFormat(value)}
+                className="sr-only"
+              />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+        {photoAction}
+      </div>
 
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
-        {onContinue && (
-          <Button
-            variant={acted ? "default" : "ghost"}
-            onClick={acted ? onContinue : (onSkip ?? onContinue)}
-            className="sm:mr-auto"
-          >
-            {acted ? copy.continue : copy.skip}
-          </Button>
-        )}
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" disabled={!blob}>
@@ -1229,6 +1226,17 @@ export function SocialSharing({
           {copy.download}
         </Button>
       </div>
+
+      {onContinue && (
+        <div className="flex justify-end border-t pt-4">
+          <Button
+            variant={acted ? "default" : "ghost"}
+            onClick={acted ? onContinue : (onSkip ?? onContinue)}
+          >
+            {acted ? copy.continue : copy.skip}
+          </Button>
+        </div>
+      )}
     </section>
   );
 }
