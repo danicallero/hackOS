@@ -1046,6 +1046,8 @@
   "helpEnd": "Fin",
   "helpInside": "Dentro do recinto",
   "helpOutside": "Fóra do recinto",
+  "helpInsideShort": "Dentro",
+  "helpOutsideShort": "Fóra",
   "helpScheduledNow": "En horario previsto",
   "helpNoHelpers": "Non hai perfís de apoio publicados",
   "helpNoRequests": "Non hai solicitudes de axuda",

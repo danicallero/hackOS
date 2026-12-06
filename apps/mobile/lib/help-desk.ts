@@ -228,6 +228,18 @@ export function dayPieces(
     .sort((a, b) => a.start - b.start);
 }
 
+/** Where the current time falls on a day's 24-hour line, or null when that day is not today. */
+export function minuteNow(
+  dayKey: string,
+  now: number = Date.now(),
+  timeZone: string = getEventTimeZone(),
+): number | null {
+  const midnight = dayStart(dayKey, timeZone);
+  if (!Number.isFinite(midnight)) return null;
+  const minute = (now - midnight) / MINUTE;
+  return minute >= 0 && minute < DAY_MINUTES ? minute : null;
+}
+
 /** Minutes of a day line that fall before `notBefore` (the start of hacking), 0..1440. */
 export function minutesBefore(
   dayKey: string,

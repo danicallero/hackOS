@@ -209,16 +209,23 @@ export function HelperPresence({
           flexShrink: 1,
         }}
       >
-        {t(helper.present ? "helpInside" : "helpOutside")}
+        {t(
+          compact
+            ? helper.present
+              ? "helpInsideShort"
+              : "helpOutsideShort"
+            : helper.present
+              ? "helpInside"
+              : "helpOutside",
+        )}
       </Text>
     </View>
   );
 }
 
-/** H63: a Contacts-style row with a clear identity, role, company, categories and presence. */
+/** H63: a Contacts-style row with a clear identity, role, company and presence. */
 export function HelperRow({ helper, href }: { helper: HelperCard; href: Href }) {
   const { t } = useLocale();
-  const topics = helper.topics.map((topic) => topic.name).join(", ");
   const identity = [helper.visibleRoleName, helper.affiliation].filter(Boolean).join(" · ");
   return (
     <Link href={href} asChild>
@@ -229,7 +236,6 @@ export function HelperRow({ helper, href }: { helper: HelperCard; href: Href }) 
           helper.displayName,
           helper.visibleRoleName,
           helper.affiliation,
-          topics,
           helperNowLabel(helper, t),
         ]
           .filter(Boolean)
@@ -253,20 +259,20 @@ export function HelperRow({ helper, href }: { helper: HelperCard; href: Href }) 
           </View>
         </Link.AppleZoom>
         <View style={{ flex: 1, gap: space.xxs }}>
-          <Text numberOfLines={2} style={{ ...type.body, fontWeight: "500", color: colors.label }}>
-            {helper.displayName}
-          </Text>
+          <View style={{ alignItems: "baseline", flexDirection: "row", gap: space.sm }}>
+            <Text
+              numberOfLines={2}
+              style={{ ...type.body, fontWeight: "500", color: colors.label, flex: 1 }}
+            >
+              {helper.displayName}
+            </Text>
+            <HelperPresence helper={helper} compact />
+          </View>
           {identity ? (
             <Text numberOfLines={1} style={{ ...type.subhead, color: colors.secondaryLabel }}>
               {identity}
             </Text>
           ) : null}
-          {topics ? (
-            <Text numberOfLines={1} style={{ ...type.footnote, color: colors.tertiaryLabel }}>
-              {topics}
-            </Text>
-          ) : null}
-          <HelperPresence helper={helper} compact />
         </View>
         {chevron}
       </PressableFeedback>

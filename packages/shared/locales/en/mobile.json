@@ -1046,6 +1046,8 @@
   "helpEnd": "End",
   "helpInside": "Inside the venue",
   "helpOutside": "Outside the venue",
+  "helpInsideShort": "Inside",
+  "helpOutsideShort": "Outside",
   "helpScheduledNow": "Scheduled now",
   "helpNoHelpers": "No published support profiles",
   "helpNoRequests": "No help requests",

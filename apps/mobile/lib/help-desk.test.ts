@@ -10,6 +10,7 @@ import {
   dayPieces,
   helpMutation,
   minuteAt,
+  minuteNow,
   minutesBefore,
   overviewDays,
   planDays,
@@ -150,6 +151,12 @@ describe("availability timeline (H62)", () => {
       endsAt: "2026-11-27T23:00:00.000Z",
     };
     expect(overviewDays([untilMidnight], "en")).toHaveLength(1);
+  });
+  it("places now on today's line only", () => {
+    const noon = Date.parse("2026-11-27T11:00:00.000Z"); // 12:00 in Madrid
+    expect(minuteNow("2026-11-27", noon, zone)).toBe(720);
+    expect(minuteNow("2026-11-26", noon, zone)).toBeNull();
+    expect(minuteNow("2026-11-28", noon, zone)).toBeNull();
   });
   it("dims only the time before hacking starts", () => {
     const hacking = "2026-11-27T19:00:00.000Z"; // 20:00 in Madrid

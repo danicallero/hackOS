@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import {
@@ -9,6 +9,7 @@ import {
   type DayPiece,
   dayPieces,
   minuteAt,
+  minuteNow,
   minutesBefore,
   type PlanDay,
 } from "@/lib/help-desk";
@@ -64,6 +65,7 @@ export function AvailabilityTimeline({
               dayLabel={day.label}
               pieces={pieces}
               dimmed={dimmed}
+              nowMinute={minuteNow(day.key)}
               language={language}
               onTouch={(minute) => onAdd(day, minute)}
               onEdit={onEdit}
@@ -116,6 +118,7 @@ export function DayTrack({
   dayLabel,
   pieces,
   dimmed,
+  nowMinute,
   language,
   onTouch,
   onEdit,
@@ -123,6 +126,8 @@ export function DayTrack({
   dayLabel: string;
   pieces: DayPiece[];
   dimmed: number;
+  /** The current time on this line; null on any other day. */
+  nowMinute: number | null;
   language: string;
   onTouch?: (minute: number) => void;
   onEdit?: (index: number) => void;
@@ -195,6 +200,19 @@ export function DayTrack({
           }}
         />
       ))}
+      {nowMinute !== null ? (
+        <View
+          pointerEvents="none"
+          style={{
+            backgroundColor: colors.label,
+            bottom: 0,
+            left: percent(nowMinute),
+            position: "absolute",
+            top: 0,
+            width: StyleSheet.hairlineWidth * 2,
+          }}
+        />
+      ) : null}
     </Pressable>
   );
 }
@@ -236,7 +254,13 @@ export function AvailabilityOverview({
         return (
           <View key={day.key} style={{ gap: 8 }}>
             <DayHeading label={day.label} summary={stretchSummary(pieces, language)} />
-            <DayTrack dayLabel={day.label} pieces={pieces} dimmed={0} language={language} />
+            <DayTrack
+              dayLabel={day.label}
+              pieces={pieces}
+              dimmed={0}
+              nowMinute={minuteNow(day.key)}
+              language={language}
+            />
           </View>
         );
       })}

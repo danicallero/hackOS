@@ -158,7 +158,7 @@ not modify those contracts. The web editor renders project/challenge lookup fail
 
 Personal availability shows exactly the hacking calendar days (event dates as
 fallback), even if a stored interval lies outside that window. Time before
-hacking is hatched. Drag creation and resizing stop at 24 actual hours; the
+hacking is hatched; today's track carries a hairline at the current time (`NowLine`). Drag creation and resizing stop at 24 actual hours; the
 last day stays available through its local midnight. The add/edit dialog and
 API enforce the same date bounds.
 
