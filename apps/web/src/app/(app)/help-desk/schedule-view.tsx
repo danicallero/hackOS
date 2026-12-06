@@ -170,7 +170,7 @@ export function NowLine({ day, zone }: { day: string; zone: string }) {
   return (
     <span
       aria-hidden="true"
-      className="bg-foreground pointer-events-none absolute inset-y-0 w-px"
+      className="bg-foreground pointer-events-none absolute inset-y-0 z-10 w-px shadow-[0_0_0_1px_var(--background)]"
       style={{ left: `${(minuteOfDay(now, zone) / DAY_MINUTES) * 100}%` }}
     />
   );
