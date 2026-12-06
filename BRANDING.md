@@ -6,7 +6,7 @@ The HackUDC and GPUL **brand and artwork are not covered by that license**.
 They are the property of GPUL, for and by HackUDC, and may not be used by other
 events or deployments. That includes the HackUDC and GPUL names and logos, the
 hexagon mark, the mascots (Emilia and the avatar set), and the illustrations
-(seagull, cloud, lighthouse, wallet pass and certificate art). A fork or another
+(seagull, cloud, wallet pass and certificate art). A fork or another
 event's deployment must replace them with its own before going live.
 
 ## Where the HackUDC brand lives

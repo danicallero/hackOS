@@ -58,6 +58,13 @@ conflict, that file wins. Hard invariants live in `plan/07-datos-relevantes-ers.
     validation ("too complex", "best effort", "not worth it", "for now") is a
     defect: fix the problem, never document it.
 
+## Brand assets are not open-licensed
+
+The code is AGPL, but the HackUDC/GPUL brand and artwork (logos, hexagon,
+mascots, illustrations) are not: see `BRANDING.md`. Don't add them to new
+surfaces or copy them into another project. Surfaces consume the brand through
+tokens and `apps/web/src/lib/brand-artwork.ts`, never hard-coded files.
+
 ## Reflections are a required check
 
 Before changing code, docs, tests, or configuration, read the entire

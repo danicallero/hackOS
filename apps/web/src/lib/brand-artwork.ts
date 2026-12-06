@@ -17,8 +17,6 @@ export interface BrandArtwork {
   mascot: Art;
   /** Two wing positions of a flying figure; the auth card perches it on its corner. */
   flyer: { up: Art; down: Art };
-  /** A tall landmark standing beside the auth card on wide screens. */
-  landmark: Art;
 }
 
 export const BRAND_ARTWORK: BrandArtwork | null = {
@@ -28,5 +26,4 @@ export const BRAND_ARTWORK: BrandArtwork | null = {
     up: { src: "/brand/gaviota-alas-arriba.svg", width: 430, height: 395 },
     down: { src: "/brand/gaviota-alas-abajo.svg", width: 430, height: 395 },
   },
-  landmark: { src: "/brand/farola.svg", width: 706, height: 742 },
 };
