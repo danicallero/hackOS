@@ -81,6 +81,10 @@ for (const entry of [
       return route.fulfill({ json: {} });
     });
     await page.goto(entry);
+    if (entry === "/onboarding?step=networking") {
+      await page.getByRole("button", { name: "Set up my profile", exact: true }).click();
+      await page.getByRole("button", { name: "Next", exact: true }).click();
+    }
     if (!entry.endsWith("share")) {
       await expect(page.locator('input[value="https://github.com/ana"]')).toBeVisible();
       await page.getByRole("button", { name: "Add link", exact: true }).click();

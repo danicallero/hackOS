@@ -75,6 +75,12 @@ export interface SocialSharingProps {
   onSkip?: () => void;
   className?: string;
   hideTitle?: boolean;
+  /** The host's control for changing the photo shown on the card, beside the format choice. */
+  photoAction?: React.ReactNode;
+  /** Onboarding layout: the preview beside three numbered actions (format, photo, post). */
+  guided?: boolean;
+  /** Guided layout only: a line under the post actions. */
+  postNote?: React.ReactNode;
 }
 
 export type ShareFormat = "landscape" | "square" | "portrait" | "story";
@@ -981,6 +987,9 @@ export function SocialSharing({
   onSkip,
   className,
   hideTitle = false,
+  photoAction,
+  guided = false,
+  postNote,
 }: SocialSharingProps) {
   const { language } = useLocale();
   const copy = copyFragments[language];
@@ -1090,145 +1099,222 @@ export function SocialSharing({
     { value: "story", label: copy.formatStory },
   ];
 
-  return (
-    <section
-      aria-labelledby={`${ids}-title`}
-      className={cn("mx-auto w-full max-w-xl space-y-4", className)}
+  const fullWidth = guided ? "w-full" : undefined;
+  const figureEl = (
+    <figure
+      className={cn(
+        "mx-auto w-full overflow-hidden rounded-surface border",
+        format === "square" && "max-w-sm",
+        format === "portrait" && "max-w-xs",
+        format === "story" && "max-w-60",
+      )}
+      style={{ aspectRatio: `${size.width} / ${size.height}` }}
+      aria-busy={render.status === "loading"}
     >
-      <h2 id={`${ids}-title`} className={hideTitle ? "sr-only" : "type-section-title"}>
-        {copy.title}
-      </h2>
-
-      <figure
-        className={cn(
-          "mx-auto w-full overflow-hidden rounded-surface border",
-          format === "square" && "max-w-sm",
-          format === "portrait" && "max-w-xs",
-          format === "story" && "max-w-60",
-        )}
-        style={{ aspectRatio: `${size.width} / ${size.height}` }}
-        aria-busy={render.status === "loading"}
-      >
-        {render.status === "ready" && (
-          // biome-ignore lint/performance/noImgElement: a generated blob URL, not an optimisable asset.
-          <img
-            src={render.url}
-            alt={text("previewAlt", { event: title, name: attendee.displayName })}
-            className="size-full object-contain"
-          />
-        )}
-        {render.status === "loading" && (
-          <Skeleton role="status" aria-label={copy.generating} className="size-full rounded-none" />
-        )}
-        {render.status === "error" && (
-          <div className="flex size-full flex-col items-center justify-center gap-3 p-4 text-center">
-            <p role="alert" className="text-destructive text-sm">
-              {copy.renderError}
-            </p>
-            <Button size="sm" variant="outline" onClick={retry}>
-              {copy.retry}
-            </Button>
-          </div>
-        )}
-      </figure>
-
+      {render.status === "ready" && (
+        // biome-ignore lint/performance/noImgElement: a generated blob URL, not an optimisable asset.
+        <img
+          src={render.url}
+          alt={text("previewAlt", { event: title, name: attendee.displayName })}
+          className="size-full object-contain"
+        />
+      )}
+      {render.status === "loading" && (
+        <Skeleton role="status" aria-label={copy.generating} className="size-full rounded-none" />
+      )}
+      {render.status === "error" && (
+        <div className="flex size-full flex-col items-center justify-center gap-3 p-4 text-center">
+          <p role="alert" className="text-destructive text-sm">
+            {copy.renderError}
+          </p>
+          <Button size="sm" variant="outline" onClick={retry}>
+            {copy.retry}
+          </Button>
+        </div>
+      )}
+    </figure>
+  );
+  const photoNote = (
+    <>
       {render.status === "ready" && render.photoFailed && (
         <p role="status" className="type-meta">
           {copy.photoFallback}
         </p>
       )}
-
-      <fieldset className="flex flex-wrap justify-center gap-1 pt-2">
-        <legend className="sr-only">{copy.format}</legend>
-        {formats.map(({ value, label }) => (
-          <label
-            key={value}
-            className={cn(
-              "type-label inline-flex h-[var(--control-height-compact)] cursor-pointer items-center rounded-button px-3 transition-colors",
-              "has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
-              format === value
-                ? "bg-secondary text-secondary-foreground"
-                : "text-muted-foreground hover:bg-muted",
-            )}
-          >
-            <input
-              type="radio"
-              name={`${ids}-format`}
-              value={value}
-              checked={format === value}
-              onChange={() => setFormat(value)}
-              className="sr-only"
-            />
-            {label}
-          </label>
-        ))}
-      </fieldset>
-
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
-        {onContinue && (
-          <Button
-            variant={acted ? "default" : "ghost"}
-            onClick={acted ? onContinue : (onSkip ?? onContinue)}
-            className="sm:mr-auto"
-          >
-            {acted ? copy.continue : copy.skip}
-          </Button>
-        )}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" disabled={!blob}>
-              <ShareNetworkIcon aria-hidden />
-              {copy.shareMenu}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-64">
-            <DropdownMenuLabel className="text-muted-foreground text-xs font-normal text-pretty">
-              {copy.attachNote}
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-              <a
-                href={linkedInShareUrl(caption)}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={shareOnNetwork(linkedInShareUrl(caption), copy.linkedin)}
-              >
-                <LinkedinLogoIcon aria-hidden />
-                {copy.linkedin}
-              </a>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <a
-                href={xShareUrl(caption)}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={shareOnNetwork(xShareUrl(caption), copy.x)}
-              >
-                <XLogoIcon aria-hidden />
-                {copy.x}
-              </a>
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => void copyCaption()}>
-              <CopyIcon aria-hidden />
-              {copy.copy}
-            </DropdownMenuItem>
-            {canShareFile && (
-              <DropdownMenuItem onSelect={() => void nativeShare()}>
-                <ShareNetworkIcon aria-hidden />
-                {copy.share}
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <Button
-          variant={acted ? "outline" : "default"}
-          onClick={() => void download()}
-          disabled={!blob}
+    </>
+  );
+  const formatPicker = (
+    <fieldset className="flex flex-wrap gap-1">
+      <legend className="sr-only">{copy.format}</legend>
+      {formats.map(({ value, label }) => (
+        <label
+          key={value}
+          className={cn(
+            "type-label inline-flex h-[var(--control-height-compact)] cursor-pointer items-center rounded-button px-3 transition-colors",
+            "has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
+            format === value
+              ? "bg-secondary text-secondary-foreground"
+              : "text-muted-foreground hover:bg-muted",
+          )}
         >
-          <DownloadSimpleIcon aria-hidden />
-          {copy.download}
+          <input
+            type="radio"
+            name={`${ids}-format`}
+            value={value}
+            checked={format === value}
+            onChange={() => setFormat(value)}
+            className="sr-only"
+          />
+          {label}
+        </label>
+      ))}
+    </fieldset>
+  );
+  const shareMenu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" disabled={!blob} className={fullWidth}>
+          <ShareNetworkIcon aria-hidden />
+          {copy.shareMenu}
         </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64">
+        <DropdownMenuLabel className="text-muted-foreground text-xs font-normal text-pretty">
+          {copy.attachNote}
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <a
+            href={linkedInShareUrl(caption)}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={shareOnNetwork(linkedInShareUrl(caption), copy.linkedin)}
+          >
+            <LinkedinLogoIcon aria-hidden />
+            {copy.linkedin}
+          </a>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <a
+            href={xShareUrl(caption)}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={shareOnNetwork(xShareUrl(caption), copy.x)}
+          >
+            <XLogoIcon aria-hidden />
+            {copy.x}
+          </a>
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => void copyCaption()}>
+          <CopyIcon aria-hidden />
+          {copy.copy}
+        </DropdownMenuItem>
+        {canShareFile && (
+          <DropdownMenuItem onSelect={() => void nativeShare()}>
+            <ShareNetworkIcon aria-hidden />
+            {copy.share}
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+  const downloadButton = (
+    <Button
+      variant={acted ? "outline" : "default"}
+      onClick={() => void download()}
+      disabled={!blob}
+      className={fullWidth}
+    >
+      <DownloadSimpleIcon aria-hidden />
+      {copy.download}
+    </Button>
+  );
+  const continueRow = onContinue && (
+    <div className="flex justify-end border-t pt-4">
+      <Button
+        variant={acted ? "default" : "ghost"}
+        onClick={acted ? onContinue : (onSkip ?? onContinue)}
+      >
+        {acted ? copy.continue : copy.skip}
+      </Button>
+    </div>
+  );
+  const heading = (
+    <h2 id={`${ids}-title`} className={hideTitle ? "sr-only" : "type-section-title"}>
+      {copy.title}
+    </h2>
+  );
+
+  if (guided)
+    return (
+      <section aria-labelledby={`${ids}-title`} className={cn("w-full space-y-6", className)}>
+        {heading}
+        <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_16rem]">
+          <div className="space-y-2">
+            {figureEl}
+            {photoNote}
+          </div>
+          <div className="space-y-4">
+            <ol className="space-y-5">
+              <GuidedStep n={1} label={copy.format}>
+                {formatPicker}
+              </GuidedStep>
+              <GuidedStep n={2} label={copy.stepPhoto}>
+                {photoAction}
+              </GuidedStep>
+              <GuidedStep n={3} label={copy.stepPost}>
+                <div className="flex flex-col-reverse gap-2">
+                  {shareMenu}
+                  {downloadButton}
+                </div>
+              </GuidedStep>
+            </ol>
+            {postNote}
+          </div>
+        </div>
+        {continueRow}
+      </section>
+    );
+
+  return (
+    <section
+      aria-labelledby={`${ids}-title`}
+      className={cn("mx-auto w-full max-w-xl space-y-4", className)}
+    >
+      {heading}
+      {figureEl}
+      {photoNote}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+        {formatPicker}
+        {photoAction}
       </div>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {shareMenu}
+        {downloadButton}
+      </div>
+      {continueRow}
     </section>
+  );
+}
+
+function GuidedStep({
+  n,
+  label,
+  children,
+}: {
+  n: number;
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <li className="space-y-2">
+      <p className="type-label flex items-center gap-2">
+        <span className="bg-primary/10 text-primary flex size-5 items-center justify-center rounded-full text-xs tabular-nums">
+          {n}
+        </span>
+        {label}
+      </p>
+      {children}
+    </li>
   );
 }
