@@ -10,6 +10,7 @@ import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import { TABLET_TAB_BAR_MIN_WIDTH } from "@/lib/window-size";
 import { colors } from "@/theme/colors";
 import {
+  ACTION_ROW_MIN_WIDTH,
   type OperatorLayout,
   readerFit,
   surfaceFit,
@@ -62,8 +63,10 @@ export function NfcScannerSurface({
     if (!focused || !scanningEnabled) setManualEntryVisible(false);
   }, [focused, scanningEnabled]);
   const actionRow = layout.actions !== "column";
+  const desktopActions = alignLeading && compactUnavailable && layout.actions === "row";
   const actionStyle = actionRow ? { flex: 1 } : undefined;
-  const actionSize = layout.actions === "compact" ? "compact" : "large";
+  const actionSize =
+    layout.actions === "compact" ? "compact" : desktopActions ? "regular" : "large";
   const setHeight =
     (set: (update: (current: number | null) => number | null) => void) =>
     ({ nativeEvent }: LayoutChangeEvent) =>
@@ -95,7 +98,7 @@ export function NfcScannerSurface({
           <View
             onLayout={setHeight(setReaderHeight)}
             style={{
-              alignItems: "center",
+              alignItems: alignLeading && compactUnavailable ? "flex-start" : "center",
               flex: compactUnavailable ? undefined : 1,
               gap: 16,
               paddingVertical: compactUnavailable ? 16 : undefined,
@@ -130,8 +133,8 @@ export function NfcScannerSurface({
                 style={{
                   color: colors.secondaryLabel,
                   fontSize: type.subhead.fontSize,
-                  textAlign: "center",
-                  maxWidth: 280,
+                  textAlign: alignLeading && compactUnavailable ? "left" : "center",
+                  maxWidth: alignLeading && compactUnavailable ? undefined : 280,
                 }}
               >
                 {!onNfc
@@ -142,7 +145,13 @@ export function NfcScannerSurface({
               </Text>
             ) : null}
           </View>
-          <View style={{ flexDirection: actionRow ? "row" : "column", gap: 12 }}>
+          <View
+            style={{
+              flexDirection: actionRow ? "row" : "column",
+              maxWidth: desktopActions ? ACTION_ROW_MIN_WIDTH : undefined,
+              gap: 12,
+            }}
+          >
             {onOpenPeople ? (
               <View style={actionStyle}>
                 <ScannerActionButton

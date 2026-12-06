@@ -778,7 +778,7 @@
   "scannerNfcIdle": "Tap to scan",
   "scannerNfcScan": "Scan NFC badge",
   "scannerNfcPrompt": "Hold your badge near the phone.",
-  "scannerNfcUnavailable": "This device cannot read NFC badges.",
+  "scannerNfcUnavailable": "Built-in NFC is unavailable.",
   "scannerNfcDisabled": "Enable NFC in your phone settings.",
   "scannerNfcInvalidTag": "Use a badge with a seven-byte NFC serial number.",
   "scannerNfcError": "Could not read the badge. Try again.",

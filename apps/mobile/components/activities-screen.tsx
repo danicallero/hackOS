@@ -312,11 +312,10 @@ export function ActivitiesScreen({
   useFocusEffect(
     useCallback(() => {
       if (!returningFromScanner.current) {
-        if (nativePane) listRef.current?.scrollToOffset({ animated: false, offset: -pane.band });
-        else trueTop.scrollToTop(false);
+        trueTop.scrollToTop(false);
       }
       returningFromScanner.current = false;
-    }, [nativePane, pane.band, trueTop.scrollToTop]),
+    }, [trueTop.scrollToTop]),
   );
 
   const onActivityPress = useCallback(
@@ -397,13 +396,11 @@ export function ActivitiesScreen({
               style={{ flex: 1 }}
               testID="activities-list"
               contentInsetAdjustmentBehavior={twoPane ? "never" : "automatic"}
-              // H55: UIKit can attach the populated list at its compact scroll edge on iPad.
-              contentInset={nativePane ? { top: pane.band } : undefined}
-              contentOffset={nativePane ? { x: 0, y: -pane.band } : undefined}
               contentContainerStyle={{
                 flexGrow: 1,
                 paddingVertical: 16,
-                paddingTop: 16,
+                // H55: iPad can restore the native pane list to offset zero after mounting.
+                paddingTop: nativePane ? pane.band + 16 : 16,
                 ...(twoPane
                   ? { paddingHorizontal: screenGutter(pane.listWidth) }
                   : readable.content),
@@ -566,12 +563,9 @@ const ActivityRow = memo(function ActivityRow({
       onPress={() => onPress(item)}
       style={({ pressed }) => ({
         alignItems: "center",
-        backgroundColor: colors.elevatedSurface,
-        borderColor: marker || selected ? colors.accent : colors.transparent,
+        backgroundColor: selected ? colors.accentSurface : colors.surface,
         borderCurve: "continuous",
-        borderRadius: radius.full,
-        borderWidth: selected ? 2 : marker ? 1.5 : 0,
-        boxShadow: "0 2px 8px rgba(0, 0, 0, 0.08)",
+        borderRadius: radius.container,
         flexDirection: "row",
         gap: 12,
         minHeight: 64,
@@ -583,8 +577,8 @@ const ActivityRow = memo(function ActivityRow({
       <View
         style={{
           alignItems: "center",
-          backgroundColor: colors.accentSurface,
-          borderRadius: radius.full,
+          backgroundColor: selected ? colors.surface : colors.accentSurface,
+          borderRadius: radius.control,
           height: 42,
           justifyContent: "center",
           width: 42,

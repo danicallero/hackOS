@@ -480,7 +480,8 @@ or a fold posture, only on the window the app has right now (`lib/window-size.ts
   icon-over-label actions, then shrink and hide the reader symbol, instead. On
   tablet-width windows without NFC, the availability message and alternative
   actions stay together below the stats. The embedded Activities scanner aligns
-  that column with the leading edge of its pane.
+  that column with the leading edge of its pane, with regular-width actions
+  grouped below the statistics.
   Sheets retain their own content cap. The tree is identical at every width, so fold, unfold and window resizing never
   remount the navigator or lose a draft; `test/ui/adaptive-layout.test.tsx` covers it.
 - **Asymmetric safe areas.** On a foldable iPhone the system status indicators and
@@ -2204,7 +2205,7 @@ On iOS each pane is its own native stack (`components/pane-native-stack.ios.tsx`
 an independent navigation tree) and the route sets `headerShown: false`, so no
 transparent bar sits over the panes. The list pane's bar carries the shared
 screen title, the kind filter as a native menu item and the integrated search.
-The list uses an explicit top inset so its first row clears the transparent bar on iPad.
+The list pads its content below the header so its first row clears the transparent bar on iPad.
 The scanner pane's root bar carries the activity name and the queue status as a
 native button item (`lib/pane-header-items.ts`; the queue sheet is hosted by
 `ScannerQueueStatus triggerless`). "View people" pushes the Scanner's
@@ -2224,8 +2225,8 @@ fallback, including the inline magnifying-glass search transition and native
 filtering/marker helpers sit in `lib/activity-list.ts`
 (`lib/activity-list.test.ts`). Each row shows its start time and its real
 kind pill (`scheduleTypeLabel`, so a talk no longer reads "Activity"), and
-the activity closest to the current time is outlined and labeled
-"Now"/"Next" — "Now" only while it started within the last two hours, since
+the selected row has a tinted background. The activity closest to the current
+time is labeled "Now"/"Next" — "Now" only while it started within the last two hours, since
 the scanner snapshot carries no end time. Two things kept the list visibly
 flickering and snapping back under the large title: the `RefreshControl` was
 wired to `sync.syncing`, so the background 15s scan-queue tick opened the
@@ -2259,6 +2260,11 @@ required to contain NDEF records. This supersedes the physical QR-card medium
 still described in `plan/historias-hackos.md`, following the product decision
 for NFC badges; the normative plan remains unchanged pending human revision.
 Existing ticket and Wallet QR codes remain readable by the camera.
+External readers that emulate a keyboard can enter the full badge UID in
+Enter code manually. Configure the reader to emit all 14 hexadecimal digits in
+badge order, including leading zeros and without separators. This uses the text
+field and register action. Continuous reading and direct USB/PC/SC reader
+integration require a separate input path.
 
 Mobile list filters share `components/filter-menu` across Schedule, Activities,
 People Finder, Queue operations, scanner roles and the offline sync queue. The
