@@ -9,7 +9,7 @@ import { windowSizeClass } from "@/lib/window-size";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { readableContentWidth, screenGutter } from "@/theme/layout";
 
-export type ContentKind = "form" | "list" | "grid";
+export type ContentKind = "form" | "detail" | "list" | "grid";
 
 /** Style for a ScrollView/FlatList `contentContainerStyle`: centered, bounded (full width when expanded), equal gutters. */
 export interface ReadableContentStyle {
@@ -47,9 +47,11 @@ export function participantLayout(
   const cap =
     kind === "form"
       ? FORM_MAX_WIDTH + gutter * 2
-      : windowSizeClass(windowWidth) === "expanded"
-        ? windowWidth
-        : readableContentWidth(windowWidth);
+      : kind === "detail"
+        ? readableContentWidth(windowWidth)
+        : windowSizeClass(windowWidth) === "expanded"
+          ? windowWidth
+          : readableContentWidth(windowWidth);
   const columnWidth = Math.min(windowWidth, cap);
   // A narrow form centered in an expanded window leaves the native title at the window edge and
   // the body in the middle of an empty canvas. There it starts at the leading edge, under the title.

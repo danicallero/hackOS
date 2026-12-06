@@ -2,7 +2,7 @@ import { SCREEN_TITLE_CENTER } from "@/theme/screen-title";
 
 /** Layout of the Scanner's two-pane window (reader left, person right); see `lib/scan-pane.ts`. */
 
-/** Widest the person profile grows in the right pane; wider panes center it. */
+/** Widest the person profile grows in the right pane; the column starts at the pane divider. */
 export const SCAN_DETAIL_MAX_WIDTH = 760;
 
 /** Space between the top band and the profile's first row. */

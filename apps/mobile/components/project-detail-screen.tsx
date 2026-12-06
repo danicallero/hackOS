@@ -14,7 +14,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ScrollView, Text, TextInput, View } from "react-native";
+import { ScrollView, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScrollViewMarker } from "react-native-screens/experimental";
 import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
@@ -55,6 +55,7 @@ import {
 } from "@/lib/projects";
 import { reportContent } from "@/lib/reports";
 import { useProjectDraft } from "@/lib/use-project-draft";
+import { EXPANDED_MAX_CONTENT_WIDTH } from "@/lib/window-size";
 import { colors, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { SCREEN_TITLE } from "@/theme/screen-title";
@@ -75,6 +76,8 @@ export function ProjectDetailScreen({
   const params = useLocalSearchParams<{ id: string; gallery?: string }>();
   const id = idProp ?? params.id;
   const gallery = galleryProp ?? params.gallery;
+  const { width } = useWindowDimensions();
+  const largeTitle = Boolean(gallery) || width <= EXPANDED_MAX_CONTENT_WIDTH;
   const [project, setProject] = useState<NativeProject | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [epoch, setEpoch] = useState(0);
@@ -91,11 +94,12 @@ export function ProjectDetailScreen({
     if (project && !embedded && !androidHeader)
       navigation.setOptions({
         title: project.name,
-        headerLargeTitle: true,
+        headerLargeTitle: largeTitle,
+        headerTitleAlign: largeTitle ? undefined : "center",
         headerLargeTitleShadowVisible: false,
         headerShadowVisible: false,
       });
-  }, [navigation, project, embedded, androidHeader]);
+  }, [navigation, project, embedded, androidHeader, largeTitle]);
   // Quiet reload for pull-to-refresh and after actions: the screen keeps showing the project.
   const refresh = useCallback(async () => {
     // H20: saves and uploads from a previous visit land before the reload.
@@ -461,7 +465,7 @@ export function ProjectEditor({
   reload: () => Promise<void>;
 }) {
   const { t, language } = useLocale();
-  const readable = useParticipantLayout("form");
+  const readable = useParticipantLayout("detail");
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const draft = useProjectDraft(project);
@@ -621,118 +625,126 @@ export function ProjectEditor({
           <AppRefreshControl refreshing={refreshing} onRefresh={() => void pullRefresh()} />
         }
         contentContainerStyle={{
-          gap: 24,
           paddingVertical: 16,
-          ...readable.content,
           paddingBottom: showSubmit ? 96 + insets.bottom : Math.max(32, insets.bottom + 16),
         }}
       >
         <ProjectHero {...projectHero} />
-        <Section
-          footer={deadline ? `${saveCaption} · ${t("projectDeadline")}: ${deadline}` : saveCaption}
-        >
-          <FieldRow label={t("projectName")}>
-            <TextInput
-              accessibilityLabel={t("projectName")}
-              value={name}
-              onChangeText={setName}
-              onEndEditing={() => void saveName(name).catch((cause) => setError(cause as Error))}
-              editable={!blocked}
-              returnKeyType="done"
-              hitSlop={{ top: 8, bottom: 8 }}
-              style={{
-                color: colors.label,
-                fontSize: type.body.fontSize,
-                minHeight: 28,
-                padding: 0,
-              }}
-            />
-          </FieldRow>
-        </Section>
-        <DynamicForm
-          template={project.template}
-          sections={project.sections}
-          responses={draft.responses}
-          disabled={blocked || uploading !== null}
-          files={files}
-          uploading={uploading}
-          onChange={draft.change}
-          onUpload={(field) => void upload(field)}
-        />
-        <ProjectGithubLink
-          projectId={project.id}
-          repoUrl={project.githubUrl}
-          locked={submitted || !canEdit}
-        />
-        <Section title={t("projectChallenges")}>
-          {chosen.map((challenge) => (
-            <View key={challenge.id}>
-              <NavRow
-                title={challenge.title}
-                value={challenge.mandatory ? t("projectRequired") : undefined}
-                onPress={() =>
-                  router.push({
-                    pathname: "/projects/challenge",
-                    params: { challengeId: String(challenge.id) },
-                  })
-                }
+        <View style={{ ...readable.content, gap: 24 }}>
+          <Section
+            footer={
+              deadline ? `${saveCaption} · ${t("projectDeadline")}: ${deadline}` : saveCaption
+            }
+          >
+            <FieldRow label={t("projectName")}>
+              <TextInput
+                accessibilityLabel={t("projectName")}
+                value={name}
+                onChangeText={setName}
+                onEndEditing={() => void saveName(name).catch((cause) => setError(cause as Error))}
+                editable={!blocked}
+                returnKeyType="done"
+                hitSlop={{ top: 8, bottom: 8 }}
+                style={{
+                  color: colors.label,
+                  fontSize: type.body.fontSize,
+                  minHeight: 28,
+                  padding: 0,
+                }}
               />
-              <Separator />
-            </View>
-          ))}
-          <AddRow
-            label={t("projectAddChallenge")}
-            disabled={!canEdit}
-            onPress={() =>
-              router.push({ pathname: "/projects/challenges", params: { id: String(project.id) } })
-            }
-          />
-        </Section>
-        <Section title={t("projectTeam")}>
-          <ProjectMembers project={{ ...project, members }} />
-          <Separator />
-          <AddRow
-            label={t("projectInvite")}
-            disabled={!canEdit || project.canInvite === false}
-            onPress={() =>
-              router.push({ pathname: "/projects/invite", params: { id: String(project.id) } })
-            }
-          />
-        </Section>
-        {draft.state === "conflict" ? (
-          <Section footer={t("projectConflict")}>
-            <ActionButton label={t("projectReload")} onPress={() => void reload()} />
+            </FieldRow>
           </Section>
-        ) : draft.error ? (
-          <RequestFeedback error={draft.error} onRetry={() => void draft.flush().catch(() => {})} />
-        ) : null}
-        {error ? (
-          <RequestFeedback
-            error={error}
-            message={error.message === t("projectTooLarge") ? error.message : undefined}
+          <DynamicForm
+            template={project.template}
+            sections={project.sections}
+            responses={draft.responses}
+            disabled={blocked || uploading !== null}
+            files={files}
+            uploading={uploading}
+            onChange={draft.change}
+            onUpload={(field) => void upload(field)}
           />
-        ) : null}
-        <Section>
-          <ActionButton
-            label={t("projectLeave")}
-            destructive
-            disabled={busy}
-            onPress={() =>
-              alert(t("projectLeave"), t("projectLeaveConfirm"), [
-                { text: t("cancel"), style: "cancel" },
-                {
-                  text: t("projectLeave"),
-                  style: "destructive",
-                  onPress: () =>
-                    void run(async () => {
-                      await projectMutation(`/api/me/projects/${project.id}/leave`, "DELETE");
-                      router.back();
-                    }, false),
-                },
-              ])
-            }
+          <ProjectGithubLink
+            projectId={project.id}
+            repoUrl={project.githubUrl}
+            locked={submitted || !canEdit}
           />
-        </Section>
+          <Section title={t("projectChallenges")}>
+            {chosen.map((challenge) => (
+              <View key={challenge.id}>
+                <NavRow
+                  title={challenge.title}
+                  value={challenge.mandatory ? t("projectRequired") : undefined}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/projects/challenge",
+                      params: { challengeId: String(challenge.id) },
+                    })
+                  }
+                />
+                <Separator />
+              </View>
+            ))}
+            <AddRow
+              label={t("projectAddChallenge")}
+              disabled={!canEdit}
+              onPress={() =>
+                router.push({
+                  pathname: "/projects/challenges",
+                  params: { id: String(project.id) },
+                })
+              }
+            />
+          </Section>
+          <Section title={t("projectTeam")}>
+            <ProjectMembers project={{ ...project, members }} />
+            <Separator />
+            <AddRow
+              label={t("projectInvite")}
+              disabled={!canEdit || project.canInvite === false}
+              onPress={() =>
+                router.push({ pathname: "/projects/invite", params: { id: String(project.id) } })
+              }
+            />
+          </Section>
+          {draft.state === "conflict" ? (
+            <Section footer={t("projectConflict")}>
+              <ActionButton label={t("projectReload")} onPress={() => void reload()} />
+            </Section>
+          ) : draft.error ? (
+            <RequestFeedback
+              error={draft.error}
+              onRetry={() => void draft.flush().catch(() => {})}
+            />
+          ) : null}
+          {error ? (
+            <RequestFeedback
+              error={error}
+              message={error.message === t("projectTooLarge") ? error.message : undefined}
+            />
+          ) : null}
+          <Section>
+            <ActionButton
+              label={t("projectLeave")}
+              destructive
+              disabled={busy}
+              onPress={() =>
+                alert(t("projectLeave"), t("projectLeaveConfirm"), [
+                  { text: t("cancel"), style: "cancel" },
+                  {
+                    text: t("projectLeave"),
+                    style: "destructive",
+                    onPress: () =>
+                      void run(async () => {
+                        await projectMutation(`/api/me/projects/${project.id}/leave`, "DELETE");
+                        router.back();
+                      }, false),
+                  },
+                ])
+              }
+            />
+          </Section>
+        </View>
       </ScrollView>
       {showSubmit ? (
         <View

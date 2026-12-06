@@ -309,19 +309,14 @@ export function ActivitiesScreen({
     [filterItems, selectKind, selectedKinds.length, t],
   );
 
-  // Forces the FlatList back to the top on focus so the native large-title
-  // header re-syncs its collapsed/expanded state with the actual scroll
-  // offset — otherwise entering this tab fresh can leave the header (and
-  // therefore the list start) stuck lower than it should be. Skipped when
-  // coming back from the pushed scanner screen, so that back-navigation
-  // preserves wherever the list was scrolled to.
   useFocusEffect(
     useCallback(() => {
       if (!returningFromScanner.current) {
-        trueTop.scrollToTop(false);
+        if (nativePane) listRef.current?.scrollToOffset({ animated: false, offset: -pane.band });
+        else trueTop.scrollToTop(false);
       }
       returningFromScanner.current = false;
-    }, [trueTop.scrollToTop]),
+    }, [nativePane, pane.band, trueTop.scrollToTop]),
   );
 
   const onActivityPress = useCallback(
@@ -401,7 +396,10 @@ export function ActivitiesScreen({
               {...trueTop.scrollProps}
               style={{ flex: 1 }}
               testID="activities-list"
-              contentInsetAdjustmentBehavior={twoPane && !nativePane ? "never" : "automatic"}
+              contentInsetAdjustmentBehavior={twoPane ? "never" : "automatic"}
+              // H55: UIKit can attach the populated list at its compact scroll edge on iPad.
+              contentInset={nativePane ? { top: pane.band } : undefined}
+              contentOffset={nativePane ? { x: 0, y: -pane.band } : undefined}
               contentContainerStyle={{
                 flexGrow: 1,
                 paddingVertical: 16,

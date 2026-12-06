@@ -7,6 +7,7 @@ import { ScannerCodeEntry } from "@/components/scanner-code-entry";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
+import { TABLET_TAB_BAR_MIN_WIDTH } from "@/lib/window-size";
 import { colors } from "@/theme/colors";
 import {
   type OperatorLayout,
@@ -19,6 +20,7 @@ import { type } from "@/theme/tokens";
 // H22–H26: both operational readers share capture geometry and input alternatives.
 export function NfcScannerSurface({
   onValue,
+  alignLeading = false,
   onNfc,
   onCamera,
   onOpenPeople,
@@ -29,6 +31,7 @@ export function NfcScannerSurface({
   header,
 }: {
   onValue: (value: string) => void;
+  alignLeading?: boolean;
   onNfc?: () => void;
   onCamera: () => void;
   onOpenPeople?: () => void;
@@ -42,7 +45,8 @@ export function NfcScannerSurface({
   const { t } = useLocale();
   const bottomInset = useRouterTabBarBottomInset();
   const focused = useIsFocused();
-  const { fontScale } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
+  const compactUnavailable = !onNfc && width >= TABLET_TAB_BAR_MIN_WIDTH;
   const [manualEntryVisible, setManualEntryVisible] = useState(false);
   const [columnWidth, setColumnWidth] = useState<number | null>(null);
   const [surfaceHeight, setSurfaceHeight] = useState<number | null>(null);
@@ -72,7 +76,7 @@ export function NfcScannerSurface({
         onLayout={setHeight(setSurfaceHeight)}
         testID="scanner-surface"
         style={{
-          alignItems: "center",
+          alignItems: alignLeading ? "flex-start" : "center",
           flex: 1,
           minHeight: 0,
           paddingBottom: bottomInset + 4,
@@ -92,14 +96,15 @@ export function NfcScannerSurface({
             onLayout={setHeight(setReaderHeight)}
             style={{
               alignItems: "center",
-              flex: 1,
+              flex: compactUnavailable ? undefined : 1,
               gap: 16,
+              paddingVertical: compactUnavailable ? 16 : undefined,
               justifyContent: "center",
               minHeight: 0,
               overflow: "hidden",
             }}
           >
-            {reader.symbolSize > 0 ? (
+            {!compactUnavailable && reader.symbolSize > 0 ? (
               <Pressable
                 accessible={Boolean(onNfc)}
                 accessibilityRole={onNfc ? "button" : undefined}
@@ -119,7 +124,7 @@ export function NfcScannerSurface({
                 />
               </Pressable>
             ) : null}
-            {reader.showCaption ? (
+            {compactUnavailable || reader.showCaption ? (
               <Text
                 accessibilityLiveRegion="polite"
                 style={{

@@ -479,7 +479,7 @@ export function GeneralScannerScreen() {
           >
             <View
               style={{
-                alignSelf: "center",
+                alignSelf: "flex-start",
                 flex: 1,
                 maxWidth: SCAN_DETAIL_MAX_WIDTH,
                 width: "100%",
