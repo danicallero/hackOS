@@ -58,7 +58,10 @@ function localizedSignInError(error: AuthError, t: Translate): string {
 
 function LoginInner() {
   const router = useRouter();
-  const rawNext = useSearchParams().get("next");
+  const searchParams = useSearchParams();
+  const rawNext = searchParams.get("next");
+  // An email-bound invitation fixes the account that may sign in.
+  const lockedEmail = searchParams.get("email");
   const next = safeReturnPath(rawNext);
   const { status, refresh } = useSessionContext();
   const { t } = useLocale();
@@ -72,7 +75,7 @@ function LoginInner() {
         password: z.string().min(1, t("required")),
       }),
     ),
-    defaultValues: { email: "", password: "" },
+    defaultValues: { email: lockedEmail ?? "", password: "" },
   });
 
   const emailValue = useWatch({ control: form.control, name: "email" });
@@ -175,6 +178,7 @@ function LoginInner() {
                       data-testid={UI_TEST_IDS.auth.email}
                       type="email"
                       autoComplete="email"
+                      readOnly={lockedEmail !== null}
                       {...field}
                     />
                   </FormControl>

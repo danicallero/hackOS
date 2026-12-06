@@ -1,0 +1,186 @@
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import ClaimAccountPage from "./page";
+
+// H9/H10: an invitee may add the invitation to an existing account instead of creating one.
+const state = vi.hoisted(() => ({
+  MockApiError: class MockApiError extends Error {
+    code = "FORBIDDEN";
+    details: unknown = undefined;
+    constructor(
+      public status: number,
+      message = "error",
+    ) {
+      super(message);
+    }
+  },
+  get: vi.fn(),
+  post: vi.fn(),
+  push: vi.fn(),
+  signOut: vi.fn(async () => ({ error: null })),
+  refresh: vi.fn(async () => {}),
+  session: { status: "unauthenticated", me: null } as {
+    status: string;
+    me: { email: string; name: string; surname: string; shirtSize: string | null } | null;
+  },
+}));
+
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams("token=invite-token"),
+  useRouter: () => ({ push: state.push }),
+}));
+vi.mock("@/lib/i18n", () => ({
+  useLocale: () => ({
+    t: (key: string) => key,
+    language: "en",
+    setLanguage: vi.fn(),
+  }),
+  languageName: (language: string) => language,
+  pickText: (value: unknown) => String(value),
+}));
+vi.mock("@/lib/api", () => ({
+  ApiError: state.MockApiError,
+  api: { get: state.get, post: state.post },
+}));
+vi.mock("@/lib/auth-client", () => ({
+  signIn: { email: vi.fn() },
+  signOut: state.signOut,
+}));
+vi.mock("@/lib/session", () => ({
+  useSessionContext: () => ({ ...state.session, refresh: state.refresh }),
+}));
+vi.mock("@/hooks/use-shirt-sizes", () => ({
+  useShirtSizes: () => ({ sizes: ["M"], error: null, reload: vi.fn() }),
+}));
+vi.mock("@/hooks/use-food-intolerances", () => ({
+  useFoodIntolerances: () => ({ intolerances: [], error: null, reload: vi.fn() }),
+}));
+
+const lookup = {
+  email: null,
+  kind: "sponsor",
+  enterpriseName: "ACME",
+  reusable: true,
+  expired: false,
+  roleNames: ["Staff"],
+  requireShirtSize: false,
+  requireDietary: false,
+};
+
+let container: HTMLDivElement;
+let root: Root;
+
+async function render() {
+  await act(async () => {
+    root.render(<ClaimAccountPage />);
+  });
+}
+
+function button(label: string): HTMLButtonElement {
+  const found = [...container.querySelectorAll("button")].find((b) =>
+    b.textContent?.includes(label),
+  );
+  if (!found) throw new Error(`no button ${label}`);
+  return found;
+}
+
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  state.get.mockReset().mockResolvedValue(lookup);
+  state.post.mockReset();
+  state.push.mockReset();
+  state.session = { status: "unauthenticated", me: null };
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+describe("claim-account page with an existing account", () => {
+  it("offers sign-in that returns to the invite when signed out", async () => {
+    await render();
+    const link = container.querySelector<HTMLAnchorElement>('a[href^="/login"]');
+    expect(link?.getAttribute("href")).toBe(
+      `/login?next=${encodeURIComponent("/claim-account?token=invite-token")}`,
+    );
+    expect(container.querySelector('input[type="password"]')).not.toBeNull();
+  });
+
+  it("adds the invitation to the signed-in account and lands on its destination", async () => {
+    state.session = {
+      status: "authenticated",
+      me: { email: "me@example.org", name: "Ada", surname: "Lovelace", shirtSize: null },
+    };
+    state.post.mockResolvedValue({});
+    await render();
+    expect(container.textContent).toContain("me@example.org");
+    expect(container.textContent).toContain("inviteOpenedAs");
+    expect(container.textContent).toContain("inviteLinkAddsRoles");
+    expect(container.querySelector('input[type="password"]')).toBeNull();
+
+    await act(async () => button("addToThisAccount").click());
+    expect(state.post).toHaveBeenCalledWith("/api/invites/link-account", { token: "invite-token" });
+    expect(state.refresh).toHaveBeenCalled();
+    expect(state.push).toHaveBeenCalledWith("/enterprises");
+  });
+
+  it("shows the mismatch reason and stays on the page when the API refuses", async () => {
+    state.session = {
+      status: "authenticated",
+      me: { email: "me@example.org", name: "Ada", surname: "Lovelace", shirtSize: null },
+    };
+    state.post.mockRejectedValue(new state.MockApiError(403));
+    await render();
+
+    await act(async () => button("addToThisAccount").click());
+    expect(container.textContent).toContain("inviteEmailMismatch");
+    expect(state.push).not.toHaveBeenCalled();
+  });
+
+  it("lets a signed-in person create a new account instead", async () => {
+    state.session = {
+      status: "authenticated",
+      me: { email: "me@example.org", name: "Ada", surname: "Lovelace", shirtSize: null },
+    };
+    await render();
+
+    await act(async () => button("createNewAccountInstead").click());
+    expect(container.querySelector('input[type="password"]')).not.toBeNull();
+    expect(button("addToThisAccount")).toBeTruthy();
+  });
+
+  it("only offers sign-out, then login with the invited email, when an email-bound invite meets another account", async () => {
+    state.get.mockResolvedValue({ ...lookup, reusable: false, email: "invited@example.org" });
+    state.session = {
+      status: "authenticated",
+      me: { email: "me@example.org", name: "Ada", surname: "Lovelace", shirtSize: null },
+    };
+    await render();
+    expect(container.textContent).toContain("inviteForOtherEmail");
+    expect(button("signOutAndSignIn")).toBeTruthy();
+    expect(container.querySelectorAll("button")).toHaveLength(1);
+
+    await act(async () => button("signOutAndSignIn").click());
+    expect(state.signOut).toHaveBeenCalled();
+    expect(state.push).toHaveBeenCalledWith(
+      `/login?next=${encodeURIComponent("/claim-account?token=invite-token")}&email=invited%40example.org`,
+    );
+    expect(state.post).not.toHaveBeenCalled();
+  });
+
+  it("links an email-bound invite for the matching account without offering a new one", async () => {
+    state.get.mockResolvedValue({ ...lookup, reusable: false, email: "ME@example.org" });
+    state.session = {
+      status: "authenticated",
+      me: { email: "me@example.org", name: "Ada", surname: "Lovelace", shirtSize: null },
+    };
+    await render();
+    expect(button("addToThisAccount")).toBeTruthy();
+    expect(() => button("createNewAccountInstead")).toThrow();
+  });
+});

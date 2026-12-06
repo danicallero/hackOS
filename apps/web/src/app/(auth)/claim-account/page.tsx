@@ -13,7 +13,8 @@ import { PasswordInput } from "@/components/common/password-input";
 import { Spinner } from "@/components/common/spinner";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import {
   Form,
   FormControl,
@@ -34,7 +35,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useShirtSizes } from "@/hooks/use-shirt-sizes";
 import { ApiError, api } from "@/lib/api";
-import { signIn } from "@/lib/auth-client";
+import { signIn, signOut } from "@/lib/auth-client";
 import { languageName, pickText, type Translate, useLocale } from "@/lib/i18n";
 import { destinationForKind } from "@/lib/invite-destination";
 import { ONBOARDING_PATH } from "@/lib/onboarding";
@@ -89,12 +90,25 @@ function localizedClaimError(error: ApiError, t: Translate): string {
   return t("couldNotCreateAccount");
 }
 
+function localizedLinkError(error: ApiError, t: Translate): string {
+  if (error.status === 403) return t("inviteEmailMismatch");
+  if (error.status === 404 || error.status === 409) return t("inviteUnavailable");
+  if (error.status === 400 && detailsField(error.details) === "shirtSize") {
+    return t("shirtSizeRequiredDesc");
+  }
+  return t("couldNotLinkAccount");
+}
+
 function ClaimInner() {
   const { t, language, setLanguage } = useLocale();
   const schema = useMemo(() => claimSchema(t), [t]);
   const token = useSearchParams().get("token");
   const router = useRouter();
-  const { refresh } = useSessionContext();
+  const { refresh, me, status } = useSessionContext();
+  const [createInstead, setCreateInstead] = useState(false);
+  const [linkShirtSize, setLinkShirtSize] = useState(NONE);
+  const [linkError, setLinkError] = useState<string | null>(null);
+  const [linking, setLinking] = useState(false);
   const [lookup, setLookup] = useState<InviteLookup | null | "error">(null);
   const [done, setDone] = useState(false);
   const confirmationHeading = useRef<HTMLHeadingElement>(null);
@@ -188,7 +202,42 @@ function ClaimInner() {
     }
   }
 
-  if (lookup === null) {
+  const claimPath = `/claim-account?token=${encodeURIComponent(token ?? "")}`;
+  const boundEmail =
+    lookup !== null && lookup !== "error" && !lookup.reusable ? lookup.email : null;
+
+  async function switchToInvitedAccount() {
+    if (!boundEmail) return;
+    setLinkError(null);
+    setLinking(true);
+    try {
+      const result = await signOut();
+      if (result.error) throw new Error(result.error.message);
+      router.push(`${withReturnPath("/login", claimPath)}&email=${encodeURIComponent(boundEmail)}`);
+    } catch {
+      setLinkError(t("couldNotSignOut"));
+      setLinking(false);
+    }
+  }
+
+  async function linkExistingAccount() {
+    if (!token || lookup === null || lookup === "error") return;
+    setLinkError(null);
+    setLinking(true);
+    try {
+      await api.post("/api/invites/link-account", {
+        token,
+        ...(linkShirtSize !== NONE ? { shirtSize: linkShirtSize } : {}),
+      });
+      await refresh();
+      router.push(destinationForKind(lookup.kind));
+    } catch (err) {
+      setLinkError(err instanceof ApiError ? localizedLinkError(err, t) : t("couldNotLinkAccount"));
+      setLinking(false);
+    }
+  }
+
+  if (lookup === null || status === "loading") {
     return (
       <Card>
         <CardContent className="flex items-center justify-center py-10">
@@ -233,6 +282,107 @@ function ClaimInner() {
           >
             {t("signIn")}
           </SubmitButton>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (
+    status === "authenticated" &&
+    me &&
+    boundEmail &&
+    me.email.toLowerCase() !== boundEmail.toLowerCase()
+  ) {
+    const displayName = [me.name, me.surname].filter(Boolean).join(" ") || me.email;
+    return (
+      <Card>
+        <CardHeader>
+          <PageTitle title={t("inviteOpenedAs", { name: displayName })} />
+          <h1 className="type-page-title text-balance">
+            {t("inviteOpenedAs", { name: displayName })}
+          </h1>
+          <p className="text-muted-foreground text-sm break-all">{me.email}</p>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <p className="text-sm">{t("inviteForOtherEmail", { email: boundEmail })}</p>
+          {linkError && (
+            <Alert variant="destructive">
+              <AlertDescription>{linkError}</AlertDescription>
+            </Alert>
+          )}
+          <SubmitButton className="w-full" pending={linking} onClick={switchToInvitedAccount}>
+            {t("signOutAndSignIn")}
+          </SubmitButton>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (status === "authenticated" && me && !createInstead) {
+    const needsShirtSize = lookup.requireShirtSize && !me.shirtSize;
+    const displayName = [me.name, me.surname].filter(Boolean).join(" ") || me.email;
+    return (
+      <Card>
+        <CardHeader>
+          <PageTitle title={t("inviteOpenedAs", { name: displayName })} />
+          <h1 className="type-page-title text-balance">
+            {t("inviteOpenedAs", { name: displayName })}
+          </h1>
+          <p className="text-muted-foreground text-sm break-all">{me.email}</p>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <ul className="space-y-1 text-sm">
+            {lookup.enterpriseName && (
+              <li>{t("inviteLinkAddsEnterprise", { enterprise: lookup.enterpriseName })}</li>
+            )}
+            {lookup.roleNames.length > 0 && (
+              <li>{t("inviteLinkAddsRoles", { roles: lookup.roleNames.join(", ") })}</li>
+            )}
+          </ul>
+          {linkError && (
+            <Alert variant="destructive">
+              <AlertDescription>{linkError}</AlertDescription>
+            </Alert>
+          )}
+          {needsShirtSize && (
+            <div className="space-y-2">
+              <label htmlFor="link-shirt-size" className="text-sm font-medium">
+                {t("shirtSize")}
+              </label>
+              {shirtSizesError ? (
+                <ContextualError message={t("couldNotLoadDictionary")} onRetry={reloadShirtSizes} />
+              ) : null}
+              <Select value={linkShirtSize} onValueChange={setLinkShirtSize}>
+                <SelectTrigger id="link-shirt-size" className="w-full">
+                  <SelectValue placeholder={t("notSet")} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>{t("notSet")}</SelectItem>
+                  {shirtSizes.map((size) => (
+                    <SelectItem key={size} value={size}>
+                      {size}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          <SubmitButton
+            className="w-full"
+            pending={linking}
+            disabled={needsShirtSize && linkShirtSize === NONE}
+            onClick={linkExistingAccount}
+          >
+            {t("addToThisAccount")}
+          </SubmitButton>
+          {!boundEmail && (
+            <>
+              <p className="text-muted-foreground text-center text-sm">{t("orSeparator")}</p>
+              <Button variant="outline" className="w-full" onClick={() => setCreateInstead(true)}>
+                {t("createNewAccountInstead")}
+              </Button>
+            </>
+          )}
         </CardContent>
       </Card>
     );
@@ -467,6 +617,28 @@ function ClaimInner() {
           </form>
         </Form>
       </CardContent>
+      <CardFooter className="text-muted-foreground flex-col items-center gap-1 border-t text-center text-sm">
+        {status === "authenticated" ? (
+          <>
+            {t("orSeparator")}
+            <Button variant="link" onClick={() => setCreateInstead(false)}>
+              {t("addToThisAccount")}
+            </Button>
+          </>
+        ) : (
+          <>
+            {t("orSeparator")}
+            <Link
+              href={`${withReturnPath("/login", claimPath)}${
+                boundEmail ? `&email=${encodeURIComponent(boundEmail)}` : ""
+              }`}
+              className="text-foreground underline underline-offset-4"
+            >
+              {t("useExistingAccountInstead")}
+            </Link>
+          </>
+        )}
+      </CardFooter>
     </Card>
   );
 }
