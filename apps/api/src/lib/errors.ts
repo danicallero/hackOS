@@ -64,9 +64,9 @@ export class EditionClosedError extends AppError {
   }
 }
 
-/** An installed mobile build is older than `MOBILE_MIN_BUILD` and must be updated (#999). */
+/** An installed mobile build is older than the minimum for its platform and must be updated (#999). */
 export class UpgradeRequiredError extends AppError {
-  constructor(details: { minBuild: number; build: number }) {
+  constructor(details: { minBuild: number; build: number; platform?: string }) {
     super(426, "upgrade_required", "This version of the app is no longer supported", details);
   }
 }

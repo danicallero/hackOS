@@ -327,25 +327,34 @@ export const containerMemoryUnlimited = new client.Gauge({
   registers: [register],
 });
 
-/** Distinct `build` label values kept before the rest collapse into `other` (#999). */
+/** Distinct platform/build label pairs kept before the rest collapse into `other` (#999). */
 const MAX_BUILD_LABELS = 64;
 const seenBuilds = new Set<string>();
 
 export const mobileClientRequestsTotal = new client.Counter({
   name: "hackos_mobile_client_requests_total",
-  help: "Mobile requests by reported native build and floor outcome (#999)",
-  labelNames: ["build", "outcome"],
+  help: "Mobile requests by platform, reported native build and floor outcome (#999)",
+  labelNames: ["platform", "build", "outcome"],
   registers: [register],
 });
 
-/** `build` is a native build number, `unreported` (pre-header install) or `other` once the label set is full. */
-export function observeMobileClient(build: string, outcome: "allowed" | "rejected"): void {
+/**
+ * `platform` is `ios`, `android` or `unknown` (a build that does not name it).
+ * `build` is a native build number, `unreported` (pre-header install) or
+ * `other` once the label set is full.
+ */
+export function observeMobileClient(
+  platform: string,
+  build: string,
+  outcome: "allowed" | "rejected",
+): void {
   let label = build;
-  if (build !== "unreported" && !seenBuilds.has(build)) {
+  const key = `${platform}:${build}`;
+  if (build !== "unreported" && !seenBuilds.has(key)) {
     if (seenBuilds.size >= MAX_BUILD_LABELS) label = "other";
-    else seenBuilds.add(build);
+    else seenBuilds.add(key);
   }
-  mobileClientRequestsTotal.inc({ build: label, outcome });
+  mobileClientRequestsTotal.inc({ platform, build: label, outcome });
 }
 
 export function observeHttpRequest(lane: RequestLane, method: string): void {

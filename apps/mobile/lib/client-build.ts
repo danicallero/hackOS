@@ -1,14 +1,22 @@
 import { nativeBuildVersion } from "expo-application";
 import * as Device from "expo-device";
+import { Platform } from "react-native";
 
-/** Native build number sent on every API request; the API enforces `MOBILE_MIN_BUILD` (#999). */
+/** Native build number sent on every API request; the API enforces the minimum build (#999). */
 export const CLIENT_BUILD_HEADER = "X-HackOS-Build";
+/** Which store the build number belongs to: iOS and Android number their builds independently. */
+export const CLIENT_PLATFORM_HEADER = "X-HackOS-Platform";
 
 /** Empty when the build number is unknown (web preview, dev client without a native build). */
 export function clientBuildHeaders(
   build: string | null = nativeBuildVersion,
+  platform: string = Platform.OS,
 ): Record<string, string> {
-  return build && /^\d+$/.test(build) ? { [CLIENT_BUILD_HEADER]: build } : {};
+  if (!build || !/^\d+$/.test(build)) return {};
+  return {
+    [CLIENT_BUILD_HEADER]: build,
+    ...(platform === "ios" || platform === "android" ? { [CLIENT_PLATFORM_HEADER]: platform } : {}),
+  };
 }
 
 interface DeviceInfo {
