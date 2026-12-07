@@ -488,6 +488,36 @@ describe("PublicProfileCard", () => {
     expect(onFinished).toHaveBeenCalledWith("create");
   });
 
+  it("lets the onboarding add links and saves them with Create", async () => {
+    vi.mocked(api.get).mockResolvedValue(profile());
+    const onFinished = vi.fn();
+    await render(<PublicProfileCard onboarding={{ onFinished, onLater: vi.fn() }} />);
+    const user = userEvent.setup();
+    await press("networkingOnboardingSetUp");
+    await press("onboardingNext");
+
+    const addLink = [...container.querySelectorAll("button")].find(
+      (b) => b.textContent === "publicProfileAddLink",
+    ) as HTMLButtonElement;
+    await act(async () => user.click(addLink));
+    const url = container.querySelector<HTMLInputElement>(
+      "input[aria-label=publicProfileLinkUrl]:not([readonly])",
+    );
+    await act(async () => user.type(url as HTMLInputElement, "maria"));
+    vi.mocked(api.put).mockResolvedValue(profile({ directoryVisible: true }));
+    await press("networkingOnboardingCreate");
+
+    expect(api.put).toHaveBeenCalledWith(
+      "/api/me/public-profile",
+      expect.objectContaining({
+        completeOnboarding: true,
+        socials: [{ kind: "linkedin", url: "https://linkedin.com/in/maria" }],
+      }),
+      expect.anything(),
+    );
+    expect(onFinished).toHaveBeenCalledWith("create");
+  });
+
   it("the hidden-profile choice records no sharing without a manual toggle", async () => {
     vi.mocked(api.get).mockResolvedValue(profile());
     const onFinished = vi.fn();
