@@ -4,6 +4,7 @@ import type { OnboardingAction, OnboardingStep } from "@hackos/shared/onboarding
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import { CalendarCheckIcon } from "@phosphor-icons/react/dist/csr/CalendarCheck";
 import { ChatsCircleIcon } from "@phosphor-icons/react/dist/csr/ChatsCircle";
+import { GithubLogoIcon } from "@phosphor-icons/react/dist/csr/GithubLogo";
 import { HandHeartIcon } from "@phosphor-icons/react/dist/csr/HandHeart";
 import Link from "next/link";
 import {
@@ -472,7 +473,10 @@ export function StoreLinks({ className }: { className?: string }) {
         </a>
       ))}
       <Button asChild variant="link" size="sm">
-        <a href={APP_STORE_LINKS.apk}>{t("onboardingDownloadApk")}</a>
+        <a href={APP_STORE_LINKS.apk}>
+          <GithubLogoIcon aria-hidden="true" />
+          {t("onboardingDownloadApk")}
+        </a>
       </Button>
     </div>
   );
