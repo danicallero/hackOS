@@ -62,7 +62,6 @@ import { StaleDataBanner } from "@/components/stale-data-banner";
 import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
-import { useApiMode } from "@/lib/api-mode";
 import { appVersionLabel } from "@/lib/app-version";
 import { forceLocalSignOut, signOut } from "@/lib/auth-client";
 import { viewedEditionSummary } from "@/lib/edition";
@@ -78,6 +77,7 @@ import { wipeAttendanceRoster } from "@/lib/scanner-db";
 import { useSideRegion } from "@/lib/side-region";
 import { canManageStands, canViewStaffStatistics, isPadIdiom } from "@/lib/tabs";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
+import { useApiModeSwitcher } from "@/lib/use-api-mode-switcher";
 import { useFoodIntolerances } from "@/lib/use-food-intolerances";
 import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
@@ -126,7 +126,7 @@ export default function AccountScreen() {
   useScrollToTop(avatarCollapse.scrollToTopRef);
   useFocusEffect(avatarCollapse.settleAtRest);
   const { me, loading, error, offline, staleSince, refetch } = useMeContext();
-  const { mode, setMode } = useApiMode();
+  const revealDeveloperMode = useApiModeSwitcher();
   const {
     intolerances,
     reload: loadSupportingData,
@@ -146,8 +146,6 @@ export default function AccountScreen() {
   const [refreshingAccount, setRefreshingAccount] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<Error | null>(null);
-  const developerTapCount = useRef(0);
-  const developerTapTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const highlight = useNotificationsHighlight(scrollRef, avatarCollapse.restingOffset);
 
   function returnToSignIn() {
@@ -230,34 +228,6 @@ export default function AccountScreen() {
       { text: t("cancel"), style: "cancel" },
       { text: t("signOut"), style: "destructive", onPress: () => void endSession() },
     ]);
-  }
-
-  function revealDeveloperMode() {
-    developerTapCount.current += 1;
-    if (developerTapTimeout.current) clearTimeout(developerTapTimeout.current);
-    developerTapTimeout.current = setTimeout(() => {
-      developerTapCount.current = 0;
-    }, 2_000);
-    if (developerTapCount.current < 7) return;
-    developerTapCount.current = 0;
-    alert(
-      t("apiModeTitle"),
-      mode === "development" ? t("apiModeProductionBody") : t("apiModeDevelopmentBody"),
-      [
-        { text: t("cancel"), style: "cancel" },
-        {
-          text: t("apiModeSwitch"),
-          onPress: () => {
-            void setMode(mode === "development" ? "production" : "development").catch((error) => {
-              alert(
-                t("apiModeTitle"),
-                `${t("apiModeSwitchError")}\n${error instanceof Error ? error.message : String(error)}`,
-              );
-            });
-          },
-        },
-      ],
-    );
   }
 
   if (loading && !me) return <RequestFeedback loading />;
