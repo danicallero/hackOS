@@ -55,9 +55,11 @@ To raise the floor:
    build, `DirectoryEntry.project` after the #935 build, the empty `revoked*`
    scanner snapshot fields and mobile storage migrations after theirs).
 
-The update button opens the Play Store listing on Android, and on iOS the App
-Store page when `EXPO_PUBLIC_IOS_APP_STORE_ID` (the numeric `ascAppId`) is set
-at build time, otherwise the event website.
+The update button opens the Play Store listing on Android and the App Store
+page on iOS. The iOS record (`6790912214`, the same value as `ascAppId` in
+`eas.json`) is built in; a deployment with its own app sets
+`EXPO_PUBLIC_IOS_APP_STORE_ID` at build time, and a value that is not a number
+falls back to the event website.
 
 | Floor | Platform | Build | Store version | Date | Retires |
 | --- | --- | --- | --- | --- | --- |
