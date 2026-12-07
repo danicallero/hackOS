@@ -9,6 +9,7 @@ import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import {
   InfoRow,
   LegacyGlassIconButton,
+  ROW_ICON_INSET,
   Section,
   Separator,
   ToggleRow,
@@ -219,7 +220,7 @@ export function NotificationSettingsScreen() {
           <Section title={t("alertsTypes")}>
             {categories.map((category, index) => (
               <View key={category}>
-                {index > 0 ? <Separator inset={48} /> : null}
+                {index > 0 ? <Separator inset={ROW_ICON_INSET} /> : null}
                 <NavigationRow
                   label={categoryTitle(category, t)}
                   value={summary(category)}

@@ -65,6 +65,8 @@ jest.mock("@/components/native-ui", () => {
   const ReactLib = require("react");
   const Native = require("react-native");
   return {
+    ROW_ICON_INSET: 58,
+    RowIcon: () => null,
     ActionButton: ({
       busy,
       disabled,

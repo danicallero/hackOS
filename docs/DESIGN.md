@@ -1540,7 +1540,7 @@ architecture: [`mobile.md`](./mobile.md).**
   source of visual values; import from `@/theme`. Colors (`colors`) are UIKit
   semantic colors on iOS and the same palette as fixed light/dark pairs on
   Android (never Material You, never a Material ripple). `space` (4-pt grid plus
-  the 6/10 UIKit half-steps), `radius` (`chip` 10, `control` 12, `container` 14, `sheet` 22,
+  the 6/10 UIKit half-steps), `radius` (`chip` 10, `control` 12, `container` 24, `sheet` 22,
   `full` capsule, always with `borderCurve: "continuous"`). One radius per role:
   fields and glass controls `control`; cards, grouped sections, banners and
   floating menus `container`; modals `sheet`; buttons and badges `full`; a
@@ -1556,6 +1556,14 @@ architecture: [`mobile.md`](./mobile.md).**
   placeholders, disabled content and non-text decoration. Semantic label tokens
   adapt to Increase Contrast, and readable text on tinted surfaces uses that
   surface's matching `on…Surface` foreground token.
+- **iOS blur is one soft edge (H55).** Wherever content scrolls under floating
+  controls or a title the app draws itself (detail screens, part-height sheets),
+  use `TopEdgeBlur` (`components/top-edge-blur.tsx`): a light blur that fades out
+  downwards. Draw the controls and title above it. No material slab, hairline,
+  solid fill or hard clip, and no native bar added just to get a background. If
+  the strength or reach is off, tune its height; do not swap the technique.
+  Android paints the page color instead. Native large-title bars keep UIKit's
+  own scroll edge effect.
 - **Mobile typography.** Auth headings and the shared `SCREEN_TITLE` style
   use the platform typeface and the mobile `type.*` tokens, like body text,
   controls and tab labels.

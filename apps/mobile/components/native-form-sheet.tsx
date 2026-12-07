@@ -10,6 +10,8 @@ import {
 } from "react";
 
 type FormSheet = { content: ReactNode; onClose: () => void };
+/** `glass-sheet` is the frosted, resizable one, for reading over the page that opened it. */
+type SheetRoute = "/form-sheet" | "/glass-sheet";
 const sheets = new Map<string, FormSheet>();
 const listeners = new Set<() => void>();
 
@@ -23,7 +25,11 @@ function publish() {
 }
 
 /** H50: keep the editor and its save callbacks with the screen that opened it. */
-export function NativeFormSheet({ content, onClose }: FormSheet) {
+export function NativeFormSheet({
+  content,
+  onClose,
+  route = "/form-sheet",
+}: FormSheet & { route?: SheetRoute }) {
   const id = useId();
   const router = useRouter();
 
@@ -33,12 +39,12 @@ export function NativeFormSheet({ content, onClose }: FormSheet) {
   }, [id, content, onClose]);
 
   useEffect(() => {
-    router.push({ pathname: "/form-sheet", params: { id } });
+    router.push({ pathname: route, params: { id } });
     return () => {
       sheets.delete(id);
       publish();
     };
-  }, [id, router]);
+  }, [id, route, router]);
 
   return null;
 }

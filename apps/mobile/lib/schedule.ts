@@ -45,6 +45,8 @@ export interface ScheduleItem {
 /** Complete management record, present on `GET /api/schedule`. */
 export interface AdminScheduleItem extends ScheduleItem {
   requiresScan: boolean;
+  /** H25: the item's activity; only the staff list sends it. */
+  activityId?: number | null;
   visibility: "shown" | "hidden";
   publishAt: string | null;
   contactNote: string | null;
@@ -218,6 +220,34 @@ export function scheduleDurationLabel(
   return remainder
     ? t("scheduleDurationHoursMinutes", { hours: String(hours), minutes: String(remainder) })
     : t("scheduleDurationHours", { hours: String(hours) });
+}
+
+/** H45: where an activity stands against the clock; nothing once over or more than a day away. */
+export function scheduleLiveStatus(
+  item: Pick<ScheduleItem, "startsAt" | "endsAt">,
+  now: number,
+  t: Translate,
+): { label: string; time: string; live: boolean } | null {
+  const start = Date.parse(item.startsAt);
+  const end = Date.parse(item.endsAt);
+  // Rounded up: a countdown with seconds left reads "1 min", never "0 min".
+  const span = (from: number, to: number) =>
+    scheduleDurationLabel(
+      {
+        startsAt: new Date(from).toISOString(),
+        endsAt: new Date(from + Math.ceil((to - from) / 60_000) * 60_000).toISOString(),
+      },
+      t,
+    );
+  if (now >= end) return null;
+  if (now >= start)
+    return {
+      label: t("scheduleLiveLabel"),
+      time: `${t("scheduleEndsInLabel")} ${span(now, end)}`,
+      live: true,
+    };
+  if (start - now > 24 * 60 * 60_000) return null;
+  return { label: t("scheduleStartsInLabel"), time: span(now, start), live: false };
 }
 
 /** Collapses runs of 2+ blank lines down to one, so author-added gaps don't render as dead space. */

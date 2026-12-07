@@ -16,6 +16,7 @@ import {
   useState,
 } from "react";
 import {
+  type ColorValue,
   type LayoutChangeEvent,
   Platform,
   Pressable,
@@ -46,6 +47,8 @@ import {
   ActionButton,
   AndroidStatusBarScrim,
   InfoRow,
+  ROW_ICON_INSET,
+  RowIcon,
   Section,
   Separator,
   StatusPill,
@@ -349,7 +352,7 @@ export default function AccountScreen() {
 
         <Section title={t("accountProfile")}>
           <InfoRow label={t("accountName")} value={fullName} icon="person" />
-          <Separator inset={48} />
+          <Separator inset={ROW_ICON_INSET} />
           <LanguageRow
             language={me.language}
             saving={savingLanguage}
@@ -376,14 +379,16 @@ export default function AccountScreen() {
             label={t("accountBadge")}
             value={me.badgeId ?? t("accountNoBadge")}
             icon="key.card"
+            iconColor={colors.warning}
           />
-          <Separator inset={48} />
+          <Separator inset={ROW_ICON_INSET} />
           <InfoRow
             label={t("accountShirtSize")}
             value={me.shirtSize || t("accountNotSet")}
             icon="tshirt"
+            iconColor={colors.purple}
           />
-          <Separator inset={48} />
+          <Separator inset={ROW_ICON_INSET} />
           {canEditDietary ? (
             <PressableFeedback
               feedback="opacity"
@@ -400,14 +405,20 @@ export default function AccountScreen() {
                 label={t("accountFoodIntolerances")}
                 value={dietaryValue}
                 icon="fork.knife"
+                iconColor={colors.success}
                 accessoryIcon="chevron.right"
               />
             </PressableFeedback>
           ) : (
-            <InfoRow label={t("accountFoodIntolerances")} value={dietaryValue} icon="fork.knife" />
+            <InfoRow
+              label={t("accountFoodIntolerances")}
+              value={dietaryValue}
+              icon="fork.knife"
+              iconColor={colors.success}
+            />
           )}
           {/* #934, #935: always available, not tied to the event window. */}
-          <Separator inset={48} />
+          <Separator inset={ROW_ICON_INSET} />
           <AccountSubpageRow
             label={t("accountNetworkingProfile")}
             icon="person.crop.circle"
@@ -415,7 +426,7 @@ export default function AccountScreen() {
           />
           {me.foodIntoleranceNotes ? (
             <>
-              <Separator inset={48} />
+              <Separator inset={ROW_ICON_INSET} />
               <View style={{ gap: 5, padding: 16 }}>
                 <Text
                   selectable
@@ -431,10 +442,11 @@ export default function AccountScreen() {
           ) : null}
           {rsvps.items.length > 0 ? (
             <>
-              <Separator inset={48} />
+              <Separator inset={ROW_ICON_INSET} />
               <AccountSubpageRow
                 label={t("profileRsvpTitle")}
                 icon="calendar.badge.checkmark"
+                iconColor={colors.success}
                 onPress={() => router.push("/others/rsvps")}
               />
             </>
@@ -448,6 +460,7 @@ export default function AccountScreen() {
               <AccountSubpageRow
                 label={t("notificationsPreferences")}
                 icon="bell"
+                iconColor={colors.destructive}
                 onPress={() => router.push("/others/notification-settings")}
               />
               <Animated.View
@@ -475,11 +488,12 @@ export default function AccountScreen() {
               <AccountSubpageRow
                 label={t("accountStatistics")}
                 icon="chart.bar.xaxis"
+                iconColor={colors.purple}
                 onPress={() => router.push("/others/statistics")}
               />
             ) : null}
             {canViewStaffStatistics(me.capabilities) && canManageStands(me.capabilities) ? (
-              <Separator inset={48} />
+              <Separator inset={ROW_ICON_INSET} />
             ) : null}
             {canManageStands(me.capabilities) ? (
               <AccountSubpageRow
@@ -495,6 +509,7 @@ export default function AccountScreen() {
           <AccountSubpageRow
             label={t("storageTitle")}
             icon="internaldrive.fill"
+            iconColor={colors.iconTile}
             onPress={() => router.push("/others/storage")}
           />
         </Section>
@@ -503,12 +518,14 @@ export default function AccountScreen() {
           <AccountSubpageRow
             label={t("accountLegalTitle")}
             icon="doc.text"
+            iconColor={colors.iconTile}
             onPress={() => router.push("/others/legal")}
           />
-          <Separator inset={48} />
+          <Separator inset={ROW_ICON_INSET} />
           <AccountSubpageRow
             label={t("accountDeleteSection")}
             icon="trash"
+            iconColor={colors.destructive}
             onPress={() => router.push("/others/delete-account")}
           />
         </Section>
@@ -672,10 +689,12 @@ function useNotificationsHighlight(
 function AccountSubpageRow({
   label,
   icon,
+  iconColor,
   onPress,
 }: {
   label: string;
   icon: Parameters<typeof InfoRow>[0]["icon"];
+  iconColor?: ColorValue;
   onPress: () => void;
 }) {
   return (
@@ -685,7 +704,13 @@ function AccountSubpageRow({
       accessibilityRole="button"
       onPress={onPress}
     >
-      <InfoRow accessoryIcon="chevron.right" icon={icon} label={label} value="" />
+      <InfoRow
+        accessoryIcon="chevron.right"
+        icon={icon}
+        iconColor={iconColor}
+        label={label}
+        value=""
+      />
     </PressableFeedback>
   );
 }
@@ -727,7 +752,7 @@ function EditionRow() {
   const name = selected?.name ?? me?.edition?.name ?? "";
   return (
     <>
-      <Separator inset={48} />
+      <Separator inset={ROW_ICON_INSET} />
       <MenuRow
         label={t("accountEdition")}
         value={name}
@@ -795,16 +820,12 @@ function MenuRow({
           alignItems: "center",
           flexDirection: "row",
           gap: space.md,
-          minHeight: 50,
+          minHeight: 52,
           paddingHorizontal: space.lg,
         }}
       >
-        {icon ? (
-          <SymbolView name={icon} tintColor={colors.accent} size={20} accessible={false} />
-        ) : null}
-        <Text style={{ color: colors.label, flex: 1, fontSize: type.callout.fontSize }}>
-          {label}
-        </Text>
+        {icon ? <RowIcon name={icon} /> : null}
+        <Text style={{ color: colors.label, flex: 1, fontSize: type.body.fontSize }}>{label}</Text>
         <MenuView
           actions={actions}
           onPressAction={({ nativeEvent }) => onSelect(nativeEvent.event)}

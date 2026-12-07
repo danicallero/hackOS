@@ -1,6 +1,11 @@
 jest.mock("./api", () => ({ apiFetch: jest.fn() }));
 
-import { resolveScheduleText, type ScheduleItem, upsertScheduleItem } from "./schedule";
+import {
+  resolveScheduleText,
+  type ScheduleItem,
+  scheduleLiveStatus,
+  upsertScheduleItem,
+} from "./schedule";
 
 function item(overrides: Partial<ScheduleItem> = {}): ScheduleItem {
   return {
@@ -50,5 +55,15 @@ describe("upsertScheduleItem", () => {
     const created = item({ id: 2, title: "Nuevo horario" });
 
     expect(upsertScheduleItem([item()], created)).toEqual([item(), created]);
+  });
+});
+
+describe("scheduleLiveStatus (H45)", () => {
+  it("never counts down to zero minutes", () => {
+    const t = (_key: string, values?: Record<string, string>) => values?.minutes ?? "";
+    const at = (time: string) =>
+      scheduleLiveStatus(item(), Date.parse(`2026-08-23T${time}.000Z`), t as never);
+    expect(at("09:59:50")).toMatchObject({ time: "1", live: false });
+    expect(at("10:59:50")).toMatchObject({ time: " 1", live: true });
   });
 });

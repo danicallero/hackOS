@@ -1,11 +1,12 @@
-import { View } from "react-native";
+import MaskedView from "@react-native-masked-view/masked-view";
+import { StyleSheet, View } from "react-native";
 import { SystemBlur } from "@/components/system-blur";
 import { colors } from "@/theme/colors";
 
 /**
- * H55: the system blur under a screen's top controls once content scrolls beneath them, with the
- * bar's hairline at its lower edge. A plain view, so unlike a populated native bar it never takes
- * the touches of the floating buttons over it.
+ * H55: a soft scroll edge under a screen's floating top controls, like UIKit's: a light blur that
+ * fades out downwards, with no material rectangle or hairline. A plain view, so unlike a populated
+ * native bar it never takes the touches of the buttons over it.
  */
 export function TopEdgeBlur({ height }: { height: number }) {
   return (
@@ -14,7 +15,6 @@ export function TopEdgeBlur({ height }: { height: number }) {
       style={{
         height,
         left: 0,
-        overflow: "hidden",
         position: "absolute",
         right: 0,
         top: 0,
@@ -23,17 +23,22 @@ export function TopEdgeBlur({ height }: { height: number }) {
         backgroundColor: process.env.EXPO_OS === "android" ? colors.background : undefined,
       }}
     >
-      {process.env.EXPO_OS === "android" ? null : <SystemBlur intensity={45} />}
-      <View
-        style={{
-          backgroundColor: colors.separator,
-          bottom: 0,
-          height: 0.5,
-          left: 0,
-          position: "absolute",
-          right: 0,
-        }}
-      />
+      {process.env.EXPO_OS === "android" ? null : (
+        <MaskedView
+          style={StyleSheet.absoluteFill}
+          maskElement={
+            <View
+              style={{
+                experimental_backgroundImage:
+                  "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.85) 50%, rgba(0,0,0,0) 100%)",
+                flex: 1,
+              }}
+            />
+          }
+        >
+          <SystemBlur intensity={18} />
+        </MaskedView>
+      )}
     </View>
   );
 }

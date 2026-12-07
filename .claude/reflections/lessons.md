@@ -1093,3 +1093,24 @@ layers outside the visual effect view's ancestry.
 ### Validation
 Record the transition on Liquid Glass iOS and inspect the controls at rest
 and in motion against a backdrop that makes refraction visible.
+
+## [R041] Tune a liked blur, never replace it
+
+Status: active
+Scope: module:mobile
+Source: user-correction
+Date: 2026-12-07
+
+### Trigger
+Content shows badly under a floating title or controls on iOS.
+
+### Lesson
+The wanted edge is the soft fading `TopEdgeBlur`. A solid band, a native bar's
+hard-edged material or a clipped fixed header were each rejected.
+
+### Action
+Follow `docs/DESIGN.md` §12 "iOS blur is one soft edge": adjust the blur's
+height, keep the technique.
+
+### Validation
+Scroll content under it on iOS and check that no edge or slab is visible.

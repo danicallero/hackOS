@@ -58,6 +58,8 @@ jest.mock("react-native", () => {
 });
 
 jest.mock("expo-router", () => ({
+  useScrollToTop: () => {},
+  Link: require("./mock-link").makeLink((href: unknown) => mockPush(href)),
   // Focus is always on in these tests, so run the effect on mount.
   useFocusEffect: (callback: () => undefined | (() => void)) => {
     const { useEffect } = jest.requireActual("react");
