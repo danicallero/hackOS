@@ -30,6 +30,7 @@ import {
 } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppRefreshControl } from "@/components/app-refresh-control";
+import { FilterMenu } from "@/components/filter-menu";
 import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderInsetSectionList } from "@/components/header-inset-section-list";
 import {
@@ -581,7 +582,7 @@ export default function ScheduleScreen() {
                   onPress={openAlerts}
                 />
               </GlassView>
-              {scheduleFilter}
+              <FilterMenu {...scheduleFilter} />
             </View>
           }
           cancelLabel={t("cancel")}
@@ -667,6 +668,8 @@ export default function ScheduleScreen() {
               gesture={scheduleScrollGesture}
             >
               <HeaderInsetSectionList
+                // A filtered list starts over: kept, its sticky date stays where the old content put it.
+                key={[...selectedKinds, ...selectedAudiences].join()}
                 ref={listRef}
                 sections={sections}
                 keyExtractor={(row) => (row.kind === "now" ? row.id : String(row.id))}
@@ -908,7 +911,7 @@ export default function ScheduleScreen() {
               </Stack.Toolbar.Badge>
             ) : null}
           </Stack.Toolbar.Button>
-          <Stack.Toolbar.View hidesSharedBackground>{scheduleFilter}</Stack.Toolbar.View>
+          <Stack.Toolbar.Spacer width={8} />
           {canManage ? (
             <Stack.Toolbar.Button
               icon="plus"
@@ -924,6 +927,13 @@ export default function ScheduleScreen() {
               onPress={() => setEditSignal((count) => count + 1)}
             />
           ) : null}
+          {canManage || (twoPane && selectedId !== null) ? (
+            <Stack.Toolbar.Spacer width={8} />
+          ) : null}
+          {/* H59: the filter shares the search item's surface, and its menu stays open. */}
+          <Stack.Toolbar.View>
+            <FilterMenu {...scheduleFilter} embedded />
+          </Stack.Toolbar.View>
           {inlineMacSearch ? (
             <Stack.Toolbar.Button
               icon={legacySearchOpen ? "xmark" : "magnifyingglass"}

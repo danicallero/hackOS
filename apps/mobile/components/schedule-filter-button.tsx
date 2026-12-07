@@ -59,24 +59,22 @@ export function useScheduleFilterMenu({
     items.push({ id: "clear", label: t("scheduleFilterClear"), selected: false });
   }
 
-  return (
-    <FilterMenu
-      accessibilityLabel={t("scheduleFilter")}
-      active={active}
-      items={items}
-      onSelect={(id) => {
-        if (id === "clear") onClear();
-        else if (id.startsWith("kind:")) onToggleKind(id.slice(5));
-        else if (showAudience && id.startsWith("audience:")) {
-          const audience = AUDIENCE_FILTER_VALUES.find((value) => id === `audience:${value}`);
-          if (audience) onToggleAudience(audience);
-        }
-      }}
-    />
-  );
+  return {
+    accessibilityLabel: t("scheduleFilter"),
+    active,
+    items,
+    onSelect: (id: string) => {
+      if (id === "clear") onClear();
+      else if (id.startsWith("kind:")) onToggleKind(id.slice(5));
+      else if (showAudience && id.startsWith("audience:")) {
+        const audience = AUDIENCE_FILTER_VALUES.find((value) => id === `audience:${value}`);
+        if (audience) onToggleAudience(audience);
+      }
+    },
+  };
 }
 
 /** The same filter as a component, for screens that render it as a plain child. */
 export function ScheduleFilterButton(props: Parameters<typeof useScheduleFilterMenu>[0]) {
-  return useScheduleFilterMenu(props);
+  return <FilterMenu {...useScheduleFilterMenu(props)} />;
 }

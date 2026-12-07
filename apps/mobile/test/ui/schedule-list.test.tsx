@@ -28,6 +28,7 @@ jest.mock("expo-router", () => ({
 }));
 jest.mock("expo-router/stack", () => {
   const Toolbar = Object.assign(({ children }: { children?: unknown }) => children ?? null, {
+    Spacer: () => null,
     Button: ({
       accessibilityLabel,
       onPress,
