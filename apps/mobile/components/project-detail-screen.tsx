@@ -39,6 +39,7 @@ import { useColorScheme } from "@/components/useColorScheme";
 import { alert } from "@/lib/alert";
 import { ApiError, apiFetch } from "@/lib/api";
 import { compressPhotoFile, PHOTO_MAX_BYTES, savePhotoWithin } from "@/lib/compress-photo";
+import type { DiaryEntry } from "@/lib/diary";
 import { formatEventTime } from "@/lib/event-time";
 import { NO_PHOTO_TINT } from "@/lib/hero-tint";
 import { useLocale } from "@/lib/i18n";
@@ -316,7 +317,9 @@ export function ProjectReadView({
           <ProjectMembers project={project} />
         </Section>
         {project.challenges.length ? (
-          <Section title={t("projectChallenges")}>
+          <Section
+            title={t(project.challenges.length === 1 ? "projectChallenge" : "projectChallenges")}
+          >
             {project.challenges.map((challenge, index) => (
               <View key={challenge.id}>
                 {index > 0 ? <Separator /> : null}
@@ -348,14 +351,40 @@ export function ProjectReadView({
   );
 }
 
+/** The people in the reader's contacts whose profile can be opened (#935). */
+function useContactIds(): { ids: ReadonlySet<number>; error: Error | null; reload: () => void } {
+  const [ids, setIds] = useState<ReadonlySet<number>>(new Set());
+  const [error, setError] = useState<Error | null>(null);
+  const reload = useCallback(() => {
+    const read = async () => {
+      const { items } = await apiFetch<{ items: DiaryEntry[] }>("/api/me/diary");
+      setIds(new Set(items.flatMap((item) => (item.person ? [item.person.userId] : []))));
+      setError(null);
+    };
+    void read().catch((cause) => {
+      // Contacts need event access: without it the team is a list of names.
+      if (cause instanceof ApiError && cause.status === 403) return;
+      setError(cause instanceof Error ? cause : new Error(String(cause)));
+    });
+  }, []);
+  useFocusEffect(reload);
+  return { ids, error, reload };
+}
+
 function ProjectMembers({ project }: { project: NativeProject }) {
   const { t } = useLocale();
+  const router = useRouter();
+  const { ids: contacts, error, reload } = useContactIds();
   return (
     <>
       {project.members.map((member, index) => (
         <View key={member.userId}>
           {index > 0 ? <Separator inset={72} /> : null}
-          <View
+          <PressableFeedback
+            feedback="opacity"
+            disabled={!contacts.has(member.userId)}
+            accessibilityRole={contacts.has(member.userId) ? "button" : undefined}
+            onPress={() => router.push(`/people/${member.userId}`)}
             style={{
               alignItems: "center",
               flexDirection: "row",
@@ -379,9 +408,18 @@ function ProjectMembers({ project }: { project: NativeProject }) {
                 {t(member.status === "invited" ? "projectInvited" : "projectDeclined")}
               </Text>
             ) : null}
-          </View>
+            {contacts.has(member.userId) ? (
+              <SymbolView
+                accessible={false}
+                name="chevron.right"
+                size={14}
+                tintColor={colors.tertiaryLabel}
+              />
+            ) : null}
+          </PressableFeedback>
         </View>
       ))}
+      {error ? <RequestFeedback error={error} onRetry={reload} /> : null}
     </>
   );
 }
@@ -672,7 +710,9 @@ export function ProjectEditor({
             repoUrl={project.githubUrl}
             locked={submitted || !canEdit}
           />
-          <Section title={t("projectChallenges")}>
+          <Section
+            title={t(project.challenges.length === 1 ? "projectChallenge" : "projectChallenges")}
+          >
             {chosen.map((challenge) => (
               <View key={challenge.id}>
                 <NavRow

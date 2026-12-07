@@ -1556,6 +1556,18 @@ architecture: [`mobile.md`](./mobile.md).**
   placeholders, disabled content and non-text decoration. Semantic label tokens
   adapt to Increase Contrast, and readable text on tinted surfaces uses that
   surface's matching `on…Surface` foreground token.
+- **Content pages (activity, person, company) are flat (H55).** No cards,
+  colored tiles, placeholder icons, date blocks or timelines on them:
+  - A faint wash of the page's color (category, photo or logo) behind the content.
+  - One heading (`SectionTitle`), one list (`PageSection` / `RowList`) and one
+    row (`PageRow`, `components/page-section.tsx`): picture or logo when there is
+    one, title, one line under it, chevron. `ProfileRows` (people, companies) and
+    `ChallengeRow` are that row with its picture; never draw another. What belongs to a row
+    is a compact row under it, never a pill.
+  - Activities on a person or company are such rows (title, date and place).
+    The timeline and its cards belong to the agenda only.
+  - Long lists show three entries and open the rest in a glass sheet.
+  - Controls float on glass; the title joins them once it scrolls away.
 - **iOS blur is one soft edge (H55).** Wherever content scrolls under floating
   controls or a title the app draws itself (detail screens, part-height sheets),
   use `TopEdgeBlur` (`components/top-edge-blur.tsx`): a light blur that fades out

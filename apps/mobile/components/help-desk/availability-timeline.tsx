@@ -18,6 +18,8 @@ import { colors, radius } from "@/theme";
 import { AppText } from "../app-text";
 
 const TRACK_HEIGHT = 40;
+/** Read-only lines take no touches, so they need no touch-sized height. */
+const OVERVIEW_TRACK_HEIGHT = 10;
 const percent = (minutes: number) => `${(minutes / DAY_MINUTES) * 100}%` as const;
 
 /**
@@ -133,7 +135,22 @@ export function DayTrack({
   onEdit?: (index: number) => void;
 }) {
   const [width, setWidth] = useState(0);
-  return (
+  const now =
+    nowMinute === null ? null : (
+      <View
+        pointerEvents="none"
+        testID="availability-now"
+        style={{
+          backgroundColor: onTouch ? colors.label : colors.destructive,
+          bottom: onTouch ? 0 : -4,
+          left: percent(nowMinute),
+          position: "absolute",
+          top: onTouch ? 0 : -4,
+          width: onTouch ? StyleSheet.hairlineWidth * 2 : 2,
+        }}
+      />
+    );
+  const track = (
     <Pressable
       accessible={false}
       disabled={!onTouch}
@@ -143,7 +160,7 @@ export function DayTrack({
         backgroundColor: colors.elevatedSurface,
         borderCurve: "continuous",
         borderRadius: radius.chip,
-        height: TRACK_HEIGHT,
+        height: onTouch ? TRACK_HEIGHT : OVERVIEW_TRACK_HEIGHT,
         overflow: "hidden",
       }}
     >
@@ -161,7 +178,7 @@ export function DayTrack({
           }}
         />
       ) : null}
-      {[6, 12, 18].map((hour) => (
+      {(onTouch ? [6, 12, 18] : []).map((hour) => (
         <View
           key={hour}
           pointerEvents="none"
@@ -192,28 +209,25 @@ export function DayTrack({
             borderCurve: "continuous",
             borderTopLeftRadius: piece.fromPrev ? 0 : 6,
             borderTopRightRadius: piece.toNext ? 0 : 6,
-            bottom: 4,
+            bottom: onTouch ? 4 : 0,
             left: percent(piece.start),
             position: "absolute",
-            top: 4,
+            top: onTouch ? 4 : 0,
             width: percent(piece.end - piece.start),
           }}
         />
       ))}
-      {nowMinute !== null ? (
-        <View
-          pointerEvents="none"
-          style={{
-            backgroundColor: colors.label,
-            bottom: 0,
-            left: percent(nowMinute),
-            position: "absolute",
-            top: 0,
-            width: StyleSheet.hairlineWidth * 2,
-          }}
-        />
-      ) : null}
+      {onTouch ? now : null}
     </Pressable>
+  );
+  // The read-only line clips its own children, and the mark has to stick out of it.
+  return onTouch ? (
+    track
+  ) : (
+    <View>
+      {track}
+      {now}
+    </View>
   );
 }
 

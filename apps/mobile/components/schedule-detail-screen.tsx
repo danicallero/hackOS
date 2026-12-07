@@ -27,13 +27,13 @@ import { AppRefreshControl } from "@/components/app-refresh-control";
 import { FloatingBackButton } from "@/components/floating-back-button";
 import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { MarkdownText } from "@/components/markdown-text";
-import { NativeFormSheet } from "@/components/native-form-sheet";
 import {
   AndroidDetailHeader,
   EmptyState,
   LegacyHeaderIconButton,
   useAndroidDetailHeaderInset,
 } from "@/components/native-ui";
+import { SectionTitle } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
 import { ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -44,6 +44,7 @@ import {
 } from "@/components/schedule-form-modal";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { SymbolView } from "@/components/symbol";
+import { TitledGlassSheet } from "@/components/titled-glass-sheet";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { planActivityActions } from "@/lib/activity-action-plan";
 import { addActivityToCalendar } from "@/lib/activity-calendar";
@@ -81,13 +82,6 @@ const CONTENT_PADDING = 20;
 const OWNER_AVATAR = 36;
 const TITLE_PADDING = space.sm;
 /** The staff sheet's grabber and title, which scrolled content passes under. */
-const SHEET_TITLE_BAND = space.xxxl * 2;
-const sectionHeaderStyle = {
-  ...type.footnote,
-  fontWeight: "600" as const,
-  color: colors.secondaryLabel,
-  ...noTextShadow,
-};
 
 /**
  * One schedule item. As a route it owns its native header; `embedded` (the detail pane of a
@@ -506,8 +500,6 @@ export function ScheduleDetailScreen({
         >
           <Text
             accessibilityRole="header"
-            adjustsFontSizeToFit
-            minimumFontScale={0.8}
             ellipsizeMode="tail"
             numberOfLines={1}
             style={{ ...type.body, color: colors.label, fontWeight: "600" }}
@@ -654,14 +646,14 @@ export function ScheduleDetailScreen({
 
               {detailItem?.description ? (
                 <View style={{ gap: 10 }}>
-                  <Text style={sectionHeaderStyle}>{t("scheduleDescription")}</Text>
+                  <SectionTitle>{t("scheduleDescription")}</SectionTitle>
                   <MarkdownText>{detailItem.description}</MarkdownText>
                 </View>
               ) : null}
 
               {(detailItem?.speakers ?? []).length > 0 ? (
                 <View style={{ gap: space.xs }}>
-                  <Text style={sectionHeaderStyle}>{t("scheduleSpeakers")}</Text>
+                  <SectionTitle>{t("scheduleSpeakers")}</SectionTitle>
                   <ProfileRows
                     items={(detailItem?.speakers ?? []).map((speaker) => ({
                       key: String(speaker.userId),
@@ -680,7 +672,7 @@ export function ScheduleDetailScreen({
 
               {companyItems.length > 1 ? (
                 <View style={{ gap: space.xs }}>
-                  <Text style={sectionHeaderStyle}>{t("scheduleCompanies")}</Text>
+                  <SectionTitle>{t("scheduleCompanies")}</SectionTitle>
                   <ProfileRows kind="sponsor" items={companyItems} />
                 </View>
               ) : null}
@@ -690,130 +682,96 @@ export function ScheduleDetailScreen({
       </View>
 
       {staffOpen ? (
-        <NativeFormSheet
-          route="/glass-sheet"
-          onClose={() => setStaffOpen(false)}
-          content={
+        <TitledGlassSheet title={staffSheetTitle} onClose={() => setStaffOpen(false)}>
+          {staffItem ? (
             <>
-              <ScrollView
-                contentContainerStyle={{
-                  gap: space.xxl,
-                  padding: CONTENT_PADDING,
-                  paddingTop: SHEET_TITLE_BAND,
-                }}
-                contentInsetAdjustmentBehavior="never"
-                style={{ flex: 1 }}
-              >
-                {staffItem ? (
-                  <>
-                    <View style={{ gap: space.sm }}>
-                      {rsvp.error ? (
-                        <RequestFeedback error={rsvp.error} onRetry={() => void rsvp.load()} />
-                      ) : null}
-                      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
-                        <StatTile
-                          icon="person.2.fill"
-                          label={t("scheduleFilterAudience")}
-                          value={scheduleAudienceSummary(staffItem, t)}
-                        />
-                        {rsvp.count !== null ? (
-                          <StatTile
-                            icon="checkmark.circle.fill"
-                            label={t("scheduleRsvpAttending")}
-                            value={String(rsvp.count)}
-                          />
-                        ) : null}
-                        {!staffOnly && adminItem ? (
-                          <StatTile
-                            icon="qrcode"
-                            label={t("scheduleRequiresScanLabel")}
-                            value={adminItem.requiresScan ? t("yesLabel") : t("noLabel")}
-                          />
-                        ) : null}
-                        {showStaffVisibility ? (
-                          <StatTile
-                            icon="eye.fill"
-                            label={t("scheduleVisibilityLabel")}
-                            value={staffItem.visibility === "shown" ? t("yesLabel") : t("noLabel")}
-                          />
-                        ) : null}
-                        {showStaffPublishAt ? (
-                          <StatTile
-                            icon="clock.fill"
-                            label={t("schedulePublishAtLabel")}
-                            value={
-                              staffItem.publishAt
-                                ? formatEventTime(
-                                    staffItem.publishAt,
-                                    language,
-                                    { dateStyle: "medium", timeStyle: "short" },
-                                    eventZone,
-                                  )
-                                : t("accountNotSet")
-                            }
-                          />
-                        ) : null}
-                      </View>
-                    </View>
-
-                    {staffItem.notes ? (
-                      <DetailTextSection label={t("scheduleNotesLabel")} value={staffItem.notes} />
-                    ) : null}
-                  </>
+              <View style={{ gap: space.sm }}>
+                {rsvp.error ? (
+                  <RequestFeedback error={rsvp.error} onRetry={() => void rsvp.load()} />
                 ) : null}
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+                  <StatTile
+                    icon="person.2.fill"
+                    label={t("scheduleFilterAudience")}
+                    value={scheduleAudienceSummary(staffItem, t)}
+                  />
+                  {rsvp.count !== null ? (
+                    <StatTile
+                      icon="checkmark.circle.fill"
+                      label={t("scheduleRsvpAttending")}
+                      value={String(rsvp.count)}
+                    />
+                  ) : null}
+                  {!staffOnly && adminItem ? (
+                    <StatTile
+                      icon="qrcode"
+                      label={t("scheduleRequiresScanLabel")}
+                      value={adminItem.requiresScan ? t("yesLabel") : t("noLabel")}
+                    />
+                  ) : null}
+                  {showStaffVisibility ? (
+                    <StatTile
+                      icon="eye.fill"
+                      label={t("scheduleVisibilityLabel")}
+                      value={staffItem.visibility === "shown" ? t("yesLabel") : t("noLabel")}
+                    />
+                  ) : null}
+                  {showStaffPublishAt ? (
+                    <StatTile
+                      icon="clock.fill"
+                      label={t("schedulePublishAtLabel")}
+                      value={
+                        staffItem.publishAt
+                          ? formatEventTime(
+                              staffItem.publishAt,
+                              language,
+                              { dateStyle: "medium", timeStyle: "short" },
+                              eventZone,
+                            )
+                          : t("accountNotSet")
+                      }
+                    />
+                  ) : null}
+                </View>
+              </View>
 
-                {/* contactNote/owners: sent for sponsors too (public payload), so
+              {staffItem.notes ? (
+                <DetailTextSection label={t("scheduleNotesLabel")} value={staffItem.notes} />
+              ) : null}
+            </>
+          ) : null}
+
+          {/* contactNote/owners: sent for sponsors too (public payload), so
                 render straight off `detailItem` rather than gating behind
                 staffItem (staff-only), or sponsors never see the contact info
                 the API already sent them. */}
-                {detailItem?.contactNote ? (
-                  <DetailTextSection
-                    label={t("scheduleContactNoteLabel")}
-                    value={detailItem.contactNote}
-                  />
-                ) : null}
-                {detailItem?.owners ? (
-                  <DetailCard title={t("scheduleOwnersLabel")}>
-                    {detailItem.owners.length > 0 ? (
-                      detailItem.owners.map((owner) => <OwnerRow key={owner.id} owner={owner} />)
-                    ) : (
-                      <Text
-                        style={[
-                          noTextShadow,
-                          {
-                            color: colors.secondaryLabel,
-                            fontSize: type.callout.fontSize,
-                            paddingVertical: space.md,
-                          },
-                        ]}
-                      >
-                        {t("scheduleOwnersEmpty")}
-                      </Text>
-                    )}
-                  </DetailCard>
-                ) : null}
-              </ScrollView>
-              <TopEdgeBlur height={SHEET_TITLE_BAND + space.lg} />
-              <Text
-                accessibilityRole="header"
-                style={[
-                  type.headline,
-                  {
-                    color: colors.label,
-                    left: 0,
-                    position: "absolute",
-                    right: 0,
-                    textAlign: "center",
-                    top: space.xxl,
-                    zIndex: 6,
-                  },
-                ]}
-              >
-                {staffSheetTitle}
-              </Text>
-            </>
-          }
-        />
+          {detailItem?.contactNote ? (
+            <DetailTextSection
+              label={t("scheduleContactNoteLabel")}
+              value={detailItem.contactNote}
+            />
+          ) : null}
+          {detailItem?.owners ? (
+            <DetailCard title={t("scheduleOwnersLabel")}>
+              {detailItem.owners.length > 0 ? (
+                detailItem.owners.map((owner) => <OwnerRow key={owner.id} owner={owner} />)
+              ) : (
+                <Text
+                  style={[
+                    noTextShadow,
+                    {
+                      color: colors.secondaryLabel,
+                      fontSize: type.callout.fontSize,
+                      paddingVertical: space.md,
+                    },
+                  ]}
+                >
+                  {t("scheduleOwnersEmpty")}
+                </Text>
+              )}
+            </DetailCard>
+          ) : null}
+        </TitledGlassSheet>
       ) : null}
 
       {editing && adminItem ? (
@@ -866,7 +824,7 @@ function ownerDisplayName(owner: ScheduleOwner): string {
 function DetailTextSection({ label, value }: { label: string; value: string }) {
   return (
     <View style={{ gap: 10 }}>
-      <Text style={sectionHeaderStyle}>{label}</Text>
+      <SectionTitle>{label}</SectionTitle>
       <Text
         selectable
         style={[
@@ -885,7 +843,7 @@ function DetailCard({ title, children }: { title: string; children: ReactNode })
   const rows = Children.toArray(children);
   return (
     <View style={{ gap: space.sm }}>
-      <Text style={sectionHeaderStyle}>{title}</Text>
+      <SectionTitle>{title}</SectionTitle>
       <View
         style={{
           backgroundColor: washSurface ?? colors.surface,
