@@ -58,6 +58,7 @@ export function UpgradeRequiredScreen() {
           hitSlop={10}
           onPress={revealDeveloperMode}
           style={{ alignSelf: "center", padding: space.xs }}
+          testID="upgrade-required-version"
         >
           <Text
             style={{

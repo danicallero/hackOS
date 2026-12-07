@@ -8,6 +8,9 @@ import { renderMobile } from "./render";
   true;
 
 jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
+jest.mock("@/lib/api-mode", () => ({
+  useApiMode: () => ({ mode: "production", setMode: jest.fn() }),
+}));
 
 describe("UpgradeRequiredScreen (#999)", () => {
   it("blocks the app and sends the user to the store", async () => {
@@ -21,7 +24,7 @@ describe("UpgradeRequiredScreen (#999)", () => {
   it("lets the environment be changed from the version label, the only thing reachable here", async () => {
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     await renderMobile(<UpgradeRequiredScreen />);
-    const version = screen.getByLabelText(/^v?\S+/, { exact: false });
+    const version = screen.getByTestId("upgrade-required-version");
     for (let tap = 0; tap < 6; tap += 1) fireEvent.press(version);
     expect(alertSpy).not.toHaveBeenCalled();
     fireEvent.press(version);
