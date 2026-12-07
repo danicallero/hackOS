@@ -15,6 +15,7 @@ import { WhyIntro } from "@/components/onboarding/why-intro";
 import { CvViewer } from "@/components/profile/cv-viewer";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
 import {
+  blankLink,
   type GithubAccountStatus,
   OWN_CV_PATH,
   ProfileTextFields,
@@ -33,6 +34,7 @@ import { useServerResource } from "@/hooks/use-server-resource";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { ApiError, api, apiUpload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
+import { openGithubLink } from "@/lib/github-link";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 import { showErrorToast, toast } from "@/lib/toast";
@@ -141,7 +143,14 @@ export function PublicProfileCard({
   const latest = data && (!saved || data.generation >= saved.generation) ? data : saved;
   const profile = latest?.profile ?? null;
   const stored = profile ? settingsFrom(profile) : null;
-  const initialSettings = onboarding && stored ? { ...stored, directoryVisible: true } : stored;
+  const initialSettings =
+    onboarding && stored
+      ? {
+          ...stored,
+          directoryVisible: true,
+          socials: stored.socials.length ? stored.socials : [blankLink()],
+        }
+      : stored;
   const settings = edits ?? initialSettings;
   const dirty = Boolean(
     initialSettings && settings && !sameSettings(settings, initialSettings, helperPublished),
@@ -152,7 +161,26 @@ export function PublicProfileCard({
     (signal) => api.get<GithubAccountStatus>("/api/me/github", { signal }),
     { enabled: fieldsOpen },
   );
-  useUnsavedChangesGuard(dirty);
+  // Linking GitHub leaves the page: edits wait in this tab's storage for the return.
+  const [linking, setLinking] = useState(false);
+  const draftKey = me ? `github-link:${onboarding ? "onboarding" : "profile"}:${me.id}` : null;
+  useUnsavedChangesGuard(dirty && !linking);
+
+  useEffect(() => {
+    if (!draftKey) return;
+    const draft = sessionStorage.getItem(draftKey);
+    if (!draft) return;
+    sessionStorage.removeItem(draftKey);
+    setEdits((JSON.parse(draft) as { edits: Settings | null }).edits);
+    setPhase("about");
+  }, [draftKey]);
+
+  // Back from GitHub can restore this page from the browser's cache, still "leaving".
+  useEffect(() => {
+    const restore = (event: PageTransitionEvent) => event.persisted && setLinking(false);
+    window.addEventListener("pageshow", restore);
+    return () => window.removeEventListener("pageshow", restore);
+  }, []);
 
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -256,6 +284,7 @@ export function PublicProfileCard({
           showSurname: settings.showSurname,
           showPhoto: settings.showPhoto,
           showProject: settings.showProject,
+          showGithub: settings.showGithub,
           headline: settings.headline.trim() || null,
           locationNote: settings.locationNote.trim() || null,
           bio: settings.bio.trim() || null,
@@ -277,6 +306,19 @@ export function PublicProfileCard({
     }
   }
   if (onboarding?.saveDraft) onboarding.saveDraft.current = dirty ? saveDraft : null;
+
+  async function linkGithub() {
+    if (!draftKey) return;
+    setLinking(true);
+    sessionStorage.setItem(draftKey, JSON.stringify({ edits }));
+    try {
+      await openGithubLink(onboarding ? "onboarding" : "public-profile");
+    } catch (err) {
+      sessionStorage.removeItem(draftKey);
+      setLinking(false);
+      toast.error(apiErrorText(err, t, t("githubLinkFailed")), { compactTitle: "GitHub" });
+    }
+  }
 
   const _hasCv = profile.cv !== null;
   return (
@@ -414,8 +456,11 @@ export function PublicProfileCard({
                 <ProfileTextFields
                   settings={settings}
                   onChange={update}
-                  ownAccount
-                  githubStatus={githubStatus.data ?? null}
+                  github={{
+                    status: githubStatus.data ?? null,
+                    linking,
+                    onLink: () => void linkGithub(),
+                  }}
                   className={
                     onboarding
                       ? "grid items-start gap-4 sm:grid-cols-2"

@@ -3,7 +3,7 @@ import { handleOf, SOCIAL_HANDLE_PREFIX, urlForHandle } from "@hackos/shared/soc
 import { FilePdfIcon } from "@phosphor-icons/react/dist/csr/FilePdf";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { useId, useState } from "react";
+import { useId } from "react";
 import { IconButton } from "@/components/common/icon-button";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { CvViewer } from "@/components/profile/cv-viewer";
@@ -20,8 +20,6 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { api } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import {
   type DirectoryEntry,
   SOCIAL_KINDS,
@@ -31,7 +29,6 @@ import {
   type SocialLink,
 } from "@/lib/directory";
 import { type MessageKey, useLocale } from "@/lib/i18n";
-import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 /**
@@ -174,15 +171,13 @@ export function ProfileTextFields({
   settings,
   onChange,
   className,
-  ownAccount = false,
-  githubStatus,
+  github,
 }: {
   settings: Settings;
   onChange: (patch: Partial<Settings>) => void;
   className: string;
   /** Own profile only: shows the member's linked GitHub account as their GitHub link. */
-  ownAccount?: boolean;
-  githubStatus?: GithubAccountStatus | null;
+  github?: GithubLink;
 }) {
   const { t } = useLocale();
   return (
@@ -207,8 +202,7 @@ export function ProfileTextFields({
       <LinksEditor
         links={settings.socials}
         onChange={(socials) => onChange({ socials })}
-        ownAccount={ownAccount}
-        githubStatus={githubStatus}
+        github={github}
         showGithub={settings.showGithub}
         onShowGithubChange={(showGithub) => onChange({ showGithub })}
       />
@@ -352,6 +346,13 @@ export interface GithubAccountStatus {
   login: string | null;
 }
 
+export interface GithubLink {
+  status: GithubAccountStatus | null;
+  /** True while leaving for GitHub. */
+  linking: boolean;
+  onLink: () => void;
+}
+
 /** GitHub comes from the linked GitHub account, not from a typed address. */
 const LINK_KINDS = SOCIAL_KINDS.filter((kind) => kind !== "github");
 
@@ -359,80 +360,72 @@ function GithubAccountRow({
   status,
   showGithub,
   onShowGithubChange,
+  linking,
+  onLink,
 }: {
-  status: GithubAccountStatus | null;
+  status: GithubAccountStatus;
   showGithub: boolean;
   onShowGithubChange: (showGithub: boolean) => void;
+  linking: boolean;
+  onLink: () => void;
 }) {
   const { t } = useLocale();
   const visibilityId = useId();
-  const [busy, setBusy] = useState(false);
-  if (!status?.configured) return null;
   const login = status.login;
-  if (login) {
-    return (
-      <li className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[10rem_minmax(0,1fr)_auto]">
-        <div className="flex h-10 min-w-0 items-center gap-2 rounded-control border border-input bg-background px-3 text-sm">
-          <SOCIAL_ICON.github
-            aria-hidden="true"
-            className="text-muted-foreground size-4 shrink-0"
-          />
-          <span className="truncate">{t("socialGithub")}</span>
-        </div>
-        <Input
-          className="col-span-2 row-start-2 min-w-0 sm:col-span-1 sm:col-start-2 sm:row-start-1"
-          value={`https://github.com/${login}`}
-          readOnly
-          aria-label={t("publicProfileLinkUrl")}
-        />
-        <div className="flex min-w-0 items-center justify-end gap-2">
-          <Label htmlFor={visibilityId} className="min-w-0 text-sm leading-tight">
+  return (
+    <div className="rounded-surface flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 border px-4 py-2">
+      <SOCIAL_ICON.github aria-hidden="true" className="size-5 shrink-0" />
+      <div className="min-w-0 flex-1 text-sm">
+        <p className="font-medium">{t("socialGithub")}</p>
+        {login && (
+          <a
+            href={`https://github.com/${login}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-muted-foreground block truncate underline-offset-4 hover:underline"
+          >
+            @{login}
+          </a>
+        )}
+      </div>
+      {login ? (
+        <div className="flex items-center gap-2">
+          <Label htmlFor={visibilityId} className="font-normal">
             {t("publicProfileShowGithub")}
           </Label>
           <Switch id={visibilityId} checked={showGithub} onCheckedChange={onShowGithubChange} />
         </div>
-      </li>
-    );
-  }
-  return (
-    <li className="flex min-w-0 items-center gap-2">
-      <SOCIAL_ICON.github aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true);
-          try {
-            const { url } = await api.post<{ url: string }>("/api/me/github/authorize", {});
-            window.location.assign(url);
-          } catch (err) {
-            toast.error(apiErrorText(err, t, t("couldNotLoadProject")), {
-              compactTitle: "GitHub",
-            });
-            setBusy(false);
-          }
-        }}
-      >
-        {t("githubLinkAccount")}
-      </Button>
-    </li>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={linking}
+          loading={linking}
+          onClick={onLink}
+        >
+          {t("githubLinkAccount")}
+        </Button>
+      )}
+    </div>
   );
+}
+
+/** An empty row to type into; it is never saved while its address is blank. */
+export function blankLink(): EditableLink {
+  return { id: "blank", kind: nextKind([]), url: "" };
 }
 
 function LinksEditor({
   links,
   onChange,
-  ownAccount,
-  githubStatus,
+  github,
   showGithub,
   onShowGithubChange,
 }: {
   links: EditableLink[];
   onChange: (links: EditableLink[]) => void;
-  ownAccount: boolean;
-  githubStatus?: GithubAccountStatus | null;
+  github?: GithubLink;
   showGithub: boolean;
   onShowGithubChange: (showGithub: boolean) => void;
 }) {
@@ -450,15 +443,17 @@ function LinksEditor({
           {links.length}/{SOCIALS_MAX}
         </span>
       </div>
-      {(links.length > 0 || (ownAccount && githubStatus?.configured)) && (
+      {github?.status?.configured && (
+        <GithubAccountRow
+          status={github.status}
+          showGithub={showGithub}
+          onShowGithubChange={onShowGithubChange}
+          linking={github.linking}
+          onLink={github.onLink}
+        />
+      )}
+      {links.length > 0 && (
         <ul className="space-y-2">
-          {ownAccount && (
-            <GithubAccountRow
-              status={githubStatus ?? null}
-              showGithub={showGithub}
-              onShowGithubChange={onShowGithubChange}
-            />
-          )}
           {links.map((link) => {
             const Icon = SOCIAL_ICON[link.kind];
             return (

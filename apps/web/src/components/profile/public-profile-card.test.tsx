@@ -183,19 +183,11 @@ describe("PublicProfileCard", () => {
           ),
     );
     await render(<PublicProfileCard />);
-    expect(
-      container.querySelector<HTMLInputElement>(
-        'input[aria-label="publicProfileLinkUrl"][readonly]',
-      )?.value,
-    ).toBe("https://github.com/maria");
+    expect(container.querySelector("a[href='https://github.com/maria']")?.textContent).toBe(
+      "@maria",
+    );
     expect(container.textContent).not.toContain("githubLinkAccount");
     expect(container.querySelectorAll("[aria-label=publicProfileLinkKind]")).toHaveLength(1);
-    const links = container.querySelectorAll("fieldset ul:not(.divide-y)");
-    expect(links[0]?.querySelectorAll(":scope > li")).toHaveLength(2);
-    const githubUrl = container.querySelector<HTMLInputElement>(
-      'input[aria-label="publicProfileLinkUrl"][readonly]',
-    );
-    expect(githubUrl?.value).toBe("https://github.com/maria");
 
     const user = userEvent.setup();
     await act(async () => user.click(byLabel("publicProfileShowGithub") as HTMLButtonElement));
@@ -450,6 +442,17 @@ describe("PublicProfileCard", () => {
     expect(byLabel("publicProfileShareCv")).not.toBeNull();
     // The file saved itself; the form has nothing new to save.
     expect(submit()?.disabled).toBe(true);
+  });
+
+  it("offers one empty link in the journey that can be removed and is never saved (H18)", async () => {
+    vi.mocked(api.get).mockResolvedValue(profile());
+    vi.mocked(api.put).mockResolvedValue(profile({ directoryVisible: true }));
+    await render(<PublicProfileCard onboarding={{ onFinished: vi.fn(), onLater: vi.fn() }} />);
+    await press("networkingOnboardingSetUp");
+    await press("onboardingNext");
+    expect(container.querySelectorAll("[aria-label=publicProfileLinkKind]")).toHaveLength(1);
+    await press("networkingOnboardingCreate");
+    expect(vi.mocked(api.put).mock.calls[0]?.[1]).toMatchObject({ socials: [] });
   });
 
   it("explains first, then Set up my profile opens the form and Create saves sharing without an early write", async () => {

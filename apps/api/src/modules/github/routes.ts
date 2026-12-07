@@ -5,7 +5,7 @@ import { z } from "zod";
 import { config } from "../../config.js";
 import { pool } from "../../db/pool.js";
 import { requireAuth, requireCapability } from "../../lib/capabilities.js";
-import { BadRequestError, UnauthorizedError } from "../../lib/errors.js";
+import { AppError, BadRequestError, UnauthorizedError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { routeAccessOption } from "../../lib/route-policy.js";
 import { sharedCache } from "../../lib/shared-cache.js";
@@ -16,6 +16,8 @@ import {
   authorizeUrl,
   exchangeUserCode,
   installUrl,
+  RETURN_PATHS,
+  type ReturnTo,
   signState,
   verifyState,
   verifyWebhookSignature,
@@ -120,7 +122,9 @@ export function registerGithubRoutes(app: FastifyInstance) {
     userId: number,
     query: { code: string; state: string; installation_id?: number },
   ): Promise<
-    { kind: "install"; url: string } | { kind: "profile" } | { kind: "select"; repoId: number }
+    | { kind: "install"; url: string }
+    | { kind: "profile"; returnTo: ReturnTo }
+    | { kind: "select"; repoId: number }
   > {
     assertGithubConfigured();
     const state = verifyState(query.state);
@@ -129,7 +133,7 @@ export function registerGithubRoutes(app: FastifyInstance) {
     if (state.repoId == null) {
       await saveAccount(userId, account);
       await saveInstallations(userId, account.installationIds);
-      return { kind: "profile" };
+      return { kind: "profile", returnTo: state.returnTo };
     }
     await assertActiveMember(userId, state.repoId);
     if (query.installation_id == null) {
@@ -173,19 +177,36 @@ export function registerGithubRoutes(app: FastifyInstance) {
       schema: {
         querystring: z.object({
           installation_id: z.coerce.number().int().positive().optional(),
-          code: z.string().min(1),
+          code: z.string().min(1).optional(),
+          error: z.string().optional(),
           state: z.string().min(1),
         }),
         summary: "GitHub App installation callback",
         description:
-          "Verifies the signed state against the signed-in member, exchanges the OAuth code to learn the GitHub account, requires that account to own the installation, then redirects to the project page. Without a session it redirects to the login page, which returns here afterwards. A flow started in the mobile app redirects to the app's URL scheme instead, untouched.",
+          "Verifies the signed state against the signed-in member, exchanges the OAuth code to learn the GitHub account, requires that account to own the installation, then redirects to the project page. An account-only link returns to the page it started from with `github=linked`, `github=cancelled` (authorization declined) or `github=failed`. Without a session it redirects to the login page, which returns here afterwards. A flow started in the mobile app redirects to the app's URL scheme instead, untouched.",
       },
     },
     async (q, reply) => {
-      const outcome = await completeLink(actor(q.userId), q.query);
+      const userId = actor(q.userId);
+      const state = verifyState(q.query.state);
+      if (state.userId !== userId) throw new BadRequestError("Invalid GitHub link state");
+      const back = (result: "linked" | "cancelled" | "failed") =>
+        reply.redirect(`${config.WEB_URL}${RETURN_PATHS[state.returnTo]}&github=${result}`);
+      const { code } = q.query;
+      if (!code) {
+        if (state.repoId == null) return back("cancelled");
+        return reply.redirect(`${config.WEB_URL}/my-project/${state.repoId}`);
+      }
+      let outcome: Awaited<ReturnType<typeof completeLink>>;
+      try {
+        outcome = await completeLink(userId, { ...q.query, code });
+      } catch (err) {
+        if (state.repoId != null || !(err instanceof AppError)) throw err;
+        q.log.warn({ err }, "GitHub account link failed");
+        return back("failed");
+      }
       if (outcome.kind === "install") return reply.redirect(outcome.url);
-      if (outcome.kind === "profile")
-        return reply.redirect(`${config.WEB_URL}/settings/profile?github=linked`);
+      if (outcome.kind === "profile") return back("linked");
       return reply.redirect(`${config.WEB_URL}/my-project/${outcome.repoId}?github=select`);
     },
   );
@@ -238,18 +259,21 @@ export function registerGithubRoutes(app: FastifyInstance) {
       ...memberGlobal,
       schema: {
         body: z
-          .object({ app: z.boolean().optional(), selectAccount: z.boolean().optional() })
+          .object({
+            app: z.boolean().optional(),
+            selectAccount: z.boolean().optional(),
+            returnTo: z.enum(Object.keys(RETURN_PATHS) as [ReturnTo, ...ReturnTo[]]).optional(),
+          })
           .optional(),
         summary: "Start linking my GitHub account",
         description:
-          "Returns the GitHub authorization URL, bound by a signed 15-minute state to the member. The callback stores the GitHub login so commits and pull requests are ranked under the member's name; linking again replaces the previous login. `selectAccount: true` asks GitHub to let the member pick another account.",
+          "Returns the GitHub authorization URL, bound by a signed 15-minute state to the member. The callback stores the GitHub login so commits and pull requests are ranked under the member's name; linking again replaces the previous login. `selectAccount: true` asks GitHub to let the member pick another account; `returnTo` names the web page the callback returns to (default `account`).",
       },
     },
     async (q) => {
       assertGithubConfigured();
-      return {
-        url: authorizeUrl(signState(actor(q.userId), null, q.body?.app), q.body?.selectAccount),
-      };
+      const state = signState(actor(q.userId), null, q.body?.app, q.body?.returnTo);
+      return { url: authorizeUrl(state, q.body?.selectAccount) };
     },
   );
 

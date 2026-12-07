@@ -32,6 +32,7 @@ import { RsvpStep } from "@/components/onboarding/rsvp-step";
 import { Button } from "@/components/ui/button";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
+import { useGithubReturn } from "@/lib/github-link";
 import { pickText, useLocale } from "@/lib/i18n";
 import {
   APP_HOME_PATH,
@@ -61,6 +62,7 @@ export function OnboardingFlow() {
   const { t, language } = useLocale();
   const router = useRouter();
   const params = useSearchParams();
+  useGithubReturn();
   const { me, refresh } = useSessionContext();
   // Where Later and Finish return: the page the person came for, else the app home.
   const leaveTo = safeReturnPath(params.get("next"), APP_HOME_PATH);
