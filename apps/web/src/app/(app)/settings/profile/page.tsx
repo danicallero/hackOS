@@ -13,6 +13,7 @@ import { PublicProfileCard } from "@/components/profile/public-profile-card";
 import { WalletSection } from "@/components/profile/wallet-section";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
+import { useGithubReturn } from "@/lib/github-link";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 import type { Me } from "@/lib/types";
@@ -57,6 +58,7 @@ function ProfileSettings({ me, isPureApplicant }: { me: Me; isPureApplicant: boo
   // switching; tabs never opened do not fetch their data (#1227).
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set([tab]));
   if (!visited.has(tab)) setVisited(new Set([...visited, tab]));
+  useGithubReturn();
   const [dirty, setDirty] = useState<Record<EditableSection, boolean>>({
     personal: false,
     prefs: false,

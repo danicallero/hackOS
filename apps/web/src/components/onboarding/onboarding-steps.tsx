@@ -1,6 +1,7 @@
 "use client";
 
 import type { OnboardingAction, OnboardingStep } from "@hackos/shared/onboarding";
+import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import { CalendarCheckIcon } from "@phosphor-icons/react/dist/csr/CalendarCheck";
 import { ChatsCircleIcon } from "@phosphor-icons/react/dist/csr/ChatsCircle";
 import { HandHeartIcon } from "@phosphor-icons/react/dist/csr/HandHeart";
@@ -16,7 +17,9 @@ import {
 } from "react";
 import { AvailabilityEditor } from "@/app/(app)/help-desk/availability-editor";
 import { ContextualError } from "@/components/common/contextual-error";
+import { QrCode } from "@/components/common/qr-code";
 import { Spinner } from "@/components/common/spinner";
+import { WalletButtons } from "@/components/common/wallet-buttons";
 import { Confetti } from "@/components/onboarding/confetti";
 import {
   emailChoiceItems,
@@ -30,7 +33,6 @@ import { MentorProfileEditor } from "@/components/profile/mentor-profile-editor"
 import { PersonalDetails } from "@/components/profile/personal-details";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
 import { PublicProfileCard } from "@/components/profile/public-profile-card";
-import { WalletSection } from "@/components/profile/wallet-section";
 import { Button } from "@/components/ui/button";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -40,6 +42,7 @@ import { logisticsApi } from "@/lib/logistics";
 import { notificationsApi, type PreferencesResponse } from "@/lib/notifications";
 import type { OnboardingState } from "@/lib/onboarding";
 import { useSessionContext } from "@/lib/session";
+import { cn } from "@/lib/utils";
 
 /** What every step receives: the decision callback and which decisions the server allows. */
 export interface StepProps {
@@ -200,7 +203,6 @@ export function ProfileStep(props: StepProps & { part: "identity" | "dietary" })
 
 /** Create, decline and later are three distinct persisted answers; consent is only the explicit create. */
 export function NetworkingStep({ decide }: StepProps) {
-  const { me } = useSessionContext();
   // Leaving with edits keeps them as a draft; only the explicit Create is consent.
   const [dirty, setDirty] = useState(false);
   const saveDraft = useRef<(() => Promise<boolean>) | null>(null);
@@ -446,20 +448,28 @@ export const APP_STORE_LINKS = {
   ios: "https://apps.apple.com/es/app/hackudc-os/id6790912214",
 } as const;
 
-/** Store badges as quiet outline buttons; both open in a new tab. */
-export function StoreLinks() {
+/** Official store badges; neither store ships a Galician one, so `gl` uses Spanish. */
+export function StoreLinks({ className }: { className?: string }) {
+  const { language } = useLocale();
+  const artwork = language === "es" || language === "gl" ? "es" : "en";
+  const stores = [
+    { href: APP_STORE_LINKS.ios, name: "App Store", src: `app-store-${artwork}.svg` },
+    { href: APP_STORE_LINKS.android, name: "Google Play", src: `google-play-${artwork}.png` },
+  ];
   return (
-    <div className="flex flex-wrap gap-2">
-      <Button asChild variant="outline" size="sm">
-        <a href={APP_STORE_LINKS.ios} target="_blank" rel="noopener noreferrer">
-          App Store
+    <div className={cn("flex flex-wrap items-center gap-3", className)}>
+      {stores.map((store) => (
+        <a
+          key={store.name}
+          href={store.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="button-interaction inline-flex rounded-md"
+        >
+          {/* biome-ignore lint/performance/noImgElement: official store badge, must not be re-processed by next/image */}
+          <img src={`/store-badges/${store.src}`} alt={store.name} className="h-10 w-auto" />
         </a>
-      </Button>
-      <Button asChild variant="outline" size="sm">
-        <a href={APP_STORE_LINKS.android} target="_blank" rel="noopener noreferrer">
-          Google Play
-        </a>
-      </Button>
+      ))}
     </div>
   );
 }
@@ -470,17 +480,15 @@ export function GetTheApp() {
   return (
     <section
       aria-labelledby="onboarding-app"
-      className="bg-muted/50 space-y-3 rounded-surface px-4 py-4"
+      className="flex flex-col items-center justify-center gap-4 p-6 text-center"
     >
-      <div className="min-w-0 space-y-1">
+      <div className="space-y-1">
         <h2 id="onboarding-app" className="type-section-title">
           {t("onboardingGetApp")}
         </h2>
-        <p className="text-muted-foreground max-w-prose text-sm text-pretty">
-          {t("onboardingGetAppBody")}
-        </p>
+        <p className="text-muted-foreground text-sm text-pretty">{t("onboardingGetAppBody")}</p>
       </div>
-      <StoreLinks />
+      <StoreLinks className="justify-center" />
     </section>
   );
 }
@@ -494,9 +502,9 @@ export function CompletionStep({
 }: StepProps & { state: OnboardingState; onOpenStep: (step: OnboardingStep) => void }) {
   const { t } = useLocale();
   const { me, isPureApplicant } = useSessionContext();
-  // The Wallet block appears only when there is a ticket or badge to add.
+  // The ticket appears only when there is one to add.
   const ticket = useServerResource(["me-ticket"], () => logisticsApi.myTicket());
-  const hasPass = Boolean(ticket.data?.ticketToken);
+  const showPass = me?.hasEventAccess && !isPureApplicant && Boolean(ticket.data?.ticketToken);
   const open = state.steps.filter(
     (step) =>
       step.step !== "completion" &&
@@ -511,13 +519,28 @@ export function CompletionStep({
           <p className="text-lg text-pretty">{t("onboardingCompletionBody")}</p>
         </>
       )}
-      <div className="grid items-start gap-6 md:grid-cols-[auto_1fr]">
-        {me?.hasEventAccess && !isPureApplicant && hasPass && (
-          <section aria-labelledby="onboarding-wallet" className="space-y-3">
+      <div
+        className={cn(
+          "rounded-surface bg-card divide-border/60 grid divide-y border",
+          showPass && "md:grid-cols-2 md:divide-x md:divide-y-0",
+        )}
+      >
+        {showPass && ticket.data?.ticketToken && (
+          <section
+            aria-labelledby="onboarding-wallet"
+            className="flex flex-col items-center gap-4 p-6"
+          >
             <h2 id="onboarding-wallet" className="type-section-title">
-              {t("onboardingGetTicket")}
+              {t("entranceTicket")}
             </h2>
-            <WalletSection ticketOnly />
+            <QrCode
+              value={ticket.data.ticketToken}
+              label={t("entranceTicket")}
+              variant="plain"
+              showLabel={false}
+              showValue={false}
+            />
+            <WalletButtons purpose="ticket" className="justify-center" />
           </section>
         )}
         <GetTheApp />
@@ -527,27 +550,33 @@ export function CompletionStep({
           <h2 id="onboarding-open" className="type-label text-muted-foreground">
             {t("onboardingStillOpen")}
           </h2>
-          <ul className="divide-y divide-border/60 rounded-surface border">
+          <ul className="flex flex-wrap gap-2">
             {open.map((step) => (
-              <li key={step.step} className="flex items-center justify-between gap-3 px-4 py-2">
-                <span>{t(STEP_TITLES[step.step])}</span>
-                <Button type="button" variant="ghost" onClick={() => onOpenStep(step.step)}>
-                  {t("onboardingFinishStep")}
+              <li key={step.step}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onOpenStep(step.step)}
+                >
+                  {t(STEP_TITLES[step.step])}
+                  <ArrowRightIcon aria-hidden="true" />
                 </Button>
               </li>
             ))}
           </ul>
         </section>
       )}
-      <p className="text-muted-foreground text-sm text-pretty">
-        {t("onboardingEditLater")}{" "}
-        <Link className="underline underline-offset-4" href="/settings/profile">
-          {t("myProfile")}
-        </Link>
-      </p>
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <p className="text-muted-foreground text-sm text-pretty">
+          {t("onboardingEditLater")}{" "}
+          <Link className="underline underline-offset-4" href="/settings/profile">
+            {t("myProfile")}
+          </Link>
+        </p>
         <Button
           type="button"
+          className="ml-auto"
           disabled={pending}
           loading={pending}
           onClick={() => decide("complete")}

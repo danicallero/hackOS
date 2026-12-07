@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
+import { openGithubLink } from "@/lib/github-link";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 
@@ -31,7 +32,7 @@ export function GithubRow() {
       if (success) toast.success(success, { compactTitle: "GitHub" });
       status.reload();
     } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotLoadProject")), { compactTitle: "GitHub" });
+      toast.error(apiErrorText(err, t, t("githubLinkFailed")), { compactTitle: "GitHub" });
     } finally {
       setBusy(false);
     }
@@ -61,14 +62,7 @@ export function GithubRow() {
           variant="outline"
           size="sm"
           disabled={busy}
-          onClick={() =>
-            run(async () => {
-              const { url } = await api.post<{ url: string }>("/api/me/github/authorize", {
-                selectAccount: true,
-              });
-              window.location.assign(url);
-            })
-          }
+          onClick={() => run(() => openGithubLink("account", true))}
         >
           {login ? t("githubLinkAnother") : t("githubLinkAccount")}
         </Button>
