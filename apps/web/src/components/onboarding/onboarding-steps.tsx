@@ -446,11 +446,12 @@ export function ShareStep({ decide }: StepProps) {
 export const APP_STORE_LINKS = {
   android: "https://play.google.com/store/apps/details?id=com.hackudc.os",
   ios: "https://apps.apple.com/es/app/hackudc-os/id6790912214",
+  apk: "https://github.com/danicallero/hackOS/releases/download/android-apk/hackos.apk",
 } as const;
 
 /** Official store badges; neither store ships a Galician one, so `gl` uses Spanish. */
 export function StoreLinks({ className }: { className?: string }) {
-  const { language } = useLocale();
+  const { t, language } = useLocale();
   const artwork = language === "es" || language === "gl" ? "es" : "en";
   const stores = [
     { href: APP_STORE_LINKS.ios, name: "App Store", src: `app-store-${artwork}.svg` },
@@ -470,6 +471,9 @@ export function StoreLinks({ className }: { className?: string }) {
           <img src={`/store-badges/${store.src}`} alt={store.name} className="h-10 w-auto" />
         </a>
       ))}
+      <Button asChild variant="link" size="sm">
+        <a href={APP_STORE_LINKS.apk}>{t("onboardingDownloadApk")}</a>
+      </Button>
     </div>
   );
 }

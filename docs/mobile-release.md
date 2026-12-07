@@ -65,6 +65,24 @@ falls back to the event website.
 | --- | --- | --- | --- | --- | --- |
 | 0 | — | — | — | — | nothing yet |
 
+## Android APK download
+
+The web's "Download APK" link (`APP_STORE_LINKS.apk`) serves `hackos.apk` from
+the GitHub release tagged `android-apk`, which is never marked latest. For each
+Play release, download the signed universal APK from Play Console (App bundle
+explorer → Downloads), so sideloaded installs can still update from Play, and
+replace the asset:
+
+```sh
+cp <downloaded>.apk hackos.apk
+gh release upload android-apk hackos.apk --clobber
+```
+
+Then update the version and SHA-256 in the release notes
+(`gh release edit android-apk --notes …`). An APK older than
+`MOBILE_MIN_BUILD_ANDROID` is rejected by the API, so upload before raising the
+floor.
+
 ## No AVIF decoder on iOS
 
 `expo-image` runs with `disableLibdav1d` (`app.json`), which saves about 4 MB

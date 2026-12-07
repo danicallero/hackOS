@@ -4123,6 +4123,7 @@
   "onboardingContinue": "Continue",
   "onboardingDone": "Finish",
   "onboardingStepOf": "Step {n} of {total}",
+  "onboardingDownloadApk": "Download APK",
   "onboardingGetApp": "Get the app",
   "onboardingGetAppBody": "Schedule, live queue and notifications.",
   "publicProfileExplainScreensBody": "While shared, your name and connections also appear on event screens, which can be photographed.",
