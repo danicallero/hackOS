@@ -18,6 +18,7 @@ event's deployment must replace them with its own before going live.
 | Auth and error illustration | `apps/web/src/lib/brand-artwork.ts`, `apps/web/public/brand`, `apps/web/public/errors` |
 | Cookie notice, onboarding and share-card art | `apps/web/public/ursula-cookie.png`, `apps/web/public/onboarding` |
 | Mascot avatars | `packages/shared/src/mascot-avatars.ts`, `packages/shared/assets/avatars` |
+| Store identity: bundle/package `com.hackudc.os`, App Store ID | `apps/mobile/app.json`, `apps/mobile/eas.json` (`ascAppId`), `apps/mobile/lib/env.ts` (override `EXPO_PUBLIC_IOS_APP_STORE_ID`) |
 | Wallet pass, certificate and email art | `apps/api/assets`, `apps/api/src/modules/notifications/templates.ts` |
 
 Not every entry above is configurable yet: the auth and error artwork is

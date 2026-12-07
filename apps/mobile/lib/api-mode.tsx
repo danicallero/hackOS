@@ -3,6 +3,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useS
 import { configureAuthClient, signOutForEnvironmentChange } from "./auth-client";
 import { DEVELOPMENT_API_URL, LOCAL_API_URL_OVERRIDE, PRODUCTION_API_URL, setApiUrl } from "./env";
 import { clearApiEnvironmentData } from "./storage-usage";
+import { resetUpgradeRequired } from "./upgrade-required";
 
 export type ApiMode = "development" | "production";
 
@@ -76,6 +77,8 @@ export function ApiModeProvider({ children }: { children: ReactNode }) {
       }
       await SecureStore.setItemAsync(STORAGE_KEY, nextMode);
       applyApiMode(nextMode);
+      // The other server has its own minimum build: the block was for the old one.
+      resetUpgradeRequired();
       setModeState(nextMode);
     },
     [mode],

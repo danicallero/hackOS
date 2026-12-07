@@ -346,12 +346,15 @@ export function AuthButton({
   onPress,
   disabled = false,
   busy = false,
+  capsule = false,
   testID,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   busy?: boolean;
+  /** A lone primary action on a state screen is a capsule; form buttons keep the control radius. */
+  capsule?: boolean;
   testID?: string;
 }) {
   return (
@@ -368,7 +371,7 @@ export function AuthButton({
         alignItems: "center",
         backgroundColor: colors.primaryAction,
         borderCurve: "continuous",
-        borderRadius: radius.control,
+        borderRadius: capsule ? radius.full : radius.control,
         flexDirection: "row",
         gap: space.sm,
         justifyContent: "center",

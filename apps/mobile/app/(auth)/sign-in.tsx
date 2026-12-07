@@ -6,7 +6,6 @@ import { AuthAlert, AuthButton, AuthField, AuthHeader, AuthScreen } from "@/comp
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
-import { useApiMode } from "@/lib/api-mode";
 import { appVersionLabel } from "@/lib/app-version";
 import { signIn, signOut } from "@/lib/auth-client";
 import { EVENT_WEBSITE_DISPLAY, EVENT_WEBSITE_URL } from "@/lib/env";
@@ -20,13 +19,13 @@ import {
 } from "@/lib/removal-progress";
 import { getSignInEmailDraft, setSignInEmailDraft } from "@/lib/sign-in-draft";
 import type { PublicEvent } from "@/lib/types";
+import { useApiModeSwitcher } from "@/lib/use-api-mode-switcher";
 import { colors, type } from "@/theme";
 
 export default function SignInScreen() {
   const router = useRouter();
   const { accessDenied } = useLocalSearchParams<{ accessDenied?: string }>();
   const { t } = useLocale();
-  const { mode, setMode } = useApiMode();
   const { refetch } = useMeActions();
   const emailRef = useRef<TextInput>(null);
   const passwordRef = useRef<TextInput>(null);
@@ -40,15 +39,7 @@ export default function SignInScreen() {
   const [error, setError] = useState<string | null>(null);
   const [event, setEvent] = useState<PublicEvent | null>(null);
   const [removalProgress, setRemovalProgress] = useState<AccountRemovalProgress | null>(null);
-  const developerTapCount = useRef(0);
-  const developerTapTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(
-    () => () => {
-      if (developerTapTimeout.current) clearTimeout(developerTapTimeout.current);
-    },
-    [],
-  );
+  const revealDeveloperMode = useApiModeSwitcher();
 
   useEffect(() => {
     let active = true;
@@ -143,34 +134,6 @@ export default function SignInScreen() {
     } finally {
       setSubmitting(false);
     }
-  }
-
-  function revealDeveloperMode() {
-    developerTapCount.current += 1;
-    if (developerTapTimeout.current) clearTimeout(developerTapTimeout.current);
-    developerTapTimeout.current = setTimeout(() => {
-      developerTapCount.current = 0;
-    }, 2_000);
-    if (developerTapCount.current < 7) return;
-    developerTapCount.current = 0;
-    alert(
-      t("apiModeTitle"),
-      mode === "development" ? t("apiModeProductionBody") : t("apiModeDevelopmentBody"),
-      [
-        { text: t("cancel"), style: "cancel" },
-        {
-          text: t("apiModeSwitch"),
-          onPress: () => {
-            void setMode(mode === "development" ? "production" : "development").catch((error) => {
-              alert(
-                t("apiModeTitle"),
-                `${t("apiModeSwitchError")}\n${error instanceof Error ? error.message : String(error)}`,
-              );
-            });
-          },
-        },
-      ],
-    );
   }
 
   return (
