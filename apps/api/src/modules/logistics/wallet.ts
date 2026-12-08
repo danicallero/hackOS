@@ -5,11 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { EVENTS } from "@hackos/shared/events";
-import {
-  resolvePassFieldLabels,
-  resolvePassFieldVisibility,
-} from "@hackos/shared/wallet-pass-labels";
-import { WALLET_ACTION_LABELS } from "@hackos/shared/wallet-settings";
 import type { preHandlerHookHandler } from "fastify";
 import { config } from "../../config.js";
 import { pool, withTransaction } from "../../db/pool.js";
@@ -21,31 +16,17 @@ import {
   UnauthorizedError,
 } from "../../lib/errors.js";
 import { broadcast } from "../../lib/sse.js";
-import { userUniversityIdSql } from "../../lib/user-university.js";
-import { getHighestVisibleRoleName, hasEventAccess } from "../identity/role.js";
 import { logisticsTopicForFixture } from "./active-broadcast.js";
+import { passPayload } from "./wallet-apple-payload.js";
 import {
   ensurePassRecord,
   PASS_TYPE_IDENTIFIER,
   type PassRow,
   type Purpose,
-  resolvePassIdentity,
 } from "./wallet-passes.js";
-import {
-  hexToRgb,
-  readWalletArtwork,
-  readWalletSettings,
-  safeWalletLink,
-  venueDirections,
-} from "./wallet-settings.js";
-
-// users.language is 'en' | 'es' | 'gl' (baseline schema) — the pass header's
-// month abbreviation follows the holder's language (H28).
-const PASS_LOCALES: Record<string, string> = { en: "en-GB", es: "es-ES", gl: "gl-ES" };
+import { readWalletArtwork, readWalletSettings } from "./wallet-settings.js";
 
 const execFileAsync = promisify(execFile);
-const TEAM_IDENTIFIER = config.APPLE_TEAM_IDENTIFIER ?? "LOCALTEAM";
-const ORGANIZATION_NAME = config.APPLE_PASS_ORGANIZATION;
 // Resolved from cwd, not import.meta.url: tsup bundles this module into a
 // single dist/server.js, which flattens its path depth relative to the
 // package root differently than the unbundled dev (tsx) run does. cwd is
@@ -116,401 +97,103 @@ async function requirePassBySerial(
   return rows[0];
 }
 
-async function assertPassIssuable(
-  pass: PassRow,
-  holder: { token: string | null; badge_id: string | null },
-): Promise<void> {
-  if (pass.purpose === "ticket") {
-    if (!holder.token || !(await hasEventAccess(pool, pass.user_id)))
-      throw new NotFoundError("Ticket not issued");
-    return;
+type ApplePassLookup = {
+  passTypeIdentifier: string;
+  serialNumber: string;
+  authorization?: string;
+};
+
+async function resolveApplePass(
+  userId: number | null,
+  purpose: Purpose | null,
+  lookup?: ApplePassLookup,
+): Promise<PassRow> {
+  if (lookup) {
+    if (lookup.passTypeIdentifier !== PASS_TYPE_IDENTIFIER) {
+      throw new NotFoundError("Pass type not recognized");
+    }
+    // A pending account's already-voided pass must remain fetchable long
+    // enough for Wallet to receive the revocation update. It cannot be used
+    // to register a new device or obtain a fresh pass.
+    return requirePassBySerial(lookup.serialNumber, lookup.authorization, true);
   }
-  if (pass.purpose === "badge") {
-    if (!(await hasEventAccess(pool, pass.user_id))) throw new NotFoundError("Badge not issued");
-    if (!holder.badge_id) throw new BadRequestError("Badge not assigned");
-  }
+  if (userId == null || purpose == null) throw new UnauthorizedError();
+  const pass = await ensurePassRecord(userId, purpose, "apple");
+  if (pass.status === "voided") throw new BadRequestError("Pass has been voided");
+  return pass;
 }
 
-/**
- * Top corner of the pass, left-aligned within its field. Tickets: doors-open
- * time + date ("6 feb 2026", month abbreviated in the holder's language).
- * Badges are not date-bound, so they say BADGE (the admin-customizable
- * badgeValue caption, uppercased) instead of a date.
- */
-function passHeaderFields(
-  purpose: string,
-  startsAt: Date | null,
-  badgeValue: string,
-  locale: string,
-  timezone: string,
-) {
-  if (purpose === "badge") {
-    return [
-      { key: "badge", value: badgeValue.toUpperCase(), textAlignment: "PKTextAlignmentLeft" },
-    ];
-  }
-  if (!startsAt) return [];
-  // Composed by hand ("20 feb, 2026") instead of toLocaleDateString: es/gl
-  // locale styles insert prepositions ("6 de feb. de 2026") that overflow the
-  // header field; only the month abbreviation itself is localized.
-  const day = startsAt.toLocaleString(locale, { day: "numeric", timeZone: timezone });
-  const month = startsAt
-    .toLocaleString(locale, { month: "short", timeZone: timezone })
-    .replace(/\./g, "");
-  const year = startsAt.toLocaleString(locale, { year: "numeric", timeZone: timezone });
-  return [
-    {
-      key: "when",
-      label: startsAt.toLocaleTimeString(locale, {
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone: timezone,
-      }),
-      value: `${day} ${month}, ${year}`,
-      textAlignment: "PKTextAlignmentLeft",
-    },
-  ];
-}
+type WalletArtwork = Awaited<ReturnType<typeof readWalletSettings>>["artwork"];
 
-async function passPayload(pass: PassRow) {
-  const { rows } = await pool.query(
-    `SELECT u.name, u.surname, u.email, u.badge_id, u.language, un.name AS university, t.token
-       FROM users u
-       -- A pass belongs to the edition it was issued in; its ticket does too.
-       LEFT JOIN tickets t ON t.user_id = u.id
-         AND t.event_key = (SELECT wp.event_key FROM wallet_passes wp WHERE wp.id = $2)
-       LEFT JOIN universities un ON un.id = ${userUniversityIdSql("u.id")}
-      WHERE u.id = $1 AND u.anonymized_at IS NULL
-        AND u.account_state IN ('active', 'removal_pending')`,
-    [pass.user_id, pass.id],
-  );
-  const u = rows[0];
-  if (!u) throw new NotFoundError("User not found");
-  const revoked = pass.status === "voided";
-  if (!revoked) await assertPassIssuable(pass, u);
+const PASS_IMAGE_SLOTS = {
+  icon: "appleIcon",
+  logo: "appleLogo",
+  strip: "appleStrip",
+} as const;
 
-  const { rows: eventRows } = await pool.query(
-    `SELECT name, tagline, timezone, event_starts_at, event_ends_at, hacking_starts_at,
-            venue_name, venue_latitude, venue_longitude,
-            pass_front_fields, pass_back_fields, pass_field_labels, pass_field_visibility
-       FROM event_config WHERE id = 1`,
-  );
-  const event = eventRows[0];
-  const settings = await readWalletSettings();
-  const actionLabels =
-    WALLET_ACTION_LABELS[u.language as keyof typeof WALLET_ACTION_LABELS] ??
-    WALLET_ACTION_LABELS.en;
-  const directionsUrl = settings.showDirections
-    ? venueDirections(
-        event?.venue_latitude ?? null,
-        event?.venue_longitude ?? null,
-        event?.venue_name ?? null,
-        "apple",
-      )
-    : null;
-  const scheduleUrl = settings.scheduleUrl;
-  const { rows: alertRows } = revoked
-    ? { rows: [] }
-    : await pool.query(
-        `SELECT o.translations FROM wallet_operation_passes d JOIN wallet_operations o ON o.id=d.operation_id WHERE d.pass_id=$1 AND o.kind='alert' ORDER BY o.created_at DESC, o.id DESC LIMIT 1`,
-        [pass.id],
-      );
-  const alert = alertRows[0]?.translations?.[u.language] ?? alertRows[0]?.translations?.en;
-  const eventName = event?.name || ORGANIZATION_NAME;
-  // The time printed on the pass is when attendees can arrive (doors open,
-  // event_starts_at) — NOT hacking_starts_at, which is the countdown clock.
-  // Falls back to the hacking start so passes issued before event_starts_at
-  // is configured still carry a date.
-  const startsAtRaw = event?.event_starts_at ?? event?.hacking_starts_at;
-  const startsAt: Date | null = startsAtRaw ? new Date(startsAtRaw) : null;
-  // When the event ends (multi-day aware, distinct from hacking_ends_at):
-  // becomes the pass's expirationDate so Wallet stops surfacing it afterwards.
-  const endsAt: Date | null = event?.event_ends_at ? new Date(event.event_ends_at) : null;
-  const timezone = event?.timezone || "UTC";
-  const venueName: string | null = event?.venue_name ?? null;
-  const venueLatitude: number | null = event?.venue_latitude ?? null;
-  const venueLongitude: number | null = event?.venue_longitude ?? null;
-  const passFrontFields: { label: string; value: string }[] = event?.pass_front_fields ?? [];
-  const passBackFields: { label: string; value: string }[] = event?.pass_back_fields ?? [];
-  const labels = resolvePassFieldLabels(event?.pass_field_labels);
-  const visible = resolvePassFieldVisibility(event?.pass_field_visibility);
+const OPTIONAL_PASS_IMAGES = [
+  ["appleBackground", "background"],
+  ["appleThumbnail", "thumbnail"],
+  ["appleFooter", "footer"],
+] as const;
 
-  // A pending account is allowed to fetch one already-voided pass only so
-  // Apple Wallet can receive its revocation update. That response must not
-  // be a last copy of the person's name, email, university, badge or ticket
-  // token. The database row is still present during the external-cleanup
-  // phase, so sanitize at the payload boundary as well as deleting it later.
-  const { fullName, barcode } = revoked
-    ? { fullName: "Pass revoked", barcode: "REVOKED" }
-    : resolvePassIdentity(u, pass.user_id, pass.purpose);
-  // H8 full-replacement: the pass's "role" field is simply the holder's
-  // highest-visible role name — no separate badge_category bucket. A holder
-  // with no visible role at all (e.g. a pure applicant) shows "Unassigned".
-  const role = revoked
-    ? "Closed"
-    : ((await getHighestVisibleRoleName(pool, pass.user_id)) ?? "Unassigned");
-  // No primaryFields: the embedded strip image already carries "hackUDC"
-  // branding text, and PassKit renders primaryFields overlaid on the strip —
-  // putting the name there made it visually collide with the artwork.
-  // Every auto-filled field is behind an admin show/hide toggle (H28).
-  const secondaryFields = revoked
-    ? []
-    : [
-        ...(visible.participant
-          ? [{ key: "name", label: labels.participant, value: fullName }]
-          : []),
-        ...(visible.role ? [{ key: "role", label: labels.role, value: role }] : []),
-      ];
-  const auxiliaryFields = [
-    ...(!revoked && visible.passType
-      ? [
-          {
-            key: "purpose",
-            label: labels.passType,
-            value: pass.purpose === "ticket" ? labels.ticketValue : labels.badgeValue,
-          },
-        ]
-      : []),
-    ...(!revoked && visible.university && u.university
-      ? [{ key: "university", label: labels.university, value: u.university }]
-      : []),
-    ...(!revoked && visible.email && u.email
-      ? [{ key: "email", label: labels.email, value: u.email }]
-      : []),
-    // H28: admin-defined front rows follow the auto-filled holder fields.
-    ...(revoked
-      ? []
-      : passFrontFields.map((field, i) => ({
-          key: `front-${i}`,
-          label: field.label,
-          value: field.value,
-        }))),
-  ];
-  const backFields = [
-    { key: "event", label: labels.event, value: eventName },
-    ...(venueName ? [{ key: "venue", label: labels.location, value: venueName }] : []),
-    ...passBackFields.map((field, i) => ({
-      key: `custom-${i}`,
-      label: field.label,
-      value: field.value,
-      ...(safeWalletLink(field.value)
-        ? {
-            attributedValue: `<a href="${escapeHtml(safeWalletLink(field.value)!)}">${escapeHtml(field.label)}</a>`,
-          }
-        : {}),
-    })),
-    { key: "org", label: labels.organizedBy, value: ORGANIZATION_NAME },
-    ...(directionsUrl
-      ? [
-          {
-            key: "directions",
-            label: actionLabels.directions,
-            value: directionsUrl,
-            attributedValue: `<a href="${escapeHtml(directionsUrl)}">${escapeHtml(actionLabels.directions)}</a>`,
-          },
-        ]
-      : []),
-    ...(settings.showSchedule
-      ? [
-          {
-            key: "schedule",
-            label: actionLabels.schedule,
-            value: scheduleUrl,
-            attributedValue: `<a href="${escapeHtml(scheduleUrl)}">${escapeHtml(actionLabels.schedule)}</a>`,
-          },
-        ]
-      : []),
-    {
-      key: "website",
-      label: actionLabels.website,
-      value: settings.websiteUrl,
-      attributedValue: `<a href="${escapeHtml(settings.websiteUrl)}">${escapeHtml(actionLabels.website)}</a>`,
-    },
-    {
-      key: "wallet-alert",
-      label: alert?.title ?? actionLabels.alert,
-      value: alert ? `${alert.title}: ${alert.body}` : "",
-      changeMessage: "%@",
-    },
-  ];
-
-  const locale = revoked ? "en-GB" : (PASS_LOCALES[u.language] ?? "en-GB");
-  const headerFields = passHeaderFields(
-    pass.purpose,
-    startsAt,
-    labels.badgeValue,
-    locale,
-    timezone,
-  );
-
-  const payload = {
-    formatVersion: 1,
-    // H28: iOS 27 featured actions; back links remain available on older OS versions.
-    featuredActions: [
-      ...(directionsUrl ? [{ identifier: "venue", type: "place", url: directionsUrl }] : []),
-      ...(settings.showSchedule
-        ? [{ identifier: "schedule", type: "viewSchedule", url: scheduleUrl }]
-        : []),
-    ],
-    ...(pass.purpose === "ticket"
-      ? {
-          semantics: {
-            eventType: "PKEventTypeConference",
-            eventName,
-            ...(venueName ? { venueName } : {}),
-            ...(startsAt ? { eventStartDate: startsAt.toISOString() } : {}),
-            ...(endsAt ? { eventEndDate: endsAt.toISOString() } : {}),
-            ...(venueLatitude !== null && venueLongitude !== null
-              ? { venueLocation: { latitude: venueLatitude, longitude: venueLongitude } }
-              : {}),
-          },
-        }
-      : {}),
-    passTypeIdentifier: PASS_TYPE_IDENTIFIER,
-    teamIdentifier: TEAM_IDENTIFIER,
-    organizationName: ORGANIZATION_NAME,
-    description: pass.purpose === "ticket" ? "hackOS ticket" : "hackOS badge",
-    serialNumber: pass.serial_number,
-    authenticationToken: pass.authentication_token,
-    // The device appends `v1/...` to webServiceURL itself (Apple's endpoint
-    // templates are `{webServiceURL}/v1/devices/...`), so the value must NOT
-    // include the version segment — with `/v1` here Wallet called
-    // `/v1/v1/...`, every registration 404'd, and updates never pushed (H28).
-    webServiceURL: `${config.BETTER_AUTH_URL}/api/wallet/apple`,
-    sharingProhibited: true,
-    voided: pass.status === "voided",
-    // Links the pass to the hackOS mobile app (H28): Wallet shows the app on
-    // the back of the pass (Open/Get button) and tapping it deep-links via
-    // the app scheme. appLaunchURL is ignored by PassKit unless
-    // associatedStoreIdentifiers is present, so both ride the same guard.
-    ...(settings.appleAppStoreId
-      ? {
-          associatedStoreIdentifiers: [settings.appleAppStoreId],
-          appLaunchURL: `${config.MOBILE_APP_SCHEME}://`,
-        }
-      : {}),
-    ...(startsAt ? { relevantDate: startsAt.toISOString() } : {}),
-    ...(endsAt ? { expirationDate: endsAt.toISOString() } : {}),
-    ...(venueLatitude !== null && venueLongitude !== null
-      ? {
-          locations: [
-            {
-              latitude: venueLatitude,
-              longitude: venueLongitude,
-              relevantText: venueName ?? "Present this pass at the venue entrance.",
-            },
-          ],
-        }
-      : {}),
-    eventTicket: {
-      ...(headerFields.length > 0 ? { headerFields } : {}),
-      secondaryFields,
-      auxiliaryFields,
-      backFields,
-    },
-    barcode: {
-      message: barcode,
-      format: "PKBarcodeFormatQR",
-      messageEncoding: "iso-8859-1",
-    },
-    barcodes: [
-      {
-        message: barcode,
-        format: "PKBarcodeFormatQR",
-        messageEncoding: "iso-8859-1",
-      },
-    ],
-    // #030846 is used for labels/headers and #fafafa for values such as the
-    // attendee name, email, role, and pass type, as specified by the pass
-    // design. #a3d5ff is the material background.
-    foregroundColor: hexToRgb(settings.foregroundColor),
-    backgroundColor: hexToRgb(settings.backgroundColor),
-    labelColor: hexToRgb(settings.labelColor),
-    suppressStripShine: true,
-  };
-  const eventOptions = settings.appleOptions.eventTicket as
-    | { backFields?: typeof backFields }
-    | undefined;
+async function bundledPassImage(name: string, artwork: WalletArtwork) {
+  const [, base, scale] = /^([a-z]+)(?:@(\d)x)?\.png$/.exec(name)!;
+  const asset = artwork[PASS_IMAGE_SLOTS[base as keyof typeof PASS_IMAGE_SLOTS]];
   return {
-    ...payload,
-    ...settings.appleOptions,
-    eventTicket: {
-      ...payload.eventTicket,
-      ...eventOptions,
-      backFields: [
-        ...(eventOptions?.backFields ?? backFields).filter((field) => field.key !== "wallet-alert"),
-        backFields[backFields.length - 1]!,
-      ],
-    },
+    name,
+    data: asset
+      ? await readWalletArtwork(asset.id, Number(scale ?? 1))
+      : await readFile(join(ASSETS_DIR, name)),
   };
+}
+
+async function loadPassImages(artwork: WalletArtwork) {
+  const images = await Promise.all(PASS_IMAGE_FILES.map((name) => bundledPassImage(name, artwork)));
+  for (const [slot, file] of OPTIONAL_PASS_IMAGES) {
+    const asset = artwork[slot];
+    if (!asset) continue;
+    for (const scale of [1, 2, 3])
+      images.push({
+        name: `${file}${scale === 1 ? "" : `@${scale}x`}.png`,
+        data: await readWalletArtwork(asset.id, scale),
+      });
+  }
+  return images;
+}
+
+function manifestFor(files: { name: string; data: string | Buffer }[]): string {
+  return JSON.stringify(
+    Object.fromEntries(
+      files.map((file) => [file.name, createHash("sha1").update(file.data).digest("hex")]),
+    ),
+  );
+}
+
+// modifiedAt drives the Last-Modified header on the webservice pass GET:
+// update_tag is integer epoch millis; an unparsable legacy tag degrades to
+// "now" (always modified) rather than breaking the fetch.
+function passModifiedAt(updateTag: PassRow["update_tag"]): Date {
+  const tagMillis = Number(updateTag);
+  return Number.isFinite(tagMillis) ? new Date(tagMillis) : new Date();
 }
 
 export async function buildApplePass(
   userId: number | null,
   purpose: Purpose | null,
-  lookup?: { passTypeIdentifier: string; serialNumber: string; authorization?: string },
+  lookup?: ApplePassLookup,
 ): Promise<{
   pkpass: Buffer;
   modifiedAt: Date;
   passTypeIdentifier: string;
   serialNumber: string;
 }> {
-  if (lookup && lookup.passTypeIdentifier !== PASS_TYPE_IDENTIFIER) {
-    throw new NotFoundError("Pass type not recognized");
-  }
-  let pass: PassRow;
-  if (lookup) {
-    // A pending account's already-voided pass must remain fetchable long
-    // enough for Wallet to receive the revocation update. It cannot be used
-    // to register a new device or obtain a fresh pass.
-    pass = await requirePassBySerial(lookup.serialNumber, lookup.authorization, true);
-  } else {
-    if (userId == null || purpose == null) throw new UnauthorizedError();
-    pass = await ensurePassRecord(userId, purpose, "apple");
-  }
-  if (pass.status === "voided" && !lookup) throw new BadRequestError("Pass has been voided");
-
+  const pass = await resolveApplePass(userId, purpose, lookup);
   const passJson = JSON.stringify(await passPayload(pass));
   const settings = await readWalletSettings();
-  const images = await Promise.all(
-    PASS_IMAGE_FILES.map(async (name) => {
-      const base = name.split("@")[0]!.split(".")[0];
-      const slot = base === "icon" ? "appleIcon" : base === "logo" ? "appleLogo" : "appleStrip";
-      const scale = name.includes("@3x") ? 3 : name.includes("@2x") ? 2 : 1;
-      const artwork = settings.artwork[slot];
-      return {
-        name,
-        data: artwork
-          ? await readWalletArtwork(artwork.id, scale)
-          : await readFile(join(ASSETS_DIR, name)),
-      };
-    }),
-  );
-  for (const [slot, file] of [
-    ["appleBackground", "background"],
-    ["appleThumbnail", "thumbnail"],
-    ["appleFooter", "footer"],
-  ] as const) {
-    const asset = settings.artwork[slot];
-    if (asset)
-      for (const scale of [1, 2, 3])
-        images.push({
-          name: `${file}${scale === 1 ? "" : `@${scale}x`}.png`,
-          data: await readWalletArtwork(asset.id, scale),
-        });
-  }
-  const manifest: Record<string, string> = {
-    "pass.json": createHash("sha1").update(passJson).digest("hex"),
-  };
-  for (const image of images)
-    manifest[image.name] = createHash("sha1").update(image.data).digest("hex");
-  const manifestJson = JSON.stringify(manifest);
+  const images = await loadPassImages(settings.artwork);
+  const manifestJson = manifestFor([{ name: "pass.json", data: passJson }, ...images]);
   const signature = await signManifest(manifestJson);
-  // modifiedAt drives the Last-Modified header on the webservice pass GET —
-  // update_tag is integer epoch millis; an unparsable legacy tag
-  // degrades to "now" (always modified) rather than breaking the fetch.
-  const tagMillis = Number(pass.update_tag);
-  const modifiedAt = Number.isFinite(tagMillis) ? new Date(tagMillis) : new Date();
   const pkpass = zipStore([
     { name: "pass.json", data: Buffer.from(passJson) },
     ...images,
@@ -519,7 +202,7 @@ export async function buildApplePass(
   ]);
   return {
     pkpass,
-    modifiedAt,
+    modifiedAt: passModifiedAt(pass.update_tag),
     passTypeIdentifier: PASS_TYPE_IDENTIFIER,
     serialNumber: pass.serial_number,
   };
@@ -800,11 +483,4 @@ function zipStore(files: Array<{ name: string; data: Buffer }>): Buffer {
   end.writeUInt32LE(centralSize, 12);
   end.writeUInt32LE(centralOffset, 16);
   return Buffer.concat([...local, ...central, end]);
-}
-
-function escapeHtml(value: string): string {
-  return value.replace(
-    /[&<>"']/g,
-    (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!,
-  );
 }
