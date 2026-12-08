@@ -307,34 +307,31 @@ export async function roomView(roomId: number, opts: { includeCrossRoomSkips?: b
   return view;
 }
 
-/**
- * Set-based {@link roomView}: the same projection for many rooms using one
- * query per concern (rooms, state, active, called, challenge sets, labels,
- * waiting queues, ETA, cross-room skips) instead of one set per room. Rooms
- * that do not exist are omitted; the result follows the order of `roomIds`.
- */
-export async function roomViews(roomIds: number[], opts: { includeCrossRoomSkips?: boolean } = {}) {
-  const ids = [...new Set(roomIds)];
-  if (ids.length === 0) return [];
-  const { rows: roomRows } = await pool.query(
-    `SELECT * FROM rooms WHERE id = ANY($1::int[]) AND event_key = current_edition()`,
-    [ids],
-  );
-  const roomById = new Map<number, Record<string, unknown>>(
-    roomRows.map((row) => [Number(row.id), row]),
-  );
-  const present = ids.filter((id) => roomById.has(id));
-  if (present.length === 0) return [];
+function groupByRoom<Row, Value>(
+  rows: Row[],
+  roomId: (row: Row) => unknown,
+  value: (row: Row) => Value,
+) {
+  const byRoom = new Map<number, Value[]>();
+  for (const row of rows) {
+    const id = Number(roomId(row));
+    const list = byRoom.get(id) ?? [];
+    list.push(value(row));
+    byRoom.set(id, list);
+  }
+  return byRoom;
+}
 
-  const { rows: stateRows } = await pool.query(
+async function roomStates(roomIds: number[]) {
+  const { rows } = await pool.query(
     `SELECT * FROM room_queue_state WHERE room_id = ANY($1::int[])`,
-    [present],
+    [roomIds],
   );
-  const stateByRoom = new Map<number, Record<string, unknown>>(
-    stateRows.map((row) => [Number(row.room_id), row]),
-  );
+  return new Map<number, Record<string, unknown>>(rows.map((row) => [Number(row.room_id), row]));
+}
 
-  const { rows: activeRows } = await pool.query(
+async function activeEntryByRoom(roomIds: number[]) {
+  const { rows } = await pool.query(
     `SELECT DISTINCT ON (qe.assigned_room_id) ${QUEUE_ENTRY_SELECT}
        FROM queue_entries qe
        JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = false
@@ -345,13 +342,15 @@ export async function roomViews(roomIds: number[], opts: { includeCrossRoomSkips
         AND rqg.queue_group_id = qgc.queue_group_id
       WHERE qe.assigned_room_id = ANY($1::int[]) AND qe.status IN ('in_room', 'presenting')
       ORDER BY qe.assigned_room_id, qe.id`,
-    [present],
+    [roomIds],
   );
-  const activeByRoom = new Map<number, Record<string, unknown>>(
-    activeRows.map((row) => [Number(row.assigned_room_id), row]),
+  return new Map<number, Record<string, unknown>>(
+    rows.map((row) => [Number(row.assigned_room_id), row]),
   );
+}
 
-  const { rows: calledRows } = await pool.query(
+async function calledEntriesByRoom(roomIds: number[]) {
+  const { rows } = await pool.query(
     `SELECT ${QUEUE_ENTRY_SELECT}
        FROM queue_entries qe
        JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = false
@@ -362,51 +361,44 @@ export async function roomViews(roomIds: number[], opts: { includeCrossRoomSkips
         AND rqg.queue_group_id = qgc.queue_group_id
       WHERE qe.assigned_room_id = ANY($1::int[]) AND qe.status = 'called'
       ORDER BY qe.called_at ASC NULLS LAST, qe.id ASC`,
-    [present],
+    [roomIds],
   );
   // `called` teams have already entered the waiting room, so they have no
   // "teams ahead of entering it" number — never show the stale combined
   // ordering value here.
-  const calledByRoom = new Map<number, (typeof calledRows)[number][]>();
-  for (const row of calledRows) {
-    const roomId = Number(row.assigned_room_id);
-    const list = calledByRoom.get(roomId) ?? [];
-    list.push({ ...row, position: null });
-    calledByRoom.set(roomId, list);
-  }
+  return groupByRoom(
+    rows,
+    (row) => row.assigned_room_id,
+    (row) => ({ ...row, position: null }),
+  );
+}
 
-  const { rows: challengeRows } = await pool.query(
+async function roomChallengeIds(roomIds: number[]) {
+  const { rows } = await pool.query(
     `SELECT rqg.room_id, qgc.challenge_id
        FROM room_queue_groups rqg
        JOIN queue_group_challenges qgc ON qgc.queue_group_id = rqg.queue_group_id
        JOIN challenges c ON c.id = qgc.challenge_id AND c.is_test_account = false
       WHERE rqg.room_id = ANY($1::int[])
       ORDER BY rqg.room_id, qgc.challenge_id ASC`,
-    [present],
+    [roomIds],
   );
-  const challengeIdsByRoom = new Map<number, number[]>();
-  for (const row of challengeRows) {
-    const roomId = Number(row.room_id);
-    const list = challengeIdsByRoom.get(roomId) ?? [];
-    list.push(Number(row.challenge_id));
-    challengeIdsByRoom.set(roomId, list);
-  }
+  return groupByRoom(
+    rows,
+    (row) => row.room_id,
+    (row) => Number(row.challenge_id),
+  );
+}
 
-  // H29/H46: a room serves one queue_group. The judging panel renders it as a
-  // read-only label, so expose it directly. A 1:1 group (every group today)
-  // labels itself with its challenge's own title; a merged group uses the
-  // admin-chosen group name, which is what the shared queue is called.
-  // H41: the TV shows the sponsoring enterprise above that title.
-  const labelByRoom = await roomQueueLabels(present);
-
-  // The whole group queue — the operator/judge panel shows every upcoming
-  // team, not just the head (the waiting-area top-up is bounded separately by
-  // max_in_waiting_area in the pump). Rooms serving the same challenge set
-  // share one evaluation.
+// The whole group queue: the operator/judge panel shows every upcoming
+// team, not just the head (the waiting-area top-up is bounded separately by
+// max_in_waiting_area in the pump). Rooms serving the same challenge set
+// share one evaluation.
+async function waitingQueueByRoom(roomIds: number[], challengeIdsByRoom: Map<number, number[]>) {
   const setIndexByKey = new Map<string, number>();
   const challengeSets: number[][] = [];
   const setIndexByRoom = new Map<number, number>();
-  for (const roomId of present) {
+  for (const roomId of roomIds) {
     const set = challengeIdsByRoom.get(roomId) ?? [];
     if (set.length === 0) continue;
     const key = set.join(",");
@@ -426,12 +418,45 @@ export async function roomViews(roomIds: number[], opts: { includeCrossRoomSkips
     etaBySet.set(index, withEta.slice(offset, offset + set.length));
     offset += set.length;
   });
-  const nextByRoom = new Map<number, typeof withEta>(
-    present.map((roomId) => {
+  return new Map<number, typeof withEta>(
+    roomIds.map((roomId) => {
       const index = setIndexByRoom.get(roomId);
       return [roomId, index === undefined ? [] : (etaBySet.get(index) ?? [])];
     }),
   );
+}
+
+/**
+ * Set-based {@link roomView}: the same projection for many rooms using one
+ * query per concern (rooms, state, active, called, challenge sets, labels,
+ * waiting queues, ETA, cross-room skips) instead of one set per room. Rooms
+ * that do not exist are omitted; the result follows the order of `roomIds`.
+ */
+export async function roomViews(roomIds: number[], opts: { includeCrossRoomSkips?: boolean } = {}) {
+  const ids = [...new Set(roomIds)];
+  if (ids.length === 0) return [];
+  const { rows: roomRows } = await pool.query(
+    `SELECT * FROM rooms WHERE id = ANY($1::int[]) AND event_key = current_edition()`,
+    [ids],
+  );
+  const roomById = new Map<number, Record<string, unknown>>(
+    roomRows.map((row) => [Number(row.id), row]),
+  );
+  const present = ids.filter((id) => roomById.has(id));
+  if (present.length === 0) return [];
+
+  const stateByRoom = await roomStates(present);
+  const activeByRoom = await activeEntryByRoom(present);
+  const calledByRoom = await calledEntriesByRoom(present);
+  const challengeIdsByRoom = await roomChallengeIds(present);
+
+  // H29/H46: a room serves one queue_group. The judging panel renders it as a
+  // read-only label, so expose it directly. A 1:1 group (every group today)
+  // labels itself with its challenge's own title; a merged group uses the
+  // admin-chosen group name, which is what the shared queue is called.
+  // H41: the TV shows the sponsoring enterprise above that title.
+  const labelByRoom = await roomQueueLabels(present);
+  const nextByRoom = await waitingQueueByRoom(present, challengeIdsByRoom);
 
   // H30/#203: read-only projection of the same cross-room busy-member guard
   // callNextForRoom enforces (guard.ts) — explains, without mutating
