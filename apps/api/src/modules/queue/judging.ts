@@ -198,6 +198,72 @@ async function completeOnSubmit(
   return done.rows[0];
 }
 
+// Lock the entry row: a submit may complete the presentation, so its status
+// must be stable for the duration of the transaction.
+async function lockReviewableEntry(client: Queryable, entryId: number) {
+  const { rows } = await client.query(
+    `SELECT qe.id, qe.challenge_id, qe.status
+       FROM queue_entries qe
+       JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = false
+       JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = false
+      WHERE qe.id = $1 AND qe.event_key = current_edition()
+      FOR UPDATE OF qe`,
+    [entryId],
+  );
+  if (!rows[0]) throw new NotFoundError("Queue entry not found", { entryId });
+  return { status: rows[0].status as string, challengeId: rows[0].challenge_id };
+}
+
+async function lockAttemptReview(client: Queryable, entryId: number) {
+  await client.query(
+    `INSERT INTO attempt_review (attempt_id) VALUES ($1) ON CONFLICT (attempt_id) DO NOTHING`,
+    [entryId],
+  );
+  const { rows } = await client.query(
+    `SELECT * FROM attempt_review WHERE attempt_id = $1 FOR UPDATE`,
+    [entryId],
+  );
+  return rows[0];
+}
+
+async function loadPatchCriteria(
+  client: Parameters<typeof loadCriteria>[0],
+  challengeId: Parameters<typeof loadCriteria>[1],
+  patch: AttemptReviewPatch,
+) {
+  if (!patch.scores && !patch.submit) return null;
+  const { typed, keys } = await loadCriteria(client, challengeId);
+  if (patch.scores) assertScoresAllowed(typed, keys, patch.scores);
+  return typed;
+}
+
+async function enforceTextLeases(
+  client: Queryable,
+  entryId: number,
+  actorId: number,
+  { fields, release }: { fields: string[]; release: boolean | undefined },
+) {
+  await assertTextFieldLeases(client, entryId, actorId, fields);
+  if (release) await releaseReviewFieldLeases(client, entryId, actorId, fields);
+}
+
+async function auditReviewCorrection(
+  client: Queryable,
+  actorId: number,
+  entryId: number,
+  patch: AttemptReviewPatch,
+  { previous, next }: { previous: unknown; next: unknown },
+) {
+  await audit(client, {
+    actorId,
+    entityType: "attempt_review",
+    entityId: entryId,
+    action: patch.submit ? "review.submit" : "review.update",
+    before: previous,
+    after: next,
+  });
+}
+
 export async function upsertAttemptReview(
   entryId: number,
   actorId: number,
@@ -217,36 +283,11 @@ export async function upsertAttemptReview(
     // evaluation check while the other commits (H46, plan/07 §2).
     if (patch.submit) await lockQueueGroupForEntry(client, entryId);
 
-    // Lock the entry row: a submit may complete the presentation (below), so
-    // its status must be stable for the duration of the transaction.
-    const entryRes = await client.query(
-      `SELECT qe.id, qe.challenge_id, qe.status
-         FROM queue_entries qe
-         JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = false
-         JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = false
-        WHERE qe.id = $1 AND qe.event_key = current_edition()
-        FOR UPDATE OF qe`,
-      [entryId],
-    );
-    if (entryRes.rowCount === 0) throw new NotFoundError("Queue entry not found", { entryId });
-    const entryStatus: string = entryRes.rows[0].status;
-    const challengeId = entryRes.rows[0].challenge_id;
+    const { status: entryStatus, challengeId } = await lockReviewableEntry(client, entryId);
 
-    const { typed, keys } =
-      patch.scores || patch.submit
-        ? await loadCriteria(client, challengeId)
-        : { typed: null, keys: null };
-    if (patch.scores) assertScoresAllowed(typed, keys, patch.scores);
+    const typed = await loadPatchCriteria(client, challengeId, patch);
 
-    await client.query(
-      `INSERT INTO attempt_review (attempt_id) VALUES ($1) ON CONFLICT (attempt_id) DO NOTHING`,
-      [entryId],
-    );
-    const { rows: currentRows } = await client.query(
-      `SELECT * FROM attempt_review WHERE attempt_id = $1 FOR UPDATE`,
-      [entryId],
-    );
-    const current = currentRows[0];
+    const current = await lockAttemptReview(client, entryId);
     const { changedFields, previous, next, newScores, newNotes, newStatus, justSubmitted } =
       diffReview(current, patch);
     if (patch.submit && typed) assertSubmittable(typed, newScores);
@@ -255,9 +296,10 @@ export async function upsertAttemptReview(
       return { review: current, completedEntry: null, changed: false }; // no-op save
 
     if (opts.enforceFieldLeases) {
-      const textFields = changedFields.filter((field) => textReviewFields(typed).has(field));
-      await assertTextFieldLeases(client, entryId, actorId, textFields);
-      if (patch.releaseLeases) await releaseReviewFieldLeases(client, entryId, actorId, textFields);
+      await enforceTextLeases(client, entryId, actorId, {
+        fields: changedFields.filter((field) => textReviewFields(typed).has(field)),
+        release: patch.releaseLeases,
+      });
     }
 
     const { rows: updatedRows } = await client.query(
@@ -272,14 +314,7 @@ export async function upsertAttemptReview(
     );
 
     if (opts.audit) {
-      await audit(client, {
-        actorId,
-        entityType: "attempt_review",
-        entityId: entryId,
-        action: patch.submit ? "review.submit" : "review.update",
-        before: previous,
-        after: next,
-      });
+      await auditReviewCorrection(client, actorId, entryId, patch, { previous, next });
     }
 
     // H37: submitting the final review closes the presentation. Only a team
