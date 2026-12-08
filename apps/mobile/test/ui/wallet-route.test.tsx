@@ -94,7 +94,7 @@ it("keeps fallback controls clear of the status bar without reserving a native h
   mockNativeToolbar = false;
   await render(<WalletRoute />);
   expect(mockHeaderOptions).toEqual({ headerShown: false });
-  expect(mockWalletContentTop).toBe(52);
+  expect(mockWalletContentTop).toBe(mockSafeTop + 52);
 });
 
 it("includes Android's status inset once for its floating close row", async () => {

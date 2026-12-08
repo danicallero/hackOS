@@ -209,7 +209,7 @@ jest.mock("@/components/RequestFeedback", () => {
 });
 jest.mock("@/components/account-wallet", () => ({
   AccountWalletButton: () => null,
-  AccountWalletOverlay: () => null,
+  WalletReveal: () => null,
   useAccountWallet: () => ({}),
 }));
 jest.mock("@/components/stale-data-banner", () => ({ StaleDataBanner: () => null }));

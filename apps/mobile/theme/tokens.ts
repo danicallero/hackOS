@@ -32,6 +32,8 @@ export const radius = {
   /** The top corners of a card that covers the whole screen. */
   screen: 48,
   full: 999,
+  /** The card a code is held up on. */
+  pass: 40,
 } as const;
 
 /**

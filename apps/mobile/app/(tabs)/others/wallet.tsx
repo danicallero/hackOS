@@ -5,9 +5,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { AdaptiveToolbarButton, AndroidStatusBarScrim } from "@/components/native-ui";
 import WalletScreen from "@/components/wallet-screen";
-import { ACCOUNT_WALLET_BUTTON_GAP, accountWalletChrome } from "@/lib/account-wallet-toggle";
 import { useLocale } from "@/lib/i18n";
 import { safeBack, transparentDetailHeaderOptions } from "@/lib/navigation";
+import { ACCOUNT_WALLET_BUTTON_GAP, accountWalletChrome } from "@/lib/wallet-reveal";
 
 /** H28: a directly opened Wallet needs a close action even without stack history. */
 export default function WalletRoute() {
@@ -20,6 +20,7 @@ export default function WalletRoute() {
     <>
       <WalletScreen
         contentTopInset={nativeToolbar ? ACCOUNT_WALLET_BUTTON_GAP : chrome.walletContentTop}
+        insetAdjustment={nativeToolbar ? "automatic" : "never"}
       />
       <Stack.Screen
         options={
