@@ -23,7 +23,11 @@ import {
   requireInviteRoleAuthority,
   roleIdsGrantCapability,
 } from "../invite-role-authority.js";
-import { enterpriseInviteClaimUrl } from "./enterprise-invite-links.js";
+import {
+  inviteLinkIsExpired,
+  inviteLinkResponse,
+  serializeInviteLink,
+} from "./invite-link-response.js";
 
 export type UserInviteLinkKind = "staff" | "sponsor" | "participant";
 
@@ -41,17 +45,6 @@ export interface UserInviteLinkRow {
   created_at: Date;
 }
 
-export function userInviteLinkIsExpired(
-  link: Pick<UserInviteLinkRow, "expires_at" | "revoked_at" | "max_redeems" | "redeemed_count">,
-  now = new Date(),
-): boolean {
-  return (
-    link.revoked_at !== null ||
-    (link.expires_at !== null && link.expires_at <= now) ||
-    (link.max_redeems !== null && link.redeemed_count >= link.max_redeems)
-  );
-}
-
 export async function findUserInviteLink(
   db: Queryable,
   token: string,
@@ -67,88 +60,24 @@ export async function findUserInviteLink(
   return rows[0] as UserInviteLinkRow | undefined;
 }
 
-const userInviteLinkStatus = z.enum(["active", "expired", "exhausted", "withdrawn"]);
 const inviteKind = z.enum(["staff", "sponsor", "participant"]);
 
-const userInviteLinkResponse = z.object({
-  id: z.number(),
+const userInviteLinkResponse = inviteLinkResponse.extend({
   kind: inviteKind,
   enterpriseId: z.number().nullable(),
   enterpriseName: z.string().nullable(),
   roleIds: z.array(z.number()),
-  token: z.string(),
-  url: z.string(),
-  maxRedeems: z.number().nullable(),
-  redeemedCount: z.number(),
-  remainingRedeems: z.number().nullable(),
-  expiresAt: z.string().nullable(),
-  revokedAt: z.string().nullable(),
-  createdAt: z.string(),
-  createdByName: z.string().nullable(),
-  status: userInviteLinkStatus,
-  redemptions: z.array(
-    z.object({
-      id: z.number(),
-      userId: z.number().nullable(),
-      email: z.string(),
-      name: z.string().nullable(),
-      redeemedAt: z.string(),
-      redeemedIp: z.string().nullable(),
-      redeemedUserAgent: z.string().nullable(),
-    }),
-  ),
 });
 
 type UserInviteLinkResponse = z.infer<typeof userInviteLinkResponse>;
 
-function statusFor(
-  link: Pick<UserInviteLinkRow, "expires_at" | "revoked_at" | "max_redeems" | "redeemed_count">,
-  now = new Date(),
-): z.infer<typeof userInviteLinkStatus> {
-  if (link.revoked_at !== null) return "withdrawn";
-  if (link.max_redeems !== null && link.redeemed_count >= link.max_redeems) return "exhausted";
-  if (link.expires_at !== null && link.expires_at <= now) return "expired";
-  return "active";
-}
-
 function toResponse(row: Record<string, unknown>): UserInviteLinkResponse {
-  const link = {
-    kind: row.kind as UserInviteLinkKind,
-    revoked_at: (row.revoked_at as Date | null) ?? null,
-    expires_at: (row.expires_at as Date | null) ?? null,
-    max_redeems: (row.max_redeems as number | null) ?? null,
-    redeemed_count: Number(row.redeemed_count),
-  };
-  const redemptions = Array.isArray(row.redemptions) ? row.redemptions : [];
   return {
-    id: Number(row.id),
-    kind: link.kind,
+    ...serializeInviteLink(row),
+    kind: row.kind as UserInviteLinkKind,
     enterpriseId: row.enterprise_id == null ? null : Number(row.enterprise_id),
     enterpriseName: (row.enterprise_name as string | null) ?? null,
     roleIds: (row.role_ids as number[]) ?? [],
-    token: String(row.token),
-    url: enterpriseInviteClaimUrl(String(row.token)),
-    maxRedeems: link.max_redeems,
-    redeemedCount: link.redeemed_count,
-    remainingRedeems:
-      link.max_redeems === null ? null : Math.max(0, link.max_redeems - link.redeemed_count),
-    expiresAt: link.expires_at?.toISOString() ?? null,
-    revokedAt: link.revoked_at?.toISOString() ?? null,
-    createdAt: (row.created_at as Date).toISOString(),
-    createdByName: (row.created_by_name as string | null) ?? null,
-    status: statusFor(link),
-    redemptions: redemptions.map((redemption) => {
-      const item = redemption as Record<string, unknown>;
-      return {
-        id: Number(item.id),
-        userId: item.user_id == null ? null : Number(item.user_id),
-        email: String(item.email),
-        name: (item.name as string | null) ?? null,
-        redeemedAt: new Date(item.redeemed_at as string).toISOString(),
-        redeemedIp: (item.redeemed_ip as string | null) ?? null,
-        redeemedUserAgent: (item.redeemed_user_agent as string | null) ?? null,
-      };
-    }),
   };
 }
 
@@ -384,7 +313,7 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
         const link = rows[0] as UserInviteLinkRow | undefined;
         if (!link) throw new NotFoundError("User invite link not found", { id: req.params.id });
         assertSponsorScope(sponsorOnly, { kind: link.kind, roleIds: link.role_ids });
-        if (link.redeemed_count > 0 || userInviteLinkIsExpired(link)) {
+        if (link.redeemed_count > 0 || inviteLinkIsExpired(link)) {
           throw new ConflictError("Only active, unused user invite links can be edited", {
             id: req.params.id,
           });

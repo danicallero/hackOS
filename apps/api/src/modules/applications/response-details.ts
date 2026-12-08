@@ -75,7 +75,7 @@ const ACTIONS_BY_STATUS: Record<string, string[]> = {
 };
 
 /** Available staff actions for a response based on its current status. */
-function computeAvailableActions(status: string): string[] {
+export function computeAvailableActions(status: string): string[] {
   return ["staff-notes", ...(ACTIONS_BY_STATUS[status] ?? [])];
 }
 
