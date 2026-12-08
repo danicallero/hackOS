@@ -777,9 +777,18 @@ const RUN_STYLES: Record<RunKind, TextStyle> = {
   bold: { fontWeight: type.headline.fontWeight },
   italic: { fontStyle: "italic" },
   link: { color: colors.accent, textDecorationLine: "underline" },
-  h1: { ...type.title, fontWeight: type.headline.fontWeight },
-  h2: { ...type.title2, fontWeight: type.headline.fontWeight },
-  h3: { ...type.headline },
+  // The extra line height falls above a heading, which would otherwise touch the line before it.
+  h1: {
+    ...type.title,
+    fontWeight: type.headline.fontWeight,
+    lineHeight: type.title.lineHeight + space.md,
+  },
+  h2: {
+    ...type.title2,
+    fontWeight: type.headline.fontWeight,
+    lineHeight: type.title2.lineHeight + space.md,
+  },
+  h3: { ...type.headline, lineHeight: type.headline.lineHeight + space.md },
 };
 
 /**

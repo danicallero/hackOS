@@ -20,13 +20,13 @@ function Blocks({ tokens }: { tokens: Token[] }) {
     <View style={{ gap: space.md }}>
       {tokens.map((token, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: parsed tokens have no identity and never reorder
-        <Block key={index} token={token} />
+        <Block key={index} token={token} first={index === 0} />
       ))}
     </View>
   );
 }
 
-function Block({ token }: { token: Token }) {
+function Block({ token, first }: { token: Token; first: boolean }) {
   const ink = useInk();
   switch (token.type) {
     case "space":
@@ -38,7 +38,12 @@ function Block({ token }: { token: Token }) {
         <Text
           selectable
           accessibilityRole="header"
-          style={[noTextShadow, size ?? type.headline, { color: ink.label }]}
+          style={[
+            noTextShadow,
+            size ?? type.headline,
+            // A heading belongs to what follows, so it stands further from what precedes it.
+            { color: ink.label, marginTop: first ? 0 : space.md },
+          ]}
         >
           {inline(heading.tokens)}
         </Text>
