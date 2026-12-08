@@ -38,8 +38,11 @@ describe("account scrub is all-or-nothing (H54)", () => {
     };
 
     failure.armed = true;
-    await expect(runAccountRemoval(options)).rejects.toThrow("marker lookup failed");
-    failure.armed = false;
+    try {
+      await expect(runAccountRemoval(options)).rejects.toThrow("marker lookup failed");
+    } finally {
+      failure.armed = false;
+    }
 
     expect((await pool.query(`SELECT 1 FROM users WHERE id = $1`, [user])).rowCount).toBe(1);
     expect((await pool.query(`SELECT 1 FROM repos WHERE id = $1`, [repoId])).rowCount).toBe(1);

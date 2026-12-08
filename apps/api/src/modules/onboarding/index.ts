@@ -1,10 +1,10 @@
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { ONBOARDING_STEPS } from "@hackos/shared/onboarding";
+import { ONBOARDING_STEPS, type ResolvedOnboardingStep } from "@hackos/shared/onboarding";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { pool, withTransaction } from "../../db/pool.js";
+import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { requireAuth } from "../../lib/capabilities.js";
 import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.js";
@@ -19,6 +19,82 @@ const actionBody = z
     deferUntil: z.coerce.date().optional(),
   })
   .strict();
+
+function hasOutstandingRequiredSteps(steps: ResolvedOnboardingStep[]): boolean {
+  return steps.some(
+    (item) =>
+      item.step !== "completion" &&
+      item.required &&
+      (item.status === "pending" || item.status === "deferred"),
+  );
+}
+
+type Action = z.infer<typeof actionBody>["action"];
+
+const STATUS_BY_ACTION = {
+  complete: "completed",
+  skip: "skipped",
+  defer: "deferred",
+  decline: "declined",
+} as const satisfies Record<Action, string>;
+
+function assertDecisionShape(action: Action, deferUntil: Date | undefined) {
+  if ((action === "defer") !== (deferUntil !== undefined))
+    throw new BadRequestError("deferUntil is required only for defer");
+  if (deferUntil && deferUntil <= new Date())
+    throw new BadRequestError("deferUntil must be future");
+}
+
+async function decidedSteps(client: Queryable, userId: number, eventKey: string) {
+  const { rows } = await client.query<{ step: string; status: string }>(
+    "SELECT step,status FROM onboarding_step_states WHERE user_id=$1 AND event_key=$2 ORDER BY step",
+    [userId, eventKey],
+  );
+  return rows;
+}
+
+interface DecisionContext {
+  step: string;
+  action: Action;
+  resolved: ResolvedOnboardingStep;
+  current: Awaited<ReturnType<typeof readOnboarding>>;
+  hadDecision: boolean;
+}
+
+/** A step put off with Later is still open: it can be answered, or put off again. */
+function isDecidable({ step, action, resolved, current, hadDecision }: DecisionContext): boolean {
+  if (resolved.status === "pending" || resolved.status === "deferred") return true;
+  const recordingExistingFact =
+    action === "complete" &&
+    resolved.status === "completed" &&
+    current.facts.complete[step as keyof typeof current.facts.complete] === true &&
+    !hadDecision;
+  return recordingExistingFact || (step === "networking" && action === "decline");
+}
+
+function assertStepAnswerable({ step, action, resolved, current }: DecisionContext) {
+  if (resolved.required && (action === "skip" || action === "decline"))
+    throw new BadRequestError("Required step cannot be skipped or declined", {
+      code: ERROR_REASONS.ONBOARDING_STEP_REQUIRED,
+    });
+  if (
+    action === "complete" &&
+    current.facts.complete[step as keyof typeof current.facts.complete] === false
+  )
+    throw new BadRequestError("Complete the step's underlying task first", {
+      code: ERROR_REASONS.ONBOARDING_FACT_INCOMPLETE,
+    });
+}
+
+function assertDecisionAllowed(context: DecisionContext) {
+  if (!isDecidable(context)) throw new ConflictError("Onboarding step already decided");
+  assertStepAnswerable(context);
+  const { step, action, current } = context;
+  if (step === "completion" && action === "complete" && hasOutstandingRequiredSteps(current.steps))
+    throw new BadRequestError("Required onboarding steps are unfinished", {
+      code: ERROR_REASONS.ONBOARDING_STEP_REQUIRED,
+    });
+}
 
 export function registerOnboardingModule(app: FastifyInstance): void {
   const api = app.withTypeProvider<ZodTypeProvider>();
@@ -50,7 +126,7 @@ export function registerOnboardingModule(app: FastifyInstance): void {
       schema: {
         summary: "Decide an onboarding step",
         description:
-          "Persist one current-edition step decision with idempotency, row locking and audit. Declining networking also withdraws directory visibility and consent in the same transaction; deferring never grants consent.",
+          "Persist one current-edition step decision with idempotency, row locking and audit. Completion requires all applicable required steps to be finished, including deferred ones. Declining networking also withdraws directory visibility and consent in the same transaction; deferring never grants consent.",
         params: z.object({ step: z.enum(ONBOARDING_STEPS) }),
         body: actionBody,
       },
@@ -59,11 +135,7 @@ export function registerOnboardingModule(app: FastifyInstance): void {
       const userId = req.userId as number;
       const { step } = req.params;
       const { action, deferUntil } = req.body;
-      if ((action === "defer") !== (deferUntil !== undefined)) {
-        throw new BadRequestError("deferUntil is required only for defer");
-      }
-      if (deferUntil && deferUntil <= new Date())
-        throw new BadRequestError("deferUntil must be future");
+      assertDecisionShape(action, deferUntil);
       const result = await withTransaction(async (client) => {
         // The user lock covers a first decision with no state row to lock yet.
         const lockedUser = await client.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [
@@ -78,56 +150,14 @@ export function registerOnboardingModule(app: FastifyInstance): void {
           "SELECT status FROM onboarding_step_states WHERE user_id=$1 AND event_key=$2 AND step=$3 FOR UPDATE",
           [userId, current.eventKey, step],
         );
-        const recordingExistingFact =
-          action === "complete" &&
-          resolved.status === "completed" &&
-          current.facts.complete[step] === true &&
-          previous.length === 0;
-        // A step put off with Later is still open: it can be answered, or put off again.
-        if (
-          resolved.status !== "pending" &&
-          resolved.status !== "deferred" &&
-          !recordingExistingFact &&
-          !(step === "networking" && action === "decline")
-        )
-          throw new ConflictError("Onboarding step already decided");
-        if (resolved.required && (action === "skip" || action === "decline")) {
-          throw new BadRequestError("Required step cannot be skipped or declined", {
-            code: ERROR_REASONS.ONBOARDING_STEP_REQUIRED,
-          });
-        }
-        if (action === "complete" && current.facts.complete[step] === false) {
-          throw new BadRequestError("Complete the step's underlying task first", {
-            code: ERROR_REASONS.ONBOARDING_FACT_INCOMPLETE,
-          });
-        }
-        if (
-          step === "completion" &&
-          action === "complete" &&
-          current.steps.some(
-            (item) => item.step !== "completion" && item.required && item.status === "pending",
-          )
-        ) {
-          throw new BadRequestError("Required onboarding steps remain pending", {
-            code: ERROR_REASONS.ONBOARDING_STEP_REQUIRED,
-          });
-        }
-        const status =
-          action === "complete"
-            ? "completed"
-            : action === "skip"
-              ? "skipped"
-              : action === "defer"
-                ? "deferred"
-                : "declined";
-        const decided = async () =>
-          (
-            await client.query<{ step: string; status: string }>(
-              "SELECT step,status FROM onboarding_step_states WHERE user_id=$1 AND event_key=$2 ORDER BY step",
-              [userId, current.eventKey],
-            )
-          ).rows;
-        const before = await decided();
+        assertDecisionAllowed({
+          step,
+          action,
+          resolved,
+          current,
+          hadDecision: previous.length > 0,
+        });
+        const before = await decidedSteps(client, userId, current.eventKey);
         await client.query(
           `INSERT INTO onboarding_step_states
           (user_id,event_key,step,status,deferred_until,config_revision)
@@ -135,9 +165,17 @@ export function registerOnboardingModule(app: FastifyInstance): void {
          ON CONFLICT (user_id,event_key,step) DO UPDATE SET
            status=EXCLUDED.status,deferred_until=EXCLUDED.deferred_until,
            config_revision=EXCLUDED.config_revision,decided_at=now()`,
-          [userId, current.eventKey, step, status, deferUntil ?? null, current.revision],
+          [
+            userId,
+            current.eventKey,
+            step,
+            STATUS_BY_ACTION[action],
+            deferUntil ?? null,
+            current.revision,
+          ],
         );
-        if (step === "networking" && action === "decline") {
+        const declinesNetworking = step === "networking" && action === "decline";
+        if (declinesNetworking) {
           await client.query(
             "UPDATE user_public_profiles SET directory_visible=false,consented_at=NULL WHERE user_id=$1",
             [userId],
@@ -152,12 +190,10 @@ export function registerOnboardingModule(app: FastifyInstance): void {
           action: "onboarding.step_decided",
           changedFields: [
             step,
-            ...(step === "networking" && action === "decline"
-              ? ["directory_visible", "consented_at"]
-              : []),
+            ...(declinesNetworking ? ["directory_visible", "consented_at"] : []),
           ],
           before: { steps: before },
-          after: { steps: await decided() },
+          after: { steps: await decidedSteps(client, userId, current.eventKey) },
         });
         return readOnboarding(client, userId);
       });

@@ -20,6 +20,57 @@ const publicRead = {
     routeAccessPolicy: { kind: "public" as const, anonymousCategory: "public-content" as const },
   },
 };
+const hasFile = (project: { files: { objectKey: string }[] } | undefined, key: string) =>
+  Boolean(project?.files.some((file) => file.objectKey === key));
+
+async function fileIsVisible(userId: number | null, projectId: number, key: string) {
+  if (hasFile(await nativeProject(userId, projectId), key)) return true;
+  // H18/H20: team members may open the submitted gallery while their working copy has different files.
+  return hasFile(await nativeProject(userId, projectId, { gallery: true }), key);
+}
+
+type UploadField = {
+  key: string;
+  kind: string;
+  max_file_size_mb?: number;
+  allowed_file_types?: string[];
+};
+
+async function uploadField(fieldKey: string): Promise<UploadField> {
+  const form = await nativeForm();
+  const field = form.template.find((f: { key: string }) => f.key === fieldKey);
+  if (field?.kind !== "file" && field?.kind !== "images")
+    throw new BadRequestError("Not a project file field");
+  return field;
+}
+
+function allowsFileType(allowed: string[] | undefined, mime: string, extension: string): boolean {
+  if (!allowed?.length) return true;
+  return allowed.some(
+    (type) =>
+      type === mime ||
+      type === `.${extension}` ||
+      type === extension ||
+      (type === "image/*" && mime.startsWith("image/")),
+  );
+}
+
+function sniffUpload(bytes: Buffer) {
+  const photo = sniffPhoto(bytes);
+  return { photo, mime: photo?.contentType ?? (isPdf(bytes) ? "application/pdf" : null) };
+}
+
+function classifyUpload(bytes: Buffer, field: UploadField) {
+  const { photo, mime } = sniffUpload(bytes);
+  if (!mime) throw new BadRequestError("Unsupported file contents");
+  // H16: a photo field takes photos only, whatever its allowed types say.
+  if (field.kind === "images" && !photo) throw new BadRequestError("File type is not allowed");
+  const extension = photo?.ext ?? "pdf";
+  if (!allowsFileType(field.allowed_file_types, mime, extension))
+    throw new BadRequestError("File type is not allowed");
+  return { photo, mime, extension };
+}
+
 export function registerProjectFileRoutes(app: FastifyInstance) {
   const r = app.withTypeProvider<ZodTypeProvider>();
   r.post(
@@ -36,34 +87,14 @@ export function registerProjectFileRoutes(app: FastifyInstance) {
       },
     },
     async (q) => {
-      const form = await nativeForm();
-      const field = form.template.find((f: { key: string }) => f.key === q.query.fieldKey);
-      if (field?.kind !== "file" && field?.kind !== "images")
-        throw new BadRequestError("Not a project file field");
+      const field = await uploadField(q.query.fieldKey);
       const file = await q.file();
       if (!file) throw new BadRequestError("No file uploaded");
       const maximum = Math.min(field.max_file_size_mb ?? 5, 20) * 1024 * 1024;
       const bytes = await file.toBuffer();
       if (file.file.truncated || bytes.length > maximum)
         throw new BadRequestError("File exceeds size limit");
-      const photo = sniffPhoto(bytes);
-      const mime = photo?.contentType ?? (isPdf(bytes) ? "application/pdf" : null);
-      if (!mime) throw new BadRequestError("Unsupported file contents");
-      // H16: a photo field takes photos only, whatever its allowed types say.
-      if (field.kind === "images" && !photo) throw new BadRequestError("File type is not allowed");
-      const extension = photo?.ext ?? "pdf";
-      const allowed = field.allowed_file_types as string[] | undefined;
-      if (
-        allowed?.length &&
-        !allowed.some(
-          (type) =>
-            type === mime ||
-            type === `.${extension}` ||
-            type === extension ||
-            (type === "image/*" && mime.startsWith("image/")),
-        )
-      )
-        throw new BadRequestError("File type is not allowed");
+      const { photo, mime, extension } = classifyUpload(bytes, field);
       const digest = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
       const key = `projects/${q.params.id}/${uploadOperation(q)}/${digest}.${extension}`;
       const thumbnail = photo ? `${key}.thumbnail.webp` : null;
@@ -119,7 +150,13 @@ export function registerProjectFileRoutes(app: FastifyInstance) {
       ...publicRead,
       schema: {
         params,
-        querystring: z.object({ key: z.string(), thumbnail: z.coerce.boolean().default(false) }),
+        querystring: z.object({
+          key: z.string(),
+          thumbnail: z
+            .enum(["true", "false"])
+            .default("false")
+            .transform((v) => v === "true"),
+        }),
         summary: "Read project file",
         description:
           "Authorizes each download through project visibility; copied storage keys confer no access (#1007,#1008).",
@@ -133,18 +170,8 @@ export function registerProjectFileRoutes(app: FastifyInstance) {
         [q.params.id, q.query.key],
       );
       if (!rows[0]) throw new NotFoundError("File not found");
-      const project = await nativeProject(q.userId, q.params.id);
-      let visible = project?.files.some(
-        (file: { objectKey: string }) => file.objectKey === q.query.key,
-      );
-      if (!visible) {
-        // H18/H20: team members may open the submitted gallery while their working copy has different files.
-        const submitted = await nativeProject(q.userId, q.params.id, { gallery: true });
-        visible = submitted?.files.some(
-          (file: { objectKey: string }) => file.objectKey === q.query.key,
-        );
-      }
-      if (!visible) throw new NotFoundError("File not found");
+      if (!(await fileIsVisible(q.userId, q.params.id, q.query.key)))
+        throw new NotFoundError("File not found");
       const key = q.query.thumbnail ? rows[0].thumbnail_key : q.query.key;
       if (!key) throw new NotFoundError("Thumbnail not found");
       const object = await getObject(key);

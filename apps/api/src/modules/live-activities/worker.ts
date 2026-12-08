@@ -25,6 +25,7 @@ import {
 import {
   candidatesFor,
   type KnownSession,
+  type LiveActivityContext,
   loadLiveActivityContext,
   selectForDevice,
 } from "./candidates.js";
@@ -237,12 +238,10 @@ function boundaryInstants(props: LiveActivityProps, now: Date): Date[] {
   // The instant it changes phase or ends (a deadline ends at `endsAt`): the
   // tick lands right then and the activity is removed at 0:00, not on the next
   // 20 s repetition.
-  const phaseAt = new Date(
-    props.kind !== "deadline" && props.phase === "upcoming" ? props.startsAt : props.endsAt,
-  );
-  if (Number.isFinite(phaseAt.getTime()) && phaseAt > now) out.push(phaseAt);
   const target =
     props.kind !== "deadline" && props.phase === "upcoming" ? props.startsAt : props.endsAt;
+  const phaseAt = new Date(target);
+  if (Number.isFinite(phaseAt.getTime()) && phaseAt > now) out.push(phaseAt);
   const precisionAt = nextCountdownBoundary(target, now);
   if (precisionAt !== null) out.push(new Date(precisionAt));
   return out;
@@ -317,6 +316,22 @@ export async function runLiveActivitiesTick(
   }
 }
 
+function pushStartToken(device: DeviceRow): string | null {
+  return device.platform === "ios" ? device.push_to_start_token : device.expo_push_token;
+}
+
+function apnsTransportForTick(
+  configured: LiveActivityTickDeps["apns"],
+  devices: DeviceRow[],
+): ApnsTransport | null {
+  const transport = configured === undefined ? createApnsTransport() : configured;
+  if (!transport && !warnedApnsMissing && devices.some((device) => device.platform === "ios")) {
+    warnedApnsMissing = true;
+    console.warn("live-activities: APNs is not configured; skipping iOS Live Activity pushes");
+  }
+  return transport;
+}
+
 async function tick(deps: LiveActivityTickDeps, summary: LiveActivityTickSummary): Promise<void> {
   const now = new Date();
   const devices = await loadDevices();
@@ -329,10 +344,7 @@ async function tick(deps: LiveActivityTickDeps, summary: LiveActivityTickSummary
   // Only devices that can receive something this tick are worth computing:
   // a start path, or an activity already open on them.
   const actionable = devices.filter(
-    (d) =>
-      d.eligible &&
-      (hasOpenSession.has(d.id) ||
-        (d.platform === "ios" ? d.push_to_start_token !== null : d.expo_push_token !== null)),
+    (d) => d.eligible && (hasOpenSession.has(d.id) || pushStartToken(d) !== null),
   );
   const userIds = [...new Set(actionable.map((d) => d.user_id))];
   const ctx = await loadLiveActivityContext(userIds, now);
@@ -345,11 +357,7 @@ async function tick(deps: LiveActivityTickDeps, summary: LiveActivityTickSummary
     timezone = rows[0]?.timezone || "UTC";
   }
 
-  const apns = deps.apns === undefined ? createApnsTransport() : deps.apns;
-  if (!apns && !warnedApnsMissing && devices.some((d) => d.platform === "ios")) {
-    warnedApnsMissing = true;
-    console.warn("live-activities: APNs is not configured; skipping iOS Live Activity pushes");
-  }
+  const apns = apnsTransportForTick(deps.apns, devices);
   const android = deps.android ?? expoAndroidTransport;
   const foreground = await foregroundDevices(
     actionable.filter((d) => d.platform === "ios").map((d) => d.id),
@@ -361,79 +369,105 @@ async function tick(deps: LiveActivityTickDeps, summary: LiveActivityTickSummary
   try {
     const actionableIds = new Set(actionable.map((d) => d.id));
     for (const device of devices) {
-      const desired: Desired[] = [];
-      if (actionableIds.has(device.id)) {
-        const candidates = await candidatesFor(device.user_id, device.language, ctx);
-        const { shown, suppressed } = selectForDevice(
-          candidates,
-          (c): KnownSession | undefined => {
-            const session = sessions.get(sessionKey(device.id, c.kind, c.subject));
-            if (!session) return undefined;
-            return {
-              open: session.ended_at === null,
-              dismissed: session.end_reason === "dismissed",
-              dismissedPhase: session.dismissed_phase,
-            };
-          },
-          ctx.maxConcurrent,
-        );
-        // Suppressed (dismissed in this phase) stay desired so their
-        // dismissal is kept; the branches below send them nothing.
-        desired.push(...shown, ...suppressed);
-      }
-
-      const desiredKeys = new Set<string>();
-      for (const want of desired) {
-        for (const boundary of boundaryInstants(want.props, now)) {
-          boundaries.set(boundary.getTime(), boundary);
-        }
-        const key = sessionKey(device.id, want.kind, want.subject);
-        desiredKeys.add(key);
-        const session = sessions.get(key);
-        if (!session || session.end_reason === "finished") {
-          await startSession(sendCtx, device, want, session);
-        } else if (session.ended_at === null) {
-          if (dueForRotation(sendCtx, device, session)) {
-            await rotateSession(sendCtx, device, session, want);
-          } else {
-            await updateSession(sendCtx, device, session, want);
-          }
-        } else if (session.dismissed_phase === null) {
-          // Dismissed before the server knew its phase: remember the phase
-          // the user dismissed, so only a later change brings it back.
-          await pool.query(
-            `UPDATE live_activity_sessions SET dismissed_phase = $2
-              WHERE id = $1 AND end_reason = 'dismissed' AND dismissed_phase IS NULL`,
-            [session.id, want.props.phase],
-          );
-        } else if (session.dismissed_phase !== want.props.phase) {
-          // The user swiped it away, but its phase changed since (e.g.
-          // waiting → called): that is new, essential information.
-          await startSession(sendCtx, device, want, session);
-        }
-      }
-
-      for (const session of sessions.values()) {
-        if (session.device_id !== device.id) continue;
-        if (desiredKeys.has(sessionKey(device.id, session.kind, session.subject))) continue;
-        if (session.ended_at === null) {
-          await endSession(sendCtx, device, session);
-        } else if (session.end_reason === "dismissed" && actionableIds.has(device.id)) {
-          // A dismissal covers the run of the subject the user swiped away.
-          // Once it is no longer relevant at all (team done, window closed),
-          // a later run (e.g. the next queue the team waits in) is new.
-          await pool.query(
-            `UPDATE live_activity_sessions SET end_reason = 'finished', dismissed_phase = NULL
-              WHERE id = $1 AND end_reason = 'dismissed' AND ended_at < $2`,
-            [session.id, now],
-          );
-        }
+      const desired = actionableIds.has(device.id)
+        ? await desiredForDevice(device, sessions, ctx)
+        : null;
+      for (const boundary of await reconcileDeviceSessions(sendCtx, device, sessions, desired)) {
+        boundaries.set(boundary.getTime(), boundary);
       }
     }
   } finally {
     apns?.close();
   }
   await scheduleLiveActivityBoundaries([...boundaries.values()]);
+}
+
+async function desiredForDevice(
+  device: DeviceRow,
+  sessions: Map<string, SessionRow>,
+  context: LiveActivityContext,
+): Promise<Desired[]> {
+  const candidates = await candidatesFor(device.user_id, device.language, context);
+  const { shown, suppressed } = selectForDevice(
+    candidates,
+    (candidate): KnownSession | undefined => {
+      const session = sessions.get(sessionKey(device.id, candidate.kind, candidate.subject));
+      if (!session) return undefined;
+      return {
+        open: session.ended_at === null,
+        dismissed: session.end_reason === "dismissed",
+        dismissedPhase: session.dismissed_phase,
+      };
+    },
+    context.maxConcurrent,
+  );
+  // H38: still-relevant dismissals must reach reconciliation so only a new phase restarts them.
+  return [...shown, ...suppressed];
+}
+
+async function reconcileDeviceSessions(
+  ctx: SendContext,
+  device: DeviceRow,
+  sessions: Map<string, SessionRow>,
+  desired: Desired[] | null,
+): Promise<Date[]> {
+  const boundaries: Date[] = [];
+  const desiredKeys = new Set<string>();
+  for (const want of desired ?? []) {
+    boundaries.push(...boundaryInstants(want.props, ctx.now));
+    const key = sessionKey(device.id, want.kind, want.subject);
+    desiredKeys.add(key);
+    await reconcileDesiredSession(ctx, device, want, sessions.get(key));
+  }
+  for (const [key, session] of sessions) {
+    if (session.device_id !== device.id || desiredKeys.has(key)) continue;
+    await retireSession(ctx, device, session, desired !== null);
+  }
+  return boundaries;
+}
+
+async function reconcileDesiredSession(
+  ctx: SendContext,
+  device: DeviceRow,
+  desired: Desired,
+  session: SessionRow | undefined,
+): Promise<void> {
+  if (!session || session.end_reason === "finished") {
+    await startSession(ctx, device, desired, session);
+  } else if (session.ended_at === null) {
+    if (dueForRotation(ctx, device, session)) {
+      await rotateSession(ctx, device, session, desired);
+    } else {
+      await updateSession(ctx, device, session, desired);
+    }
+  } else if (session.dismissed_phase === null) {
+    // H38: a dismissal can precede the first state sent to the device.
+    await pool.query(
+      `UPDATE live_activity_sessions SET dismissed_phase = $2
+        WHERE id = $1 AND end_reason = 'dismissed' AND dismissed_phase IS NULL`,
+      [session.id, desired.props.phase],
+    );
+  } else if (session.dismissed_phase !== desired.props.phase) {
+    await startSession(ctx, device, desired, session);
+  }
+}
+
+async function retireSession(
+  ctx: SendContext,
+  device: DeviceRow,
+  session: SessionRow,
+  actionable: boolean,
+): Promise<void> {
+  if (session.ended_at === null) {
+    await endSession(ctx, device, session);
+  } else if (session.end_reason === "dismissed" && actionable) {
+    // H38: once the subject ends, its dismissal no longer applies to a later run.
+    await pool.query(
+      `UPDATE live_activity_sessions SET end_reason = 'finished', dismissed_phase = NULL
+        WHERE id = $1 AND end_reason = 'dismissed' AND ended_at < $2`,
+      [session.id, ctx.now],
+    );
+  }
 }
 
 interface SendContext {
@@ -533,7 +567,7 @@ async function startSession(
   want: Desired,
   previous: SessionRow | undefined,
 ): Promise<void> {
-  const token = device.platform === "ios" ? device.push_to_start_token : device.expo_push_token;
+  const token = pushStartToken(device);
   if (!token || (device.platform === "ios" && !ctx.apns)) return;
   // The app in the foreground starts it itself; a push now would duplicate it.
   if (ctx.foreground.has(device.id)) return;

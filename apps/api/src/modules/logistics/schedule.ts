@@ -158,25 +158,35 @@ export interface ScheduleLinks {
   enterprises: ScheduleEnterprise[];
 }
 
-function serialize(row: Record<string, unknown>) {
+const orNull = <T>(value: unknown) => (value as T | null | undefined) ?? null;
+const isoOrNull = (value: unknown) => (value instanceof Date ? value.toISOString() : null);
+
+/** Columns every schedule read exposes the same way, whoever the reader is. */
+function sharedFields(row: Record<string, unknown>) {
   return {
     id: Number(row.id),
     title: String(row.title),
-    description: (row.description as string | null) ?? null,
-    location: (row.location as string | null) ?? null,
-    type: (row.type as string | null) ?? null,
-    requiresScan: Boolean(row.requires_scan),
+    description: orNull<string>(row.description),
+    location: orNull<string>(row.location),
+    type: orNull<string>(row.type),
     startsAt: (row.starts_at as Date).toISOString(),
     endsAt: (row.ends_at as Date).toISOString(),
+    publishAt: isoOrNull(row.publish_at),
+    primaryLanguage: (orNull<Language>(row.primary_language) ?? "es") as Language,
+    titleI18n: orNull<Record<string, string>>(row.title_i18n) ?? {},
+    descriptionI18n: orNull<Record<string, string | null>>(row.description_i18n) ?? {},
+  };
+}
+
+function serialize(row: Record<string, unknown>) {
+  return {
+    ...sharedFields(row),
+    requiresScan: Boolean(row.requires_scan),
     visibility: String(row.visibility),
-    publishAt: row.publish_at instanceof Date ? row.publish_at.toISOString() : null,
-    remindedAt: row.reminded_at instanceof Date ? row.reminded_at.toISOString() : null,
-    audiences: (row.audiences as string[] | null) ?? [],
-    contactNote: (row.contact_note as string | null) ?? null,
-    notes: (row.notes as string | null) ?? null,
-    primaryLanguage: (row.primary_language as Language | null) ?? "es",
-    titleI18n: (row.title_i18n as Record<string, string> | null) ?? {},
-    descriptionI18n: (row.description_i18n as Record<string, string | null> | null) ?? {},
+    remindedAt: isoOrNull(row.reminded_at),
+    audiences: orNull<string[]>(row.audiences) ?? [],
+    contactNote: orNull<string>(row.contact_note),
+    notes: orNull<string>(row.notes),
     liveActivityAudience: Boolean(row.live_activity_audience),
     createdAt: (row.created_at as Date).toISOString(),
     updatedAt: (row.updated_at as Date).toISOString(),
@@ -499,6 +509,31 @@ export async function listSchedule() {
   };
 }
 
+async function insertRsvpSettings(
+  client: Queryable,
+  activityId: number,
+  type: string | null,
+  rsvp: { kinds: AttendanceKind[]; roleIds?: number[] },
+): Promise<void> {
+  const settings = {
+    enabled: true,
+    kinds: [...rsvp.kinds].sort((a, b) => a.localeCompare(b)),
+    roleIds: [...(rsvp.roleIds ?? [])].sort((a, b) => a - b),
+    nameI18n: null,
+    descriptionI18n: null,
+    rsvpDate: null,
+    closesAt: null,
+  };
+  validateRsvpSettings(settings, isMealActivityKind(type));
+  await assertRsvpRoles(client, settings.roleIds);
+  const eventKey = await currentEventKey(client);
+  await client.query(
+    `INSERT INTO activity_rsvp_settings (activity_id, event_key, enabled, kinds, role_ids)
+         VALUES ($1, $2, $3, $4::text[], $5::int[])`,
+    [activityId, eventKey, settings.enabled, settings.kinds, settings.roleIds],
+  );
+}
+
 export async function createScheduleItem(actorId: number | null, input: ScheduleInput) {
   assertWindow(input.startsAt, input.endsAt);
   const requiresScan = isMealActivityKind(input.type) || input.requiresScan === true;
@@ -554,25 +589,7 @@ export async function createScheduleItem(actorId: number | null, input: Schedule
     if (activityId === undefined) throw new Error("Activity insert returned no id");
     await replaceScheduleLinks(client, item.id, input);
     const rsvp = input.rsvp;
-    if (rsvp?.enabled) {
-      const settings = {
-        enabled: true,
-        kinds: [...rsvp.kinds].sort((a, b) => a.localeCompare(b)),
-        roleIds: [...(rsvp.roleIds ?? [])].sort((a, b) => a - b),
-        nameI18n: null,
-        descriptionI18n: null,
-        rsvpDate: null,
-        closesAt: null,
-      };
-      validateRsvpSettings(settings, isMealActivityKind(item.type));
-      await assertRsvpRoles(client, settings.roleIds);
-      const eventKey = await currentEventKey(client);
-      await client.query(
-        `INSERT INTO activity_rsvp_settings (activity_id, event_key, enabled, kinds, role_ids)
-         VALUES ($1, $2, $3, $4::text[], $5::int[])`,
-        [activityId, eventKey, settings.enabled, settings.kinds, settings.roleIds],
-      );
-    }
+    if (rsvp?.enabled) await insertRsvpSettings(client, activityId, item.type, rsvp);
     await audit(client, {
       actorId,
       entityType: "schedule",
@@ -649,6 +666,53 @@ function reanchorPrimaryLanguage(
   return { primaryLanguage: actorLanguage, titleI18n, descriptionI18n };
 }
 
+type ScheduleRow = Record<string, unknown>;
+
+/** The row an edit writes: stored values overlaid with whatever the patch names. */
+function mergeSchedulePatch(
+  current: ScheduleRow,
+  patch: SchedulePatch,
+  actorLanguage: Language | null,
+) {
+  const keepUnlessSet = <T>(next: T | undefined, stored: unknown) =>
+    next === undefined ? stored : next;
+  const startsAt = patch.startsAt ?? (current.starts_at as Date);
+  const endsAt = patch.endsAt ?? (current.ends_at as Date);
+  const type = keepUnlessSet(patch.type, current.type) as string | null;
+  const audiences = patch.audiences ?? (current.audiences as string[]);
+  const requiresScan =
+    isMealActivityKind(type) ||
+    patch.requiresScan === true ||
+    (patch.requiresScan === undefined && Boolean(current.requires_scan));
+  assertWindow(startsAt, endsAt);
+  assertScanRequiresParticipantAudience(requiresScan, audiences);
+  const { visibility, publishAt } = clearSpentPublishAt(
+    normalizeVisibilityForAudiences(
+      {
+        visibility: patch.visibility ?? (current.visibility as "shown" | "hidden"),
+        publishAt: keepUnlessSet(patch.publishAt, current.publish_at) as Date | null,
+      },
+      audiences,
+    ),
+  );
+  return {
+    title: patch.title ?? current.title,
+    description: keepUnlessSet(patch.description, current.description),
+    location: keepUnlessSet(patch.location, current.location),
+    type,
+    requiresScan,
+    startsAt,
+    endsAt,
+    visibility,
+    publishAt,
+    audiences,
+    contactNote: keepUnlessSet(patch.contactNote, current.contact_note),
+    notes: keepUnlessSet(patch.notes, current.notes),
+    liveActivityAudience: patch.liveActivityAudience ?? current.live_activity_audience,
+    ...reanchorPrimaryLanguage(current, actorLanguage, patch.title !== undefined),
+  };
+}
+
 export async function updateScheduleItem(actorId: number | null, id: number, patch: SchedulePatch) {
   // A single-language entry may be written in a language other than the
   // editor's own (the editor filled only that one), so the client names it.
@@ -666,32 +730,8 @@ export async function updateScheduleItem(actorId: number | null, id: number, pat
         code: ERROR_REASONS.SCHEDULE_ITEM_NOT_FOUND,
       });
     const before = { ...serialize(current.rows[0]), ...(await currentLinkIds(client, id)) };
-    const nextStartsAt = patch.startsAt ?? (current.rows[0].starts_at as Date);
-    const nextEndsAt = patch.endsAt ?? (current.rows[0].ends_at as Date);
-    const nextType =
-      patch.type === undefined ? (current.rows[0].type as string | null) : patch.type;
-    const nextRequiresScan =
-      isMealActivityKind(nextType) ||
-      patch.requiresScan === true ||
-      (patch.requiresScan === undefined && Boolean(current.rows[0].requires_scan));
-    const nextAudiences = patch.audiences ?? (current.rows[0].audiences as string[]);
-    assertWindow(nextStartsAt, nextEndsAt);
-    assertScanRequiresParticipantAudience(nextRequiresScan, nextAudiences);
+    const next = mergeSchedulePatch(current.rows[0], patch, actorLanguage);
     if (patch.audiences) await assertAudienceRoles(client, patch.audiences);
-    const { visibility: nextVisibility, publishAt: nextPublishAt } = clearSpentPublishAt(
-      normalizeVisibilityForAudiences(
-        {
-          visibility: patch.visibility ?? (current.rows[0].visibility as "shown" | "hidden"),
-          publishAt: patch.publishAt === undefined ? current.rows[0].publish_at : patch.publishAt,
-        },
-        nextAudiences,
-      ),
-    );
-    const {
-      primaryLanguage: nextPrimaryLanguage,
-      titleI18n: nextTitleI18n,
-      descriptionI18n: nextDescriptionI18n,
-    } = reanchorPrimaryLanguage(current.rows[0], actorLanguage, patch.title !== undefined);
 
     const { rows } = await client.query(
       `UPDATE schedule
@@ -715,48 +755,28 @@ export async function updateScheduleItem(actorId: number | null, id: number, pat
         RETURNING ${SCHEDULE_COLUMNS}`,
       [
         id,
-        patch.title ?? current.rows[0].title,
-        patch.description === undefined ? current.rows[0].description : patch.description,
-        patch.location === undefined ? current.rows[0].location : patch.location,
-        nextType,
-        nextRequiresScan,
-        nextStartsAt,
-        nextEndsAt,
-        nextVisibility,
-        nextPublishAt,
-        nextAudiences,
-        patch.contactNote === undefined ? current.rows[0].contact_note : patch.contactNote,
-        patch.notes === undefined ? current.rows[0].notes : patch.notes,
-        nextPrimaryLanguage,
-        nextTitleI18n,
-        nextDescriptionI18n,
-        patch.liveActivityAudience ?? current.rows[0].live_activity_audience,
+        next.title,
+        next.description,
+        next.location,
+        next.type,
+        next.requiresScan,
+        next.startsAt,
+        next.endsAt,
+        next.visibility,
+        next.publishAt,
+        next.audiences,
+        next.contactNote,
+        next.notes,
+        next.primaryLanguage,
+        next.titleI18n,
+        next.descriptionI18n,
+        next.liveActivityAudience,
       ],
     );
     await replaceScheduleLinks(client, id, patch);
     const plain = serialize(rows[0]);
     const after = { ...plain, ...(await currentLinkIds(client, id)) };
-    await client.query(
-      `UPDATE activities
-          SET name = $2,
-              description = $3,
-              category = $4,
-              requires_scan = $5,
-              primary_language = $6,
-              name_i18n = $7,
-              description_i18n = $8
-        WHERE schedule_id = $1`,
-      [
-        id,
-        after.title,
-        after.description,
-        toActivityCategory(after.type),
-        after.requiresScan,
-        after.primaryLanguage,
-        after.titleI18n,
-        after.descriptionI18n,
-      ],
-    );
+    await mirrorToLinkedActivity(client, id, after);
     await audit(client, {
       actorId,
       entityType: "schedule",
@@ -769,6 +789,34 @@ export async function updateScheduleItem(actorId: number | null, id: number, pat
   });
   await emitScheduleChanged({ action: "update", item: updated.plain });
   return updated.withLinks;
+}
+
+async function mirrorToLinkedActivity(
+  client: Queryable,
+  scheduleId: number,
+  item: ReturnType<typeof serialize>,
+): Promise<void> {
+  await client.query(
+    `UPDATE activities
+          SET name = $2,
+              description = $3,
+              category = $4,
+              requires_scan = $5,
+              primary_language = $6,
+              name_i18n = $7,
+              description_i18n = $8
+        WHERE schedule_id = $1`,
+    [
+      scheduleId,
+      item.title,
+      item.description,
+      toActivityCategory(item.type),
+      item.requiresScan,
+      item.primaryLanguage,
+      item.titleI18n,
+      item.descriptionI18n,
+    ],
+  );
 }
 
 export async function deleteScheduleItem(actorId: number | null, id: number) {
@@ -1289,6 +1337,51 @@ export interface AudienceScheduleItem {
   descriptionI18n: Record<string, string | null>;
 }
 
+function visibleAudienceTags(itemAudiences: Set<string>, caller: CallerScheduleAudience): string[] {
+  if (caller.isStaff) return Array.from(itemAudiences);
+  return Array.from(itemAudiences).filter((audience) =>
+    caller.audiences.has(audience as ScheduleAudience),
+  );
+}
+
+function projectForCaller(
+  row: ScheduleRow,
+  caller: CallerScheduleAudience,
+  related: { owners: ScheduleOwner[]; links: ScheduleLinks },
+): AudienceScheduleItem {
+  const itemAudiences = new Set(orNull<string[]>(row.audiences) ?? []);
+  const sharesSponsorAudience = itemAudiences.has("sponsor") && caller.audiences.has("sponsor");
+  const base = {
+    ...sharedFields(row),
+    // Non-sensitive categorization metadata lets a sponsor rep's client
+    // pick out "sponsor-relevant" items from the general feed (H59), while
+    // non-staff callers only receive tags from their own accessible set.
+    audiences: visibleAudienceTags(itemAudiences, caller),
+    ...related.links,
+  };
+  // Staff sees coordinators/contact/notes for every item, regardless of that
+  // item's own audience tags. A sponsor rep gets coordinators and the contact
+  // note for items explicitly tagged `sponsor`, and never the staff-internal notes.
+  if (!caller.isStaff && !sharesSponsorAudience) return base;
+  return {
+    ...base,
+    contactNote: orNull<string>(row.contact_note),
+    owners: related.owners.map((o) => ({
+      id: o.id,
+      userId: o.userId,
+      name: o.name,
+      surname: o.surname,
+      freeTextName: o.freeTextName,
+    })),
+    ...(caller.isStaff
+      ? {
+          notes: orNull<string>(row.notes),
+          visibility: row.visibility as "shown" | "hidden",
+        }
+      : {}),
+  };
+}
+
 export async function listScheduleForAudiences(
   caller: CallerScheduleAudience,
   /** Narrow to the items of one company: linked to it, or spoken at by one of its members. */
@@ -1328,52 +1421,10 @@ export async function listScheduleForAudiences(
     loadScheduleLinks(ids, caller.isStaff),
   ]);
 
-  return rows.map((row: Record<string, unknown>) => {
-    const itemAudiences = new Set((row.audiences as string[]) ?? []);
-    const sharesSponsorAudience = itemAudiences.has("sponsor") && caller.audiences.has("sponsor");
-    const visibleAudiences = caller.isStaff
-      ? Array.from(itemAudiences)
-      : Array.from(itemAudiences).filter((audience) =>
-          caller.audiences.has(audience as ScheduleAudience),
-        );
-    const base = {
-      id: Number(row.id),
-      title: String(row.title),
-      description: (row.description as string | null) ?? null,
-      location: (row.location as string | null) ?? null,
-      type: (row.type as string | null) ?? null,
-      startsAt: (row.starts_at as Date).toISOString(),
-      endsAt: (row.ends_at as Date).toISOString(),
-      publishAt: row.publish_at instanceof Date ? row.publish_at.toISOString() : null,
-      // Non-sensitive categorization metadata lets a sponsor rep's client
-      // pick out "sponsor-relevant" items from the general feed (H59), while
-      // non-staff callers only receive tags from their own accessible set.
-      audiences: visibleAudiences,
-      primaryLanguage: ((row.primary_language as Language | null) ?? "es") as Language,
-      titleI18n: (row.title_i18n as Record<string, string> | null) ?? {},
-      descriptionI18n: (row.description_i18n as Record<string, string | null> | null) ?? {},
-      ...(linksByScheduleId.get(Number(row.id)) ?? NO_LINKS),
-    };
-    // Staff sees coordinators/contact/notes for every item, regardless of that
-    // item's own audience tags. A sponsor rep gets coordinators and the contact
-    // note for items explicitly tagged `sponsor`, and never the staff-internal notes.
-    if (!caller.isStaff && !sharesSponsorAudience) return base;
-    return {
-      ...base,
-      contactNote: (row.contact_note as string | null) ?? null,
-      owners: (ownersByScheduleId.get(Number(row.id)) ?? []).map((o) => ({
-        id: o.id,
-        userId: o.userId,
-        name: o.name,
-        surname: o.surname,
-        freeTextName: o.freeTextName,
-      })),
-      ...(caller.isStaff
-        ? {
-            notes: (row.notes as string | null) ?? null,
-            visibility: row.visibility as "shown" | "hidden",
-          }
-        : {}),
-    };
-  });
+  return rows.map((row: ScheduleRow) =>
+    projectForCaller(row, caller, {
+      owners: ownersByScheduleId.get(Number(row.id)) ?? [],
+      links: linksByScheduleId.get(Number(row.id)) ?? NO_LINKS,
+    }),
+  );
 }

@@ -308,38 +308,53 @@ export async function applicationStats(
   return result;
 }
 
+const OVERVIEW_RESULT_KEYS = [
+  "overview",
+  "counts_by_status",
+  "internal_decisions_by_wave",
+  "draft_count",
+  "time_to_confirm_hours",
+];
+
+const PANEL_RESULT_KEYS: Array<[panel: string, keys: string[]]> = [
+  ["overview", OVERVIEW_RESULT_KEYS],
+  ["shirt-sizes", ["shirt_sizes_confirmed"]],
+  ["food-intolerances", ["food_intolerances_confirmed"]],
+];
+
+const TIME_SERIES_PANELS: Record<string, string> = {
+  submissions_by_day: "applications-over-time",
+  confirmations_by_day: "confirmations-over-time",
+  submissions_by_hour_of_day: "applications-by-hour",
+  submissions_by_day_of_week: "applications-by-day-of-week",
+};
+
 function filterStatisticsPanels(result: Record<string, unknown>, allowed: Set<string>): void {
-  if (!allowed.has("overview")) {
-    delete result.overview;
-    delete result.counts_by_status;
-    delete result.internal_decisions_by_wave;
-    delete result.draft_count;
-    delete result.time_to_confirm_hours;
-  }
-  if (!allowed.has("shirt-sizes")) delete result.shirt_sizes_confirmed;
-  if (!allowed.has("food-intolerances")) delete result.food_intolerances_confirmed;
-  const timeSeries = result.time_series as Record<string, unknown> | undefined;
-  if (timeSeries) {
-    const timeSeriesPanels: Record<string, string> = {
-      submissions_by_day: "applications-over-time",
-      confirmations_by_day: "confirmations-over-time",
-      submissions_by_hour_of_day: "applications-by-hour",
-      submissions_by_day_of_week: "applications-by-day-of-week",
-    };
-    for (const [seriesKey, panelKey] of Object.entries(timeSeriesPanels)) {
-      if (!allowed.has(panelKey)) delete timeSeries[seriesKey];
-    }
-    if (Object.keys(timeSeries).length === 0) delete result.time_series;
-  }
+  dropDisallowedResultKeys(result, allowed);
+  dropDisallowedTimeSeries(result, allowed);
   result.field_distributions = (
     (result.field_distributions as Array<{ field: { key: string } }>) ?? []
   ).filter((panel) => allowed.has(fieldPanelKey(panel.field.key)));
-  if (
-    result.field_histogram &&
-    !allowed.has(fieldPanelKey(String((result.field_histogram as { field?: string }).field)))
-  ) {
+  const histogram = result.field_histogram as { field?: string } | undefined;
+  if (histogram && !allowed.has(fieldPanelKey(String(histogram.field)))) {
     delete result.field_histogram;
   }
+}
+
+function dropDisallowedResultKeys(result: Record<string, unknown>, allowed: Set<string>): void {
+  for (const [panel, keys] of PANEL_RESULT_KEYS) {
+    if (allowed.has(panel)) continue;
+    for (const key of keys) delete result[key];
+  }
+}
+
+function dropDisallowedTimeSeries(result: Record<string, unknown>, allowed: Set<string>): void {
+  const timeSeries = result.time_series as Record<string, unknown> | undefined;
+  if (!timeSeries) return;
+  for (const [seriesKey, panelKey] of Object.entries(TIME_SERIES_PANELS)) {
+    if (!allowed.has(panelKey)) delete timeSeries[seriesKey];
+  }
+  if (Object.keys(timeSeries).length === 0) delete result.time_series;
 }
 
 function toNum(v: unknown): number | null {
@@ -410,6 +425,78 @@ async function reportableFieldDistributions(
   );
 }
 
+type BucketSql = (statusCondition: string, kind: string) => string;
+
+function multiselectBucketsSql(statusCondition: string): string {
+  return `SELECT elem AS value, count(*)::int AS n
+         FROM application_responses r
+         JOIN users u ON u.id = r.user_id
+         JOIN LATERAL jsonb_array_elements_text(
+                CASE WHEN jsonb_typeof(r.responses -> $2) = 'array'
+                     THEN r.responses -> $2 ELSE '[]'::jsonb END) AS elem ON true
+        WHERE r.application_id = $1 AND ${statusCondition}
+          AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
+        GROUP BY elem ORDER BY n DESC, elem`;
+}
+
+// Library-backed answers store the catalog id; chart the catalog name (H13, H54).
+function libraryBucketsSql(statusCondition: string, kind: string): string {
+  return `SELECT COALESCE(un.name, r.responses ->> $2) AS value, count(*)::int AS n
+         FROM application_responses r
+         JOIN users u ON u.id = r.user_id
+         LEFT JOIN ${kind === "university" ? "universities" : "university_degrees"} un ON un.id = CASE
+           WHEN r.responses ->> $2 ~ '^[0-9]+$' THEN (r.responses ->> $2)::integer
+           ELSE NULL
+         END
+        WHERE r.application_id = $1 AND ${statusCondition} AND r.responses ? $2
+          AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
+        GROUP BY value ORDER BY n DESC, value`;
+}
+
+// City answers are structured ({city, province, country}); chart "City, Province, Country".
+function cityBucketsSql(statusCondition: string): string {
+  return `SELECT concat_ws(', ',
+                NULLIF(btrim(r.responses -> $2 ->> 'city'), ''),
+                NULLIF(btrim(r.responses -> $2 ->> 'province'), ''),
+                NULLIF(btrim(r.responses -> $2 ->> 'country'), '')) AS value,
+              count(*)::int AS n
+         FROM application_responses r
+         JOIN users u ON u.id = r.user_id
+        WHERE r.application_id = $1 AND ${statusCondition}
+          AND jsonb_typeof(r.responses -> $2) = 'object'
+          AND btrim(COALESCE(r.responses -> $2 ->> 'city', '')) <> ''
+          AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
+        GROUP BY value ORDER BY n DESC, value`;
+}
+
+function checkboxBucketsSql(statusCondition: string): string {
+  return `SELECT CASE WHEN r.responses ->> $2 = 'true' THEN 'true' ELSE 'false' END AS value,
+              count(*)::int AS n
+         FROM application_responses r
+         JOIN users u ON u.id = r.user_id
+        WHERE r.application_id = $1 AND ${statusCondition}
+          AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
+        GROUP BY value ORDER BY value DESC`;
+}
+
+function genericBucketsSql(statusCondition: string): string {
+  return `SELECT r.responses ->> $2 AS value, count(*)::int AS n
+       FROM application_responses r
+       JOIN users u ON u.id = r.user_id
+      WHERE r.application_id = $1 AND ${statusCondition} AND r.responses ? $2
+        AND r.responses ->> $2 IS NOT NULL AND r.responses ->> $2 <> ''
+        AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
+      GROUP BY value ORDER BY n DESC, value`;
+}
+
+const BUCKET_QUERIES: Record<string, BucketSql> = {
+  multiselect: multiselectBucketsSql,
+  university: libraryBucketsSql,
+  degree: libraryBucketsSql,
+  city: cityBucketsSql,
+  checkbox: checkboxBucketsSql,
+};
+
 async function distributionBuckets(
   applicationId: number,
   key: string,
@@ -428,82 +515,12 @@ async function distributionBuckets(
     return numericAggregateBuckets(applicationId, key, statistics.aggregation, participantFilter);
   }
 
-  const statusCondition = participantStatusCondition(participantFilter);
-  let rows: Array<{ value: string; n: number }>;
-  if (kind === "multiselect") {
-    const result = await pool.query(
-      `SELECT elem AS value, count(*)::int AS n
-         FROM application_responses r
-         JOIN users u ON u.id = r.user_id
-         JOIN LATERAL jsonb_array_elements_text(
-                CASE WHEN jsonb_typeof(r.responses -> $2) = 'array'
-                     THEN r.responses -> $2 ELSE '[]'::jsonb END) AS elem ON true
-        WHERE r.application_id = $1 AND ${statusCondition}
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
-        GROUP BY elem ORDER BY n DESC, elem`,
-      [applicationId, key],
-    );
-    rows = result.rows as Array<{ value: string; n: number }>;
-  } else if (kind === "university" || kind === "degree") {
-    // Library-backed answers store the catalog id; chart the catalog name (H13, H54).
-    const table = kind === "university" ? "universities" : "university_degrees";
-    const result = await pool.query(
-      `SELECT COALESCE(un.name, r.responses ->> $2) AS value, count(*)::int AS n
-         FROM application_responses r
-         JOIN users u ON u.id = r.user_id
-         LEFT JOIN ${table} un ON un.id = CASE
-           WHEN r.responses ->> $2 ~ '^[0-9]+$' THEN (r.responses ->> $2)::integer
-           ELSE NULL
-         END
-        WHERE r.application_id = $1 AND ${statusCondition} AND r.responses ? $2
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
-        GROUP BY value ORDER BY n DESC, value`,
-      [applicationId, key],
-    );
-    rows = result.rows as Array<{ value: string; n: number }>;
-  } else if (kind === "city") {
-    // City answers are structured ({city, province, country}); chart "City, Province, Country".
-    const result = await pool.query(
-      `SELECT concat_ws(', ',
-                NULLIF(btrim(r.responses -> $2 ->> 'city'), ''),
-                NULLIF(btrim(r.responses -> $2 ->> 'province'), ''),
-                NULLIF(btrim(r.responses -> $2 ->> 'country'), '')) AS value,
-              count(*)::int AS n
-         FROM application_responses r
-         JOIN users u ON u.id = r.user_id
-        WHERE r.application_id = $1 AND ${statusCondition}
-          AND jsonb_typeof(r.responses -> $2) = 'object'
-          AND btrim(COALESCE(r.responses -> $2 ->> 'city', '')) <> ''
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
-        GROUP BY value ORDER BY n DESC, value`,
-      [applicationId, key],
-    );
-    rows = result.rows as Array<{ value: string; n: number }>;
-  } else if (kind === "checkbox") {
-    const result = await pool.query(
-      `SELECT CASE WHEN r.responses ->> $2 = 'true' THEN 'true' ELSE 'false' END AS value,
-              count(*)::int AS n
-         FROM application_responses r
-         JOIN users u ON u.id = r.user_id
-        WHERE r.application_id = $1 AND ${statusCondition}
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
-        GROUP BY value ORDER BY value DESC`,
-      [applicationId, key],
-    );
-    rows = result.rows as Array<{ value: string; n: number }>;
-  } else {
-    const result = await pool.query(
-      `SELECT r.responses ->> $2 AS value, count(*)::int AS n
-       FROM application_responses r
-       JOIN users u ON u.id = r.user_id
-      WHERE r.application_id = $1 AND ${statusCondition} AND r.responses ? $2
-        AND r.responses ->> $2 IS NOT NULL AND r.responses ->> $2 <> ''
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
-      GROUP BY value ORDER BY n DESC, value`,
-      [applicationId, key],
-    );
-    rows = result.rows as Array<{ value: string; n: number }>;
-  }
+  const sql = (BUCKET_QUERIES[kind] ?? genericBucketsSql)(
+    participantStatusCondition(participantFilter),
+    kind,
+  );
+  const result = await pool.query(sql, [applicationId, key]);
+  const rows = result.rows as Array<{ value: string; n: number }>;
 
   return mergeConfiguredStatisticsBuckets(rows, options, kind);
 }

@@ -188,15 +188,7 @@ async function enqueueReposOnChallenge(
       { id: Number(r.id), status: r.status },
     ]),
   );
-  const terminal = ["cancelled", "disqualified", "completed"];
-  const revive: Array<{ repoId: number; entryId: number; previous: string }> = [];
-  const create: number[] = [];
-  for (const repoId of repoIds) {
-    const entry = existing.get(repoId);
-    if (!entry) create.push(repoId);
-    else if (terminal.includes(entry.status))
-      revive.push({ repoId, entryId: entry.id, previous: entry.status });
-  }
+  const { revive, create } = planEnqueue(existing, repoIds);
   if (revive.length === 0 && create.length === 0) return [];
 
   // Bottom positions in repo order: revivals and inserts share one sequence.
@@ -208,78 +200,134 @@ async function enqueueReposOnChallenge(
   );
   const positionOf = new Map<number, number>(slots.map((repoId, i) => [repoId, start + i]));
 
-  const byRepo = new Map<number, EnqueueOutcome>();
-  const historyRows: Array<{
-    entryId: number;
-    previous: string;
-    action: string;
-    reason: string | null;
-    metadata: string;
-  }> = [];
-  const auditEntries: Parameters<typeof auditMany>[1][number][] = [];
+  const revived = await reviveEntries(client, actorId, revive, positionOf, auditSource);
+  const created = await createEntries(
+    client,
+    actorId,
+    challengeId,
+    create,
+    positionOf,
+    auditSource,
+  );
+  await writeEnqueueHistory(client, actorId, [...revived.history, ...created.history]);
+  await auditMany(client, [...revived.audits, ...created.audits]);
+  const byRepo = new Map([...revived.outcomes, ...created.outcomes]);
+  return repoIds.flatMap((repoId) => {
+    const outcome = byRepo.get(repoId);
+    return outcome ? [outcome] : [];
+  });
+}
 
-  if (revive.length > 0) {
-    const { rows } = await client.query(
-      `UPDATE queue_entries
-          SET status = 'waiting', position = t.new_position, assigned_room_id = NULL,
-              called_at = NULL, precalled_at = NULL, presentation_started_at = NULL,
-              ${RESET_PRESENTATION_CLOCK_SQL}, completed_at = NULL
-         FROM unnest($1::int[], $2::int[]) AS t(entry_id, new_position)
-        WHERE queue_entries.id = t.entry_id
-        RETURNING queue_entries.*`,
-      [revive.map((r) => r.entryId), revive.map((r) => positionOf.get(r.repoId))],
-    );
-    for (const row of rows) {
-      byRepo.set(Number(row.repo_id), { entry: row, inserted: false, revived: true });
-    }
-    for (const r of revive) {
-      historyRows.push({
-        entryId: r.entryId,
-        previous: r.previous,
-        action: "re_enter",
-        reason: "Added back to challenge",
-        metadata: JSON.stringify({ position: "bottom" }),
-      });
-      auditEntries.push({
-        actorId,
-        entityType: "queue_entry",
-        entityId: r.entryId,
-        action: "re_enter",
-        before: { status: r.previous },
-        after: { status: "waiting", position: "bottom" },
-        reason: "Added back to challenge",
-        source: auditSource,
-      });
-    }
+type HistoryRow = {
+  entryId: number;
+  previous: string;
+  action: string;
+  reason: string | null;
+  metadata: string;
+};
+type AuditEntry = Parameters<typeof auditMany>[1][number];
+interface EnqueueStep {
+  outcomes: [number, EnqueueOutcome][];
+  history: HistoryRow[];
+  audits: AuditEntry[];
+}
+
+/** Repos without an entry get one; repos whose entry already ended are revived; actively queued ones are skipped. */
+function planEnqueue(existing: Map<number, { id: number; status: string }>, repoIds: number[]) {
+  const revive: Array<{ repoId: number; entryId: number; previous: string }> = [];
+  const create: number[] = [];
+  for (const repoId of repoIds) {
+    const entry = existing.get(repoId);
+    if (!entry) create.push(repoId);
+    else if (TERMINAL_QUEUE_STATUSES.includes(entry.status))
+      revive.push({ repoId, entryId: entry.id, previous: entry.status });
   }
-  if (create.length > 0) {
-    const { rows } = await client.query(
-      `INSERT INTO queue_entries (challenge_id, repo_id, status, position)
-       SELECT $1, t.repo_id, 'waiting', t.new_position
-         FROM unnest($2::int[], $3::int[]) AS t(repo_id, new_position)
-       RETURNING *`,
-      [challengeId, create, create.map((repoId) => positionOf.get(repoId))],
-    );
-    for (const row of rows) {
-      const repoId = Number(row.repo_id);
-      byRepo.set(repoId, { entry: row, inserted: true, revived: false });
-      historyRows.push({
-        entryId: row.id,
-        previous: "none",
-        action: "enqueue",
-        reason: null,
-        metadata: JSON.stringify({ source: "project_edit" }),
-      });
-      auditEntries.push({
-        actorId,
-        entityType: "queue_entry",
-        entityId: row.id,
-        action: "add_challenge",
-        after: { repoId, challengeId, status: "waiting", position: row.position },
-        source: auditSource,
-      });
-    }
+  return { revive, create };
+}
+
+async function reviveEntries(
+  client: Queryable,
+  actorId: number,
+  revive: Array<{ repoId: number; entryId: number; previous: string }>,
+  positionOf: Map<number, number>,
+  auditSource: string,
+): Promise<EnqueueStep> {
+  const step: EnqueueStep = { outcomes: [], history: [], audits: [] };
+  if (revive.length === 0) return step;
+  const { rows } = await client.query(
+    `UPDATE queue_entries
+        SET status = 'waiting', position = t.new_position, assigned_room_id = NULL,
+            called_at = NULL, precalled_at = NULL, presentation_started_at = NULL,
+            ${RESET_PRESENTATION_CLOCK_SQL}, completed_at = NULL
+       FROM unnest($1::int[], $2::int[]) AS t(entry_id, new_position)
+      WHERE queue_entries.id = t.entry_id
+      RETURNING queue_entries.*`,
+    [revive.map((r) => r.entryId), revive.map((r) => positionOf.get(r.repoId))],
+  );
+  for (const row of rows)
+    step.outcomes.push([Number(row.repo_id), { entry: row, inserted: false, revived: true }]);
+  for (const r of revive) {
+    step.history.push({
+      entryId: r.entryId,
+      previous: r.previous,
+      action: "re_enter",
+      reason: "Added back to challenge",
+      metadata: JSON.stringify({ position: "bottom" }),
+    });
+    step.audits.push({
+      actorId,
+      entityType: "queue_entry",
+      entityId: r.entryId,
+      action: "re_enter",
+      before: { status: r.previous },
+      after: { status: "waiting", position: "bottom" },
+      reason: "Added back to challenge",
+      source: auditSource,
+    });
   }
+  return step;
+}
+
+async function createEntries(
+  client: Queryable,
+  actorId: number,
+  challengeId: number,
+  create: number[],
+  positionOf: Map<number, number>,
+  auditSource: string,
+): Promise<EnqueueStep> {
+  const step: EnqueueStep = { outcomes: [], history: [], audits: [] };
+  if (create.length === 0) return step;
+  const { rows } = await client.query(
+    `INSERT INTO queue_entries (challenge_id, repo_id, status, position)
+     SELECT $1, t.repo_id, 'waiting', t.new_position
+       FROM unnest($2::int[], $3::int[]) AS t(repo_id, new_position)
+     RETURNING *`,
+    [challengeId, create, create.map((repoId) => positionOf.get(repoId))],
+  );
+  for (const row of rows) {
+    const repoId = Number(row.repo_id);
+    step.outcomes.push([repoId, { entry: row, inserted: true, revived: false }]);
+    step.history.push({
+      entryId: row.id,
+      previous: "none",
+      action: "enqueue",
+      reason: null,
+      metadata: JSON.stringify({ source: "project_edit" }),
+    });
+    step.audits.push({
+      actorId,
+      entityType: "queue_entry",
+      entityId: row.id,
+      action: "add_challenge",
+      after: { repoId, challengeId, status: "waiting", position: row.position },
+      source: auditSource,
+    });
+  }
+  return step;
+}
+
+async function writeEnqueueHistory(client: Queryable, actorId: number, rows: HistoryRow[]) {
   await client.query(
     `INSERT INTO queue_history
        (queue_entry_id, actor_id, previous_status, new_status, action, reason, metadata)
@@ -288,18 +336,13 @@ async function enqueueReposOnChallenge(
             AS t(entry_id, previous, action, reason, metadata)`,
     [
       actorId,
-      historyRows.map((h) => h.entryId),
-      historyRows.map((h) => h.previous),
-      historyRows.map((h) => h.action),
-      historyRows.map((h) => h.reason),
-      historyRows.map((h) => h.metadata),
+      rows.map((h) => h.entryId),
+      rows.map((h) => h.previous),
+      rows.map((h) => h.action),
+      rows.map((h) => h.reason),
+      rows.map((h) => h.metadata),
     ],
   );
-  await auditMany(client, auditEntries);
-  return repoIds.flatMap((repoId) => {
-    const outcome = byRepo.get(repoId);
-    return outcome ? [outcome] : [];
-  });
 }
 
 export async function enrollReposInMandatoryChallenges(
@@ -545,47 +588,14 @@ export async function updateRepo(
   participant = false,
 ) {
   return withTransaction(async (db) => {
-    const before = participant
-      ? await nativeEditable(db, actorId, id)
-      : (await db.query(`SELECT * FROM repos WHERE id=$1 FOR UPDATE`, [id])).rows[0];
-    if (!before) throw new NotFoundError("Project not found");
-    if (!participant) await assertQueueRepoScope(db, actorId, id);
-    if (
-      patch.presentationTimingPreference !== undefined &&
-      patch.presentationTimingPreference !== before.presentation_timing_preference &&
-      (await db.query(`SELECT 1 FROM queue_entries WHERE repo_id=$1 LIMIT 1`, [id])).rowCount
-    )
-      throw new ConflictError("Judging preference is locked after queue generation");
+    const before = await lockRepoForUpdate(db, actorId, id, participant);
+    await assertTimingPreferenceUnlocked(db, id, before, patch);
     await db.query(
       `UPDATE repos SET name=$2,description=$3,github_url=$4,demo_url=$5,presentation_timing_preference=$6 WHERE id=$1`,
-      [
-        id,
-        patch.name ?? before.name,
-        patch.description ?? before.description,
-        patch.githubUrl === undefined ? before.github_url : patch.githubUrl,
-        patch.demoUrl === undefined ? before.demo_url : patch.demoUrl,
-        patch.presentationTimingPreference ?? before.presentation_timing_preference,
-      ],
+      [id, ...mergedRepoFields(before, patch)],
     );
-    if (!participant && patch.githubUrl !== undefined) {
-      // A repository entered by hand replaces the App link: its tracked activity belongs to another repo.
-      const dropped = await db.query(
-        `DELETE FROM github_repo_links WHERE repo_id=$1 AND lower($2::text) IS DISTINCT FROM lower('https://github.com/'||full_name) RETURNING full_name`,
-        [id, patch.githubUrl],
-      );
-      if (dropped.rowCount) {
-        await db.query(`DELETE FROM github_commits WHERE repo_id=$1`, [id]);
-        await db.query(`DELETE FROM github_pull_requests WHERE repo_id=$1`, [id]);
-        await audit(db, {
-          actorId,
-          entityType: "project_github_link",
-          entityId: id,
-          action: "unlink",
-          before: { fullName: dropped.rows[0].full_name },
-          source: "admin",
-        });
-      }
-    }
+    if (!participant && patch.githubUrl !== undefined)
+      await dropReplacedGithubLink(db, actorId, id, patch.githubUrl);
     if (!participant && before.submission_status === "submitted")
       await snapshotProjectSubmission(
         db,
@@ -606,6 +616,60 @@ export async function updateRepo(
     return (
       await db.query(`SELECT id,name,description,github_url,demo_url FROM repos WHERE id=$1`, [id])
     ).rows[0];
+  });
+}
+function mergedRepoFields(before: Record<string, unknown>, patch: UpdateRepoPatch) {
+  return [
+    patch.name ?? before.name,
+    patch.description ?? before.description,
+    patch.githubUrl === undefined ? before.github_url : patch.githubUrl,
+    patch.demoUrl === undefined ? before.demo_url : patch.demoUrl,
+    patch.presentationTimingPreference ?? before.presentation_timing_preference,
+  ];
+}
+async function lockRepoForUpdate(db: Queryable, actorId: number, id: number, participant: boolean) {
+  if (participant) return nativeEditable(db, actorId, id);
+  const { rows } = await db.query(`SELECT * FROM repos WHERE id=$1 FOR UPDATE`, [id]);
+  if (!rows[0]) throw new NotFoundError("Project not found");
+  await assertQueueRepoScope(db, actorId, id);
+  return rows[0];
+}
+async function assertTimingPreferenceUnlocked(
+  db: Queryable,
+  id: number,
+  before: { presentation_timing_preference: string },
+  patch: UpdateRepoPatch,
+) {
+  const changing =
+    patch.presentationTimingPreference !== undefined &&
+    patch.presentationTimingPreference !== before.presentation_timing_preference;
+  if (
+    changing &&
+    (await db.query(`SELECT 1 FROM queue_entries WHERE repo_id=$1 LIMIT 1`, [id])).rowCount
+  )
+    throw new ConflictError("Judging preference is locked after queue generation");
+}
+/** A repository entered by hand replaces the App link: its tracked activity belongs to another repo. */
+async function dropReplacedGithubLink(
+  db: Queryable,
+  actorId: number,
+  id: number,
+  githubUrl: string | null,
+) {
+  const dropped = await db.query(
+    `DELETE FROM github_repo_links WHERE repo_id=$1 AND lower($2::text) IS DISTINCT FROM lower('https://github.com/'||full_name) RETURNING full_name`,
+    [id, githubUrl],
+  );
+  if (!dropped.rowCount) return;
+  await db.query(`DELETE FROM github_commits WHERE repo_id=$1`, [id]);
+  await db.query(`DELETE FROM github_pull_requests WHERE repo_id=$1`, [id]);
+  await audit(db, {
+    actorId,
+    entityType: "project_github_link",
+    entityId: id,
+    action: "unlink",
+    before: { fullName: dropped.rows[0].full_name },
+    source: "admin",
   });
 }
 export interface UpdateRepoPatch {
@@ -737,6 +801,29 @@ export async function leaveMyProject(userId: number, id: number) {
     return { left: true };
   });
 }
+async function assertChallengeAddable(
+  db: Queryable,
+  actorId: number,
+  id: number,
+  challengeId: number,
+  participant: boolean,
+) {
+  const challenge = await db.query(
+    `SELECT id,visibility,is_test_account FROM challenges WHERE id=$1`,
+    [challengeId],
+  );
+  if (!challenge.rows[0] || (participant && challenge.rows[0].visibility !== "visible"))
+    throw new NotFoundError("Challenge not found");
+  const marker = await assertQueueRepoScope(db, actorId, id);
+  if (marker !== challenge.rows[0].is_test_account)
+    throw new ForbiddenError("Project and challenge scope differ");
+  // Challenges are per edition (H44): a project only enters its own edition's challenges.
+  const sameEdition = await db.query(
+    `SELECT 1 FROM repos r JOIN challenges c ON c.event_key=r.event_key WHERE r.id=$1 AND c.id=$2`,
+    [id, challengeId],
+  );
+  if (!sameEdition.rowCount) throw new NotFoundError("Challenge not found");
+}
 export async function addRepoChallenge(
   actorId: number,
   id: number,
@@ -746,21 +833,7 @@ export async function addRepoChallenge(
   const result = await withTransaction(async (db) => {
     if (participant) await nativeEditable(db, actorId, id);
     else await db.query(`SELECT id FROM repos WHERE id=$1 FOR UPDATE`, [id]);
-    const challenge = await db.query(
-      `SELECT id,visibility,is_test_account FROM challenges WHERE id=$1`,
-      [challengeId],
-    );
-    if (!challenge.rows[0] || (participant && challenge.rows[0].visibility !== "visible"))
-      throw new NotFoundError("Challenge not found");
-    const marker = await assertQueueRepoScope(db, actorId, id);
-    if (marker !== challenge.rows[0].is_test_account)
-      throw new ForbiddenError("Project and challenge scope differ");
-    // Challenges are per edition (H44): a project only enters its own edition's challenges.
-    const sameEdition = await db.query(
-      `SELECT 1 FROM repos r JOIN challenges c ON c.event_key=r.event_key WHERE r.id=$1 AND c.id=$2`,
-      [id, challengeId],
-    );
-    if (!sameEdition.rowCount) throw new NotFoundError("Challenge not found");
+    await assertChallengeAddable(db, actorId, id, challengeId, participant);
     await db.query(
       `INSERT INTO project_challenges(repo_id,challenge_id) VALUES($1,$2) ON CONFLICT DO NOTHING`,
       [id, challengeId],
@@ -775,18 +848,18 @@ export async function addRepoChallenge(
     const generated = await db.query(`SELECT 1 FROM queue_group_challenges WHERE challenge_id=$1`, [
       challengeId,
     ]);
+    if (!generated.rowCount) return null;
     const submitted =
       (await db.query(`SELECT submission_status FROM repos WHERE id=$1`, [id])).rows[0]
         ?.submission_status === "submitted";
-    return generated.rowCount && (submitted || !participant)
-      ? await enqueueRepoOnChallenge(
-          db,
-          actorId,
-          id,
-          challengeId,
-          participant ? "participant" : "admin",
-        )
-      : null;
+    if (participant && !submitted) return null;
+    return enqueueRepoOnChallenge(
+      db,
+      actorId,
+      id,
+      challengeId,
+      participant ? "participant" : "admin",
+    );
   });
   if (result) await announceQueueOutcomes([result]);
   return {
@@ -1050,37 +1123,23 @@ export async function createRepoNative(
     const marker = await isSyntheticOperator(db, actorId);
     const responses = input.responses ?? {};
     const form = await nativeForm(db);
+    const template = form?.template ?? [];
     validateResponses(
-      (form?.template ?? []).map((field: import("@hackos/shared/forms").TemplateField) => ({
+      template.map((field: import("@hackos/shared/forms").TemplateField) => ({
         ...field,
         required: false,
       })),
       responses,
     );
-    await validateLibraryAnswers(db, form?.template ?? [], responses, actorId);
-    const descriptionField = projectDescriptionField(form?.template ?? []);
-    const descriptionAnswer = descriptionField ? responses[descriptionField.key] : undefined;
-    const description =
-      typeof descriptionAnswer === "string" ? descriptionAnswer.trim() : input.description;
+    await validateLibraryAnswers(db, template, responses, actorId);
     const memberUserIds = [...new Set(input.memberUserIds)];
-    const users = await db.query(
-      `SELECT id FROM users WHERE id=ANY($1::int[]) AND account_state='active' AND anonymized_at IS NULL AND is_test_account=$2`,
-      [memberUserIds, marker],
-    );
-    if (users.rowCount !== memberUserIds.length)
-      throw new NotFoundError("Project member not found");
-    const requestedChallengeIds = [...new Set(input.challengeIds)];
-    const challenges = await db.query(
-      `SELECT id FROM challenges WHERE id=ANY($1::int[]) AND is_test_account=$2 AND event_key=current_edition()`,
-      [requestedChallengeIds, marker],
-    );
-    if (challenges.rowCount !== requestedChallengeIds.length)
-      throw new NotFoundError("Challenge not found");
+    await assertMembersExist(db, memberUserIds, marker);
+    await assertChallengesExist(db, [...new Set(input.challengeIds)], marker);
     const { rows } = await db.query(
       `INSERT INTO repos(name,description,github_url,demo_url,created_by,submission_status,submitted_via,submitted_at,is_test_account,responses) VALUES($1,$2,$3,$4,$5,'submitted','admin',now(),$6,$7) RETURNING id`,
       [
         input.name,
-        description,
+        adminProjectDescription(template, responses, input.description),
         input.githubUrl,
         input.demoUrl,
         actorId,
@@ -1094,22 +1153,7 @@ export async function createRepoNative(
         `INSERT INTO submissions(repo_id,user_id,status) SELECT $1::int,u,'active' FROM unnest($2::int[]) AS u`,
         [id, memberUserIds],
       );
-    const challengeIds = new Set(input.challengeIds);
-    const mandatory = await db.query(
-      `SELECT id FROM challenges WHERE mandatory AND is_test_account=$1 AND event_key=current_edition()`,
-      [marker],
-    );
-    for (const row of mandatory.rows) challengeIds.add(row.id);
-    const outcomes: EnqueueOutcome[] = [];
-    if (challengeIds.size > 0)
-      await db.query(
-        `INSERT INTO project_challenges(repo_id,challenge_id) SELECT $1::int,c FROM unnest($2::int[]) AS c`,
-        [id, [...challengeIds]],
-      );
-    for (const challengeId of challengeIds) {
-      const outcome = await enqueueRepoOnChallenge(db, actorId, id, challengeId, "admin");
-      if (outcome) outcomes.push(outcome);
-    }
+    const outcomes = await enrollNewRepo(db, actorId, id, input.challengeIds, marker);
     await snapshotProjectSubmission(db, actorId, id, form?.version ?? null, "admin");
     await audit(db, {
       actorId,
@@ -1122,6 +1166,55 @@ export async function createRepoNative(
   });
   await announceQueueOutcomes(result.outcomes);
   return { id: result.id };
+}
+function adminProjectDescription(
+  template: Parameters<typeof projectDescriptionField>[0],
+  responses: Record<string, unknown>,
+  fallback: string,
+): string {
+  const field = projectDescriptionField(template);
+  const answer = field ? responses[field.key] : undefined;
+  return typeof answer === "string" ? answer.trim() : fallback;
+}
+async function assertMembersExist(db: Queryable, userIds: number[], marker: boolean) {
+  const users = await db.query(
+    `SELECT id FROM users WHERE id=ANY($1::int[]) AND account_state='active' AND anonymized_at IS NULL AND is_test_account=$2`,
+    [userIds, marker],
+  );
+  if (users.rowCount !== userIds.length) throw new NotFoundError("Project member not found");
+}
+async function assertChallengesExist(db: Queryable, challengeIds: number[], marker: boolean) {
+  const challenges = await db.query(
+    `SELECT id FROM challenges WHERE id=ANY($1::int[]) AND is_test_account=$2 AND event_key=current_edition()`,
+    [challengeIds, marker],
+  );
+  if (challenges.rowCount !== challengeIds.length) throw new NotFoundError("Challenge not found");
+}
+/** The requested challenges plus every mandatory one of the edition. */
+async function enrollNewRepo(
+  db: Queryable,
+  actorId: number,
+  id: number,
+  requested: number[],
+  marker: boolean,
+): Promise<EnqueueOutcome[]> {
+  const challengeIds = new Set(requested);
+  const mandatory = await db.query(
+    `SELECT id FROM challenges WHERE mandatory AND is_test_account=$1 AND event_key=current_edition()`,
+    [marker],
+  );
+  for (const row of mandatory.rows) challengeIds.add(row.id);
+  if (challengeIds.size > 0)
+    await db.query(
+      `INSERT INTO project_challenges(repo_id,challenge_id) SELECT $1::int,c FROM unnest($2::int[]) AS c`,
+      [id, [...challengeIds]],
+    );
+  const outcomes: EnqueueOutcome[] = [];
+  for (const challengeId of challengeIds) {
+    const outcome = await enqueueRepoOnChallenge(db, actorId, id, challengeId, "admin");
+    if (outcome) outcomes.push(outcome);
+  }
+  return outcomes;
 }
 export async function deleteRepo(actorId: number, id: number, participant = false) {
   const deleted = await withTransaction(async (db) => {

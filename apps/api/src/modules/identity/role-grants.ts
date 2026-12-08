@@ -1,5 +1,6 @@
 import type pg from "pg";
 import { type AuditEntry, auditMany } from "../../lib/audit.js";
+import { assertActiveWildcardHolder, rolesGrantWildcard } from "./role-authority.js";
 
 /**
  * Optional context a trigger event fired FOR — today, just the enterprise a
@@ -117,7 +118,8 @@ export async function applyRoleAssignmentGrantRules(
 ): Promise<void> {
   const { rows } = await client.query(
     `SELECT id, role_id FROM role_grant_rules
-      WHERE source_role_id = $1 AND action = 'grant' AND enabled = true`,
+      WHERE source_role_id = $1 AND action = 'grant' AND enabled = true
+        AND enterprise_id IS NULL`,
     [assignedRoleId],
   );
   if (rows.length === 0) return;
@@ -168,13 +170,14 @@ export async function applyRoleAssignmentRevokeRules(
 ): Promise<void> {
   const { rows } = await client.query(
     `SELECT id, role_id FROM role_grant_rules
-      WHERE source_role_id = $1 AND action = 'revoke' AND enabled = true`,
+      WHERE source_role_id = $1 AND action = 'revoke' AND enabled = true
+        AND enterprise_id IS NULL`,
     [removedRoleId],
   );
   if (rows.length === 0) return;
   // One DELETE applies the per-target guards: not held manually, and no other
   // held role still carries an enabled grant rule for the same target.
-  const { rows: revoked } = await client.query(
+  const { rows: revoked } = await client.query<{ role_id: number }>(
     `DELETE FROM user_roles ur
       WHERE ur.user_id = $1
         AND (ur.event_key = current_edition() OR ur.event_key IS NULL)
@@ -190,13 +193,22 @@ export async function applyRoleAssignmentRevokeRules(
              AND rr.role_id = ur.role_id
              AND rr.action = 'grant'
              AND rr.enabled = true
+             AND rr.enterprise_id IS NULL
         )
       RETURNING ur.role_id`,
     [userId, removedRoleId, (rows as { role_id: number }[]).map((rule) => rule.role_id)],
   );
+  if (
+    await rolesGrantWildcard(
+      client,
+      revoked.map((row) => row.role_id),
+    )
+  ) {
+    await assertActiveWildcardHolder(client);
+  }
   await auditMany(
     client,
-    (revoked as { role_id: number }[]).map((row) => ({
+    revoked.map((row) => ({
       actorId,
       entityType: "role",
       entityId: row.role_id,

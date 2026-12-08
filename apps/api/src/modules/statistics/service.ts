@@ -213,6 +213,20 @@ function mergeNamedRows<T extends { n: number }>(
   return [...byKey.values()];
 }
 
+export function compareSeriesKeys(left: string, right: string): number {
+  const leftNumber = Number(left);
+  const rightNumber = Number(right);
+  if (Number.isFinite(leftNumber) && Number.isFinite(rightNumber)) return leftNumber - rightNumber;
+  return left.localeCompare(right);
+}
+
+function sumSeriesRow(
+  previous: Record<string, unknown> | undefined,
+  row: Record<string, unknown>,
+): Record<string, unknown> {
+  return previous ? { ...previous, n: Number(previous.n ?? 0) + Number(row.n ?? 0) } : row;
+}
+
 function mergeSeries(
   left: Array<Record<string, unknown>> | undefined,
   right: Array<Record<string, unknown>> | undefined,
@@ -221,22 +235,9 @@ function mergeSeries(
   const byKey = new Map<string, Record<string, unknown>>();
   for (const row of [...(left ?? []), ...(right ?? [])]) {
     const key = keyOf(row);
-    const previous = byKey.get(key);
-    byKey.set(
-      key,
-      previous ? { ...previous, n: Number(previous.n ?? 0) + Number(row.n ?? 0) } : row,
-    );
+    byKey.set(key, sumSeriesRow(byKey.get(key), row));
   }
-  return [...byKey.values()].sort((a, b) => {
-    const left = keyOf(a);
-    const right = keyOf(b);
-    const leftNumber = Number(left);
-    const rightNumber = Number(right);
-    if (Number.isFinite(leftNumber) && Number.isFinite(rightNumber)) {
-      return leftNumber - rightNumber;
-    }
-    return left.localeCompare(right);
-  });
+  return [...byKey.values()].sort((a, b) => compareSeriesKeys(keyOf(a), keyOf(b)));
 }
 
 export function mergeApplicationSnapshots(

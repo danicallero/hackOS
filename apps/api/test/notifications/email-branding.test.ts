@@ -7,7 +7,7 @@ import { translateEmail } from "../../src/lib/i18n.js";
 import { sendEmail } from "../../src/modules/notifications/channels/email.js";
 import { renderEmailTemplate } from "../../src/modules/notifications/templates.js";
 import { asUser, buildTestApp, createUserWithCapabilities } from "../helpers.js";
-import { clearMailpit, getMailpitMessage, listMailpitMessages } from "./mailpit-helpers.js";
+import { getMailpitMessage, mailpitRecipient, waitForMailpit } from "./mailpit-helpers.js";
 import { resetNotificationsState } from "./notif-helpers.js";
 
 /** Email layout and senders (H52): brand-correct logo, account vs notification sender, notice endpoint. */
@@ -20,7 +20,6 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await resetNotificationsState();
-  await clearMailpit();
 });
 
 afterAll(async () => {
@@ -32,14 +31,8 @@ afterAll(async () => {
   await pool.end();
 });
 
-async function waitForMessage() {
-  const deadline = Date.now() + 5000;
-  for (;;) {
-    const [first] = await listMailpitMessages();
-    if (first) return getMailpitMessage(first.ID);
-    if (Date.now() > deadline) throw new Error("Mailpit: no message arrived");
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
+async function waitForMessage(recipient: string) {
+  return getMailpitMessage((await waitForMailpit(recipient)).ID);
 }
 
 describe("layout", () => {
@@ -138,22 +131,28 @@ describe("senders", () => {
     );
     const userId = rows[0].id as number;
 
+    const accountRecipient = mailpitRecipient();
     await sendEmail(
       pool,
       userId,
-      { template: "auth.verify", vars: { name: "Who", verifyUrl: "http://x" } },
+      {
+        template: "auth.verify",
+        recipient: accountRecipient,
+        vars: { name: "Who", verifyUrl: "http://x" },
+      },
       mail,
     );
-    const account = await waitForMessage();
+    const account = await waitForMessage(accountRecipient);
     expect(account.From).toMatchObject({ Address: "no-reply@auth.example.org" });
     expect(account.ReplyTo[0]?.Address).toBe("help@example.org");
 
-    await clearMailpit();
+    const decisionRecipient = mailpitRecipient();
     await sendEmail(
       pool,
       userId,
       {
         template: "application.decision",
+        recipient: decisionRecipient,
         vars: {
           name: "Who",
           decision: "accepted",
@@ -163,35 +162,45 @@ describe("senders", () => {
       },
       mail,
     );
-    const decision = await waitForMessage();
+    const decision = await waitForMessage(decisionRecipient);
     expect(decision.From).toMatchObject({ Address: "no-reply@auth.example.org" });
 
-    await clearMailpit();
+    const returnedRecipient = mailpitRecipient();
     await sendEmail(
       pool,
       userId,
       {
         template: "application.returned",
+        recipient: returnedRecipient,
         vars: { name: "Who", applicationName: "Hackers", applicationUrl: "http://x" },
       },
       mail,
     );
-    const returned = await waitForMessage();
+    const returned = await waitForMessage(returnedRecipient);
     expect(returned.From).toMatchObject({ Address: "no-reply@auth.example.org" });
 
-    await clearMailpit();
+    const draftReminderRecipient = mailpitRecipient();
     await sendEmail(
       pool,
       userId,
-      { template: "application.draftReminder1", vars: { name: "Who" } },
+      {
+        template: "application.draftReminder1",
+        recipient: draftReminderRecipient,
+        vars: { name: "Who" },
+      },
       mail,
     );
-    const draftReminder = await waitForMessage();
+    const draftReminder = await waitForMessage(draftReminderRecipient);
     expect(draftReminder.From).toMatchObject({ Address: "notify@notify.example.org" });
 
-    await clearMailpit();
-    await sendEmail(pool, userId, { template: "generic", subject: "Hi", body: "There" }, mail);
-    const notice = await waitForMessage();
+    const noticeRecipient = mailpitRecipient();
+    await sendEmail(
+      pool,
+      userId,
+      { template: "generic", recipient: noticeRecipient, subject: "Hi", body: "There" },
+      mail,
+    );
+    const notice = await waitForMessage(noticeRecipient);
     expect(notice.From).toMatchObject({ Address: "notify@notify.example.org" });
   });
 });
@@ -209,20 +218,21 @@ describe("POST /api/notifications/test-email", () => {
   });
 
   it("delivers one branded notice to the address and audits it", async () => {
+    const recipient = mailpitRecipient();
     const actor = await createUserWithCapabilities(["notifications:send"]);
     const res = await app.inject({
       method: "POST",
       url: "/api/notifications/test-email",
       headers: { ...asUser(actor), "idempotency-key": "t2" },
       payload: {
-        to: "dest@test.local",
+        to: recipient,
         subject: "Prueba de entrega",
         body: "Hola, esto es una prueba.",
       },
     });
     expect(res.statusCode).toBe(200);
 
-    const message = await waitForMessage();
+    const message = await waitForMessage(recipient);
     expect(message.Subject).toBe("Prueba de entrega");
     expect(message.From.Address).toBe(config.MAIL_FROM_ADDRESS);
     expect(message.HTML).toContain("Hola, esto es una prueba.");

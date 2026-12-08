@@ -144,7 +144,7 @@ const eventConfigBody = z
       .optional(),
     eventReminderScheduledAt: z.coerce.date().nullable().optional(),
     tagline: z.string().nullable().optional(),
-    timezone: z.string().min(1).optional(),
+    timezone: z.string().min(1).refine(isKnownTimeZone, "Unknown IANA timezone").optional(),
     eventStartsAt: z.coerce.date().nullable().optional(),
     eventEndsAt: z.coerce.date().nullable().optional(),
     hackingStartsAt: z.coerce.date().nullable().optional(),
@@ -369,6 +369,15 @@ function toAdmin(
   };
 }
 
+function isKnownTimeZone(timeZone: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function registerEventRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const publicContent = {
@@ -438,6 +447,7 @@ export function registerEventRoutes(app: FastifyInstance): void {
         // H45/H52: serialize singleton edits, including first-save scheduling.
         await client.query("SELECT pg_advisory_xact_lock(603, 1)");
         const current = await readConfig(client);
+        const reminderBefore = await readEventReminder(client);
         // A key change opens or activates the target edition FIRST: activation
         // replaces the live row with that edition's saved values, so this
         // request's edits must be computed from and written onto the target,
@@ -667,7 +677,7 @@ export function registerEventRoutes(app: FastifyInstance): void {
           entityId: 1,
           action: "updated",
           changedFields: Object.keys(b),
-          before: toAdmin(current, judging, reminder),
+          before: toAdmin(current, judging, reminderBefore),
           // The Wi-Fi password is a credential: audit that it changed, never
           // what it changed to.
           after: {

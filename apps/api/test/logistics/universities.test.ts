@@ -204,7 +204,10 @@ describe("university directory", () => {
       headers: asUser(manager),
     });
     expect(response.statusCode).toBe(409);
-    expect(response.json().error.details.reason).toBe("university_in_use");
+    expect(response.json().error.details).toMatchObject({
+      reason: "university_in_use",
+      code: "university_in_use",
+    });
     expect(response.json().error.message).toContain("used in applications");
     expect((await pool.query("SELECT id FROM universities WHERE id = $1", [id])).rowCount).toBe(1);
   });
@@ -259,5 +262,24 @@ describe("university directory", () => {
       payload: { name: "Ghost Uni" },
     });
     expect(res.statusCode).toBe(404);
+  });
+
+  it("normalizes whitespace on rename, like creation does (H12)", async () => {
+    const a = await getApp();
+    const manager = await createUserWithCapabilities([CAPABILITIES.INTOLERANCES_MANAGE]);
+    const created = await a.inject({
+      method: "POST",
+      url: "/api/universities",
+      headers: asUser(manager),
+      payload: { name: "Rename Me" },
+    });
+    const renamed = await a.inject({
+      method: "PATCH",
+      url: `/api/universities/${created.json().id}`,
+      headers: asUser(manager),
+      payload: { name: "  Universidade   de  Vigo " },
+    });
+    expect(renamed.statusCode).toBe(200);
+    expect(renamed.json().name).toBe("Universidade de Vigo");
   });
 });

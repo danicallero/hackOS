@@ -342,15 +342,17 @@ answers retain the catalog ID. The degree catalog follows the university
 catalogue's authenticated-proposal and staff-curation boundary.
 Universities and degrees referenced by application answers cannot be deleted,
 including drafts and answers tied to older immutable form versions. The routes
-return 409 (`details.reason = university_in_use` or
-`details.code = degree_in_use`); clients show localized guidance to consolidate
-into another catalog value first. Account removal detaches degree/university
-proposal authorship while preserving catalog entries used by other applicants.
+return 409 with `details.reason` and `details.code` set to
+`university_in_use` or `degree_in_use`. Clients show localized guidance
+to consolidate into another catalog value first. Creation and rename
+trim surrounding whitespace and collapse internal whitespace. Account
+removal detaches degree/university proposal authorship while preserving
+catalog entries used by other applicants.
 
-Staff can merge
-duplicate degree rows transactionally: every answer using the source catalog
-ID moves to the retained ID before the duplicate is deleted, and the audited
-result reports the number of updated answers (#846).
+Staff can merge duplicate catalog rows transactionally. Every matching
+field in a stored response moves to the retained ID before the duplicate
+is deleted. The audited result counts affected responses, including
+responses with multiple matching fields (#846).
 
 ### projects (H16–H21, H60)
 A "project" is a `repos` row; "team" is the set of `submissions (repo_id,

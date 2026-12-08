@@ -12,6 +12,63 @@ import { currentEventKey } from "../event/context.js";
 import { attendanceKind } from "../identity/attendance.js";
 import { offeredRsvps } from "../rsvps/service.js";
 
+function onboardingFacts({
+  kind,
+  eligible,
+  pending,
+  user,
+  directoryVisible,
+  mentorPublished,
+}: {
+  kind: string | null;
+  eligible: boolean;
+  pending: unknown[];
+  user:
+    | {
+        name: string | null;
+        surname: string | null;
+        dietary_confirmed_at: Date | null;
+        notification_onboarded_at: Date | null;
+      }
+    | undefined;
+  directoryVisible: boolean | undefined;
+  mentorPublished: boolean | undefined;
+}): OnboardingFacts {
+  return {
+    attendanceKind: kind as AttendanceKind | null,
+    mentorEligible: eligible,
+    openRsvps: pending.length > 0,
+    complete: {
+      profile: Boolean(user?.name && user?.surname),
+      dietary: Boolean(user?.dietary_confirmed_at),
+      networking: Boolean(directoryVisible),
+      mentor_profile: Boolean(mentorPublished),
+      rsvp: pending.length === 0,
+      notifications: Boolean(user?.notification_onboarded_at),
+    },
+  };
+}
+
+async function loadStepStates(db: Queryable, userId: number, eventKey: string) {
+  const { rows } = await db.query<{
+    step: OnboardingState["step"];
+    status: OnboardingState["status"];
+    deferred_until: Date | null;
+    config_revision: number;
+  }>(
+    "SELECT step,status,deferred_until,config_revision FROM onboarding_step_states WHERE user_id=$1 AND event_key=$2",
+    [userId, eventKey],
+  );
+  return rows.map(
+    (row): OnboardingState => ({
+      step: row.step,
+      status: row.status,
+      deferredUntil: row.deferred_until?.toISOString() ?? null,
+      configRevision: row.config_revision,
+    }),
+  );
+}
+
 export async function readOnboarding(db: Queryable = pool, userId: number) {
   const { rows: configs } = await db.query<{
     event_key: string;
@@ -39,7 +96,6 @@ export async function readOnboarding(db: Queryable = pool, userId: number) {
   }>("SELECT name,surname,dietary_confirmed_at,notification_onboarded_at FROM users WHERE id=$1", [
     userId,
   ]);
-  const user = userRows[0];
   const { rows: profileRows } = await db.query<{ directory_visible: boolean }>(
     "SELECT directory_visible FROM user_public_profiles WHERE user_id=$1",
     [userId],
@@ -52,34 +108,15 @@ export async function readOnboarding(db: Queryable = pool, userId: number) {
   const offered = await offeredRsvps(db, userId, kind, event.event_key, "en");
   const pending = offered.filter((item) => !item.locked && !item.answered);
   const config: OnboardingConfig = event.onboarding_config;
-  const facts: OnboardingFacts = {
-    attendanceKind: kind as AttendanceKind | null,
-    mentorEligible: eligible,
-    openRsvps: pending.length > 0,
-    complete: {
-      profile: Boolean(user?.name && user?.surname),
-      dietary: Boolean(user?.dietary_confirmed_at),
-      networking: Boolean(profileRows[0]?.directory_visible),
-      mentor_profile: Boolean(mentorRows[0]?.published),
-      rsvp: pending.length === 0,
-      notifications: Boolean(user?.notification_onboarded_at),
-    },
-  };
-  const { rows: stateRows } = await db.query<{
-    step: OnboardingState["step"];
-    status: OnboardingState["status"];
-    deferred_until: Date | null;
-    config_revision: number;
-  }>(
-    "SELECT step,status,deferred_until,config_revision FROM onboarding_step_states WHERE user_id=$1 AND event_key=$2",
-    [userId, event.event_key],
-  );
-  const states: OnboardingState[] = stateRows.map((row) => ({
-    step: row.step,
-    status: row.status,
-    deferredUntil: row.deferred_until?.toISOString() ?? null,
-    configRevision: row.config_revision,
-  }));
+  const facts = onboardingFacts({
+    kind,
+    eligible,
+    pending,
+    user: userRows[0],
+    directoryVisible: profileRows[0]?.directory_visible,
+    mentorPublished: mentorRows[0]?.published,
+  });
+  const states = await loadStepStates(db, userId, event.event_key);
   return {
     eventKey: event.event_key,
     revision: event.onboarding_revision,

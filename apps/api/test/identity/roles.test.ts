@@ -1,5 +1,6 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { TRIGGER_EVENTS } from "@hackos/shared/role-grant-triggers";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   assignRole,
@@ -12,7 +13,7 @@ import {
   seedRoleDefaults,
   useTestApp,
 } from "../helpers.js";
-import { TEST_DATABASE_URL } from "../test-env.js";
+import { databaseUrl, dropDatabase, ensureDatabase } from "../test-database.js";
 
 /**
  * H8: the hierarchical, position-ordered multi-role model — tri-state (ALLOW/DENY/
@@ -52,14 +53,14 @@ async function soleWildcardHolderBelowTopActor() {
 }
 
 describe("H8 role resolution semantics", () => {
-  it("ALLOW on the highest-position role the user holds wins", async () => {
+  it("ALLOW on the highest-position role overrides DENY below it", async () => {
     const { userHasCapability } = await import("../../src/lib/capabilities.js");
     const userId = await createUser();
     const denyRole = await createRole([]);
     const allowRole = await createRole([]);
     const { pool } = await import("../../src/db/pool.js");
-    await pool.query(`UPDATE roles SET position = 200 WHERE id = $1`, [denyRole]);
-    await pool.query(`UPDATE roles SET position = 100 WHERE id = $1`, [allowRole]);
+    await pool.query(`UPDATE roles SET position = 200 WHERE id = $1`, [allowRole]);
+    await pool.query(`UPDATE roles SET position = 100 WHERE id = $1`, [denyRole]);
     await pool.query(
       `INSERT INTO role_capabilities (role_id, capability, state) VALUES ($1, $2, 'deny')`,
       [denyRole, CAPABILITIES.USERS_READ],
@@ -71,11 +72,9 @@ describe("H8 role resolution semantics", () => {
     await assignRole(userId, denyRole);
     await assignRole(userId, allowRole);
 
-    // The higher-position role (denyRole, position 200) DENYs — it must
-    // short-circuit before ever considering allowRole (position 100).
     expect(
       await userHasCapability(await authorizationContextFor(userId), CAPABILITIES.USERS_READ),
-    ).toBe(false);
+    ).toBe(true);
   });
 
   it("DENY short-circuits regardless of a lower ALLOW", async () => {
@@ -1107,6 +1106,28 @@ describe("H8 platform-administrator roles are mutable", () => {
 });
 
 describe("H8 role soft-delete and restore", () => {
+  it("rejects assigning a soft-deleted role", async () => {
+    const app = await getApp();
+    const roleId = await createRole([], { name: "deleted-assignment-target" });
+    const { pool } = await import("../../src/db/pool.js");
+    await pool.query(`UPDATE roles SET position = 10 WHERE id = $1`, [roleId]);
+    const actor = await manager();
+    const userId = await createUser();
+    const removed = await app.inject({
+      method: "DELETE",
+      url: `/api/roles/${roleId}`,
+      headers: asUser(actor),
+    });
+    expect(removed.statusCode).toBe(200);
+
+    const assigned = await app.inject({
+      method: "POST",
+      url: `/api/roles/${roleId}/users/${userId}`,
+      headers: asUser(actor),
+    });
+    expect(assigned.statusCode).toBe(404);
+  });
+
   it("a soft-deleted role stops granting access immediately, and restore brings it back", async () => {
     const a = await getApp();
     const actor = await manager();
@@ -1194,6 +1215,47 @@ describe("H8 role soft-delete and restore", () => {
       headers: asUser(actor),
     });
     expect(restore.statusCode).toBe(409);
+  });
+
+  it("rolls back a role removal whose revoke rule would remove the last wildcard holder", async () => {
+    const app = await getApp();
+    const { wildcardHolder, roleId, topActor } = await soleWildcardHolderBelowTopActor();
+    const sourceRole = await createRole([], { name: "wildcard-revoke-source" });
+    const { pool } = await import("../../src/db/pool.js");
+    const { userHasCapability } = await import("../../src/lib/capabilities.js");
+    await pool.query(`UPDATE roles SET position = 10 WHERE id = $1`, [sourceRole]);
+    await assignRole(wildcardHolder, sourceRole);
+    await pool.query(`UPDATE user_roles SET source = $3 WHERE user_id = $1 AND role_id = $2`, [
+      wildcardHolder,
+      roleId,
+      `role_assigned:${sourceRole}`,
+    ]);
+    await pool.query(
+      `INSERT INTO role_grant_rules (role_id, source_role_id, action)
+       VALUES ($1, $2, 'revoke')`,
+      [roleId, sourceRole],
+    );
+
+    const response = await app.inject({
+      method: "DELETE",
+      url: `/api/roles/${sourceRole}/users/${wildcardHolder}`,
+      headers: asUser(topActor),
+    });
+    expect(response.statusCode).toBe(409);
+    expect(response.json().error.message).toMatch(/retain one active wildcard holder/i);
+    const assignments = await pool.query<{ role_id: number }>(
+      `SELECT role_id FROM user_roles WHERE user_id = $1`,
+      [wildcardHolder],
+    );
+    expect(new Set(assignments.rows.map((row) => row.role_id))).toEqual(
+      new Set([roleId, sourceRole]),
+    );
+    expect(
+      await userHasCapability(
+        await authorizationContextFor(wildcardHolder),
+        CAPABILITIES.ADMIN_ALL,
+      ),
+    ).toBe(true);
   });
 
   it("deleting a role removing the last wildcard holder still enforces the active-wildcard-holder invariant", async () => {
@@ -1373,8 +1435,11 @@ describe("H8 default seeded role set", () => {
   // its own and inspects that, mirroring test/migrations.test.ts's pattern.
   let seedPool: import("pg").Pool | undefined;
 
+  let seedDatabase: string | undefined;
+
   afterAll(async () => {
     await seedPool?.end();
+    if (seedDatabase) await dropDatabase(seedDatabase);
   });
 
   async function seededRoles() {
@@ -1382,17 +1447,10 @@ describe("H8 default seeded role set", () => {
       const { randomUUID } = await import("node:crypto");
       const pgModule = await import("pg");
       const { migrate } = await import("../../scripts/migrate.js");
-      const dbName = `hackos_roles_seed_${process.pid}_${randomUUID().replaceAll("-", "")}`;
-      const adminUrl = new URL(TEST_DATABASE_URL);
-      adminUrl.pathname = "/postgres";
-      const admin = new pgModule.default.Client({ connectionString: adminUrl.toString() });
-      await admin.connect();
-      await admin.query(`CREATE DATABASE "${dbName}"`);
-      await admin.end();
-      const dbUrl = new URL(TEST_DATABASE_URL);
-      dbUrl.pathname = `/${dbName}`;
-      await migrate(dbUrl.toString());
-      seedPool = new pgModule.default.Pool({ connectionString: dbUrl.toString() });
+      seedDatabase = `hackos_roles_seed_${process.pid}_${randomUUID().replaceAll("-", "")}`;
+      await ensureDatabase(seedDatabase);
+      await migrate(databaseUrl(seedDatabase));
+      seedPool = new pgModule.default.Pool({ connectionString: databaseUrl(seedDatabase) });
     }
     return seedPool;
   }
@@ -2365,36 +2423,49 @@ describe("H8 role-assignment-triggered grant rules", () => {
     await pool.query(`UPDATE roles SET position = 20 WHERE id = $1`, [sourceRole]);
     await pool.query(`UPDATE roles SET position = 10 WHERE id = $1`, [targetRole]);
 
-    await a.inject({
+    const grantRule = await a.inject({
       method: "POST",
       url: "/api/role-grant-rules",
       headers: asUser(actor),
       payload: { roleId: targetRole, sourceRoleId: sourceRole, action: "grant" },
     });
-    await a.inject({
+    expect(grantRule.statusCode).toBe(201);
+    const revokeRule = await a.inject({
       method: "POST",
       url: "/api/role-grant-rules",
       headers: asUser(actor),
       payload: { roleId: targetRole, sourceRoleId: sourceRole, action: "revoke" },
     });
 
+    expect(revokeRule.statusCode).toBe(201);
+
     const userId = await createUser();
-    await a.inject({
+    const assigned = await a.inject({
       method: "POST",
       url: `/api/roles/${sourceRole}/users/${userId}`,
       headers: asUser(actor),
     });
+    expect(assigned.statusCode).toBe(200);
     const midway = await pool.query(`SELECT role_id FROM user_roles WHERE user_id = $1`, [userId]);
     expect(midway.rows.map((r: { role_id: number }) => r.role_id).sort()).toEqual(
       [sourceRole, targetRole].sort(),
     );
 
-    const removed = await a.inject({
-      method: "DELETE",
-      url: `/api/roles/${sourceRole}/users/${userId}`,
-      headers: asUser(actor),
-    });
-    expect(removed.statusCode).toBe(200);
+    const remove = () =>
+      a.inject({
+        method: "DELETE",
+        url: `/api/roles/${sourceRole}/users/${userId}`,
+        headers: asUser(actor),
+      });
+    const results = await Promise.all([remove(), remove()]);
+    expect(results.map((result) => result.statusCode)).toEqual([200, 200]);
+
+    const auditRows = await pool.query(
+      `SELECT id FROM audit_log
+        WHERE entity_type = 'role' AND entity_id = $1 AND action = 'remove_user'`,
+      [String(sourceRole)],
+    );
+    expect(auditRows.rows).toHaveLength(1);
 
     const after = await pool.query(`SELECT role_id FROM user_roles WHERE user_id = $1`, [userId]);
     expect(after.rows.map((r: { role_id: number }) => r.role_id)).toEqual([]);
@@ -2499,6 +2570,86 @@ describe("H8 role-assignment-triggered grant rules", () => {
     ]);
     expect(rows.map((r: { role_id: number }) => r.role_id)).toEqual([targetRole]);
     expect(rows[0].source).toBe("manual");
+  });
+
+  it("keeps a legacy enterprise-scoped assignment rule from granting a global entitlement", async () => {
+    const app = await getApp();
+    const actor = await highPositionManager();
+    const sourceRole = await createRole([], { name: "legacy-scoped-rule-source" });
+    const targetRole = await createRole([], { name: "legacy-scoped-rule-target" });
+    const { pool } = await import("../../src/db/pool.js");
+    await pool.query(`UPDATE roles SET position = 20 WHERE id = $1`, [sourceRole]);
+    await pool.query(`UPDATE roles SET position = 10 WHERE id = $1`, [targetRole]);
+    const { rows } = await pool.query<{ id: number }>(
+      `INSERT INTO enterprises (name) VALUES ('Legacy Rule Co') RETURNING id`,
+    );
+    const enterpriseId = rows[0]?.id;
+    if (enterpriseId === undefined) throw new Error("Enterprise fixture was not created");
+    await pool.query(
+      `INSERT INTO role_grant_rules (role_id, source_role_id, action, enterprise_id)
+       VALUES ($1, $2, 'grant', $3)`,
+      [targetRole, sourceRole, enterpriseId],
+    );
+
+    const user = await createUser();
+    const assignment = await app.inject({
+      method: "POST",
+      url: `/api/roles/${sourceRole}/users/${user}`,
+      headers: asUser(actor),
+    });
+    expect(assignment.statusCode).toBe(200);
+    const assignments = await pool.query<{ role_id: number }>(
+      `SELECT role_id FROM user_roles WHERE user_id = $1`,
+      [user],
+    );
+    expect(assignments.rows).toEqual([{ role_id: sourceRole }]);
+  });
+
+  it("refuses enterprise scope on a role assignment rule during creation and editing", async () => {
+    const app = await getApp();
+    const actor = await highPositionManager();
+    const sourceRoleId = await createRole([], { name: "scoped-rule-source" });
+    const roleId = await createRole([], { name: "scoped-rule-target" });
+    const { pool } = await import("../../src/db/pool.js");
+    await pool.query(`UPDATE roles SET position = 20 WHERE id = $1`, [sourceRoleId]);
+    await pool.query(`UPDATE roles SET position = 10 WHERE id = $1`, [roleId]);
+    const { rows } = await pool.query<{ id: number }>(
+      `INSERT INTO enterprises (name) VALUES ('Scoped Rule Co') RETURNING id`,
+    );
+    const enterpriseId = rows[0]?.id;
+    if (enterpriseId === undefined) throw new Error("Enterprise fixture was not created");
+
+    const createRule = (trigger: { sourceRoleId: number } | { triggerEvent: string }) =>
+      app.inject({
+        method: "POST",
+        url: "/api/role-grant-rules",
+        headers: asUser(actor),
+        payload: { roleId, action: "grant", enterpriseId, ...trigger },
+      });
+    const badCreate = await createRule({ sourceRoleId });
+    expect(badCreate.statusCode).toBe(400);
+    expect(badCreate.json().error.message).toMatch(/enterprise scope/i);
+
+    const valid = await createRule({ triggerEvent: TRIGGER_EVENTS.SPONSOR_ENTERPRISE_LINKED });
+    expect(valid.statusCode).toBe(201);
+    const url = `/api/role-grant-rules/${valid.json().id}`;
+    const badEdit = await app.inject({
+      method: "PATCH",
+      url,
+      headers: asUser(actor),
+      payload: { sourceRoleId },
+    });
+    expect(badEdit.statusCode).toBe(400);
+    expect(badEdit.json().error.message).toMatch(/enterprise scope/i);
+
+    const edit = await app.inject({
+      method: "PATCH",
+      url,
+      headers: asUser(actor),
+      payload: { sourceRoleId, enterpriseId: null },
+    });
+    expect(edit.statusCode).toBe(200);
+    expect(edit.json()).toMatchObject({ sourceRoleId, enterpriseId: null, triggerEvent: null });
   });
 
   it("rejects a rule with both triggerEvent and sourceRoleId set", async () => {

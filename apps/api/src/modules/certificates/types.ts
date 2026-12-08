@@ -161,6 +161,72 @@ export async function assertTypeRecipient(
   if (!(await recipientMatchesType(type, userId, db, self)))
     throw new ForbiddenError("This certificate type is not available to this recipient");
 }
+/** Accepted spot is fixed by definition: everyone with event access, no attendance rules. */
+function assertAcceptedSpotShape(input: CertificateTypeInput) {
+  const departs =
+    input.attendancePolicy ||
+    !input.selfService ||
+    input.audienceRoleIds !== null ||
+    input.allowGuests ||
+    input.requiresActivity ||
+    input.requiresEventEnd ||
+    input.demoRequirement !== "none" ||
+    input.exemptRoleIds !== null ||
+    input.body == null;
+  if (departs)
+    throw new BadRequestError("Accepted spot certificates are for everyone with event access");
+}
+
+async function assertRolesExist(client: pg.PoolClient, roleIds: number[] | null, message: string) {
+  if (!roleIds?.length) return;
+  const { rows } = await client.query(
+    `SELECT id FROM roles WHERE id=ANY($1::int[]) AND deleted_at IS NULL`,
+    [roleIds],
+  );
+  if (rows.length !== new Set(roleIds).size) throw new BadRequestError(message);
+}
+
+async function assertChallengeExists(client: pg.PoolClient, challengeId: number | null) {
+  if (challengeId == null) return;
+  const { rowCount } = await client.query(`SELECT 1 FROM challenges WHERE id=$1`, [challengeId]);
+  if (!rowCount) throw new BadRequestError("The required challenge no longer exists");
+}
+
+async function lockTypeForUpdate(
+  client: pg.PoolClient,
+  id: number | undefined,
+  revision: number | undefined,
+): Promise<CertificateType | null> {
+  if (id == null) return null;
+  const { rows } = await client.query(`SELECT * FROM certificate_types WHERE id=$1 FOR UPDATE`, [
+    id,
+  ]);
+  if (!rows[0]) throw new NotFoundError("Certificate type not found");
+  const before = rowType(rows[0]);
+  if (revision !== before.revision)
+    throw new ConflictError("This certificate type changed; reload before saving");
+  return before;
+}
+
+function typeColumnValues(input: CertificateTypeInput) {
+  return [
+    JSON.stringify(input.name),
+    JSON.stringify(input.title),
+    input.body == null ? null : JSON.stringify(input.body),
+    input.enabled,
+    input.attendancePolicy,
+    input.selfService,
+    input.audienceRoleIds,
+    input.allowGuests,
+    input.identityPolicy,
+    input.requiresActivity,
+    input.requiresEventEnd,
+    input.demoRequirement,
+    input.demoChallengeId,
+    input.exemptRoleIds,
+  ];
+}
+
 export async function saveCertificateType(
   actorId: number,
   input: CertificateTypeInput,
@@ -168,70 +234,18 @@ export async function saveCertificateType(
   revision?: number,
 ): Promise<CertificateType> {
   return withTransaction(async (client) => {
-    let before: CertificateType | null = null;
-    if (id != null) {
-      const { rows } = await client.query(
-        `SELECT * FROM certificate_types WHERE id=$1 FOR UPDATE`,
-        [id],
-      );
-      if (!rows[0]) throw new NotFoundError("Certificate type not found");
-      before = rowType(rows[0]);
-      if (revision !== before.revision)
-        throw new ConflictError("This certificate type changed; reload before saving");
-    }
-    if (
-      before?.legacyVariant === "accepted_spot" &&
-      (input.attendancePolicy ||
-        !input.selfService ||
-        input.audienceRoleIds !== null ||
-        input.allowGuests ||
-        input.requiresActivity ||
-        input.requiresEventEnd ||
-        input.demoRequirement !== "none" ||
-        input.exemptRoleIds !== null ||
-        input.body == null)
-    )
-      throw new BadRequestError("Accepted spot certificates are for everyone with event access");
+    const before = await lockTypeForUpdate(client, id, revision);
+    if (before?.legacyVariant === "accepted_spot") assertAcceptedSpotShape(input);
     if (!before?.legacyVariant && input.body == null)
       throw new BadRequestError("Custom certificates require text in every language");
-    if (input.audienceRoleIds?.length) {
-      const { rows } = await client.query(
-        `SELECT id FROM roles WHERE id=ANY($1::int[]) AND deleted_at IS NULL`,
-        [input.audienceRoleIds],
-      );
-      if (rows.length !== new Set(input.audienceRoleIds).size)
-        throw new BadRequestError("One of the recipient roles no longer exists");
-    }
-    if (input.exemptRoleIds?.length) {
-      const { rows } = await client.query(
-        `SELECT id FROM roles WHERE id=ANY($1::int[]) AND deleted_at IS NULL`,
-        [input.exemptRoleIds],
-      );
-      if (rows.length !== new Set(input.exemptRoleIds).size)
-        throw new BadRequestError("One of the exempt roles no longer exists");
-    }
-    if (input.demoChallengeId != null) {
-      const { rowCount } = await client.query(`SELECT 1 FROM challenges WHERE id=$1`, [
-        input.demoChallengeId,
-      ]);
-      if (!rowCount) throw new BadRequestError("The required challenge no longer exists");
-    }
-    const params = [
-      JSON.stringify(input.name),
-      JSON.stringify(input.title),
-      input.body == null ? null : JSON.stringify(input.body),
-      input.enabled,
-      input.attendancePolicy,
-      input.selfService,
+    await assertRolesExist(
+      client,
       input.audienceRoleIds,
-      input.allowGuests,
-      input.identityPolicy,
-      input.requiresActivity,
-      input.requiresEventEnd,
-      input.demoRequirement,
-      input.demoChallengeId,
-      input.exemptRoleIds,
-    ];
+      "One of the recipient roles no longer exists",
+    );
+    await assertRolesExist(client, input.exemptRoleIds, "One of the exempt roles no longer exists");
+    await assertChallengeExists(client, input.demoChallengeId);
+    const params = typeColumnValues(input);
     const { rows } =
       id == null
         ? await client.query(

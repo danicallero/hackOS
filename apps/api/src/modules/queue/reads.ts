@@ -1105,6 +1105,85 @@ export async function roomPace(
   fixtureMarker = false,
   startingEntryId?: number,
 ) {
+  const { settings, primaryChallengeId, challengeIds } = await loadRoomTrack(
+    db,
+    roomId,
+    requestedChallengeId,
+    fixtureMarker,
+  );
+  const inputs = await loadPaceInputs(db, challengeIds, primaryChallengeId, fixtureMarker);
+  const { timing } = inputs;
+  const roomCount = Math.max(1, Number(timing.active_rooms));
+  const targetMinutes = Number(timing.target_minutes);
+  const estimatedCycleMinutes = Number(timing.estimated_cycle_minutes);
+  const samples = Number(timing.sample_count);
+  const estimatedPresentationMinutes =
+    (5 * targetMinutes + samples * Number(timing.observed_presentation_minutes ?? targetMinutes)) /
+    (5 + samples);
+  const preparationMinutes = estimatedCycleMinutes - estimatedPresentationMinutes;
+  const now = Date.now();
+  const activeMinutes = inputs.activeEntries.map((entry) =>
+    activeEntryMinutes(entry, {
+      now,
+      estimatedPresentationMinutes,
+      preparationMinutes,
+      startingEntryId,
+    }),
+  );
+  const remainingMinutes = settings.schedule_end_at
+    ? Math.max(0, (new Date(settings.schedule_end_at).getTime() - now) / 60_000)
+    : null;
+  const pace = paceFigures({
+    pendingCount: inputs.pendingCount,
+    activeMinutes,
+    estimatedCycleMinutes,
+    preparationMinutes,
+    roomCount,
+    remainingMinutes,
+    targetMinutes,
+  });
+
+  return {
+    roomId,
+    desiredMinutesPerTeam: targetMinutes,
+    judgingClosesAt: settings.schedule_end_at,
+    estimatedFinishAt:
+      inputs.pendingCount > 0 || inputs.activeEntries.length > 0
+        ? new Date(now + pace.requiredMinutes * 60000).toISOString()
+        : null,
+    exceedsJudgingClose: pace.insufficientTime,
+    estimatedCycleMinutes,
+    preparationMinutes,
+    configuredPreparationSeconds: inputs.configuredPreparationSeconds,
+    configuredPresentationSeconds: inputs.configuredPresentationSeconds,
+    timingSampleCount: samples,
+    observedPresentationMinutes: nullableNumber(timing.observed_presentation_minutes),
+    observedPreparationMinutes: nullableNumber(timing.observed_preparation_minutes),
+    roomCount,
+    pendingCount: inputs.pendingCount,
+    remainingMinutes,
+    requiredMinutes: pace.requiredMinutes,
+    insufficientTime: pace.insufficientTime,
+    suggestedMinutesPerTeam: pace.suggestedMinutesPerTeam,
+    effectiveMinutesPerTeam: pace.effectiveMinutesPerTeam,
+    autoAdjusted: pace.autoAdjusted,
+    // H34/#203: operator-configured called-too-long warning threshold,
+    // replacing the frontend's temporary max(10, 2x desired) fallback.
+    calledTooLongThresholdMinutes: settings.called_too_long_threshold_minutes,
+  };
+}
+
+function nullableNumber(value: unknown): number | null {
+  return value == null ? null : Number(value);
+}
+
+/** The room, queue settings and the track (challenge group) the room is serving right now. */
+async function loadRoomTrack(
+  db: Queryable,
+  roomId: number,
+  requestedChallengeId: number | undefined,
+  fixtureMarker: boolean,
+) {
   // Independent reads run concurrently because all current callers use the
   // pool, which assigns each query its own client.
   const [roomState, settingsRes, primaryRes] = await Promise.all([
@@ -1123,26 +1202,35 @@ export async function roomPace(
     ),
   ]);
   if (!roomState.rowCount) throw new NotFoundError("Room not found", { roomId });
-  const settings = settingsRes.rows[0];
-  const primaryChallenge = primaryRes.rows[0] as { id: number } | undefined;
-
-  if (requestedChallengeId && !primaryChallenge)
+  const primaryChallengeId = (primaryRes.rows[0] as { id: number } | undefined)?.id;
+  if (requestedChallengeId && primaryChallengeId === undefined)
     throw new NotFoundError("This room does not judge the requested track");
-  const challengeIds = primaryChallenge
-    ? (
-        await db.query(
-          `SELECT sibling.challenge_id FROM queue_group_challenges anchor JOIN queue_group_challenges sibling ON sibling.queue_group_id=anchor.queue_group_id WHERE anchor.challenge_id=$1`,
-          [primaryChallenge.id],
-        )
-      ).rows.map((r) => Number(r.challenge_id))
-    : [];
+  const challengeIds =
+    primaryChallengeId === undefined
+      ? []
+      : (
+          await db.query(
+            `SELECT sibling.challenge_id FROM queue_group_challenges anchor JOIN queue_group_challenges sibling ON sibling.queue_group_id=anchor.queue_group_id WHERE anchor.challenge_id=$1`,
+            [primaryChallengeId],
+          )
+        ).rows.map((r) => Number(r.challenge_id));
+  return { settings: settingsRes.rows[0], primaryChallengeId, challengeIds };
+}
 
-  // pendingCount: distinct teams, not rows: a repo merged across two of the
-  // group's challenges is one team still to be judged (the "call once" view).
-  // timing: #997/H38 queue_group_pace() is the one pace source. Every active
-  // room working the same queue_group splits the pending teams between them —
-  // more rooms means more time/team fits in the same remaining window. A
-  // room that serves no queue reads the function's defaults (NULL group).
+/**
+ * pendingCount: distinct teams, not rows: a repo merged across two of the
+ * group's challenges is one team still to be judged (the "call once" view).
+ * timing: #997/H38 queue_group_pace() is the one pace source. Every active
+ * room working the same queue_group splits the pending teams between them —
+ * more rooms means more time/team fits in the same remaining window. A
+ * room that serves no queue reads the function's defaults (NULL group).
+ */
+async function loadPaceInputs(
+  db: Queryable,
+  challengeIds: number[],
+  primaryChallengeId: number | undefined,
+  fixtureMarker: boolean,
+) {
   const hasChallenges = challengeIds.length > 0;
   const [pendingRes, timingRes, challengeSettingsRes, activeRes] = await Promise.all([
     hasChallenges
@@ -1157,7 +1245,7 @@ export async function roomPace(
       `SELECT p.* FROM (SELECT $1::int AS challenge_id) anchor
          LEFT JOIN queue_group_challenges qgc ON qgc.challenge_id = anchor.challenge_id
          CROSS JOIN LATERAL queue_group_pace(qgc.queue_group_id) p`,
-      [primaryChallenge?.id ?? null],
+      [primaryChallengeId ?? null],
     ),
     // The track's configured allowance (H32), same max-over-group rule as
     // queue_group_pace, and the longest a presentation may run, as `start`
@@ -1177,111 +1265,107 @@ export async function roomPace(
         )
       : null,
   ]);
-  const pendingCount = pendingRes ? pendingRes.rows[0].n : 0;
-  const timing = timingRes.rows[0];
-  const roomCount = Math.max(1, Number(timing.active_rooms));
-  const targetMinutes = Number(timing.target_minutes);
-  const estimatedCycleMinutes = Number(timing.estimated_cycle_minutes);
-  const samples = Number(timing.sample_count);
-  const estimatedPresentationMinutes =
-    (5 * targetMinutes + samples * Number(timing.observed_presentation_minutes ?? targetMinutes)) /
-    (5 + samples);
-  const preparationMinutes = estimatedCycleMinutes - estimatedPresentationMinutes;
-  // The track's configured allowance (H32).
-  const configuredPreparationSeconds = challengeSettingsRes
-    ? Number(challengeSettingsRes.rows[0].preparation_seconds)
-    : 120;
-  const configuredPresentationSeconds = challengeSettingsRes
-    ? (challengeSettingsRes.rows[0]?.presentation_seconds ?? null)
-    : null;
-  const activeEntries = activeRes ? activeRes.rows : [];
-  const now = Date.now();
-  const activeMinutes = activeEntries.map((entry) => {
-    // #926: the entry being started has finished preparing; only its own
-    // presentation still occupies the room.
-    if (entry.id === startingEntryId) return estimatedPresentationMinutes;
-    if (entry.status === "presenting") {
-      const elapsed = entry.presentation_started_at
-        ? Math.max(
-            0,
-            ((entry.presentation_paused_at
-              ? new Date(entry.presentation_paused_at).getTime()
-              : now) -
-              new Date(entry.presentation_started_at).getTime() -
-              Number(entry.presentation_paused_seconds) * 1000) /
-              60000,
-          )
-        : 0;
-      return Math.max(0, estimatedPresentationMinutes - elapsed);
-    }
-    const entered = entry.room_entered_at ?? entry.called_at;
-    const elapsed = entered ? Math.max(0, (now - new Date(entered).getTime()) / 60000) : 0;
-    return estimatedPresentationMinutes + Math.max(0, preparationMinutes - elapsed);
-  });
-  const activeWork = activeMinutes.reduce((total, minutes) => total + minutes, 0);
+  return {
+    pendingCount: pendingRes ? (pendingRes.rows[0].n as number) : 0,
+    timing: timingRes.rows[0],
+    configuredPreparationSeconds: challengeSettingsRes
+      ? Number(challengeSettingsRes.rows[0].preparation_seconds)
+      : 120,
+    configuredPresentationSeconds: challengeSettingsRes
+      ? (challengeSettingsRes.rows[0]?.presentation_seconds ?? null)
+      : null,
+    activeEntries: (activeRes ? activeRes.rows : []) as ActivePaceEntry[],
+  };
+}
 
-  const remainingMinutes = settings.schedule_end_at
-    ? Math.max(0, (new Date(settings.schedule_end_at).getTime() - Date.now()) / 60_000)
-    : null;
+interface ActivePaceEntry {
+  id: number;
+  status: string;
+  presentation_started_at: Date | null;
+  presentation_paused_at: Date | null;
+  presentation_paused_seconds: number | string;
+  room_entered_at: Date | null;
+  called_at: Date | null;
+}
+
+/** Minutes of room time one in-room or presenting team still occupies. */
+function activeEntryMinutes(
+  entry: ActivePaceEntry,
+  ctx: {
+    now: number;
+    estimatedPresentationMinutes: number;
+    preparationMinutes: number;
+    startingEntryId?: number;
+  },
+): number {
+  // #926: the entry being started has finished preparing; only its own
+  // presentation still occupies the room.
+  if (entry.id === ctx.startingEntryId) return ctx.estimatedPresentationMinutes;
+  if (entry.status === "presenting") {
+    const elapsed = entry.presentation_started_at
+      ? Math.max(
+          0,
+          ((entry.presentation_paused_at
+            ? new Date(entry.presentation_paused_at).getTime()
+            : ctx.now) -
+            new Date(entry.presentation_started_at).getTime() -
+            Number(entry.presentation_paused_seconds) * 1000) /
+            60000,
+        )
+      : 0;
+    return Math.max(0, ctx.estimatedPresentationMinutes - elapsed);
+  }
+  const entered = entry.room_entered_at ?? entry.called_at;
+  const elapsed = entered ? Math.max(0, (ctx.now - new Date(entered).getTime()) / 60000) : 0;
+  return ctx.estimatedPresentationMinutes + Math.max(0, ctx.preparationMinutes - elapsed);
+}
+
+/**
+ * H39: honor the judging end time. When the desired pace won't fit every
+ * pending team before schedule_end_at, the effective time per team is
+ * squeezed down to what would fit. The learned finish estimate can still
+ * exceed the close while judges adapt to that goal. Never
+ * stretches beyond the configured time.
+ *
+ * This is ADVISORY ONLY: `effectiveMinutesPerTeam` is the target the judge's
+ * timer counts down from. Going over it never auto-closes or force-ends an
+ * evaluation — the frontend just recolors the timer as an over-time cue.
+ * Nothing server-side ends a judging session on a clock.
+ */
+function paceFigures(input: {
+  pendingCount: number;
+  activeMinutes: number[];
+  estimatedCycleMinutes: number;
+  preparationMinutes: number;
+  roomCount: number;
+  remainingMinutes: number | null;
+  targetMinutes: number;
+}) {
+  const { pendingCount, activeMinutes, roomCount, remainingMinutes } = input;
+  const activeWork = activeMinutes.reduce((total, minutes) => total + minutes, 0);
   const requiredMinutes = Math.max(
-    (pendingCount * estimatedCycleMinutes + activeWork) / roomCount,
+    (pendingCount * input.estimatedCycleMinutes + activeWork) / roomCount,
     ...activeMinutes,
     0,
   );
   const insufficientTime = remainingMinutes !== null && requiredMinutes > remainingMinutes;
   const suggestedMinutesPerTeam =
     remainingMinutes !== null && pendingCount > 0
-      ? Math.max(0, (remainingMinutes * roomCount - activeWork) / pendingCount - preparationMinutes)
+      ? Math.max(
+          0,
+          (remainingMinutes * roomCount - activeWork) / pendingCount - input.preparationMinutes,
+        )
       : null;
-
-  // H39: honor the judging end time. When the desired pace won't fit every
-  // pending team before schedule_end_at, the effective time per team is
-  // squeezed down to what would fit. The learned finish estimate can still
-  // exceed the close while judges adapt to that goal. Never
-  // stretches beyond the configured time.
-  //
-  // This is ADVISORY ONLY: `effectiveMinutesPerTeam` is the target the judge's
-  // timer counts down from. Going over it never auto-closes or force-ends an
-  // evaluation — the frontend just recolors the timer as an over-time cue.
-  // Nothing server-side ends a judging session on a clock.
   const autoAdjusted = insufficientTime && suggestedMinutesPerTeam !== null;
   const effectiveMinutesPerTeam = autoAdjusted
-    ? Math.min(targetMinutes, suggestedMinutesPerTeam as number)
-    : targetMinutes;
-
+    ? Math.min(input.targetMinutes, suggestedMinutesPerTeam as number)
+    : input.targetMinutes;
   return {
-    roomId,
-    desiredMinutesPerTeam: targetMinutes,
-    judgingClosesAt: settings.schedule_end_at,
-    estimatedFinishAt:
-      pendingCount > 0 || activeEntries.length > 0
-        ? new Date(now + requiredMinutes * 60000).toISOString()
-        : null,
-    exceedsJudgingClose: insufficientTime,
-    estimatedCycleMinutes,
-    preparationMinutes,
-    configuredPreparationSeconds,
-    configuredPresentationSeconds,
-    timingSampleCount: samples,
-    observedPresentationMinutes:
-      timing.observed_presentation_minutes == null
-        ? null
-        : Number(timing.observed_presentation_minutes),
-    observedPreparationMinutes:
-      timing.observed_preparation_minutes == null
-        ? null
-        : Number(timing.observed_preparation_minutes),
-    roomCount,
-    pendingCount,
-    remainingMinutes,
     requiredMinutes,
     insufficientTime,
     suggestedMinutesPerTeam,
-    effectiveMinutesPerTeam,
     autoAdjusted,
-    // H34/#203: operator-configured called-too-long warning threshold,
-    // replacing the frontend's temporary max(10, 2x desired) fallback.
-    calledTooLongThresholdMinutes: settings.called_too_long_threshold_minutes,
+    effectiveMinutesPerTeam,
   };
 }
 

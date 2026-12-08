@@ -156,37 +156,48 @@ function denied(resource: string, details: Record<string, unknown> = {}): never 
  * caller-supplied parent identifier. This deliberately uses the request-local
  * capability resolver rather than module-local recursive group SQL.
  */
-export function requireRoomJudgeOrCapability(...capabilities: Capability[]): preHandlerHookHandler {
-  return async (req: FastifyRequest, _reply: FastifyReply) => {
-    const userId = await requireUser(req);
-    const roomId = numberParam(req, "roomId");
-    // Capabilities load beside the fixture-scope assert; the scope verdict is
-    // still awaited first, so a scope violation wins over any grant.
-    const granted = started(hasAnyCapability(req, capabilities));
-    await assertQueueRoomScope(pool, userId, roomId, actorMarker(req));
-    if (await granted) return;
-    if (await judgesRoomEnterprise(userId, roomId)) return;
-    denied("room", { roomId, capabilities });
-  };
+/**
+ * One guard shape for every `:param` target: the fixture-scope verdict wins
+ * over any grant, then a global capability, then the caller's relationship.
+ */
+function judgeOrCapabilityGuard(
+  param: ParamName,
+  resource: string,
+  assertScope: (userId: number, id: number, marker: Promise<boolean>) => Promise<unknown>,
+  hasRelationship: (userId: number, id: number) => Promise<boolean>,
+): (...capabilities: Capability[]) => preHandlerHookHandler {
+  return (...capabilities) =>
+    async (req: FastifyRequest, _reply: FastifyReply) => {
+      const userId = await requireUser(req);
+      const id = numberParam(req, param);
+      // Capabilities load beside the fixture-scope assert; the scope verdict is
+      // still awaited first, so a scope violation wins over any grant.
+      const granted = started(hasAnyCapability(req, capabilities));
+      await assertScope(userId, id, actorMarker(req));
+      if (await granted) return;
+      if (await hasRelationship(userId, id)) return;
+      denied(resource, { [param]: id, capabilities });
+    };
 }
 
-/** Read-only room scope additionally permits the owning sponsor representative. */
-export function requireRoomAccessOrCapability(
-  ...capabilities: Capability[]
-): preHandlerHookHandler {
-  return async (req: FastifyRequest, _reply: FastifyReply) => {
-    const userId = await requireUser(req);
-    const roomId = numberParam(req, "roomId");
-    const granted = started(hasAnyCapability(req, capabilities));
-    await assertQueueRoomScope(pool, userId, roomId, actorMarker(req));
-    if (await granted) return;
-    if (await judgesRoomEnterprise(userId, roomId)) return;
-    // H46 ownership remains a read-only sponsor scope; a roster judge reaches
-    // every room their enterprise currently judges in.
-    if (await ownsRoomEnterprise(userId, roomId)) return;
-    denied("room", { roomId, capabilities });
-  };
-}
+export const requireRoomJudgeOrCapability = judgeOrCapabilityGuard(
+  "roomId",
+  "room",
+  (userId, id, marker) => assertQueueRoomScope(pool, userId, id, marker),
+  judgesRoomEnterprise,
+);
+
+/**
+ * Read-only room scope additionally permits the owning sponsor representative
+ * (H46): a roster judge reaches every room their enterprise currently judges in.
+ */
+export const requireRoomAccessOrCapability = judgeOrCapabilityGuard(
+  "roomId",
+  "room",
+  (userId, id, marker) => assertQueueRoomScope(pool, userId, id, marker),
+  async (userId, roomId) =>
+    (await judgesRoomEnterprise(userId, roomId)) || ownsRoomEnterprise(userId, roomId),
+);
 
 /** H46 room assignments are global-admin or challenge-owner only. */
 export const requireRoomAssignmentsAccess: preHandlerHookHandler = async (req) => {
@@ -201,31 +212,19 @@ export const requireRoomAssignmentsAccess: preHandlerHookHandler = async (req) =
   denied("room assignments", { roomId });
 };
 
-export function requireChallengeJudgeOrCapability(
-  ...capabilities: Capability[]
-): preHandlerHookHandler {
-  return async (req: FastifyRequest, _reply: FastifyReply) => {
-    const userId = await requireUser(req);
-    const challengeId = numberParam(req, "challengeId");
-    const granted = started(hasAnyCapability(req, capabilities));
-    await assertQueueChallengeScope(pool, userId, challengeId, actorMarker(req));
-    if (await granted) return;
-    if (await judgesChallenge(userId, challengeId)) return;
-    denied("challenge", { challengeId, capabilities });
-  };
-}
+export const requireChallengeJudgeOrCapability = judgeOrCapabilityGuard(
+  "challengeId",
+  "challenge",
+  (userId, id, marker) => assertQueueChallengeScope(pool, userId, id, marker),
+  judgesChallenge,
+);
 
-export function requireRepoJudgeOrCapability(...capabilities: Capability[]): preHandlerHookHandler {
-  return async (req: FastifyRequest, _reply: FastifyReply) => {
-    const userId = await requireUser(req);
-    const repoId = numberParam(req, "repoId");
-    const granted = started(hasAnyCapability(req, capabilities));
-    await assertQueueRepoScope(pool, userId, repoId, actorMarker(req));
-    if (await granted) return;
-    if (await judgesRepoChallenge(userId, repoId)) return;
-    denied("repo's queue entries", { repoId, capabilities });
-  };
-}
+export const requireRepoJudgeOrCapability = judgeOrCapabilityGuard(
+  "repoId",
+  "repo's queue entries",
+  (userId, id, marker) => assertQueueRepoScope(pool, userId, id, marker),
+  judgesRepoChallenge,
+);
 
 export function requireEntryJudgeOrCapability(
   ...capabilities: Capability[]
