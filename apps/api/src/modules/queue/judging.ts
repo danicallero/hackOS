@@ -306,6 +306,13 @@ export async function listAttemptReviewVersions(entryId: number) {
 // ── judging_session presence (H36) ──────────────────────────────────────────
 
 export async function joinJudgingSession(entryId: number, judgeId: number, roomId?: number) {
+  if (roomId !== undefined) {
+    const room = await pool.query(
+      `SELECT 1 FROM rooms WHERE id = $1 AND event_key = current_edition()`,
+      [roomId],
+    );
+    if (room.rowCount === 0) throw new NotFoundError("Room not found", { roomId });
+  }
   const { rows } = await pool.query(
     `INSERT INTO judging_session (judge_id, queue_entry_id, room_id)
      VALUES ($1, $2, $3)

@@ -10,7 +10,7 @@ import {
   requireCapability,
   userHasCapability,
 } from "../../lib/capabilities.js";
-import { ConflictError, NotFoundError } from "../../lib/errors.js";
+import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.js";
 import {
   assertFixtureQueueScope,
   assertFixtureRoomEnterpriseScope,
@@ -782,6 +782,15 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
         const existing = (
           await client.query(`SELECT * FROM queue_settings WHERE id = 1 FOR UPDATE`)
         ).rows[0];
+        const windowStart =
+          req.body.scheduleStartAt === undefined
+            ? existing.schedule_start_at
+            : req.body.scheduleStartAt;
+        const windowEnd =
+          req.body.scheduleEndAt === undefined ? existing.schedule_end_at : req.body.scheduleEndAt;
+        if (windowStart && windowEnd && windowEnd <= windowStart) {
+          throw new BadRequestError("The judging window must end after it starts");
+        }
         const { rows } = await client.query(
           `UPDATE queue_settings
               SET handoff_buffer_minutes = $1, schedule_start_at = $2, schedule_end_at = $3,
@@ -791,12 +800,8 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
             RETURNING *`,
           [
             req.body.handoffBufferMinutes ?? existing.handoff_buffer_minutes,
-            req.body.scheduleStartAt === undefined
-              ? existing.schedule_start_at
-              : req.body.scheduleStartAt,
-            req.body.scheduleEndAt === undefined
-              ? existing.schedule_end_at
-              : req.body.scheduleEndAt,
+            windowStart,
+            windowEnd,
             req.body.preCallNotificationEtaMinutes ?? existing.pre_call_notification_eta_minutes,
             req.body.requeuePromptDefault ?? existing.requeue_prompt_default,
             req.body.calledTooLongThresholdMinutes ?? existing.called_too_long_threshold_minutes,

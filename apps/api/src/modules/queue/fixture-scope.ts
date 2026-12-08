@@ -23,7 +23,7 @@ async function assertInViewedEdition(
     `SELECT event_key = current_edition() AS in_edition FROM ${table} WHERE id = $1`,
     [id],
   );
-  if (rows[0] && !rows[0].in_edition) throw new NotFoundError(`${resource} not found`, { id });
+  if (!rows[0]?.in_edition) throw new NotFoundError(`${resource} not found`, { id });
 }
 
 type QueueFixtureMarkers = {
