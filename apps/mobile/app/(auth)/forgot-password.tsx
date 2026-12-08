@@ -1,7 +1,14 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { Text, type TextInput, View } from "react-native";
-import { AuthAlert, AuthButton, AuthField, AuthHeader, AuthScreen } from "@/components/auth-ui";
+import {
+  AuthAlert,
+  AuthButton,
+  AuthField,
+  AuthFieldGroup,
+  AuthHeader,
+  AuthScreen,
+} from "@/components/auth-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { authClient } from "@/lib/auth-client";
 import { useLocale } from "@/lib/i18n";
@@ -59,7 +66,6 @@ export default function ForgotPasswordScreen() {
 
   return (
     <AuthScreen
-      scrollable={false}
       footer={
         <PressableFeedback
           feedback="opacity"
@@ -87,26 +93,28 @@ export default function ForgotPasswordScreen() {
       />
       <View style={{ gap: 18 }}>
         {error ? <AuthAlert message={error} /> : null}
-        <AuthField
-          inputRef={emailRef}
-          label={t("emailLabel")}
-          error={emailError}
-          placeholder={t("emailPlaceholder")}
-          autoCapitalize="none"
-          autoComplete="email"
-          autoCorrect={false}
-          importantForAutofill="yes"
-          keyboardType="email-address"
-          returnKeyType="send"
-          spellCheck={false}
-          textContentType="emailAddress"
-          value={email}
-          onChangeText={(value) => {
-            setEmail(value);
-            if (emailError) setEmailError(null);
-          }}
-          onSubmitEditing={() => void onSubmit()}
-        />
+        <AuthFieldGroup>
+          <AuthField
+            key="email"
+            inputRef={emailRef}
+            label={t("emailLabel")}
+            error={emailError}
+            autoCapitalize="none"
+            autoComplete="email"
+            autoCorrect={false}
+            importantForAutofill="yes"
+            keyboardType="email-address"
+            returnKeyType="send"
+            spellCheck={false}
+            textContentType="emailAddress"
+            value={email}
+            onChangeText={(value) => {
+              setEmail(value);
+              if (emailError) setEmailError(null);
+            }}
+            onSubmitEditing={() => void onSubmit()}
+          />
+        </AuthFieldGroup>
         <AuthButton
           label={t("sendResetLink")}
           busy={submitting}

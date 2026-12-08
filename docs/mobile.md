@@ -129,7 +129,7 @@ below.
   Sign-out calls `POST /api/me/push-tokens/unregister` (`lib/push.ts`, a
   sign-out listener) so queue calls, activity reminders and challenges fall back
   to email for someone with no device. Those categories' email is opt-in while a
-  device is registered (see `docs/notifications.md`); the first-run sheet
+  device is registered (see `docs/notifications.md`); the first-run screen
   `/notification-onboarding` (`components/notification-onboarding-screen.tsx`,
   prompted from the root layout) asks once, and Account → Notifications has a
   row for queue calls (email only) and challenges.
@@ -877,7 +877,8 @@ they are not device screenshots or proof of native toolbar behavior.
   **Onboarding journey.** `app/onboarding.tsx` (`components/onboarding-journey-screen.tsx`,
   `lib/onboarding-journey.ts`) walks the server-driven `GET /api/me/onboarding`
   one step at a time: food, public profile, mentor profile, attendance and email
-  notifications. Only steps with status `pending` are offered, so anything
+  notifications. It and `/notification-onboarding` take the full screen and cannot
+  be swiped or backed away; their own actions leave them. Only steps with status `pending` are offered, so anything
   completed on any device, skipped or declined never returns; "Remind me
   later" defers to the next morning and the server brings the step back. Public
   profile and mentor start with why and an opt-out ("No thanks" / hidden

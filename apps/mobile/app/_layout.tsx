@@ -638,6 +638,13 @@ function RootLayoutNav({
     title: t("scannerPeople"),
   } as const;
   const noSidePadding = { ...page, paddingLeft: 0, paddingRight: 0 };
+  // Onboarding is a step of its own, not a card to swipe away: only its actions leave it.
+  const onboardingOptions = {
+    contentStyle: noSidePadding,
+    gestureEnabled: false,
+    headerShown: false,
+    presentation: "fullScreenModal",
+  } as const;
 
   // Keep one navigator in charge of session transitions. Protected screens
   // are removed from navigation history when their guard changes, so signing
@@ -821,14 +828,8 @@ function RootLayoutNav({
             name="profile-tasks"
             options={{ contentStyle: noSidePadding, headerShown: false, ...sheetPresentation }}
           />
-          <Stack.Screen
-            name="onboarding"
-            options={{ contentStyle: noSidePadding, headerShown: false, ...sheetPresentation }}
-          />
-          <Stack.Screen
-            name="notification-onboarding"
-            options={{ contentStyle: noSidePadding, headerShown: false, ...sheetPresentation }}
-          />
+          <Stack.Screen name="onboarding" options={onboardingOptions} />
+          <Stack.Screen name="notification-onboarding" options={onboardingOptions} />
           <Stack.Screen
             name="form-sheet"
             options={{

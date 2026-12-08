@@ -47,7 +47,6 @@ export function UpgradeRequiredScreen() {
       </View>
       <View style={{ gap: space.md }}>
         <AuthButton
-          capsule
           label={t("upgradeRequiredAction")}
           onPress={() => void Linking.openURL(storeUrl(Platform.OS))}
           testID="upgrade-required-action"

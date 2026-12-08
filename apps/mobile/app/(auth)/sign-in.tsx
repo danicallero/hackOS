@@ -2,7 +2,14 @@ import { UI_TEST_IDS } from "@hackos/shared/ui-test-ids";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Linking, Text, type TextInput, View } from "react-native";
-import { AuthAlert, AuthButton, AuthField, AuthHeader, AuthScreen } from "@/components/auth-ui";
+import {
+  AuthAlert,
+  AuthButton,
+  AuthField,
+  AuthFieldGroup,
+  AuthHeader,
+  AuthScreen,
+} from "@/components/auth-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
@@ -10,7 +17,7 @@ import { appVersionLabel } from "@/lib/app-version";
 import { signIn, signOut } from "@/lib/auth-client";
 import { EVENT_WEBSITE_DISPLAY, EVENT_WEBSITE_URL } from "@/lib/env";
 import type { MyHelperProfile } from "@/lib/help-desk";
-import { useLocale } from "@/lib/i18n";
+import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useMeActions } from "@/lib/me-context";
 import {
   type AccountRemovalProgress,
@@ -21,6 +28,14 @@ import { getSignInEmailDraft, setSignInEmailDraft } from "@/lib/sign-in-draft";
 import type { PublicEvent } from "@/lib/types";
 import { useApiModeSwitcher } from "@/lib/use-api-mode-switcher";
 import { colors, type } from "@/theme";
+
+/** H4: says whether the credentials, the account or the connection is the problem. */
+function signInErrorKey(error: { code?: string; status?: number }): MessageKey {
+  const code = error.code?.toUpperCase();
+  if (code === "EMAIL_NOT_VERIFIED") return "emailNotVerified";
+  if (code === "INVALID_EMAIL_OR_PASSWORD" || error.status === 401) return "incorrectCredentials";
+  return "couldNotSignIn";
+}
 
 export default function SignInScreen() {
   const router = useRouter();
@@ -84,10 +99,11 @@ export default function SignInScreen() {
 
   async function onSubmit() {
     if (submitting) return;
-    // Ending editing makes iOS report the field's real text, AutoFill's included.
+    // Ending editing makes iOS report the field's real text, AutoFill's included. The report
+    // arrives from the native side, so it takes a frame, not just a microtask.
     emailRef.current?.blur();
     passwordRef.current?.blur();
-    await Promise.resolve();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
     const currentEmail = emailText.current;
     const currentPassword = passwordText.current;
     const nextEmailError = currentEmail.trim() ? null : t("emailRequired");
@@ -107,12 +123,12 @@ export default function SignInScreen() {
         password: currentPassword,
       });
       if (signInError) {
-        setError(t("signInError"));
+        setError(t(signInErrorKey(signInError)));
         return;
       }
       const me = await refetch();
       if (!me) {
-        setError(t("signInError"));
+        setError(t("couldNotSignIn"));
         return;
       }
       if (!me.hasEventAccess && me.accountState !== "removal_pending") {
@@ -128,7 +144,7 @@ export default function SignInScreen() {
       setSignInEmailDraft("");
       router.replace("/");
     } catch {
-      setError(t("signInError"));
+      setError(t("couldNotSignIn"));
       // Keep the form visible for a sign-in transport failure; /api/me remains
       // the single authoritative session/access/profile read for the app.
     } finally {
@@ -138,8 +154,6 @@ export default function SignInScreen() {
 
   return (
     <AuthScreen
-      anchor="top"
-      scrollable={false}
       footer={
         <View style={{ alignItems: "center", gap: 4 }}>
           <Text
@@ -216,7 +230,7 @@ export default function SignInScreen() {
         </View>
       }
     >
-      <AuthHeader align="leading" context={event?.name || "hackOS"} title={t("signInTitle")} />
+      <AuthHeader mark context={event?.name || "hackOS"} title={t("signInTitle")} />
 
       <View style={{ gap: 16 }}>
         {removalProgress ? (
@@ -265,8 +279,9 @@ export default function SignInScreen() {
           </View>
         ) : null}
         {error ? <AuthAlert message={error} testID={UI_TEST_IDS.auth.error} /> : null}
-        <View style={{ gap: 14 }}>
+        <AuthFieldGroup>
           <AuthField
+            key="email"
             testID={UI_TEST_IDS.auth.email}
             inputRef={emailRef}
             label={t("emailLabel")}
@@ -292,6 +307,7 @@ export default function SignInScreen() {
             onSubmitEditing={() => passwordRef.current?.focus()}
           />
           <AuthField
+            key="password"
             testID={UI_TEST_IDS.auth.password}
             inputRef={passwordRef}
             label={t("passwordLabel")}
@@ -315,8 +331,15 @@ export default function SignInScreen() {
             }}
             onSubmitEditing={() => void onSubmit()}
           />
-        </View>
+        </AuthFieldGroup>
 
+        <AuthButton
+          label={t("signInButton")}
+          testID={UI_TEST_IDS.auth.submit}
+          busy={submitting}
+          disabled={submitting}
+          onPress={() => void onSubmit()}
+        />
         <PressableFeedback
           feedback="opacity"
           accessibilityRole="link"
@@ -327,7 +350,7 @@ export default function SignInScreen() {
             })
           }
           style={{
-            alignSelf: "flex-start",
+            alignSelf: "center",
             justifyContent: "center",
             minHeight: 44,
             paddingHorizontal: 4,
@@ -343,14 +366,6 @@ export default function SignInScreen() {
             {t("forgotPassword")}
           </Text>
         </PressableFeedback>
-
-        <AuthButton
-          label={t("signInButton")}
-          testID={UI_TEST_IDS.auth.submit}
-          busy={submitting}
-          disabled={submitting}
-          onPress={() => void onSubmit()}
-        />
       </View>
     </AuthScreen>
   );

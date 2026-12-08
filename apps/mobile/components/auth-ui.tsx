@@ -1,8 +1,18 @@
-import { type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from "react";
+import { Image } from "expo-image";
+import {
+  Children,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   Keyboard,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   type TextInputProps,
@@ -24,34 +34,31 @@ const formColumn = { alignSelf: "center", maxWidth: 440, width: "100%" } as cons
 
 function AuthFooter({ children }: { children?: ReactNode }) {
   if (!children) return null;
-  return (
-    <View style={{ borderTopColor: colors.separator, borderTopWidth: 1, paddingTop: 14 }}>
-      {children}
-    </View>
-  );
+  return <View style={{ paddingTop: 24 }}>{children}</View>;
 }
 
 function authGutters(extra: { left: number; right: number }) {
   return { paddingLeft: 24 + extra.left, paddingRight: 24 + extra.right };
 }
 
+/**
+ * A form screen scrolls (`scrollable`), so the keyboard can never cover its button, and only
+ * moves when the focused field would be hidden. A state screen is fixed and centered.
+ */
 export function AuthScreen({
   children,
   footer,
   scrollable = true,
-  anchor = "center",
 }: {
   children: ReactNode;
   footer?: ReactNode;
   scrollable?: boolean;
-  /** Fixed screens only: "top" keeps a form above the keyboard without ever moving it. */
-  anchor?: "center" | "top";
 }) {
   const safe = useSafeAreaInsets();
   const extra = useAuthFrameExtra();
   if (!scrollable) {
     return (
-      <FixedAuthScreen anchor={anchor} extra={extra} footer={footer}>
+      <FixedAuthScreen extra={extra} footer={footer}>
         {children}
       </FixedAuthScreen>
     );
@@ -66,15 +73,15 @@ export function AuthScreen({
       contentContainerStyle={{
         flexGrow: 1,
         ...authGutters(extra),
-        paddingTop: safe.top + 56,
-        paddingBottom: safe.bottom + 40,
+        paddingTop: safe.top + 40,
+        paddingBottom: safe.bottom + 16,
       }}
       keyboardDismissMode="interactive"
       keyboardShouldPersistTaps="handled"
       style={{ backgroundColor: colors.background }}
     >
-      <View style={[formColumn, { gap: 24 }]}>
-        {children}
+      <View style={[formColumn, { flexGrow: 1 }]}>
+        <View style={{ flexGrow: 1, gap: 24 }}>{children}</View>
         <AuthFooter>{footer}</AuthFooter>
       </View>
     </ScrollView>
@@ -82,31 +89,24 @@ export function AuthScreen({
 }
 
 /**
- * A fixed screen: nothing here reacts to the keyboard, so showing or hiding it (Passwords and Face
- * ID included) never moves the form. A form with inputs is anchored to the top so it stays above
- * the keyboard; the footer sits behind it. Only the vertical safe area is applied: the stack
- * already pads the side column, and a second horizontal inset pushed the form off-center on a
- * foldable.
+ * Only the vertical safe area is applied: the stack already pads the side column, and a second
+ * horizontal inset pushed the content off-center on a foldable.
  */
 function FixedAuthScreen({
   children,
   footer,
   extra,
-  anchor,
 }: {
   children: ReactNode;
   footer?: ReactNode;
   extra: { left: number; right: number };
-  anchor: "center" | "top";
 }) {
   return (
     <SafeAreaView edges={["top", "bottom"]} style={{ backgroundColor: colors.background, flex: 1 }}>
       <TouchableWithoutFeedback accessible={false} onPress={Keyboard.dismiss}>
         <View style={{ flex: 1, paddingBottom: 16, paddingTop: 24, ...authGutters(extra) }}>
           <View style={[formColumn, { flex: 1 }]}>
-            <View style={{ flex: 1, justifyContent: anchor === "top" ? "flex-start" : "center" }}>
-              <View style={{ gap: 24, paddingTop: anchor === "top" ? 32 : 0 }}>{children}</View>
-            </View>
+            <View style={{ flex: 1, gap: 24, justifyContent: "center" }}>{children}</View>
             <AuthFooter>{footer}</AuthFooter>
           </View>
         </View>
@@ -120,17 +120,29 @@ export function AuthHeader({
   description,
   context,
   icon,
+  mark = false,
   align = "center",
 }: {
   title: string;
   description?: string;
   context?: string;
   icon?: SymbolViewProps["name"];
+  /** The app's mark above the title. */
+  mark?: boolean;
   align?: "center" | "leading";
 }) {
   const leading = align === "leading";
   return (
     <View style={{ alignItems: leading ? "flex-start" : "center", gap: 14 }}>
+      {mark ? (
+        <Image
+          accessible={false}
+          contentFit="contain"
+          source={require("@/assets/images/iso.svg")}
+          style={{ height: 72, marginBottom: 4, width: 82 }}
+          tintColor={colors.label as string}
+        />
+      ) : null}
       {icon ? (
         <View
           style={{
@@ -189,6 +201,33 @@ export function AuthHeader({
   );
 }
 
+/** The card the fields of one form share, ruled between rows. */
+export function AuthFieldGroup({ children }: { children: ReactNode }) {
+  return (
+    <View
+      style={{
+        backgroundColor: colors.surface,
+        borderCurve: "continuous",
+        borderRadius: radius.container,
+        overflow: "hidden",
+      }}
+    >
+      {Children.toArray(children).map((child, index) => (
+        <View
+          key={(child as ReactElement).key}
+          style={
+            index > 0
+              ? { borderTopColor: colors.separator, borderTopWidth: StyleSheet.hairlineWidth }
+              : null
+          }
+        >
+          {child}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export function AuthField({
   label,
   inputRef,
@@ -225,26 +264,27 @@ export function AuthField({
     nativeRef.current?.setNativeProps({ text: typedText.current });
   }, [passwordVisible, nativeRef]);
 
+  const labelColor = error
+    ? colors.destructive
+    : focused
+      ? colors.interactiveText
+      : colors.secondaryLabel;
+
   return (
-    <View style={{ gap: 7 }}>
-      <Text
-        selectable
-        style={{ color: colors.label, fontSize: type.subhead.fontSize, fontWeight: "600" }}
-      >
-        {label}
-      </Text>
-      <View
-        style={{
-          alignItems: "center",
-          backgroundColor: colors.surface,
-          borderColor: error ? colors.destructive : focused ? colors.accent : colors.separator,
-          borderCurve: "continuous",
-          borderRadius: radius.control,
-          borderWidth: focused ? 2 : 1,
-          flexDirection: "row",
-          minHeight: 52,
-        }}
-      >
+    // The whole row takes the tap; focus only recolors the label, so nothing ever shifts.
+    <Pressable
+      accessible={false}
+      onPress={() => nativeRef.current?.focus()}
+      style={{ flexDirection: "row", minHeight: 68, paddingLeft: space.lg }}
+    >
+      <View style={{ flex: 1, paddingTop: space.md }}>
+        <Text
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+          style={{ color: labelColor, fontSize: type.footnote.fontSize, fontWeight: "600" }}
+        >
+          {label}
+        </Text>
         <TextInput
           ref={nativeRef}
           accessibilityLabel={label}
@@ -256,11 +296,9 @@ export function AuthField({
           style={[
             {
               color: colors.label,
-              flex: 1,
               fontSize: type.body.fontSize,
-              minHeight: 50,
-              paddingHorizontal: 14,
-              paddingVertical: 12,
+              minHeight: 40,
+              paddingVertical: space.sm,
             },
             style,
           ]}
@@ -282,40 +320,43 @@ export function AuthField({
           }}
           {...props}
         />
-        {canRevealPassword ? (
-          <Pressable
-            accessibilityLabel={passwordVisible ? hidePasswordLabel : showPasswordLabel}
-            accessibilityRole="button"
-            onPress={() => setPasswordVisible((visible) => !visible)}
-            style={({ pressed }) => ({
-              alignItems: "center",
-              alignSelf: "stretch",
-              justifyContent: "center",
-              minHeight: 52,
-              minWidth: 52,
-              opacity: pressed ? 0.6 : 1,
-            })}
+        {error ? (
+          <Text
+            selectable
+            accessibilityRole="alert"
+            style={{
+              color: colors.destructive,
+              fontSize: type.footnote.fontSize,
+              paddingBottom: space.md,
+            }}
           >
-            <SymbolView
-              accessible={false}
-              name={passwordVisible ? "eye.slash" : "eye"}
-              size={20}
-              tintColor={colors.interactiveText}
-              weight="medium"
-            />
-          </Pressable>
+            {error}
+          </Text>
         ) : null}
       </View>
-      {error ? (
-        <Text
-          selectable
-          accessibilityRole="alert"
-          style={{ color: colors.destructive, fontSize: type.footnote.fontSize, lineHeight: 18 }}
+      {canRevealPassword ? (
+        <Pressable
+          accessibilityLabel={passwordVisible ? hidePasswordLabel : showPasswordLabel}
+          accessibilityRole="button"
+          onPress={() => setPasswordVisible((visible) => !visible)}
+          style={({ pressed }) => ({
+            alignItems: "center",
+            alignSelf: "stretch",
+            justifyContent: "center",
+            minWidth: 52,
+            opacity: pressed ? 0.6 : 1,
+          })}
         >
-          {error}
-        </Text>
+          <SymbolView
+            accessible={false}
+            name={passwordVisible ? "eye.slash" : "eye"}
+            size={20}
+            tintColor={colors.interactiveText}
+            weight="medium"
+          />
+        </Pressable>
       ) : null}
-    </View>
+    </Pressable>
   );
 }
 
@@ -346,15 +387,12 @@ export function AuthButton({
   onPress,
   disabled = false,
   busy = false,
-  capsule = false,
   testID,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   busy?: boolean;
-  /** A lone primary action on a state screen is a capsule; form buttons keep the control radius. */
-  capsule?: boolean;
   testID?: string;
 }) {
   return (
@@ -371,7 +409,7 @@ export function AuthButton({
         alignItems: "center",
         backgroundColor: colors.primaryAction,
         borderCurve: "continuous",
-        borderRadius: capsule ? radius.full : radius.control,
+        borderRadius: radius.full,
         flexDirection: "row",
         gap: space.sm,
         justifyContent: "center",

@@ -1,17 +1,11 @@
 import type { OnboardingStep } from "@hackos/shared/onboarding";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { BackHandler, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DietaryFields } from "@/components/dietary-fields";
 import { KindOrderList } from "@/components/live-activity-kinds-screen";
-import {
-  ActionButton,
-  FloatingGlassButton,
-  Section,
-  Separator,
-  ToggleRow,
-} from "@/components/native-ui";
+import { ActionButton, Section, Separator, ToggleRow } from "@/components/native-ui";
 import { categoryTitle } from "@/components/notification-settings-screen";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RsvpFields } from "@/components/rsvp-fields";
@@ -109,6 +103,13 @@ export default function OnboardingJourneyScreen() {
   useEffect(() => {
     if (meId !== undefined) markOnboardingHandled(meId);
   }, [meId]);
+  // Android's back would dismiss what the swipe cannot.
+  useFocusEffect(
+    useCallback(() => {
+      const back = BackHandler.addEventListener("hardwareBackPress", () => true);
+      return () => back.remove();
+    }, []),
+  );
   const loaded = useRef(false);
   useEffect(() => {
     if (me && !loaded.current) {
@@ -162,7 +163,10 @@ export default function OnboardingJourneyScreen() {
           </View>
 
           {!queue ? (
-            <RequestFeedback loading={!error} error={error} onRetry={() => void load()} />
+            <>
+              <RequestFeedback loading={!error} error={error} onRetry={() => void load()} />
+              <ActionButton label={t("onboardingLater")} onPress={() => router.back()} />
+            </>
           ) : step ? (
             <>
               <Progress count={queue.length} index={index} />
@@ -177,13 +181,6 @@ export default function OnboardingJourneyScreen() {
           )}
         </ScrollView>
       </SortableScrollLock.Provider>
-      <FloatingGlassButton
-        top={16 + topInset}
-        side="left"
-        icon="xmark"
-        accessibilityLabel={t("onboardingLater")}
-        onPress={() => router.back()}
-      />
     </View>
   );
 }

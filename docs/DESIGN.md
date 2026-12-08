@@ -1721,15 +1721,20 @@ architecture: [`mobile.md`](./mobile.md).**
   module-scope `StyleSheet.create`. Text or icons on a tinted `…Surface` use the
   matching `on…Surface` token; the base tone is for a tinted mark on the
   ordinary page background.
-- Mobile authentication keeps submit actions discoverable, reports missing
-  values inline and focuses the first invalid field. Sign-in uses the native
-  `username`/`current-password` credential pairing plus the configured iOS
-  `webcredentials` domain; password reveal controls have changing localized
-  accessible names and at least a 44-point target. Its form is fixed and its
-  short account note stays at the safe-area bottom at standard text sizes;
-  accessibility text sizes may scroll rather than clip content. Filled primary
-  actions and text links use the dedicated high-contrast mobile semantic pairs
-  rather than assuming the system tint is legible as body text.
+- Mobile authentication (H4) is one centered column: the app mark, the event,
+  the title, one card whose rows are the fields (`AuthFieldGroup`), a capsule
+  primary button with "Forgot password?" under it, and the account note at the
+  bottom. A whole row focuses its field, and focus only recolors the label, so
+  nothing shifts. Fields are uncontrolled (AutoFill and suggested passwords own
+  the text). Sign-in pairs `username`/`current-password` for the keychain; the
+  form scrolls so the keyboard never covers the button. Submit stays enabled,
+  missing values are reported in their row and the first one is focused, and a
+  refusal says whether credentials, verification or the connection failed.
+  Password reveal keeps a localized name and a 44-point target. Filled primary
+  actions and text links use the dedicated high-contrast mobile semantic pairs.
+- **Onboarding is not a card to dismiss.** It takes the full screen, with no
+  swipe, close button or Android back; only its own actions ("Later" included)
+  leave it.
 - Password recovery follows the same task-first composition and inline error
   pattern. Session restoration uses a neutral surface for the first 500 ms and
   only presents a progress announcement when the operation is genuinely slow,
