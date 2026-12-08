@@ -102,13 +102,16 @@ interface Delivery extends PassRow {
   language: string;
   attempts: number;
 }
-export async function processWalletOperations(): Promise<number> {
-  // Closed editions are read-only: no deliveries are claimed for them (multi-edition plan §3).
-  if (await isScopedEditionClosed(pool)) return 0;
-  // Claims have a lease so a restarted worker can resume durable deliveries.
-  const refreshedClasses = new Map<string, Promise<void>>();
-  for (let processed = 0; processed < 25; processed++) {
-    const { rows } = await pool.query(`WITH due AS (
+const CLAIM_LIMIT = 25;
+
+// A delivery that was deliberately not sent; `reason` is surfaced as last_error.
+interface Skipped {
+  reason: string | null;
+}
+
+// Claims have a lease so a restarted worker can resume durable deliveries.
+async function claimNextDelivery(): Promise<Delivery[]> {
+  const { rows } = await pool.query(`WITH due AS (
     SELECT operation_id,pass_id FROM wallet_operation_passes
     WHERE status='queued' AND next_attempt_at<=now()
     ORDER BY next_attempt_at,operation_id,pass_id FOR UPDATE SKIP LOCKED LIMIT 1
@@ -117,101 +120,140 @@ export async function processWalletOperations(): Promise<number> {
     FROM due WHERE d.operation_id=due.operation_id AND d.pass_id=due.pass_id RETURNING d.*
   ) SELECT p.*,c.operation_id,c.attempts,o.kind,o.translations,u.language
     FROM claimed c JOIN wallet_operations o ON o.id=c.operation_id JOIN wallet_passes p ON p.id=c.pass_id JOIN users u ON u.id=p.user_id`);
-    if (!rows.length) return processed;
-    for (const delivery of rows as Delivery[]) {
-      try {
-        // Account removal and entitlement are rechecked at delivery time.
-        const eligible = await pool.query(
-          `SELECT 1 FROM users u JOIN user_event_access a ON a.user_id=u.id
+  return rows as Delivery[];
+}
+
+// Account removal and entitlement are rechecked at delivery time.
+async function isRecipientEligible(delivery: Delivery): Promise<boolean> {
+  if (delivery.status === "voided") return false;
+  const eligible = await pool.query(
+    `SELECT 1 FROM users u JOIN user_event_access a ON a.user_id=u.id
         WHERE u.id=$1 AND u.account_state='active' AND u.anonymized_at IS NULL`,
-          [delivery.user_id],
-        );
-        if (!eligible.rowCount || delivery.status === "voided") {
-          await pool.query(
-            `UPDATE wallet_operation_passes SET status='skipped' WHERE operation_id=$1 AND pass_id=$2`,
-            [delivery.operation_id, delivery.id],
-          );
-          continue;
-        }
-        if (delivery.platform === "apple") {
-          if (!config.appleWalletConfigured) {
-            await pool.query(
-              `UPDATE wallet_operation_passes SET status='skipped',last_error='Apple Wallet is not configured' WHERE operation_id=$1 AND pass_id=$2`,
-              [delivery.operation_id, delivery.id],
-            );
-            continue;
-          }
-          const devices = await pool.query(
-            `SELECT device_library_identifier,push_token FROM wallet_pass_devices WHERE pass_id=$1`,
-            [delivery.id],
-          );
-          if (!devices.rowCount) {
-            await pool.query(
-              `UPDATE wallet_operation_passes SET status='skipped',last_error='No registered Apple Wallet device' WHERE operation_id=$1 AND pass_id=$2`,
-              [delivery.operation_id, delivery.id],
-            );
-            continue;
-          }
-          const failures: unknown[] = [];
-          const unregistered: string[] = [];
-          for (const device of devices.rows) {
-            try {
-              await sendApplePush(device.push_token, PASS_TYPE_IDENTIFIER);
-            } catch (err) {
-              if (err instanceof ApplePushUnregisteredError)
-                unregistered.push(device.device_library_identifier);
-              else failures.push(err);
-            }
-          }
-          if (unregistered.length)
-            await pool.query(
-              `DELETE FROM wallet_pass_devices WHERE pass_id=$1 AND device_library_identifier=ANY($2::text[])`,
-              [delivery.id, unregistered],
-            );
-          if (failures.length) throw new AggregateError(failures, "Apple Wallet refresh failed");
-        } else if (delivery.google_object_id) {
-          if (delivery.kind === "alert") {
-            const alert =
-              delivery.translations?.[delivery.language as keyof WalletAlert] ??
-              delivery.translations?.en;
-            if (alert)
-              await sendGoogleWalletAlert(
-                delivery.google_object_id,
-                delivery.google_object_type as GoogleObjectType,
-                delivery.operation_id,
-                alert,
-              );
-          } else {
-            if (delivery.google_object_type === "event_ticket") {
-              let refreshed = refreshedClasses.get(delivery.operation_id);
-              if (!refreshed) {
-                refreshed = refreshGoogleEventTicketClass();
-                refreshedClasses.set(delivery.operation_id, refreshed);
-              }
-              await refreshed;
-            }
-            await refreshGooglePassObject(delivery);
-          }
-        }
-        await pool.query(
-          `UPDATE wallet_operation_passes SET status='sent',last_error=NULL WHERE operation_id=$1 AND pass_id=$2`,
-          [delivery.operation_id, delivery.id],
-        );
-      } catch (err) {
-        await pool.query(
-          `UPDATE wallet_operation_passes SET status=CASE WHEN attempts>=5 THEN 'failed' ELSE 'queued' END,
+    [delivery.user_id],
+  );
+  return Boolean(eligible.rowCount);
+}
+
+async function pushAppleDevices(
+  delivery: Delivery,
+  devices: { push_token: string; device_library_identifier: string }[],
+) {
+  const failures: unknown[] = [];
+  const unregistered: string[] = [];
+  for (const device of devices) {
+    try {
+      await sendApplePush(device.push_token, PASS_TYPE_IDENTIFIER);
+    } catch (err) {
+      if (err instanceof ApplePushUnregisteredError)
+        unregistered.push(device.device_library_identifier);
+      else failures.push(err);
+    }
+  }
+  if (unregistered.length)
+    await pool.query(
+      `DELETE FROM wallet_pass_devices WHERE pass_id=$1 AND device_library_identifier=ANY($2::text[])`,
+      [delivery.id, unregistered],
+    );
+  if (failures.length) throw new AggregateError(failures, "Apple Wallet refresh failed");
+}
+
+async function deliverApple(delivery: Delivery): Promise<Skipped | null> {
+  if (!config.appleWalletConfigured) return { reason: "Apple Wallet is not configured" };
+  const devices = await pool.query(
+    `SELECT device_library_identifier,push_token FROM wallet_pass_devices WHERE pass_id=$1`,
+    [delivery.id],
+  );
+  if (!devices.rowCount) return { reason: "No registered Apple Wallet device" };
+  await pushAppleDevices(delivery, devices.rows);
+  return null;
+}
+
+async function deliverGoogleAlert(delivery: Delivery, googleObjectId: string) {
+  const alert =
+    delivery.translations?.[delivery.language as keyof WalletAlert] ?? delivery.translations?.en;
+  if (alert)
+    await sendGoogleWalletAlert(
+      googleObjectId,
+      delivery.google_object_type as GoogleObjectType,
+      delivery.operation_id,
+      alert,
+    );
+}
+
+async function deliverGoogleRefresh(
+  delivery: Delivery,
+  refreshedClasses: Map<string, Promise<void>>,
+) {
+  if (delivery.google_object_type === "event_ticket") {
+    let refreshed = refreshedClasses.get(delivery.operation_id);
+    if (!refreshed) {
+      refreshed = refreshGoogleEventTicketClass();
+      refreshedClasses.set(delivery.operation_id, refreshed);
+    }
+    await refreshed;
+  }
+  await refreshGooglePassObject(delivery);
+}
+
+async function deliverGoogle(delivery: Delivery, refreshedClasses: Map<string, Promise<void>>) {
+  if (!delivery.google_object_id) return;
+  if (delivery.kind === "alert") await deliverGoogleAlert(delivery, delivery.google_object_id);
+  else await deliverGoogleRefresh(delivery, refreshedClasses);
+}
+
+async function deliver(
+  delivery: Delivery,
+  refreshedClasses: Map<string, Promise<void>>,
+): Promise<Skipped | null> {
+  if (!(await isRecipientEligible(delivery))) return { reason: null };
+  if (delivery.platform === "apple") return deliverApple(delivery);
+  await deliverGoogle(delivery, refreshedClasses);
+  return null;
+}
+
+async function recordOutcome(delivery: Delivery, skipped: Skipped | null) {
+  if (!skipped) {
+    await pool.query(
+      `UPDATE wallet_operation_passes SET status='sent',last_error=NULL WHERE operation_id=$1 AND pass_id=$2`,
+      [delivery.operation_id, delivery.id],
+    );
+    return;
+  }
+  await pool.query(
+    `UPDATE wallet_operation_passes SET status='skipped',last_error=COALESCE($3,last_error) WHERE operation_id=$1 AND pass_id=$2`,
+    [delivery.operation_id, delivery.id, skipped.reason],
+  );
+}
+
+async function recordFailure(delivery: Delivery, err: unknown) {
+  await pool.query(
+    `UPDATE wallet_operation_passes SET status=CASE WHEN attempts>=5 THEN 'failed' ELSE 'queued' END,
         next_attempt_at=now()+($3 * interval '1 second'),last_error=$4 WHERE operation_id=$1 AND pass_id=$2`,
-          [
-            delivery.operation_id,
-            delivery.id,
-            Math.min(300, 5 * 2 ** (delivery.attempts - 1)),
-            err instanceof Error ? err.message : String(err),
-          ],
-        );
+    [
+      delivery.operation_id,
+      delivery.id,
+      Math.min(300, 5 * 2 ** (delivery.attempts - 1)),
+      err instanceof Error ? err.message : String(err),
+    ],
+  );
+}
+
+export async function processWalletOperations(): Promise<number> {
+  // Closed editions are read-only: no deliveries are claimed for them (multi-edition plan §3).
+  if (await isScopedEditionClosed(pool)) return 0;
+  const refreshedClasses = new Map<string, Promise<void>>();
+  for (let processed = 0; processed < CLAIM_LIMIT; processed++) {
+    const claimed = await claimNextDelivery();
+    if (!claimed.length) return processed;
+    for (const delivery of claimed) {
+      try {
+        await recordOutcome(delivery, await deliver(delivery, refreshedClasses));
+      } catch (err) {
+        await recordFailure(delivery, err);
       }
     }
   }
-  return 25;
+  return CLAIM_LIMIT;
 }
 registerWorker(QUEUE, processWalletOperations);
 export async function scheduleWalletOperations(): Promise<void> {
