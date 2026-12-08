@@ -51,18 +51,13 @@ jest.mock("expo-router/stack", () => ({
     },
   },
 }));
-jest.mock("@/components/native-form-sheet", () => ({
-  NativeFormSheet: ({ content }: { content: unknown }) => content,
-}));
+jest.mock(
+  "@/components/native-form-sheet",
+  () => require("../schedule-detail-mocks").nativeFormSheet,
+);
 jest.mock("@/lib/activity-calendar", () => ({ addActivityToCalendar: jest.fn() }));
-jest.mock("@/components/activity-hero", () => ({
-  ActivityBackdrop: () => null,
-  ActivityHero: () => null,
-}));
-jest.mock("@/components/markdown-text", () => {
-  const { Text } = require("react-native");
-  return { MarkdownText: ({ children }: { children: string }) => <Text>{children}</Text> };
-});
+jest.mock("@/components/activity-hero", () => require("../schedule-detail-mocks").activityHero);
+jest.mock("@/components/markdown-text", () => require("../schedule-detail-mocks").markdownText);
 jest.mock("@/components/profile-rows", () => ({
   ProfileRows: ({ items }: { items: { key: string; subtitle?: string | null }[] }) => {
     mockAvatarRows.push(items);

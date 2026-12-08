@@ -146,15 +146,14 @@ export function PersonProfileScreen({
     [source, userId],
   );
 
-  const load = useCallback(async (): Promise<boolean> => {
+  const load = useCallback(async () => {
     const request = ++requestId.current;
     if (!Number.isSafeInteger(userId) || userId <= 0) {
       setState({ status: "missing" });
-      return true;
+      return;
     }
     const diary = apiFetch<{ items: DiaryEntry[] }>("/api/me/diary").catch(() => null);
     let personId = userId;
-    let loaded = true;
     setLoadError(null);
     // H63: the same person reads the same from a contact, an activity or a request, so where the
     // help desk would show this reader their helper profile, it joins in. A refusal means this
@@ -166,7 +165,6 @@ export function PersonProfileScreen({
           return null;
         if (request === requestId.current) {
           setLoadError(cause instanceof Error ? cause : new Error(String(cause)));
-          loaded = false;
         }
         return null;
       });
@@ -181,14 +179,14 @@ export function PersonProfileScreen({
                 `/api/helpdesk/requests/${userId}`,
               ).then((request) => request.requesterProfile ?? Promise.reject(notFound()))
             : await apiFetch<DirectoryEntry>(`/api/directory/${userId}`);
-      if (request !== requestId.current) return true;
+      if (request !== requestId.current) return;
       personId = profileUserId(value);
       if ("profile" in value) {
         setState({ status: "ready", person: value.profile, helper: value });
       } else {
         const helper =
           source === "requester" ? await readHelper(personId) : ((await alongside) ?? null);
-        if (request !== requestId.current) return true;
+        if (request !== requestId.current) return;
         setState({
           status: "ready",
           person: helper?.profile
@@ -198,10 +196,10 @@ export function PersonProfileScreen({
         });
       }
     } catch (cause) {
-      if (request !== requestId.current) return true;
+      if (request !== requestId.current) return;
       if (cause instanceof ApiError && (cause.status === 404 || cause.status === 403)) {
         const helper = await alongside;
-        if (request !== requestId.current) return true;
+        if (request !== requestId.current) return;
         setState(
           helper?.profile
             ? { status: "ready", person: helper.profile, helper }
@@ -211,7 +209,6 @@ export function PersonProfileScreen({
         const error = cause instanceof Error ? cause : new Error(String(cause));
         setLoadError(error);
         setState((current) => (current.status === "ready" ? current : { status: "error", error }));
-        loaded = false;
       }
     }
 
@@ -222,7 +219,6 @@ export function PersonProfileScreen({
           null,
       );
     }
-    return loaded;
   }, [userId, source]);
 
   useEffect(() => {
