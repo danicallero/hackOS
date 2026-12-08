@@ -705,6 +705,79 @@ export async function listTimeLogs(userId: number, actorId: number | null) {
   }));
 }
 
+async function lockEditedParticipant(
+  client: Queryable,
+  userId: number,
+  kind: "in" | "out",
+): Promise<PendingDoorRemoval | null> {
+  if (kind === "out") return (await lockDoorParticipant(client, userId, "out")).pendingRemoval;
+  await lockActiveParticipant(client, userId);
+  return null;
+}
+
+async function lockSignalParticipant(
+  client: Queryable,
+  userId: number,
+  kind: "in" | "out" | "activity",
+): Promise<PendingDoorRemoval | null> {
+  if (kind === "activity") {
+    await lockActiveParticipant(client, userId);
+    return null;
+  }
+  return (await lockDoorParticipant(client, userId, kind)).pendingRemoval;
+}
+
+// A correction may close only the current open session, not an
+// arbitrary historical `in` row.  This keeps a stale/manual edit from
+// satisfying the pending-exit transition without a valid exit event.
+async function assertLatestOpenSession(
+  client: Queryable,
+  before: { id: number; user_id: number; kind: string },
+  scannedAt: Date,
+) {
+  const session = await openSessionAsOf(client, before.user_id, scannedAt);
+  const { rows: latestDoorRows } = await client.query<{ id: number }>(
+    `SELECT id FROM time_logs
+      WHERE user_id = $1 AND kind IN ('in', 'out') AND scanned_at <= $2
+        AND event_key = current_edition()
+      ORDER BY scanned_at DESC, id DESC
+      LIMIT 1`,
+    [before.user_id, scannedAt],
+  );
+  if (!session.open || before.kind !== "in" || latestDoorRows[0]?.id !== before.id) {
+    throw new ConflictError("This correction is not the participant's current open exit.", {
+      code: "pending_exit_requires_latest_open_session",
+    });
+  }
+}
+
+async function insertManualActivity(
+  client: Queryable,
+  actorId: number,
+  userId: number,
+  input: { activityId: number; occurredAt: Date; notes?: string | null },
+): Promise<number> {
+  const activity = await client.query(
+    `SELECT id FROM activities WHERE id = $1 AND event_key = current_edition()`,
+    [input.activityId],
+  );
+  if (!activity.rows[0]) throw new NotFoundError("Activity not found");
+  const { rows } = await client.query(
+    `INSERT INTO activity_logs (user_id, activity_id, notes, logged_at, logged_by)
+     VALUES ($1, $2, $3, $4, $5) RETURNING id, logged_at`,
+    [userId, input.activityId, input.notes ?? null, input.occurredAt, actorId],
+  );
+  await audit(client, {
+    actorId,
+    entityType: "presence_activity",
+    entityId: rows[0].id,
+    action: "manual_create",
+    after: { userId, activityId: input.activityId, occurredAt: input.occurredAt },
+    source: "admin",
+  });
+  return rows[0].id as number;
+}
+
 /** Correct a wrong door scan (H24): admin fixes kind/time on an existing time_log. */
 export async function updateTimeLog(
   actorId: number,
@@ -725,35 +798,13 @@ export async function updateTimeLog(
     if (before.user_id == null) throw new NotFoundError("Time log participant is no longer active");
     await assertFixtureSubjectScope(client, actorId, before.user_id as number);
     const kind = input.kind ?? before.kind;
-    let pendingDoorRemoval: PendingDoorRemoval | null = null;
-    if (kind === "out") {
-      pendingDoorRemoval = (await lockDoorParticipant(client, before.user_id as number, "out"))
-        .pendingRemoval;
-    } else {
-      await lockActiveParticipant(client, before.user_id as number);
-    }
+    const pendingDoorRemoval = await lockEditedParticipant(client, before.user_id, kind);
     const pendingRemovalAction = pendingDoorRemoval?.action ?? null;
     const scannedAt = input.scannedAt ?? before.scanned_at;
     const notes = input.notes === undefined ? before.notes : input.notes;
     if (pendingDoorRemoval) {
       assertPendingExitTimestamp(scannedAt, pendingDoorRemoval.startedAt);
-      // A correction may close only the current open session, not an
-      // arbitrary historical `in` row.  This keeps a stale/manual edit from
-      // satisfying the pending-exit transition without a valid exit event.
-      const session = await openSessionAsOf(client, before.user_id as number, scannedAt);
-      const { rows: latestDoorRows } = await client.query<{ id: number }>(
-        `SELECT id FROM time_logs
-          WHERE user_id = $1 AND kind IN ('in', 'out') AND scanned_at <= $2
-            AND event_key = current_edition()
-          ORDER BY scanned_at DESC, id DESC
-          LIMIT 1`,
-        [before.user_id, scannedAt],
-      );
-      if (!session.open || before.kind !== "in" || latestDoorRows[0]?.id !== before.id) {
-        throw new ConflictError("This correction is not the participant's current open exit.", {
-          code: "pending_exit_requires_latest_open_session",
-        });
-      }
+      await assertLatestOpenSession(client, before, scannedAt);
     }
 
     const { rows: updated } = await client.query(
@@ -824,12 +875,7 @@ export async function createPresenceSignal(
   }
   const result = await withTransaction(async (client) => {
     await assertFixtureSubjectScope(client, actorId, userId);
-    let pendingDoorRemoval: PendingDoorRemoval | null = null;
-    if (input.kind === "activity") {
-      await lockActiveParticipant(client, userId);
-    } else {
-      pendingDoorRemoval = (await lockDoorParticipant(client, userId, input.kind)).pendingRemoval;
-    }
+    const pendingDoorRemoval = await lockSignalParticipant(client, userId, input.kind);
     const pendingRemovalAction = pendingDoorRemoval?.action ?? null;
     if (pendingDoorRemoval && input.kind === "out") {
       assertPendingExitTimestamp(input.occurredAt, pendingDoorRemoval.startedAt);
@@ -843,29 +889,8 @@ export async function createPresenceSignal(
       }
     }
     if (input.kind === "activity") {
-      const activity = await client.query(
-        `SELECT id FROM activities WHERE id = $1 AND event_key = current_edition()`,
-        [input.activityId],
-      );
-      if (!activity.rows[0]) throw new NotFoundError("Activity not found");
-      const { rows } = await client.query(
-        `INSERT INTO activity_logs (user_id, activity_id, notes, logged_at, logged_by)
-         VALUES ($1, $2, $3, $4, $5) RETURNING id, logged_at`,
-        [userId, input.activityId, input.notes ?? null, input.occurredAt, actorId],
-      );
-      await audit(client, {
-        actorId,
-        entityType: "presence_activity",
-        entityId: rows[0].id,
-        action: "manual_create",
-        after: { userId, activityId: input.activityId, occurredAt: input.occurredAt },
-        source: "admin",
-      });
-      return {
-        source: "activity" as const,
-        id: rows[0].id as number,
-        pendingRemovalAction: null,
-      };
+      const id = await insertManualActivity(client, actorId, userId, input);
+      return { source: "activity" as const, id, pendingRemovalAction: null };
     }
     const { rows } = await client.query(
       `INSERT INTO time_logs (user_id, kind, scanned_at, scanned_by, notes)
