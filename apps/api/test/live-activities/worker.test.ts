@@ -749,7 +749,7 @@ describe("configurable kinds in the worker (#966)", () => {
       `INSERT INTO schedule (title, location, type, starts_at, ends_at, visibility, audiences,
                              live_activity_audience)
        VALUES ('Keynote', 'Aula 1', 'talk', now() + interval '5 minutes', now() + interval '50 minutes',
-               'shown', '{participant}', true) RETURNING id`,
+               'shown', '{}', true) RETURNING id`,
     );
     const scheduleId = rows[0]!.id;
     const device = await registerDevice(attendee, { platform: "android" });
@@ -785,7 +785,7 @@ describe("configurable kinds in the worker (#966)", () => {
       `INSERT INTO schedule (title, type, starts_at, ends_at, visibility, audiences,
                              live_activity_audience)
        VALUES ('Keynote', 'talk', now() + interval '5 minutes', now() + interval '50 minutes',
-               'shown', '{participant}', true) RETURNING id, starts_at, ends_at`,
+               'shown', '{}', true) RETURNING id, starts_at, ends_at`,
     );
     const { id: scheduleId, starts_at: startsAt, ends_at: endsAt } = rows[0]!;
     const device = await registerDevice(attendee, { language: "es" });
@@ -839,7 +839,7 @@ describe("configurable kinds in the worker (#966)", () => {
       `INSERT INTO schedule (title, type, starts_at, ends_at, visibility, audiences,
                              live_activity_audience)
        VALUES ('Keynote', 'talk', now() + interval '11 minutes', now() + interval '2 hours',
-               'shown', '{participant}', true) RETURNING id, starts_at`,
+               'shown', '{}', true) RETURNING id, starts_at`,
     );
     const startsAt = rows[0]!.starts_at;
     await registerDevice(attendee, { platform: "android" });
@@ -880,7 +880,7 @@ describe("configurable kinds in the worker (#966)", () => {
     await db.query(
       `INSERT INTO schedule (title, starts_at, ends_at, visibility, audiences, live_activity_audience)
        VALUES ('Keynote', now() + interval '5 minutes', now() + interval '1 hour', 'shown',
-               '{participant}', true)`,
+               '{}', true)`,
     );
     await allowLiveActivities({ maxConcurrent: 1 });
     expect(await rawTick()).toMatchObject({ started: 1, ended: 1 });

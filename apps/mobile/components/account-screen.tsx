@@ -134,7 +134,6 @@ export default function AccountScreen() {
     intolerances,
     reload: loadSupportingData,
     error: intolerancesError,
-    loading: intolerancesLoading,
   } = useFoodIntolerances(Boolean(me));
   const rsvps = useRsvps(me?.hasEventAccess ? me.id : null);
   const loadRsvps = rsvps.load;
@@ -294,7 +293,6 @@ export default function AccountScreen() {
               <RequestFeedback
                 error={intolerancesError}
                 onRetry={() => void loadSupportingData()}
-                retrying={intolerancesLoading}
               />
             ) : null}
             {languageError ? (
@@ -302,7 +300,6 @@ export default function AccountScreen() {
                 error={languageError}
                 message={t("accountLanguageError")}
                 onRetry={languageRetry ? () => void changeLanguage(languageRetry) : undefined}
-                retrying={savingLanguage}
               />
             ) : null}
           </View>
@@ -536,7 +533,6 @@ export default function AccountScreen() {
               error={signOutError}
               message={t("signOutError")}
               onRetry={() => void endSession()}
-              retrying={signingOut}
             />
             <PressableFeedback
               feedback="opacity"

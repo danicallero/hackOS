@@ -13,9 +13,9 @@ import {
 } from "../helpers.js";
 
 /**
- * H59: audience scoping — staff always sees everything (never stored);
- * `participant` is universal, while `sponsor`/`mentor` are additional stored
- * toggles; empty means staff-only. Plus the responsible-person ("owner") join
+ * H59: audience scoping — staff always sees everything (never stored); an
+ * item without audience is for everyone, otherwise only holders of one of its
+ * `role:<id>` audiences see it. Plus the responsible-person ("owner") join
  * table and the staff-only `notes` field.
  */
 
@@ -23,7 +23,7 @@ const getApp = useTestApp();
 
 async function createItem(opts: {
   title: string;
-  audiences: string[];
+  audiences?: string[];
   notes?: string | null;
   contactNote?: string | null;
   visibility?: "shown" | "hidden";
@@ -34,275 +34,164 @@ async function createItem(opts: {
      RETURNING id`,
     [
       opts.title,
-      opts.audiences,
+      opts.audiences ?? [],
       opts.notes ?? null,
       opts.contactNote ?? null,
-      // A staff-only item is always stored hidden — schedule_visibility_requires_audience
-      // rejects anything else, so the default follows the audiences.
-      opts.visibility ?? (opts.audiences.length > 0 ? "shown" : "hidden"),
+      opts.visibility ?? "shown",
     ],
   );
   return rows[0].id;
 }
 
-async function makeAttendee(role: "participant" | "mentor"): Promise<number> {
+async function feed(userId: number | null) {
+  const a = await getApp();
+  const res = await a.inject({
+    method: "GET",
+    url: "/api/public/activities",
+    headers: userId == null ? {} : asUser(userId),
+  });
+  return res.json().items as Array<Record<string, unknown> & { id: number }>;
+}
+
+async function holder(roleId: number): Promise<number> {
   const userId = await createUser();
-  await grantAttendeeRole(userId, role);
+  await assignRole(userId, roleId);
   return userId;
 }
 
 describe("audience-aware schedule feed (H59)", () => {
-  it("anonymous callers are treated as participant", async () => {
-    const a = await getApp();
-    await createItem({ title: "Opening ceremony", audiences: ["participant"] });
-    await createItem({ title: "Staff-only prep", audiences: [] });
-    await createItem({ title: "Sponsor reception", audiences: ["sponsor"] });
-    await createItem({ title: "Mentor briefing", audiences: ["mentor"] });
+  it("an item without audience reaches anonymous callers; role-restricted and draft ones do not", async () => {
+    const role = await createRole([], { name: "Speaker" });
+    const everyone = await createItem({ title: "Opening ceremony" });
+    await createItem({ title: "Speaker dinner", audiences: [`role:${role}`] });
+    await createItem({ title: "Draft", visibility: "hidden" });
 
-    const res = await a.inject({ method: "GET", url: "/api/public/activities" });
-    const items = res.json().items;
-    expect(items.map((i: { title: string }) => i.title)).toEqual(["Opening ceremony"]);
-    expect(items[0].audiences).toEqual(["participant"]);
+    const items = await feed(null);
+    expect(items.map((i) => i.id)).toEqual([everyone]);
+    expect(items[0]?.audiences).toEqual([]);
   });
 
-  it("a schedule:read holder sees the full run-of-show — every live item regardless of audience — each with notes and owners", async () => {
-    const a = await getApp();
+  it("a role-restricted item is hidden from non-holders and shown to holders", async () => {
+    const role = await createRole([], { name: "Speaker" });
+    const other = await createRole([], { name: "Photographer" });
+    const everyone = await createItem({ title: "Opening ceremony" });
+    const restricted = await createItem({ title: "Speaker dinner", audiences: [`role:${role}`] });
+
+    const member = await holder(role);
+    const outsider = await holder(other);
+    const roleless = await createUser();
+
+    expect((await feed(member)).map((i) => i.id).sort()).toEqual([everyone, restricted].sort());
+    expect((await feed(outsider)).map((i) => i.id)).toEqual([everyone]);
+    expect((await feed(roleless)).map((i) => i.id)).toEqual([everyone]);
+  });
+
+  it("only exposes the audience tags that apply to the caller", async () => {
+    const a = await createRole([], { name: "A" });
+    const b = await createRole([], { name: "B" });
+    const id = await createItem({ title: "Shared", audiences: [`role:${a}`, `role:${b}`] });
+
+    const onlyA = (await feed(await holder(a))).find((i) => i.id === id);
+    expect(onlyA?.audiences).toEqual([`role:${a}`]);
+
+    const both = await createUser();
+    await assignRole(both, a);
+    await assignRole(both, b);
+    expect(
+      ((await feed(both)).find((i: { id: number }) => i.id === id)?.audiences as string[]).sort(),
+    ).toEqual([`role:${a}`, `role:${b}`].sort());
+  });
+
+  it("a schedule:read holder sees every item regardless of audience, with notes and owners", async () => {
+    const role = await createRole([], { name: "Speaker" });
     const staffUser = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_READ]);
-    const participantId = await createItem({
-      title: "Opening ceremony",
-      audiences: ["participant"],
-    });
-    const staffOnlyId = await createItem({
-      title: "Staff-only prep",
-      audiences: [],
+    const everyone = await createItem({ title: "Opening ceremony" });
+    const restricted = await createItem({
+      title: "Speaker dinner",
+      audiences: [`role:${role}`],
       notes: "Set up chairs",
       contactNote: "Ask at the info desk",
     });
-    const sponsorId = await createItem({ title: "Sponsor reception", audiences: ["sponsor"] });
-    const mentorId = await createItem({ title: "Mentor briefing", audiences: ["mentor"] });
 
-    const res = await a.inject({
-      method: "GET",
-      url: "/api/public/activities",
-      headers: asUser(staffUser),
-    });
-    const items = res.json().items;
-    expect(items.map((i: { id: number }) => i.id).sort()).toEqual(
-      [participantId, staffOnlyId, sponsorId, mentorId].sort(),
-    );
-
-    for (const id of [participantId, staffOnlyId, sponsorId, mentorId]) {
-      const item = items.find((i: { id: number }) => i.id === id);
+    const items = await feed(staffUser);
+    expect(items.map((i) => i.id).sort()).toEqual([everyone, restricted].sort());
+    for (const item of items) {
       expect(item.notes).toBeDefined();
       expect(item.owners).toBeDefined();
     }
-    const staffOnlyItem = items.find((i: { id: number }) => i.id === staffOnlyId);
-    expect(staffOnlyItem.notes).toBe("Set up chairs");
-    expect(staffOnlyItem.contactNote).toBe("Ask at the info desk");
+    const restrictedItem = items.find((i) => i.id === restricted);
+    expect(restrictedItem?.notes).toBe("Set up chairs");
+    expect(restrictedItem?.contactNote).toBe("Ask at the info desk");
   });
 
-  it("staff sees draft/hidden items too, with their own visibility field, while participants and sponsor reps never do", async () => {
-    const a = await getApp();
+  it("staff sees draft items too, with their own visibility field; everyone else never does", async () => {
     const staffUser = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_READ]);
-    const draftId = await createItem({
-      title: "Load-in prep",
-      audiences: ["participant"],
-      visibility: "hidden",
-    });
-    const liveId = await createItem({ title: "Opening ceremony", audiences: ["participant"] });
+    const draftId = await createItem({ title: "Load-in prep", visibility: "hidden" });
+    const liveId = await createItem({ title: "Opening ceremony" });
 
-    const staffRes = await a.inject({
-      method: "GET",
-      url: "/api/public/activities",
-      headers: asUser(staffUser),
-    });
-    const staffItems = staffRes.json().items;
-    expect(staffItems.map((i: { id: number }) => i.id).sort()).toEqual([draftId, liveId].sort());
-    expect(staffItems.find((i: { id: number }) => i.id === draftId).visibility).toBe("hidden");
-    expect(staffItems.find((i: { id: number }) => i.id === liveId).visibility).toBe("shown");
+    const staffItems = await feed(staffUser);
+    expect(staffItems.map((i) => i.id).sort()).toEqual([draftId, liveId].sort());
+    expect(staffItems.find((i) => i.id === draftId)?.visibility).toBe("hidden");
+    expect(staffItems.find((i) => i.id === liveId)?.visibility).toBe("shown");
 
-    const anonRes = await a.inject({ method: "GET", url: "/api/public/activities" });
-    const anonItems = anonRes.json().items;
-    expect(anonItems.map((i: { id: number }) => i.id)).toEqual([liveId]);
-    expect(anonItems[0].visibility).toBeUndefined();
+    const anonItems = await feed(null);
+    expect(anonItems.map((i) => i.id)).toEqual([liveId]);
+    expect(anonItems[0]?.visibility).toBeUndefined();
   });
 
-  it("a sponsor rep sees the entire public schedule plus their sponsor-tagged items, with coordinators/contact but never the staff-only notes", async () => {
-    const a = await getApp();
-    const { rows } = await pool.query(
-      `INSERT INTO enterprises (name, visibility) VALUES ('Acme', 'hidden') RETURNING id`,
-    );
-    const rep = await createUser();
-    await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
-      rows[0].id,
-      rep,
-    ]);
-    const sponsorId = await createItem({
+  it("holders of the Sponsor role get the contact note and coordinators of sponsor items, never the staff notes", async () => {
+    const sponsorRole = await createRole([], { name: "Sponsor", isSeeded: true });
+    const rep = await holder(sponsorRole);
+    const sponsorItem = await createItem({
       title: "Sponsor reception",
-      audiences: ["sponsor"],
+      audiences: [`role:${sponsorRole}`],
       notes: "Print badges",
       contactNote: "Ask for Jamie",
     });
-    const participantId = await createItem({
-      title: "Opening ceremony",
-      audiences: ["participant"],
-    });
-    await createItem({ title: "Mentor briefing", audiences: ["mentor"] });
+    const everyone = await createItem({ title: "Opening ceremony" });
 
-    const res = await a.inject({
-      method: "GET",
-      url: "/api/public/activities",
-      headers: asUser(rep),
-    });
-    const items = res.json().items;
-    expect(items.map((i: { id: number }) => i.id).sort()).toEqual(
-      [sponsorId, participantId].sort(),
-    );
-    const sponsorItem = items.find((i: { id: number }) => i.id === sponsorId);
-    expect(sponsorItem.contactNote).toBe("Ask for Jamie");
-    expect(sponsorItem.notes).toBeUndefined();
-    expect(sponsorItem.owners).toEqual([]);
-    const participantItem = items.find((i: { id: number }) => i.id === participantId);
-    expect(participantItem.owners).toBeUndefined();
-    expect(participantItem.contactNote).toBeUndefined();
+    const items = await feed(rep);
+    expect(items.map((i) => i.id).sort()).toEqual([sponsorItem, everyone].sort());
+    const reception = items.find((i) => i.id === sponsorItem);
+    expect(reception?.contactNote).toBe("Ask for Jamie");
+    expect(reception?.notes).toBeUndefined();
+    expect(reception?.owners).toEqual([]);
+    const opening = items.find((i) => i.id === everyone);
+    expect(opening?.owners).toBeUndefined();
+    expect(opening?.contactNote).toBeUndefined();
   });
 
-  it("a confirmed mentor sees participant-tagged items as well as mentor items", async () => {
-    const a = await getApp();
-    const mentor = await makeAttendee("mentor");
-    const mentorId = await createItem({ title: "Mentor briefing", audiences: ["mentor"] });
-    const participantId = await createItem({
-      title: "Opening ceremony",
-      audiences: ["participant"],
-    });
-    await createItem({ title: "Sponsor reception", audiences: ["sponsor"] });
-
-    const res = await a.inject({
-      method: "GET",
-      url: "/api/public/activities",
-      headers: asUser(mentor),
-    });
-    expect(
-      res
-        .json()
-        .items.map((i: { id: number }) => i.id)
-        .sort(),
-    ).toEqual([mentorId, participantId].sort());
-  });
-
-  it("an authenticated user without a role or capability still sees participant items", async () => {
-    const a = await getApp();
-    const viewer = await createUser();
-    const participantId = await createItem({
-      title: "Opening ceremony",
-      audiences: ["participant"],
-    });
-    await createItem({ title: "Mentor briefing", audiences: ["mentor"] });
-
-    const res = await a.inject({
-      method: "GET",
-      url: "/api/public/activities",
-      headers: asUser(viewer),
-    });
-    expect(res.json().items.map((i: { id: number }) => i.id)).toEqual([participantId]);
-  });
-
-  it("only exposes audience tags that apply to the caller", async () => {
-    const a = await getApp();
-    const participant = await makeAttendee("participant");
-    const mentor = await makeAttendee("mentor");
-    const mixedId = await createItem({
-      title: "Shared workshop",
-      audiences: ["participant", "mentor"],
-    });
-
-    const participantRes = await a.inject({
-      method: "GET",
-      url: "/api/public/activities",
-      headers: asUser(participant),
-    });
-    expect(
-      participantRes.json().items.find((i: { id: number }) => i.id === mixedId).audiences,
-    ).toEqual(["participant"]);
-
-    const mentorRes = await a.inject({
-      method: "GET",
-      url: "/api/public/activities",
-      headers: asUser(mentor),
-    });
-    expect(mentorRes.json().items.find((i: { id: number }) => i.id === mixedId).audiences).toEqual([
-      "participant",
-      "mentor",
-    ]);
-  });
-
-  it("a confirmed participant sees participant-tagged items but not mentor- or sponsor-only ones", async () => {
-    const a = await getApp();
-    const participant = await makeAttendee("participant");
-    const participantId = await createItem({
-      title: "Opening ceremony",
-      audiences: ["participant"],
-    });
-    await createItem({ title: "Mentor briefing", audiences: ["mentor"] });
-    await createItem({ title: "Sponsor reception", audiences: ["sponsor"] });
-
-    const res = await a.inject({
-      method: "GET",
-      url: "/api/public/activities",
-      headers: asUser(participant),
-    });
-    expect(res.json().items.map((i: { id: number }) => i.id)).toEqual([participantId]);
-  });
-
-  it("a hacker holding attendee self-service capabilities still gets only the participant slice", async () => {
-    const a = await getApp();
-    // The seeded Participant role holds queue:status; help desk requesters
-    // hold helpdesk:request. Neither makes the caller staff (H8, H59).
+  it("a hacker holding attendee self-service capabilities gets only the public slice", async () => {
+    const mentorRole = await createRole([], { name: "Photographer" });
     const hacker = await createUserWithCapabilities([
       CAPABILITIES.QUEUE_STATUS,
       CAPABILITIES.HELPDESK_REQUEST,
     ]);
     await grantAttendeeRole(hacker, "participant");
-    const liveId = await createItem({
-      title: "Opening ceremony",
-      audiences: ["participant"],
-      notes: "Mic check at 9",
-    });
-    await createItem({ title: "Staff-only prep", audiences: [] });
-    await createItem({ title: "Draft talk", audiences: ["participant"], visibility: "hidden" });
-    await createItem({ title: "Sponsor reception", audiences: ["sponsor"] });
-    await createItem({ title: "Mentor briefing", audiences: ["mentor"] });
+    const liveId = await createItem({ title: "Opening ceremony", notes: "Mic check at 9" });
+    await createItem({ title: "Draft talk", visibility: "hidden" });
+    await createItem({ title: "Crew briefing", audiences: [`role:${mentorRole}`] });
 
-    const res = await a.inject({
-      method: "GET",
-      url: "/api/public/activities",
-      headers: asUser(hacker),
-    });
-    const items = res.json().items;
-    expect(items.map((i: { id: number }) => i.id)).toEqual([liveId]);
-    expect(items[0].notes).toBeUndefined();
-    expect(items[0].owners).toBeUndefined();
-    expect(items[0].visibility).toBeUndefined();
+    const items = await feed(hacker);
+    expect(items.map((i) => i.id)).toEqual([liveId]);
+    expect(items[0]?.notes).toBeUndefined();
+    expect(items[0]?.owners).toBeUndefined();
+    expect(items[0]?.visibility).toBeUndefined();
   });
 
   it("a scanner volunteer without a schedule capability is not staff for the feed", async () => {
-    const a = await getApp();
     const volunteer = await createUserWithCapabilities([CAPABILITIES.ACTIVITY_SCAN]);
-    const liveId = await createItem({ title: "Opening ceremony", audiences: ["participant"] });
-    await createItem({ title: "Staff-only prep", audiences: [] });
+    const liveId = await createItem({ title: "Opening ceremony" });
+    await createItem({ title: "Draft", visibility: "hidden" });
 
-    const res = await a.inject({
-      method: "GET",
-      url: "/api/public/activities",
-      headers: asUser(volunteer),
-    });
-    expect(res.json().items.map((i: { id: number }) => i.id)).toEqual([liveId]);
+    expect((await feed(volunteer)).map((i) => i.id)).toEqual([liveId]);
   });
 
   it("a participant cannot fetch the management listing", async () => {
     const a = await getApp();
-    const participant = await makeAttendee("participant");
-    await createItem({ title: "Opening ceremony", audiences: ["participant"] });
+    const participant = await createUser();
+    await grantAttendeeRole(participant, "participant");
+    await createItem({ title: "Opening ceremony" });
 
     const res = await a.inject({
       method: "GET",
@@ -311,54 +200,6 @@ describe("audience-aware schedule feed (H59)", () => {
     });
 
     expect(res.statusCode).toBe(403);
-  });
-});
-
-describe("scan requires participant audience (H59)", () => {
-  it("rejects creating a scannable item that isn't participant-visible", async () => {
-    const a = await getApp();
-    const admin = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_MANAGE]);
-    const res = await a.inject({
-      method: "POST",
-      url: "/api/schedule",
-      headers: asUser(admin),
-      payload: {
-        title: "Staff-only meal",
-        startsAt: new Date(Date.now() + 3_600_000).toISOString(),
-        endsAt: new Date(Date.now() + 7_200_000).toISOString(),
-        visibility: "hidden",
-        requiresScan: true,
-        audiences: ["mentor"],
-      },
-    });
-    expect(res.statusCode).toBe(400);
-    expect(res.json().error.details.code).toBe("schedule_scan_needs_participants");
-  });
-
-  it("rejects flipping a scannable item's audience away from participant", async () => {
-    const a = await getApp();
-    const admin = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_MANAGE]);
-    const created = await a.inject({
-      method: "POST",
-      url: "/api/schedule",
-      headers: asUser(admin),
-      payload: {
-        title: "Lunch",
-        startsAt: new Date(Date.now() + 3_600_000).toISOString(),
-        endsAt: new Date(Date.now() + 7_200_000).toISOString(),
-        visibility: "hidden",
-        requiresScan: true,
-        audiences: ["participant"],
-      },
-    });
-    expect(created.statusCode).toBe(201);
-    const res = await a.inject({
-      method: "PATCH",
-      url: `/api/schedule/${created.json().id}`,
-      headers: asUser(admin),
-      payload: { audiences: ["mentor"] },
-    });
-    expect(res.statusCode).toBe(400);
   });
 });
 
@@ -397,7 +238,7 @@ describe("schedule owners (H59)", () => {
     const a = await getApp();
     const admin = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_MANAGE]);
     const owner = await createUser();
-    const scheduleId = await createItem({ title: "Sponsor reception", audiences: ["sponsor"] });
+    const scheduleId = await createItem({ title: "Sponsor reception" });
 
     const add = await a.inject({
       method: "POST",
@@ -495,7 +336,7 @@ describe("schedule owners (H59)", () => {
   it("a non-SCHEDULE_MANAGE user cannot assign an owner", async () => {
     const a = await getApp();
     const outsider = await createUser();
-    const scheduleId = await createItem({ title: "Sponsor reception", audiences: ["sponsor"] });
+    const scheduleId = await createItem({ title: "Sponsor reception" });
     const res = await a.inject({
       method: "POST",
       url: `/api/schedule/${scheduleId}/owners`,
@@ -510,8 +351,8 @@ describe("bulk schedule publish-at (H59)", () => {
   it("SCHEDULE_MANAGE can set a shared reveal time for several hidden items at once", async () => {
     const a = await getApp();
     const admin = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_MANAGE]);
-    const a1 = await createItem({ title: "Item A", audiences: ["participant"] });
-    const a2 = await createItem({ title: "Item B", audiences: ["participant"] });
+    const a1 = await createItem({ title: "Item A", audiences: [] });
+    const a2 = await createItem({ title: "Item B", audiences: [] });
     const publishAt = new Date(Date.now() + 3_600_000).toISOString();
 
     const res = await a.inject({
@@ -535,7 +376,7 @@ describe("bulk schedule publish-at (H59)", () => {
   it("is forbidden without SCHEDULE_MANAGE", async () => {
     const a = await getApp();
     const outsider = await createUser();
-    const id = await createItem({ title: "Item", audiences: ["participant"] });
+    const id = await createItem({ title: "Item", audiences: [] });
     const res = await a.inject({
       method: "POST",
       url: "/api/schedule/publish-at",
@@ -549,7 +390,7 @@ describe("bulk schedule publish-at (H59)", () => {
 describe("hiding a published item sticks (H59 follow-up)", () => {
   /** A revealed item keeps its publish_at, which is what makes re-hiding it delicate. */
   async function createRevealedItem(): Promise<number> {
-    const id = await createItem({ title: "Already revealed", audiences: ["participant"] });
+    const id = await createItem({ title: "Already revealed", audiences: [] });
     await pool.query(`UPDATE schedule SET publish_at = now() - interval '1 hour' WHERE id = $1`, [
       id,
     ]);
@@ -602,7 +443,7 @@ describe("hiding a published item sticks (H59 follow-up)", () => {
   it("keeps a future publish date — 'hide it again until Saturday' is a real intent", async () => {
     const a = await getApp();
     const admin = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_MANAGE]);
-    const id = await createItem({ title: "Back to hidden", audiences: ["participant"] });
+    const id = await createItem({ title: "Back to hidden", audiences: [] });
     const publishAt = new Date(Date.now() + 3_600_000).toISOString();
 
     const res = await a.inject({
@@ -619,7 +460,7 @@ describe("hiding a published item sticks (H59 follow-up)", () => {
   });
 });
 
-describe("visibility requires an audience (H59 follow-up)", () => {
+describe("visibility is independent of the audience (H59 follow-up)", () => {
   function itemBody(overrides: Record<string, unknown> = {}) {
     return {
       title: "Load-in prep",
@@ -631,27 +472,29 @@ describe("visibility requires an audience (H59 follow-up)", () => {
     };
   }
 
-  it("create silently forces visibility back to hidden and drops publishAt when audiences is empty", async () => {
+  it("create keeps visibility and publishAt for an item for everyone", async () => {
     const a = await getApp();
     const admin = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_MANAGE]);
+    const publishAt = new Date(Date.now() + 3_600_000).toISOString();
     const res = await a.inject({
       method: "POST",
       url: "/api/schedule",
       headers: asUser(admin),
-      payload: itemBody({ publishAt: new Date(Date.now() + 3_600_000).toISOString() }),
+      payload: itemBody({ visibility: "hidden", publishAt }),
     });
     expect(res.statusCode).toBe(201);
-    expect(res.json()).toMatchObject({ visibility: "hidden", publishAt: null });
+    expect(res.json()).toMatchObject({ visibility: "hidden", publishAt, audiences: [] });
   });
 
-  it("update silently forces visibility back to hidden and drops publishAt the moment the last audience is removed", async () => {
+  it("removing the last audience role keeps the item shown and open to everyone", async () => {
     const a = await getApp();
     const admin = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_MANAGE]);
+    const role = await createRole([], { name: "Speaker" });
     const created = await a.inject({
       method: "POST",
       url: "/api/schedule",
       headers: asUser(admin),
-      payload: itemBody({ audiences: ["participant"] }),
+      payload: itemBody({ audiences: [`role:${role}`] }),
     });
     const id = created.json().id;
 
@@ -662,61 +505,56 @@ describe("visibility requires an audience (H59 follow-up)", () => {
       payload: { audiences: [] },
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ visibility: "hidden", publishAt: null });
+    expect(res.json()).toMatchObject({ visibility: "shown", audiences: [] });
+    expect((await feed(null)).map((i) => i.id)).toEqual([id]);
   });
 
-  it("bulk show and bulk publish-at silently skip staff-only items in the batch instead of failing it", async () => {
+  it("a scannable item needs no particular audience", async () => {
     const a = await getApp();
     const admin = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_MANAGE]);
-    const staffOnlyId = await createItem({ title: "Staff-only prep", audiences: [] });
-    const publicId = await createItem({ title: "Opening ceremony", audiences: ["participant"] });
+    const role = await createRole([], { name: "Speaker" });
+    const res = await a.inject({
+      method: "POST",
+      url: "/api/schedule",
+      headers: asUser(admin),
+      payload: itemBody({ requiresScan: true, audiences: [`role:${role}`] }),
+    });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().requiresScan).toBe(true);
+  });
+
+  it("bulk show and bulk publish-at update every item in the batch", async () => {
+    const a = await getApp();
+    const admin = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_MANAGE]);
+    const role = await createRole([], { name: "Speaker" });
+    const ids = [
+      await createItem({ title: "Prep", visibility: "hidden" }),
+      await createItem({ title: "Dinner", audiences: [`role:${role}`], visibility: "hidden" }),
+    ];
 
     const visRes = await a.inject({
       method: "POST",
       url: "/api/schedule/visibility",
       headers: asUser(admin),
-      payload: { ids: [staffOnlyId, publicId], visibility: "shown" },
+      payload: { ids, visibility: "shown" },
     });
     expect(visRes.statusCode).toBe(200);
-    expect(visRes.json().updated).toBe(1);
-    expect(visRes.json().ids).toEqual([publicId]);
+    expect(visRes.json().updated).toBe(2);
 
     const publishAt = new Date(Date.now() + 3_600_000).toISOString();
     const pubRes = await a.inject({
       method: "POST",
       url: "/api/schedule/publish-at",
       headers: asUser(admin),
-      payload: { ids: [staffOnlyId, publicId], publishAt },
+      payload: { ids, publishAt },
     });
     expect(pubRes.statusCode).toBe(200);
-    expect(pubRes.json().updated).toBe(1);
-    expect(pubRes.json().ids).toEqual([publicId]);
-
+    expect(pubRes.json().updated).toBe(2);
     const { rows } = await pool.query(
-      `SELECT id, visibility, publish_at FROM schedule WHERE id = $1`,
-      [staffOnlyId],
+      `SELECT visibility, publish_at FROM schedule WHERE id = ANY($1::int[])`,
+      [ids],
     );
-    expect(rows[0].visibility).toBe("hidden");
-    expect(rows[0].publish_at).toBeNull();
-  });
-
-  it("staff still sees a staff-only item unconditionally even though it's always stored as hidden", async () => {
-    const a = await getApp();
-    const staffUser = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_READ]);
-    const staffOnlyId = await createItem({
-      title: "Staff-only prep",
-      audiences: [],
-      visibility: "hidden",
-    });
-
-    const res = await a.inject({
-      method: "GET",
-      url: "/api/public/activities",
-      headers: asUser(staffUser),
-    });
-    const item = res.json().items.find((i: { id: number }) => i.id === staffOnlyId);
-    expect(item).toBeDefined();
-    expect(item.visibility).toBe("hidden");
+    expect(rows.every((r) => r.visibility === "shown" && r.publish_at !== null)).toBe(true);
   });
 });
 

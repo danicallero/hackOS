@@ -7,7 +7,6 @@ import commonGl from "@hackos/shared/locales/gl/common.json";
 import gl from "@hackos/shared/locales/gl/web.json";
 import { cookies } from "next/headers";
 import { api } from "@/lib/api";
-import { API_URL } from "@/lib/env";
 import type { MessageKey, Translate } from "@/lib/i18n";
 import { isLanguage, LANGUAGE_PREFERENCE_KEY } from "@/lib/locale";
 import type { NativeProject } from "@/lib/native-projects";

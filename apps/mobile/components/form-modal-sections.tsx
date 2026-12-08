@@ -1,36 +1,58 @@
+import MaskedView from "@react-native-masked-view/masked-view";
 import { Stack } from "expo-router/stack";
 import { type ReactNode, type Ref, useState } from "react";
-import { ScrollView, Text, View, type ViewStyle } from "react-native";
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  type ViewStyle,
+} from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
 import { SheetModal } from "@/components/app-sheet";
+import { BACKDROP_INK, type Ink, InkContext, useInk } from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { NativeFormSheet } from "@/components/native-form-sheet";
+import { NativeFormSheet, useSheetDismiss } from "@/components/native-form-sheet";
 import { FloatingGlassButton } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { CardDragArea } from "@/components/rising-card";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
+import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useLocale } from "@/lib/i18n";
 import { colors, radius, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 export function FormModalShell({
+  ambient,
   children,
+  immersive = false,
+  notice,
   onClose,
   onSave,
   pending,
   placeholder,
   scrollRef,
+  sheetTint,
   title,
   visible,
 }: {
+  /** Painted behind the whole sheet, form and overlay alike. */
+  ambient?: ReactNode;
   children: ReactNode;
+  /** A whole-screen card that rises from the bottom, with floating controls and a painted backdrop. */
+  immersive?: boolean;
+  /** Floats under the header's buttons, such as an error toast; `top` is where they end. */
+  notice?: (top: number) => ReactNode;
   onClose: () => void;
   onSave: () => void;
   pending: boolean;
   placeholder?: ReactNode;
   scrollRef?: Ref<ScrollView>;
+  sheetTint?: string;
   title: string;
   visible: boolean;
 }) {
@@ -38,10 +60,14 @@ export function FormModalShell({
   const insets = useSafeAreaInsets();
 
   const nativeSheet = process.env.EXPO_OS === "ios";
-  const nativeHeader = nativeSheet && isRealLiquidGlassAvailable();
+  const nativeHeader = nativeSheet && !immersive && isRealLiquidGlassAvailable();
   const readable = useParticipantLayout("form");
   const [dragging, setDragging] = useState(false);
-  const content = (
+  // The whole-screen card runs under the status bar.
+  const chromeTop = immersive ? insets.top + 18 : 16;
+  const pageInk = useInk();
+  const ink = immersive ? { ...BACKDROP_INK, sheetTint } : pageInk;
+  const form = (
     <>
       <ScrollView
         alwaysBounceVertical
@@ -57,10 +83,10 @@ export function FormModalShell({
           gap: 22,
           paddingHorizontal: 16,
           paddingBottom: Math.max(32, insets.bottom + 16),
-          paddingTop: 16,
+          paddingTop: immersive ? chromeTop + 56 : 16,
         }}
       >
-        {nativeHeader ? null : (
+        {nativeHeader || immersive ? null : (
           <View style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: 52 }}>
             <Text
               accessibilityRole="header"
@@ -77,7 +103,7 @@ export function FormModalShell({
           </View>
         )}
         <SortableScrollLock.Provider value={setDragging}>
-          {placeholder ?? children}
+          <InkContext.Provider value={ink}>{placeholder ?? children}</InkContext.Provider>
         </SortableScrollLock.Provider>
       </ScrollView>
 
@@ -98,18 +124,16 @@ export function FormModalShell({
         </>
       ) : (
         <>
+          {immersive ? (
+            <ImmersiveHeader ambient={ambient} ink={ink} title={title} top={chromeTop} />
+          ) : null}
+          <CloseButton ink={ink} onClose={onClose} top={chromeTop} />
           <FloatingGlassButton
-            top={16}
-            side="left"
-            icon="xmark"
-            accessibilityLabel={t("cancel")}
-            onPress={onClose}
-          />
-          <FloatingGlassButton
-            top={16}
+            top={chromeTop}
             side="right"
             icon="checkmark"
-            tintColor={colors.accent}
+            colorScheme={ink.scheme}
+            tintColor={immersive ? ink.label : colors.accent}
             accessibilityLabel={t("save")}
             accessibilityState={{ busy: pending }}
             disabled={pending || Boolean(placeholder)}
@@ -117,16 +141,132 @@ export function FormModalShell({
           />
         </>
       )}
+      {notice?.(chromeTop + 44 + 12)}
     </>
   );
 
-  if (nativeSheet) return visible ? <NativeFormSheet content={content} onClose={onClose} /> : null;
+  // A native sheet sizes itself from a scroll view at the root, so only the card wraps it.
+  const content = immersive ? (
+    <View style={{ flex: 1 }}>
+      {ambient}
+      <View style={StyleSheet.absoluteFill}>{form}</View>
+    </View>
+  ) : (
+    form
+  );
+
+  if (nativeSheet) {
+    return visible ? (
+      <NativeFormSheet
+        content={content}
+        onClose={onClose}
+        route={immersive ? "/form-screen" : "/form-sheet"}
+      />
+    ) : null;
+  }
   return (
     <SheetModal animationType="slide" onRequestClose={onClose} visible={visible}>
       <GestureHandlerRootView style={{ flex: 1 }}>
         <AdaptiveFrame>{content}</AdaptiveFrame>
       </GestureHandlerRootView>
     </SheetModal>
+  );
+}
+
+function CloseButton({ ink, onClose, top }: { ink: Ink; onClose: () => void; top: number }) {
+  const { t } = useLocale();
+  const dismiss = useSheetDismiss();
+  return (
+    <FloatingGlassButton
+      top={top}
+      side="left"
+      icon="xmark"
+      colorScheme={ink.scheme}
+      tintColor={ink.label}
+      accessibilityLabel={t("cancel")}
+      onPress={dismiss ?? onClose}
+    />
+  );
+}
+
+/**
+ * The grabber and a small title over a soft blur. The band takes its own touches, so dragging it
+ * pulls the card down however far the form has scrolled.
+ */
+export function ImmersiveHeader({
+  ambient,
+  ink,
+  title,
+  top,
+}: {
+  ambient: ReactNode;
+  ink: Ink;
+  title: string;
+  top: number;
+}) {
+  const window = useWindowDimensions();
+  const band = top + 72;
+  return (
+    <>
+      <TopEdgeBlur dark height={band} />
+      {/* The page's own colour over the blur, so rows passing under the title fade out. */}
+      <MaskedView
+        pointerEvents="none"
+        style={{
+          height: band,
+          left: 0,
+          opacity: 0.9,
+          position: "absolute",
+          right: 0,
+          top: 0,
+          zIndex: 5,
+        }}
+        maskElement={
+          <View
+            style={{
+              experimental_backgroundImage: `linear-gradient(to bottom, rgba(0,0,0,1) 0px, rgba(0,0,0,1) ${top + 36}px, rgba(0,0,0,0) ${band}px)`,
+              flex: 1,
+            }}
+          />
+        }
+      >
+        <View style={{ height: window.height }}>{ambient}</View>
+      </MaskedView>
+      <CardDragArea>
+        <View
+          collapsable={false}
+          style={{ height: top + 44, left: 0, position: "absolute", right: 0, top: 0, zIndex: 6 }}
+        >
+          <View
+            style={{
+              alignSelf: "center",
+              backgroundColor: ink.tertiaryLabel,
+              borderRadius: radius.full,
+              height: 5,
+              position: "absolute",
+              top: top - 12,
+              width: 40,
+            }}
+          />
+          <Text
+            accessibilityRole="header"
+            numberOfLines={1}
+            style={{
+              ...type.headline,
+              color: ink.label,
+              left: 72,
+              lineHeight: 44,
+              position: "absolute",
+              right: 72,
+              textAlign: "center",
+              top,
+            }}
+          >
+            {title}
+          </Text>
+        </View>
+      </CardDragArea>
+    </>
   );
 }
 
@@ -140,10 +280,7 @@ export function FormModalTranslationsDisclosure({
   translateButtonStyle,
   translateDisabled,
   translating,
-  alwaysOpen = false,
 }: {
-  /** Shown as a plain heading with its content already visible, for use inside another disclosure. */
-  alwaysOpen?: boolean;
   children: ReactNode;
   expanded: boolean;
   onToggle: () => void;
@@ -163,8 +300,7 @@ export function FormModalTranslationsDisclosure({
           feedback="opacity"
           accessibilityRole="button"
           accessibilityLabel={t("translationsAndSettings")}
-          accessibilityState={{ expanded: alwaysOpen || expanded }}
-          disabled={alwaysOpen}
+          accessibilityState={{ expanded }}
           hitSlop={8}
           onPress={onToggle}
           style={{
@@ -175,15 +311,13 @@ export function FormModalTranslationsDisclosure({
             paddingVertical: 8,
           }}
         >
-          {alwaysOpen ? null : (
-            <SymbolView
-              name="chevron.right"
-              tintColor={colors.secondaryLabel}
-              size={13}
-              weight="semibold"
-              style={{ transform: [{ rotate: expanded ? "90deg" : "0deg" }] }}
-            />
-          )}
+          <SymbolView
+            name="chevron.right"
+            tintColor={colors.secondaryLabel}
+            size={13}
+            weight="semibold"
+            style={{ transform: [{ rotate: expanded ? "90deg" : "0deg" }] }}
+          />
           <Text
             style={{
               color: colors.secondaryLabel,
@@ -191,7 +325,7 @@ export function FormModalTranslationsDisclosure({
               fontWeight: "600",
             }}
           >
-            {alwaysOpen ? t("scheduleTranslationsLabel") : t("translationsAndSettings")}
+            {t("translationsAndSettings")}
           </Text>
         </PressableFeedback>
         {translateAvailable ? (
@@ -230,7 +364,7 @@ export function FormModalTranslationsDisclosure({
           </PressableFeedback>
         ) : null}
       </View>
-      {alwaysOpen || expanded ? children : null}
+      {expanded ? children : null}
     </View>
   );
 }

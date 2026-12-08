@@ -854,6 +854,17 @@ function RootLayoutNav({
             }}
           />
           <Stack.Screen
+            name="form-screen"
+            options={{
+              // The content is a card that animates and drags itself over the page below.
+              animation: "none",
+              contentStyle: [noSidePadding, { backgroundColor: "transparent" }],
+              gestureEnabled: false,
+              headerShown: false,
+              presentation: "transparentModal",
+            }}
+          />
+          <Stack.Screen
             name="networking-profile"
             options={{
               contentStyle: noSidePadding,

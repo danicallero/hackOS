@@ -128,7 +128,6 @@ export default function StatisticsScreen() {
           error={statsError}
           message={t("statisticsCouldNotLoad")}
           onRetry={() => void loadStats()}
-          retrying={statsLoading}
         />
       ) : null}
 

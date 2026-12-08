@@ -1,7 +1,7 @@
 import type { OnboardingStep } from "@hackos/shared/onboarding";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ScrollView, Text, TextInput, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DietaryFields } from "@/components/dietary-fields";
 import { KindOrderList } from "@/components/live-activity-kinds-screen";
@@ -49,8 +49,6 @@ import {
   dietaryDraftFromMe,
   isDietaryAnswered,
   saveDietary,
-  setNoRestrictions,
-  toggleIntolerance,
 } from "@/lib/profile-tasks";
 import { registerForPushNotifications } from "@/lib/push";
 import { useRsvps } from "@/lib/rsvps";
@@ -366,12 +364,12 @@ function useDecide(step: OnboardingStep, onDone: () => void) {
   };
 }
 
-function Failure({ error, retrying }: { error: Error | null; retrying: boolean }) {
-  return error ? <RequestFeedback error={error} retrying={retrying} /> : null;
+function Failure({ error }: { error: Error | null }) {
+  return error ? <RequestFeedback error={error} /> : null;
 }
 
 function DietaryStep({ onDone }: { onDone: () => void }) {
-  const { t, language } = useLocale();
+  const { t } = useLocale();
   const { me, refetch } = useMeContext();
   const { intolerances } = useFoodIntolerances(true);
   const [dietary, setDietary] = useState<DietaryDraft | null>(() =>
@@ -388,7 +386,7 @@ function DietaryStep({ onDone }: { onDone: () => void }) {
           {t("dietaryAnswerRequired")}
         </Text>
       ) : null}
-      <Failure error={decide.error} retrying={decide.busy} />
+      <Failure error={decide.error} />
       <View style={{ gap: space.sm }}>
         <ActionButton
           label={t("onboardingContinue")}
@@ -445,7 +443,7 @@ function NetworkingStep({ onDone }: { onDone: () => void }) {
       <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
         {t("publicProfileExplainScreensBody")}
       </Text>
-      <Failure error={decide.error} retrying={decide.busy} />
+      <Failure error={decide.error} />
       <ActionButton
         label={t("networkingOnboardingSetUp")}
         variant="filled"
@@ -500,7 +498,7 @@ function MentorStep({ onDone }: { onDone: () => void }) {
         { icon: "calendar.badge.checkmark", title: "mentorWhy3Title", body: "mentorWhy3Body" },
       ]}
     >
-      <Failure error={decide.error} retrying={decide.busy} />
+      <Failure error={decide.error} />
       <ActionButton
         label={t("onboardingMentorYes")}
         variant="filled"
@@ -546,7 +544,7 @@ function RsvpStep({ onDone }: { onDone: () => void }) {
         showTitle={false}
         onChange={(id, answer) => rsvps.setDraft((draft) => ({ ...draft, [id]: answer }))}
       />
-      <Failure error={decide.error} retrying={decide.busy} />
+      <Failure error={decide.error} />
       <View style={{ gap: space.sm }}>
         <ActionButton
           label={t("onboardingContinue")}
@@ -644,7 +642,7 @@ function NotificationsStep({ onDone }: { onDone: () => void }) {
           </View>
         ))}
       </Section>
-      <Failure error={decide.error} retrying={decide.busy} />
+      <Failure error={decide.error} />
       <View style={{ gap: space.sm }}>
         <ActionButton
           label={t("onboardingContinue")}

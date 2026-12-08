@@ -29,6 +29,8 @@ export const radius = {
   control: 12,
   container: 24,
   sheet: 22,
+  /** The top corners of a card that covers the whole screen. */
+  screen: 48,
   full: 999,
 } as const;
 

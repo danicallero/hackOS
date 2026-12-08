@@ -25,6 +25,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { MenuPopover, useMenuPopover } from "@/components/app-menu";
+import { useInk } from "@/components/form-ink";
 import {
   GlassView,
   type GlassViewProps,
@@ -50,6 +51,7 @@ export function Section({
   footer?: string;
   children: ReactNode;
 }) {
+  const ink = useInk();
   return (
     <View style={{ gap: 8 }}>
       {title ? (
@@ -58,7 +60,7 @@ export function Section({
           accessibilityRole="header"
           style={{
             ...type.headline,
-            color: colors.secondaryLabel,
+            color: ink.secondaryLabel,
             paddingHorizontal: space.lg,
           }}
         >
@@ -67,7 +69,7 @@ export function Section({
       ) : null}
       <View
         style={{
-          backgroundColor: colors.surface,
+          backgroundColor: ink.card,
           borderCurve: "continuous",
           borderRadius: radius.container,
           overflow: "hidden",
@@ -80,7 +82,7 @@ export function Section({
           selectable
           style={{
             ...type.footnote,
-            color: colors.secondaryLabel,
+            color: ink.secondaryLabel,
             paddingHorizontal: space.lg,
           }}
         >
@@ -129,10 +131,11 @@ export function Separator({
   inset?: number;
   trailingInset?: number;
 }) {
+  const ink = useInk();
   return (
     <View
       style={{
-        backgroundColor: colors.separator,
+        backgroundColor: ink.separator,
         height: 0.5,
         marginLeft: inset,
         marginRight: trailingInset,

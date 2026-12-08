@@ -39,6 +39,7 @@
   --color-destructive-foreground: var(--destructive-foreground);
   --color-schedule-activity: var(--schedule-activity);
   --color-schedule-meal: var(--schedule-meal);
+  --color-schedule-games: var(--schedule-games);
   --color-schedule-workshop: var(--schedule-workshop);
   --color-schedule-talk: var(--schedule-talk);
   --color-schedule-ceremony: var(--schedule-ceremony);

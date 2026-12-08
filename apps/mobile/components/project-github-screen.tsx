@@ -153,9 +153,7 @@ export function ProjectGithubScreen() {
           />
         ) : null}
         {busy ? <RequestFeedback loading compact /> : null}
-        {error ? (
-          <RequestFeedback error={error} onRetry={() => void load()} retrying={loading || busy} />
-        ) : null}
+        {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
         {repos === null && loading && !error ? <RequestFeedback loading /> : null}
         {shown.length > 0 ? (
           <Section>

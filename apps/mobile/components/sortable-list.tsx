@@ -10,9 +10,9 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import { useInk } from "@/components/form-ink";
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
-import { colors } from "@/theme/colors";
 
 type Slots = Record<string, number>;
 
@@ -39,11 +39,12 @@ export interface SortableHandleText {
   moveDown: string;
 }
 
-/** Width of the leading drag handle, for callers' separator insets. */
+/** Width of the drag handle, for callers' separator insets. */
 export const SORTABLE_HANDLE_WIDTH = 44;
 
 /**
- * Rows reordered by dragging their leading handle, away from the side a thumb scrolls with, (or with the VoiceOver move actions). Every
+ * Rows reordered by dragging their handle (or with the VoiceOver move actions). The handle leads,
+ * away from the side a thumb scrolls with, unless the list is in a mode only for reordering. Every
  * row has the same `height`, so a drag maps to a slot by division.
  */
 export function SortableList<K extends string>({
@@ -55,17 +56,19 @@ export function SortableList<K extends string>({
   separatorInset,
   separateFirst = false,
   rowStyle,
+  handleSide = "leading",
 }: {
   keys: readonly K[];
   height: number;
   onReorder: (order: K[]) => void;
-  /** The row's content, laid out after the handle. */
+  /** The row's content, laid out beside the handle. */
   renderRow: (key: K) => ReactNode;
   handleText: (key: K, index: number) => SortableHandleText;
   separatorInset: number;
   /** The list follows another row, so the first one has a separator too. */
   separateFirst?: boolean;
   rowStyle?: ViewStyle;
+  handleSide?: "leading" | "trailing";
 }) {
   const orderKey = keys.join(",");
   const slots = useSharedValue<Slots>(slotsOf(keys));
@@ -99,6 +102,7 @@ export function SortableList<K extends string>({
           separatorInset={separatorInset}
           separateFirst={separateFirst}
           rowStyle={rowStyle}
+          handleSide={handleSide}
           onMove={(delta) => onReorder(moveKey(keys, key, delta))}
           onDragStart={() => lockScroll(true)}
           onDrop={drop}
@@ -121,6 +125,7 @@ function SortableRow({
   separatorInset,
   separateFirst,
   rowStyle,
+  handleSide,
   onMove,
   onDragStart,
   onDrop,
@@ -137,12 +142,14 @@ function SortableRow({
   separatorInset: number;
   separateFirst: boolean;
   rowStyle?: ViewStyle;
+  handleSide: "leading" | "trailing";
   onMove: (delta: number) => void;
   onDragStart: () => void;
   onDrop: (slots: Slots) => void;
   children: ReactNode;
 }) {
   const reducedMotion = useReducedMotion();
+  const ink = useInk();
   const top = useSharedValue(index * height);
   const startTop = useSharedValue(0);
   const duration = reducedMotion ? 0 : 180;
@@ -210,7 +217,7 @@ function SortableRow({
     <Animated.View
       style={[
         {
-          backgroundColor: colors.surface,
+          backgroundColor: ink.row,
           height,
           left: 0,
           position: "absolute",
@@ -224,7 +231,7 @@ function SortableRow({
         pointerEvents="none"
         style={[
           {
-            backgroundColor: colors.surface,
+            backgroundColor: ink.card,
             bottom: 0,
             boxShadow: "0px 4px 12px rgba(0, 0, 0, 0.18)",
             left: 0,
@@ -237,11 +244,12 @@ function SortableRow({
       />
       <Animated.View
         style={[
-          { backgroundColor: colors.separator, height: 0.5, marginLeft: separatorInset },
+          { backgroundColor: ink.separator, height: 0.5, marginLeft: separatorInset },
           separatorStyle,
         ]}
       />
       <View style={[{ alignItems: "center", flex: 1, flexDirection: "row" }, rowStyle]}>
+        {handleSide === "trailing" ? children : null}
         <GestureDetector gesture={pan}>
           <View
             accessible
@@ -261,13 +269,13 @@ function SortableRow({
           >
             <SymbolView
               name="line.3.horizontal"
-              tintColor={colors.tertiaryLabel}
+              tintColor={ink.tertiaryLabel}
               size={18}
               accessible={false}
             />
           </View>
         </GestureDetector>
-        {children}
+        {handleSide === "leading" ? children : null}
       </View>
     </Animated.View>
   );

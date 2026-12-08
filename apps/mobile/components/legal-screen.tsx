@@ -53,7 +53,6 @@ export default function LegalScreen() {
         <RequestFeedback
           error={linkError}
           onRetry={retryUrl ? () => void open(retryUrl) : undefined}
-          retrying={opening}
         />
       ) : null}
       <Section>

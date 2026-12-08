@@ -7,8 +7,7 @@ import { radius } from "@/theme";
 
 /**
  * The back control pinned to a hero screen's top-left corner: the same 44pt
- * liquid-glass circle as the native bar's, drawn in the screen itself (like
- * Luma) so it rides along with the screen while a zoom transition slides.
+ * liquid-glass circle as the native bar's, drawn in the screen itself so it rides along with the screen while a zoom transition slides.
  */
 /** Centered in the native bar (same line as a native back item), so the bar's blur ends below it. */
 export function FloatingBackButton({ onPress }: { onPress: () => void }) {

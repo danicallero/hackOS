@@ -673,7 +673,6 @@ export function ActivityScannerScreen({
                   error={activityError ?? new Error(t("requestUnavailable"))}
                   message={t("requestUnavailable")}
                   onRetry={() => void runSync()}
-                  retrying={syncState.syncing}
                 />
               ) : null}
               {/* Offline is not a failure: scans are queued, only the live figures are missing. */}

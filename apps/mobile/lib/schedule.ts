@@ -13,9 +13,9 @@ export const SCHEDULE_POLL_MS = 60_000;
 /** A schedule read younger than this is reused when a screen regains focus while the stream is up. */
 export const SCHEDULE_FRESH_MS = 60_000;
 
-/** `sponsor`/`participant`/`mentor` (H59) — empty on an item means staff-only, never stored literally. */
-export type ScheduleAudience = "sponsor" | "participant" | "mentor";
-export const SCHEDULE_AUDIENCES: ScheduleAudience[] = ["sponsor", "participant", "mentor"];
+export type { ScheduleAudience } from "@hackos/shared/schedule-form";
+
+import type { ScheduleAudience } from "@hackos/shared/schedule-form";
 
 export interface ScheduleItem {
   id: number;
@@ -143,7 +143,12 @@ export async function fetchAdminSchedule(): Promise<AdminScheduleItem[]> {
   return response.items;
 }
 
-export async function createScheduleItem(body: ScheduleInput): Promise<AdminScheduleItem> {
+/** Creating an item can also start asking attendance of some roles (same call as the web form). */
+export type ScheduleCreateInput = ScheduleInput & {
+  rsvp?: { enabled: boolean; kinds: string[]; roleIds: number[] };
+};
+
+export async function createScheduleItem(body: ScheduleCreateInput): Promise<AdminScheduleItem> {
   return apiFetch<AdminScheduleItem>("/api/schedule", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -174,6 +179,46 @@ export async function fetchScheduleOwnerCandidates(
     users: { id: number; email: string; name: string | null; surname: string | null }[];
   }>(`/api/schedule/owner-candidates?q=${encodeURIComponent(q)}&limit=${limit}`);
   return response.users;
+}
+
+/** The publicly visible roles an item can be addressed to (staff only). */
+export async function fetchScheduleAudienceRoles(): Promise<{ id: number; name: string }[]> {
+  return apiFetch<{ id: number; name: string }[]>("/api/schedule/audience-roles");
+}
+
+/** Who is asked for attendance at an item (`/api/schedule/:id/rsvp`); only the fields the form edits. */
+export interface ScheduleRsvpSettings {
+  enabled: boolean;
+  kinds: string[];
+  roleIds: number[];
+  nameI18n: Record<string, string> | null;
+  descriptionI18n: Record<string, string> | null;
+  rsvpDate: string | null;
+  closesAt: string | null;
+}
+
+export async function fetchScheduleRsvp(scheduleId: number): Promise<ScheduleRsvpSettings> {
+  return apiFetch<ScheduleRsvpSettings>(`/api/schedule/${scheduleId}/rsvp`);
+}
+
+export async function saveScheduleRsvp(
+  scheduleId: number,
+  current: ScheduleRsvpSettings,
+  next: { enabled: boolean; roleIds: number[] },
+): Promise<void> {
+  await apiFetch(`/api/schedule/${scheduleId}/rsvp`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      enabled: next.enabled,
+      kinds: current.kinds,
+      roleIds: next.roleIds,
+      nameI18n: current.nameI18n,
+      descriptionI18n: current.descriptionI18n,
+      rsvpDate: current.rsvpDate,
+      closesAt: current.closesAt,
+    }),
+  });
 }
 
 export async function addScheduleOwner(

@@ -14,6 +14,7 @@ type Mesh = readonly [string, string, string];
 const MESH: Record<ActivityKind, Mesh> = {
   activity: ["46, 188, 184", "78, 122, 240", "148, 104, 232"],
   meal: ["255, 138, 101", "255, 188, 76", "234, 98, 142"],
+  games: ["80, 200, 120", "46, 188, 184", "78, 122, 240"],
   workshop: ["134, 92, 240", "218, 92, 200", "76, 134, 255"],
   talk: ["46, 122, 255", "44, 198, 222", "112, 92, 232"],
   ceremony: ["250, 186, 62", "240, 110, 134", "152, 102, 232"],
@@ -35,20 +36,36 @@ function mix(rgb: string, base: number, amount: number) {
 }
 
 /** H45: the whole page takes the category's colour, so its surfaces stand out from it. */
-export function ActivityBackdrop({ type, dark }: { type: string | null; dark: boolean }) {
+export function ActivityBackdrop({
+  type,
+  dark,
+  rich = false,
+}: {
+  type: string | null;
+  dark: boolean;
+  /** Keeps the hue to the bottom edge, for a dark surface that is all card and no photo. */
+  rich?: boolean;
+}) {
   const [a, , c] = MESH[toActivityKind(type) ?? DEFAULT_ACTIVITY_KIND];
   const base = dark ? 0 : 255;
+  const strengths = dark ? (rich ? [0.52, 0.44, 0.36] : [0.34, 0.24, 0.14]) : [0.3, 0.26, 0.18];
   return (
     <View
       pointerEvents="none"
       style={[
         StyleSheet.absoluteFill,
         {
-          experimental_backgroundImage: `linear-gradient(to bottom, ${mix(a, base, dark ? 0.34 : 0.3)} 0%, ${mix(c, base, dark ? 0.24 : 0.26)} 55%, ${mix(c, base, dark ? 0.14 : 0.18)} 100%)`,
+          experimental_backgroundImage: `linear-gradient(to bottom, ${mix(a, base, strengths[0])} 0%, ${mix(c, base, strengths[1])} 55%, ${mix(c, base, strengths[2])} 100%)`,
         },
       ]}
     />
   );
+}
+
+/** The category's hue as a darkening wash, thin enough for a sheet's glass to show through. */
+export function activityTint(type: string | null, opacity: number) {
+  const [a] = MESH[toActivityKind(type) ?? DEFAULT_ACTIVITY_KIND];
+  return mix(a, 0, 0.3).replace("rgb(", "rgba(").replace(")", `, ${opacity})`);
 }
 
 /** The category's two leading hues, for marks drawn on the page. */

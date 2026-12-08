@@ -484,7 +484,7 @@ describe("speakers and company representatives (H44, H48)", () => {
   async function speakerOf(userId: number) {
     const { rows } = await pool.query(
       `INSERT INTO schedule (title, starts_at, ends_at, visibility, audiences)
-       VALUES ('Talk', now() + interval '1 hour', now() + interval '2 hours', 'shown', '{participant}')
+       VALUES ('Talk', now() + interval '1 hour', now() + interval '2 hours', 'shown', '{}')
        RETURNING id`,
     );
     await pool.query(`INSERT INTO schedule_speakers (schedule_id, user_id) VALUES ($1, $2)`, [

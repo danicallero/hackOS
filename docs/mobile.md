@@ -1210,13 +1210,18 @@ they are not device screenshots or proof of native toolbar behavior.
   admin's `ScheduleFormModal` field-for-field (including the
   responsible-person picker, ordered speakers and linked companies from
   `components/schedule-links-fields.tsx`; speakers and companies are sent with the item as
-  replace-all `speakerUserIds`/`enterpriseIds`). Attendance questions (RSVP) at creation are
-  not in the mobile form yet. Its sheet shell and translation disclosure are shared with the announcement form in
+  replace-all `speakerUserIds`/`enterpriseIds`). The editor's options are six rows: type,
+  audience, publishing (with the Live Activity opt-in), attendance (check-in scan and RSVP),
+  speakers and companies, and staff information (coordinators, contact note, notes). Speakers and companies, and
+  staff information, open as full screens like the description; audience, publishing and
+  attendance open sheets. A picker opens over either. When editing, Delete sits at the
+  bottom and asks first. Its sheet shell and translation disclosure are shared with the announcement form in
   `components/form-modal-sections.tsx`; every list of accounts, companies and loose names
   (coordinators, speakers, linked companies, announcement recipients) is one `EntityPicker`
-  (`components/entity-picker.tsx`): an accent "Add…" row leads a grouped card of avatar or logo
-  rows with a remove control and, where order matters (speakers), a drag handle
-  (`components/sortable-list.tsx`, shared with the Live Activities order). On iOS "Add…" opens the
+  (`components/entity-picker.tsx`): a grouped card of avatar or logo rows, removed by swiping,
+  under a heading with add and, where order matters (speakers and companies), reorder, which swaps in trailing
+  drag handles until confirmed (`components/sortable-list.tsx`, shared with the Live Activities
+  order). An empty card holds the "Add…" row. On iOS adding opens the
   same sheet as the Help desk category and challenge pickers (`SearchablePickerSheet` with `CheckRow`),
   so the system search sits above the keyboard. All of them list through `EntityChoices` (`components/entity-choices.tsx`):
   the tapped row spins while its change applies, and a search groups everything chosen above the
@@ -2558,7 +2563,7 @@ Apple's HIG:
 Lock Screen banners keep the system's black card (design decision: it makes
 the activity stand out; a transparent tint was tried and dropped). The attendee and
 deadline compact slots use the patched `compactCountdown="short"`: from one
-hour `2h 40m` (both units, 12 pt, never just `2h`); under an hour, as in Luma,
+hour `2h 40m` (both units, 12 pt, never just `2h`); under an hour,
 a bold number over a small unit label (`41`/`min`, `<1`/`min` under a minute, then the bare seconds `30, 29, 28…` in the last half minute;
 reminders never exceed an hour). Compact slots only cap their width
 (`frame(maxWidth:)`, no ideal width or `fixedSize`), so each hugs its content
@@ -2723,7 +2728,7 @@ rank change alone changes the props signature, so it re-applies the score.
 | Queue in room | room | In room · **Room B** / location · challenge | In room · Room B (gray); stage track at the end |
 | Staff upcoming | countdown to `startsAt` | name / `hh:mm–hh:mm · location` · "Starts in" + countdown | Starts in + countdown (blue); time · location |
 | Staff live (H24/H25) | `142/180`; `scanned` when that overflows or without `accredited` | **142**/180 scanned / name · location | Scanned `142/180` (blue); location; scanned-share track (elapsed time without `accredited`) + **Scan**; "Ends in" countdown |
-| Attendee upcoming (H59) | countdown to `startsAt` in one unit (`2h`, `38m`) on the camera's leading side, category glyph opposite | "Starts in" + countdown (leading, as in Luma's pre-event activity) · category glyph / name / `hh:mm–hh:mm · location` | Starts in + countdown (blue, leading) · glyph; name; time · location |
+| Attendee upcoming (H59) | countdown to `startsAt` in one unit (`2h`, `38m`) on the camera's leading side, category glyph opposite | "Starts in" + countdown (leading) · category glyph / name / `hh:mm–hh:mm · location` | Starts in + countdown (blue, leading) · glyph; name; time · location |
 | Attendee live | **Now** leading, glyph opposite | "Ends in" + countdown (leading) · **Now** · glyph / name / time · location; elapsed-time track | Ends in + countdown (leading) · Now · glyph; name; time · location; elapsed-time track |
 | Deadline open (H19) | countdown to `endsAt` in one unit on the camera's leading side, status symbol opposite | "Closes in" + countdown (leading) · status · symbol / title; hacking-window track (none without `startsAt`) | Closes in + countdown (blue, leading) · status (amber "Not submitted", green "Submitted", none when unknown) · symbol; title; window track |
 | Deadline closing | countdown | the same in red (`exclamationmark` glyph); heads-up only on the transition into `closing` | the same in red |

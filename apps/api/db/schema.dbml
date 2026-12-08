@@ -1481,6 +1481,7 @@ Table schedule {
 
 Table schedule_enterprises {
   enterprise_id integer [not null]
+  position integer [not null, default: `0`]
   schedule_id integer [not null]
 
   indexes {

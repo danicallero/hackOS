@@ -14,6 +14,7 @@ type Tone = "neutral" | "green" | "purple" | "blue" | "gold" | "orange";
 const KIND_TONES: Record<ActivityKind, Tone> = {
   activity: "neutral",
   meal: "green",
+  games: "green",
   workshop: "purple",
   talk: "blue",
   ceremony: "gold",

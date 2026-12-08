@@ -93,9 +93,7 @@ export function ProjectChallengesScreen() {
       query={query}
       onQuery={setQuery}
     >
-      {error ? (
-        <RequestFeedback error={error} onRetry={() => void load()} retrying={loading || saving} />
-      ) : null}
+      {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
       <EntityChoices
         query={query}
         options={options}

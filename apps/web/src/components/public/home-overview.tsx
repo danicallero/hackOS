@@ -28,7 +28,7 @@ export function HomeOverview({
   sponsors: PublicSponsor[];
   collaborators?: PublicSponsor[];
 }) {
-  const { t, language } = useLocale();
+  const { t } = useLocale();
   const phase = useEventPhase(event);
   return (
     <div className="space-y-8">

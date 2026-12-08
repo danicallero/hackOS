@@ -22,7 +22,7 @@ import { FavouriteStar } from "@/components/favourite-star";
 import { FloatingBackButton } from "@/components/floating-back-button";
 import { FloatingTitle } from "@/components/floating-title";
 import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { EmptyState, Section, Separator } from "@/components/native-ui";
+import { EmptyState } from "@/components/native-ui";
 import { PageSection } from "@/components/page-section";
 import { useApiImage, useFallbackFade } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";

@@ -36,7 +36,7 @@ function item(overrides: Partial<PublicScheduleItem> = {}): PublicScheduleItem {
     endsAt: "2026-07-22T14:30:00.000Z",
     visibility: "shown",
     publishAt: null,
-    audiences: ["participant", "mentor"],
+    audiences: ["role:15", "role:14"],
     primaryLanguage: "es",
     titleI18n: {},
     descriptionI18n: {},
@@ -82,16 +82,12 @@ describe("scheduleExportValue", () => {
     expect(scheduleExportValue(item({ requiresScan: true }), "scannable", ctx)).toBe("yesLabel");
   });
 
-  it("renders readable dates, audiences, owners and staff-only", () => {
+  it("renders readable dates, audiences, owners and everyone", () => {
     expect(scheduleExportValue(item(), "starts", ctx)).toBe("22/07/2026, 13:00");
     expect(scheduleExportValue(item(), "duration", ctx)).toBe("1:30");
     expect(scheduleExportValue(item(), "publishAt", ctx)).toBe("");
-    expect(scheduleExportValue(item(), "audience", ctx)).toBe(
-      "audienceParticipant, audienceMentor",
-    );
-    expect(scheduleExportValue(item({ audiences: [] }), "audience", ctx)).toBe(
-      "audienceFilterStaffOnly",
-    );
+    expect(scheduleExportValue(item(), "audience", ctx)).toBe("rolesTitle, rolesTitle");
+    expect(scheduleExportValue(item({ audiences: [] }), "audience", ctx)).toBe("audienceEveryone");
     expect(
       scheduleExportValue(
         item({

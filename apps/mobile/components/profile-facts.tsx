@@ -10,7 +10,7 @@ import { SymbolView } from "@/components/symbol";
 import { TitledGlassSheet } from "@/components/titled-glass-sheet";
 import { type DirectoryEntry, displayUrl, socialLabel } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
-import { colors, MIN_TARGET, radius, space, type } from "@/theme";
+import { colors, radius, space, type } from "@/theme";
 
 const TARGET = 44;
 const CHIP_LIMIT = 4;

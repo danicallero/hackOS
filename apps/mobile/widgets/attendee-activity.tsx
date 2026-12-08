@@ -176,7 +176,7 @@ export const AttendeeActivityLayout = withLiveActivityKit(
       </HStack>
     );
 
-    // Compact, like Luma's pre-event activity: the countdown leads, snug to the
+    // Compact: the countdown leads, snug to the
     // camera, one unit (`2h`, `38m`) at a fixed 12 pt and narrow enough for
     // the vertical island of a foldable; the category symbol sits opposite.
     const compactTrailing = glyph(islandAccent, 15);
@@ -228,7 +228,7 @@ export const AttendeeActivityLayout = withLiveActivityKit(
       </VStack>
     );
 
-    // H59 / #966: the countdown leads (as in Luma's pre-event activity), the
+    // H59 / #966: the countdown leads, the
     // symbol and the live badge close the row, then title, context, progress.
     const banner = (
       <VStack alignment="leading" spacing={8} modifiers={kit.bannerMods}>

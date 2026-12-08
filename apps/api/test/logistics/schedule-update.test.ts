@@ -38,7 +38,7 @@ async function seed(overrides: Record<string, unknown> = {}) {
     startsAt: starts,
     endsAt: ends,
     visibility: "shown",
-    audiences: ["participant", "sponsor"],
+    audiences: [],
     contactNote: "Ask Ana",
     notes: "Bring cables",
     ...overrides,
@@ -71,7 +71,7 @@ describe("updating a schedule item (H26)", () => {
       startsAt: starts.toISOString(),
       endsAt: ends.toISOString(),
       visibility: "shown",
-      audiences: ["participant", "sponsor"],
+      audiences: [],
       contactNote: "Ask Ana",
       notes: "Bring cables",
     });
@@ -138,23 +138,11 @@ describe("updating a schedule item (H26)", () => {
     expect(moved.endsAt).toBe(new Date(ends.getTime() + 2 * HOUR).toISOString());
   });
 
-  it("will not require scanning for an item participants cannot see", async () => {
-    const item = await seed({ audiences: ["sponsor"] });
-    await expect(patch(item.id, { requiresScan: true })).rejects.toMatchObject({
-      statusCode: 400,
-    });
-    await expect(patch(item.id, { type: "meal" })).rejects.toMatchObject({ statusCode: 400 });
-    const widened = await patch(item.id, { type: "meal", audiences: ["participant"] });
-    expect(widened).toMatchObject({ requiresScan: true, audiences: ["participant"] });
-  });
-
-  it("hides an item with no audience and clears a publish date that already passed", async () => {
+  it("keeps an item for everyone shown and clears a publish date that already passed", async () => {
     const item = await seed();
-    const noAudience = await patch(item.id, { audiences: [] });
-    expect(noAudience).toMatchObject({ visibility: "hidden", publishAt: null });
+    const everyone = await patch(item.id, { audiences: [] });
+    expect(everyone).toMatchObject({ visibility: "shown", audiences: [] });
 
-    const shown = await patch(item.id, { audiences: ["participant"], visibility: "shown" });
-    expect(shown.visibility).toBe("shown");
     const past = new Date(Date.now() - HOUR);
     const hiddenPast = await patch(item.id, { visibility: "hidden", publishAt: past });
     expect(hiddenPast).toMatchObject({ visibility: "hidden", publishAt: null });

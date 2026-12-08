@@ -235,7 +235,6 @@ export function ScanLogScreen() {
         <RequestFeedback
           error={error}
           onRetry={() => void (failedOffset === 0 ? reload() : loadMore())}
-          retrying={loadingMore}
         />
       ) : null}
       {filteredItems.length === 0 && !error ? (

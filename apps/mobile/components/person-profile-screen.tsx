@@ -362,7 +362,6 @@ export function PersonProfileScreen({
             <RequestFeedback
               error={loadError}
               onRetry={isTransientError(loadError) ? () => load() : undefined}
-              retrying={refreshing}
             />
           ) : null}
           {state.status === "missing" ? (

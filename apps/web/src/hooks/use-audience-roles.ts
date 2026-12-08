@@ -14,9 +14,11 @@ export interface AudienceRole {
  * audience picker and to name `role:<id>` audiences. People without schedule
  * access get no list, so those audiences read as a generic "Roles".
  */
-export function useAudienceRoles() {
-  const resource = useServerResource(["schedule", "audience-roles"], (signal) =>
-    api.get<AudienceRole[]>("/api/schedule/audience-roles", { signal }),
+export function useAudienceRoles({ enabled = true }: { enabled?: boolean } = {}) {
+  const resource = useServerResource(
+    ["schedule", "audience-roles"],
+    (signal) => api.get<AudienceRole[]>("/api/schedule/audience-roles", { signal }),
+    { enabled },
   );
   const roles = Array.isArray(resource.data) ? resource.data : [];
   const names = useMemo(() => new Map(roles.map((role) => [role.id, role.name])), [roles]);

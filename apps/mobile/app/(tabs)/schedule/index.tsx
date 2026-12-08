@@ -43,10 +43,7 @@ import { NoResultsState } from "@/components/no-results-state";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScheduleDetailScreen } from "@/components/schedule-detail-screen";
-import {
-  type AudienceFilterValue,
-  useScheduleFilterMenu,
-} from "@/components/schedule-filter-button";
+import { useScheduleFilterMenu } from "@/components/schedule-filter-button";
 import {
   ScheduleFormModal,
   scheduleItemToForm,
@@ -90,7 +87,7 @@ import {
   upsertScheduleItem,
 } from "@/lib/schedule";
 import { fixedScrollHeaderOptions, screenTitleElement } from "@/lib/screen-header-options";
-import { canManageSchedule, canReadFullSchedule } from "@/lib/tabs";
+import { canManageSchedule } from "@/lib/tabs";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
@@ -144,30 +141,6 @@ function ScheduleScrollGestureBoundary({
   return <GestureDetector gesture={gesture}>{children}</GestureDetector>;
 }
 
-function audienceMatches(item: ScheduleItem, selected: AudienceFilterValue[]): boolean {
-  if (selected.length === 0) return true;
-  if (item.audiences.length === 0) return selected.includes("staff");
-  return item.audiences.some((audience) => selected.includes(audience));
-}
-
-/** A one-audience item needs the same visibility cue as a staff-only item. */
-function scheduleAudienceOnlyBadge(
-  item: ScheduleItem,
-  t: ReturnType<typeof useLocale>["t"],
-): string | null {
-  if (item.audiences.length === 0) return t("scheduleStaffOnlyBadge");
-  if (item.audiences.length !== 1) return null;
-
-  switch (item.audiences[0]) {
-    case "sponsor":
-      return t("scheduleSponsorOnlyBadge");
-    case "mentor":
-      return t("scheduleMentorOnlyBadge");
-    case "participant":
-      return null;
-  }
-}
-
 /** `query` is already trimmed and lowercased by the caller. */
 function scheduleItemMatchesQuery(item: ScheduleItem, query: string): boolean {
   return (
@@ -197,7 +170,6 @@ export default function ScheduleScreen() {
   const tabBarBottomInset = useRouterTabBarBottomInset();
   const tabBarScrollBottomInset = useRouterTabBarScrollBottomInset();
   const canManage = canManageSchedule(me?.capabilities ?? []);
-  const canReadFull = canReadFullSchedule(me?.capabilities ?? []);
   const scheduleScrollGuardEnabled = process.env.EXPO_OS === "android" && canManage;
   const scheduleScrollGesture = useNativeGesture({ enabled: scheduleScrollGuardEnabled });
 
@@ -222,7 +194,6 @@ export default function ScheduleScreen() {
   const notifications = useScheduleNotifications(items);
 
   const [selectedKinds, setSelectedKinds] = useState<string[]>([]);
-  const [selectedAudiences, setSelectedAudiences] = useState<AudienceFilterValue[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [legacySearchOpen, setLegacySearchOpen] = useState(false);
   const unreadCount = useUnreadNotificationCount();
@@ -319,10 +290,9 @@ export default function ScheduleScreen() {
       items.filter(
         (item) =>
           (selectedKinds.length === 0 || (item.type && selectedKinds.includes(item.type))) &&
-          audienceMatches(item, selectedAudiences) &&
           (normalizedQuery === "" || scheduleItemMatchesQuery(item, normalizedQuery)),
       ),
-    [items, selectedKinds, selectedAudiences, normalizedQuery],
+    [items, selectedKinds, normalizedQuery],
   );
 
   const eventZone = useEventTimeZone();
@@ -475,13 +445,6 @@ export default function ScheduleScreen() {
     );
   }
 
-  function toggleAudience(audience: AudienceFilterValue) {
-    void haptic("selection");
-    setSelectedAudiences((current) =>
-      current.includes(audience) ? current.filter((a) => a !== audience) : [...current, audience],
-    );
-  }
-
   async function deleteEntry(item: ScheduleItem) {
     try {
       await deleteScheduleItem(item.id);
@@ -529,17 +492,16 @@ export default function ScheduleScreen() {
     setFormTarget(null);
   }
 
+  function finishFormDelete(id: number) {
+    setData((current) => current?.filter((item) => item.id !== id) ?? current);
+    setFormTarget(null);
+  }
+
   const scheduleFilter = useScheduleFilterMenu({
     kinds,
     selectedKinds,
     onToggleKind: toggleKind,
-    showAudience: canReadFull,
-    selectedAudiences,
-    onToggleAudience: toggleAudience,
-    onClear: () => {
-      setSelectedKinds([]);
-      setSelectedAudiences([]);
-    },
+    onClear: () => setSelectedKinds([]),
   });
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -669,7 +631,7 @@ export default function ScheduleScreen() {
             >
               <HeaderInsetSectionList
                 // A filtered list starts over: kept, its sticky date stays where the old content put it.
-                key={[...selectedKinds, ...selectedAudiences].join()}
+                key={selectedKinds.join()}
                 ref={listRef}
                 sections={sections}
                 keyExtractor={(row) => (row.kind === "now" ? row.id : String(row.id))}
@@ -702,7 +664,6 @@ export default function ScheduleScreen() {
                         error={notifications.error}
                         message={t("scheduleReminderError")}
                         onRetry={notifications.retry}
-                        retrying={notifications.savingKey !== null}
                       />
                     ) : null}
                   </View>
@@ -715,14 +676,7 @@ export default function ScheduleScreen() {
                     <RequestFeedback error={error} onRetry={() => void load()} />
                   ) : items.length > 0 ? (
                     <NoResultsState
-                      onClear={
-                        selectedKinds.length > 0 || selectedAudiences.length > 0
-                          ? () => {
-                              setSelectedKinds([]);
-                              setSelectedAudiences([]);
-                            }
-                          : undefined
-                      }
+                      onClear={selectedKinds.length > 0 ? () => setSelectedKinds([]) : undefined}
                     />
                   ) : (
                     <EmptyState
@@ -907,7 +861,12 @@ export default function ScheduleScreen() {
       ) : null}
       {glassAvailable ? (
         <Stack.Toolbar placement="right">
-          <Stack.Toolbar.Button icon={bellIcon} accessibilityLabel={bellLabel} onPress={openAlerts}>
+          <Stack.Toolbar.Button
+            icon={bellIcon}
+            separateBackground
+            accessibilityLabel={bellLabel}
+            onPress={openAlerts}
+          >
             {unreadCount > 0 ? (
               <Stack.Toolbar.Badge>
                 {unreadCount > 99 ? "99+" : String(unreadCount)}
@@ -961,6 +920,7 @@ export default function ScheduleScreen() {
         <AdminScheduleFormLoader
           target={formTarget}
           onClose={() => setFormTarget(null)}
+          onDeleted={finishFormDelete}
           onSaved={finishFormSave}
           onSubmit={submitForm}
         />
@@ -979,6 +939,7 @@ function AdminScheduleFormLoader({
   onClose,
   onSubmit,
   onSaved,
+  onDeleted,
 }: {
   target: "create" | ScheduleItem | null;
   onClose: () => void;
@@ -987,6 +948,7 @@ function AdminScheduleFormLoader({
     pendingOwners: ({ userId: number } | { freeTextName: string })[],
   ) => Promise<AdminScheduleItem>;
   onSaved: (item: AdminScheduleItem) => void | Promise<void>;
+  onDeleted: (id: number) => void;
 }) {
   const { language } = useLocale();
   const targetId = target && target !== "create" ? target.id : null;
@@ -1040,6 +1002,7 @@ function AdminScheduleFormLoader({
           />
         )
       }
+      onDeleted={onDeleted}
       onSaved={onSaved}
       onSubmit={onSubmit}
     />
@@ -1101,7 +1064,6 @@ function ScheduleRow({
     paneWidth - 2 * rowPadding - ROW_CHROME_WIDTH,
     isAccessibilityTextSize(fontScale),
   );
-  const audienceBadge = scheduleAudienceOnlyBadge(item, t);
   useEventTimeZone();
   const clock = { hour: "2-digit", minute: "2-digit" } as const;
   const time = formatEventTime(item.startsAt, language, clock);
@@ -1121,11 +1083,10 @@ function ScheduleRow({
     reminderOn === null
       ? null
       : t(reminderOn ? "scheduleReminderOn" : "scheduleReminderOff", { name: item.title });
-  const badge = audienceBadge ? (
-    <StatusPill tone="neutral">{audienceBadge}</StatusPill>
-  ) : item.visibility === "hidden" ? (
-    <StatusPill tone="warning">{t("scheduleDraftBadge")}</StatusPill>
-  ) : null;
+  const badge =
+    item.visibility === "hidden" ? (
+      <StatusPill tone="warning">{t("scheduleDraftBadge")}</StatusPill>
+    ) : null;
 
   const card = (
     <View

@@ -64,7 +64,6 @@ export async function loadLiveAttendeeItems(
         AND event_key = current_edition()
         AND visibility = 'shown'
         AND (publish_at IS NULL OR publish_at <= now())
-        AND cardinality(audiences) > 0
         AND starts_at <= now() + make_interval(mins => $1)
         AND now() < ends_at
       ORDER BY starts_at ASC, id ASC`,

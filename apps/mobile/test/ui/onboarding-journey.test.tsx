@@ -30,7 +30,7 @@ jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
 jest.mock("@/components/native-ui", () => {
   const ReactLib = require("react");
   const Native = require("react-native");
-  const wrap = ({ children }: { children?: unknown }) =>
+  const _wrap = ({ children }: { children?: unknown }) =>
     ReactLib.createElement(Native.View, null, children);
   return {
     ActionButton: ({

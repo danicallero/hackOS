@@ -23,12 +23,16 @@ const ANDROID_FADE = {
 export function TopEdgeBlur({
   height,
   backdrop,
+  dark: forceDark,
 }: {
   height: number;
   /** The page's own full-screen wash, which Android draws as the band so no rectangle shows. */
   backdrop?: ReactNode;
+  /** For a surface painted dark in either appearance. */
+  dark?: boolean;
 }) {
-  const dark = useColorScheme() === "dark";
+  const systemDark = useColorScheme() === "dark";
+  const dark = forceDark || systemDark;
   const window = useWindowDimensions();
   const android = process.env.EXPO_OS === "android";
   return (
@@ -64,7 +68,7 @@ export function TopEdgeBlur({
               {backdrop}
             </View>
           ) : (
-            <SystemBlur intensity={18} />
+            <SystemBlur dark={forceDark} intensity={18} />
           )}
         </MaskedView>
       )}

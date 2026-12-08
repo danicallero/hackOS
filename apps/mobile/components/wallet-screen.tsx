@@ -318,7 +318,6 @@ export default function WalletScreen({
             onRetry={
               retryAction ? () => void runAction(retryAction.action, retryAction.key) : undefined
             }
-            retrying={actionBusy}
           />
         ) : null}
         {spotConfirmed ? (

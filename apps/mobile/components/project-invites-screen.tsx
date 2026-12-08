@@ -60,9 +60,7 @@ export function ProjectInvitesScreen() {
       style={{ backgroundColor: colors.background }}
     >
       {answering !== null ? <RequestFeedback loading compact /> : null}
-      {error ? (
-        <RequestFeedback error={error} onRetry={() => void load()} retrying={loading} />
-      ) : null}
+      {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
       {invites === null && loading && !error ? <RequestFeedback loading /> : null}
       {invites?.length === 0 && !error && answering === null ? (
         <EmptyState icon="envelope" title={t("projectNoInvites")} />
