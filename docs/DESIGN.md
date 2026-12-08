@@ -1770,9 +1770,8 @@ architecture: [`mobile.md`](./mobile.md).**
   Rejected answers use `ErrorToast`. Answering "No restrictions"
   removes the food options. It only scrolls when the step does not fit.
 - **The networking profile is a full screen like the activity editor**, on the
-  same wash: sharing is a glass panel docked at the bottom (one
-  summary line; the full notice confirms turning it on) beside an eye button that
-  opens the pending card in the same screen a scan opens,
+  same wash: sharing is a glass panel docked at the bottom as wide as the cards ("More info" opens the notice on
+  a glass card and turning it on confirms it); its eye button opens the pending card in the same screen a scan opens,
   translucent cards, white
   text and actions (the accent blue does not read on it) and the drifting
   symbol. Dark appearance applies only while a washed screen is focused

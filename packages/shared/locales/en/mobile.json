@@ -925,7 +925,7 @@
   "networkingCvRemoveError": "Couldn't remove the CV. Try again.",
   "networkingAudience": "People who scan your badge at the event will see it. A scan adds you to each other's contacts. While shared, your name and your connections, with people and companies, also appear on public event screens, which can be photographed or copied. Turn off sharing to disappear.",
   "networkingShare": "Share my profile",
-  "networkingShareSummary": "Whoever scans you sees it, and so do event screens",
+  "networkingShareMore": "More info",
   "networkingShareAction": "Share",
   "networkingShowSurname": "Full surname",
   "networkingShowPhoto": "Photo",

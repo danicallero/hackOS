@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityBackdrop } from "@/components/activity-hero";
 import { useCvViewer } from "@/components/cv-viewer";
@@ -11,7 +11,7 @@ import { ImmersiveHeader } from "@/components/form-modal-sections";
 import { GlassView } from "@/components/glass-view";
 import { HelperProfileSection } from "@/components/help-desk/helper-profile-section";
 import { HelperCompany, RoleBadge } from "@/components/help-desk/rows";
-import { FloatingGlassButton, Section, Separator, ToggleRow } from "@/components/native-ui";
+import { AppSwitch, FloatingGlassButton, Section, Separator } from "@/components/native-ui";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PersonProfileScreen } from "@/components/person-profile-screen";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -80,6 +80,7 @@ export default function NetworkingProfileScreen() {
   const [stored, setStored] = useState<NetworkingDraft | null>(null);
   const [draft, setDraft] = useState<NetworkingDraft | null>(null);
   const [editing, setEditing] = useState(false);
+  const [explaining, setExplaining] = useState(false);
   const editingRef = useRef(false);
   editingRef.current = editing;
   const [saving, setSaving] = useState(false);
@@ -552,47 +553,107 @@ export default function NetworkingProfileScreen() {
           <View
             pointerEvents="box-none"
             style={{
-              alignItems: "center",
               bottom: Math.max(space.lg, insets.bottom),
-              flexDirection: "row",
-              gap: space.sm,
-              left: space.lg,
+              left: gutter,
               position: "absolute",
-              right: space.lg,
+              right: gutter,
             }}
           >
             <GlassView
               colorScheme="dark"
               glassEffectStyle="regular"
-              style={{ borderRadius: radius.pass, flex: 1 }}
+              style={{
+                alignItems: "center",
+                borderRadius: radius.pass,
+                flexDirection: "row",
+                gap: space.sm,
+                paddingHorizontal: space.lg,
+                paddingVertical: space.sm,
+              }}
             >
-              <ToggleRow
-                label={t("networkingShare")}
-                detail={t("networkingShareSummary")}
-                value={Boolean(shared)}
-                disabled={saving || togglingShare}
-                onChange={askShare}
-              />
-            </GlassView>
-            <GlassView
-              colorScheme="dark"
-              glassEffectStyle="regular"
-              isInteractive
-              style={{ borderRadius: radius.full, overflow: "hidden" }}
-            >
+              <View style={{ flex: 1 }}>
+                <Text style={{ ...type.body, color: colors.onBackdrop }}>
+                  {t("networkingShare")}
+                </Text>
+                <PressableFeedback
+                  accessibilityRole="button"
+                  feedback="opacity"
+                  hitSlop={8}
+                  onPress={() => setExplaining(true)}
+                  style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}
+                >
+                  <Text style={{ ...type.footnote, color: colors.onBackdropSecondary }}>
+                    {t("networkingShareMore")}
+                  </Text>
+                  <SymbolView
+                    accessible={false}
+                    name="chevron.right"
+                    size={11}
+                    tintColor={colors.onBackdropSecondary}
+                  />
+                </PressableFeedback>
+              </View>
               <PressableFeedback
                 accessibilityLabel={t("networkingPreview")}
                 accessibilityRole="button"
                 feedback="opacity"
                 haptic="light"
                 onPress={() => setPreviewing(true)}
-                style={{ alignItems: "center", height: 56, justifyContent: "center", width: 56 }}
+                style={{ alignItems: "center", height: 44, justifyContent: "center", width: 44 }}
               >
                 <SymbolView accessible={false} name="eye" size={21} tintColor={colors.onBackdrop} />
               </PressableFeedback>
+              <AppSwitch
+                accessibilityLabel={t("networkingShare")}
+                value={Boolean(shared)}
+                disabled={saving || togglingShare}
+                onValueChange={askShare}
+              />
             </GlassView>
           </View>
         ) : null}
+        <Modal
+          animationType="slide"
+          onRequestClose={() => setExplaining(false)}
+          transparent
+          visible={explaining}
+        >
+          <Pressable
+            accessibilityLabel={t("close")}
+            accessibilityRole="button"
+            onPress={() => setExplaining(false)}
+            style={{ flex: 1 }}
+          />
+          <GlassView
+            colorScheme="dark"
+            glassEffectStyle="regular"
+            style={{
+              borderCurve: "continuous",
+              borderRadius: radius.pass,
+              gap: space.md,
+              marginBottom: Math.max(space.lg, insets.bottom),
+              marginHorizontal: space.sm,
+              padding: space.xl,
+            }}
+          >
+            <Text style={{ ...type.headline, color: colors.onBackdrop }}>
+              {t("networkingShare")}
+            </Text>
+            <Text selectable style={{ ...type.callout, color: colors.onBackdrop }}>
+              {t("networkingAudience")}
+            </Text>
+            <PressableFeedback
+              accessibilityRole="button"
+              feedback="opacity"
+              onPress={() => setExplaining(false)}
+              style={{ alignItems: "center", justifyContent: "center", minHeight: 44 }}
+            >
+              <Text style={{ ...type.callout, color: colors.onBackdrop, fontWeight: "700" }}>
+                {t("close")}
+              </Text>
+            </PressableFeedback>
+          </GlassView>
+        </Modal>
         <Modal
           animationType="slide"
           onRequestClose={() => setPreviewing(false)}

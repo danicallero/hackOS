@@ -925,7 +925,7 @@
   "networkingCvRemoveError": "No se pudo quitar el CV. Inténtalo de nuevo.",
   "networkingAudience": "Lo verá quien escanee tu acreditación en el evento. Al escanearte, os añadís mutuamente a contactos. Mientras esté compartido, tu nombre y tus conexiones, con personas y empresas, también aparecen en las pantallas públicas del evento, que pueden fotografiarse o copiarse. Desactiva compartir para desaparecer.",
   "networkingShare": "Compartir mi perfil",
-  "networkingShareSummary": "Lo ve quien te escanee y sale en las pantallas",
+  "networkingShareMore": "Más información",
   "networkingShareAction": "Compartir",
   "networkingShowSurname": "Apellido completo",
   "networkingShowPhoto": "Foto",

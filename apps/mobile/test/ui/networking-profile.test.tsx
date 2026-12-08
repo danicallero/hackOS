@@ -105,6 +105,7 @@ jest.mock("@/components/native-ui", () => {
   const box = ({ children }: { children?: unknown }) =>
     ReactLib.createElement(Native.View, null, children);
   return {
+    AppSwitch: (props: object) => ReactLib.createElement(Native.Switch, props),
     ActionButton: ({ label, onPress }: { label: string; onPress: () => void }) =>
       ReactLib.createElement(
         Native.Pressable,
