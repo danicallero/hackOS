@@ -1,3 +1,5 @@
+import type pg from "pg";
+
 import { withTransaction } from "../../db/pool.js";
 
 import { audit } from "../../lib/audit.js";
@@ -76,6 +78,38 @@ export async function returnToDraft(
 
 // ── review (H13) ─────────────────────────────────────────────────────────────
 
+/** H53: folds this save into the author's audit row of the last 30 minutes, if one exists. */
+async function mergeIntoEditSession(
+  client: pg.PoolClient,
+  session: { authorId: number; responseId: number; editSessionId: string },
+  score: number | null,
+  changedFields: string[],
+): Promise<boolean> {
+  const merged = await client.query(
+    `UPDATE audit_log
+        SET last_edited_at = clock_timestamp(),
+          changed_fields = ARRAY(SELECT DISTINCT unnest(changed_fields || ARRAY(SELECT jsonb_array_elements_text($5::jsonb)))),
+          after = after || jsonb_build_object(
+          'score', $4::int, 'last_edited_at', clock_timestamp(),
+          'changed_fields', (SELECT jsonb_agg(DISTINCT field)
+            FROM jsonb_array_elements_text((after->'changed_fields') || $5::jsonb) AS fields(field)))
+      WHERE id = (SELECT id FROM audit_log
+        WHERE actor_id = $1 AND entity_type = 'application_response' AND entity_id = $2
+          AND action = 'review_scored' AND after->>'edit_session_id' = $3
+          AND created_at > now() - interval '30 minutes'
+        ORDER BY id DESC LIMIT 1)
+      RETURNING id`,
+    [
+      session.authorId,
+      String(session.responseId),
+      session.editSessionId,
+      score,
+      JSON.stringify(changedFields),
+    ],
+  );
+  return Boolean(merged.rowCount);
+}
+
 export async function upsertReview(
   authorId: number,
   responseId: number,
@@ -106,23 +140,13 @@ export async function upsertReview(
       ...(before.notes !== next.notes ? ["notes"] : []),
     ];
     if (editSessionId) {
-      const merged = await client.query(
-        `UPDATE audit_log
-            SET last_edited_at = clock_timestamp(),
-              changed_fields = ARRAY(SELECT DISTINCT unnest(changed_fields || ARRAY(SELECT jsonb_array_elements_text($5::jsonb)))),
-              after = after || jsonb_build_object(
-              'score', $4::int, 'last_edited_at', clock_timestamp(),
-              'changed_fields', (SELECT jsonb_agg(DISTINCT field)
-                FROM jsonb_array_elements_text((after->'changed_fields') || $5::jsonb) AS fields(field)))
-          WHERE id = (SELECT id FROM audit_log
-            WHERE actor_id = $1 AND entity_type = 'application_response' AND entity_id = $2
-              AND action = 'review_scored' AND after->>'edit_session_id' = $3
-              AND created_at > now() - interval '30 minutes'
-            ORDER BY id DESC LIMIT 1)
-          RETURNING id`,
-        [authorId, String(responseId), editSessionId, next.score, JSON.stringify(changedFields)],
+      const merged = await mergeIntoEditSession(
+        client,
+        { authorId, responseId, editSessionId },
+        next.score,
+        changedFields,
       );
-      if (merged.rowCount) return;
+      if (merged) return;
     }
     await audit(client, {
       actorId: authorId,
