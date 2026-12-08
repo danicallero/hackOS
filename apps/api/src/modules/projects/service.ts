@@ -545,47 +545,14 @@ export async function updateRepo(
   participant = false,
 ) {
   return withTransaction(async (db) => {
-    const before = participant
-      ? await nativeEditable(db, actorId, id)
-      : (await db.query(`SELECT * FROM repos WHERE id=$1 FOR UPDATE`, [id])).rows[0];
-    if (!before) throw new NotFoundError("Project not found");
-    if (!participant) await assertQueueRepoScope(db, actorId, id);
-    if (
-      patch.presentationTimingPreference !== undefined &&
-      patch.presentationTimingPreference !== before.presentation_timing_preference &&
-      (await db.query(`SELECT 1 FROM queue_entries WHERE repo_id=$1 LIMIT 1`, [id])).rowCount
-    )
-      throw new ConflictError("Judging preference is locked after queue generation");
+    const before = await lockRepoForUpdate(db, actorId, id, participant);
+    await assertTimingPreferenceUnlocked(db, id, before, patch);
     await db.query(
       `UPDATE repos SET name=$2,description=$3,github_url=$4,demo_url=$5,presentation_timing_preference=$6 WHERE id=$1`,
-      [
-        id,
-        patch.name ?? before.name,
-        patch.description ?? before.description,
-        patch.githubUrl === undefined ? before.github_url : patch.githubUrl,
-        patch.demoUrl === undefined ? before.demo_url : patch.demoUrl,
-        patch.presentationTimingPreference ?? before.presentation_timing_preference,
-      ],
+      [id, ...mergedRepoFields(before, patch)],
     );
-    if (!participant && patch.githubUrl !== undefined) {
-      // A repository entered by hand replaces the App link: its tracked activity belongs to another repo.
-      const dropped = await db.query(
-        `DELETE FROM github_repo_links WHERE repo_id=$1 AND lower($2::text) IS DISTINCT FROM lower('https://github.com/'||full_name) RETURNING full_name`,
-        [id, patch.githubUrl],
-      );
-      if (dropped.rowCount) {
-        await db.query(`DELETE FROM github_commits WHERE repo_id=$1`, [id]);
-        await db.query(`DELETE FROM github_pull_requests WHERE repo_id=$1`, [id]);
-        await audit(db, {
-          actorId,
-          entityType: "project_github_link",
-          entityId: id,
-          action: "unlink",
-          before: { fullName: dropped.rows[0].full_name },
-          source: "admin",
-        });
-      }
-    }
+    if (!participant && patch.githubUrl !== undefined)
+      await dropReplacedGithubLink(db, actorId, id, patch.githubUrl);
     if (!participant && before.submission_status === "submitted")
       await snapshotProjectSubmission(
         db,
@@ -606,6 +573,60 @@ export async function updateRepo(
     return (
       await db.query(`SELECT id,name,description,github_url,demo_url FROM repos WHERE id=$1`, [id])
     ).rows[0];
+  });
+}
+function mergedRepoFields(before: Record<string, unknown>, patch: UpdateRepoPatch) {
+  return [
+    patch.name ?? before.name,
+    patch.description ?? before.description,
+    patch.githubUrl === undefined ? before.github_url : patch.githubUrl,
+    patch.demoUrl === undefined ? before.demo_url : patch.demoUrl,
+    patch.presentationTimingPreference ?? before.presentation_timing_preference,
+  ];
+}
+async function lockRepoForUpdate(db: Queryable, actorId: number, id: number, participant: boolean) {
+  if (participant) return nativeEditable(db, actorId, id);
+  const { rows } = await db.query(`SELECT * FROM repos WHERE id=$1 FOR UPDATE`, [id]);
+  if (!rows[0]) throw new NotFoundError("Project not found");
+  await assertQueueRepoScope(db, actorId, id);
+  return rows[0];
+}
+async function assertTimingPreferenceUnlocked(
+  db: Queryable,
+  id: number,
+  before: { presentation_timing_preference: string },
+  patch: UpdateRepoPatch,
+) {
+  const changing =
+    patch.presentationTimingPreference !== undefined &&
+    patch.presentationTimingPreference !== before.presentation_timing_preference;
+  if (
+    changing &&
+    (await db.query(`SELECT 1 FROM queue_entries WHERE repo_id=$1 LIMIT 1`, [id])).rowCount
+  )
+    throw new ConflictError("Judging preference is locked after queue generation");
+}
+/** A repository entered by hand replaces the App link: its tracked activity belongs to another repo. */
+async function dropReplacedGithubLink(
+  db: Queryable,
+  actorId: number,
+  id: number,
+  githubUrl: string | null,
+) {
+  const dropped = await db.query(
+    `DELETE FROM github_repo_links WHERE repo_id=$1 AND lower($2::text) IS DISTINCT FROM lower('https://github.com/'||full_name) RETURNING full_name`,
+    [id, githubUrl],
+  );
+  if (!dropped.rowCount) return;
+  await db.query(`DELETE FROM github_commits WHERE repo_id=$1`, [id]);
+  await db.query(`DELETE FROM github_pull_requests WHERE repo_id=$1`, [id]);
+  await audit(db, {
+    actorId,
+    entityType: "project_github_link",
+    entityId: id,
+    action: "unlink",
+    before: { fullName: dropped.rows[0].full_name },
+    source: "admin",
   });
 }
 export interface UpdateRepoPatch {
