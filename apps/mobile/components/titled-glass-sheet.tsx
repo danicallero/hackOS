@@ -5,7 +5,7 @@ import { NativeFormSheet } from "@/components/native-form-sheet";
 import { LegacyHeaderIconButton } from "@/components/native-ui";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useLocale } from "@/lib/i18n";
-import { colors, radius, space, type } from "@/theme";
+import { CONTROL_INSET, colors, radius, space, type } from "@/theme";
 
 const TITLE_BAND = space.xxxl * 2;
 
@@ -54,7 +54,14 @@ export function TitledGlassSheet({
           >
             {title}
           </Text>
-          <View style={{ left: space.lg, position: "absolute", top: space.md, zIndex: 7 }}>
+          <View
+            style={{
+              left: CONTROL_INSET,
+              position: "absolute",
+              top: CONTROL_INSET - space.xxs,
+              zIndex: 7,
+            }}
+          >
             <GlassView
               colorScheme="auto"
               glassEffectStyle="regular"
