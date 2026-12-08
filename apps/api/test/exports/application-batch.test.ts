@@ -602,6 +602,94 @@ describe("batch application export (H56)", () => {
     expect(entries["applications.csv"]?.toString()).not.toContain("private note");
   });
 
+  it("exports every profile and metadata column and formats structured answers (H56)", async () => {
+    const staff = await createUserWithCapabilities([CAPABILITIES.EXPORTS_RUN]);
+    const applicationId = await createApplication({
+      name: "Columns form",
+      template: [
+        {
+          key: "home",
+          label: { en: "Home", es: "Casa", gl: "Casa" },
+          kind: "city",
+          required: false,
+        },
+        { key: "ok", label: { en: "OK", es: "OK", gl: "OK" }, kind: "checkbox", required: false },
+        {
+          key: "blob",
+          label: { en: "Blob", es: "Blob", gl: "Blob" },
+          kind: "text",
+          required: false,
+        },
+      ],
+    });
+    const applicant = await createUser({ email: "cols@test.local", name: "Ada" });
+    await pool.query(
+      `UPDATE users SET surname = 'Lovelace', dni = '12345678Z', shirt_size = 'M', language = 'gl', notes = 'staff note'
+        WHERE id = $1`,
+      [applicant],
+    );
+    const responseId = await createResponse(applicant, applicationId, {
+      status: "accepted",
+      responses: {
+        home: { city: "A Coruña", province: "A Coruña", country: "España" },
+        ok: true,
+        blob: { a: 1 },
+      },
+    });
+
+    const profileKeys = ["name", "surname", "email", "dni", "shirt_size", "language", "notes"];
+    const metadataKeys = [
+      "response_id",
+      "user_id",
+      "application_id",
+      "application_name",
+      "status",
+      "staff_notes",
+      "review_avg_score",
+    ];
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/exports/applications.zip",
+      headers: asUser(staff),
+      payload: {
+        statuses: ["accepted"],
+        fields: [
+          ...profileKeys.map((key) => ({ source: "profile", key })),
+          ...metadataKeys.map((key) => ({ source: "metadata", key })),
+          { source: "answer", application_id: applicationId, key: "home" },
+          { source: "answer", application_id: applicationId, key: "ok" },
+          { source: "answer", application_id: applicationId, key: "blob" },
+        ],
+        language: "en",
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    const entries = await readZipEntries(res.rawPayload);
+    const [row] = parse(entries["applications.csv"]?.toString() ?? "", {
+      columns: true,
+      bom: true,
+    }) as Record<string, string>[];
+    expect(row).toMatchObject({
+      name: "Ada",
+      surname: "Lovelace",
+      email: "cols@test.local",
+      dni: "12345678Z",
+      shirt_size: "M",
+      language: "gl",
+      notes: "staff note",
+      response_id: String(responseId),
+      user_id: String(applicant),
+      application_id: String(applicationId),
+      application_name: "Columns form",
+      status: "accepted",
+      staff_notes: "staff note",
+      review_avg_score: "",
+      home: "A Coruña, A Coruña, España",
+      ok: "Yes",
+      blob: '{"a":1}',
+    });
+  });
+
   it("rejects an answer field that does not belong to the selected application", async () => {
     const staff = await createUserWithCapabilities([CAPABILITIES.EXPORTS_RUN]);
     const response = await app.inject({

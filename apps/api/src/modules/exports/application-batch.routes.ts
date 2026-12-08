@@ -247,65 +247,44 @@ function hasSponsorConsent(row: ApplicationExportRow, fieldKey: string): boolean
   return row.responses[sponsorShareKey(fieldKey)] === true;
 }
 
-function fieldValueForProfile(row: ApplicationExportRow, key: string): unknown {
-  switch (key) {
-    case "name":
-      return row.name;
-    case "surname":
-      return row.surname;
-    case "email":
-      return row.email;
-    case "dni":
-      return row.dni;
-    case "shirt_size":
-      return row.shirt_size;
-    case "food_intolerances":
-      return [row.food_intolerances, row.food_intolerance_notes].filter(Boolean).join(", ");
-    case "food_intolerance_notes":
-      return row.food_intolerance_notes;
-    case "dietary_data_state":
-      return row.dietary_data_state;
-    case "language":
-      return row.language;
-    case "notes":
-      return row.user_notes;
-    default:
-      return "";
-  }
-}
+type RowValue = (row: ApplicationExportRow) => unknown;
 
-function fieldValueForMetadata(row: ApplicationExportRow, key: string): unknown {
-  switch (key) {
-    case "response_id":
-      return row.response_id;
-    case "user_id":
-      return row.user_id;
-    case "application_id":
-      return row.application_id;
-    case "application_name":
-      return row.application_name;
-    case "application_granted_role_name":
-      return row.application_granted_role_name;
-    case "status":
-      return row.status;
-    case "created_at":
-      return row.created_at;
-    case "submitted_at":
-      return row.submitted_at;
-    case "decision_sent_at":
-      return row.decision_sent_at;
-    case "confirmed_at":
-      return row.confirmed_at;
-    case "declined_at":
-      return row.declined_at;
-    case "staff_notes":
-      return row.staff_notes;
-    case "review_avg_score":
-      return row.review_avg_score === null ? "" : Math.round(row.review_avg_score * 100) / 100;
-    default:
-      return "";
-  }
-}
+const PROFILE_VALUES: Record<string, RowValue> = {
+  name: (row) => row.name,
+  surname: (row) => row.surname,
+  email: (row) => row.email,
+  dni: (row) => row.dni,
+  shirt_size: (row) => row.shirt_size,
+  food_intolerances: (row) =>
+    [row.food_intolerances, row.food_intolerance_notes].filter(Boolean).join(", "),
+  food_intolerance_notes: (row) => row.food_intolerance_notes,
+  dietary_data_state: (row) => row.dietary_data_state,
+  language: (row) => row.language,
+  notes: (row) => row.user_notes,
+};
+
+const METADATA_VALUES: Record<string, RowValue> = {
+  response_id: (row) => row.response_id,
+  user_id: (row) => row.user_id,
+  application_id: (row) => row.application_id,
+  application_name: (row) => row.application_name,
+  application_granted_role_name: (row) => row.application_granted_role_name,
+  status: (row) => row.status,
+  created_at: (row) => row.created_at,
+  submitted_at: (row) => row.submitted_at,
+  decision_sent_at: (row) => row.decision_sent_at,
+  confirmed_at: (row) => row.confirmed_at,
+  declined_at: (row) => row.declined_at,
+  staff_notes: (row) => row.staff_notes,
+  review_avg_score: (row) =>
+    row.review_avg_score === null ? "" : Math.round(row.review_avg_score * 100) / 100,
+};
+
+const fieldValueForProfile = (row: ApplicationExportRow, key: string): unknown =>
+  Object.hasOwn(PROFILE_VALUES, key) ? PROFILE_VALUES[key]?.(row) : "";
+
+const fieldValueForMetadata = (row: ApplicationExportRow, key: string): unknown =>
+  Object.hasOwn(METADATA_VALUES, key) ? METADATA_VALUES[key]?.(row) : "";
 
 function optionLabel(field: TemplateField, value: unknown, language: ExportLanguage): string {
   const values = Array.isArray(value) ? value : [value];
