@@ -145,6 +145,11 @@ function docsTagFor(url: string): DocsTag {
   return TAG_RULES.find(([, matches]) => matches(url))?.[0] ?? "api";
 }
 
+function routeMethodOf(method: unknown): string {
+  if (typeof method === "string") return method;
+  return Array.isArray(method) ? String(method[0] ?? "GET") : "GET";
+}
+
 function addAuthOperation(
   paths: Record<string, Record<string, unknown>>,
   path: string,
@@ -402,12 +407,7 @@ export async function registerApiDocs(app: FastifyInstance, version: string): Pr
         schema.hide = true;
         return { ...transformed, schema };
       }
-      const method =
-        typeof input.route?.method === "string"
-          ? input.route.method
-          : Array.isArray(input.route?.method)
-            ? String(input.route.method[0] ?? "GET")
-            : "GET";
+      const method = routeMethodOf(input.route?.method);
       const tag = docsTagFor(transformed.url);
 
       if (!("tags" in schema)) schema.tags = [tag];
