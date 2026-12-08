@@ -38,6 +38,7 @@ import {
   scheduleItemToForm,
   scheduleItemToTranslations,
 } from "@/components/schedule-form-modal";
+import { SideBleed } from "@/components/side-bleed";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { SymbolView } from "@/components/symbol";
 import { TitledGlassSheet } from "@/components/titled-glass-sheet";
@@ -517,7 +518,11 @@ export function ScheduleDetailScreen({
         </Animated.View>
       ) : null}
       <View style={{ backgroundColor: colors.background, flex: 1 }}>
-        {detailItem ? <ActivityBackdrop dark={dark} type={detailItem.type} /> : null}
+        {detailItem ? (
+          <SideBleed>
+            <ActivityBackdrop dark={dark} type={detailItem.type} />
+          </SideBleed>
+        ) : null}
         <ScrollView
           contentInsetAdjustmentBehavior="never"
           onScroll={(event) => {
