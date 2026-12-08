@@ -9,12 +9,14 @@ import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useSta
 import {
   LayoutAnimation,
   type ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   useColorScheme,
   View,
 } from "react-native";
 import { ActivityBackdrop, activityColors } from "@/components/activity-hero";
+import { CrossFade } from "@/components/cross-fade";
 import { DateTimeField, DateTimeValueRow } from "@/components/date-time-field";
 import { EntityPicker, type PickerEntity, personEntity } from "@/components/entity-picker";
 import { FormModalShell } from "@/components/form-modal-sections";
@@ -95,30 +97,36 @@ function InlineRow({ label, children }: { label: string; children: ReactNode }) 
   );
 }
 
-/** Luma's cover square, drawn from the category: its colours and its mark. */
+/** Luma's cover square, drawn from the category: its colours and its mark, eased between kinds. */
 function CategoryCover({ type }: { type: string | null }) {
-  const [from, to] = activityColors(type);
   return (
-    <View
-      accessible={false}
-      style={{
-        alignItems: "center",
-        alignSelf: "center",
-        aspectRatio: 1,
-        borderCurve: "continuous",
-        borderRadius: radius.container,
-        experimental_backgroundImage: `linear-gradient(135deg, ${from} 0%, ${to} 100%)`,
-        justifyContent: "center",
-        width: "62%",
+    <CrossFade
+      render={(kind) => {
+        const [from, to] = activityColors(kind);
+        return (
+          <View
+            accessible={false}
+            style={{
+              alignItems: "center",
+              aspectRatio: 1,
+              borderCurve: "continuous",
+              borderRadius: radius.container,
+              experimental_backgroundImage: `linear-gradient(135deg, ${from} 0%, ${to} 100%)`,
+              justifyContent: "center",
+            }}
+          >
+            <SymbolView
+              accessible={false}
+              name={activityKindSymbol(kind)}
+              size={96}
+              tintColor="rgba(255,255,255,0.92)"
+            />
+          </View>
+        );
       }}
-    >
-      <SymbolView
-        accessible={false}
-        name={activityKindSymbol(type)}
-        size={96}
-        tintColor="rgba(255,255,255,0.92)"
-      />
-    </View>
+      style={{ alignSelf: "center", aspectRatio: 1, width: "62%" }}
+      value={type}
+    />
   );
 }
 
@@ -731,7 +739,13 @@ export function ScheduleFormModal({
 
   return (
     <FormModalShell
-      ambient={<ActivityBackdrop dark={dark} type={values.type} />}
+      ambient={
+        <CrossFade
+          render={(type) => <ActivityBackdrop dark={dark} type={type} />}
+          style={StyleSheet.absoluteFill}
+          value={values.type}
+        />
+      }
       frosted
       overlay={overlay}
       visible={visible}

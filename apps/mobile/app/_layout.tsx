@@ -840,7 +840,7 @@ function RootLayoutNav({
           />
           <Stack.Screen
             name="glass-sheet"
-            options={{
+            options={({ route }) => ({
               // Liquid Glass shows only while the content paints no background of its own.
               contentStyle: [
                 noSidePadding,
@@ -850,22 +850,12 @@ function RootLayoutNav({
               headerShown: false,
               presentation: "formSheet",
               sheetAllowedDetents: [0.6, 0.95],
+              // Editors open at full height; readers keep the two stops.
+              sheetInitialDetentIndex: (route.params as { full?: string } | undefined)?.full
+                ? "last"
+                : 0,
               sheetGrabberVisible: true,
-            }}
-          />
-          <Stack.Screen
-            name="glass-form"
-            options={{
-              // Same transparent glass as `glass-sheet`, but a creator needs the room from the start.
-              contentStyle: [
-                noSidePadding,
-                isRealLiquidGlassAvailable() ? { backgroundColor: "transparent" } : null,
-              ],
-              headerShown: false,
-              presentation: "formSheet",
-              sheetAllowedDetents: [0.95],
-              sheetGrabberVisible: true,
-            }}
+            })}
           />
           <Stack.Screen
             name="networking-profile"

@@ -1,6 +1,6 @@
 import { Stack } from "expo-router/stack";
 import { type ReactNode, type Ref, useState } from "react";
-import { ScrollView, Text, View, type ViewStyle } from "react-native";
+import { ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
@@ -136,9 +136,14 @@ export function FormModalShell({
   const content = (
     <>
       {ambient}
-      <View style={{ display: overlay ? "none" : "flex", flex: 1 }}>{form}</View>
+      <View style={[StyleSheet.absoluteFill, { display: overlay ? "none" : "flex" }]}>{form}</View>
       {overlay ? (
-        <View style={{ backgroundColor: translucent ? undefined : colors.background, flex: 1 }}>
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: translucent ? undefined : colors.background },
+          ]}
+        >
           {overlay}
         </View>
       ) : null}
@@ -150,7 +155,8 @@ export function FormModalShell({
       <NativeFormSheet
         content={content}
         onClose={onClose}
-        route={frosted ? "/glass-form" : "/form-sheet"}
+        full={frosted}
+        route={frosted ? "/glass-sheet" : "/form-sheet"}
       />
     ) : null;
   }
