@@ -1762,11 +1762,12 @@ architecture: [`mobile.md`](./mobile.md).**
   a check. Swipe a row to remove it. Rows animate in, out and into place.
 - **Delete** is quiet red text at the end of the form, with a native
   confirmation. After deleting, the screen of what was deleted closes too.
-- **A rejected save** shows `ErrorToast` and the same message at the top of the
-  form. The toast drops in under the header buttons, never over them, is
-  announced, can be tapped away and leaves after 5 s; the message in the form
-  stays until the next attempt. The form keeps what was typed. Reduce Motion
-  skips the toast's entrance.
+- **A rejected save** shows `ErrorToast`: it drops in under the header buttons,
+  never over them, is announced, can be tapped away and always leaves after 5 s.
+  Nothing about the error stays behind. This is the one exception to "a toast is
+  never the only channel": the form keeps what was typed and Save is still there,
+  so nothing is lost and the next attempt says it again. Reduce Motion skips the
+  entrance.
 - **Markdown** keeps space above a heading that follows text, in the editor too,
   and links over a dark backdrop are underlined in the label color.
 

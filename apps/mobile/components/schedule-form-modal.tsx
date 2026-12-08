@@ -360,12 +360,6 @@ export function ScheduleFormModal({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<FormError | null>(null);
   const dismissError = useCallback(() => setError(null), []);
-  /** The toast leaves; this stays on the form until the next attempt. */
-  const [failure, setFailure] = useState<string | null>(null);
-  const clearError = useCallback(() => {
-    setError(null);
-    setFailure(null);
-  }, []);
   // H50 extension: staged locally so translations can be filled in before
   // the item even exists — persisted right after create/update below.
   const [translations, setTranslations] = useState<ScheduleTranslations>(initialTranslations ?? {});
@@ -419,8 +413,8 @@ export function ScheduleFormModal({
     setEditLanguage(accountLanguage);
     setSheet(null);
     setDescriptionOpen(false);
-    clearError();
-  }, [ready, accountLanguage, clearError]);
+    setError(null);
+  }, [ready, accountLanguage]);
 
   useEffect(() => {
     if (!ready) return;
@@ -475,7 +469,7 @@ export function ScheduleFormModal({
       return;
     }
     setTranslating(true);
-    clearError();
+    setError(null);
     try {
       const result = await translateScheduleContent({
         title: values.title,
@@ -550,12 +544,11 @@ export function ScheduleFormModal({
 
   function showError(message: string) {
     setError({ message });
-    setFailure(message);
   }
 
   async function remove(id: number) {
     setPending(true);
-    clearError();
+    setError(null);
     try {
       await deleteScheduleItem(id);
       onDeleted?.(id);
@@ -588,7 +581,7 @@ export function ScheduleFormModal({
       return;
     }
     setPending(true);
-    clearError();
+    setError(null);
     try {
       let result = await onSubmit(
         {
@@ -894,23 +887,6 @@ export function ScheduleFormModal({
         sheetTint={sheetTint}
         title={scheduleId ? t("scheduleEdit") : t("scheduleAdd")}
       >
-        {failure ? (
-          <GlassSection>
-            <FieldRow icon="exclamationmark.triangle.fill" label={failure}>
-              <Text
-                selectable
-                style={{
-                  ...type.subhead,
-                  color: colors.onBackdropDestructive,
-                  flex: 1,
-                  paddingVertical: space.md,
-                }}
-              >
-                {failure}
-              </Text>
-            </FieldRow>
-          </GlassSection>
-        ) : null}
         <GlassSection>
           <View style={{ alignItems: "flex-start", flexDirection: "row", paddingRight: space.sm }}>
             <TextInput
