@@ -29,7 +29,15 @@ jest.mock("@/components/adaptive-frame", () => ({
 }));
 let mockNativeHeader = false;
 jest.mock("@/components/glass-view", () => ({
+  GlassView: ({ children }: { children?: unknown }) => children,
   isRealLiquidGlassAvailable: () => mockNativeHeader,
+}));
+jest.mock("@/components/person-profile-screen", () => ({
+  PersonProfileScreen: ({ preview }: { preview: { person: { headline: string | null } } }) =>
+    require("react").createElement(require("react-native").View, {
+      testID: "scanned-profile",
+      accessibilityHint: preview.person.headline ?? "",
+    }),
 }));
 jest.mock("expo-router/stack", () => {
   const ReactLib = require("react");
@@ -626,7 +634,7 @@ describe("Networking profile safe areas and native controls (H55, #935)", () => 
           headerLargeTitle: false,
           headerTransparent: true,
           headerBlurEffect: "none",
-          scrollEdgeEffects: { top: "soft" },
+          scrollEdgeEffects: { top: "hidden" },
         }),
       );
       expect(screen.queryByTestId("networking-sheet-frame")).toBeNull();
@@ -662,7 +670,7 @@ describe("Networking profile safe areas and native controls (H55, #935)", () => 
           headerLargeTitle: false,
           headerTransparent: true,
           headerBlurEffect: "none",
-          scrollEdgeEffects: { top: "soft" },
+          scrollEdgeEffects: { top: "hidden" },
         }),
       );
       expect(
@@ -676,14 +684,12 @@ describe("Networking profile safe areas and native controls (H55, #935)", () => 
       mockNativeHeader = false;
     }
   });
-  test("previews the pending card without saving it", async () => {
+  test("previews the pending card in the scanned profile screen, without saving it", async () => {
     mockApiFetch.mockResolvedValue({ ...shared, directoryVisible: false });
     await renderMobile(<NetworkingProfileRoute />);
     await fireEvent.press(await screen.findByText("networkingPreview"));
-    expect(screen.queryByLabelText("networkingShare")).toBeNull();
+    expect(await screen.findByTestId("scanned-profile")).toBeTruthy();
     expect(mockApiFetch.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
-    await fireEvent.press(screen.getByRole("button", { name: "networkingEdit" }));
-    expect(screen.getByLabelText("networkingShare")).toBeTruthy();
   });
   test("wide networking content fills its presentation instead of a leading form column", async () => {
     const dimensions = jest

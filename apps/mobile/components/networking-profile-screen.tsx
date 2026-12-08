@@ -2,17 +2,18 @@ import { useFocusEffect, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityBackdrop } from "@/components/activity-hero";
 import { useCvViewer } from "@/components/cv-viewer";
 import { DriftingSymbol } from "@/components/drifting-symbol";
-import { BACKDROP_INK, InkContext } from "@/components/form-ink";
-import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { BACKDROP_INK, InkContext, PAGE_INK } from "@/components/form-ink";
+import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HelperProfileSection } from "@/components/help-desk/helper-profile-section";
 import { HelperCompany, RoleBadge } from "@/components/help-desk/rows";
 import { FloatingGlassButton, Section, Separator, ToggleRow } from "@/components/native-ui";
 import { PersonAvatar } from "@/components/person-avatar";
+import { PersonProfileScreen } from "@/components/person-profile-screen";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProfileCard, type ProfileCardData } from "@/components/profile-card";
 import { QuickAction, VisibilityToggle } from "@/components/profile-parts";
@@ -20,6 +21,7 @@ import { ProfilePhotoMenu } from "@/components/profile-photo-menu";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SocialLinksEditor } from "@/components/social-links-editor";
 import { SymbolView } from "@/components/symbol";
+import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useDarkAppearance } from "@/components/use-dark-appearance";
 import { alert } from "@/lib/alert";
 import type { DirectoryEntry } from "@/lib/directory";
@@ -68,7 +70,9 @@ function asError(cause: unknown): Error {
  * the application did not provide one.
  */
 export default function NetworkingProfileScreen() {
-  useDarkAppearance();
+  // The preview is read in the reader's own appearance.
+  const [previewing, setPreviewing] = useState(false);
+  useDarkAppearance(!previewing);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const sideInsets = useSideInsets();
@@ -81,7 +85,6 @@ export default function NetworkingProfileScreen() {
   const [stored, setStored] = useState<NetworkingDraft | null>(null);
   const [draft, setDraft] = useState<NetworkingDraft | null>(null);
   const [editing, setEditing] = useState(false);
-  const [previewing, setPreviewing] = useState(false);
   const editingRef = useRef(false);
   editingRef.current = editing;
   const [saving, setSaving] = useState(false);
@@ -277,6 +280,32 @@ export default function NetworkingProfileScreen() {
     cv.open(fullName, editing ? OWN_CV_PATH : (profile.preview.cvUrl ?? OWN_CV_PATH));
   }
 
+  function shownName(form: NetworkingDraft) {
+    const surname = me?.surname ?? "";
+    return form.showSurname || !surname
+      ? fullName
+      : `${me?.name ?? ""} ${Array.from(surname)[0]}.`.trim();
+  }
+
+  function scannedEntry(current: NetworkingProfile, form: NetworkingDraft): DirectoryEntry {
+    return {
+      ...current.preview,
+      displayName: shownName(form),
+      photoUrl: form.showPhoto ? (current.preview.photoUrl ?? me?.image ?? null) : null,
+      headline: form.headline.trim() || null,
+      bio: form.bio.trim() || null,
+      locationNote: form.locationNote.trim() || null,
+      socials: [
+        ...(form.showGithub
+          ? current.preview.socials.filter((link) => link.kind === "github")
+          : []),
+        ...form.socials.filter((link) => link.kind !== "github" && link.url.trim()),
+      ],
+      ...(form.showProject ? knownProjects.current : { projects: [], challenges: [] }),
+      cvUrl: form.shareCv ? OWN_CV_PATH : null,
+    };
+  }
+
   function renderCard(current: NetworkingProfile, form: NetworkingDraft): ReactNode {
     const hasCv = current.cv !== null;
     let cvTile: ReactNode = null;
@@ -392,39 +421,7 @@ export default function NetworkingProfileScreen() {
       );
     }
 
-    const given = me?.name ?? "";
-    const surname = me?.surname ?? "";
-    const displayName =
-      form.showSurname || !surname ? fullName : `${given} ${Array.from(surname)[0]}.`.trim();
-    if (previewing) {
-      return (
-        <ProfileCard
-          data={{
-            ...current.preview,
-            displayName,
-            headline: form.headline.trim() || null,
-            bio: form.bio.trim() || null,
-            locationNote: form.locationNote.trim() || null,
-            socials: [
-              ...(form.showGithub
-                ? current.preview.socials.filter((link) => link.kind === "github")
-                : []),
-              ...form.socials.filter((link) => link.kind !== "github" && link.url.trim()),
-            ],
-            ...(form.showProject ? knownProjects.current : { projects: [], challenges: [] }),
-          }}
-          cv={form.shareCv ? { busy: cv.opening, onPress: openCv } : undefined}
-          avatar={
-            <PersonAvatar
-              userId={current.preview.userId}
-              size={AVATAR_SIZE}
-              name={displayName}
-              uri={form.showPhoto ? current.preview.photoUrl : null}
-            />
-          }
-        />
-      );
-    }
+    const displayName = shownName(form);
     return (
       <ProfileCard
         data={{
@@ -519,7 +516,8 @@ export default function NetworkingProfileScreen() {
             paddingVertical: 16,
             width: "100%",
             paddingHorizontal: gutter,
-            paddingBottom: Math.max(32, insets.bottom + 16),
+            // Room to scroll the last field clear of the floating preview button.
+            paddingBottom: Math.max(32, insets.bottom + 16) + 64,
             paddingTop: 16 + topInset,
           }}
         >
@@ -543,21 +541,19 @@ export default function NetworkingProfileScreen() {
 
           {profile && draft && stored ? (
             <>
-              {previewing ? null : (
-                <Section footer={t("networkingAudience")}>
-                  <ToggleRow
-                    label={t("networkingShare")}
-                    value={Boolean(shared)}
-                    disabled={saving || togglingShare}
-                    onChange={(directoryVisible) =>
-                      editing ? update({ directoryVisible }) : void toggleShare(directoryVisible)
-                    }
-                  />
-                </Section>
-              )}
+              <Section footer={t("networkingAudience")}>
+                <ToggleRow
+                  label={t("networkingShare")}
+                  value={Boolean(shared)}
+                  disabled={saving || togglingShare}
+                  onChange={(directoryVisible) =>
+                    editing ? update({ directoryVisible }) : void toggleShare(directoryVisible)
+                  }
+                />
+              </Section>
               <View style={{ gap: 24 }}>{renderCard(profile, editing ? draft : stored)}</View>
               {/* H61: helpers extend this same profile; their help desk settings follow it. */}
-              {previewing ? null : <HelperProfileSection onProfileChange={setHelperProfile} />}
+              <HelperProfileSection onProfileChange={setHelperProfile} />
             </>
           ) : failure?.message === "networkingLoadError" ? null : (
             <RequestFeedback loading />
@@ -571,47 +567,72 @@ export default function NetworkingProfileScreen() {
             />
           ) : null}
         </ScrollView>
-        {editing && profile && draft ? (
+        <TopEdgeBlur
+          dark
+          height={insets.top + 64}
+          backdrop={<ActivityBackdrop dark type="workshop" vivid />}
+        />
+        {profile && draft && stored ? (
           <View
+            pointerEvents="box-none"
             style={{
               alignItems: "center",
-              paddingBottom: Math.max(space.lg, insets.bottom),
-              paddingTop: space.sm,
+              bottom: Math.max(space.lg, insets.bottom),
+              left: 0,
+              position: "absolute",
+              right: 0,
             }}
           >
-            <PressableFeedback
-              accessibilityRole="button"
-              feedback="scale"
-              haptic="light"
-              onPress={() => setPreviewing((on) => !on)}
-              style={{
-                alignItems: "center",
-                backgroundColor: colors.onBackdrop,
-                borderRadius: radius.full,
-                flexDirection: "row",
-                gap: space.sm,
-                height: 48,
-                paddingHorizontal: space.xl,
-              }}
+            <GlassView
+              colorScheme="dark"
+              glassEffectStyle="regular"
+              isInteractive
+              style={{ borderRadius: radius.full, overflow: "hidden" }}
             >
-              <SymbolView
-                accessible={false}
-                name={previewing ? "pencil" : "eye"}
-                size={17}
-                tintColor={colors.onBackdropInverse}
-              />
-              <Text
+              <PressableFeedback
+                accessibilityRole="button"
+                feedback="opacity"
+                haptic="light"
+                onPress={() => setPreviewing(true)}
                 style={{
-                  color: colors.onBackdropInverse,
-                  fontSize: type.callout.fontSize,
-                  fontWeight: "700",
+                  alignItems: "center",
+                  flexDirection: "row",
+                  gap: space.sm,
+                  height: 50,
+                  paddingHorizontal: space.xl,
                 }}
               >
-                {previewing ? t("networkingEdit") : t("networkingPreview")}
-              </Text>
-            </PressableFeedback>
+                <SymbolView accessible={false} name="eye" size={17} tintColor={colors.onBackdrop} />
+                <Text
+                  style={{
+                    color: colors.onBackdrop,
+                    fontSize: type.callout.fontSize,
+                    fontWeight: "600",
+                  }}
+                >
+                  {t("networkingPreview")}
+                </Text>
+              </PressableFeedback>
+            </GlassView>
           </View>
         ) : null}
+        <Modal
+          animationType="slide"
+          onRequestClose={() => setPreviewing(false)}
+          visible={previewing}
+        >
+          {/* The scanner's screen is an ordinary page, not this wash. */}
+          <InkContext.Provider value={PAGE_INK}>
+            {previewing && profile && draft && stored ? (
+              <PersonProfileScreen
+                preview={{
+                  person: scannedEntry(profile, editing ? draft : stored),
+                  onClose: () => setPreviewing(false),
+                }}
+              />
+            ) : null}
+          </InkContext.Provider>
+        </Modal>
         {nativeHeader ? (
           <>
             <Stack.Screen
@@ -621,7 +642,7 @@ export default function NetworkingProfileScreen() {
                 headerTransparent: true,
                 headerStyle: { backgroundColor: "transparent" },
                 headerBlurEffect: "none",
-                scrollEdgeEffects: { top: "soft" },
+                scrollEdgeEffects: { top: "hidden" },
                 headerShadowVisible: false,
                 headerTitleStyle: { color: colors.onBackdrop as string },
                 title: t("networkingTitle"),
