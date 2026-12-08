@@ -1,7 +1,20 @@
 import { useRouter } from "expo-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { ScrollView, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
+import {
+  Pressable,
+  ScrollView,
+  Text,
+  useWindowDimensions,
+  View,
+  type ViewStyle,
+} from "react-native";
 import Swipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
+import Animated, {
+  runOnJS,
+  type SharedValue,
+  useAnimatedReaction,
+  useAnimatedStyle,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { SheetModal } from "@/components/app-sheet";
@@ -88,8 +101,73 @@ function EntityText({ entity }: { entity: PickerEntity }) {
 }
 
 const REMOVE_ACTION_WIDTH = 88;
+/** Past this, letting go removes the row without a second tap. */
+const FULL_SWIPE = REMOVE_ACTION_WIDTH * 1.8;
 
-/** Swiping a chosen row left removes it, as in Mail; a full swipe removes it at once. */
+/**
+ * As in Mail: the red grows with the swipe, so it only ever fills what the row has uncovered, and
+ * a row without a fill never shows it through its text.
+ */
+function RemoveAction({
+  translation,
+  label,
+  onArm,
+  onPress,
+}: {
+  translation: SharedValue<number>;
+  label: string;
+  /** The swipe crossed the point where releasing removes, in either direction. */
+  onArm: (armed: boolean) => void;
+  onPress: () => void;
+}) {
+  useAnimatedReaction(
+    () => -translation.value > FULL_SWIPE,
+    (armed, before) => {
+      if (before !== null && armed !== before) runOnJS(onArm)(armed);
+    },
+  );
+  const revealed = useAnimatedStyle(() => ({ width: Math.max(0, -translation.value) }));
+  const glyph = useAnimatedStyle(() => ({
+    opacity: Math.min(1, Math.max(0, (-translation.value - 24) / 40)),
+  }));
+  return (
+    <View style={{ width: REMOVE_ACTION_WIDTH }}>
+      <Animated.View
+        style={[
+          {
+            backgroundColor: colors.destructive,
+            bottom: 0,
+            overflow: "hidden",
+            position: "absolute",
+            right: 0,
+            top: 0,
+          },
+          revealed,
+        ]}
+      >
+        <Pressable
+          accessibilityLabel={label}
+          accessibilityRole="button"
+          onPress={onPress}
+          style={{ alignItems: "center", flex: 1, justifyContent: "center" }}
+        >
+          <Animated.View style={glyph}>
+            <SymbolView
+              accessible={false}
+              name="trash.fill"
+              size={22}
+              tintColor={colors.accentText}
+            />
+          </Animated.View>
+        </Pressable>
+      </Animated.View>
+    </View>
+  );
+}
+
+/**
+ * Swiping a chosen row left uncovers its remove button, as in Mail; a full swipe removes it at once.
+ */
 function SwipeToRemove({
   name,
   label,
@@ -109,37 +187,34 @@ function SwipeToRemove({
   children: ReactNode;
 }) {
   const swipeable = useRef<SwipeableMethods>(null);
+  const armed = useRef(false);
   const { row } = useInk();
+  const remove = () => {
+    armed.current = false;
+    swipeable.current?.close();
+    onRemove();
+  };
   return (
     <Swipeable
       ref={swipeable}
       enabled={!disabled}
       containerStyle={fill ? { alignSelf: "stretch", flex: 1 } : { width: "100%" }}
-      friction={2}
-      overshootRight={false}
-      rightThreshold={REMOVE_ACTION_WIDTH * 1.6}
-      onSwipeableOpen={() => {
-        void haptic("selection");
-        swipeable.current?.close();
-        onRemove();
+      friction={1}
+      overshootFriction={1}
+      rightThreshold={REMOVE_ACTION_WIDTH / 2}
+      onSwipeableWillOpen={() => {
+        if (armed.current) remove();
       }}
-      renderRightActions={() => (
-        <View
-          accessible={false}
-          style={{
-            alignItems: "center",
-            backgroundColor: colors.destructive,
-            justifyContent: "center",
-            width: REMOVE_ACTION_WIDTH,
+      renderRightActions={(_, translation) => (
+        <RemoveAction
+          translation={translation}
+          label={label}
+          onArm={(next) => {
+            armed.current = next;
+            if (next) void haptic("selection");
           }}
-        >
-          <SymbolView
-            accessible={false}
-            name="trash.fill"
-            size={22}
-            tintColor={colors.accentText}
-          />
-        </View>
+          onPress={remove}
+        />
       )}
     >
       <View
@@ -255,7 +330,7 @@ export function EntityPicker({
             paddingHorizontal: space.lg,
           }}
         >
-          <View style={{ alignItems: "center", width: items.length ? AVATAR : 20 }}>
+          <View style={{ alignItems: "center", width: items.length && !onReorder ? AVATAR : 20 }}>
             <SymbolView
               accessible={false}
               name="plus"

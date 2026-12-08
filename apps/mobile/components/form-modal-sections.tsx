@@ -1,6 +1,14 @@
+import MaskedView from "@react-native-masked-view/masked-view";
 import { Stack } from "expo-router/stack";
 import { type ReactNode, type Ref, useState } from "react";
-import { ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  type ViewStyle,
+} from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
@@ -113,7 +121,9 @@ export function FormModalShell({
         </>
       ) : (
         <>
-          {immersive ? <ImmersiveHeader ink={ink} title={title} top={chromeTop} /> : null}
+          {immersive ? (
+            <ImmersiveHeader ambient={ambient} ink={ink} title={title} top={chromeTop} />
+          ) : null}
           <CloseButton ink={ink} onClose={onClose} top={chromeTop} />
           <FloatingGlassButton
             top={chromeTop}
@@ -179,10 +189,45 @@ function CloseButton({ ink, onClose, top }: { ink: Ink; onClose: () => void; top
  * The grabber and a small title over a soft blur. The band takes its own touches, so dragging it
  * pulls the card down however far the form has scrolled.
  */
-function ImmersiveHeader({ ink, title, top }: { ink: Ink; title: string; top: number }) {
+function ImmersiveHeader({
+  ambient,
+  ink,
+  title,
+  top,
+}: {
+  ambient: ReactNode;
+  ink: Ink;
+  title: string;
+  top: number;
+}) {
+  const window = useWindowDimensions();
+  const band = top + 72;
   return (
     <>
-      <TopEdgeBlur dark height={top + 68} />
+      <TopEdgeBlur dark height={band} />
+      {/* The page's own colour over the blur, so rows passing under the title fade out. */}
+      <MaskedView
+        pointerEvents="none"
+        style={{
+          height: band,
+          left: 0,
+          opacity: 0.9,
+          position: "absolute",
+          right: 0,
+          top: 0,
+          zIndex: 5,
+        }}
+        maskElement={
+          <View
+            style={{
+              experimental_backgroundImage: `linear-gradient(to bottom, rgba(0,0,0,1) 0px, rgba(0,0,0,1) ${top + 36}px, rgba(0,0,0,0) ${band}px)`,
+              flex: 1,
+            }}
+          />
+        }
+      >
+        <View style={{ height: window.height }}>{ambient}</View>
+      </MaskedView>
       <CardDragArea>
         <View
           collapsable={false}

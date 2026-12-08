@@ -10,9 +10,9 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import { useInk } from "@/components/form-ink";
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
-import { colors } from "@/theme/colors";
 
 type Slots = Record<string, number>;
 
@@ -143,6 +143,7 @@ function SortableRow({
   children: ReactNode;
 }) {
   const reducedMotion = useReducedMotion();
+  const ink = useInk();
   const top = useSharedValue(index * height);
   const startTop = useSharedValue(0);
   const duration = reducedMotion ? 0 : 180;
@@ -210,7 +211,7 @@ function SortableRow({
     <Animated.View
       style={[
         {
-          backgroundColor: colors.surface,
+          backgroundColor: ink.row,
           height,
           left: 0,
           position: "absolute",
@@ -224,7 +225,7 @@ function SortableRow({
         pointerEvents="none"
         style={[
           {
-            backgroundColor: colors.surface,
+            backgroundColor: ink.card,
             bottom: 0,
             boxShadow: "0px 4px 12px rgba(0, 0, 0, 0.18)",
             left: 0,
@@ -237,7 +238,7 @@ function SortableRow({
       />
       <Animated.View
         style={[
-          { backgroundColor: colors.separator, height: 0.5, marginLeft: separatorInset },
+          { backgroundColor: ink.separator, height: 0.5, marginLeft: separatorInset },
           separatorStyle,
         ]}
       />
@@ -261,7 +262,7 @@ function SortableRow({
           >
             <SymbolView
               name="line.3.horizontal"
-              tintColor={colors.tertiaryLabel}
+              tintColor={ink.tertiaryLabel}
               size={18}
               accessible={false}
             />
