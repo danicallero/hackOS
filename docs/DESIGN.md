@@ -1749,6 +1749,9 @@ architecture: [`mobile.md`](./mobile.md).**
   is no loading state after the transition. Reduce Motion crossfades.
 - **The launch screen is that cover at rest**: the white mark, 190 pt wide, on the
   wash's middle colour (`expo-splash-screen` in `app.json`).
+- **Update required** uses the sign-in backdrop, drifting mark included: Emilia
+  with an inked thought cloud full of question marks (still under Reduce Motion),
+  and one button.
 - **Onboarding is not a card to dismiss.** It takes the full screen, with no
   swipe, close button or Android back; only its own actions ("Later" included)
   leave it.
