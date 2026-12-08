@@ -127,6 +127,21 @@ describe("Project photo fields (H16)", () => {
     expect(rows).toHaveLength(0);
   });
 
+  it("applies a file field's allowed types and keeps PDFs without a thumbnail (H16)", async () => {
+    await pool.query(
+      `INSERT INTO project_form_versions(template) VALUES('[{"key":"deck","kind":"file","allowed_file_types":["application/pdf"],"label":{"en":"Deck","es":"Deck","gl":"Deck"}},{"key":"logo","kind":"file","allowed_file_types":[".png"],"label":{"en":"Logo","es":"Logo","gl":"Logo"}}]')`,
+    );
+    const id = await create();
+    const image = await png("red");
+    expect((await upload(id, image, "a.png", "image/png", "deck")).statusCode).toBe(400);
+    const pdf = await upload(id, PDF, "deck.pdf", "application/pdf", "deck");
+    expect(pdf.statusCode, pdf.body).toBe(200);
+    expect(pdf.json()).toMatchObject({ mimeType: "application/pdf", thumbnailUrl: null });
+    const logo = await upload(id, image, "logo.png", "image/png", "logo");
+    expect(logo.statusCode, logo.body).toBe(200);
+    expect((await upload(id, PDF, "x.pdf", "application/pdf", "logo")).statusCode).toBe(400);
+  });
+
   it("serves the selected file variant only to readers allowed to see the draft (H16, H18)", async () => {
     const id = await create();
     const photo = await png("red");
