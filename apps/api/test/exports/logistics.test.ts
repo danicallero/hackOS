@@ -124,6 +124,26 @@ describe("activity attendance exports", () => {
   });
 });
 
+describe("activity export edition scope", () => {
+  it("refuses an activity of another edition (H54, H8)", async () => {
+    const staff = await createUserWithCapabilities([CAPABILITIES.EXPORTS_RUN]);
+    await pool.query(
+      `INSERT INTO editions (event_key, name, status) VALUES ('e2', 'E2', 'active')`,
+    );
+    const other = await createMeal("Other edition dinner");
+    await pool.query(`UPDATE activities SET event_key = 'e2' WHERE id = $1`, [other]);
+    await activityLog(await createUser(), other, staff);
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/exports/activities.csv",
+      headers: asUser(staff),
+      payload: { activity_ids: [other] },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+});
+
 describe("raw presence register export", () => {
   it("requires logistics:stats and excludes non-current subjects", async () => {
     const exportStaff = await createUserWithCapabilities([CAPABILITIES.EXPORTS_RUN]);
