@@ -1747,6 +1747,8 @@ architecture: [`mobile.md`](./mobile.md).**
   opens as a window onto the first screen. The
   screen loads behind the cover, which waits for its data (6 s at most), so there
   is no loading state after the transition. Reduce Motion crossfades.
+- **The launch screen is that cover at rest**: the white mark, 190 pt wide, on the
+  wash's middle colour (`expo-splash-screen` in `app.json`).
 - **Onboarding is not a card to dismiss.** It takes the full screen, with no
   swipe, close button or Android back; only its own actions ("Later" included)
   leave it.
