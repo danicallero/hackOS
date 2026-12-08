@@ -265,6 +265,99 @@ interface EventConfigRow {
   meal_plan_cutoff_hours: number;
 }
 
+type EventConfigBody = z.infer<typeof eventConfigBody>;
+
+// Fields where an explicit null clears the stored value.
+const CLEARABLE_FIELDS: ReadonlyArray<[keyof EventConfigRow, keyof EventConfigBody]> = [
+  ["name", "name"],
+  ["tagline", "tagline"],
+  ["event_starts_at", "eventStartsAt"],
+  ["event_ends_at", "eventEndsAt"],
+  ["hacking_starts_at", "hackingStartsAt"],
+  ["hacking_ends_at", "hackingEndsAt"],
+  ["show_start_countdown", "showStartCountdown"],
+  ["presence_auto_entry_at", "presenceAutoEntryAt"],
+  ["venue_name", "venueName"],
+  ["venue_latitude", "venueLatitude"],
+  ["venue_longitude", "venueLongitude"],
+  ["wifi_ssid", "wifiSsid"],
+  ["wifi_password", "wifiPassword"],
+  ["pass_back_fields", "passBackFields"],
+  ["pass_field_labels", "passFieldLabels"],
+  ["pass_field_visibility", "passFieldVisibility"],
+  ["require_sponsor_shirt_size", "requireSponsorShirtSize"],
+  ["require_sponsor_dietary", "requireSponsorDietary"],
+  ["require_staff_shirt_size", "requireStaffShirtSize"],
+  ["require_staff_dietary", "requireStaffDietary"],
+  ["shirt_sizes", "shirtSizes"],
+];
+
+// Required columns: null falls back to the stored value like undefined does.
+const REQUIRED_FIELDS: ReadonlyArray<[keyof EventConfigRow, keyof EventConfigBody]> = [
+  ["event_key", "eventKey"],
+  ["timezone", "timezone"],
+  ["presence_certainty_window_minutes", "presenceCertaintyWindowMinutes"],
+  ["meal_plan_cutoff_hours", "mealPlanCutoffHours"],
+];
+
+function applyConfigPatch(base: EventConfigRow, b: EventConfigBody): EventConfigRow {
+  const next: Record<string, unknown> = { ...base };
+  for (const [column, key] of CLEARABLE_FIELDS) if (b[key] !== undefined) next[column] = b[key];
+  for (const [column, key] of REQUIRED_FIELDS) next[column] = b[key] ?? base[column];
+  return next as unknown as EventConfigRow;
+}
+
+function assertEndAfterStart(start: string | null, end: string | null, window: string) {
+  if (start !== null && end !== null && new Date(end).getTime() <= new Date(start).getTime())
+    throw new BadRequestError(`${window}EndsAt must be after ${window}StartsAt`);
+}
+
+function assertVenueCoordinatesPaired(next: EventConfigRow) {
+  if ((next.venue_latitude === null) !== (next.venue_longitude === null))
+    throw new BadRequestError("venueLatitude and venueLongitude must be set together");
+}
+
+// H12: shirt sizes are stored as plain text on users, so dropping (or
+// renaming) one still in use would orphan those people's value.
+// Reordering is always safe — order is just array position.
+async function assertShirtSizesRemovable(client: Queryable, before: string[], after: string[]) {
+  const removedSizes = before.filter((s) => !after.includes(s));
+  if (removedSizes.length === 0) return;
+  const { rows: inUse } = await client.query<{ shirt_size: string; n: number }>(
+    `SELECT shirt_size, count(*)::int AS n FROM users
+      WHERE shirt_size = ANY($1::text[]) GROUP BY shirt_size ORDER BY shirt_size`,
+    [removedSizes],
+  );
+  if (inUse.length > 0) {
+    throw new ConflictError(
+      `Shirt sizes in use can't be removed: ${inUse.map((r) => `${r.shirt_size} (${r.n})`).join(", ")}`,
+      { shirtSizesInUse: inUse.map((r) => ({ value: r.shirt_size, count: r.n })) },
+    );
+  }
+}
+
+// Settings written outside the main upsert; columns are literals here, never request input.
+const EXTRA_SETTINGS: ReadonlyArray<[keyof EventConfigBody, string, string]> = [
+  ["projectDraftsOpenAt", "project_drafts_open_at", "$1"],
+  ["projectSubmissionsCloseAt", "project_submissions_close_at", "$1"],
+  ["projectDraftVisibility", "project_draft_visibility", "$1"],
+  ["projectGalleryOpensAt", "project_gallery_opens_at", "$1"],
+  ["projectGalleryAudience", "project_gallery_audience", "$1"],
+  ["projectMaxTeamSize", "project_max_team_size", "$1"],
+  ["passFrontFields", "pass_front_fields", "$1::jsonb"],
+  ["projectGithubRequired", "project_github_required", "$1"],
+];
+
+async function applyExtraSettings(client: Queryable, b: EventConfigBody) {
+  for (const [key, column, placeholder] of EXTRA_SETTINGS) {
+    const value = b[key];
+    if (value === undefined) continue;
+    await client.query(`UPDATE event_config SET ${column}=${placeholder} WHERE id=1`, [
+      key === "passFrontFields" ? JSON.stringify(value) : value,
+    ]);
+  }
+}
+
 async function readConfig(db: Queryable = pool): Promise<EventConfigRow> {
   const { rows } = await db.query(
     `SELECT event_key, name, tagline, timezone, event_starts_at, event_ends_at,
@@ -457,92 +550,11 @@ export function registerEventRoutes(app: FastifyInstance): void {
           b.eventKey !== undefined && b.eventKey !== current.event_key
             ? await readConfig(client)
             : current;
-        const next = {
-          event_key: b.eventKey ?? base.event_key,
-          name: b.name === undefined ? base.name : b.name,
-          tagline: b.tagline === undefined ? base.tagline : b.tagline,
-          timezone: b.timezone ?? base.timezone,
-          event_starts_at: b.eventStartsAt === undefined ? base.event_starts_at : b.eventStartsAt,
-          event_ends_at: b.eventEndsAt === undefined ? base.event_ends_at : b.eventEndsAt,
-          hacking_starts_at:
-            b.hackingStartsAt === undefined ? base.hacking_starts_at : b.hackingStartsAt,
-          hacking_ends_at: b.hackingEndsAt === undefined ? base.hacking_ends_at : b.hackingEndsAt,
-          show_start_countdown:
-            b.showStartCountdown === undefined ? base.show_start_countdown : b.showStartCountdown,
-          presence_auto_entry_at:
-            b.presenceAutoEntryAt === undefined
-              ? base.presence_auto_entry_at
-              : b.presenceAutoEntryAt,
-          presence_certainty_window_minutes:
-            b.presenceCertaintyWindowMinutes ?? base.presence_certainty_window_minutes,
-          venue_name: b.venueName === undefined ? base.venue_name : b.venueName,
-          venue_latitude: b.venueLatitude === undefined ? base.venue_latitude : b.venueLatitude,
-          venue_longitude: b.venueLongitude === undefined ? base.venue_longitude : b.venueLongitude,
-          wifi_ssid: b.wifiSsid === undefined ? base.wifi_ssid : b.wifiSsid,
-          wifi_password: b.wifiPassword === undefined ? base.wifi_password : b.wifiPassword,
-          pass_back_fields:
-            b.passBackFields === undefined ? base.pass_back_fields : b.passBackFields,
-          pass_field_labels:
-            b.passFieldLabels === undefined ? base.pass_field_labels : b.passFieldLabels,
-          pass_field_visibility:
-            b.passFieldVisibility === undefined
-              ? base.pass_field_visibility
-              : b.passFieldVisibility,
-          require_sponsor_shirt_size:
-            b.requireSponsorShirtSize === undefined
-              ? base.require_sponsor_shirt_size
-              : b.requireSponsorShirtSize,
-          require_sponsor_dietary:
-            b.requireSponsorDietary === undefined
-              ? base.require_sponsor_dietary
-              : b.requireSponsorDietary,
-          require_staff_shirt_size:
-            b.requireStaffShirtSize === undefined
-              ? base.require_staff_shirt_size
-              : b.requireStaffShirtSize,
-          require_staff_dietary:
-            b.requireStaffDietary === undefined
-              ? base.require_staff_dietary
-              : b.requireStaffDietary,
-          shirt_sizes: b.shirtSizes === undefined ? base.shirt_sizes : b.shirtSizes,
-          meal_plan_cutoff_hours: b.mealPlanCutoffHours ?? base.meal_plan_cutoff_hours,
-        };
-
-        if (
-          next.hacking_starts_at !== null &&
-          next.hacking_ends_at !== null &&
-          new Date(next.hacking_ends_at).getTime() <= new Date(next.hacking_starts_at).getTime()
-        ) {
-          throw new BadRequestError("hackingEndsAt must be after hackingStartsAt");
-        }
-        // H12: shirt sizes are stored as plain text on users, so dropping (or
-        // renaming) one still in use would orphan those people's value.
-        // Reordering is always safe — order is just array position.
-        const removedSizes = base.shirt_sizes.filter((s) => !next.shirt_sizes.includes(s));
-        if (removedSizes.length > 0) {
-          const { rows: inUse } = await client.query<{ shirt_size: string; n: number }>(
-            `SELECT shirt_size, count(*)::int AS n FROM users
-              WHERE shirt_size = ANY($1::text[]) GROUP BY shirt_size ORDER BY shirt_size`,
-            [removedSizes],
-          );
-          if (inUse.length > 0) {
-            throw new ConflictError(
-              `Shirt sizes in use can't be removed: ${inUse.map((r) => `${r.shirt_size} (${r.n})`).join(", ")}`,
-              { shirtSizesInUse: inUse.map((r) => ({ value: r.shirt_size, count: r.n })) },
-            );
-          }
-        }
-        if (
-          next.event_starts_at !== null &&
-          next.event_ends_at !== null &&
-          new Date(next.event_ends_at).getTime() <= new Date(next.event_starts_at).getTime()
-        ) {
-          throw new BadRequestError("eventEndsAt must be after eventStartsAt");
-        }
-        if ((next.venue_latitude === null) !== (next.venue_longitude === null)) {
-          throw new BadRequestError("venueLatitude and venueLongitude must be set together");
-        }
-
+        const next = applyConfigPatch(base, b);
+        assertEndAfterStart(next.hacking_starts_at, next.hacking_ends_at, "hacking");
+        await assertShirtSizesRemovable(client, base.shirt_sizes, next.shirt_sizes);
+        assertEndAfterStart(next.event_starts_at, next.event_ends_at, "event");
+        assertVenueCoordinatesPaired(next);
         const { rows } = await client.query(
           `INSERT INTO event_config
             (id, name, tagline, timezone, event_starts_at, event_ends_at,
@@ -619,38 +631,7 @@ export function registerEventRoutes(app: FastifyInstance): void {
             next.event_key,
           ],
         );
-        if (b.projectDraftsOpenAt !== undefined)
-          await client.query("UPDATE event_config SET project_drafts_open_at=$1 WHERE id=1", [
-            b.projectDraftsOpenAt,
-          ]);
-        if (b.projectSubmissionsCloseAt !== undefined)
-          await client.query("UPDATE event_config SET project_submissions_close_at=$1 WHERE id=1", [
-            b.projectSubmissionsCloseAt,
-          ]);
-        if (b.projectDraftVisibility !== undefined)
-          await client.query("UPDATE event_config SET project_draft_visibility=$1 WHERE id=1", [
-            b.projectDraftVisibility,
-          ]);
-        if (b.projectGalleryOpensAt !== undefined)
-          await client.query("UPDATE event_config SET project_gallery_opens_at=$1 WHERE id=1", [
-            b.projectGalleryOpensAt,
-          ]);
-        if (b.projectGalleryAudience !== undefined)
-          await client.query("UPDATE event_config SET project_gallery_audience=$1 WHERE id=1", [
-            b.projectGalleryAudience,
-          ]);
-        if (b.projectMaxTeamSize !== undefined)
-          await client.query("UPDATE event_config SET project_max_team_size=$1 WHERE id=1", [
-            b.projectMaxTeamSize,
-          ]);
-        if (b.passFrontFields !== undefined)
-          await client.query("UPDATE event_config SET pass_front_fields=$1::jsonb WHERE id=1", [
-            JSON.stringify(b.passFrontFields),
-          ]);
-        if (b.projectGithubRequired !== undefined)
-          await client.query("UPDATE event_config SET project_github_required=$1 WHERE id=1", [
-            b.projectGithubRequired,
-          ]);
+        await applyExtraSettings(client, b);
         const phaseCheck = await client.query(
           `SELECT COALESCE(project_submissions_close_at,hacking_ends_at) < COALESCE(project_drafts_open_at,hacking_starts_at) AS invalid FROM event_config WHERE id=1`,
         );
