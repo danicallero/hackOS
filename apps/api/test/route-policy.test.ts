@@ -266,4 +266,80 @@ describe("RouteAccessPolicy infrastructure", () => {
       ),
     ).toThrow("only for token access");
   });
+
+  it("rejects the remaining malformed shapes at registration", () => {
+    const app = Fastify();
+    apps.push(app);
+    registerRoutePolicyInfrastructure(app);
+    const route = (url: string, policy: unknown) =>
+      app.get(url, { config: { routeAccessPolicy: policy as RouteAccessPolicy } }, async () => ({
+        ok: true,
+      }));
+
+    expect(() => route("/api/m/null", {})).toThrow("invalid policy metadata");
+    expect(() => route("/api/m/ev", { kind: "authenticated", emailVerification: "x" })).toThrow(
+      "invalid email-verification requirement",
+    );
+    expect(() => route("/api/m/edition", { kind: "authenticated", edition: "x" })).toThrow(
+      "invalid edition scope",
+    );
+    expect(() =>
+      route("/api/m/mixed", { kind: "capability", capability: "users:read", allOf: [1] }),
+    ).toThrow("malformed capability policy");
+    expect(() =>
+      route("/api/m/two", { kind: "capability", capability: "users:read", anyOf: ["users:read"] }),
+    ).toThrow("exactly one");
+    expect(() => route("/api/m/none", { kind: "capability" })).toThrow("exactly one");
+    expect(() => route("/api/m/empty", { kind: "capability", allOf: [] })).toThrow(
+      "empty capability policy",
+    );
+    expect(() => route("/api/m/ctx-empty", { kind: "contextual", policy: "" })).toThrow(
+      "empty contextual policy",
+    );
+    expect(() =>
+      route("/api/m/ctx-field", {
+        kind: "contextual",
+        policy: "p",
+        resource: { source: "params", field: "a..b" },
+      }),
+    ).toThrow("invalid contextual resource field");
+    expect(() =>
+      route("/api/m/ctx-source", {
+        kind: "contextual",
+        policy: "p",
+        resource: { source: "cookie", field: "id" },
+      }),
+    ).toThrow("invalid contextual resource source");
+  });
+
+  it("describes every policy kind", () => {
+    expect(describeRoutePolicy({ kind: "public", anonymousCategory: "health" })).toBe(
+      "public:health",
+    );
+    expect(describeRoutePolicy({ kind: "token", policy: "passkit" })).toBe("token:passkit");
+    expect(describeRoutePolicy({ kind: "authenticated" })).toBe("authenticated");
+    expect(describeRoutePolicy({ kind: "capability", capability: "users:read" })).toBe(
+      "capability:users:read",
+    );
+    expect(describeRoutePolicy({ kind: "capability", allOf: ["users:read", "users:write"] })).toBe(
+      "capability:allOf(users:read,users:write)",
+    );
+    expect(describeRoutePolicy({ kind: "capability", anyOf: ["users:read"] })).toBe(
+      "capability:anyOf(users:read)",
+    );
+    expect(
+      describeRoutePolicy(
+        {
+          kind: "contextual",
+          policy: "p",
+          resource: { source: "params", field: "id" },
+          edition: "global",
+        },
+        "GET",
+      ),
+    ).toBe("contextual:p (params.id) + edition:global");
+    expect(describeRoutePolicy({ kind: "contextual", policy: "p" }, "POST")).toBe(
+      "contextual:p + email-verification:caller",
+    );
+  });
 });

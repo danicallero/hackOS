@@ -51,7 +51,7 @@ describe("form answer reasons (H11, H16, #996)", () => {
 describe("form answer kind checks (H11, H12, H56)", () => {
   const options = [{ value: "a", label }];
   const city = { city: "Vigo", province: "Pontevedra", country: "España" };
-  const text = (validation: TemplateField["validation"]) => ({ kind: "text", validation });
+  const text = (validation: TemplateField["validation"]) => ({ kind: "text" as const, validation });
   const cases: [string, Partial<TemplateField>, unknown, string | undefined][] = [
     ["number ok", { kind: "number" }, 3, undefined],
     ["number wrong type", { kind: "number" }, "3", "MUST_BE_NUMBER"],

@@ -116,129 +116,126 @@ function isApplicationRoute(route: RouteOptions): boolean {
   return isProbePath(route.url) || route.url.startsWith("/api/");
 }
 
+function policyError(route: RouteOptions, problem: string): Error {
+  return new Error(`Route ${String(route.method)} ${route.url} ${problem}`);
+}
+
+const EMAIL_VERIFICATION_VALUES: readonly string[] = ["caller", "target", "none"];
+const EDITION_SCOPES: readonly string[] = ["scoped", "current", "global", "self-service"];
+const PUBLIC_CATEGORIES: readonly string[] = [
+  "health",
+  "metrics",
+  "public-content",
+  "public-announcement",
+  "public-tv",
+  "public-invalidation",
+  "telemetry",
+];
+const CONTEXTUAL_RESOURCE_SOURCES: readonly string[] = ["params", "query", "body"];
+
+function assertVerificationAndEdition(policy: RouteAccessPolicy, route: RouteOptions): void {
+  const { emailVerification, edition } = policy;
+  if (emailVerification !== undefined && !EMAIL_VERIFICATION_VALUES.includes(emailVerification)) {
+    throw policyError(route, "has an invalid email-verification requirement");
+  }
+  if (emailVerification === "caller" && (policy.kind === "public" || policy.kind === "token")) {
+    throw policyError(route, `cannot require caller email verification for ${policy.kind} access`);
+  }
+  if (edition !== undefined && !EDITION_SCOPES.includes(edition)) {
+    throw policyError(route, "has an invalid edition scope");
+  }
+  if (emailVerification === "target" && policy.kind !== "token") {
+    throw policyError(route, "can require target email verification only for token access");
+  }
+}
+
+function isBlank(value: unknown): boolean {
+  return typeof value !== "string" || value.trim().length === 0;
+}
+
+function declaredCapabilities(policy: CapabilityPolicy): readonly Capability[] {
+  return policy.capability
+    ? [policy.capability]
+    : [...(policy.allOf ?? []), ...(policy.anyOf ?? [])];
+}
+
+function hasMalformedCapabilityShape(policy: CapabilityPolicy): boolean {
+  if (policy.capability !== undefined && typeof policy.capability !== "string") return true;
+  if (policy.allOf !== undefined && !Array.isArray(policy.allOf)) return true;
+  if (policy.anyOf !== undefined && !Array.isArray(policy.anyOf)) return true;
+  return [...(policy.allOf ?? []), ...(policy.anyOf ?? [])].some(
+    (capability) => typeof capability !== "string",
+  );
+}
+
+function assertCapabilityPolicy(policy: CapabilityPolicy, route: RouteOptions): void {
+  if (hasMalformedCapabilityShape(policy)) {
+    throw policyError(route, "has malformed capability policy");
+  }
+  const alternatives = [policy.capability, policy.allOf, policy.anyOf].filter(
+    (value) => value !== undefined,
+  );
+  if (alternatives.length !== 1) {
+    throw policyError(route, "must declare exactly one capability, allOf, or anyOf policy");
+  }
+  const declared = declaredCapabilities(policy);
+  if (declared.length === 0) throw policyError(route, "has an empty capability policy");
+  const unknown = declared.filter((capability) => !ALL_CAPABILITIES.includes(capability));
+  if (unknown.length > 0) {
+    throw policyError(route, `declares unknown capability ${unknown.join(", ")}`);
+  }
+}
+
+function assertContextualResource(resource: ContextualResourceLocator, route: RouteOptions): void {
+  if (
+    typeof resource !== "object" ||
+    resource === null ||
+    !CONTEXTUAL_RESOURCE_SOURCES.includes(resource.source)
+  ) {
+    throw policyError(route, "has an invalid contextual resource source");
+  }
+  if (
+    isBlank(resource.field) ||
+    resource.field.split(".").some((segment) => segment.length === 0)
+  ) {
+    throw policyError(route, "has an invalid contextual resource field");
+  }
+}
+
+type PolicyOfKind<K extends RouteAccessPolicy["kind"]> = Extract<RouteAccessPolicy, { kind: K }>;
+type CapabilityPolicy = PolicyOfKind<"capability">;
+
+type KindValidators = {
+  [K in RouteAccessPolicy["kind"]]: (policy: PolicyOfKind<K>, route: RouteOptions) => void;
+};
+
+const KIND_VALIDATORS: KindValidators = {
+  public: (policy, route) => {
+    if (!PUBLIC_CATEGORIES.includes(policy.anonymousCategory)) {
+      throw policyError(route, "has an invalid public category");
+    }
+  },
+  token: (policy, route) => {
+    if (isBlank(policy.policy)) throw policyError(route, "has an empty token policy");
+  },
+  authenticated: () => {},
+  capability: assertCapabilityPolicy,
+  contextual: (policy, route) => {
+    if (isBlank(policy.policy)) throw policyError(route, "has an empty contextual policy");
+    if (policy.resource !== undefined) assertContextualResource(policy.resource, route);
+  },
+};
+
 function validatePolicy(policy: RouteAccessPolicy, route: RouteOptions): void {
   if (!policy || typeof policy !== "object" || !("kind" in policy)) {
-    throw new Error(`Route ${String(route.method)} ${route.url} has invalid policy metadata`);
+    throw policyError(route, "has invalid policy metadata");
   }
-  if (
-    policy.emailVerification !== undefined &&
-    !["caller", "target", "none"].includes(policy.emailVerification)
-  ) {
-    throw new Error(
-      `Route ${String(route.method)} ${route.url} has an invalid email-verification requirement`,
-    );
-  }
-  if (
-    policy.emailVerification === "caller" &&
-    (policy.kind === "public" || policy.kind === "token")
-  ) {
-    throw new Error(
-      `Route ${String(route.method)} ${route.url} cannot require caller email verification for ${policy.kind} access`,
-    );
-  }
-  if (
-    policy.edition !== undefined &&
-    !["scoped", "current", "global", "self-service"].includes(policy.edition)
-  ) {
-    throw new Error(`Route ${String(route.method)} ${route.url} has an invalid edition scope`);
-  }
-  if (policy.emailVerification === "target" && policy.kind !== "token") {
-    throw new Error(
-      `Route ${String(route.method)} ${route.url} can require target email verification only for token access`,
-    );
-  }
-  if (policy.kind === "public") {
-    if (
-      ![
-        "health",
-        "metrics",
-        "public-content",
-        "public-announcement",
-        "public-tv",
-        "public-invalidation",
-        "telemetry",
-      ].includes(policy.anonymousCategory)
-    ) {
-      throw new Error(`Route ${String(route.method)} ${route.url} has an invalid public category`);
-    }
-    return;
-  }
-
-  if (policy.kind === "token") {
-    if (typeof policy.policy !== "string" || policy.policy.trim().length === 0) {
-      throw new Error(`Route ${String(route.method)} ${route.url} has an empty token policy`);
-    }
-    return;
-  }
-
-  if (policy.kind === "authenticated") return;
-
-  if (policy.kind === "capability") {
-    if (
-      (policy.capability !== undefined && typeof policy.capability !== "string") ||
-      (policy.allOf !== undefined && !Array.isArray(policy.allOf)) ||
-      (policy.anyOf !== undefined && !Array.isArray(policy.anyOf)) ||
-      [...(policy.allOf ?? []), ...(policy.anyOf ?? [])].some(
-        (capability) => typeof capability !== "string",
-      )
-    ) {
-      throw new Error(`Route ${String(route.method)} ${route.url} has malformed capability policy`);
-    }
-    const alternatives = [policy.capability, policy.allOf, policy.anyOf].filter(
-      (value) => value !== undefined,
-    );
-    if (alternatives.length !== 1) {
-      throw new Error(
-        `Route ${String(route.method)} ${route.url} must declare exactly one capability, allOf, or anyOf policy`,
-      );
-    }
-    if (
-      (policy.allOf?.length ?? 0) === 0 &&
-      (policy.anyOf?.length ?? 0) === 0 &&
-      !policy.capability
-    ) {
-      throw new Error(`Route ${String(route.method)} ${route.url} has an empty capability policy`);
-    }
-    const declared = policy.capability
-      ? [policy.capability]
-      : [...(policy.allOf ?? []), ...(policy.anyOf ?? [])];
-    const unknown = declared.filter((capability) => !ALL_CAPABILITIES.includes(capability));
-    if (unknown.length > 0) {
-      throw new Error(
-        `Route ${String(route.method)} ${route.url} declares unknown capability ${unknown.join(", ")}`,
-      );
-    }
-    return;
-  }
-
-  if (policy.kind === "contextual") {
-    if (typeof policy.policy !== "string" || policy.policy.trim().length === 0) {
-      throw new Error(`Route ${String(route.method)} ${route.url} has an empty contextual policy`);
-    }
-    if (policy.resource === undefined) return;
-
-    if (
-      typeof policy.resource !== "object" ||
-      policy.resource === null ||
-      !["params", "query", "body"].includes(policy.resource.source)
-    ) {
-      throw new Error(
-        `Route ${String(route.method)} ${route.url} has an invalid contextual resource source`,
-      );
-    }
-    if (
-      typeof policy.resource.field !== "string" ||
-      policy.resource.field.trim().length === 0 ||
-      policy.resource.field.split(".").some((segment) => segment.length === 0)
-    ) {
-      throw new Error(
-        `Route ${String(route.method)} ${route.url} has an invalid contextual resource field`,
-      );
-    }
-    return;
-  }
-
-  throw new Error(`Route ${String(route.method)} ${route.url} has unknown policy kind`);
+  assertVerificationAndEdition(policy, route);
+  const validate = Object.hasOwn(KIND_VALIDATORS, policy.kind)
+    ? (KIND_VALIDATORS[policy.kind] as (p: RouteAccessPolicy, r: RouteOptions) => void)
+    : undefined;
+  if (!validate) throw policyError(route, "has unknown policy kind");
+  validate(policy, route);
 }
 
 /** Adds the route-policy ledger and mandatory enforcement hook. */
@@ -320,24 +317,29 @@ export function emailVerificationForRoute(
   return "none";
 }
 
+function describeCapabilityPolicy(policy: CapabilityPolicy): string {
+  if (policy.capability) return `capability:${policy.capability}`;
+  if (policy.allOf) return `capability:allOf(${policy.allOf.join(",")})`;
+  return `capability:anyOf(${policy.anyOf?.join(",")})`;
+}
+
+function describeContextualPolicy(policy: PolicyOfKind<"contextual">): string {
+  const resource = policy.resource ? ` (${policy.resource.source}.${policy.resource.field})` : "";
+  return `contextual:${policy.policy}${resource}`;
+}
+
+const KIND_DESCRIBERS: { [K in RouteAccessPolicy["kind"]]: (policy: PolicyOfKind<K>) => string } = {
+  public: (policy) => `public:${policy.anonymousCategory}`,
+  token: (policy) => `token:${policy.policy}`,
+  authenticated: () => "authenticated",
+  capability: describeCapabilityPolicy,
+  contextual: describeContextualPolicy,
+};
+
 /** Stable, human-readable representation shared by the audit script and tests. */
 export function describeRoutePolicy(policy: RouteAccessPolicy, method?: string): string {
-  const description = (() => {
-    switch (policy.kind) {
-      case "public":
-        return `public:${policy.anonymousCategory}`;
-      case "token":
-        return `token:${policy.policy}`;
-      case "authenticated":
-        return "authenticated";
-      case "capability":
-        if (policy.capability) return `capability:${policy.capability}`;
-        if (policy.allOf) return `capability:allOf(${policy.allOf.join(",")})`;
-        return `capability:anyOf(${policy.anyOf?.join(",")})`;
-      case "contextual":
-        return `contextual:${policy.policy}${policy.resource ? ` (${policy.resource.source}.${policy.resource.field})` : ""}`;
-    }
-  })();
+  const describe = KIND_DESCRIBERS[policy.kind] as (p: RouteAccessPolicy) => string;
+  const description = describe(policy);
   const requirement = method ? emailVerificationForRoute(method, policy) : policy.emailVerification;
   const explicitRequirement = policy.emailVerification !== undefined;
   const withVerification =
