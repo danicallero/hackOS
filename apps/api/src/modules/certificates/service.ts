@@ -175,19 +175,22 @@ async function readApproval(
     : null;
 }
 
+function shortfallReason(settings: CertificateSettings, hours: number): EligibilityReason | null {
+  if (settings.minHours == null) return "not_available";
+  return hours < settings.minHours || hours <= 0 ? "hours_not_met" : null;
+}
+
+function hoursNeedReview(settings: CertificateSettings, hours: number): boolean {
+  return settings.minReviewHours != null && hours > 0 && hours >= settings.minReviewHours;
+}
+
 function evaluate(
   settings: CertificateSettings,
   hours: number,
   approval: CertificateApproval | null = null,
 ): Eligibility {
-  let reason: EligibilityReason | null = null;
-  const reviewRequired =
-    !approval && settings.minReviewHours != null && hours > 0 && hours >= settings.minReviewHours;
-  if (!approval) {
-    if (settings.minHours == null) reason = "not_available";
-    else if (hours < settings.minHours || hours <= 0) reason = "hours_not_met";
-    if (reason && reviewRequired) reason = "review_required";
-  }
+  const shortfall = approval ? null : shortfallReason(settings, hours);
+  const reason = shortfall && hoursNeedReview(settings, hours) ? "review_required" : shortfall;
   return {
     hours,
     eligible: reason === null,
@@ -316,6 +319,15 @@ interface GateFacts {
   presented: Presentations;
 }
 
+async function eventEndsAt(
+  db: pg.Pool | pg.PoolClient,
+  facts?: GateFacts,
+): Promise<Date | null | undefined> {
+  if (facts) return facts.eventEndsAt;
+  const { rows } = await db.query(`SELECT event_ends_at FROM (${EVENT_INFO_SQL}) event_info`);
+  return rows[0]?.event_ends_at;
+}
+
 /**
  * Requirements a type adds to the shared hours policy, for someone who is not
  * exempt: wait for the event to end, then presenting to the required jury. A
@@ -329,10 +341,7 @@ async function typeGate(
   facts?: GateFacts,
 ): Promise<GateReason | null> {
   if (definition.requiresEventEnd) {
-    const ends = facts
-      ? facts.eventEndsAt
-      : ((await db.query(`SELECT event_ends_at FROM (${EVENT_INFO_SQL}) event_info`)).rows[0]
-          ?.event_ends_at as Date | null | undefined);
+    const ends = await eventEndsAt(db, facts);
     if (!ends || ends.getTime() > Date.now()) return "event_not_ended";
   }
   if (definition.demoRequirement === "none" || approved) return null;
@@ -393,18 +402,13 @@ function reasonError(reason: GateReason): ConflictError {
   );
 }
 
-async function buildSnapshot(
+async function readSnapshotPerson(
   db: pg.Pool | pg.PoolClient,
   userId: number | null,
-  locale: CertificateLocale,
-  hours: number,
-  issuer: { issuerName: string; issuerTaxId: string | null },
-  guestName?: string,
-  preloaded?: { person: Record<string, unknown>; activities: { name: string; at: string }[] },
-): Promise<CertificateSnapshot> {
-  const { rows: people } = preloaded
-    ? { rows: [preloaded.person] }
-    : userId == null
+  guestName: string | undefined,
+): Promise<pg.QueryResultRow | undefined> {
+  const { rows } =
+    userId == null
       ? await db.query(
           `SELECT $1::text AS name, NULL::text AS surname, name AS event_name, venue_name, timezone, event_starts_at, event_ends_at FROM (${EVENT_INFO_SQL}) event_info`,
           [guestName],
@@ -417,7 +421,19 @@ async function buildSnapshot(
         AND u.account_state = 'active' AND u.anonymized_at IS NULL`,
           [userId],
         );
-  const person = people[0];
+  return rows[0];
+}
+
+async function buildSnapshot(
+  db: pg.Pool | pg.PoolClient,
+  userId: number | null,
+  locale: CertificateLocale,
+  hours: number,
+  issuer: { issuerName: string; issuerTaxId: string | null },
+  guestName?: string,
+  preloaded?: { person: Record<string, unknown>; activities: { name: string; at: string }[] },
+): Promise<CertificateSnapshot> {
+  const person = preloaded?.person ?? (await readSnapshotPerson(db, userId, guestName));
   if (!person) throw new NotFoundError("User not found");
   if (!person.event_starts_at || !person.event_ends_at) {
     throw new ConflictError("The event dates are not set", {
@@ -621,19 +637,30 @@ export function assertIdentification(
   storedDni: string | null | undefined,
 ) {
   const hasDocument = Boolean(opts.documentNumber?.trim() || storedDni);
-  if (
-    definition.identityPolicy === "required" &&
-    (opts.includeIdentification === false || !hasDocument)
-  )
+  assertIdentificationAvailable(definition, opts.includeIdentification, hasDocument);
+  assertDocumentInputAllowed(definition, opts);
+}
+
+function assertIdentificationAvailable(
+  definition: Pick<CertificateType, "identityPolicy">,
+  includeIdentification: boolean | undefined,
+  hasDocument: boolean,
+) {
+  if (definition.identityPolicy === "required" && (includeIdentification === false || !hasDocument))
     throw new BadRequestError("This certificate type requires identification");
-  if (opts.includeIdentification === true && !hasDocument)
+  if (includeIdentification === true && !hasDocument)
     throw new BadRequestError("Identification was selected but no document number is available");
+}
+
+function assertDocumentInputAllowed(
+  definition: Pick<CertificateType, "identityPolicy">,
+  opts: Pick<IssueOptions, "includeIdentification" | "documentKind" | "documentNumber">,
+) {
   if (opts.documentKind && !opts.documentNumber)
     throw new BadRequestError("A document type requires an explicit document number");
-  if (
-    (definition.identityPolicy === "none" || opts.includeIdentification === false) &&
-    opts.documentNumber
-  )
+  const collectsIdentification =
+    definition.identityPolicy !== "none" && opts.includeIdentification !== false;
+  if (!collectsIdentification && opts.documentNumber)
     throw new BadRequestError("This certificate type does not collect identification");
 }
 
@@ -658,16 +685,21 @@ async function attendanceHours(
   exempt: boolean,
 ): Promise<number> {
   if (!definition.attendancePolicy || opts.userId == null) return opts.hours;
-  const { hours } = pre
-    ? { hours: pre.hours }
-    : await userHours(opts.userId, { actorId: null, verifiedOnly: true });
-  if (exempt) {
-    const certified = approval?.certifiedHours ?? settings.awardHours ?? hours;
-    // An exempt person still needs a number to state when the document says hours.
-    if (definition.legacyVariant === "hours" && !(certified > 0))
-      throw reasonError("hours_not_met");
-    return certified;
-  }
+  const hours = pre
+    ? pre.hours
+    : (await userHours(opts.userId, { actorId: null, verifiedOnly: true })).hours;
+  if (!exempt) return eligibleHours(settings, hours, approval);
+  const certified = approval?.certifiedHours ?? settings.awardHours ?? hours;
+  // An exempt person still needs a number to state when the document says hours.
+  if (definition.legacyVariant === "hours" && !(certified > 0)) throw reasonError("hours_not_met");
+  return certified;
+}
+
+function eligibleHours(
+  settings: CertificateSettings,
+  hours: number,
+  approval: CertificateApproval | null,
+): number {
   const eligibility = evaluate(settings, hours, approval);
   if (!eligibility.eligible && eligibility.reason) throw reasonError(eligibility.reason);
   return eligibility.certifiedHours ?? hours;
@@ -702,6 +734,19 @@ function renderTemplateBody(
   return body.replace(/\{([^{}]+)\}/g, (_match, key: string) => fields[key] ?? "");
 }
 
+function stampPolicyFlags(
+  snapshot: CertificateSnapshot,
+  definition: CertificateType,
+  opts: Pick<IssueOptions, "userId">,
+  facts: { approved: boolean; settings: Pick<CertificateSettings, "awardHours"> },
+) {
+  if (facts.approved || (definition.attendancePolicy && opts.userId == null))
+    snapshot.manuallyCertified = true;
+  if (definition.attendancePolicy && facts.settings.awardHours != null)
+    snapshot.certifiedAward = true;
+  snapshot.attendancePolicy = definition.attendancePolicy;
+}
+
 /** Freezes the type's wording and policy flags onto the snapshot the document is drawn from. */
 export function stampWording(
   snapshot: CertificateSnapshot,
@@ -713,11 +758,7 @@ export function stampWording(
   activityName: string,
   facts: { approved: boolean; settings: Pick<CertificateSettings, "awardHours"> },
 ) {
-  if (facts.approved || (definition.attendancePolicy && opts.userId == null))
-    snapshot.manuallyCertified = true;
-  if (definition.attendancePolicy && facts.settings.awardHours != null)
-    snapshot.certifiedAward = true;
-  snapshot.attendancePolicy = definition.attendancePolicy;
+  stampPolicyFlags(snapshot, definition, opts, facts);
   snapshot.typeName = definition.name[opts.locale];
   snapshot.templateTitle = definition.title[opts.locale];
   snapshot.identityPolicy =
@@ -777,6 +818,143 @@ async function reuseOrSupersedeLive(
   return null;
 }
 
+async function prepareApproval(
+  client: pg.PoolClient,
+  opts: IssueOptions,
+  definition: CertificateType,
+): Promise<CertificateApproval | null> {
+  if (opts.userId == null) return null;
+  if (opts.approval && opts.actorId != null) {
+    await recordApproval(
+      client,
+      opts.actorId,
+      opts.userId,
+      opts.approval.certifiedHours,
+      opts.approval.reason,
+    );
+  }
+  return definition.attendancePolicy ? readApproval(opts.userId, client) : null;
+}
+
+async function isExempt(
+  client: pg.PoolClient,
+  definition: CertificateType,
+  opts: IssueOptions,
+  pre: BulkRecipient | undefined,
+): Promise<boolean> {
+  if (opts.userId == null) return false;
+  return pre ? pre.exempt : isExemptRecipient(definition, opts.userId, client);
+}
+
+async function assertTypeGateMet(
+  client: pg.PoolClient,
+  definition: CertificateType,
+  opts: IssueOptions,
+  pre: BulkRecipient | undefined,
+  hasApproval: boolean,
+): Promise<void> {
+  if (opts.userId == null) return;
+  const gate = await typeGate(definition, opts.userId, client, hasApproval, pre?.gate);
+  // Staff may skip these requirements for one person by giving a reason.
+  const staffOverride = opts.source === "staff" && opts.overrideReason;
+  if (gate && !staffOverride) throw reasonError(gate);
+}
+
+async function composeSnapshot(
+  client: pg.PoolClient,
+  settings: CertificateSettings,
+  definition: CertificateType,
+  opts: IssueOptions,
+  pre: BulkRecipient | undefined,
+  facts: { hours: number; approved: boolean; activityName: string },
+): Promise<CertificateSnapshot> {
+  const snapshot = await buildSnapshot(
+    client,
+    opts.userId,
+    opts.locale,
+    facts.hours,
+    settings,
+    opts.guestName,
+    pre && { person: pre.person, activities: pre.activities },
+  );
+  if (definition.legacyVariant === "activities" && snapshot.activities.length === 0)
+    throw new ConflictError("There are no attended activities to list", {
+      code: ERROR_REASONS.CERTIFICATE_NO_ACTIVITIES,
+    });
+  stampWording(snapshot, definition, opts, facts.activityName, {
+    approved: facts.approved,
+    settings,
+  });
+  return snapshot;
+}
+
+async function readLiveCertificate(
+  client: pg.PoolClient,
+  opts: IssueOptions,
+  definition: CertificateType,
+  activityName: string,
+): Promise<CertificateRow> {
+  const { rows } = await client.query(
+    `SELECT ${COLUMNS} FROM attendance_certificates
+      WHERE user_id = $1 AND type_id = $2 AND locale = $3 AND activity_name=$4 AND event_key = current_edition() AND revoked_at IS NULL AND superseded_at IS NULL`,
+    [opts.userId, definition.id, opts.locale, activityName],
+  );
+  return toRow(rows[0]);
+}
+
+/** The partial unique index makes concurrent requests converge on one live row. */
+async function insertOrReadLive(
+  client: pg.PoolClient,
+  opts: IssueOptions,
+  definition: CertificateType,
+  snapshot: CertificateSnapshot,
+  activityName: string,
+): Promise<CertificateRow & { created: boolean }> {
+  const { rows } = await client.query(
+    `INSERT INTO attendance_certificates
+       (code, user_id, variant, locale, source, override_reason, issued_by, snapshot, type_id, activity_name, recipient_name, recipient_document_kind, recipient_document_number)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+     ON CONFLICT (user_id, event_key, type_id, locale, activity_name) WHERE revoked_at IS NULL AND superseded_at IS NULL DO NOTHING
+     RETURNING ${COLUMNS}`,
+    [
+      randomBytes(18).toString("base64url"),
+      opts.userId,
+      opts.variant,
+      opts.locale,
+      opts.source,
+      opts.overrideReason ?? null,
+      opts.actorId,
+      JSON.stringify(snapshot),
+      definition.id,
+      activityName,
+      opts.guestName ?? null,
+      opts.documentKind ?? null,
+      opts.documentNumber?.trim() || null,
+    ],
+  );
+  if (!rows[0]) {
+    return {
+      ...(await readLiveCertificate(client, opts, definition, activityName)),
+      created: false,
+    };
+  }
+  await audit(client, {
+    actorId: opts.actorId,
+    entityType: "attendance_certificate",
+    entityId: rows[0].id,
+    action: "certificate.issue",
+    source: opts.source === "bulk" ? "admin" : "web",
+    after: {
+      userId: opts.userId,
+      typeId: definition.id,
+      variant: opts.variant,
+      source: opts.source,
+    },
+    reason: opts.overrideReason ?? undefined,
+  });
+  return { ...toRow(rows[0]), created: true };
+}
+
 /**
  * Inserts the certificate, or returns the live one for the same person and
  * variant and language (the partial unique index makes concurrent requests converge).
@@ -791,51 +969,15 @@ async function insertCertificate(
     if (!definition.enabled) throw new ConflictError("This certificate type is disabled");
     await assertRecipientAllowed(client, definition, opts, pre);
     assertIdentification(definition, opts, await storedDniFor(client, opts, pre));
-    if (opts.approval && opts.actorId != null && opts.userId != null)
-      await recordApproval(
-        client,
-        opts.actorId,
-        opts.userId,
-        opts.approval.certifiedHours,
-        opts.approval.reason,
-      );
-    const approval =
-      definition.attendancePolicy && opts.userId != null
-        ? await readApproval(opts.userId, client)
-        : null;
-    const exempt =
-      opts.userId != null &&
-      (pre ? pre.exempt : await isExemptRecipient(definition, opts.userId, client));
-    const certificateHours = await attendanceHours(
-      settings,
-      definition,
-      opts,
-      pre,
-      approval,
-      exempt,
-    );
-    if (opts.userId != null && !exempt) {
-      const gate = await typeGate(definition, opts.userId, client, approval != null, pre?.gate);
-      // Staff may skip these requirements for one person by giving a reason.
-      if (gate && !(opts.source === "staff" && opts.overrideReason)) throw reasonError(gate);
-    }
-    const snapshot = await buildSnapshot(
-      client,
-      opts.userId,
-      opts.locale,
-      certificateHours,
-      settings,
-      opts.guestName,
-      pre && { person: pre.person, activities: pre.activities },
-    );
-    if (definition.legacyVariant === "activities" && snapshot.activities.length === 0)
-      throw new ConflictError("There are no attended activities to list", {
-        code: ERROR_REASONS.CERTIFICATE_NO_ACTIVITIES,
-      });
+    const approval = await prepareApproval(client, opts, definition);
+    const exempt = await isExempt(client, definition, opts, pre);
+    const hours = await attendanceHours(settings, definition, opts, pre, approval, exempt);
+    if (!exempt) await assertTypeGateMet(client, definition, opts, pre, approval != null);
     const activityName = opts.activityName?.trim() ?? "";
-    stampWording(snapshot, definition, opts, activityName, {
+    const snapshot = await composeSnapshot(client, settings, definition, opts, pre, {
+      hours,
       approved: approval != null,
-      settings,
+      activityName,
     });
     if (opts.refresh && opts.userId != null) {
       const unchanged = await reuseOrSupersedeLive(
@@ -847,51 +989,7 @@ async function insertCertificate(
       );
       if (unchanged) return unchanged;
     }
-    const { rows } = await client.query(
-      `INSERT INTO attendance_certificates
-         (code, user_id, variant, locale, source, override_reason, issued_by, snapshot, type_id, activity_name, recipient_name, recipient_document_kind, recipient_document_number)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-       ON CONFLICT (user_id, event_key, type_id, locale, activity_name) WHERE revoked_at IS NULL AND superseded_at IS NULL DO NOTHING
-       RETURNING ${COLUMNS}`,
-      [
-        randomBytes(18).toString("base64url"),
-        opts.userId,
-        opts.variant,
-        opts.locale,
-        opts.source,
-        opts.overrideReason ?? null,
-        opts.actorId,
-        JSON.stringify(snapshot),
-        definition.id,
-        activityName,
-        opts.guestName ?? null,
-        opts.documentKind ?? null,
-        opts.documentNumber?.trim() || null,
-      ],
-    );
-    if (rows[0]) {
-      await audit(client, {
-        actorId: opts.actorId,
-        entityType: "attendance_certificate",
-        entityId: rows[0].id,
-        action: "certificate.issue",
-        source: opts.source === "bulk" ? "admin" : "web",
-        after: {
-          userId: opts.userId,
-          typeId: definition.id,
-          variant: opts.variant,
-          source: opts.source,
-        },
-        reason: opts.overrideReason ?? undefined,
-      });
-      return { ...toRow(rows[0]), created: true };
-    }
-    const { rows: live } = await client.query(
-      `SELECT ${COLUMNS} FROM attendance_certificates
-        WHERE user_id = $1 AND type_id = $2 AND locale = $3 AND activity_name=$4 AND event_key = current_edition() AND revoked_at IS NULL AND superseded_at IS NULL`,
-      [opts.userId, definition.id, opts.locale, activityName],
-    );
-    return { ...toRow(live[0]), created: false };
+    return insertOrReadLive(client, opts, definition, snapshot, activityName);
   });
 }
 
@@ -921,6 +1019,20 @@ export async function issueForSelf(
   });
 }
 
+function assertStaffAwardJustified(
+  input: { overrideReason?: string | null; certifiedHours?: number },
+  eligibility: Eligibility,
+): void {
+  const overridden = !eligibility.eligible;
+  if (overridden && !input.overrideReason) {
+    throw reasonError(eligibility.reason ?? "not_available");
+  }
+  const manualAward = overridden || input.certifiedHours != null;
+  if (manualAward && (!input.overrideReason || input.certifiedHours == null)) {
+    throw new BadRequestError("A manual award requires certified hours and a review reason");
+  }
+}
+
 /**
  * Staff issue one certificate. Below the policy an override reason is
  * required, and the override is audited with it.
@@ -938,15 +1050,7 @@ export async function issueForStaff(
   await assertFixtureSubjectScope(pool, actorId, input.userId);
   const eligibility = await eligibilityFor(input.userId);
   const overridden = !eligibility.eligible;
-  if (overridden && !input.overrideReason) {
-    throw reasonError(eligibility.reason ?? "not_available");
-  }
-  if (
-    (overridden || input.certifiedHours != null) &&
-    (!input.overrideReason || input.certifiedHours == null)
-  ) {
-    throw new BadRequestError("A manual award requires certified hours and a review reason");
-  }
+  assertStaffAwardJustified(input, eligibility);
   return insertCertificate({
     userId: input.userId,
     variant: input.variant,
@@ -1006,13 +1110,20 @@ async function preloadBulk(
       dni: user.dni ?? null,
       person: { ...eventRow, name: user.name, surname: user.surname },
       activities: activities.get(user.id) ?? [],
-      gate: {
-        eventEndsAt: (eventRow.event_ends_at as Date | null | undefined) ?? null,
-        presented: presented.get(user.id) ?? NO_PRESENTATIONS(),
-      },
+      gate: gateFactsFor(eventRow, presented.get(user.id)),
     });
   }
   return result;
+}
+
+function gateFactsFor(
+  eventRow: Record<string, unknown>,
+  presented: Presentations | undefined,
+): GateFacts {
+  return {
+    eventEndsAt: (eventRow.event_ends_at as Date | null | undefined) ?? null,
+    presented: presented ?? NO_PRESENTATIONS(),
+  };
 }
 
 /** Which of these people hold any of the given roles. */
@@ -1299,6 +1410,8 @@ function isoOrNull(value: unknown): string | null {
   return value ? (value as Date).toISOString() : null;
 }
 
+const orNull = <T>(value: T | null | undefined): T | null => value ?? null;
+
 function verificationFromRow(row: Record<string, unknown>): Verification {
   const snapshot = row.snapshot as Partial<CertificateSnapshot>;
   const revoked = row.revoked_at != null;
@@ -1308,15 +1421,15 @@ function verificationFromRow(row: Record<string, unknown>): Verification {
     status: revoked ? "revoked" : "valid",
     variant,
     issuedAt: (row.issued_at as Date).toISOString(),
-    issuerName: snapshot.issuerName ?? null,
-    name: revoked ? null : (snapshot.name ?? null),
-    surname: revoked ? null : (snapshot.surname ?? null),
-    eventName: snapshot.eventName ?? null,
-    eventStartsAt: snapshot.eventStartsAt ?? null,
-    eventEndsAt: snapshot.eventEndsAt ?? null,
-    hours: showsHours ? (snapshot.hours ?? null) : null,
+    issuerName: orNull(snapshot.issuerName),
+    name: revoked ? null : orNull(snapshot.name),
+    surname: revoked ? null : orNull(snapshot.surname),
+    eventName: orNull(snapshot.eventName),
+    eventStartsAt: orNull(snapshot.eventStartsAt),
+    eventEndsAt: orNull(snapshot.eventEndsAt),
+    hours: showsHours ? orNull(snapshot.hours) : null,
     supersededAt: isoOrNull(row.superseded_at),
-    sha256: (row.pdf_sha256 as string | null) ?? null,
+    sha256: orNull(row.pdf_sha256 as string | null),
     generatedAt: isoOrNull(row.pdf_generated_at),
     edition: {
       eventKey: row.event_key as string,
@@ -1548,47 +1661,61 @@ export interface ConfiguredIssueInput {
   refresh?: boolean;
 }
 
+function assertConfiguredRequest(definition: CertificateType, input: ConfiguredIssueInput): void {
+  if ((input.userId == null) === !input.guestName?.trim())
+    throw new BadRequestError("Choose an account or enter a guest name");
+  if (definition.legacyVariant === "accepted_spot" && input.certifiedHours != null)
+    throw new BadRequestError("Accepted spot certificates do not award attendance hours");
+  const hasExplicitAward = input.certifiedHours && input.overrideReason;
+  if (input.userId == null && definition.attendancePolicy && !hasExplicitAward)
+    throw new BadRequestError(
+      "Guest attendance certificates require explicit hours and a review reason",
+    );
+}
+
+/** The hours a staff-issued document states, and the manual approval backing them. */
+async function configuredAttendance(
+  actorId: number,
+  definition: CertificateType,
+  input: ConfiguredIssueInput,
+): Promise<{ hours: number; approval?: IssueOptions["approval"] }> {
+  const base = { hours: input.certifiedHours ?? 0 };
+  if (input.userId == null) return base;
+  await assertFixtureSubjectScope(pool, actorId, input.userId);
+  await assertTypeRecipient(definition, input.userId);
+  if (!definition.attendancePolicy || (await isExemptRecipient(definition, input.userId))) {
+    return base;
+  }
+  const eligibility = await eligibilityFor(input.userId);
+  const hasOverride = input.overrideReason && input.certifiedHours != null;
+  if (!eligibility.eligible && !hasOverride)
+    throw reasonError(eligibility.reason ?? "not_available");
+  const hours = input.certifiedHours ?? eligibility.certifiedHours ?? eligibility.hours;
+  if (input.certifiedHours == null) return { hours };
+  if (!input.overrideReason)
+    throw new BadRequestError("An attendance override requires a review reason");
+  return {
+    hours,
+    approval: { certifiedHours: input.certifiedHours, reason: input.overrideReason },
+  };
+}
+
+function configuredVariant(definition: CertificateType): CertificateVariant {
+  const variant = definition.legacyVariant;
+  return variant == null || variant === "accepted_spot" ? "participation" : variant;
+}
+
 export async function issueConfiguredCertificate(
   actorId: number,
   input: ConfiguredIssueInput,
 ): Promise<CertificateRow> {
   const definition = await readCertificateType(input.typeId);
-  if ((input.userId == null) === !input.guestName?.trim())
-    throw new BadRequestError("Choose an account or enter a guest name");
-  if (definition.legacyVariant === "accepted_spot" && input.certifiedHours != null)
-    throw new BadRequestError("Accepted spot certificates do not award attendance hours");
-  let hours = input.certifiedHours ?? 0;
-  let approval: IssueOptions["approval"];
-  if (
-    input.userId == null &&
-    definition.attendancePolicy &&
-    !(input.certifiedHours && input.overrideReason)
-  )
-    throw new BadRequestError(
-      "Guest attendance certificates require explicit hours and a review reason",
-    );
-  if (input.userId != null) {
-    await assertFixtureSubjectScope(pool, actorId, input.userId);
-    await assertTypeRecipient(definition, input.userId);
-    if (definition.attendancePolicy && !(await isExemptRecipient(definition, input.userId))) {
-      const eligibility = await eligibilityFor(input.userId);
-      if (!eligibility.eligible && !(input.overrideReason && input.certifiedHours != null))
-        throw reasonError(eligibility.reason ?? "not_available");
-      hours = input.certifiedHours ?? eligibility.certifiedHours ?? eligibility.hours;
-      if (input.certifiedHours != null) {
-        if (!input.overrideReason)
-          throw new BadRequestError("An attendance override requires a review reason");
-        approval = { certifiedHours: input.certifiedHours, reason: input.overrideReason };
-      }
-    }
-  }
+  assertConfiguredRequest(definition, input);
+  const { hours, approval } = await configuredAttendance(actorId, definition, input);
   return insertCertificate({
     userId: input.userId ?? null,
     typeId: definition.id,
-    variant:
-      definition.legacyVariant === "accepted_spot"
-        ? "participation"
-        : (definition.legacyVariant ?? "participation"),
+    variant: configuredVariant(definition),
     locale: input.locale,
     source: "staff",
     actorId,
