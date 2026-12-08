@@ -1,6 +1,6 @@
 import "./env.js";
 import { createHmac } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
@@ -101,6 +101,27 @@ describe("project GitHub link", () => {
       headers: asUser(other),
     });
     expect(res.statusCode).toBe(400);
+  });
+
+  it("returns an account link to the page it started from, declined or failed (H18)", async () => {
+    const server = await getApp();
+    const member = await createUser();
+    const { signState } = await import("../../src/modules/github/client.js");
+    const state = encodeURIComponent(signState(member, null, false, "onboarding"));
+    const callback = async (query: string) =>
+      (
+        await server.inject({
+          method: "GET",
+          url: `/api/github/callback?${query}&state=${state}`,
+          headers: asUser(member),
+        })
+      ).headers.location;
+    expect(await callback("error=access_denied")).toContain(
+      "/onboarding?step=networking&github=cancelled",
+    );
+    vi.stubGlobal("fetch", async () => Response.json({ error: "bad_verification_code" }));
+    expect(await callback("code=c")).toContain("/onboarding?step=networking&github=failed");
+    vi.unstubAllGlobals();
   });
 
   it("hands a mobile-app flow back to the app without a browser session", async () => {

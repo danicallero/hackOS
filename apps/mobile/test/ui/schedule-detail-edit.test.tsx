@@ -35,16 +35,21 @@ jest.mock("expo-router/stack", () => ({
   __esModule: true,
   default: { Screen: () => null, Toolbar: () => null },
 }));
-jest.mock("@/components/avatar-row", () => ({ AvatarRow: () => null }));
+jest.mock(
+  "@/components/native-form-sheet",
+  () => require("../schedule-detail-mocks").nativeFormSheet,
+);
+jest.mock("@/lib/activity-calendar", () => ({ addActivityToCalendar: jest.fn() }));
+jest.mock("@/components/activity-hero", () => require("../schedule-detail-mocks").activityHero);
+jest.mock("@/components/markdown-text", () => require("../schedule-detail-mocks").markdownText);
+jest.mock("@/components/profile-rows", () => ({ ProfileRows: () => null }));
 jest.mock("@/components/glass-view", () => ({
   GlassView: ({ children }: { children: ReactNode }) => <MockView>{children}</MockView>,
   isRealLiquidGlassAvailable: () => false,
 }));
 jest.mock("@/components/native-ui", () => ({
-  AndroidDetailHeader: () => null,
   EmptyState: () => null,
   LegacyHeaderIconButton: () => null,
-  useAndroidDetailHeaderInset: () => 0,
 }));
 jest.mock("@/components/RequestFeedback", () => ({
   RequestFeedback: ({ error, onRetry }: { error?: Error | null; onRetry?: () => void }) =>
@@ -68,6 +73,7 @@ jest.mock("@/components/schedule-form-modal", () => ({
 }));
 jest.mock("@/components/stale-data-banner", () => ({ StaleDataBanner: () => null }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
+jest.mock("@/lib/directory", () => ({ apiImageSource: (uri: string) => ({ uri }) }));
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({
     language: "en",
@@ -78,6 +84,8 @@ jest.mock("@/lib/me-context", () => ({
   useMeContext: () => ({ me: { id: 1, capabilities: ["staff"] } }),
 }));
 jest.mock("@/lib/schedule", () => ({
+  activityKindSymbol: () => "calendar",
+  scheduleLiveStatus: () => null,
   collapseBlankLines: (value: string) => value,
   fetchAdminSchedule: (...args: unknown[]) => mockFetchAdminSchedule(...args),
   fetchPublicSchedule: jest.fn(),

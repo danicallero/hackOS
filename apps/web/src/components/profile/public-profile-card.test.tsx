@@ -183,19 +183,11 @@ describe("PublicProfileCard", () => {
           ),
     );
     await render(<PublicProfileCard />);
-    expect(
-      container.querySelector<HTMLInputElement>(
-        'input[aria-label="publicProfileLinkUrl"][readonly]',
-      )?.value,
-    ).toBe("https://github.com/maria");
+    expect(container.querySelector("a[href='https://github.com/maria']")?.textContent).toBe(
+      "@maria",
+    );
     expect(container.textContent).not.toContain("githubLinkAccount");
     expect(container.querySelectorAll("[aria-label=publicProfileLinkKind]")).toHaveLength(1);
-    const links = container.querySelectorAll("fieldset ul:not(.divide-y)");
-    expect(links[0]?.querySelectorAll(":scope > li")).toHaveLength(2);
-    const githubUrl = container.querySelector<HTMLInputElement>(
-      'input[aria-label="publicProfileLinkUrl"][readonly]',
-    );
-    expect(githubUrl?.value).toBe("https://github.com/maria");
 
     const user = userEvent.setup();
     await act(async () => user.click(byLabel("publicProfileShowGithub") as HTMLButtonElement));
@@ -452,6 +444,17 @@ describe("PublicProfileCard", () => {
     expect(submit()?.disabled).toBe(true);
   });
 
+  it("offers one empty link in the journey that can be removed and is never saved (H18)", async () => {
+    vi.mocked(api.get).mockResolvedValue(profile());
+    vi.mocked(api.put).mockResolvedValue(profile({ directoryVisible: true }));
+    await render(<PublicProfileCard onboarding={{ onFinished: vi.fn(), onLater: vi.fn() }} />);
+    await press("networkingOnboardingSetUp");
+    await press("onboardingNext");
+    expect(container.querySelectorAll("[aria-label=publicProfileLinkKind]")).toHaveLength(1);
+    await press("networkingOnboardingCreate");
+    expect(vi.mocked(api.put).mock.calls[0]?.[1]).toMatchObject({ socials: [] });
+  });
+
   it("explains first, then Set up my profile opens the form and Create saves sharing without an early write", async () => {
     vi.mocked(api.get).mockResolvedValue(profile());
     const onFinished = vi.fn();
@@ -485,6 +488,36 @@ describe("PublicProfileCard", () => {
     expect(container.textContent).toContain("networkingOnboardingCreate");
     vi.mocked(api.put).mockResolvedValue(profile({ directoryVisible: true }));
     await press("networkingOnboardingCreate");
+    expect(onFinished).toHaveBeenCalledWith("create");
+  });
+
+  it("lets the onboarding add links and saves them with Create", async () => {
+    vi.mocked(api.get).mockResolvedValue(profile());
+    const onFinished = vi.fn();
+    await render(<PublicProfileCard onboarding={{ onFinished, onLater: vi.fn() }} />);
+    const user = userEvent.setup();
+    await press("networkingOnboardingSetUp");
+    await press("onboardingNext");
+
+    const addLink = [...container.querySelectorAll("button")].find(
+      (b) => b.textContent === "publicProfileAddLink",
+    ) as HTMLButtonElement;
+    await act(async () => user.click(addLink));
+    const url = container.querySelector<HTMLInputElement>(
+      "input[aria-label=publicProfileLinkUrl]:not([readonly])",
+    );
+    await act(async () => user.type(url as HTMLInputElement, "maria"));
+    vi.mocked(api.put).mockResolvedValue(profile({ directoryVisible: true }));
+    await press("networkingOnboardingCreate");
+
+    expect(api.put).toHaveBeenCalledWith(
+      "/api/me/public-profile",
+      expect.objectContaining({
+        completeOnboarding: true,
+        socials: [{ kind: "linkedin", url: "https://linkedin.com/in/maria" }],
+      }),
+      expect.anything(),
+    );
     expect(onFinished).toHaveBeenCalledWith("create");
   });
 

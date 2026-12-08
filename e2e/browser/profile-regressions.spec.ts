@@ -86,9 +86,13 @@ for (const entry of [
       await page.getByRole("button", { name: "Next", exact: true }).click();
     }
     if (!entry.endsWith("share")) {
-      await expect(page.locator('input[value="https://github.com/ana"]')).toBeVisible();
+      await expect(page.getByRole("link", { name: "@ana", exact: true })).toBeVisible();
+      const links = page.locator('input[aria-label="Link"]');
+      // The journey opens with an empty row already in place.
+      const initial = entry.startsWith("/onboarding") ? 1 : 0;
+      await expect(links).toHaveCount(initial);
       await page.getByRole("button", { name: "Add link", exact: true }).click();
-      await expect(page.locator('input[aria-label="Link"]:not([readonly])')).toHaveCount(1);
+      await expect(links).toHaveCount(initial + 1);
     }
     const chooser = page.waitForEvent("filechooser");
     await page

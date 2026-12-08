@@ -172,6 +172,16 @@ const SPECS = {
     android: () => schemeHex("#d70015", "#ff453a"),
     web: "#d70015",
   },
+  goldSurface: {
+    ios: () => iosDynamic("#fff8d6", "#332a05"),
+    android: () => schemeHex("#fff8d6", "#332a05"),
+    web: "#fff8d6",
+  },
+  onGoldSurface: {
+    ios: () => iosDynamic("#8a6100", "#ffd60a"),
+    android: () => schemeHex("#8a6100", "#ffd60a"),
+    web: "#8a6100",
+  },
   purple: {
     ios: () => Color.ios.systemPurple,
     android: () => schemeHex("#af52de", "#bf5af2"),

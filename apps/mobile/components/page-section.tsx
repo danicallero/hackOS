@@ -1,0 +1,124 @@
+import { type Href, Link } from "expo-router";
+import { Children, type ReactNode } from "react";
+import { type ColorValue, Text, View } from "react-native";
+import { PressableFeedback } from "@/components/pressable-feedback";
+import { SymbolView } from "@/components/symbol";
+import { colors, MIN_TARGET, space, type } from "@/theme";
+import { noTextShadow } from "@/theme/android-header";
+
+/** The section heading of activity, person and company pages (`docs/DESIGN.md` §12). */
+export function SectionTitle({ children }: { children: string }) {
+  return (
+    <Text
+      accessibilityRole="header"
+      style={[noTextShadow, type.headline, { color: colors.secondaryLabel }]}
+    >
+      {children}
+    </Text>
+  );
+}
+
+/** Rows parted by hairlines. */
+export function RowList({ children }: { children: ReactNode }) {
+  return (
+    <View>
+      {Children.toArray(children).map((child, index) => (
+        <View
+          // biome-ignore lint/suspicious/noArrayIndexKey: toArray already keys the rows inside
+          key={index}
+          style={{ borderTopColor: colors.separator, borderTopWidth: index > 0 ? 0.5 : 0 }}
+        >
+          {child}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** A titled stretch of the page, without a card. */
+export function PageSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={{ gap: space.xs }}>
+      <SectionTitle>{title}</SectionTitle>
+      <RowList>{children}</RowList>
+    </View>
+  );
+}
+
+/**
+ * The one row of those pages: a picture when there is one, a title, a line under it, a chevron.
+ * With `href` it navigates and the picture zooms into the destination; otherwise it calls
+ * `onPress`. `compact` is a line belonging to what is above it.
+ */
+export function PageRow({
+  leading,
+  title,
+  subtitle,
+  subtitleColor,
+  compact = false,
+  role = "button",
+  href,
+  onPress,
+}: {
+  leading?: ReactNode;
+  title: string;
+  subtitle?: string | null;
+  subtitleColor?: ColorValue;
+  compact?: boolean;
+  role?: "button" | "link";
+  href?: Href;
+  onPress?: () => void;
+}) {
+  const row = (
+    <PressableFeedback
+      feedback="opacity"
+      accessibilityRole={role}
+      accessibilityLabel={[title, subtitle].filter(Boolean).join(", ")}
+      onPress={onPress}
+      style={{
+        alignItems: "center",
+        flexDirection: "row",
+        gap: compact ? space.sm : space.md,
+        minHeight: MIN_TARGET,
+        paddingVertical: compact ? 0 : space.sm,
+      }}
+    >
+      {leading && href ? (
+        <Link.AppleZoom>
+          <View collapsable={false}>{leading}</View>
+        </Link.AppleZoom>
+      ) : (
+        leading
+      )}
+      <View style={{ flex: compact ? undefined : 1, flexShrink: 1, gap: space.hair }}>
+        <Text
+          numberOfLines={compact ? 1 : 2}
+          style={[noTextShadow, compact ? type.subhead : type.body, { color: colors.label }]}
+        >
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text
+            numberOfLines={compact ? 1 : 2}
+            style={[noTextShadow, type.footnote, { color: subtitleColor ?? colors.secondaryLabel }]}
+          >
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+      <SymbolView
+        accessible={false}
+        name="chevron.right"
+        size={compact ? 12 : 14}
+        tintColor={colors.tertiaryLabel}
+      />
+    </PressableFeedback>
+  );
+  return href ? (
+    <Link href={href} asChild>
+      {row}
+    </Link>
+  ) : (
+    row
+  );
+}

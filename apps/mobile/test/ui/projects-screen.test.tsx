@@ -385,6 +385,23 @@ it("names the project's edition only when several editions exist", async () => {
   mockEditions = [];
 });
 
+it("opens a teammate's profile only when they are a contact (H18, #935)", async () => {
+  mockApi.mockResolvedValue({ items: [{ person: { userId: 2 } }] });
+  await renderMobile(
+    <ProjectReadView
+      project={{
+        ...project,
+        members: [
+          { userId: 2, name: "Contact", status: "active" },
+          { userId: 3, name: "Stranger", status: "active" },
+        ],
+      }}
+    />,
+  );
+  await fireEvent.press(await screen.findByRole("button", { name: /Contact/ }));
+  expect(mockPush).toHaveBeenCalledWith("/people/2");
+  expect(screen.queryByRole("button", { name: /Stranger/ })).toBeNull();
+});
 it("offers no report on the team's own project (H18)", async () => {
   await renderMobile(<ProjectReadView project={{ ...project, isMember: true }} />);
   expect(screen.queryByRole("button", { name: "reportContent" })).toBeNull();
@@ -496,6 +513,7 @@ it("uploads an Expo File part and explains a server size rejection (H16)", async
   mockApi.mockImplementation((path: string) => {
     if (path.startsWith("/api/me/projects/5/uploads"))
       return Promise.reject(new ApiError("big", 413));
+    if (path === "/api/me/diary") return Promise.resolve({ items: [] });
     return Promise.resolve([]);
   });
   await renderMobile(

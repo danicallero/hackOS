@@ -90,6 +90,8 @@ jest.mock("@/components/native-ui", () => {
   const box = ({ children }: { children?: unknown }) =>
     ReactLib.createElement(Native.View, null, children);
   return {
+    ROW_ICON_INSET: 58,
+    RowIcon: () => null,
     ActionButton: ({
       busy,
       disabled,

@@ -388,7 +388,7 @@ describe("NetworkingProfileScreen", () => {
     await fireEvent.press(screen.getByRole("menuitem", { name: "remove" }));
     expect(screen.queryByLabelText("networkingLinkUrl 1")).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "cancel" }));
-    expect(screen.getByText("ada.example")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /ada\.example/ })).toBeTruthy();
   });
 
   it("hides linked GitHub with its eye and saves showGithub (#934)", async () => {

@@ -843,7 +843,8 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
           "Every schedule item, drafts included, with owners, for the staff run-of-show " +
           "(H48, H59). Open to `schedule:read` (view only) and `schedule:manage` holders. " +
           "`liveActivityAudience` says whether the item's audience gets an " +
-          "attendee Live Activity (#966). Each item carries its `speakers` (ordered) and linked `enterprises`.",
+          "attendee Live Activity (#966). Each item carries its `speakers` (ordered) and linked `enterprises`, " +
+          "and the `activityId` to scan against (H25), null when it has no activity.",
       },
     },
     async () => listSchedule(),

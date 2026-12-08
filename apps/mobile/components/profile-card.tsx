@@ -1,17 +1,19 @@
 import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
-import { type LayoutChangeEvent, Linking, Text, TextInput, View } from "react-native";
+import { type LayoutChangeEvent, Text, TextInput, View } from "react-native";
+import { ChallengeRow, useChallengeCompanies } from "@/components/challenge-rows";
 import { Section, Separator } from "@/components/native-ui";
+import { PageSection } from "@/components/page-section";
+import { Chips, IdentityButtons, ProjectList } from "@/components/profile-facts";
 import { DetailRow, VisibilityToggle } from "@/components/profile-parts";
+import { RequestFeedback } from "@/components/RequestFeedback";
 import { RevealView } from "@/components/skeleton";
-import { SOCIAL_TILE_SIZE, SocialTile } from "@/components/social-glyph";
-import { type DirectoryEntry, displayUrl, socialLabel } from "@/lib/directory";
+import { SymbolView } from "@/components/symbol";
+import type { DirectoryEntry } from "@/lib/directory";
 import { type MessageKey, useLocale } from "@/lib/i18n";
-import { colors, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 
 const ROW_ICON_INSET = 52;
-/** Link rows lead with a network tile, wider than a symbol. */
-const LINK_ROW_INSET = 16 + SOCIAL_TILE_SIZE + 16;
 
 /** Singular and plural row labels per project kind. */
 const PROJECT_KINDS: { kind: "project"; one: MessageKey; many: MessageKey }[] = [
@@ -77,6 +79,7 @@ export function ProfileCard({
   edit,
   placeholder,
   revealBody = false,
+  cv,
 }: {
   data: ProfileCardData;
   avatar: ReactNode;
@@ -97,6 +100,8 @@ export function ProfileCard({
   nameColor?: string;
   onNameLayout?: (event: LayoutChangeEvent) => void;
   edit?: ProfileCardEdit;
+  /** A reader's CV button, beside the person's networks. */
+  cv?: { busy: boolean; onPress: () => void };
 }) {
   const { t } = useLocale();
   const router = useRouter();
@@ -112,8 +117,21 @@ export function ProfileCard({
     />
   ) : undefined;
 
+  // Each challenge opens the gallery filtered to that challenge.
+  const openChallenge = (id: number) =>
+    router.push({ pathname: "/projects/gallery", params: { challengeId: String(id) } });
+  // Without a project to sit under (an older server), a challenge is listed on its own.
+  const placed = new Set(data.projects.flatMap((project) => project.challengeIds ?? []));
+  const unplaced = data.challenges.filter((challenge) => !placed.has(challenge.id));
+
+  const {
+    companies,
+    error: companiesError,
+    reload: reloadCompanies,
+  } = useChallengeCompanies(edit ? [] : data.challenges.map((challenge) => challenge.id));
+
   const rows: ReactNode[] = [];
-  if (locationNote || edit) {
+  if (edit) {
     rows.push(
       <DetailRow
         key="location"
@@ -121,22 +139,20 @@ export function ProfileCard({
         label={t("directoryLocation")}
         value={locationNote ?? ""}
         valueNode={
-          edit ? (
-            <TextInput
-              accessibilityLabel={t("networkingLocation")}
-              maxLength={edit.locationMax}
-              onChangeText={edit.onLocationNote}
-              placeholder={t("networkingLocationPlaceholder")}
-              placeholderTextColor={colors.tertiaryLabel}
-              style={{
-                color: colors.label,
-                fontSize: type.callout.fontSize,
-                lineHeight: 22,
-                padding: 0,
-              }}
-              value={edit.locationNote}
-            />
-          ) : undefined
+          <TextInput
+            accessibilityLabel={t("networkingLocation")}
+            maxLength={edit.locationMax}
+            onChangeText={edit.onLocationNote}
+            placeholder={t("networkingLocationPlaceholder")}
+            placeholderTextColor={colors.tertiaryLabel}
+            style={{
+              color: colors.label,
+              fontSize: type.callout.fontSize,
+              lineHeight: 22,
+              padding: 0,
+            }}
+            value={edit.locationNote}
+          />
         }
       />,
     );
@@ -158,24 +174,6 @@ export function ProfileCard({
           trailing={eyeUsed ? undefined : projectEye}
         />,
       );
-    } else {
-      // H18: each project opens its page; the server decides who may read it.
-      for (const [index, project] of projects.entries()) {
-        rows.push(
-          <DetailRow
-            key={`${kind}:${project.id}`}
-            icon="hammer"
-            label={index === 0 ? t(projects.length === 1 ? one : many) : undefined}
-            value={project.name}
-            onPress={() =>
-              router.push({
-                pathname: "/projects/[id]",
-                params: { id: String(project.id), gallery: "1" },
-              })
-            }
-          />,
-        );
-      }
     }
     eyeUsed = true;
   }
@@ -190,36 +188,16 @@ export function ProfileCard({
       />,
     );
   }
-  if (data.challenges.length > 0) {
-    if (edit) {
-      rows.push(
-        <DetailRow
-          key="challenges"
-          dimmed={projectsDimmed}
-          icon="trophy"
-          label={t("directoryChallenges")}
-          value={data.challenges.map((challenge) => challenge.name).join("\n")}
-        />,
-      );
-    } else {
-      // Each challenge opens the gallery filtered to that challenge.
-      for (const [index, challenge] of data.challenges.entries()) {
-        rows.push(
-          <DetailRow
-            key={`challenge:${challenge.id}`}
-            icon="trophy"
-            label={index === 0 ? t("directoryChallenges") : undefined}
-            value={challenge.name}
-            onPress={() =>
-              router.push({
-                pathname: "/projects/gallery",
-                params: { challengeId: String(challenge.id) },
-              })
-            }
-          />,
-        );
-      }
-    }
+  if (edit && data.challenges.length > 0) {
+    rows.push(
+      <DetailRow
+        key="challenges"
+        dimmed={projectsDimmed}
+        icon="trophy"
+        label={t("directoryChallenges")}
+        value={data.challenges.map((challenge) => challenge.name).join("\n")}
+      />,
+    );
   }
 
   const header = (
@@ -279,79 +257,117 @@ export function ProfileCard({
             {headline}
           </Text>
         ) : null}
+        {!edit && locationNote ? (
+          <View
+            accessible
+            accessibilityLabel={`${t("directoryLocation")}, ${locationNote}`}
+            style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}
+          >
+            <SymbolView
+              accessible={false}
+              name="mappin"
+              size={13}
+              tintColor={colors.secondaryLabel}
+            />
+            <Text selectable style={{ ...type.subhead, color: colors.secondaryLabel }}>
+              {locationNote}
+            </Text>
+          </View>
+        ) : null}
         {afterName}
       </View>
+      {edit ? null : <IdentityButtons links={data.socials} cv={cv} />}
     </View>
   );
   const body = (
     <>
       {actions}
 
-      {bio || edit ? (
+      {edit ? (
         <Section>
-          {edit ? (
-            <TextInput
-              accessibilityLabel={t("networkingBio")}
-              maxLength={edit.bioMax}
-              multiline
-              onChangeText={edit.onBio}
-              placeholder={t("networkingBio")}
-              placeholderTextColor={colors.tertiaryLabel}
-              style={{
-                color: colors.label,
-                fontSize: type.callout.fontSize,
-                lineHeight: 23,
-                minHeight: 96,
-                paddingHorizontal: 16,
-                paddingVertical: 14,
-                textAlignVertical: "top",
-              }}
-              value={edit.bio}
-            />
-          ) : (
-            <Text
-              selectable
-              style={{
-                color: colors.label,
-                fontSize: type.callout.fontSize,
-                lineHeight: 23,
-                paddingHorizontal: 16,
-                paddingVertical: 14,
-              }}
-            >
-              {bio}
-            </Text>
-          )}
+          <TextInput
+            accessibilityLabel={t("networkingBio")}
+            maxLength={edit.bioMax}
+            multiline
+            onChangeText={edit.onBio}
+            placeholder={t("networkingBio")}
+            placeholderTextColor={colors.tertiaryLabel}
+            style={{
+              color: colors.label,
+              fontSize: type.callout.fontSize,
+              lineHeight: 23,
+              minHeight: 96,
+              paddingHorizontal: 16,
+              paddingVertical: 14,
+              textAlignVertical: "top",
+            }}
+            value={edit.bio}
+          />
         </Section>
+      ) : bio ? (
+        <Text
+          selectable
+          style={{
+            color: colors.label,
+            fontSize: type.callout.fontSize,
+            lineHeight: 23,
+            paddingHorizontal: space.xs,
+            textAlign: "center",
+          }}
+        >
+          {bio}
+        </Text>
       ) : null}
 
       {beforeCategories}
-      {data.helpTopics?.length ? (
-        <Section title={t("helpCategories")}>
-          <Text selectable style={{ ...type.body, color: colors.label, padding: 16 }}>
-            {data.helpTopics.map((topic) => topic.name).join(", ")}
-          </Text>
-        </Section>
-      ) : null}
       {afterBio}
+      {data.helpTopics?.length ? (
+        <Chips
+          title={t("helpCategories")}
+          items={data.helpTopics.map((topic) => ({ key: topic.name, label: topic.name }))}
+        />
+      ) : null}
 
-      {edit?.linksEditor ??
-        (data.socials.length > 0 ? (
-          <Section title={t("directoryLinks")}>
-            {data.socials.map((link, index) => (
-              <View key={`${link.kind}-${link.url}`}>
-                {index > 0 ? <Separator inset={LINK_ROW_INSET} /> : null}
-                <DetailRow
-                  icon="link"
-                  leading={<SocialTile kind={link.kind} />}
-                  label={socialLabel(link, t)}
-                  value={displayUrl(link.url)}
-                  onPress={() => void Linking.openURL(link.url)}
-                />
-              </View>
-            ))}
-          </Section>
-        ) : null)}
+      {edit ? edit.linksEditor : null}
+
+      {/* H18: each project opens its page; the server decides who may read it. */}
+      {!edit && data.projects.length > 0 ? (
+        <ProjectList
+          title={t(data.projects.length === 1 ? "directoryProject" : "directoryProjects")}
+          projects={data.projects.map((project) => ({
+            id: project.id,
+            name: project.name,
+            onPress: () =>
+              router.push({
+                pathname: "/projects/[id]",
+                params: { id: String(project.id), gallery: "1" },
+              }),
+            challenges: data.challenges
+              .filter((challenge) => project.challengeIds?.includes(challenge.id))
+              .map((challenge) => ({
+                ...challenge,
+                company: companies.get(challenge.id),
+                onPress: () => openChallenge(challenge.id),
+              })),
+          }))}
+        />
+      ) : null}
+      {!edit && unplaced.length > 0 ? (
+        <PageSection
+          title={t(unplaced.length === 1 ? "directoryChallenge" : "directoryChallenges")}
+        >
+          {unplaced.map((challenge) => (
+            <ChallengeRow
+              key={challenge.id}
+              name={challenge.name}
+              company={companies.get(challenge.id)}
+              onPress={() => openChallenge(challenge.id)}
+            />
+          ))}
+        </PageSection>
+      ) : null}
+
+      {companiesError ? <RequestFeedback error={companiesError} onRetry={reloadCompanies} /> : null}
 
       {rows.length > 0 ? (
         <Section>

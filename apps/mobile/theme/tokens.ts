@@ -27,7 +27,7 @@ export const space = {
 export const radius = {
   chip: 10,
   control: 12,
-  container: 14,
+  container: 24,
   sheet: 22,
   full: 999,
 } as const;

@@ -692,6 +692,7 @@ export function ProjectEditor({
             language={language}
             labels={{
               team: t("surfaceTeam"),
+              challenge: t("challenge"),
               challenges: t("challenges"),
               details: t("projectDetailsTitle"),
               pending: t("pendingInvitesTitle"),

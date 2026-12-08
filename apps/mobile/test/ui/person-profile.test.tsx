@@ -155,6 +155,7 @@ beforeEach(() => {
       return personResult;
     }
     if (path === "/api/me/diary") return { items: diary };
+    if (path === "/api/public/challenges") return { items: [] };
     if (init?.method === "PATCH") return { ...entry, ...JSON.parse(String(init.body)) };
     return undefined;
   });
@@ -192,8 +193,6 @@ it("shows the whole profile with the saved note", async () => {
     "Rover",
     "Robotics",
     "Ask about the arm",
-    "GitHub",
-    "directoryWebsite",
   ]) {
     expect(screen.getByText(text)).toBeTruthy();
   }
@@ -201,6 +200,7 @@ it("shows the whole profile with the saved note", async () => {
   // A note exists, so its section shows it and the tile edits it.
   expect(screen.getByRole("button", { name: "diaryEditNote" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "diaryNote" })).toBeNull();
+  expect(screen.getByRole("link", { name: "directoryWebsite, ana.dev" })).toBeTruthy();
   await fireEvent.press(screen.getByRole("link", { name: "GitHub, github.com/ana" }));
   expect(open).toHaveBeenCalledWith("https://github.com/ana");
 });
@@ -503,6 +503,19 @@ it.each([
   }
 });
 
+it("says a helper has not filled in their availability (H62)", async () => {
+  jest
+    .mocked(apiFetch)
+    .mockImplementation(async (path: string) =>
+      path === "/api/helpdesk/helpers/101"
+        ? { profile, challenges: [], availability: [], scheduledNow: false }
+        : { items: [] },
+    );
+  await renderMobile(<PersonProfileScreen source="helpDesk" />);
+  expect(await screen.findByText("helpScheduleEmpty")).toBeTruthy();
+  expect(screen.queryByText("helpScheduleNote")).toBeNull();
+});
+
 describe("progressive load (#935)", () => {
   const seed = {
     userId: 101,
@@ -621,4 +634,31 @@ describe("progressive load (#935)", () => {
     await screen.findByText("I build rovers.");
     expect(personSeed(101)).toEqual(expect.objectContaining({ displayName: "Ana Souto" }));
   });
+});
+
+it("shows three talks, upcoming first, and the rest behind See all (H48)", async () => {
+  const talk = (id: number, day: string) => ({
+    id,
+    title: `Talk ${id}`,
+    // `apiFetch` revives timestamps.
+    startsAt: new Date(`${day}T10:00:00Z`) as unknown as string,
+    endsAt: new Date(`${day}T11:00:00Z`) as unknown as string,
+    location: null,
+  });
+  personResult = {
+    ...profile,
+    activities: [
+      talk(1, "2020-01-01"),
+      talk(2, "2020-01-02"),
+      talk(3, "2099-01-01"),
+      talk(4, "2019-01-01"),
+    ],
+  };
+  await renderMobile(<PersonProfileScreen />);
+  await screen.findByText("Talk 3");
+  expect(screen.queryByText("Talk 4")).toBeNull();
+  await fireEvent.press(screen.getByRole("button", { name: "listSeeAll" }));
+  expect(mockRouterPush).toHaveBeenCalledWith(
+    expect.objectContaining({ pathname: "/glass-sheet" }),
+  );
 });

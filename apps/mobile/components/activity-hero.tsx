@@ -1,0 +1,113 @@
+import {
+  type ActivityKind,
+  DEFAULT_ACTIVITY_KIND,
+  toActivityKind,
+} from "@hackos/shared/activity-kinds";
+import MaskedView from "@react-native-masked-view/masked-view";
+import { type ColorValue, DynamicColorIOS, Platform, StyleSheet, View } from "react-native";
+import { SymbolView } from "@/components/symbol";
+import { activityKindSymbol } from "@/lib/schedule";
+
+type Mesh = readonly [string, string, string];
+
+/** Three neighbouring hues per category, as "r, g, b". */
+const MESH: Record<ActivityKind, Mesh> = {
+  activity: ["46, 188, 184", "78, 122, 240", "148, 104, 232"],
+  meal: ["255, 138, 101", "255, 188, 76", "234, 98, 142"],
+  workshop: ["134, 92, 240", "218, 92, 200", "76, 134, 255"],
+  talk: ["46, 122, 255", "44, 198, 222", "112, 92, 232"],
+  ceremony: ["250, 186, 62", "240, 110, 134", "152, 102, 232"],
+  deadline: ["244, 82, 74", "255, 150, 44", "198, 62, 150"],
+  other: ["46, 188, 184", "78, 122, 240", "148, 104, 232"],
+};
+
+/** Cards on the tinted page let its colour through. */
+export const washSurface: ColorValue | undefined =
+  Platform.OS === "ios"
+    ? DynamicColorIOS({ light: "rgba(255, 255, 255, 0.78)", dark: "rgba(255, 255, 255, 0.11)" })
+    : undefined;
+
+function mix(rgb: string, base: number, amount: number) {
+  const channels = rgb
+    .split(",")
+    .map((channel) => Math.round(base + (Number(channel) - base) * amount));
+  return `rgb(${channels.join(", ")})`;
+}
+
+/** H45: the whole page takes the category's colour, so its surfaces stand out from it. */
+export function ActivityBackdrop({ type, dark }: { type: string | null; dark: boolean }) {
+  const [a, , c] = MESH[toActivityKind(type) ?? DEFAULT_ACTIVITY_KIND];
+  const base = dark ? 0 : 255;
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        StyleSheet.absoluteFill,
+        {
+          experimental_backgroundImage: `linear-gradient(to bottom, ${mix(a, base, dark ? 0.34 : 0.3)} 0%, ${mix(c, base, dark ? 0.24 : 0.26)} 55%, ${mix(c, base, dark ? 0.14 : 0.18)} 100%)`,
+        },
+      ]}
+    />
+  );
+}
+
+/** The category's two leading hues, for marks drawn on the page. */
+export function activityColors(type: string | null): [string, string] {
+  const [a, b] = MESH[toActivityKind(type) ?? DEFAULT_ACTIVITY_KIND];
+  return [`rgb(${a})`, `rgb(${b})`];
+}
+
+// Same box as `ImageHero`: it starts above the content to cover the pull-down bounce.
+const TOP = -300;
+const HEIGHT = 640;
+
+/** H45: the wash behind an activity's detail, a colour mesh with the category's own mark. */
+export function ActivityHero({ type, dark }: { type: string | null; dark: boolean }) {
+  const [a, b, c] = MESH[toActivityKind(type) ?? DEFAULT_ACTIVITY_KIND];
+  const strength = dark ? 0.5 : 0.62;
+  const blob = (rgb: string, size: number, at: string, alpha = strength) =>
+    `radial-gradient(circle ${size}px at ${at}, rgba(${rgb}, ${alpha}) 0%, rgba(${rgb}, 0) 100%)`;
+  return (
+    <View
+      pointerEvents="none"
+      style={{ height: HEIGHT, left: 0, position: "absolute", right: 0, top: TOP }}
+    >
+      <MaskedView
+        style={StyleSheet.absoluteFill}
+        maskElement={
+          <View
+            style={{
+              experimental_backgroundImage:
+                "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 58%, rgba(0,0,0,0) 100%)",
+              flex: 1,
+            }}
+          />
+        }
+      >
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              experimental_backgroundImage: [
+                blob(b, 260, "92% 52%"),
+                blob(c, 300, "4% 74%"),
+                blob(a, 380, "34% 46%"),
+                `linear-gradient(to bottom, rgba(${a}, 0.28), rgba(${c}, 0.18))`,
+              ].join(", "),
+            },
+          ]}
+        />
+        <View
+          style={{ position: "absolute", right: -36, top: 400, transform: [{ rotate: "-14deg" }] }}
+        >
+          <SymbolView
+            accessible={false}
+            name={activityKindSymbol(type)}
+            size={210}
+            tintColor={dark ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.45)"}
+          />
+        </View>
+      </MaskedView>
+    </View>
+  );
+}

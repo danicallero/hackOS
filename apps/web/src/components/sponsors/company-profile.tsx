@@ -1,21 +1,26 @@
 "use client";
 
-import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
-import Link from "next/link";
+import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
+import { GlobeIcon } from "@phosphor-icons/react/dist/csr/Globe";
+import { QrCodeIcon } from "@phosphor-icons/react/dist/csr/QrCode";
+import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
 import { useState } from "react";
+import type { SponsorCollection } from "@/app/(app)/people/company-collection";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { HeroBleed } from "@/components/common/hero-bleed";
 import { PageLayout } from "@/components/common/page-layout";
+import { PageRow, PageSection, RowList } from "@/components/common/page-section";
+import { ROUND_ACTION } from "@/components/common/round-action";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
 import { UserAvatar } from "@/components/common/user-avatar";
-import { SpeakerStack } from "@/components/public/schedule-links";
+import { ChallengeRow } from "@/components/projects/challenge-row";
+import { ActivitySection } from "@/components/public/activity-rows";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useServerResource } from "@/hooks/use-server-resource";
-import { isNotFoundError } from "@/lib/api";
+import { ApiError, api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import {
   type CompanyProfile as Company,
@@ -24,9 +29,13 @@ import {
   fetchCompanyProfile,
 } from "@/lib/company";
 import { eventDateFormat } from "@/lib/datetime";
+import { DIARY_KEY, DIARY_SPONSORS_KEY } from "@/lib/diary";
 import { socialLinkText } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
 import { getPublicEvent } from "@/lib/public-content";
+import { invalidateServerState } from "@/lib/server-state";
+import { toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 
 /**
  * A company's page (H44, H45, H59), as `GET /api/enterprises/:id/profile`
@@ -72,50 +81,98 @@ export function CompanyView({ company, context }: { company: Company; context: R
   const { t, language } = useLocale();
   const [expanded, setExpanded] = useState(false);
   const { data: event } = useServerResource(["public", "event"], () => getPublicEvent());
-  const zone = event?.timezone;
-  const clock = eventDateFormat(language, "clock", zone);
-  const weekdayShort = new Intl.DateTimeFormat(language, { weekday: "short", timeZone: zone });
+  const album = useCompanyAlbum(company.id);
   const description = companyDescription(company, language);
   const long = (description?.length ?? 0) > 280;
 
   return (
     <>
-      <HeroBleed color={null} ambient={companyAmbient(company)} className="space-y-5">
+      <HeroBleed
+        color={album.uncollected ? "#8e8e93" : null}
+        ambient={album.uncollected ? undefined : companyAmbient(company)}
+        className="space-y-5"
+      >
         {context}
-        <header className="flex flex-col items-center gap-4 pt-4 text-center sm:flex-row sm:gap-8 sm:text-left">
-          <div className="flex size-28 shrink-0 items-center justify-center rounded-surface bg-white p-4 shadow-md sm:size-44 dark:bg-card">
-            {company.logoUrl ? (
-              <SponsorLogo
-                logoUrl={company.logoUrl}
-                logoNegativeUrl={company.logoNegativeUrl}
-                alt=""
-                className="max-h-full max-w-full object-contain"
-              />
-            ) : (
-              <span className="text-4xl font-medium text-muted-foreground">
-                {company.name.slice(0, 2).toUpperCase()}
-              </span>
-            )}
+        <header className="space-y-3 pt-4">
+          <div className="flex items-end justify-between gap-4">
+            <div
+              className={cn(
+                "flex size-28 shrink-0 items-center justify-center rounded-surface bg-white p-4 shadow-md sm:size-36 dark:bg-card",
+                album.uncollected && "opacity-60 grayscale",
+              )}
+            >
+              {company.logoUrl ? (
+                <SponsorLogo
+                  logoUrl={company.logoUrl}
+                  logoNegativeUrl={company.logoNegativeUrl}
+                  alt=""
+                  className="max-h-full max-w-full object-contain"
+                />
+              ) : (
+                <span className="text-4xl font-medium text-muted-foreground">
+                  {company.name.slice(0, 2).toUpperCase()}
+                </span>
+              )}
+            </div>
+            <div className="flex gap-3">
+              {album.entry && (
+                <button
+                  type="button"
+                  className={ROUND_ACTION}
+                  aria-pressed={album.entry.starred}
+                  disabled={album.busy}
+                  title={t("diaryFavourite")}
+                  onClick={() => void album.toggleStar()}
+                >
+                  <StarIcon
+                    aria-hidden="true"
+                    weight={album.entry.starred ? "fill" : "regular"}
+                    className={cn("size-5", album.entry.starred && "text-warning")}
+                  />
+                  <span className="sr-only">{t("diaryFavourite")}</span>
+                </button>
+              )}
+              {company.website && (
+                <a
+                  href={company.website}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={ROUND_ACTION}
+                  title={socialLinkText(company.website)}
+                >
+                  <GlobeIcon aria-hidden="true" className="size-5" />
+                  <span className="sr-only">{socialLinkText(company.website)}</span>
+                </a>
+              )}
+            </div>
           </div>
-          <div className="min-w-0 space-y-2">
-            <h1 className="font-display text-3xl leading-tight wrap-anywhere sm:text-5xl">
-              {company.name}
-            </h1>
-            {company.website && (
-              <a
-                href={company.website}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="button-interaction type-meta -mx-2 -my-1 inline-flex max-w-full items-center gap-1 rounded-md px-2 py-1"
-              >
-                <span className="truncate">{socialLinkText(company.website)}</span>
-                <ArrowSquareOutIcon aria-hidden="true" className="size-4 shrink-0" />
-              </a>
-            )}
-          </div>
+          <h1 className="font-display text-3xl leading-tight wrap-anywhere sm:text-5xl">
+            {company.name}
+          </h1>
+          {album.entry ? (
+            <p className="flex items-center gap-1.5 text-sm">
+              <CheckCircleIcon aria-hidden="true" weight="fill" className="size-4 text-success" />
+              {t("diaryCollectedOn", {
+                date: eventDateFormat(language, "date", event?.timezone).format(
+                  new Date(album.entry.createdAt),
+                ),
+              })}
+            </p>
+          ) : album.uncollected ? (
+            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <QrCodeIcon aria-hidden="true" className="size-4" />
+              {t("diaryCompanyVisitBooth")}
+            </p>
+          ) : null}
         </header>
       </HeroBleed>
       <PageLayout width="reading">
+        {album.error ? (
+          <ContextualError
+            message={apiErrorText(album.error, t, t("diaryCompaniesCouldNotLoad"))}
+            onRetry={album.reload}
+          />
+        ) : null}
         {description && (
           <div className="space-y-1">
             <p
@@ -142,23 +199,14 @@ export function CompanyView({ company, context }: { company: Company; context: R
           </div>
         )}
         {company.representatives.length > 0 && (
-          <section
-            aria-labelledby="company-representatives"
-            className="space-y-3 border-t border-border/60 pt-5"
-          >
-            <h2
-              id="company-representatives"
-              className="type-meta font-medium text-muted-foreground"
-            >
-              {t("companyRepresentatives")}
-            </h2>
-            <ul className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
+          <PageSection title={t("companyRepresentatives")}>
+            <RowList>
               {company.representatives.map((person) => (
-                <li key={person.userId} className="min-w-0">
-                  <Link
-                    href={`/people/${person.userId}?company=${company.id}`}
-                    className="row-link flex min-w-0 items-center gap-3 py-2"
-                  >
+                <PageRow
+                  key={person.userId}
+                  href={`/people/${person.userId}?company=${company.id}`}
+                  title={person.name}
+                  leading={
                     <UserAvatar
                       userId={person.userId}
                       name={person.name}
@@ -166,87 +214,75 @@ export function CompanyView({ company, context }: { company: Company; context: R
                       className="size-10"
                       decorative
                     />
-                    <span className="min-w-0 truncate text-sm font-medium">{person.name}</span>
-                  </Link>
-                </li>
+                  }
+                />
               ))}
-            </ul>
-          </section>
+            </RowList>
+          </PageSection>
         )}
         {company.challenges.length > 0 && (
-          <section
-            aria-labelledby="company-challenges"
-            className="space-y-3 border-t border-border/60 pt-5"
-          >
-            <h2 id="company-challenges" className="type-meta font-medium text-muted-foreground">
-              {t("challenges")}
-            </h2>
-            <ul className="divide-y divide-border/60">
+          <PageSection title={t(company.challenges.length === 1 ? "challenge" : "challenges")}>
+            <RowList>
               {company.challenges.map((challenge) => (
-                <li key={challenge.id}>
-                  <Link
-                    href={`/challenge/${challenge.id}`}
-                    className="row-link group flex items-center gap-4 py-3"
-                  >
-                    <span className="min-w-0 flex-1 space-y-0.5">
-                      <span className="block font-medium">{challenge.title}</span>
-                      {challenge.summary && (
-                        <span className="line-clamp-2 text-sm text-muted-foreground">
-                          {challenge.summary}
-                        </span>
-                      )}
-                    </span>
-                    <ArrowRightIcon
-                      aria-hidden="true"
-                      className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
-                    />
-                  </Link>
-                </li>
+                <ChallengeRow
+                  key={challenge.id}
+                  id={challenge.id}
+                  title={challenge.title}
+                  subtitle={challenge.summary}
+                  company={company}
+                />
               ))}
-            </ul>
-          </section>
+            </RowList>
+          </PageSection>
         )}
-        {company.activities.length > 0 && (
-          <section
-            aria-labelledby="company-activities"
-            className="space-y-3 border-t border-border/60 pt-5"
-          >
-            <h2 id="company-activities" className="type-meta font-medium text-muted-foreground">
-              {t("activities")}
-            </h2>
-            <ul className="divide-y divide-border/60">
-              {company.activities.map((activity) => (
-                <li key={activity.id}>
-                  <Link
-                    href={`/timetable?activity=${activity.id}`}
-                    className="row-link grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-2"
-                  >
-                    <span className="flex min-w-0 items-center gap-3">
-                      <span className="flex h-11 min-w-12 shrink-0 flex-col px-1.5 items-center justify-center rounded-lg border border-border/60 leading-none">
-                        <span className="text-[0.625rem] font-medium text-muted-foreground uppercase">
-                          {weekdayShort.format(new Date(activity.startsAt))}
-                        </span>
-                        <span className="text-base font-medium">
-                          {clock.format(new Date(activity.startsAt))}
-                        </span>
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block truncate text-sm font-medium">{activity.title}</span>
-                        {activity.location && (
-                          <span className="block truncate text-xs text-muted-foreground">
-                            {activity.location}
-                          </span>
-                        )}
-                      </span>
-                    </span>
-                    <SpeakerStack speakers={activity.speakers ?? []} max={3} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        <ActivitySection
+          title={t(company.activities.length === 1 ? "activity" : "activities")}
+          activities={company.activities}
+          timeZone={event?.timezone}
+        />
       </PageLayout>
     </>
   );
+}
+
+/** The reader's collected stand for this company, if it is in their album (#935). */
+function useCompanyAlbum(companyId: number) {
+  const { t } = useLocale();
+  const [busy, setBusy] = useState(false);
+  const { data, error, reload } = useServerResource(
+    [...DIARY_SPONSORS_KEY, "company", companyId],
+    (signal) =>
+      api.get<SponsorCollection>("/api/me/diary/sponsors", { signal }).catch((cause) => {
+        // Readers without an album simply have no booth status.
+        if (cause instanceof ApiError && (cause.status === 401 || cause.status === 403))
+          return null;
+        throw cause;
+      }),
+  );
+  const item = data?.items?.find((candidate) => candidate.enterpriseId === companyId);
+  const entry = item?.entry ?? null;
+
+  async function toggleStar() {
+    if (!entry) return;
+    setBusy(true);
+    try {
+      await api.patch(`/api/me/diary/${entry.id}`, { starred: !entry.starred });
+      invalidateServerState(DIARY_SPONSORS_KEY);
+      invalidateServerState(DIARY_KEY);
+      reload();
+    } catch (cause) {
+      toast.error(apiErrorText(cause, t, t("diaryCouldNotSave")), t("diaryFavourite"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return {
+    entry,
+    uncollected: item !== undefined && entry === null,
+    busy,
+    toggleStar,
+    error,
+    reload,
+  };
 }
