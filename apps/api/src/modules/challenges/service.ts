@@ -269,35 +269,60 @@ async function ensureEnterpriseSponsorAnchor(db: Queryable, enterpriseId: number
   return Number(created.rows[0].id);
 }
 
+/** title/criteria stay in sync with their i18n .en so plain-string consumers (queue, projects, exports) keep working. */
+async function newChallengeTitle(client: Queryable, input: CreateChallengeBody) {
+  const titleI18n = input.titleI18n;
+  const title = titleI18n?.en.trim() || input.title;
+  if (title) return { title, titleI18n };
+  const { rows } = await client.query<{ name: string }>(
+    `SELECT name FROM enterprises WHERE id = $1`,
+    [input.enterpriseId],
+  );
+  const name = rows[0]!.name;
+  const named = { en: `${name} challenge`, es: `Reto de ${name}`, gl: `Reto de ${name}` };
+  return { title: named.en, titleI18n: named };
+}
+
+/** Insert values after the title columns: description through available_from. */
+function newChallengeValues(input: CreateChallengeBody) {
+  const translated = (value: unknown) => (value ? JSON.stringify(value) : null);
+  const optional = (value: unknown) => (value === undefined ? null : JSON.stringify(value));
+  return [
+    input.descriptionI18n ? input.descriptionI18n.en : (input.description ?? ""),
+    translated(input.descriptionI18n),
+    criteriaText(input),
+    translated(input.criteriaI18n),
+    optional(input.prizes),
+    optional(input.judgingPanelCriteria),
+    input.targetSeconds ?? null,
+    input.maxInWaitingArea ?? DEFAULT_WAITING_AREA_CAP,
+    input.mandatory ?? false,
+    input.availableFrom ?? null,
+  ];
+}
+
+function criteriaText(input: CreateChallengeBody): string | null {
+  return input.criteriaI18n ? input.criteriaI18n.en.trim() || null : (input.criteria ?? null);
+}
+
+async function editionRepoIds(client: Queryable, fixtureMarker: boolean, challengeId: number) {
+  const { rows } = await client.query(
+    `SELECT id FROM repos
+      WHERE is_test_account = $1
+        AND event_key = (SELECT event_key FROM challenges WHERE id = $2)
+      ORDER BY id`,
+    [fixtureMarker, challengeId],
+  );
+  return rows.map((row: { id: number }) => Number(row.id));
+}
+
 /** Admin-created challenge template bound to an enterprise (H43/H44). */
 export async function createChallenge(input: CreateChallengeBody, actorId: number) {
   const result = await withTransaction(async (client) => {
     await assertFixtureEnterpriseScope(client, actorId, input.enterpriseId);
     const fixtureMarker = await isSyntheticOperator(client, actorId);
     const authorId = await ensureEnterpriseSponsorAnchor(client, input.enterpriseId);
-    // title/criteria stay in sync with their i18n .en so plain-string consumers
-    // (queue, projects, exports) keep working.
-    let titleI18n = input.titleI18n;
-    let title = titleI18n?.en.trim() || input.title;
-    if (!title) {
-      const { rows: named } = await client.query<{ name: string }>(
-        `SELECT name FROM enterprises WHERE id = $1`,
-        [input.enterpriseId],
-      );
-      const name = named[0]!.name;
-      titleI18n = {
-        en: `${name} challenge`,
-        es: `Reto de ${name}`,
-        gl: `Reto de ${name}`,
-      };
-      title = titleI18n.en;
-    }
-    const description = input.descriptionI18n
-      ? input.descriptionI18n.en
-      : (input.description ?? "");
-    const criteria = input.criteriaI18n
-      ? input.criteriaI18n.en.trim() || null
-      : (input.criteria ?? null);
+    const { title, titleI18n } = await newChallengeTitle(client, input);
     const { rows } = await client.query(
       `INSERT INTO challenges
          (author, title, title_i18n, description, description_i18n, criteria, criteria_i18n,
@@ -310,18 +335,7 @@ export async function createChallenge(input: CreateChallengeBody, actorId: numbe
         authorId,
         title,
         titleI18n ? JSON.stringify(titleI18n) : null,
-        description,
-        input.descriptionI18n ? JSON.stringify(input.descriptionI18n) : null,
-        criteria,
-        input.criteriaI18n ? JSON.stringify(input.criteriaI18n) : null,
-        input.prizes === undefined ? null : JSON.stringify(input.prizes),
-        input.judgingPanelCriteria === undefined
-          ? null
-          : JSON.stringify(input.judgingPanelCriteria),
-        input.targetSeconds ?? null,
-        input.maxInWaitingArea ?? DEFAULT_WAITING_AREA_CAP,
-        input.mandatory ?? false,
-        input.availableFrom ?? null,
+        ...newChallengeValues(input),
         fixtureMarker,
       ],
     );
@@ -345,17 +359,7 @@ export async function createChallenge(input: CreateChallengeBody, actorId: numbe
       },
     });
 
-    const repoIds = input.mandatory
-      ? (
-          await client.query(
-            `SELECT id FROM repos
-              WHERE is_test_account = $1
-                AND event_key = (SELECT event_key FROM challenges WHERE id = $2)
-              ORDER BY id`,
-            [fixtureMarker, created.id],
-          )
-        ).rows.map((row: { id: number }) => Number(row.id))
-      : [];
+    const repoIds = input.mandatory ? await editionRepoIds(client, fixtureMarker, created.id) : [];
     const outcomes = await enrollReposInMandatoryChallenges(client, actorId, repoIds, [created.id]);
     return { created, outcomes };
   });
@@ -609,14 +613,7 @@ async function newlyMandatoryRepoIds(
   challengeId: number,
 ): Promise<number[]> {
   if (patch.mandatory !== true || before.mandatory === true) return [];
-  const { rows } = await client.query(
-    `SELECT id FROM repos
-      WHERE is_test_account = $1
-        AND event_key = (SELECT event_key FROM challenges WHERE id = $2)
-      ORDER BY id`,
-    [await isSyntheticOperator(client, editorId), challengeId],
-  );
-  return rows.map((row: { id: number }) => Number(row.id));
+  return editionRepoIds(client, await isSyntheticOperator(client, editorId), challengeId);
 }
 
 /**
