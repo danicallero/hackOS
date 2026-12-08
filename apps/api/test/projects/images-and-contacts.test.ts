@@ -53,11 +53,17 @@ async function create() {
   return r.json().id as number;
 }
 
-function upload(id: number, bytes: Buffer, filename: string, contentType: string) {
+function upload(
+  id: number,
+  bytes: Buffer,
+  filename: string,
+  contentType: string,
+  fieldKey = "photos",
+) {
   const boundary = `----hackos-${crypto.randomUUID()}`;
   return app.inject({
     method: "POST",
-    url: `/api/me/projects/${id}/uploads?fieldKey=photos`,
+    url: `/api/me/projects/${id}/uploads?fieldKey=${fieldKey}`,
     headers: {
       ...asUser(owner),
       "content-type": `multipart/form-data; boundary=${boundary}`,
@@ -107,6 +113,18 @@ describe("Project photo fields (H16)", () => {
       headers: asUser(owner),
     });
     expect(submit.statusCode, submit.body).toBe(200);
+  });
+
+  it("rejects uploads that are not photos for a photo field (H16)", async () => {
+    const id = await create();
+    const pdf = await upload(id, PDF, "doc.pdf", "application/pdf");
+    expect(pdf.statusCode, pdf.body).toBe(400);
+    const junk = await upload(id, Buffer.from("not an image"), "x.png", "image/png");
+    expect(junk.statusCode, junk.body).toBe(400);
+    const unknownField = await upload(id, await png("red"), "one.png", "image/png", "missing");
+    expect(unknownField.statusCode, unknownField.body).toBe(400);
+    const { rows } = await pool.query("SELECT 1 FROM project_files");
+    expect(rows).toHaveLength(0);
   });
 
   it("serves the selected file variant only to readers allowed to see the draft (H16, H18)", async () => {
