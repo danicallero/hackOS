@@ -70,8 +70,14 @@ export function LiquidDockRow({
     const target = apart ? 1 : 0;
     split.value = reducedMotion ? target : withSpring(target, { dampingRatio: 0.8, duration: 650 });
   }, [apart, reducedMotion, split]);
-  // Fixed per row: each step mounts its own, so no motion carries a stale offset across steps.
+  // A row can outlive its step, so the second answer follows its prop instead of its first render.
   const aside = useSharedValue(secondary ? 1 : 0);
+  const hasSecond = Boolean(secondary);
+  useEffect(() => {
+    aside.value = reducedMotion
+      ? Number(hasSecond)
+      : withSpring(Number(hasSecond), { duration: 450 });
+  }, [aside, hasSecond, reducedMotion]);
 
   const start = () => {
     "worklet";
