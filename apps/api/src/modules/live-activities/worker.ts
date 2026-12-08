@@ -172,38 +172,53 @@ function timeRange(props: { startsAt: string; endsAt: string }, timezone: string
 function alertFor(props: LiveActivityProps, timezone: string): ApnsAlert {
   switch (props.kind) {
     case "activity":
-    case "attendee_activity": {
-      const range = timeRange(props, timezone);
-      return { title: props.name, body: props.location ? `${range} · ${props.location}` : range };
-    }
-    case "deadline": {
-      const closes = `${props.labels.closesIn} ${clock(props.endsAt, timezone)}`;
-      if (props.phase === "submitted") {
-        return { title: props.labels.title, body: `${props.labels.submitted} · ${closes}` };
-      }
-      const status = props.phase === "closing" ? props.labels.notSubmitted : null;
-      return {
-        title: props.labels.title,
-        body: [status, props.projectName, closes].filter(Boolean).join(" · "),
-      };
-    }
+    case "attendee_activity":
+      return activityAlert(props, timezone);
+    case "deadline":
+      return deadlineAlert(props, timezone);
     case "accreditation":
       return {
         title: props.labels.title,
         body: `${props.labels.accredited} ${props.accredited}/${props.eligible}`,
       };
-    case "queue": {
-      const { labels } = props;
-      if (props.phase === "waiting") {
-        const position = props.position != null ? `${labels.position} #${props.position}` : "";
-        const eta = props.etaMinutes != null ? `~${props.etaMinutes} ${labels.minutes}` : "";
-        return { title: props.challengeTitle, body: [position, eta].filter(Boolean).join(" · ") };
-      }
-      const room = [props.roomName, props.roomLocation].filter(Boolean).join(" — ");
-      const prefix = props.phase === "called" ? labels.goTo : labels.inRoom;
-      return { title: props.challengeTitle, body: room ? `${prefix} ${room}` : prefix };
-    }
+    case "queue":
+      return queueAlert(props);
   }
+}
+
+function activityAlert(
+  props: Extract<LiveActivityProps, { kind: "activity" | "attendee_activity" }>,
+  timezone: string,
+): ApnsAlert {
+  const range = timeRange(props, timezone);
+  return { title: props.name, body: props.location ? `${range} · ${props.location}` : range };
+}
+
+function deadlineAlert(
+  props: Extract<LiveActivityProps, { kind: "deadline" }>,
+  timezone: string,
+): ApnsAlert {
+  const closes = `${props.labels.closesIn} ${clock(props.endsAt, timezone)}`;
+  if (props.phase === "submitted") {
+    return { title: props.labels.title, body: `${props.labels.submitted} · ${closes}` };
+  }
+  const status = props.phase === "closing" ? props.labels.notSubmitted : null;
+  return {
+    title: props.labels.title,
+    body: [status, props.projectName, closes].filter(Boolean).join(" · "),
+  };
+}
+
+function queueAlert(props: Extract<LiveActivityProps, { kind: "queue" }>): ApnsAlert {
+  const { labels } = props;
+  if (props.phase === "waiting") {
+    const position = props.position != null ? `${labels.position} #${props.position}` : "";
+    const eta = props.etaMinutes != null ? `~${props.etaMinutes} ${labels.minutes}` : "";
+    return { title: props.challengeTitle, body: [position, eta].filter(Boolean).join(" · ") };
+  }
+  const room = [props.roomName, props.roomLocation].filter(Boolean).join(" — ");
+  const prefix = props.phase === "called" ? labels.goTo : labels.inRoom;
+  return { title: props.challengeTitle, body: room ? `${prefix} ${room}` : prefix };
 }
 
 /**
@@ -480,60 +495,23 @@ interface SendContext {
   foreground: Set<number>;
 }
 
-async function send(
-  ctx: SendContext,
-  device: DeviceRow,
-  input: {
-    event: LiveActivityEvent;
-    kind: LiveActivityKind;
-    subject: string;
-    props: LiveActivityProps | null;
-    token: string | null;
-    alert?: ApnsAlert;
-    priority: 5 | 10;
-    /** End only: remove it from the Lock Screen at once (a rotation). */
-    dismissNow?: boolean;
-  },
-): Promise<SendResult> {
+interface SendInput {
+  event: LiveActivityEvent;
+  kind: LiveActivityKind;
+  subject: string;
+  props: LiveActivityProps | null;
+  token: string | null;
+  alert?: ApnsAlert;
+  priority: 5 | 10;
+  /** End only: remove it from the Lock Screen at once (a rotation). */
+  dismissNow?: boolean;
+}
+
+async function send(ctx: SendContext, device: DeviceRow, input: SendInput): Promise<SendResult> {
   try {
-    if (device.platform === "android") {
-      if (!input.token) return "skipped";
-      const message: AndroidLiveUpdateMessage = {
-        hackosLiveUpdate: {
-          event: input.event,
-          kind: input.kind,
-          subject: input.subject,
-          ...(input.event !== "end" && input.props
-            ? { props: input.props, rank: input.props.rank ?? 0 }
-            : {}),
-        },
-      };
-      return await ctx.android.send(input.token, message);
-    }
-    if (!ctx.apns || !input.token || !input.props) return "skipped";
-    const response = await ctx.apns.send({
-      token: input.token,
-      priority: input.priority,
-      payload: liveActivityApnsPayload({
-        event: input.event,
-        kind: input.kind,
-        props: input.props,
-        now: ctx.now,
-        alert: input.alert,
-        staleDate: input.event === "end" ? undefined : liveActivityStaleDate(input.props, ctx.now),
-        relevanceScore: relevanceForRank(input.props.rank),
-        dismissalDate: input.dismissNow ? ctx.now : undefined,
-      }),
-    });
-    if (response.status === 200) return "ok";
-    if (isDeadApnsToken(response)) return "gone";
-    console.warn("live-activities: APNs rejected a push", {
-      event: input.event,
-      kind: input.kind,
-      status: response.status,
-      reason: response.reason ?? null,
-    });
-    return "error";
+    return device.platform === "android"
+      ? await sendAndroid(ctx, input)
+      : await sendApns(ctx, input);
   } catch (err) {
     console.warn("live-activities: push failed", {
       event: input.event,
@@ -543,6 +521,49 @@ async function send(
     });
     return "error";
   }
+}
+
+async function sendAndroid(ctx: SendContext, input: SendInput): Promise<SendResult> {
+  if (!input.token) return "skipped";
+  const message: AndroidLiveUpdateMessage = {
+    hackosLiveUpdate: {
+      event: input.event,
+      kind: input.kind,
+      subject: input.subject,
+      ...(input.event !== "end" && input.props
+        ? { props: input.props, rank: input.props.rank ?? 0 }
+        : {}),
+    },
+  };
+  return ctx.android.send(input.token, message);
+}
+
+async function sendApns(ctx: SendContext, input: SendInput): Promise<SendResult> {
+  const { props } = input;
+  if (!ctx.apns || !input.token || !props) return "skipped";
+  const response = await ctx.apns.send({
+    token: input.token,
+    priority: input.priority,
+    payload: liveActivityApnsPayload({
+      event: input.event,
+      kind: input.kind,
+      props,
+      now: ctx.now,
+      alert: input.alert,
+      staleDate: input.event === "end" ? undefined : liveActivityStaleDate(props, ctx.now),
+      relevanceScore: relevanceForRank(props.rank),
+      dismissalDate: input.dismissNow ? ctx.now : undefined,
+    }),
+  });
+  if (response.status === 200) return "ok";
+  if (isDeadApnsToken(response)) return "gone";
+  console.warn("live-activities: APNs rejected a push", {
+    event: input.event,
+    kind: input.kind,
+    status: response.status,
+    reason: response.reason ?? null,
+  });
+  return "error";
 }
 
 async function forgetDeviceToken(device: DeviceRow): Promise<void> {
@@ -561,20 +582,16 @@ async function forgetDeviceToken(device: DeviceRow): Promise<void> {
   }
 }
 
-async function startSession(
-  ctx: SendContext,
+/**
+ * Idempotent claim: only the tick whose INSERT (or restart of a session the
+ * server finished, or one dismissed in another phase) succeeds may send the
+ * start.
+ */
+async function claimStart(
   device: DeviceRow,
   want: Desired,
-  previous: SessionRow | undefined,
-): Promise<void> {
-  const token = pushStartToken(device);
-  if (!token || (device.platform === "ios" && !ctx.apns)) return;
-  // The app in the foreground starts it itself; a push now would duplicate it.
-  if (ctx.foreground.has(device.id)) return;
-  const hash = liveStateHash(want.props);
-  // Idempotent claim: only the tick whose INSERT (or restart of a session
-  // the server finished, or one dismissed in another phase) succeeds may
-  // send the start.
+  hash: string,
+): Promise<{ id: number; inserted: boolean } | undefined> {
   const { rows } = await pool.query<{ id: number; inserted: boolean }>(
     `INSERT INTO live_activity_sessions
        (device_id, kind, subject, state_hash, props, last_sent_at, started_at)
@@ -591,9 +608,22 @@ async function startSession(
      RETURNING id, (xmax = 0) AS inserted`,
     [device.id, want.kind, want.subject, hash, JSON.stringify(want.props), want.props.phase],
   );
-  const sessionId = rows[0]?.id;
-  if (sessionId === undefined) return;
-  const inserted = rows[0]?.inserted === true;
+  return rows[0];
+}
+
+async function startSession(
+  ctx: SendContext,
+  device: DeviceRow,
+  want: Desired,
+  previous: SessionRow | undefined,
+): Promise<void> {
+  const token = pushStartToken(device);
+  if (!token || (device.platform === "ios" && !ctx.apns)) return;
+  // The app in the foreground starts it itself; a push now would duplicate it.
+  if (ctx.foreground.has(device.id)) return;
+  const hash = liveStateHash(want.props);
+  const claim = await claimStart(device, want, hash);
+  if (!claim) return;
 
   const result = await send(ctx, device, {
     event: "start",
@@ -608,61 +638,67 @@ async function startSession(
     ctx.summary.started += 1;
     return;
   }
-  // Release the claim so a later tick can retry — unless the app already
-  // registered the activity it started itself in the meantime. A restart
-  // goes back to the ended row it claimed, so a dismissal keeps its phase.
-  if (inserted || !previous) {
+  await releaseStartClaim(claim.id, hash, claim.inserted ? undefined : previous);
+  if (result === "gone") await forgetDeviceToken(device);
+  else ctx.summary.failed += 1;
+}
+
+/**
+ * Release the claim so a later tick can retry — unless the app already
+ * registered the activity it started itself in the meantime. A restart
+ * goes back to the ended row it claimed (`restoreTo`), so a dismissal keeps
+ * its phase.
+ */
+async function releaseStartClaim(
+  sessionId: number,
+  hash: string,
+  restoreTo: SessionRow | undefined,
+): Promise<void> {
+  if (!restoreTo) {
     await pool.query(
       `DELETE FROM live_activity_sessions
         WHERE id = $1 AND state_hash = $2 AND activity_push_token IS NULL AND ended_at IS NULL`,
       [sessionId, hash],
     );
-  } else {
-    await pool.query(
-      `UPDATE live_activity_sessions
-          SET ended_at = COALESCE($3::timestamptz, now()), end_reason = $4, dismissed_phase = $5,
-              state_hash = $6, props = $7, last_sent_at = $8
-        WHERE id = $1 AND state_hash = $2 AND activity_push_token IS NULL AND ended_at IS NULL`,
-      [
-        sessionId,
-        hash,
-        previous.ended_at,
-        previous.end_reason ?? "finished",
-        previous.dismissed_phase,
-        previous.state_hash,
-        previous.props ? JSON.stringify(previous.props) : null,
-        previous.last_sent_at,
-      ],
-    );
+    return;
   }
-  if (result === "gone") await forgetDeviceToken(device);
-  else ctx.summary.failed += 1;
+  await pool.query(
+    `UPDATE live_activity_sessions
+        SET ended_at = COALESCE($3::timestamptz, now()), end_reason = $4, dismissed_phase = $5,
+            state_hash = $6, props = $7, last_sent_at = $8
+      WHERE id = $1 AND state_hash = $2 AND activity_push_token IS NULL AND ended_at IS NULL`,
+    [
+      sessionId,
+      hash,
+      restoreTo.ended_at,
+      restoreTo.end_reason ?? "finished",
+      restoreTo.dismissed_phase,
+      restoreTo.state_hash,
+      restoreTo.props ? JSON.stringify(restoreTo.props) : null,
+      restoreTo.last_sent_at,
+    ],
+  );
 }
 
-async function updateSession(
+function openEndedRefreshDue(
   ctx: SendContext,
-  device: DeviceRow,
+  session: SessionRow,
+  kind: LiveActivityKind,
+): boolean {
+  return (
+    OPEN_ENDED_KINDS.has(kind) &&
+    session.last_sent_at !== null &&
+    ctx.now.getTime() - new Date(session.last_sent_at).getTime() >= OPEN_ENDED_REFRESH_MS
+  );
+}
+
+/** False when another tick got there first or the update is throttled. */
+async function claimUpdate(
   session: SessionRow,
   want: Desired,
-): Promise<void> {
-  const hash = liveStateHash(want.props);
-  const refreshDue =
-    OPEN_ENDED_KINDS.has(want.kind) &&
-    session.last_sent_at !== null &&
-    ctx.now.getTime() - new Date(session.last_sent_at).getTime() >= OPEN_ENDED_REFRESH_MS;
-  if (session.state_hash === hash && !refreshDue) return;
-  const token = device.platform === "ios" ? session.activity_push_token : device.expo_push_token;
-  // iOS can't be updated until the app reports the activity's own token.
-  if (!token || (device.platform === "ios" && !ctx.apns)) return;
-
-  const previousPhase = session.props?.phase ?? null;
-  const phaseChanged = previousPhase !== want.props.phase;
-  const moved = rescheduled(session.props, want.props);
-  const urgent =
-    URGENT_KINDS.has(want.kind) ||
-    phaseChanged ||
-    moved ||
-    precisionChanged(session.props, want.props);
+  hash: string,
+  urgent: boolean,
+): Promise<boolean> {
   const { rows } = await pool.query<{ id: number }>(
     `UPDATE live_activity_sessions
         SET state_hash = $2, props = $3, last_sent_at = now()
@@ -684,27 +720,10 @@ async function updateSession(
       OPEN_ENDED_REFRESH_MS / 1000,
     ],
   );
-  if (rows.length === 0) return;
+  return rows.length > 0;
+}
 
-  const alerting = updateAlert(want.props, previousPhase);
-  const result = await send(ctx, device, {
-    event: "update",
-    kind: want.kind,
-    subject: want.subject,
-    props: want.props,
-    token,
-    alert: alerting ? alertFor(want.props, ctx.timezone) : undefined,
-    priority: alerting || phaseChanged || moved ? 10 : 5,
-  });
-  if (result === "ok") {
-    ctx.summary.updated += 1;
-    return;
-  }
-  if (result === "gone") {
-    await markGone(device, session);
-    return;
-  }
-  if (result === "error") ctx.summary.failed += 1;
+async function restoreUpdateClaim(session: SessionRow, hash: string): Promise<void> {
   await pool.query(
     `UPDATE live_activity_sessions SET state_hash = $3, props = $4, last_sent_at = $5
       WHERE id = $1 AND state_hash = $2`,
@@ -716,6 +735,73 @@ async function updateSession(
       session.last_sent_at,
     ],
   );
+}
+
+/** Null when the session can't be reached by an update. */
+function updateToken(ctx: SendContext, device: DeviceRow, session: SessionRow): string | null {
+  if (device.platform !== "ios") return device.expo_push_token;
+  // iOS can't be updated until the app reports the activity's own token.
+  return ctx.apns ? session.activity_push_token : null;
+}
+
+/** How soon and how loudly a changed state must reach the device. */
+function updateDelivery(session: SessionRow, want: Desired) {
+  const previousPhase = session.props?.phase ?? null;
+  const phaseChanged = previousPhase !== want.props.phase;
+  const moved = rescheduled(session.props, want.props);
+  const urgent =
+    URGENT_KINDS.has(want.kind) ||
+    phaseChanged ||
+    moved ||
+    precisionChanged(session.props, want.props);
+  const alerting = updateAlert(want.props, previousPhase);
+  const priority: 5 | 10 = alerting || phaseChanged || moved ? 10 : 5;
+  return { urgent, alerting, priority };
+}
+
+async function settleUpdate(
+  ctx: SendContext,
+  device: DeviceRow,
+  session: SessionRow,
+  hash: string,
+  result: SendResult,
+): Promise<void> {
+  if (result === "ok") {
+    ctx.summary.updated += 1;
+    return;
+  }
+  if (result === "gone") {
+    await markGone(device, session);
+    return;
+  }
+  if (result === "error") ctx.summary.failed += 1;
+  await restoreUpdateClaim(session, hash);
+}
+
+async function updateSession(
+  ctx: SendContext,
+  device: DeviceRow,
+  session: SessionRow,
+  want: Desired,
+): Promise<void> {
+  const hash = liveStateHash(want.props);
+  if (session.state_hash === hash && !openEndedRefreshDue(ctx, session, want.kind)) return;
+  const token = updateToken(ctx, device, session);
+  if (!token) return;
+
+  const { urgent, alerting, priority } = updateDelivery(session, want);
+  if (!(await claimUpdate(session, want, hash, urgent))) return;
+
+  const result = await send(ctx, device, {
+    event: "update",
+    kind: want.kind,
+    subject: want.subject,
+    props: want.props,
+    token,
+    alert: alerting ? alertFor(want.props, ctx.timezone) : undefined,
+    priority,
+  });
+  await settleUpdate(ctx, device, session, hash, result);
 }
 
 /**
@@ -781,6 +867,22 @@ async function rotateSession(
   });
 }
 
+function iosEndMustWait(ctx: SendContext, session: SessionRow): boolean {
+  // Without APNs nothing can reach this activity: keep it open rather than
+  // record an end that never happened, so a configured APNs still ends it.
+  if (!ctx.apns && session.activity_push_token) return true;
+  // No per-activity token yet (a push-to-start the app has not reported,
+  // or a local start whose token is pending): the activity is still on
+  // the device and only that token can end it. Keep the session open, so
+  // the tick after the app reports the token ends it, and a returning
+  // subject is updated instead of push-started a second time. Past
+  // ActivityKit's lifetime the activity is gone and the row is closed.
+  return (
+    !session.activity_push_token &&
+    ctx.now.getTime() - new Date(session.started_at).getTime() < IOS_ACTIVITY_LIFETIME_MS
+  );
+}
+
 /** True when the device was told to end it. */
 async function endSession(
   ctx: SendContext,
@@ -788,23 +890,7 @@ async function endSession(
   session: SessionRow,
   options: { dismissNow?: boolean } = {},
 ): Promise<boolean> {
-  if (device.platform === "ios") {
-    // Without APNs nothing can reach this activity: keep it open rather than
-    // record an end that never happened, so a configured APNs still ends it.
-    if (!ctx.apns && session.activity_push_token) return false;
-    // No per-activity token yet (a push-to-start the app has not reported,
-    // or a local start whose token is pending): the activity is still on
-    // the device and only that token can end it. Keep the session open, so
-    // the tick after the app reports the token ends it, and a returning
-    // subject is updated instead of push-started a second time. Past
-    // ActivityKit's lifetime the activity is gone and the row is closed.
-    if (
-      !session.activity_push_token &&
-      ctx.now.getTime() - new Date(session.started_at).getTime() < IOS_ACTIVITY_LIFETIME_MS
-    ) {
-      return false;
-    }
-  }
+  if (device.platform === "ios" && iosEndMustWait(ctx, session)) return false;
   const { rows } = await pool.query<{ id: number }>(
     `UPDATE live_activity_sessions SET ended_at = now(), end_reason = 'finished'
       WHERE id = $1 AND ended_at IS NULL
@@ -843,18 +929,20 @@ async function endSession(
   return false;
 }
 
-registerWorker(LIVE_ACTIVITIES_QUEUE, async (job) => {
+export async function handleLiveActivitiesJob(jobName: string): Promise<void> {
   const summary = await runLiveActivitiesTick();
   // Another replica's tick held the lock and may have read the state before
   // the change (or the phase boundary) this job is for: try again shortly
   // rather than wait 20 s.
   if (
     summary.skipped &&
-    (job.name === LIVE_ACTIVITIES_KICK_JOB || job.name === LIVE_ACTIVITIES_BOUNDARY_JOB)
+    (jobName === LIVE_ACTIVITIES_KICK_JOB || jobName === LIVE_ACTIVITIES_BOUNDARY_JOB)
   ) {
     await requestLiveActivitySync();
   }
-});
+}
+
+registerWorker(LIVE_ACTIVITIES_QUEUE, (job) => handleLiveActivitiesJob(job.name));
 
 export async function scheduleLiveActivitiesWorker(): Promise<void> {
   if (config.isTest) return;

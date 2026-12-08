@@ -174,6 +174,51 @@ export async function batchRevokeSpots(
   return runBatch(responseIds, (id) => revokeSpot(actorId, id));
 }
 
+const UNSENT_INTERNAL_STATUSES = new Set([
+  "accepted_internal",
+  "rejected_internal",
+  "waitlist_internal",
+]);
+
+async function readResponseStatuses(ids: number[]): Promise<Map<number, string>> {
+  const statusById = new Map<number, string>();
+  if (ids.length === 0) return statusById;
+  const { rows } = await pool.query(
+    `SELECT id, status FROM application_responses WHERE id = ANY($1::int[])`,
+    [ids],
+  );
+  for (const row of rows) statusById.set(Number(row.id), row.status as string);
+  return statusById;
+}
+
+type SendEntryOutcome = { sentToken: string | null } | { skip: BatchSkip };
+
+async function sendBatchEntry(
+  actorId: number,
+  id: number,
+  status: string | undefined,
+  wave: number | undefined,
+): Promise<SendEntryOutcome> {
+  if (status === undefined) {
+    return { skip: { id, code: ERROR_REASONS.RESPONSE_NOT_FOUND, reason: "not found" } };
+  }
+  if (!UNSENT_INTERNAL_STATUSES.has(status)) {
+    return {
+      skip: {
+        id,
+        code: ERROR_REASONS.RESPONSE_STATUS_CHANGED,
+        reason: `nothing to send from status ${status}`,
+      },
+    };
+  }
+  const result = await sendDecision(
+    actorId,
+    id,
+    wave === undefined ? undefined : { wave, statuses: [status] },
+  );
+  return { sentToken: result.confirmationToken };
+}
+
 /**
  * Send every still-unsent internal decision in the batch (outbox → sent).
  * Only ever acts on `accepted_internal`/`rejected_internal`/`waitlist_internal` rows — any other
@@ -193,39 +238,12 @@ export async function batchSendDecisions(
   const tokens: Array<{ responseId: number; token: string | null }> = [];
   const skipped: BatchSkip[] = [];
   const sorted = [...responseIds].sort((a, b) => a - b);
-  const statusById = new Map<number, string>();
-  if (sorted.length > 0) {
-    const { rows: statusRows } = await pool.query(
-      `SELECT id, status FROM application_responses WHERE id = ANY($1::int[])`,
-      [sorted],
-    );
-    for (const row of statusRows) statusById.set(Number(row.id), row.status as string);
-  }
+  const statusById = await readResponseStatuses(sorted);
   for (const id of sorted) {
     try {
-      const status = statusById.get(id);
-      if (status === undefined) {
-        skipped.push({ id, code: ERROR_REASONS.RESPONSE_NOT_FOUND, reason: "not found" });
-        continue;
-      }
-      if (
-        status === "accepted_internal" ||
-        status === "rejected_internal" ||
-        status === "waitlist_internal"
-      ) {
-        const result = await sendDecision(
-          actorId,
-          id,
-          wave === undefined ? undefined : { wave, statuses: [status] },
-        );
-        tokens.push({ responseId: id, token: result.confirmationToken });
-      } else {
-        skipped.push({
-          id,
-          code: ERROR_REASONS.RESPONSE_STATUS_CHANGED,
-          reason: `nothing to send from status ${status}`,
-        });
-      }
+      const outcome = await sendBatchEntry(actorId, id, statusById.get(id), wave);
+      if ("skip" in outcome) skipped.push(outcome.skip);
+      else tokens.push({ responseId: id, token: outcome.sentToken });
     } catch (err) {
       if (!(err instanceof AppError)) throw err;
       skipped.push({ id, code: batchSkipCode(err), reason: err.message });

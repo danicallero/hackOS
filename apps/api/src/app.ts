@@ -1,3 +1,4 @@
+import type { IncomingHttpHeaders } from "node:http";
 import { createRequire } from "node:module";
 import cors from "@fastify/cors";
 import multipart from "@fastify/multipart";
@@ -32,6 +33,33 @@ const require = createRequire(import.meta.url);
 const pkg = require("../package.json") as { version: string };
 
 export type App = FastifyInstance;
+
+const VIEWER_DEPENDENT_PUBLIC_PATHS = [
+  /^\/api\/public\/activities$/,
+  /^\/api\/public\/applications(?:\/|$)/,
+  /^\/api\/public\/projects(?:\/|$)/,
+  /^\/api\/public\/challenges\/[^/]+\/winners$/,
+];
+
+function isPublicRead(req: { method?: string; headers: IncomingHttpHeaders }, path: string) {
+  const method =
+    req.method === "OPTIONS"
+      ? req.headers["access-control-request-method"]?.toUpperCase()
+      : req.method;
+  return path.startsWith("/api/public/") && (method === "GET" || method === "HEAD");
+}
+
+// H10/H17/H59/H60 public projections may depend on the viewer's audience.
+function publicReadCors(path: string, origin: string | undefined, corsOrigins: string[]) {
+  const appOrigin =
+    VIEWER_DEPENDENT_PUBLIC_PATHS.some((pattern) => pattern.test(path)) &&
+    (origin === new URL(config.WEB_URL).origin || corsOrigins.includes(origin ?? ""));
+  return {
+    origin: appOrigin ? origin : "*",
+    credentials: appOrigin,
+    methods: ["GET", "HEAD", "OPTIONS"],
+  };
+}
 
 export async function buildApp(): Promise<App> {
   const app = Fastify({
@@ -88,27 +116,12 @@ export async function buildApp(): Promise<App> {
   await app.register(cors, {
     delegator: (req, done) => {
       const path = pathOf(req.url);
-      const requestedMethod = req.headers["access-control-request-method"]?.toUpperCase();
-      const method = req.method === "OPTIONS" ? requestedMethod : req.method;
-      if (path.startsWith("/api/public/") && (method === "GET" || method === "HEAD")) {
-        // H10/H17/H59/H60 public projections may depend on the viewer's audience.
-        const origin = req.headers.origin;
-        const viewerDependent =
-          path === "/api/public/activities" ||
-          /^\/api\/public\/applications(?:\/|$)/.test(path) ||
-          /^\/api\/public\/projects(?:\/|$)/.test(path) ||
-          /^\/api\/public\/challenges\/[^/]+\/winners$/.test(path);
-        const appOrigin =
-          viewerDependent &&
-          (origin === new URL(config.WEB_URL).origin || corsOrigins.includes(origin ?? ""));
-        done(null, {
-          origin: appOrigin ? origin : "*",
-          credentials: appOrigin,
-          methods: ["GET", "HEAD", "OPTIONS"],
-        });
-        return;
-      }
-      done(null, privateCors);
+      done(
+        null,
+        isPublicRead(req, path)
+          ? publicReadCors(path, req.headers.origin, corsOrigins)
+          : privateCors,
+      );
     },
   });
   // File uploads (H44 sponsor logos) proxied through the API so the browser

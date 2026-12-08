@@ -84,37 +84,52 @@ export function deploymentDefaults(): Omit<WalletSettings, "artwork" | "artworkD
     googleObjectOptions: envJson(config.WALLET_GOOGLE_OBJECT_OPTIONS_JSON),
   };
 }
+function artworkFromRow(stored: Record<string, unknown> | null | undefined) {
+  const artwork: WalletSettings["artwork"] = {};
+  for (const [slot, id] of Object.entries(stored ?? {})) {
+    if (typeof id !== "string") continue;
+    const variants: Partial<Record<WalletArtworkScale, string>> = { 1: artworkUrl(id) };
+    if (slot.startsWith("apple")) {
+      variants[2] = artworkUrl(id, 2);
+      variants[3] = artworkUrl(id, 3);
+    }
+    artwork[slot as WalletArtworkSlot] = { id, url: artworkUrl(id), variants };
+  }
+  return artwork;
+}
+
+// Columns that fall back to the deployment default when the stored value is null.
+const OVERRIDABLE_COLUMNS = {
+  backgroundColor: "background_color",
+  foregroundColor: "foreground_color",
+  labelColor: "label_color",
+  websiteUrl: "website_url",
+  showDirections: "show_directions",
+  showSchedule: "show_schedule",
+  scheduleUrl: "schedule_url",
+  androidPackageName: "android_package_name",
+  androidStoreUrl: "android_store_url",
+  appleOptions: "apple_options",
+  googleClassOptions: "google_class_options",
+  googleObjectOptions: "google_object_options",
+} as const;
+
 export async function readWalletSettings(db: Queryable = pool): Promise<WalletSettings> {
   const { rows } = await db.query(`SELECT * FROM wallet_settings WHERE id = 1`);
   const row = rows[0];
   const defaults = deploymentDefaults();
-  const artwork: WalletSettings["artwork"] = {};
-  for (const [slot, id] of Object.entries(row?.artwork ?? {})) {
-    if (typeof id === "string") {
-      const variants: Partial<Record<WalletArtworkScale, string>> = { 1: artworkUrl(id) };
-      if (slot.startsWith("apple")) {
-        variants[2] = artworkUrl(id, 2);
-        variants[3] = artworkUrl(id, 3);
-      }
-      artwork[slot as WalletArtworkSlot] = { id, url: artworkUrl(id), variants };
-    }
-  }
+  const overrides = Object.fromEntries(
+    Object.entries(OVERRIDABLE_COLUMNS).map(([key, column]) => [
+      key,
+      row?.[column] ?? defaults[key as keyof typeof OVERRIDABLE_COLUMNS],
+    ]),
+  );
   return {
-    backgroundColor: row?.background_color ?? defaults.backgroundColor,
-    foregroundColor: row?.foreground_color ?? defaults.foregroundColor,
-    labelColor: row?.label_color ?? defaults.labelColor,
-    websiteUrl: row?.website_url ?? defaults.websiteUrl,
-    showDirections: row?.show_directions ?? defaults.showDirections,
-    showSchedule: row?.show_schedule ?? defaults.showSchedule,
-    scheduleUrl: row?.schedule_url ?? defaults.scheduleUrl,
+    ...defaults,
+    ...overrides,
     appleAppStoreId:
       row?.apple_app_store_id == null ? defaults.appleAppStoreId : Number(row.apple_app_store_id),
-    androidPackageName: row?.android_package_name ?? defaults.androidPackageName,
-    androidStoreUrl: row?.android_store_url ?? defaults.androidStoreUrl,
-    appleOptions: row?.apple_options ?? defaults.appleOptions,
-    googleClassOptions: row?.google_class_options ?? defaults.googleClassOptions,
-    googleObjectOptions: row?.google_object_options ?? defaults.googleObjectOptions,
-    artwork,
+    artwork: artworkFromRow(row?.artwork),
     artworkDefaults: defaultArtwork(),
   };
 }

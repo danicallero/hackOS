@@ -363,6 +363,26 @@ export interface ReviewDetail {
   }>;
 }
 
+const isoOrNull = (value: Date | null | undefined) => value?.toISOString() ?? null;
+
+function reviewMemberView(m: { id: number | null; name: string; email: string | null }) {
+  return { id: m.id, name: m.name?.trim() || (m.email ?? ""), email: m.email };
+}
+
+function reviewVersionView(v: {
+  id: number;
+  changed_fields: string[];
+  created_at: Date;
+  author_name: string | null;
+}) {
+  return {
+    id: v.id,
+    authorName: v.author_name?.trim() ?? "",
+    changedFields: v.changed_fields,
+    createdAt: v.created_at.toISOString(),
+  };
+}
+
 /** Full ficha behind a reviews-overview row: project, panel questions, answers, history. */
 export async function getReviewDetail(scope: ReviewScope, entryId: number): Promise<ReviewDetail> {
   await assertEntryInScope(scope, entryId);
@@ -416,9 +436,9 @@ export async function getReviewDetail(scope: ReviewScope, entryId: number): Prom
   return {
     entryId: row.entry_id,
     status: row.status,
-    calledAt: row.called_at?.toISOString() ?? null,
-    presentationStartedAt: row.presentation_started_at?.toISOString() ?? null,
-    completedAt: row.completed_at?.toISOString() ?? null,
+    calledAt: isoOrNull(row.called_at),
+    presentationStartedAt: isoOrNull(row.presentation_started_at),
+    completedAt: isoOrNull(row.completed_at),
     challenge: {
       id: row.challenge_id,
       title: row.challenge_title,
@@ -434,31 +454,15 @@ export async function getReviewDetail(scope: ReviewScope, entryId: number): Prom
       description: row.description ?? "",
       githubUrl: row.github_url,
       demoUrl: row.demo_url,
-      members: memberRows.map((m: { id: number | null; name: string; email: string | null }) => ({
-        id: m.id,
-        name: m.name?.trim() || (m.email ?? ""),
-        email: m.email,
-      })),
+      members: memberRows.map(reviewMemberView),
     },
     review: {
       status: row.review_status ?? null,
       scores: (row.scores as Record<string, unknown> | null) ?? {},
       notes: row.notes ?? null,
-      updatedAt: row.updated_at?.toISOString() ?? null,
+      updatedAt: isoOrNull(row.updated_at),
     },
-    versions: versionRows.map(
-      (v: {
-        id: number;
-        changed_fields: string[];
-        created_at: Date;
-        author_name: string | null;
-      }) => ({
-        id: v.id,
-        authorName: v.author_name?.trim() ?? "",
-        changedFields: v.changed_fields,
-        createdAt: v.created_at.toISOString(),
-      }),
-    ),
+    versions: versionRows.map(reviewVersionView),
   };
 }
 

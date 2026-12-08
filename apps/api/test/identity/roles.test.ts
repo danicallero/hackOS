@@ -2650,6 +2650,26 @@ describe("H8 role-assignment-triggered grant rules", () => {
     });
     expect(edit.statusCode).toBe(200);
     expect(edit.json()).toMatchObject({ sourceRoleId, enterpriseId: null, triggerEvent: null });
+
+    const cleared = await app.inject({
+      method: "PATCH",
+      url,
+      headers: asUser(actor),
+      payload: { sourceRoleId: null },
+    });
+    expect(cleared.statusCode).toBe(400);
+
+    const backToEvent = await app.inject({
+      method: "PATCH",
+      url,
+      headers: asUser(actor),
+      payload: { triggerEvent: TRIGGER_EVENTS.SPONSOR_ENTERPRISE_LINKED },
+    });
+    expect(backToEvent.statusCode).toBe(200);
+    expect(backToEvent.json()).toMatchObject({
+      sourceRoleId: null,
+      triggerEvent: TRIGGER_EVENTS.SPONSOR_ENTERPRISE_LINKED,
+    });
   });
 
   it("rejects a rule with both triggerEvent and sourceRoleId set", async () => {

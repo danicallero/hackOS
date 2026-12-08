@@ -181,10 +181,19 @@ async function sanitizeAnonymousAuditValue(
   // even if a future admin accidentally enables retention on a file field.
   if (field.kind === "file" || field.kind === "images") return null;
 
-  const dimension = field.anonymous_audit_dimension ?? null;
   if (field.kind === "university") {
     return applicationUniversityValue(client, value, identity, universityNames);
   }
+  return sanitizeScalarOrList(field, value, identity, asOf);
+}
+
+function sanitizeScalarOrList(
+  field: TemplateField,
+  value: unknown,
+  identity: AuditIdentity,
+  asOf: Date,
+): AnonymousAuditValue | null {
+  const dimension = field.anonymous_audit_dimension ?? null;
   if (dimension === "age" && field.kind === "date") return ageFromDate(value, asOf);
   if (dimension === "age" && field.kind === "birth_year") return ageFromBirthYear(value, asOf);
 

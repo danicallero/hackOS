@@ -55,6 +55,12 @@ interface RequestAdmissionOptions {
   metrics?: AdmissionMetrics;
 }
 
+function assertPositiveWhenSet(name: string, value: number | undefined): void {
+  if (value !== undefined && !(value > 0)) {
+    throw new Error(`Request admission ${name} must be positive`);
+  }
+}
+
 /**
  * Small in-process priority gate for finite HTTP work (H29, H38, H41-H42,
  * #540, #544). The lane orders queued requests; reserved capacity
@@ -79,6 +85,8 @@ export class RequestAdmission {
     if (!Number.isInteger(options.maxConcurrent) || options.maxConcurrent < 1) {
       throw new Error("Request admission maxConcurrent must be a positive integer");
     }
+    assertPositiveWhenSet("maxHoldMs", options.maxHoldMs);
+    assertPositiveWhenSet("maxWaitMs", options.maxWaitMs);
     this.maxConcurrent = options.maxConcurrent;
     this.reservedHighPriority = Math.max(
       0,
@@ -91,14 +99,8 @@ export class RequestAdmission {
       1,
       options.maxBestEffortPending ?? options.maxConcurrent * 4,
     );
-    if (options.maxHoldMs !== undefined && !(options.maxHoldMs > 0)) {
-      throw new Error("Request admission maxHoldMs must be positive");
-    }
     this.maxHoldMs = options.maxHoldMs;
     this.onLeaseExpired = options.onLeaseExpired;
-    if (options.maxWaitMs !== undefined && !(options.maxWaitMs > 0)) {
-      throw new Error("Request admission maxWaitMs must be positive");
-    }
     this.maxWaitMs = options.maxWaitMs;
     this.waitTimeoutError =
       options.waitTimeoutError ?? (() => new Error("Timed out waiting for admission"));
@@ -170,11 +172,7 @@ export class RequestAdmission {
       // wait bound passed. Either settles the waiter exactly once.
       const giveUp = (error: Error) => {
         if (waiter.settled) return;
-        waiter.settled = true;
-        if (waiter.waitTimer) clearTimeout(waiter.waitTimer);
-        if (waiter.signal && waiter.onAbort) {
-          waiter.signal.removeEventListener("abort", waiter.onAbort);
-        }
+        this.settle(waiter);
         const index = this.waiters.indexOf(waiter);
         if (index >= 0) this.waiters.splice(index, 1);
         reject(error);
@@ -251,26 +249,35 @@ export class RequestAdmission {
     return lease;
   }
 
+  private settle(waiter: Waiter): void {
+    waiter.settled = true;
+    if (waiter.waitTimer) clearTimeout(waiter.waitTimer);
+    if (waiter.signal && waiter.onAbort) {
+      waiter.signal.removeEventListener("abort", waiter.onAbort);
+    }
+  }
+
+  /** Index of the best-lane waiter that may start now, or -1. */
+  private nextAdmissibleIndex(): number {
+    let bestIndex = -1;
+    let bestWaiter: Waiter | undefined;
+    for (const [index, waiter] of this.waiters.entries()) {
+      if (!this.canAdmit(waiter.lane)) continue;
+      if (!bestWaiter || requestLaneRank(waiter.lane) < requestLaneRank(bestWaiter.lane)) {
+        bestIndex = index;
+        bestWaiter = waiter;
+      }
+    }
+    return bestIndex;
+  }
+
   private drain(): void {
     while (this.active < this.maxConcurrent) {
-      let bestIndex = -1;
-      let bestWaiter: Waiter | undefined;
-      for (let index = 0; index < this.waiters.length; index++) {
-        const waiter = this.waiters[index];
-        if (!waiter || !this.canAdmit(waiter.lane)) continue;
-        if (!bestWaiter || requestLaneRank(waiter.lane) < requestLaneRank(bestWaiter.lane)) {
-          bestIndex = index;
-          bestWaiter = waiter;
-        }
-      }
+      const bestIndex = this.nextAdmissibleIndex();
       if (bestIndex < 0) break;
       const waiter = this.waiters.splice(bestIndex, 1)[0];
       if (!waiter || waiter.settled) continue;
-      waiter.settled = true;
-      if (waiter.waitTimer) clearTimeout(waiter.waitTimer);
-      if (waiter.signal && waiter.onAbort) {
-        waiter.signal.removeEventListener("abort", waiter.onAbort);
-      }
+      this.settle(waiter);
       waiter.resolve(this.start(waiter.lane, waiter.queuedAt));
     }
     this.updateQueueMetrics();

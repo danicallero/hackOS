@@ -108,13 +108,23 @@ export async function visibleWinnerRows(
     `SELECT c.event_key AS "eventKey",w.challenge_id AS "challengeId",w.rank,w.repo_id AS "repoId",c.title AS "challengeTitle",r.name AS "repoName" FROM challenge_winners w JOIN challenges c ON c.id=w.challenge_id JOIN repos r ON r.id=w.repo_id WHERE c.winners_published_at IS NOT NULL AND c.winners_published_at<=now() AND c.visibility='visible' AND c.is_test_account=false AND r.is_test_account=false AND r.submission_status='submitted' AND ($1::int[] IS NULL OR r.id=ANY($1)) AND ($1::int[] IS NOT NULL OR $2::int IS NOT NULL OR c.event_key=current_edition()) AND ($2::int IS NULL OR c.id=$2) ORDER BY c.id,w.rank`,
     [projectIds ?? null, challengeId ?? null],
   );
-  if (accessChecked || !byId) return rows.map(({ eventKey: _edition, ...row }) => row);
+  if (accessChecked || !byId) return withoutEdition(rows);
+  return withoutEdition(await rowsInViewableEditions(db, userId, rows));
+}
+
+function withoutEdition<T extends { eventKey: unknown }>(rows: T[]) {
+  return rows.map(({ eventKey: _edition, ...row }) => row);
+}
+
+async function rowsInViewableEditions<T extends { eventKey: unknown }>(
+  db: Queryable,
+  userId: number | null,
+  rows: T[],
+): Promise<T[]> {
   const allowed = new Map<string, boolean>();
   for (const key of new Set(rows.map((row) => String(row.eventKey))))
     allowed.set(key, await canViewGallery(db, userId, key));
-  return rows
-    .filter((row) => allowed.get(String(row.eventKey)))
-    .map(({ eventKey: _edition, ...row }) => row);
+  return rows.filter((row) => allowed.get(String(row.eventKey)));
 }
 /**
  * Published winners once the viewer passes the gallery audience check. The

@@ -329,6 +329,18 @@ async function hasAcceptedApplication(db: Queryable, userId: number): Promise<bo
   return rows.length > 0;
 }
 
+function changesDietary(patch: Record<string, unknown>, current: UserRow): boolean {
+  const intolerances = patch.foodIntolerances as number[] | undefined;
+  if (intolerances !== undefined) {
+    const sorted = (list: number[]) => JSON.stringify([...list].sort((a, b) => a - b));
+    if (sorted(intolerances) !== sorted(current.food_intolerances ?? [])) return true;
+  }
+  return (
+    patch.foodIntoleranceNotes !== undefined &&
+    patch.foodIntoleranceNotes !== current.food_intolerance_notes
+  );
+}
+
 /**
  * H7/M1.5: name, shirt size and dietary info are committed to badges, orders
  * and headcounts once an application is accepted. Only a changed value is
@@ -341,12 +353,6 @@ async function assertProfileEditAllowed(
 ): Promise<void> {
   const changed = (field: string, stored: unknown) =>
     patch[field] !== undefined && patch[field] !== stored;
-  const intolerances = patch.foodIntolerances as number[] | undefined;
-  const changingDietary =
-    (intolerances !== undefined &&
-      JSON.stringify([...intolerances].sort()) !==
-        JSON.stringify([...(current.food_intolerances ?? [])].sort())) ||
-    changed("foodIntoleranceNotes", current.food_intolerance_notes);
   // Dietary data may be written once after acceptance, while no answer
   // exists; any recorded answer (even an empty one) locks it for good.
   const dietaryLocked =
@@ -355,7 +361,7 @@ async function assertProfileEditAllowed(
     changed("name", current.name) ||
     changed("surname", current.surname) ||
     changed("shirtSize", current.shirt_size) ||
-    (changingDietary && dietaryLocked)
+    (dietaryLocked && changesDietary(patch, current))
   ) {
     if (await hasAcceptedApplication(db, current.id)) {
       throw new ConflictError(
@@ -364,6 +370,53 @@ async function assertProfileEditAllowed(
       );
     }
   }
+}
+
+async function readHasStatisticsPanels(client: Queryable, userId: number): Promise<boolean> {
+  const { rows } = await client.query(
+    `SELECT EXISTS (
+     SELECT 1
+     FROM (
+       SELECT DISTINCT ON (scope_key, panel_key) state
+       FROM (
+         SELECT sa.scope_key, sa.panel_key, sa.state, r.position
+           FROM statistics_scope_panel_role_access sa
+           JOIN user_roles ur ON ur.role_id = sa.role_id AND ur.user_id = $1
+             AND (ur.event_key IS NULL OR ur.event_key = current_edition())
+           JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
+          WHERE sa.state <> 'inherit'
+       ) decisions
+       ORDER BY scope_key, panel_key, position DESC,
+         CASE state WHEN 'deny' THEN 2 WHEN 'allow' THEN 1 ELSE 0 END DESC
+     ) AS effective
+     WHERE effective.state = 'allow'
+   ) AS "exists"`,
+    [userId],
+  );
+  return Boolean(rows[0]?.exists);
+}
+
+function pendingTasksFor({
+  eventAccess,
+  dietaryLocked,
+  isSponsorRep,
+  onboarding,
+}: {
+  eventAccess: boolean;
+  dietaryLocked: boolean;
+  isSponsorRep: boolean;
+  onboarding: Awaited<ReturnType<typeof readOnboarding>>;
+}): (typeof PENDING_PROFILE_TASKS)[number][] {
+  const tasks: (typeof PENDING_PROFILE_TASKS)[number][] = [];
+  if (!eventAccess) return tasks;
+  if (
+    !dietaryLocked &&
+    onboarding.steps.some((step) => step.step === "dietary" && step.status === "pending")
+  ) {
+    tasks.push("dietary");
+  }
+  if (isSponsorRep && onboarding.pendingMealRsvps) tasks.push("meal_plan");
+  return tasks;
 }
 
 /** Applies a validated patch inside a transaction, auditing when actor != target. */
@@ -608,27 +661,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
           const hasQueueItems = await hasMyQueueItems(userId, client);
           const canCreateProject = await canCreateMyProject(userId, client);
           const profileLocked = await hasAcceptedApplication(client, userId);
-          const statisticsPanels = await client.query(
-            `SELECT EXISTS (
-             SELECT 1
-             FROM (
-               SELECT DISTINCT ON (scope_key, panel_key) state
-               FROM (
-                 SELECT sa.scope_key, sa.panel_key, sa.state, r.position
-                   FROM statistics_scope_panel_role_access sa
-                   JOIN user_roles ur ON ur.role_id = sa.role_id AND ur.user_id = $1
-                     AND (ur.event_key IS NULL OR ur.event_key = current_edition())
-                   JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
-                  WHERE sa.state <> 'inherit'
-               ) decisions
-               ORDER BY scope_key, panel_key, position DESC,
-                 CASE state WHEN 'deny' THEN 2 WHEN 'allow' THEN 1 ELSE 0 END DESC
-             ) AS effective
-             WHERE effective.state = 'allow'
-           ) AS "exists"`,
-            [userId],
-          );
-          const hasStatisticsPanels = Boolean(statisticsPanels.rows[0]?.exists);
+          const hasStatisticsPanels = await readHasStatisticsPanels(client, userId);
           const removalStatus: PendingAccountRemovalStatus =
             row.account_state === "active"
               ? { status: "active" }
@@ -638,23 +671,18 @@ export function registerProfileRoutes(app: FastifyInstance): void {
           const eventTimezone = await getEventTimezone(client);
           const currentAttendanceKind = await attendanceKind(client, userId);
           const scopedEdition = await readScopedEdition(client);
-          const pendingProfileTasks: (typeof PENDING_PROFILE_TASKS)[number][] = [];
           // H7: after acceptance dietary data may be written once; any recorded answer
           // locks it, so a locked profile is never asked and only staff change it.
           const dietaryLocked =
             profileLocked &&
             (row.dietary_confirmed_at !== null || row.dietary_data_state === "present");
           const onboarding = await readOnboarding(client, userId);
-          if (
-            eventAccess &&
-            !dietaryLocked &&
-            onboarding.steps.some((step) => step.step === "dietary" && step.status === "pending")
-          ) {
-            pendingProfileTasks.push("dietary");
-          }
-          if (eventAccess && membership.isSponsorRep && onboarding.pendingMealRsvps) {
-            pendingProfileTasks.push("meal_plan");
-          }
+          const pendingProfileTasks = pendingTasksFor({
+            eventAccess,
+            dietaryLocked,
+            isSponsorRep: membership.isSponsorRep,
+            onboarding,
+          });
           return {
             ...serializeUser(row, removalStatus),
             visibleRoleName: roles.find((r) => r.isVisible)?.name ?? null,

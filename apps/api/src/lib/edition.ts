@@ -101,26 +101,29 @@ export const GLOBAL_ADMIN_SQL = `EXISTS (
   SELECT 1 FROM user_roles gr JOIN roles grr ON grr.id = gr.role_id
    WHERE gr.user_id = $1 AND gr.event_key IS NULL AND grr.is_protected AND grr.deleted_at IS NULL)`;
 
-/**
- * Resolve the `X-Edition` header after authentication (auth-context hook).
- * Anyone may scope to the current edition (someone without a role there is
- * an applicant). Another edition needs participation in it or the global
- * superadmin role; anyone, signed in or not, may read (GET/HEAD) published
- * (non-draft) editions' public content.
- */
-export async function applyRequestedEdition(req: FastifyRequest, db: Queryable): Promise<void> {
+interface RequestedEditionAccess {
+  status: EditionStatus;
+  is_current: boolean;
+  participated: boolean;
+  global_admin: boolean;
+}
+
+function requestedEditionKey(req: FastifyRequest): string | null {
   const raw = req.headers[EDITION_HEADER];
   const requested = Array.isArray(raw) ? raw[0] : raw;
-  if (requested === undefined || requested === "") return;
+  if (requested === undefined || requested === "") return null;
   if (!EDITION_KEY_PATTERN.test(requested)) {
     throw new BadRequestError("Invalid edition", { edition: requested });
   }
-  const { rows } = await db.query<{
-    status: EditionStatus;
-    is_current: boolean;
-    participated: boolean;
-    global_admin: boolean;
-  }>(
+  return requested;
+}
+
+async function loadEditionAccess(
+  req: FastifyRequest,
+  db: Queryable,
+  requested: string,
+): Promise<RequestedEditionAccess> {
+  const { rows } = await db.query<RequestedEditionAccess>(
     `SELECT e.status,
             e.event_key = COALESCE((SELECT event_key FROM event_config WHERE id = 1), 'default') AS is_current,
             EXISTS (SELECT 1 FROM edition_participation p WHERE p.user_id = $1 AND p.event_key = e.event_key) AS participated,
@@ -130,19 +133,40 @@ export async function applyRequestedEdition(req: FastifyRequest, db: Queryable):
   );
   const edition = rows[0];
   if (!edition) throw new NotFoundError("Edition not found", { edition: requested });
-  if (edition.is_current) return;
-  if (!edition.global_admin) {
-    if (edition.status === "draft") {
-      throw new ForbiddenError("This edition is not available", { edition: requested });
-    }
-    // Published editions are readable by anyone, like for anonymous callers
-    // (their capabilities there are empty without a role in it); only a
-    // mutation still requires having taken part in the edition.
-    const safeMethod = req.method === "GET" || req.method === "HEAD";
-    if (req.userId != null && !edition.participated && !safeMethod) {
-      throw new ForbiddenError("You did not take part in this edition", { edition: requested });
-    }
+  return edition;
+}
+
+function assertNonCurrentEditionAccess(
+  req: FastifyRequest,
+  edition: RequestedEditionAccess,
+  requested: string,
+): void {
+  if (edition.global_admin) return;
+  if (edition.status === "draft") {
+    throw new ForbiddenError("This edition is not available", { edition: requested });
   }
+  // Published editions are readable by anyone, like for anonymous callers
+  // (their capabilities there are empty without a role in it); only a
+  // mutation still requires having taken part in the edition.
+  const safeMethod = req.method === "GET" || req.method === "HEAD";
+  if (req.userId != null && !edition.participated && !safeMethod) {
+    throw new ForbiddenError("You did not take part in this edition", { edition: requested });
+  }
+}
+
+/**
+ * Resolve the `X-Edition` header after authentication (auth-context hook).
+ * Anyone may scope to the current edition (someone without a role there is
+ * an applicant). Another edition needs participation in it or the global
+ * superadmin role; anyone, signed in or not, may read (GET/HEAD) published
+ * (non-draft) editions' public content.
+ */
+export async function applyRequestedEdition(req: FastifyRequest, db: Queryable): Promise<void> {
+  const requested = requestedEditionKey(req);
+  if (requested === null) return;
+  const edition = await loadEditionAccess(req, db, requested);
+  if (edition.is_current) return;
+  assertNonCurrentEditionAccess(req, edition, requested);
   const ctx = getRequestContext();
   if (ctx) ctx.edition = requested;
 }

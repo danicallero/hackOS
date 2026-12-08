@@ -2,7 +2,7 @@ import { isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { EVENTS } from "@hackos/shared/events";
 import type { Job } from "bullmq";
-import { pool, withTransaction } from "../../db/pool.js";
+import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { AppError, BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.js";
 import { fixtureSubjectScopeErrors } from "../../lib/fixture-subject-scope.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
@@ -15,6 +15,52 @@ const QUEUE_NAME = "logistics.meal-scans";
 
 interface MealScanJob {
   batchId: number;
+}
+
+type LockedBadge = { badge_id: string | null; badge_assigned_at: Date | null };
+
+async function shareLockUsers(client: Queryable, userIds: number[]) {
+  if (userIds.length === 0) return new Map<number, LockedBadge>();
+  const { rows } = await client.query<LockedBadge & { id: number }>(
+    `SELECT id, CASE WHEN badge_event_key = current_edition() THEN badge_id END AS badge_id,
+            badge_assigned_at FROM users
+      WHERE id = ANY($1::int[]) AND account_state = 'active' AND anonymized_at IS NULL
+      ORDER BY id
+      FOR SHARE`,
+    [userIds],
+  );
+  return new Map<number, LockedBadge>(rows.map((row) => [row.id, row]));
+}
+
+// H54: validate and share-lock every badge before persisting the offline
+// inbox row. Removal takes the same user row lock, so a stale device
+// cannot create a new identifying batch item after closure begins.
+async function lockBadgeOwners(client: Queryable, actorId: number, scans: { badgeId: string }[]) {
+  const badgeIds = [...new Set(scans.map((scan) => scan.badgeId))].sort((a, b) =>
+    a.localeCompare(b),
+  );
+  const resolved = await resolveByBadges(client, badgeIds);
+  const userIds = [...resolved.values()].filter((v): v is number => typeof v === "number");
+  const locked = await shareLockUsers(client, userIds);
+  const scopeErrors = await fixtureSubjectScopeErrors(client, actorId, userIds);
+
+  // Per badge, in sorted order: resolution, then lock/revocation, then
+  // fixture scope; the first failure wins.
+  const owners = new Map<string, { userId: number; badgeAssignedAt: Date | null }>();
+  for (const badgeId of badgeIds) {
+    const userId = resolved.get(badgeId) as number | AppError;
+    if (typeof userId !== "number") throw userId;
+    const lockedOwner = locked.get(userId);
+    if (!lockedOwner || lockedOwner.badge_id !== badgeId) {
+      throw new AppError(409, "badge_revoked", "This badge has been revoked", {
+        code: ERROR_REASONS.BADGE_REVOKED,
+      });
+    }
+    const scopeError = scopeErrors.get(userId);
+    if (scopeError) throw scopeError;
+    owners.set(badgeId, { userId, badgeAssignedAt: lockedOwner.badge_assigned_at });
+  }
+  return owners;
 }
 
 export async function enqueueMealScanBatch(
@@ -51,46 +97,7 @@ export async function enqueueMealScanBatch(
     if (!actor.rows[0]) throw new NotFoundError("User not found");
     const fixtureMarker = actor.rows[0].is_test_account;
 
-    // H54: validate and share-lock every badge before persisting the offline
-    // inbox row. Removal takes the same user row lock, so a stale device
-    // cannot create a new identifying batch item after closure begins.
-    const badgeIds = [...new Set(input.scans.map((scan) => scan.badgeId))].sort();
-    const resolved = await resolveByBadges(client, badgeIds);
-    const userIds = [...resolved.values()].filter((v): v is number => typeof v === "number");
-    const locked = new Map<number, { badge_id: string | null; badge_assigned_at: Date | null }>();
-    if (userIds.length > 0) {
-      const lockedRows = await client.query<{
-        id: number;
-        badge_id: string | null;
-        badge_assigned_at: Date | null;
-      }>(
-        `SELECT id, CASE WHEN badge_event_key = current_edition() THEN badge_id END AS badge_id,
-                badge_assigned_at FROM users
-          WHERE id = ANY($1::int[]) AND account_state = 'active' AND anonymized_at IS NULL
-          ORDER BY id
-          FOR SHARE`,
-        [userIds],
-      );
-      for (const row of lockedRows.rows) locked.set(row.id, row);
-    }
-    const scopeErrors = await fixtureSubjectScopeErrors(client, actorId, userIds);
-
-    // Per badge, in sorted order: resolution, then lock/revocation, then
-    // fixture scope; the first failure wins, as in the former per-badge loop.
-    const owners = new Map<string, { userId: number; badgeAssignedAt: Date | null }>();
-    for (const badgeId of badgeIds) {
-      const userId = resolved.get(badgeId) as number | AppError;
-      if (typeof userId !== "number") throw userId;
-      const lockedOwner = locked.get(userId);
-      if (!lockedOwner || lockedOwner.badge_id !== badgeId) {
-        throw new AppError(409, "badge_revoked", "This badge has been revoked", {
-          code: ERROR_REASONS.BADGE_REVOKED,
-        });
-      }
-      const scopeError = scopeErrors.get(userId);
-      if (scopeError) throw scopeError;
-      owners.set(badgeId, { userId, badgeAssignedAt: lockedOwner.badge_assigned_at });
-    }
+    const owners = await lockBadgeOwners(client, actorId, input.scans);
     for (const scan of input.scans) {
       const owner = owners.get(scan.badgeId);
       if (!owner) throw new NotFoundError("Badge not recognized");

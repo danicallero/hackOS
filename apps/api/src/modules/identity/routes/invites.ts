@@ -231,23 +231,34 @@ async function loadRedeemableInvite(
     [token],
   );
   const invite = rows.at(0);
-  if (invite) {
-    if (invite.used_at !== null) {
-      throw new ConflictError("Invite already used", { inviteId: invite.id });
-    }
-    if (invite.expires_at < new Date()) throw expiredInviteError();
-    await assertInviteWildcardAuthorized(client, invite);
-    const kind = invite.kind ?? (invite.type === "sponsor_invite" ? "sponsor" : "staff");
-    return { invite, enterpriseLink: undefined, userLink: undefined, kind };
-  }
+  if (invite) return redeemableTokenInvite(client, invite);
+  return redeemableInviteLink(client, token);
+}
 
+async function redeemableTokenInvite(
+  client: Parameters<typeof lockRoleGraph>[0],
+  invite: TokenRow,
+): Promise<RedeemableInvite> {
+  if (invite.used_at !== null) {
+    throw new ConflictError("Invite already used", { inviteId: invite.id });
+  }
+  if (invite.expires_at < new Date()) throw expiredInviteError();
+  await assertInviteWildcardAuthorized(client, invite);
+  const kind = invite.kind ?? (invite.type === "sponsor_invite" ? "sponsor" : "staff");
+  return { invite, enterpriseLink: undefined, userLink: undefined, kind };
+}
+
+async function redeemableInviteLink(
+  client: Parameters<typeof lockRoleGraph>[0],
+  token: string,
+): Promise<RedeemableInvite> {
   const enterpriseLink = await findEnterpriseInviteLink(client, token, true);
   const userLink = enterpriseLink ? undefined : await findUserInviteLink(client, token, true);
   const link = enterpriseLink ?? userLink;
   if (!link) throw new NotFoundError("Invite not found");
   if (inviteLinkIsExpired(link)) throw expiredInviteError();
   if (userLink) await assertInviteWildcardAuthorized(client, userLink);
-  return { invite, enterpriseLink, userLink, kind: userLink?.kind ?? "sponsor" };
+  return { invite: undefined, enterpriseLink, userLink, kind: userLink?.kind ?? "sponsor" };
 }
 
 function expiredInviteError(): ConflictError {
@@ -365,6 +376,21 @@ function acceptedEntity({ invite, enterpriseLink, userLink }: RedeemableInvite):
   return { entityType: "invite", entityId: invite?.id ?? 0 };
 }
 
+function redeemableEnterpriseId({ invite, enterpriseLink, userLink }: RedeemableInvite) {
+  return invite?.enterprise_id ?? enterpriseLink?.enterprise_id ?? userLink?.enterprise_id ?? null;
+}
+
+async function recordRedeemedLinks(
+  client: InviteClient,
+  { enterpriseLink, userLink }: RedeemableInvite,
+  target: RedeemTarget,
+): Promise<void> {
+  if (enterpriseLink) {
+    await recordLinkRedemption(client, LINK_TABLES.enterprise, enterpriseLink.id, target);
+  }
+  if (userLink) await recordLinkRedemption(client, LINK_TABLES.user, userLink.id, target);
+}
+
 /**
  * Applies a validated invite to `userId`: consumes it, links the sponsor to
  * the enterprise, records link redemptions, grants the pre-assigned roles and
@@ -386,15 +412,11 @@ async function redeemInvite(
     );
   }
 
-  const enterpriseId =
-    invite?.enterprise_id ?? enterpriseLink?.enterprise_id ?? userLink?.enterprise_id ?? null;
+  const enterpriseId = redeemableEnterpriseId(redeemable);
   if (kind === "sponsor" && enterpriseId !== null) {
     await linkSponsorToEnterprise(client, userId, enterpriseId);
   }
-  if (enterpriseLink) {
-    await recordLinkRedemption(client, LINK_TABLES.enterprise, enterpriseLink.id, target);
-  }
-  if (userLink) await recordLinkRedemption(client, LINK_TABLES.user, userLink.id, target);
+  await recordRedeemedLinks(client, redeemable, target);
 
   const roleIds = invite?.role_ids ?? userLink?.role_ids ?? [];
   await grantInviteRoles(client, userId, roleIds);
@@ -419,6 +441,128 @@ async function redeemInvite(
       linkedExistingAccount,
     },
   });
+}
+
+function assertInviteAddressedToAccount(
+  invite: TokenRow | undefined,
+  user: { email: string; email_verified: boolean },
+): void {
+  if (invite && (invite.email.toLowerCase() !== user.email.toLowerCase() || !user.email_verified)) {
+    throw new ForbiddenError("This invitation was sent to a different, verified email address", {
+      field: "email",
+    });
+  }
+}
+
+async function assertLinkNotRedeemedBy(
+  client: InviteClient,
+  { enterpriseLink, userLink }: RedeemableInvite,
+  userId: number,
+): Promise<void> {
+  const link = enterpriseLink ?? userLink;
+  if (!link) return;
+  const table = enterpriseLink
+    ? "enterprise_invite_link_redemptions"
+    : "user_invite_link_redemptions";
+  const { rowCount } = await client.query(
+    `SELECT 1 FROM ${table} WHERE link_id = $1 AND user_id = $2`,
+    [link.id, userId],
+  );
+  if (rowCount) throw new ConflictError("This account already used this invite link");
+}
+
+async function requireAndStoreShirtSize(
+  client: InviteClient,
+  kind: Kind,
+  userId: number,
+  currentSize: string | null,
+  providedSize: string | null | undefined,
+): Promise<void> {
+  const { requireShirtSize } = await inviteRequirements(kind);
+  if (requireShirtSize && !currentSize && !providedSize) {
+    throw new BadRequestError("Shirt size is required", { field: "shirtSize" });
+  }
+  if (providedSize && !currentSize) {
+    await client.query(`UPDATE users SET shirt_size = $2 WHERE id = $1`, [userId, providedSize]);
+  }
+}
+
+async function createCredentialUser(
+  client: InviteClient,
+  {
+    email,
+    name,
+    surname,
+    password,
+  }: { email: string; name: string; surname?: string | null; password: string },
+): Promise<number> {
+  const { rows: clash } = await client.query(`SELECT id FROM users WHERE email = $1`, [email]);
+  if (clash.length > 0) {
+    throw new ConflictError("An account with this email already exists", { email });
+  }
+
+  // The rows Better Auth sign-in expects (user + credential account),
+  // written on this transaction so a failure leaves nothing behind (H10).
+  const { rows: createdUsers } = await client.query<{ id: number }>(
+    `INSERT INTO users (email, name, surname) VALUES ($1, $2, $3)
+     ON CONFLICT (email) DO NOTHING
+     RETURNING id`,
+    [email, name, surname],
+  );
+  const userId = createdUsers[0]?.id;
+  if (userId === undefined) {
+    throw new ConflictError("An account with this email already exists", { email });
+  }
+  await client.query(
+    `INSERT INTO accounts (user_id, account_id, provider_id, password)
+     VALUES ($1, $2, 'credential', $3)`,
+    [userId, String(userId), await hashPassword(password)],
+  );
+  return userId;
+}
+
+async function applyInviteProfile(
+  client: InviteClient,
+  userId: number,
+  body: {
+    language?: string | null;
+    foodIntolerances?: number[] | null;
+    foodIntoleranceNotes?: string | null;
+    shirtSize?: string | null;
+  },
+  emailBound: boolean,
+  requireDietary: boolean,
+): Promise<void> {
+  // An email-bound link proves mailbox ownership. A reusable link does
+  // not, so it gets the sign-up verification email.
+  await client.query(
+    `UPDATE users
+     SET email_verified = CASE WHEN $6 THEN true ELSE email_verified END,
+         language = COALESCE($2, language),
+         food_intolerances = COALESCE($3, food_intolerances),
+         food_intolerance_notes = COALESCE($4, food_intolerance_notes),
+         dietary_data_state = CASE
+           WHEN cardinality(COALESCE($3, food_intolerances)) > 0
+             OR NULLIF(BTRIM(COALESCE($4, food_intolerance_notes)), '') IS NOT NULL
+           THEN 'present'
+           ELSE 'not_provided'
+         END,
+         -- #933: an answer counts only when this invite kind showed the
+         -- dietary fields (H10) and the claimant sent them.
+         dietary_confirmed_at = CASE WHEN $7 THEN now() ELSE dietary_confirmed_at END,
+         shirt_size = COALESCE($5, shirt_size)
+     WHERE id = $1`,
+    [
+      userId,
+      body.language ?? null,
+      body.foodIntolerances ?? null,
+      body.foodIntoleranceNotes ?? null,
+      body.shirtSize ?? null,
+      emailBound,
+      requireDietary &&
+        (body.foodIntolerances !== undefined || body.foodIntoleranceNotes !== undefined),
+    ],
+  );
 }
 
 export function registerInviteRoutes(app: FastifyInstance): void {
@@ -970,62 +1114,8 @@ export function registerInviteRoutes(app: FastifyInstance): void {
           throw new BadRequestError("Shirt size is required", { field: "shirtSize" });
         }
 
-        const { rows: clash } = await client.query(`SELECT id FROM users WHERE email = $1`, [
-          email,
-        ]);
-        if (clash.length > 0) {
-          throw new ConflictError("An account with this email already exists", { email });
-        }
-
-        // The rows Better Auth sign-in expects (user + credential account),
-        // written on this transaction so a failure leaves nothing behind (H10).
-        const { rows: createdUsers } = await client.query<{ id: number }>(
-          `INSERT INTO users (email, name, surname) VALUES ($1, $2, $3)
-           ON CONFLICT (email) DO NOTHING
-           RETURNING id`,
-          [email, name, surname],
-        );
-        const userId = createdUsers[0]?.id;
-        if (userId === undefined) {
-          throw new ConflictError("An account with this email already exists", { email });
-        }
-        await client.query(
-          `INSERT INTO accounts (user_id, account_id, provider_id, password)
-           VALUES ($1, $2, 'credential', $3)`,
-          [userId, String(userId), await hashPassword(password)],
-        );
-
-        // An email-bound link proves mailbox ownership. A reusable link does
-        // not, so it gets the sign-up verification email.
-        await client.query(
-          `UPDATE users
-           SET email_verified = CASE WHEN $6 THEN true ELSE email_verified END,
-               language = COALESCE($2, language),
-               food_intolerances = COALESCE($3, food_intolerances),
-               food_intolerance_notes = COALESCE($4, food_intolerance_notes),
-               dietary_data_state = CASE
-                 WHEN cardinality(COALESCE($3, food_intolerances)) > 0
-                   OR NULLIF(BTRIM(COALESCE($4, food_intolerance_notes)), '') IS NOT NULL
-                 THEN 'present'
-                 ELSE 'not_provided'
-               END,
-               -- #933: an answer counts only when this invite kind showed the
-               -- dietary fields (H10) and the claimant sent them.
-               dietary_confirmed_at = CASE WHEN $7 THEN now() ELSE dietary_confirmed_at END,
-               shirt_size = COALESCE($5, shirt_size)
-           WHERE id = $1`,
-          [
-            userId,
-            req.body.language ?? null,
-            req.body.foodIntolerances ?? null,
-            req.body.foodIntoleranceNotes ?? null,
-            req.body.shirtSize ?? null,
-            Boolean(invite),
-            requireDietary &&
-              (req.body.foodIntolerances !== undefined ||
-                req.body.foodIntoleranceNotes !== undefined),
-          ],
-        );
+        const userId = await createCredentialUser(client, { email, name, surname, password });
+        await applyInviteProfile(client, userId, req.body, Boolean(invite), requireDietary);
         if (!invite) {
           await enqueueAuthEmail(client, userId, "auth.verify", {
             name,
@@ -1074,7 +1164,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
       const userId = req.userId as number;
       return withTransaction(async (client) => {
         const redeemable = await loadRedeemableInvite(client, req.body.token);
-        const { invite, enterpriseLink, userLink, kind } = redeemable;
+        const { invite, kind } = redeemable;
 
         const { rows: users } = await client.query<{
           email: string;
@@ -1090,39 +1180,9 @@ export function registerInviteRoutes(app: FastifyInstance): void {
         const user = users[0];
         if (!user) throw new NotFoundError("User not found");
 
-        if (
-          invite &&
-          (invite.email.toLowerCase() !== user.email.toLowerCase() || !user.email_verified)
-        ) {
-          throw new ForbiddenError(
-            "This invitation was sent to a different, verified email address",
-            {
-              field: "email",
-            },
-          );
-        }
-        const link = enterpriseLink ?? userLink;
-        if (link) {
-          const table = enterpriseLink
-            ? "enterprise_invite_link_redemptions"
-            : "user_invite_link_redemptions";
-          const { rowCount } = await client.query(
-            `SELECT 1 FROM ${table} WHERE link_id = $1 AND user_id = $2`,
-            [link.id, userId],
-          );
-          if (rowCount) throw new ConflictError("This account already used this invite link");
-        }
-
-        const { requireShirtSize } = await inviteRequirements(kind);
-        if (requireShirtSize && !user.shirt_size && !req.body.shirtSize) {
-          throw new BadRequestError("Shirt size is required", { field: "shirtSize" });
-        }
-        if (req.body.shirtSize && !user.shirt_size) {
-          await client.query(`UPDATE users SET shirt_size = $2 WHERE id = $1`, [
-            userId,
-            req.body.shirtSize,
-          ]);
-        }
+        assertInviteAddressedToAccount(invite, user);
+        await assertLinkNotRedeemedBy(client, redeemable, userId);
+        await requireAndStoreShirtSize(client, kind, userId, user.shirt_size, req.body.shirtSize);
 
         await redeemInvite(
           client,

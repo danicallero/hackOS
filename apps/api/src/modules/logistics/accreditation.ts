@@ -177,6 +177,77 @@ async function assertBadgeNotRevoked(client: pg.PoolClient, badgeId: string): Pr
   }
 }
 
+async function classifyAttendee(
+  client: pg.PoolClient,
+  actorId: number,
+  userId: number,
+  role: "participant" | "mentor",
+) {
+  const { rows: existingRole } = await client.query(
+    `SELECT 1 FROM user_roles
+      WHERE user_id = $1 AND (event_key IS NULL OR event_key = current_edition())
+     UNION ALL SELECT 1 FROM application_responses ar
+       JOIN applications a ON a.id = ar.application_id AND a.event_key = current_edition()
+      WHERE ar.user_id = $1 AND ar.status <> 'draft'
+     UNION ALL SELECT 1 FROM sponsors s
+       JOIN enterprises en ON en.id = s.enterprise_id AND en.event_key = current_edition()
+      WHERE s.user_id = $1
+     UNION ALL SELECT 1 FROM enterprise_judges ej
+       JOIN enterprises en ON en.id = ej.enterprise_id AND en.event_key = current_edition()
+      WHERE ej.user_id = $1
+     UNION ALL SELECT 1 FROM user_effective_capabilities WHERE user_id = $1
+     LIMIT 1`,
+    [userId],
+  );
+  if (existingRole.length > 0) {
+    throw new ConflictError("Only an unassigned user can be classified during accreditation", {
+      userId,
+    });
+  }
+  await assignAttendeeRole(client, userId, role, actorId);
+  await reconcileTicketAccess(client, userId);
+  await audit(client, {
+    actorId,
+    entityType: "user",
+    entityId: userId,
+    action: "attendee_role_set",
+    after: { role, source: "accreditation" },
+  });
+}
+
+async function releaseKeptBadge(
+  client: pg.PoolClient,
+  userId: number,
+  badgeId: string,
+  badgeEventKey: string,
+) {
+  await client.query(`UPDATE users SET badge_id = NULL WHERE id = $1`, [userId]);
+  await recordReleasedBadge(client, userId, badgeId, badgeEventKey);
+}
+
+async function setUserBadge(client: pg.PoolClient, userId: number, badgeId: string) {
+  try {
+    await client.query(`UPDATE users SET badge_id = $1 WHERE id = $2`, [badgeId, userId]);
+  } catch (err) {
+    if (!isUniqueViolation(err)) throw err;
+    throw new ConflictError("This badge is in use in this edition", { badgeId });
+  }
+}
+
+async function findCurrentBadgeHolder(
+  client: pg.PoolClient,
+  currentBadgeId: string | undefined,
+): Promise<number> {
+  const r = await client.query(
+    `SELECT id FROM users
+      WHERE badge_id = $1 AND badge_event_key = current_edition()
+        AND account_state = 'active' AND anonymized_at IS NULL`,
+    [currentBadgeId],
+  );
+  if (!r.rows[0]) throw new NotFoundError("No user holds that badge");
+  return r.rows[0].id as number;
+}
+
 export async function checkInUser(
   actorId: number,
   input: {
@@ -201,38 +272,8 @@ export async function checkInUser(
     const user = u.rows[0];
     if (!user) throw new NotFoundError("User not found");
     await assertFixtureSubjectScope(client, actorId, input.userId);
-    if (input.attendeeRole) {
-      const { rows: existingRole } = await client.query(
-        `SELECT 1 FROM user_roles
-          WHERE user_id = $1 AND (event_key IS NULL OR event_key = current_edition())
-         UNION ALL SELECT 1 FROM application_responses ar
-           JOIN applications a ON a.id = ar.application_id AND a.event_key = current_edition()
-          WHERE ar.user_id = $1 AND ar.status <> 'draft'
-         UNION ALL SELECT 1 FROM sponsors s
-           JOIN enterprises en ON en.id = s.enterprise_id AND en.event_key = current_edition()
-          WHERE s.user_id = $1
-         UNION ALL SELECT 1 FROM enterprise_judges ej
-           JOIN enterprises en ON en.id = ej.enterprise_id AND en.event_key = current_edition()
-          WHERE ej.user_id = $1
-         UNION ALL SELECT 1 FROM user_effective_capabilities WHERE user_id = $1
-         LIMIT 1`,
-        [input.userId],
-      );
-      if (existingRole.length > 0) {
-        throw new ConflictError("Only an unassigned user can be classified during accreditation", {
-          userId: input.userId,
-        });
-      }
-      await assignAttendeeRole(client, input.userId, input.attendeeRole, actorId);
-      await reconcileTicketAccess(client, input.userId);
-      await audit(client, {
-        actorId,
-        entityType: "user",
-        entityId: input.userId,
-        action: "attendee_role_set",
-        after: { role: input.attendeeRole, source: "accreditation" },
-      });
-    }
+    if (input.attendeeRole)
+      await classifyAttendee(client, actorId, input.userId, input.attendeeRole);
     if (user.badge_id && user.badge_current) {
       throw new ConflictError("User already accredited", {
         userId: input.userId,
@@ -256,15 +297,8 @@ export async function checkInUser(
 
     // A badge kept from a previous edition is released to that edition's
     // history so the person can be accredited again in this one (H22, §9).
-    if (user.badge_id && !user.badge_current) {
-      await client.query(`UPDATE users SET badge_id = NULL WHERE id = $1`, [input.userId]);
-      await recordReleasedBadge(
-        client,
-        input.userId,
-        user.badge_id as string,
-        user.badge_event_key as string,
-      );
-    }
+    if (user.badge_id && !user.badge_current)
+      await releaseKeptBadge(client, input.userId, user.badge_id, user.badge_event_key);
     await claimBadgeCode(
       client,
       actorId,
@@ -274,19 +308,7 @@ export async function checkInUser(
     );
 
     await pinBadgeAssignmentTime(client, input.assignedAt, input.badgeId);
-    try {
-      await client.query(`UPDATE users SET badge_id = $1 WHERE id = $2`, [
-        input.badgeId,
-        input.userId,
-      ]);
-    } catch (err) {
-      if (isUniqueViolation(err)) {
-        throw new ConflictError("This badge is in use in this edition", {
-          badgeId: input.badgeId,
-        });
-      }
-      throw err;
-    }
+    await setUserBadge(client, input.userId, input.badgeId);
 
     const cin = await client.query(
       `INSERT INTO check_in_logs (user_id, badge_id, check_in_method, staff_id, checked_in_at)
@@ -369,17 +391,7 @@ export async function rotateBadge(
 ) {
   let voidedPassIds: number[] = [];
   const result = await withTransaction(async (client) => {
-    let userId = input.userId ?? null;
-    if (userId == null) {
-      const r = await client.query(
-        `SELECT id FROM users
-          WHERE badge_id = $1 AND badge_event_key = current_edition()
-            AND account_state = 'active' AND anonymized_at IS NULL`,
-        [input.currentBadgeId],
-      );
-      if (!r.rows[0]) throw new NotFoundError("No user holds that badge");
-      userId = r.rows[0].id as number;
-    }
+    const userId = input.userId ?? (await findCurrentBadgeHolder(client, input.currentBadgeId));
 
     const u = await client.query(
       `SELECT id, badge_id, badge_event_key, badge_event_key = current_edition() AS badge_current,
@@ -406,8 +418,7 @@ export async function rotateBadge(
       });
     }
     if (oldBadge && !user.badge_current) {
-      await client.query(`UPDATE users SET badge_id = NULL WHERE id = $1`, [userId]);
-      await recordReleasedBadge(client, userId, oldBadge, user.badge_event_key as string);
+      await releaseKeptBadge(client, userId, oldBadge, user.badge_event_key);
       oldBadge = null;
     }
 
@@ -428,19 +439,7 @@ export async function rotateBadge(
       input.newBadgeId,
       user.badge_assigned_at as Date | null,
     );
-    try {
-      await client.query(`UPDATE users SET badge_id = $1 WHERE id = $2`, [
-        input.newBadgeId,
-        userId,
-      ]);
-    } catch (err) {
-      if (isUniqueViolation(err)) {
-        throw new ConflictError("This badge is in use in this edition", {
-          badgeId: input.newBadgeId,
-        });
-      }
-      throw err;
-    }
+    await setUserBadge(client, userId, input.newBadgeId);
     if (oldBadge && oldBadge !== input.newBadgeId) {
       await recordReleasedBadge(client, userId, oldBadge, user.badge_event_key as string);
     }

@@ -85,6 +85,10 @@ export async function reconcileTicketAccess(
   };
 }
 
+function passSerial(passes: { purpose: string; serial_number: string }[], purpose: string) {
+  return passes.find((pass) => pass.purpose === purpose)?.serial_number ?? null;
+}
+
 export async function ticketQrPayload(userId: number, actorId?: number) {
   if (actorId != null) await assertFixtureSubjectScope(pool, actorId, userId);
   const [{ rows }, { rows: acceptedRows }, { rows: applePassRows }, eventAccess] =
@@ -133,26 +137,20 @@ export async function ticketQrPayload(userId: number, actorId?: number) {
     // A `tickets` row is permanent once issued (plan/07 invariant 7), but it
     // only gets served here while the person currently holds event access —
     // otherwise a declined/revoked spot would keep showing a live QR/ticket.
-    ticketToken: eventAccess ? ((row.token as string | null) ?? null) : null,
-    badgeId: eventAccess ? ((row.badge_id as string | null) ?? null) : null,
+    ticketToken: eventAccess ? (row.token ?? null) : null,
+    badgeId: eventAccess ? (row.badge_id ?? null) : null,
     applePassTypeIdentifier: PASS_TYPE_IDENTIFIER,
     // H28: the pass type identifier is shared by every attendee. The serial
     // number is the account-specific identity Wallet needs when more than one
     // hackOS pass is installed on the device.
     applePassSerialNumbers: {
-      ticket: eventAccess
-        ? ((applePassRows.find((pass: { purpose: string }) => pass.purpose === "ticket")
-            ?.serial_number as string | undefined) ?? null)
-        : null,
-      badge: eventAccess
-        ? ((applePassRows.find((pass: { purpose: string }) => pass.purpose === "badge")
-            ?.serial_number as string | undefined) ?? null)
-        : null,
+      ticket: eventAccess ? passSerial(applePassRows, "ticket") : null,
+      badge: eventAccess ? passSerial(applePassRows, "badge") : null,
     },
     acceptedSpots: acceptedRows.map((accepted) => ({
       responseId: accepted.response_id as number,
       applicationName: accepted.application_name as string,
-      grantedRoleName: (accepted.granted_role_name as string | null) ?? null,
+      grantedRoleName: accepted.granted_role_name ?? null,
       expiresAt: accepted.expires_at ? (accepted.expires_at as Date).toISOString() : null,
     })),
   };

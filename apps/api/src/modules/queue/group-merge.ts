@@ -512,6 +512,26 @@ export async function splitQueueGroup(input: {
   return result.groups;
 }
 
+function assertGroupFormEditable(
+  before: { challenges: unknown; evaluation_started: boolean },
+  criteria: Question[] | undefined,
+  queueGroupId: number,
+): void {
+  if (criteria === undefined) return;
+  const shared = (before.challenges as unknown[]).length > 1;
+  if (!shared) {
+    throw new BadRequestError("Only shared queues have their own judging form", { queueGroupId });
+  }
+  // The name is safe to change at any time; the questions are not, once
+  // somebody has answered them.
+  if (before.evaluation_started) {
+    throw new ConflictError("Judging form is locked: a team has already been evaluated", {
+      queueGroupId,
+      code: "panel_locked",
+    });
+  }
+}
+
 /**
  * The admin's review/edit of a merged group: its name and its judging form.
  * Only a shared group has a form of its own — a 1:1 group's form is its
@@ -536,18 +556,7 @@ export async function updateQueueGroup(input: {
     const before = (await client.query(`${GROUP_SUMMARY_SQL} AND qg.id = $1`, [queueGroupId]))
       .rows[0];
     if (!before) throw new NotFoundError("Queue group not found", { queueGroupId });
-    const shared = (before.challenges as unknown[]).length > 1;
-    if (!shared && criteria !== undefined) {
-      throw new BadRequestError("Only shared queues have their own judging form", { queueGroupId });
-    }
-    // The name is safe to change at any time; the questions are not, once
-    // somebody has answered them.
-    if (criteria !== undefined && before.evaluation_started) {
-      throw new ConflictError("Judging form is locked: a team has already been evaluated", {
-        queueGroupId,
-        code: "panel_locked",
-      });
-    }
+    assertGroupFormEditable(before, criteria, queueGroupId);
     const beforeTopology = await captureQueueTopology(client, [queueGroupId]);
 
     await client.query(

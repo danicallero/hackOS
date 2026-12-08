@@ -315,20 +315,7 @@ export async function assertFixtureEnterpriseScopes(
   }
 }
 
-/**
- * Validate a room-to-enterprise write while the room row is locked by the
- * caller's transaction. A bare room has no fixture marker yet and can be
- * assigned to either boundary; once pooled or serving, changing to the other
- * boundary is rejected before any link is replaced.
- */
-export async function assertFixtureRoomEnterpriseScope(
-  db: Queryable,
-  actorId: number,
-  roomId: number,
-  enterpriseId: number,
-): Promise<void> {
-  const room = await inspectFixtureRoomScope(db, roomId);
-  if (!room.exists) throw new NotFoundError("Room not found", { roomId });
+function assertRoomMarkers(room: FixtureRoomScope, roomId: number): void {
   if (room.has_synthetic && room.has_real) {
     throw new ConflictError("Queue fixture markers must match", {
       code: "review_fixture_scope",
@@ -343,6 +330,34 @@ export async function assertFixtureRoomEnterpriseScope(
       resourceId: roomId,
     });
   }
+}
+
+function assertSideOrNotFound(
+  actorIsSynthetic: boolean,
+  forbiddenMessage: string,
+  notFound: NotFoundError,
+): never {
+  if (actorIsSynthetic) {
+    throw new ForbiddenError(forbiddenMessage, { code: "review_fixture_scope" });
+  }
+  throw notFound;
+}
+
+/**
+ * Validate a room-to-enterprise write while the room row is locked by the
+ * caller's transaction. A bare room has no fixture marker yet and can be
+ * assigned to either boundary; once pooled or serving, changing to the other
+ * boundary is rejected before any link is replaced.
+ */
+export async function assertFixtureRoomEnterpriseScope(
+  db: Queryable,
+  actorId: number,
+  roomId: number,
+  enterpriseId: number,
+): Promise<void> {
+  const room = await inspectFixtureRoomScope(db, roomId);
+  if (!room.exists) throw new NotFoundError("Room not found", { roomId });
+  assertRoomMarkers(room, roomId);
 
   const enterprise = await inspectFixtureEnterpriseScope(db, enterpriseId);
   if (!enterprise.exists) throw new NotFoundError("Enterprise not found", { enterpriseId });
@@ -356,23 +371,21 @@ export async function assertFixtureRoomEnterpriseScope(
   const actorIsSynthetic = await isSyntheticOperator(db, actorId);
   const targetIsSynthetic = enterprise.has_synthetic;
   if (targetIsSynthetic !== actorIsSynthetic) {
-    if (actorIsSynthetic) {
-      throw new ForbiddenError("Synthetic operators may only access synthetic enterprise data.", {
-        code: "review_fixture_scope",
-      });
-    }
-    throw new NotFoundError("Enterprise not found", { enterpriseId });
+    assertSideOrNotFound(
+      actorIsSynthetic,
+      "Synthetic operators may only access synthetic enterprise data.",
+      new NotFoundError("Enterprise not found", { enterpriseId }),
+    );
   }
 
   // No graph means the room is a neutral venue, so the target assignment is
   // what establishes its boundary. Existing graph markers must remain stable.
   if (room.has_graph && room.has_synthetic !== targetIsSynthetic) {
-    if (actorIsSynthetic) {
-      throw new ForbiddenError("Synthetic operators may only access synthetic room data.", {
-        code: "review_fixture_scope",
-      });
-    }
-    throw new NotFoundError("Room not found", { roomId });
+    assertSideOrNotFound(
+      actorIsSynthetic,
+      "Synthetic operators may only access synthetic room data.",
+      new NotFoundError("Room not found", { roomId }),
+    );
   }
 }
 
@@ -483,6 +496,73 @@ export async function assertFixtureQueueScope(
   return actorIsSynthetic;
 }
 
+type QueueScopeTarget = { resource: FixtureQueueResource; id: number };
+type GroupScopeRow = { has_synthetic: boolean; has_real: boolean };
+
+const NO_ROOM_SCOPE: FixtureRoomScope = {
+  exists: false,
+  has_graph: false,
+  has_synthetic: false,
+  has_real: false,
+};
+
+async function loadSimpleScopes(
+  db: Queryable,
+  table: "challenges" | "repos",
+  ids: number[],
+): Promise<Map<number, boolean>> {
+  if (ids.length === 0) return new Map();
+  const { rows } = await db.query<{ id: number; is_test_account: boolean }>(
+    `SELECT id, is_test_account FROM ${table} WHERE id = ANY($1::int[])`,
+    [ids],
+  );
+  return new Map(rows.map((r) => [Number(r.id), r.is_test_account === true]));
+}
+
+async function loadEntryScopeRows(
+  db: Queryable,
+  entryIds: number[],
+): Promise<Map<number, EntryScopeRow>> {
+  const entryRows = new Map<number, EntryScopeRow>();
+  if (entryIds.length === 0) return entryRows;
+  const { rows } = await db.query<EntryScopeRow & { id: number }>(
+    `SELECT qe.id,
+              c.is_test_account AS challenge_is_test_account,
+              r.is_test_account AS repo_is_test_account
+         FROM queue_entries qe
+         JOIN challenges c ON c.id = qe.challenge_id
+         JOIN repos r ON r.id = qe.repo_id
+        WHERE qe.id = ANY($1::int[])`,
+    [entryIds],
+  );
+  for (const row of rows) entryRows.set(Number(row.id), row);
+  return entryRows;
+}
+
+async function loadGroupScopeRows(
+  db: Queryable,
+  groupIds: number[],
+): Promise<Map<number, GroupScopeRow>> {
+  const groupRows = new Map<number, GroupScopeRow>();
+  if (groupIds.length === 0) return groupRows;
+  const { rows } = await db.query<
+    GroupScopeRow & {
+      queue_group_id: number;
+    }
+  >(
+    `SELECT qgc.queue_group_id,
+              COALESCE(bool_or(c.is_test_account), false) AS has_synthetic,
+              COALESCE(bool_or(NOT c.is_test_account), false) AS has_real
+         FROM queue_group_challenges qgc
+         JOIN challenges c ON c.id = qgc.challenge_id
+        WHERE qgc.queue_group_id = ANY($1::int[])
+        GROUP BY qgc.queue_group_id`,
+    [groupIds],
+  );
+  for (const row of rows) groupRows.set(Number(row.queue_group_id), row);
+  return groupRows;
+}
+
 /**
  * Set-based {@link assertFixtureQueueScope}: one query per resource kind plus
  * one actor lookup, however many targets. Throws the same error the per-target
@@ -491,85 +571,27 @@ export async function assertFixtureQueueScope(
 export async function assertFixtureQueueScopes(
   db: Queryable,
   actorId: number,
-  targets: readonly { resource: FixtureQueueResource; id: number }[],
+  targets: readonly QueueScopeTarget[],
 ): Promise<void> {
   if (targets.length === 0) return;
   const idsOf = (resource: FixtureQueueResource) => [
     ...new Set(targets.filter((t) => t.resource === resource).map((t) => t.id)),
   ];
-  const simple = new Map<string, Map<number, boolean>>();
-  for (const [resource, table] of [
-    ["challenge", "challenges"],
-    ["repo", "repos"],
-  ] as const) {
-    const ids = idsOf(resource);
-    if (ids.length === 0) continue;
-    const { rows } = await db.query<{ id: number; is_test_account: boolean }>(
-      `SELECT id, is_test_account FROM ${table} WHERE id = ANY($1::int[])`,
-      [ids],
-    );
-    simple.set(resource, new Map(rows.map((r) => [Number(r.id), r.is_test_account === true])));
-  }
-
-  const entryIds = idsOf("entry");
-  const entryRows = new Map<number, EntryScopeRow>();
-  if (entryIds.length > 0) {
-    const { rows } = await db.query<EntryScopeRow & { id: number }>(
-      `SELECT qe.id,
-              c.is_test_account AS challenge_is_test_account,
-              r.is_test_account AS repo_is_test_account
-         FROM queue_entries qe
-         JOIN challenges c ON c.id = qe.challenge_id
-         JOIN repos r ON r.id = qe.repo_id
-        WHERE qe.id = ANY($1::int[])`,
-      [entryIds],
-    );
-    for (const row of rows) entryRows.set(Number(row.id), row);
-  }
-
-  const groupIds = idsOf("queueGroup");
-  const groupRows = new Map<number, { has_synthetic: boolean; has_real: boolean }>();
-  if (groupIds.length > 0) {
-    const { rows } = await db.query<{
-      queue_group_id: number;
-      has_synthetic: boolean;
-      has_real: boolean;
-    }>(
-      `SELECT qgc.queue_group_id,
-              COALESCE(bool_or(c.is_test_account), false) AS has_synthetic,
-              COALESCE(bool_or(NOT c.is_test_account), false) AS has_real
-         FROM queue_group_challenges qgc
-         JOIN challenges c ON c.id = qgc.challenge_id
-        WHERE qgc.queue_group_id = ANY($1::int[])
-        GROUP BY qgc.queue_group_id`,
-      [groupIds],
-    );
-    for (const row of rows) groupRows.set(Number(row.queue_group_id), row);
-  }
-
-  const roomIds = idsOf("room");
-  const roomScopes = await inspectFixtureRoomScopes(db, roomIds);
+  const challenges = await loadSimpleScopes(db, "challenges", idsOf("challenge"));
+  const repos = await loadSimpleScopes(db, "repos", idsOf("repo"));
+  const entryRows = await loadEntryScopeRows(db, idsOf("entry"));
+  const groupRows = await loadGroupScopeRows(db, idsOf("queueGroup"));
+  const roomScopes = await inspectFixtureRoomScopes(db, idsOf("room"));
   const actorIsSynthetic = await isSyntheticOperator(db, actorId);
 
+  const syntheticOf: Record<FixtureQueueResource, (id: number) => boolean> = {
+    challenge: (id) => challenges.get(id) === true,
+    repo: (id) => repos.get(id) === true,
+    entry: (id) => entrySynthetic(entryRows.get(id), id),
+    queueGroup: (id) => queueGroupSynthetic(groupRows.get(id), id),
+    room: (id) => roomSynthetic(roomScopes.get(id) ?? NO_ROOM_SCOPE, id),
+  };
   for (const { resource, id } of targets) {
-    let isSynthetic: boolean;
-    if (resource === "challenge" || resource === "repo") {
-      isSynthetic = simple.get(resource)?.get(id) === true;
-    } else if (resource === "entry") {
-      isSynthetic = entrySynthetic(entryRows.get(id), id);
-    } else if (resource === "queueGroup") {
-      isSynthetic = queueGroupSynthetic(groupRows.get(id), id);
-    } else {
-      isSynthetic = roomSynthetic(
-        roomScopes.get(id) ?? {
-          exists: false,
-          has_graph: false,
-          has_synthetic: false,
-          has_real: false,
-        },
-        id,
-      );
-    }
-    assertActorSide(isSynthetic, actorIsSynthetic);
+    assertActorSide(syntheticOf[resource](id), actorIsSynthetic);
   }
 }

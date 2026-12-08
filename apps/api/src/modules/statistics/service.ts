@@ -19,6 +19,7 @@ import {
   panelDefinition,
   ROLE_SCOPE_PANEL_KEYS,
   STATISTICS_PANEL_CATALOG,
+  type StatisticsPanelDefinition,
   type StatisticsScopeKind,
 } from "./catalog.js";
 
@@ -240,58 +241,72 @@ function mergeSeries(
   return [...byKey.values()].sort((a, b) => compareSeriesKeys(keyOf(a), keyOf(b)));
 }
 
-export function mergeApplicationSnapshots(
-  snapshots: Record<string, unknown>[],
-): Record<string, unknown> {
-  const first = snapshots[0] ?? {};
-  const counts = snapshots.reduce<Record<string, number>>((result, snapshot) => {
-    for (const [status, count] of Object.entries(
-      (snapshot.counts_by_status as Record<string, number> | undefined) ?? {},
-    )) {
+type Snapshot = Record<string, unknown>;
+type DistributionSnapshot = {
+  field: Record<string, unknown>;
+  buckets: Array<{ value: string; n: number }>;
+};
+
+const SUMMED_OVERVIEW_KEYS = [
+  "sent",
+  "confirmed",
+  "rejected",
+  "declined",
+  "left_waitlist",
+  "expired_confirmations",
+  "still_able_to_confirm",
+];
+
+const TIME_SERIES_KEYS: Record<string, (row: Record<string, unknown>) => string> = {
+  submissions_by_day: (row) => String(row.bucket),
+  confirmations_by_day: (row) => String(row.bucket),
+  submissions_by_hour_of_day: (row) => String(row.hour),
+  submissions_by_day_of_week: (row) => String(row.dow),
+};
+
+function sumStatusCounts(snapshots: Snapshot[]): Record<string, number> {
+  const result: Record<string, number> = {};
+  for (const snapshot of snapshots) {
+    const counts = (snapshot.counts_by_status as Record<string, number> | undefined) ?? {};
+    for (const [status, count] of Object.entries(counts)) {
       result[status] = (result[status] ?? 0) + Number(count);
     }
-    return result;
-  }, {});
-  const overviewMetrics = snapshots.reduce<Record<string, number>>((result, snapshot) => {
+  }
+  return result;
+}
+
+function sumOverviewMetrics(snapshots: Snapshot[]): Record<string, number> {
+  const result: Record<string, number> = {};
+  for (const snapshot of snapshots) {
     const overview = (snapshot.overview as Record<string, number> | undefined) ?? {};
-    for (const key of [
-      "sent",
-      "confirmed",
-      "rejected",
-      "declined",
-      "left_waitlist",
-      "expired_confirmations",
-      "still_able_to_confirm",
-    ]) {
+    for (const key of SUMMED_OVERVIEW_KEYS) {
       const value = overview[key];
       if (value !== undefined) result[key] = (result[key] ?? 0) + Number(value);
     }
-    return result;
-  }, {});
-  const timeSeriesKeys: Record<string, (row: Record<string, unknown>) => string> = {
-    submissions_by_day: (row) => String(row.bucket),
-    confirmations_by_day: (row) => String(row.bucket),
-    submissions_by_hour_of_day: (row) => String(row.hour),
-    submissions_by_day_of_week: (row) => String(row.dow),
-  };
-  const timeSeries = Object.fromEntries(
-    Object.entries(timeSeriesKeys)
-      .map(([key, keyOf]) => [
-        key,
-        mergeSeries(
-          undefined,
-          snapshots.flatMap(
-            (snapshot) =>
-              (
-                snapshot.time_series as Record<string, Array<Record<string, unknown>>> | undefined
-              )?.[key] ?? [],
-          ),
-          keyOf,
-        ),
-      ])
-      .filter(([, rows]) => (rows as unknown[]).length > 0),
-  );
-  const timeValues = snapshots
+  }
+  return result;
+}
+
+function mergeTimeSeries(snapshots: Snapshot[]): Record<string, unknown> {
+  const merged: Record<string, unknown> = {};
+  for (const [key, keyOf] of Object.entries(TIME_SERIES_KEYS)) {
+    const rows = mergeSeries(
+      undefined,
+      snapshots.flatMap(
+        (snapshot) =>
+          (snapshot.time_series as Record<string, Array<Record<string, unknown>>> | undefined)?.[
+            key
+          ] ?? [],
+      ),
+      keyOf,
+    );
+    if (rows.length > 0) merged[key] = rows;
+  }
+  return merged;
+}
+
+function weightedAverageConfirmationHours(snapshots: Snapshot[]): number | null {
+  const values = snapshots
     .map((snapshot) => {
       const time = snapshot.time_to_confirm_hours as
         | { avg?: number | null; count?: number }
@@ -299,23 +314,29 @@ export function mergeApplicationSnapshots(
       return time?.avg == null ? null : { avg: Number(time.avg), count: Number(time.count ?? 0) };
     })
     .filter((value): value is { avg: number; count: number } => value !== null);
-  const medianValues = snapshots
-    .map(
-      (snapshot) =>
-        (snapshot.time_to_confirm_hours as Record<string, number | null> | undefined)?.median,
-    )
-    .filter((value): value is number => value != null);
-  const distributions = new Map<
-    string,
-    { field: Record<string, unknown>; buckets: Array<{ value: string; n: number }> }
-  >();
+  const weightedCount = values.reduce((total, value) => total + value.count, 0);
+  if (weightedCount > 0) {
+    return values.reduce((total, value) => total + value.avg * value.count, 0) / weightedCount;
+  }
+  if (values.length === 0) return null;
+  return values.reduce((total, value) => total + value.avg, 0) / values.length;
+}
+
+// Medians cannot be combined from per-scope medians without the raw
+// durations. Keep the exact value for one scope and avoid presenting an
+// invented precision for an aggregate query.
+function singleScopeMedianHours(snapshots: Snapshot[]): number | null {
+  if (snapshots.length !== 1) return null;
+  const median = (snapshots[0]?.time_to_confirm_hours as Record<string, number | null> | undefined)
+    ?.median;
+  return median == null ? null : median;
+}
+
+function mergeFieldDistributions(snapshots: Snapshot[]): DistributionSnapshot[] {
+  const distributions = new Map<string, DistributionSnapshot>();
   for (const snapshot of snapshots) {
-    for (const distribution of (snapshot.field_distributions as
-      | Array<{
-          field: Record<string, unknown>;
-          buckets: Array<{ value: string; n: number }>;
-        }>
-      | undefined) ?? []) {
+    const fromSnapshot = (snapshot.field_distributions as DistributionSnapshot[] | undefined) ?? [];
+    for (const distribution of fromSnapshot) {
       const key = String(distribution.field.key).toLowerCase();
       const previous = distributions.get(key);
       distributions.set(key, {
@@ -324,56 +345,46 @@ export function mergeApplicationSnapshots(
       });
     }
   }
-  const shirt = mergeNamedRows(
-    undefined,
-    snapshots.flatMap(
-      (snapshot) =>
-        (snapshot.shirt_sizes_confirmed as Array<{ value: string; n: number }> | undefined) ?? [],
-    ),
-    (row) => String(row.value),
-  );
-  const food = mergeNamedRows(
-    undefined,
-    snapshots.flatMap(
-      (snapshot) =>
-        (snapshot.food_intolerances_confirmed as
-          | Array<{
-              intolerance_id: number;
-              label: Record<string, string>;
-              n: number;
-            }>
-          | undefined) ?? [],
-    ),
-    (row) => String(row.intolerance_id),
-  );
-  const submitted = Object.entries(counts).reduce(
+  return [...distributions.values()];
+}
+
+function submittedCount(counts: Record<string, number>): number {
+  return Object.entries(counts).reduce(
     (total, [status, count]) => total + (status === "draft" ? 0 : count),
     0,
   );
-  const confirmed = Number(overviewMetrics.confirmed ?? 0);
-  const sent = Number(overviewMetrics.sent ?? 0);
-  const overview = {
-    submitted,
-    confirmed,
-    rejected: Number(overviewMetrics.rejected ?? counts.rejected ?? 0),
-    declined: Number(overviewMetrics.declined ?? counts.declined ?? 0),
-    left_waitlist: Number(overviewMetrics.left_waitlist ?? 0),
-    expired_confirmations: Number(overviewMetrics.expired_confirmations ?? 0),
-    still_able_to_confirm: Number(overviewMetrics.still_able_to_confirm ?? 0),
-    confirmation_rate: sent > 0 ? confirmed / sent : null,
-    average_confirmation_time_hours: (() => {
-      const weightedCount = timeValues.reduce((total, value) => total + value.count, 0);
-      return weightedCount > 0
-        ? timeValues.reduce((total, value) => total + value.avg * value.count, 0) / weightedCount
-        : timeValues.length > 0
-          ? timeValues.reduce((total, value) => total + value.avg, 0) / timeValues.length
-          : null;
-    })(),
-  };
+}
+
+function buildOverview(
+  snapshots: Snapshot[],
+  counts: Record<string, number>,
+): Record<string, unknown> {
+  const metrics = sumOverviewMetrics(snapshots);
+  const metric = (key: string, fallback = 0) => Number(metrics[key] ?? fallback);
+  const confirmed = metric("confirmed");
+  const sent = metric("sent");
   return {
-    application: snapshots.length === 1 ? first.application : null,
+    submitted: submittedCount(counts),
+    confirmed,
+    rejected: metric("rejected", counts.rejected),
+    declined: metric("declined", counts.declined),
+    left_waitlist: metric("left_waitlist"),
+    expired_confirmations: metric("expired_confirmations"),
+    still_able_to_confirm: metric("still_able_to_confirm"),
+    confirmation_rate: sent > 0 ? confirmed / sent : null,
+    average_confirmation_time_hours: weightedAverageConfirmationHours(snapshots),
+  };
+}
+
+export function mergeApplicationSnapshots(snapshots: Snapshot[]): Record<string, unknown> {
+  const first = snapshots[0] ?? {};
+  const counts = sumStatusCounts(snapshots);
+  const overview = buildOverview(snapshots, counts);
+  const single = snapshots.length === 1;
+  return {
+    application: single ? first.application : null,
     counts_by_status: counts,
-    ...(snapshots.length === 1 && Array.isArray(first.internal_decisions_by_wave)
+    ...(single && Array.isArray(first.internal_decisions_by_wave)
       ? { internal_decisions_by_wave: first.internal_decisions_by_wave }
       : {}),
     draft_count: snapshots.reduce(
@@ -381,20 +392,30 @@ export function mergeApplicationSnapshots(
       0,
     ),
     overview,
-    time_series: timeSeries,
+    time_series: mergeTimeSeries(snapshots),
     time_to_confirm_hours: {
       avg: overview.average_confirmation_time_hours,
-      // Medians cannot be combined from per-scope medians without the raw
-      // durations. Keep the exact value for one scope and avoid presenting an
-      // invented precision for an aggregate query.
-      median:
-        snapshots.length === 1 && medianValues.length > 0
-          ? medianValues.reduce((total, value) => total + value, 0) / medianValues.length
-          : null,
+      median: singleScopeMedianHours(snapshots),
     },
-    shirt_sizes_confirmed: shirt,
-    food_intolerances_confirmed: food,
-    field_distributions: [...distributions.values()],
+    shirt_sizes_confirmed: mergeNamedRows(
+      undefined,
+      snapshots.flatMap(
+        (snapshot) =>
+          (snapshot.shirt_sizes_confirmed as Array<{ value: string; n: number }> | undefined) ?? [],
+      ),
+      (row) => String(row.value),
+    ),
+    food_intolerances_confirmed: mergeNamedRows(
+      undefined,
+      snapshots.flatMap(
+        (snapshot) =>
+          (snapshot.food_intolerances_confirmed as
+            | Array<{ intolerance_id: number; label: Record<string, string>; n: number }>
+            | undefined) ?? [],
+      ),
+      (row) => String(row.intolerance_id),
+    ),
+    field_distributions: mergeFieldDistributions(snapshots),
   };
 }
 
@@ -475,6 +496,88 @@ function dynamicPanelDefinitions(
   }));
 }
 
+function assertParticipantFiltersTargetSelectedApplications(
+  filters: Record<string, unknown>,
+  selectedScopes: InternalScope[],
+): void {
+  for (const scopeKey of Object.keys(filters)) {
+    if (!selectedScopes.some((scope) => scope.kind === "application" && scope.key === scopeKey)) {
+      throw new ForbiddenError("Participant filter requires a selected application scope");
+    }
+  }
+}
+
+function assertPanelAvailable(
+  panelKey: string,
+  definitionByKey: Map<string, StatisticsPanelDefinition>,
+  selectedScopes: InternalScope[],
+): void {
+  const scopeKinds = selectedScopes.map((scope) => scope.kind);
+  const definition = definitionByKey.get(panelKey) ?? panelDefinition(panelKey);
+  if (!definition || !isCompatibleStatisticsPanel(panelKey, scopeKinds)) {
+    throw new ForbiddenError("Statistics panel is not available");
+  }
+  if (selectedScopes.length > 1 && !definition.supportsMultipleScopes) {
+    throw new ForbiddenError("Statistics panel does not support multiple scopes");
+  }
+  const authorizedScopeCount = selectedScopes.filter(
+    (scope) =>
+      definition.supportedScopeKinds.includes(scope.kind) && scope.panelKeys.includes(panelKey),
+  ).length;
+  // A mixed query may contain a scope that supports the panel but has an
+  // explicit deny; that scope contributes nothing. A query consisting only
+  // of denied scopes is still rejected, so a panel grant can never be used
+  // as a probe for an unauthorized resource.
+  if (authorizedScopeCount === 0) throw new ForbiddenError("Statistics panel is not available");
+}
+
+const SERIES_PANEL_KEYS: Record<string, string> = {
+  submissions_by_day: "applications-over-time",
+  confirmations_by_day: "confirmations-over-time",
+  submissions_by_hour_of_day: "applications-by-hour",
+  submissions_by_day_of_week: "applications-by-day-of-week",
+};
+
+// `applicationStats` was filtered per scope; this second pass removes
+// compatible panels that the caller did not request from the merged view.
+function pruneUnrequestedApplicationPanels(
+  result: Record<string, unknown>,
+  allowedPanelSet: Set<string>,
+): void {
+  const fields =
+    (result.field_distributions as Array<{ field: { key: string } }> | undefined) ?? [];
+  result.field_distributions = fields.filter((field) =>
+    allowedPanelSet.has(fieldPanelKey(field.field.key)),
+  );
+  const timeSeries = result.time_series as Record<string, unknown> | undefined;
+  if (!timeSeries) return;
+  for (const [key, panel] of Object.entries(SERIES_PANEL_KEYS)) {
+    if (!allowedPanelSet.has(panel)) delete timeSeries[key];
+  }
+}
+
+function pruneUnrequestedPanels(
+  result: Record<string, unknown>,
+  allowedPanelSet: Set<string>,
+  hasApplicationSnapshots: boolean,
+): void {
+  if (hasApplicationSnapshots) pruneUnrequestedApplicationPanels(result, allowedPanelSet);
+  if (!allowedPanelSet.has("overview")) {
+    delete result.overview;
+    delete result.counts_by_status;
+    delete result.internal_decisions_by_wave;
+    delete result.draft_count;
+    delete result.time_to_confirm_hours;
+  }
+  if (!allowedPanelSet.has("shirt-sizes")) delete result.shirt_sizes_confirmed;
+  if (!allowedPanelSet.has("food-intolerances")) delete result.food_intolerances_confirmed;
+}
+
+const USER_DISTRIBUTION_PANELS = [
+  { panel: "shirt-sizes", dimension: "shirt", resultKey: "shirt_sizes_confirmed" },
+  { panel: "food-intolerances", dimension: "food", resultKey: "food_intolerances_confirmed" },
+] as const;
+
 export async function queryStatistics(
   userId: number,
   query: StatisticsQuery,
@@ -488,11 +591,7 @@ export async function queryStatistics(
   const selectedScopes = scopes as InternalScope[];
   const scopeKinds = selectedScopes.map((scope) => scope.kind);
   const requestedParticipantFilters = query.participantFilters ?? {};
-  for (const scopeKey of Object.keys(requestedParticipantFilters)) {
-    if (!selectedScopes.some((scope) => scope.kind === "application" && scope.key === scopeKey)) {
-      throw new ForbiddenError("Participant filter requires a selected application scope");
-    }
-  }
+  assertParticipantFiltersTargetSelectedApplications(requestedParticipantFilters, selectedScopes);
   const dynamicDefinitions = dynamicPanelDefinitions(selectedScopes);
   const definitions = [...STATISTICS_PANEL_CATALOG, ...dynamicDefinitions];
   const definitionByKey = new Map(definitions.map((definition) => [definition.key, definition]));
@@ -500,24 +599,8 @@ export async function queryStatistics(
     (key) => isCompatibleStatisticsPanel(key, scopeKinds),
   );
   const panelKeys = query.panelKeys?.length ? query.panelKeys : defaultPanelKeys;
-  for (const panelKey of [...new Set(panelKeys)]) {
-    const definition = definitionByKey.get(panelKey) ?? panelDefinition(panelKey);
-    if (!definition || !isCompatibleStatisticsPanel(panelKey, scopeKinds)) {
-      throw new ForbiddenError("Statistics panel is not available");
-    }
-    if (selectedScopes.length > 1 && !definition.supportsMultipleScopes) {
-      throw new ForbiddenError("Statistics panel does not support multiple scopes");
-    }
-    let authorizedScopeCount = 0;
-    for (const scope of selectedScopes) {
-      if (!definition.supportedScopeKinds.includes(scope.kind)) continue;
-      if (scope.panelKeys.includes(panelKey)) authorizedScopeCount += 1;
-    }
-    // A mixed query may contain a scope that supports the panel but has an
-    // explicit deny; that scope contributes nothing. A query consisting only
-    // of denied scopes is still rejected, so a panel grant can never be used
-    // as a probe for an unauthorized resource.
-    if (authorizedScopeCount === 0) throw new ForbiddenError("Statistics panel is not available");
+  for (const panelKey of new Set(panelKeys)) {
+    assertPanelAvailable(panelKey, definitionByKey, selectedScopes);
   }
 
   const applicationScopes = selectedScopes.filter(
@@ -544,68 +627,18 @@ export async function queryStatistics(
   );
   const result = mergeApplicationSnapshots(snapshots);
 
-  if (panelKeys.includes("shirt-sizes")) {
-    const shirtApplicationIds = applicationScopes
-      .filter((scope) => scope.panelKeys.includes("shirt-sizes"))
-      .map((scope) => scope.id);
-    const shirtRoleIds = roleScopes
-      .filter((scope) => scope.panelKeys.includes("shirt-sizes"))
-      .map((scope) => scope.id);
-    result.shirt_sizes_confirmed = await aggregateUserDistribution(
-      shirtApplicationIds,
-      shirtRoleIds,
-      "shirt",
-      participantFilter,
-      participantFiltersByApplication,
-    );
-  }
-  if (panelKeys.includes("food-intolerances")) {
-    const foodApplicationIds = applicationScopes
-      .filter((scope) => scope.panelKeys.includes("food-intolerances"))
-      .map((scope) => scope.id);
-    const foodRoleIds = roleScopes
-      .filter((scope) => scope.panelKeys.includes("food-intolerances"))
-      .map((scope) => scope.id);
-    result.food_intolerances_confirmed = await aggregateUserDistribution(
-      foodApplicationIds,
-      foodRoleIds,
-      "food",
+  for (const { panel, dimension, resultKey } of USER_DISTRIBUTION_PANELS) {
+    if (!panelKeys.includes(panel)) continue;
+    result[resultKey] = await aggregateUserDistribution(
+      applicationScopes.filter((scope) => scope.panelKeys.includes(panel)).map((scope) => scope.id),
+      roleScopes.filter((scope) => scope.panelKeys.includes(panel)).map((scope) => scope.id),
+      dimension,
       participantFilter,
       participantFiltersByApplication,
     );
   }
 
-  const allowedPanelSet = new Set(panelKeys);
-  if (snapshots.length > 0) {
-    // `applicationStats` was filtered per scope above; this second pass removes
-    // compatible panels that the caller did not request from the merged view.
-    const fields =
-      (result.field_distributions as Array<{ field: { key: string } }> | undefined) ?? [];
-    result.field_distributions = fields.filter((field) =>
-      allowedPanelSet.has(fieldPanelKey(field.field.key)),
-    );
-    const timeSeries = result.time_series as Record<string, unknown> | undefined;
-    if (timeSeries) {
-      const seriesPanelKeys: Record<string, string> = {
-        submissions_by_day: "applications-over-time",
-        confirmations_by_day: "confirmations-over-time",
-        submissions_by_hour_of_day: "applications-by-hour",
-        submissions_by_day_of_week: "applications-by-day-of-week",
-      };
-      for (const [key, panel] of Object.entries(seriesPanelKeys)) {
-        if (!allowedPanelSet.has(panel)) delete timeSeries[key];
-      }
-    }
-  }
-  if (!allowedPanelSet.has("overview")) {
-    delete result.overview;
-    delete result.counts_by_status;
-    delete result.internal_decisions_by_wave;
-    delete result.draft_count;
-    delete result.time_to_confirm_hours;
-  }
-  if (!allowedPanelSet.has("shirt-sizes")) delete result.shirt_sizes_confirmed;
-  if (!allowedPanelSet.has("food-intolerances")) delete result.food_intolerances_confirmed;
+  pruneUnrequestedPanels(result, new Set(panelKeys), snapshots.length > 0);
 
   return {
     ...result,
@@ -613,6 +646,61 @@ export async function queryStatistics(
     panel_keys: [...new Set(panelKeys)],
     panel_catalog: definitions.filter((definition) => new Set(panelKeys).has(definition.key)),
   };
+}
+
+const CSV_SERIES_PANELS: Record<string, { panel: string; category: string }> = {
+  submissions_by_day: { panel: "applications-over-time", category: "bucket" },
+  confirmations_by_day: { panel: "confirmations-over-time", category: "bucket" },
+  submissions_by_hour_of_day: { panel: "applications-by-hour", category: "hour" },
+  submissions_by_day_of_week: { panel: "applications-by-day-of-week", category: "dow" },
+};
+
+type CsvAdd = (panel: string, category: string, count: number, percentage?: number | null) => void;
+
+function addOverviewRows(result: Record<string, unknown>, add: CsvAdd): void {
+  const overview = (result.overview as Record<string, unknown> | undefined) ?? {};
+  for (const [key, value] of Object.entries(overview)) {
+    if (typeof value === "number") add("overview", key, value);
+  }
+}
+
+function addLogisticsRows(result: Record<string, unknown>, add: CsvAdd): void {
+  const shirts =
+    (result.shirt_sizes_confirmed as Array<{ value: string; n: number }> | undefined) ?? [];
+  for (const row of shirts) add("shirt-sizes", row.value, row.n);
+  const foods =
+    (result.food_intolerances_confirmed as
+      | Array<{ label: Record<string, string>; n: number }>
+      | undefined) ?? [];
+  for (const row of foods) add("food-intolerances", row.label.en ?? "", row.n);
+}
+
+function addTimeSeriesRows(result: Record<string, unknown>, add: CsvAdd): void {
+  const series =
+    (result.time_series as Record<string, Array<Record<string, unknown>>> | undefined) ?? {};
+  for (const [seriesKey, rows] of Object.entries(series)) {
+    const definition = CSV_SERIES_PANELS[seriesKey];
+    if (!definition) continue;
+    for (const row of rows) {
+      add(definition.panel, String(row[definition.category] ?? ""), Number(row.n ?? 0));
+    }
+  }
+}
+
+function addFieldDistributionRows(result: Record<string, unknown>, add: CsvAdd): void {
+  const distributions =
+    (result.field_distributions as
+      | Array<{
+          field: { key: string; label: Record<string, string> };
+          buckets: Array<{ value: string; n: number }>;
+        }>
+      | undefined) ?? [];
+  for (const distribution of distributions) {
+    const total = distribution.buckets.reduce((sum, row) => sum + row.n, 0);
+    for (const row of distribution.buckets) {
+      add(distribution.field.key, row.value, row.n, total > 0 ? row.n / total : null);
+    }
+  }
 }
 
 export async function statisticsCsv(
@@ -625,7 +713,7 @@ export async function statisticsCsv(
     .map((scope) => scope.name)
     .join(" + ");
   const lines = ["scope,panel,category,count,percentage"];
-  const add = (panel: string, category: string, count: number, percentage?: number | null) =>
+  const add: CsvAdd = (panel, category, count, percentage) =>
     lines.push(
       [
         scopes,
@@ -637,43 +725,9 @@ export async function statisticsCsv(
         .map(csvCell)
         .join(","),
     );
-  for (const [key, value] of Object.entries(
-    (result.overview as Record<string, unknown> | undefined) ?? {},
-  )) {
-    if (typeof value === "number") add("overview", key, value);
-  }
-  for (const row of (result.shirt_sizes_confirmed as
-    | Array<{ value: string; n: number }>
-    | undefined) ?? [])
-    add("shirt-sizes", row.value, row.n);
-  for (const row of (result.food_intolerances_confirmed as
-    | Array<{ label: Record<string, string>; n: number }>
-    | undefined) ?? [])
-    add("food-intolerances", row.label.en ?? "", row.n);
-  const seriesPanels: Record<string, { panel: string; category: string }> = {
-    submissions_by_day: { panel: "applications-over-time", category: "bucket" },
-    confirmations_by_day: { panel: "confirmations-over-time", category: "bucket" },
-    submissions_by_hour_of_day: { panel: "applications-by-hour", category: "hour" },
-    submissions_by_day_of_week: { panel: "applications-by-day-of-week", category: "dow" },
-  };
-  for (const [seriesKey, rows] of Object.entries(
-    (result.time_series as Record<string, Array<Record<string, unknown>>> | undefined) ?? {},
-  )) {
-    const definition = seriesPanels[seriesKey];
-    if (!definition) continue;
-    for (const row of rows) {
-      add(definition.panel, String(row[definition.category] ?? ""), Number(row.n ?? 0));
-    }
-  }
-  for (const distribution of (result.field_distributions as
-    | Array<{
-        field: { key: string; label: Record<string, string> };
-        buckets: Array<{ value: string; n: number }>;
-      }>
-    | undefined) ?? []) {
-    const total = distribution.buckets.reduce((sum, row) => sum + row.n, 0);
-    for (const row of distribution.buckets)
-      add(distribution.field.key, row.value, row.n, total > 0 ? row.n / total : null);
-  }
+  addOverviewRows(result, add);
+  addLogisticsRows(result, add);
+  addTimeSeriesRows(result, add);
+  addFieldDistributionRows(result, add);
   return `${CSV_BOM}${lines.join("\r\n")}\r\n`;
 }

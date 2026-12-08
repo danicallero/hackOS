@@ -1,4 +1,5 @@
 import type pg from "pg";
+import type { PoolClient } from "pg";
 import { config } from "../../config.js";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import {
@@ -303,6 +304,97 @@ export interface DiaryScanResult extends DiaryEntry {
   relatedEntries?: DiaryEntry[];
 }
 
+async function resolveStandTarget(db: PoolClient, code: string) {
+  const stand = await standEnterpriseForCode(db, code);
+  if (!stand) return { found: false, enterpriseId: null, closedEdition: null };
+  const inScope = stand.eventKey === stand.scopedKey;
+  // Plan §9: a tag whose company belongs to a closed edition answers
+  // "edition closed" and never writes; it stays unusable until staff
+  // reassign it. A tag of another, still open edition is just unavailable.
+  const closedEdition = !inScope && stand.editionStatus === "closed" ? stand.eventKey : null;
+  const cards =
+    stand.scannable && inScope
+      ? await visibleSponsorCards(db, [stand.enterpriseId])
+      : new Map<number, SponsorCard>();
+  return {
+    found: true,
+    enterpriseId: cards.has(stand.enterpriseId) ? stand.enterpriseId : null,
+    closedEdition,
+  };
+}
+
+async function lockPersonTarget(db: PoolClient, owner: number, code: string) {
+  const resolved = await resolvePersonForScan(db, code);
+  const isSelf = resolved.userId === owner;
+  const userId = isSelf ? null : resolved.userId;
+  const error = isSelf ? new AppError(409, "diary_self", "This is your own badge") : resolved.error;
+  // Resolve before locking so mutual scans always lock accounts in id order.
+  const usable = userId !== null ? await lockPair(db, owner, userId) : false;
+  if (userId === null) await lockOwner(db, owner);
+  // #935: the first read may have preceded a concurrent reassignment. Once
+  // both accounts are locked, validate again; retry from scratch to acquire
+  // the latest pair in id order rather than storing the old badge holder.
+  const current = await resolvePersonForScan(db, code);
+  if (current.userId !== resolved.userId || current.error?.code !== resolved.error?.code) {
+    throw new BadgeAssignmentChangedError();
+  }
+  return { userId, usable, error };
+}
+
+async function savePerson(
+  db: PoolClient,
+  owner: number,
+  target: Awaited<ReturnType<typeof lockPersonTarget>>,
+) {
+  const { userId, usable, error } = target;
+  if (userId === null) return { saved: null, error };
+  const people = await visibleDirectoryEntries(db, [userId, owner]);
+  if (!usable || !people.has(userId)) {
+    return {
+      saved: null,
+      error: new AppError(409, "profile_not_shared", "This person does not share a profile"),
+    };
+  }
+  const saved = await save(db, owner, { userId });
+  if (people.has(owner)) await insertEntry(db, userId, { userId: owner });
+  return { saved, error };
+}
+
+function combineSaved(
+  person: { created: boolean; entry: DiaryEntry } | null,
+  stand: { created: boolean; entry: DiaryEntry } | null,
+): { created: boolean; entry: DiaryScanResult } | null {
+  if (!person) return stand;
+  if (!stand) return { created: person.created, entry: person.entry };
+  return {
+    created: person.created || stand.created,
+    entry: { ...person.entry, relatedEntries: [stand.entry] },
+  };
+}
+
+function nothingSavedError(
+  stand: Awaited<ReturnType<typeof resolveStandTarget>>,
+  personError: AppError | null,
+): Error {
+  if (stand.closedEdition !== null) return new EditionClosedError(stand.closedEdition);
+  if (stand.found)
+    return new AppError(409, "stand_unavailable", "This sponsor is not available yet");
+  return personError ?? new AppError(404, "diary_code_unknown", "Code not recognized");
+}
+
+async function saveScannedTargets(db: PoolClient, owner: number, code: string) {
+  await assertAttendee(db, owner);
+  const stand = await resolveStandTarget(db, code);
+  const person = await savePerson(db, owner, await lockPersonTarget(db, owner, code));
+  const standSaved =
+    stand.enterpriseId !== null
+      ? await save(db, owner, { enterpriseId: stand.enterpriseId })
+      : null;
+  const result = combineSaved(person.saved, standSaved);
+  if (!result) throw nothingSavedError(stand, person.error);
+  return result;
+}
+
 /**
  * #935: a UID may identify both a person and an explicitly linked company.
  * Save each currently public destination in the same transaction. A hidden,
@@ -318,68 +410,7 @@ export async function saveScanned(
   const code = /^[0-9a-f]{14}$/i.test(rawCode) ? rawCode.toUpperCase() : rawCode;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      return await withTransaction(async (db) => {
-        await assertAttendee(db, owner);
-        const stand = await standEnterpriseForCode(db, code);
-        // Plan §9: a tag whose company belongs to a closed edition answers
-        // "edition closed" and never writes; it stays unusable until staff
-        // reassign it. A tag of another, still open edition is just unavailable.
-        const closedStandEdition =
-          stand && stand.eventKey !== stand.scopedKey && stand.editionStatus === "closed"
-            ? stand.eventKey
-            : null;
-        const cards =
-          stand?.scannable && stand.eventKey === stand.scopedKey
-            ? await visibleSponsorCards(db, [stand.enterpriseId])
-            : new Map<number, SponsorCard>();
-        const collectStand = stand !== null && cards.has(stand.enterpriseId);
-        const resolved = await resolvePersonForScan(db, code);
-        let { userId } = resolved;
-        let personError = resolved.error;
-        if (userId === owner) {
-          personError = new AppError(409, "diary_self", "This is your own badge");
-          userId = null;
-        }
-        // Resolve before locking so mutual scans always lock accounts in id order.
-        const targetUsable = userId !== null ? await lockPair(db, owner, userId) : false;
-        if (userId === null) await lockOwner(db, owner);
-        // #935: the first read may have preceded a concurrent reassignment. Once
-        // both accounts are locked, validate again; retry from scratch to acquire
-        // the latest pair in id order rather than storing the old badge holder.
-        const current = await resolvePersonForScan(db, code);
-        if (current.userId !== resolved.userId || current.error?.code !== resolved.error?.code) {
-          throw new BadgeAssignmentChangedError();
-        }
-        const people = userId !== null ? await visibleDirectoryEntries(db, [userId, owner]) : null;
-        let personSaved: { created: boolean; entry: DiaryEntry } | null = null;
-        if (userId !== null && targetUsable && people?.has(userId)) {
-          personSaved = await save(db, owner, { userId });
-          if (people.has(owner)) await insertEntry(db, userId, { userId: owner });
-        } else if (userId !== null) {
-          personError = new AppError(
-            409,
-            "profile_not_shared",
-            "This person does not share a profile",
-          );
-        }
-        const standSaved =
-          collectStand && stand
-            ? await save(db, owner, { enterpriseId: stand.enterpriseId })
-            : null;
-        if (personSaved) {
-          return {
-            created: personSaved.created || (standSaved?.created ?? false),
-            entry: standSaved
-              ? { ...personSaved.entry, relatedEntries: [standSaved.entry] }
-              : personSaved.entry,
-          };
-        }
-        if (standSaved) return standSaved;
-        if (closedStandEdition !== null) throw new EditionClosedError(closedStandEdition);
-        if (stand !== null)
-          throw new AppError(409, "stand_unavailable", "This sponsor is not available yet");
-        throw personError ?? new AppError(404, "diary_code_unknown", "Code not recognized");
-      });
+      return await withTransaction((db) => saveScannedTargets(db, owner, code));
     } catch (error) {
       if (!(error instanceof BadgeAssignmentChangedError)) throw error;
     }
