@@ -1809,10 +1809,40 @@ architecture: [`mobile.md`](./mobile.md).**
 - **Delete** is quiet red text at the end of the form, with a native
   confirmation. After deleting, the screen of what was deleted closes too.
 - **A rejected save** shows `ErrorToast`: it drops in under the header buttons,
+  never over them, is announced, can be tapped away and always leaves after 5 s.
+  Nothing about the error stays behind. This is the one exception to "a toast is
+  never the only channel": the form keeps what was typed and Save is still there,
+  so nothing is lost and the next attempt says it again. Reduce Motion skips the
+  entrance.
   never over them, is announced, can be tapped or swiped up away and leaves after 5 s. The
   form keeps what was typed. Reduce Motion skips the entrance.
 - **Markdown** keeps space above a heading that follows text, in the editor too,
   and links over a dark backdrop are underlined in the label color.
+
+### Activity fields (H48, H59)
+
+In the mobile editor, top to bottom:
+
+| Field | Decision |
+| --- | --- |
+| Title | Large, multiline, first. The language menu beside it switches the writing language of title and description and offers to translate only the empty ones. |
+| Starts, ends | One timeline card, one picker open at a time. Moving the start carries the end, keeping the duration. An end on the same day shows only its time. |
+| Location, description | One card. The description row previews plain text and opens a full-screen Markdown editor. |
+| Type | Native menu. It colors the editor's backdrop. Meals always require scanning, so their switch is on and disabled. |
+| Audience | Publicly visible roles, several allowed. None chosen reads "Everyone"; there is no separate everyone option. It does not restrict scanning. |
+| Publishing | Draft, Scheduled or Shown. The "Publish at" date sits under Scheduled. The Live Activity switch lives here. |
+| Attendance | QR scan and RSVP. The roles asked to RSVP appear in the same card under its switch, and RSVP cannot be saved without one. |
+| Speakers and companies | One screen. Their order is the display order, so both can be reordered. Without access to companies the row is just "Speakers". |
+| Staff information | Coordinators, contact note and internal notes, grouped away from the public fields. Internal notes are staff only; coordinators and the contact note also reach sponsors on activities for their role. A coordinator without an account is added by name. |
+| Delete | Only on an existing activity. |
+
+Every option row shows its current value, with "and N more" for lists, so the
+form can be reviewed without opening anything.
+
+The web editor keeps the same fields and rules in a side panel: title, times,
+type, location and description first; then audience, publication, scanning and
+Live Activity; speakers, companies, RSVP, notes and coordinators under "More
+options".
 
 ### Wallet pass (H28)
 
