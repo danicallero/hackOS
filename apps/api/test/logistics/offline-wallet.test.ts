@@ -146,6 +146,121 @@ describe("H25 offline meal scan queue", () => {
     ).toBeNull();
   });
 
+  async function enqueue(meal: number, badges: string[]) {
+    const res = await app.inject({
+      method: "POST",
+      url: `/api/activities/${meal}/meal-scans/batch`,
+      headers: asUser(scanner),
+      payload: {
+        deviceId: "scanner-outcome",
+        scans: badges.map((badgeId, i) => ({ clientScanId: `outcome-${i}`, badgeId })),
+      },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    return res.json().batchId as number;
+  }
+
+  async function process(batchId: number) {
+    const { processMealScanBatch } = await import("../../src/modules/logistics/offline-meals.js");
+    return processMealScanBatch({ data: { batchId } } as never);
+  }
+
+  it("marks a batch partial and drops the raw badge of a scan whose badge was revoked meanwhile", async () => {
+    const meal = await createMeal();
+    const [kept, revoked] = [await createUser(), await createUser()];
+    await assignBadge(kept, "OUT-KEPT");
+    await assignBadge(revoked, "OUT-REVOKED");
+    const batchId = await enqueue(meal, ["OUT-KEPT", "OUT-REVOKED"]);
+    const { pool } = await import("../../src/db/pool.js");
+    await pool.query(`UPDATE users SET badge_id = NULL WHERE id = $1`, [revoked]);
+
+    expect(await process(batchId)).toMatchObject({ status: "partial", processed: 1, failed: 1 });
+    const items = await pool.query(
+      `SELECT status, badge_id FROM meal_scan_batch_items WHERE batch_id = $1`,
+      [batchId],
+    );
+    expect(items.rows).toEqual([{ status: "processed", badge_id: null }]);
+    expect(
+      (await pool.query(`SELECT status FROM meal_scan_batches WHERE id = $1`, [batchId])).rows[0]
+        .status,
+    ).toBe("partial");
+  });
+
+  it("marks a batch failed when every scan lost its badge", async () => {
+    const meal = await createMeal();
+    const uid = await createUser();
+    await assignBadge(uid, "OUT-ALL-GONE");
+    const batchId = await enqueue(meal, ["OUT-ALL-GONE"]);
+    const { pool } = await import("../../src/db/pool.js");
+    await pool.query(`UPDATE users SET badge_id = NULL WHERE id = $1`, [uid]);
+
+    expect(await process(batchId)).toMatchObject({ status: "failed", processed: 0, failed: 1 });
+    expect(
+      (await pool.query(`SELECT 1 FROM meal_scan_batch_items WHERE batch_id = $1`, [batchId]))
+        .rowCount,
+    ).toBe(0);
+  });
+
+  it("drops a queued scan that predates a badge reassigned before the worker ran", async () => {
+    const meal = await createMeal();
+    const uid = await createUser();
+    await assignBadge(uid, "OUT-REASSIGNED");
+    const { pool } = await import("../../src/db/pool.js");
+    await pool.query(
+      `UPDATE users SET badge_assigned_at = now() - interval '2 hours' WHERE id = $1`,
+      [uid],
+    );
+    const queued = await app.inject({
+      method: "POST",
+      url: `/api/activities/${meal}/meal-scans/batch`,
+      headers: asUser(scanner),
+      payload: {
+        deviceId: "scanner-stale",
+        scans: [
+          {
+            clientScanId: "stale-1",
+            badgeId: "OUT-REASSIGNED",
+            scannedAt: new Date(Date.now() - 3_600_000).toISOString(),
+          },
+        ],
+      },
+    });
+    expect(queued.statusCode, queued.body).toBe(200);
+    await pool.query(`UPDATE users SET badge_assigned_at = now() WHERE id = $1`, [uid]);
+
+    expect(await process(queued.json().batchId)).toMatchObject({ status: "failed", failed: 1 });
+    expect(
+      (
+        await pool.query(`SELECT 1 FROM meal_scan_batch_items WHERE batch_id = $1`, [
+          queued.json().batchId,
+        ])
+      ).rowCount,
+    ).toBe(0);
+    expect(
+      (await pool.query(`SELECT 1 FROM activity_logs WHERE user_id = $1`, [uid])).rowCount,
+    ).toBe(0);
+  });
+
+  it("keeps the error but scrubs the badge of a scan the server rejects", async () => {
+    const meal = await createMeal();
+    const uid = await createUser();
+    await assignBadge(uid, "OUT-REJECTED");
+    const batchId = await enqueue(meal, ["OUT-REJECTED"]);
+    const { pool } = await import("../../src/db/pool.js");
+    await pool.query(
+      `UPDATE activities SET category = 'talk', requires_scan = false WHERE id = $1`,
+      [meal],
+    );
+
+    expect(await process(batchId)).toMatchObject({ status: "failed", processed: 0, failed: 1 });
+    const item = await pool.query(
+      `SELECT status, badge_id, error FROM meal_scan_batch_items WHERE batch_id = $1`,
+      [batchId],
+    );
+    expect(item.rows[0]).toMatchObject({ status: "failed", badge_id: null });
+    expect(item.rows[0].error).toMatchObject({ message: "Activity is not scannable" });
+  });
+
   it("deduplicates client scan ids from the same device", async () => {
     const meal = await createMeal();
     const uid = await createUser();

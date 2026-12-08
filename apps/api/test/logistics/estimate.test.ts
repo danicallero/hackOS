@@ -327,3 +327,36 @@ describe("help checkpoints (H66, H24)", () => {
     expect(guaranteedHours(events, at(12))).toBe(1);
   });
 });
+
+describe("certainty windows over a mixed day (H24)", () => {
+  it("pins every window field across entry, activity, help, conflict, lapse and exit", () => {
+    const events: PresenceEvent[] = [
+      { t: at(0), kind: "in" },
+      { t: at(1), kind: "activity", activityName: "Workshop" },
+      { t: at(2), kind: "help" },
+      { t: at(3), kind: "in" },
+      { t: at(4), kind: "in" },
+      { t: at(5), kind: "out" },
+      { t: at(30), kind: "in" },
+    ];
+    const windows = buildCertaintyWindows(events, at(60));
+    expect(
+      windows.map((w) => [
+        w.openedBy,
+        w.openedByActivity,
+        w.closedBy,
+        w.closedByActivity,
+        w.status,
+        w.conflict,
+        w.securedUntil === null ? null : (w.securedUntil - base) / H,
+      ]),
+    ).toEqual([
+      ["in", null, "activity", "Workshop", "secured", false, 1],
+      ["activity", "Workshop", "help", null, "secured", false, 2],
+      ["help", null, "in", null, "secured", false, 3],
+      ["in", null, null, null, "invalid", true, null],
+      ["in", null, "out", null, "secured", false, 5],
+      ["in", null, null, null, "invalid", false, null],
+    ]);
+  });
+});

@@ -730,6 +730,53 @@ describe("H28 Apple Wallet PassKit", () => {
     expect(changed.rawPayload.subarray(0, 4).toString("hex")).toBe("504b0304");
   });
 
+  it("stops refreshing a badge pass once its holder loses the badge (H28)", async () => {
+    const { PASS_TYPE_IDENTIFIER } = await import("../../src/modules/logistics/wallet-passes.js");
+    const { pool } = await import("../../src/db/pool.js");
+    const uid = await createUser();
+    const { grantAttendeeRole } = await import("../helpers.js");
+    await grantAttendeeRole(uid, "participant");
+    await assignBadge(uid, "BADGE-GONE");
+    const issued = await app.inject({
+      method: "GET",
+      url: "/api/me/wallet/apple/badge.pkpass",
+      headers: asUser(uid),
+    });
+    expect(issued.statusCode).toBe(200);
+    const pass = await pool.query(
+      `SELECT serial_number, authentication_token FROM wallet_passes WHERE user_id = $1`,
+      [uid],
+    );
+    await pool.query(`UPDATE users SET badge_id = NULL WHERE id = $1`, [uid]);
+    const refresh = await app.inject({
+      method: "GET",
+      url: `/api/wallet/apple/v1/passes/${PASS_TYPE_IDENTIFIER}/${pass.rows[0].serial_number}`,
+      headers: { authorization: `ApplePass ${pass.rows[0].authentication_token}` },
+    });
+    expect(refresh.statusCode).toBe(400);
+    expect(refresh.json().error.message).toBe("Badge not assigned");
+  });
+
+  it("omits the ticket header date when the event has no start time (H28)", async () => {
+    const { pool } = await import("../../src/db/pool.js");
+    const uid = await createUser();
+    await pool.query(
+      `INSERT INTO event_config (id, name, event_starts_at, hacking_starts_at)
+       VALUES (1, 'hackUDC', NULL, NULL)
+       ON CONFLICT (id) DO UPDATE SET event_starts_at = NULL, hacking_starts_at = NULL`,
+    );
+    await issueTicket(uid, "ticket-no-date");
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/me/wallet/apple/ticket.pkpass",
+      headers: asUser(uid),
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const pass = JSON.parse(readStoredZipEntries(res.rawPayload)["pass.json"]!.toString());
+    expect(pass.eventTicket).not.toHaveProperty("headerFields");
+    expect(pass).not.toHaveProperty("relevantDate");
+  });
+
   it("issues a fresh active badge pass after badge rotation voids the old serial", async () => {
     const staff = await createUserWithCapabilities([CAPABILITIES.ACCREDIT_SCAN]);
     const uid = await createUser();
@@ -809,6 +856,137 @@ describe("H28 Google Wallet", () => {
     await buildGoogleSaveUrl(uid, "ticket");
 
     expect(classPatchAttempts).toBe(2);
+  });
+
+  it("materializes a badge as a generic object with its class", async () => {
+    const uid = await createUser({ name: "Wallet", email: "badge@example.test" });
+    const { grantAttendeeRole } = await import("../helpers.js");
+    await grantAttendeeRole(uid, "participant");
+    await assignBadge(uid, "BADGE-GOOGLE-OBJECT");
+
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/me/wallet/google/badge",
+      headers: asUser(uid),
+    });
+    expect(res.statusCode).toBe(200);
+    const claims = JSON.parse(
+      Buffer.from(
+        res.json().saveUrl.slice("https://pay.google.com/gp/v/save/".length).split(".")[1],
+        "base64url",
+      ).toString("utf8"),
+    );
+    expect(claims.payload.eventTicketObjects).toBeUndefined();
+
+    const written = (resource: string) =>
+      googleProviderFetch.mock.calls.filter(
+        ([url, init]) => url.includes(`/${resource}/`) && init?.method === "PATCH",
+      );
+    expect(written("genericClass")).toHaveLength(1);
+    expect(written("eventTicketObject")).toHaveLength(0);
+    const objectWrites = written("genericObject");
+    expect(objectWrites).toHaveLength(1);
+    const object = JSON.parse(objectWrites[0]![1]!.body as string);
+    expect(claims.payload.genericObjects).toEqual([{ id: object.id }]);
+    expect(object).toEqual({
+      id: expect.stringMatching(/^3388000000022222222\.badge_[0-9a-f]{32}$/),
+      classId: "3388000000022222222.hackos_badge_staging",
+      state: "ACTIVE",
+      cardTitle: { defaultValue: { language: "en-US", value: "hackOS" } },
+      header: { defaultValue: { language: "en-US", value: "Badge" } },
+      hexBackgroundColor: "#a3d5ff",
+      linksModuleData: {
+        uris: expect.arrayContaining([expect.objectContaining({ id: "website" })]),
+      },
+      logo: null,
+      heroImage: null,
+      barcode: { type: "QR_CODE", value: "BADGE-GOOGLE-OBJECT" },
+      appLinkData: expect.objectContaining({ displayText: expect.anything() }),
+      imageModulesData: [],
+      textModulesData: [
+        { id: "participant", header: "Participant", body: "Wallet" },
+        { id: "role", header: "Role", body: "Participant" },
+        { id: "passType", header: "Pass", body: "Badge" },
+        { id: "email", header: "Email", body: "badge@example.test" },
+      ],
+    });
+  });
+
+  it("writes a generic badge object with custom artwork, a fallback card title and merged options", async () => {
+    const { refreshGooglePassObject } = await import(
+      "../../src/modules/logistics/google-wallet.js"
+    );
+    const { readWalletSettings } = await import("../../src/modules/logistics/wallet-settings.js");
+    const settings = await readWalletSettings();
+    const image = (url: string) => ({ id: "art", url, variants: {} });
+    await refreshGooglePassObject(
+      {
+        google_object_id: "test.badge",
+        google_object_type: "generic",
+        user_id: 1,
+        purpose: "badge",
+        serial_number: "test-badge",
+      },
+      {
+        fullName: "Badge Holder",
+        barcode: "BADGE-ART",
+        role: "Organizer",
+        university: "UDC",
+        email: "holder@example.test",
+        language: "en",
+        event: {
+          name: "   ",
+          settings: {
+            ...settings,
+            artwork: {
+              googleLogo: image("https://cdn.test/logo.png"),
+              googleHero: image("https://cdn.test/hero.png"),
+              googleDetail: image("https://cdn.test/detail.png"),
+            },
+            googleObjectOptions: {
+              hexBackgroundColor: "#010203",
+              textModulesData: [{ id: "role", body: "Overridden" }],
+            },
+          },
+          pass_front_fields: [{ label: "Table", value: "7" }],
+          pass_back_fields: [],
+          pass_field_labels: {},
+          pass_field_visibility: {},
+          venue_name: null,
+          venue_latitude: null,
+          venue_longitude: null,
+          event_starts_at: null,
+          event_ends_at: null,
+          hacking_starts_at: null,
+          hacking_ends_at: null,
+        },
+      },
+    );
+    const call = googleProviderFetch.mock.calls.find(([url]) => url.includes("/genericObject/"));
+    const object = JSON.parse(call![1]!.body as string);
+    expect(call![0]).toContain("/genericObject/test.badge");
+    expect(object).toMatchObject({
+      cardTitle: { defaultValue: { value: "hackOS" } },
+      hexBackgroundColor: "#010203",
+      logo: { sourceUri: { uri: "https://cdn.test/logo.png", description: "Logo" } },
+      heroImage: { sourceUri: { uri: "https://cdn.test/hero.png", description: "Event artwork" } },
+      imageModulesData: [
+        {
+          id: "detail_image",
+          mainImage: {
+            sourceUri: { uri: "https://cdn.test/detail.png", description: "Event details" },
+          },
+        },
+      ],
+    });
+    expect(object.textModulesData).toEqual([
+      { id: "participant", header: "Participant", body: "Badge Holder" },
+      { id: "role", header: "Role", body: "Overridden" },
+      { id: "passType", header: "Pass", body: "Badge" },
+      { id: "university", header: "University", body: "UDC" },
+      { id: "email", header: "Email", body: "holder@example.test" },
+      { id: "front_0", header: "Table", body: "7" },
+    ]);
   });
 
   it("issues a compact save link after synchronizing full pass content through REST", async () => {
