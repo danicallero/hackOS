@@ -960,6 +960,8 @@ function StatTile({
         flexBasis: "45%",
         flexGrow: 1,
         gap: space.xxs,
+        maxWidth: "100%",
+        minWidth: 0,
         padding: space.lg,
       }}
     >
