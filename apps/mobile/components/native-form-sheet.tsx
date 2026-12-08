@@ -11,7 +11,8 @@ import {
 
 type FormSheet = { content: ReactNode; onClose: () => void };
 /** `glass-sheet` is the frosted, resizable one, for reading over the page that opened it. */
-type SheetRoute = "/form-sheet" | "/glass-sheet";
+/** `form-screen` is a full-screen page that rises from the bottom, for creators and editors. */
+type SheetRoute = "/form-sheet" | "/glass-sheet" | "/form-screen";
 const sheets = new Map<string, FormSheet>();
 const listeners = new Set<() => void>();
 
@@ -29,8 +30,7 @@ export function NativeFormSheet({
   content,
   onClose,
   route = "/form-sheet",
-  full = false,
-}: FormSheet & { route?: SheetRoute; full?: boolean }) {
+}: FormSheet & { route?: SheetRoute }) {
   const id = useId();
   const router = useRouter();
 
@@ -40,12 +40,12 @@ export function NativeFormSheet({
   }, [id, content, onClose]);
 
   useEffect(() => {
-    router.push({ pathname: route, params: full ? { id, full: "1" } : { id } });
+    router.push({ pathname: route, params: { id } });
     return () => {
       sheets.delete(id);
       publish();
     };
-  }, [full, id, route, router]);
+  }, [id, route, router]);
 
   return null;
 }

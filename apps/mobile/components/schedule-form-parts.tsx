@@ -19,8 +19,10 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type MenuAction, MenuView } from "@/components/app-menu";
+import { SheetModal } from "@/components/app-sheet";
 import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { MarkdownText } from "@/components/markdown-text";
+import { NativeFormSheet } from "@/components/native-form-sheet";
 import {
   AppSwitch,
   FloatingGlassButton,
@@ -310,8 +312,8 @@ export function ChoiceGroup({ children }: { children: ReactNode }) {
 /**
  * Luma's option sheet: a round glyph, a bold title, an optional one-line consequence, the
  * choices in grouped cards and a full-width Confirm. Choices apply as they are made, so Confirm
- * and the close button only dismiss. It replaces the form inside the same sheet, so the
- * sheet keeps its material instead of stacking another one.
+ * and the close button only dismiss. It is its own glass sheet over the creator, so the
+ * creator keeps its place underneath.
  */
 export function OptionSheet({
   icon,
@@ -326,10 +328,44 @@ export function OptionSheet({
   onClose: () => void;
   children: ReactNode;
 }) {
-  return (
+  const body = (
     <OptionSheetBody icon={icon} title={title} explanation={explanation} onClose={onClose}>
       {children}
     </OptionSheetBody>
+  );
+  if (process.env.EXPO_OS === "ios") {
+    return <NativeFormSheet route="/glass-sheet" content={body} onClose={onClose} />;
+  }
+  return (
+    <SheetModal animationType="slide" onRequestClose={onClose} visible>
+      <View style={{ backgroundColor: colors.background, flex: 1 }}>{body}</View>
+    </SheetModal>
+  );
+}
+
+/** A full-screen editor over the creator: a page rising from the bottom, on the same backdrop. */
+export function EditorScreen({
+  ambient,
+  onClose,
+  children,
+}: {
+  ambient: ReactNode;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const body = (
+    <>
+      {ambient}
+      {children}
+    </>
+  );
+  if (process.env.EXPO_OS === "ios") {
+    return <NativeFormSheet route="/form-screen" content={body} onClose={onClose} />;
+  }
+  return (
+    <SheetModal animationType="slide" onRequestClose={onClose} visible>
+      <View style={{ backgroundColor: colors.background, flex: 1 }}>{body}</View>
+    </SheetModal>
   );
 }
 

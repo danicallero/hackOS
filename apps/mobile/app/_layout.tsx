@@ -840,7 +840,7 @@ function RootLayoutNav({
           />
           <Stack.Screen
             name="glass-sheet"
-            options={({ route }) => ({
+            options={{
               // Liquid Glass shows only while the content paints no background of its own.
               contentStyle: [
                 noSidePadding,
@@ -850,12 +850,18 @@ function RootLayoutNav({
               headerShown: false,
               presentation: "formSheet",
               sheetAllowedDetents: [0.6, 0.95],
-              // Editors open at full height; readers keep the two stops.
-              sheetInitialDetentIndex: (route.params as { full?: string } | undefined)?.full
-                ? "last"
-                : 0,
               sheetGrabberVisible: true,
-            })}
+            }}
+          />
+          <Stack.Screen
+            name="form-screen"
+            options={{
+              // The screen paints its own backdrop and floating controls, like the detail page.
+              animation: "slide_from_bottom",
+              contentStyle: noSidePadding,
+              headerShown: false,
+              presentation: "fullScreenModal",
+            }}
           />
           <Stack.Screen
             name="networking-profile"

@@ -18,10 +18,9 @@ import { useParticipantLayout } from "@/theme/layout-participant";
 export function FormModalShell({
   ambient,
   children,
-  frosted = false,
+  immersive = false,
   onClose,
   onSave,
-  overlay,
   pending,
   placeholder,
   scrollRef,
@@ -31,12 +30,10 @@ export function FormModalShell({
   /** Painted behind the whole sheet, form and overlay alike. */
   ambient?: ReactNode;
   children: ReactNode;
-  /** Presents on the frosted, transparent sheet with floating controls instead of a native bar. */
-  frosted?: boolean;
+  /** A full-screen page that rises from the bottom, with floating controls and a painted backdrop. */
+  immersive?: boolean;
   onClose: () => void;
   onSave: () => void;
-  /** Replaces the form inside the same sheet; the form keeps its state underneath. */
-  overlay?: ReactNode;
   pending: boolean;
   placeholder?: ReactNode;
   scrollRef?: Ref<ScrollView>;
@@ -47,10 +44,10 @@ export function FormModalShell({
   const insets = useSafeAreaInsets();
 
   const nativeSheet = process.env.EXPO_OS === "ios";
-  const nativeHeader = nativeSheet && !frosted && isRealLiquidGlassAvailable();
+  const nativeHeader = nativeSheet && !immersive && isRealLiquidGlassAvailable();
   const readable = useParticipantLayout("form");
   const [dragging, setDragging] = useState(false);
-  const translucent = frosted && isRealLiquidGlassAvailable();
+  const translucent = immersive && nativeSheet;
   const cardSurface = translucent
     ? { card: colors.glassCard, row: "transparent" }
     : { card: colors.surface, row: colors.surface };
@@ -136,17 +133,7 @@ export function FormModalShell({
   const content = (
     <>
       {ambient}
-      <View style={[StyleSheet.absoluteFill, { display: overlay ? "none" : "flex" }]}>{form}</View>
-      {overlay ? (
-        <View
-          style={[
-            StyleSheet.absoluteFill,
-            { backgroundColor: translucent ? undefined : colors.background },
-          ]}
-        >
-          {overlay}
-        </View>
-      ) : null}
+      <View style={StyleSheet.absoluteFill}>{form}</View>
     </>
   );
 
@@ -155,8 +142,7 @@ export function FormModalShell({
       <NativeFormSheet
         content={content}
         onClose={onClose}
-        full={frosted}
-        route={frosted ? "/glass-sheet" : "/form-sheet"}
+        route={immersive ? "/form-screen" : "/form-sheet"}
       />
     ) : null;
   }
