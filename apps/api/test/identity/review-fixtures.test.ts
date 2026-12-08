@@ -30,6 +30,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   config.REVIEW_FIXTURE_PASSWORD = undefined;
   config.REVIEW_FIXTURE_DELETION_PIN = undefined;
 });
@@ -489,7 +490,6 @@ describe("review fixture regeneration", () => {
         }),
       ]),
     );
-    info.mockRestore();
   });
 
   it("preserves a reviewer login email carried by an older generation", async () => {
