@@ -1054,7 +1054,6 @@ export function PersonOperationsScreen({
                     false,
                     sideInsets,
                   ),
-                  zIndex: 1,
                 }}
               >
                 <ImageHero

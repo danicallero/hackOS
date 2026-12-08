@@ -124,7 +124,6 @@ export function PersonProfileShell({
                   false,
                   side,
                 ),
-                zIndex: 1,
               }}
             >
               <ImageHero
