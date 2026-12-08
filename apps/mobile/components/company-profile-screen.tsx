@@ -49,6 +49,7 @@ import { safeBack } from "@/lib/navigation";
 import { isTransientError } from "@/lib/offline-error";
 import { type CompanySeed, companySeed, seedCompanies, seedPeople } from "@/lib/profile-seed";
 import { resolveScheduleText } from "@/lib/schedule";
+import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, MIN_TARGET, motion, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
@@ -253,6 +254,7 @@ export function CompanyProfileScreen() {
   const { t, language } = useLocale();
   const insets = useSafeAreaInsets();
   const readable = useParticipantLayout("detail");
+  const side = useSideInsets();
   const dark = useColorScheme() === "dark";
   const [state, setState] = useState<State>({ status: "loading" });
   const [refreshing, setRefreshing] = useState(false);
@@ -423,7 +425,7 @@ export function CompanyProfileScreen() {
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
       {floatingBack ? <FloatingBackButton onPress={() => safeBack(router, "/")} /> : null}
-      <Stack.Screen options={{ headerShown: false }} />
+      {floatingBack ? <Stack.Screen options={{ headerShown: false }} /> : null}
       {header ? (
         <SideBleed reach="window">
           <ImageBackdrop uri={heroLogo} dark={dark} />
@@ -434,6 +436,7 @@ export function CompanyProfileScreen() {
         onScroll={onScroll}
         scrollEventThrottle={16}
         contentInsetAdjustmentBehavior="never"
+        style={{ paddingLeft: side.left, paddingRight: side.right }}
         refreshControl={
           <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
         }

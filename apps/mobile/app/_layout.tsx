@@ -642,6 +642,8 @@ function RootLayoutNav({
     title: t("scannerPeople"),
   } as const;
   const noSidePadding = { ...page, paddingLeft: 0, paddingRight: 0 };
+  // A profile's wash runs under the side column; its scroll view keeps the content clear of it.
+  const profileOptions = { ...transparentDetailHeaderOptions, contentStyle: noSidePadding };
   // Onboarding is a step of its own, not a card to swipe away: only its actions leave it.
   const onboardingOptions = {
     contentStyle: noSidePadding,
@@ -770,35 +772,23 @@ function RootLayoutNav({
             name="others/delete-account"
             options={{ ...compactTitle, title: t("accountDeleteSection") }}
           />
-          <Stack.Screen name="others/person/[id]" options={transparentDetailHeaderOptions} />
-          <Stack.Screen
-            name="others/person/presence/[id]"
-            options={transparentDetailHeaderOptions}
-          />
+          <Stack.Screen name="others/person/[id]" options={profileOptions} />
+          <Stack.Screen name="others/person/presence/[id]" options={profileOptions} />
           <Stack.Protected guard={canUseHelpDesk(capabilities)}>
             <Stack.Screen name="help-desk/request/[id]" options={compactTitle} />
-            <Stack.Screen name="help-desk/helper/[id]" options={transparentDetailHeaderOptions} />
-            <Stack.Screen
-              name="help-desk/requester/[id]"
-              options={transparentDetailHeaderOptions}
-            />
+            <Stack.Screen name="help-desk/helper/[id]" options={profileOptions} />
+            <Stack.Screen name="help-desk/requester/[id]" options={profileOptions} />
             <Stack.Screen name="help-desk/new-request" options={helpSheetOptions} />
           </Stack.Protected>
           <Stack.Protected guard={canScanActivities(capabilities)}>
             <Stack.Screen name="activities/people/index" options={scannerDirectory} />
-            <Stack.Screen name="activities/person/[id]" options={transparentDetailHeaderOptions} />
-            <Stack.Screen
-              name="activities/person/presence/[id]"
-              options={transparentDetailHeaderOptions}
-            />
+            <Stack.Screen name="activities/person/[id]" options={profileOptions} />
+            <Stack.Screen name="activities/person/presence/[id]" options={profileOptions} />
           </Stack.Protected>
           <Stack.Protected guard={isOperator(capabilities)}>
             <Stack.Screen name="scan/people/index" options={scannerDirectory} />
-            <Stack.Screen name="scan/person/[id]" options={transparentDetailHeaderOptions} />
-            <Stack.Screen
-              name="scan/person/presence/[id]"
-              options={transparentDetailHeaderOptions}
-            />
+            <Stack.Screen name="scan/person/[id]" options={profileOptions} />
+            <Stack.Screen name="scan/person/presence/[id]" options={profileOptions} />
           </Stack.Protected>
           <Stack.Screen
             name="projects"
@@ -816,7 +806,7 @@ function RootLayoutNav({
               // #935 directory profile: Android draws its own back button;
               // iOS uses the transparent native header of the other detail
               // screens, so no band ever covers the centered avatar.
-              ...transparentDetailHeaderOptions,
+              ...profileOptions,
               headerShown: process.env.EXPO_OS === "ios",
             }}
           />
@@ -824,7 +814,7 @@ function RootLayoutNav({
             name="companies/[id]"
             options={{
               // Hero over a transparent native header; the name joins the bar on scroll.
-              ...transparentDetailHeaderOptions,
+              ...profileOptions,
               headerShown: process.env.EXPO_OS === "ios",
             }}
           />

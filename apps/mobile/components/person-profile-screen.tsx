@@ -55,6 +55,7 @@ import {
 import { reportContent } from "@/lib/reports";
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import { isPadIdiom } from "@/lib/tabs";
+import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
@@ -102,6 +103,7 @@ export function PersonProfileScreen({
   const router = useRouter();
   const { t, language } = useLocale();
   const readable = useParticipantLayout("detail");
+  const side = useSideInsets();
   const dark = useColorScheme() === "dark";
   const insets = useSafeAreaInsets();
   const tabBarBottomInset = useRouterTabBarBottomInset();
@@ -326,7 +328,7 @@ export function PersonProfileScreen({
   return (
     <View ref={avatarCollapse.hostRef} onLayout={avatarCollapse.onHostLayout} style={{ flex: 1 }}>
       {floatingBack ? <FloatingBackButton onPress={goBack} /> : null}
-      {preview ? null : <Stack.Screen options={{ headerShown: false }} />}
+      {preview || !floatingBack ? null : <Stack.Screen options={{ headerShown: false }} />}
       {cv.viewer}
       <DiaryNoteEditor
         visible={!preview && editingNote && entry !== null}
@@ -350,7 +352,7 @@ export function PersonProfileScreen({
         onContentSizeChange={avatarCollapse.onContentSizeChange}
         scrollEventThrottle={16}
         contentInsetAdjustmentBehavior="never"
-        style={{ flex: 1 }}
+        style={{ flex: 1, paddingLeft: side.left, paddingRight: side.right }}
         contentContainerStyle={{
           flexGrow: 1,
           gap: 24,
