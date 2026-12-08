@@ -241,77 +241,63 @@ export async function moveToTop(
 }
 
 const DISQUALIFY_FROM = ["waiting", "called", "in_room", "presenting"];
+const CANCEL_FROM = ["waiting", "called"];
 
-/** Manual, audited, for repeated no-shows (H34). Terminal — no automatic path back in. */
-export async function disqualify(
+/** Terminal exit from the queue with a history row and an audit row in one transaction. */
+async function endEntry(
   entryId: number,
   actorId: number,
-  reason: string,
+  action: "disqualify" | "cancel",
+  newStatus: "disqualified" | "cancelled",
+  from: string[],
+  reason: string | undefined,
 ): Promise<QueueEntryRow> {
   return transitionEntry(async (client) => {
     const entry = await lockEntry(client, entryId);
     await assertEntryFixtureScope(client, actorId, entryId);
-    assertFrom(entry, DISQUALIFY_FROM, "disqualify");
+    assertFrom(entry, from, action);
     const res = await client.query(
-      `UPDATE queue_entries SET status = 'disqualified', precalled_at = NULL WHERE id = $1 RETURNING *`,
-      [entryId],
+      `UPDATE queue_entries SET status = $2, precalled_at = NULL WHERE id = $1 RETURNING *`,
+      [entryId, newStatus],
     );
     await writeQueueHistory(client, {
       audit: false,
       entryId,
       actorId,
       previousStatus: entry.status,
-      newStatus: "disqualified",
-      action: "disqualify",
+      newStatus,
+      action,
       reason,
     });
     await audit(client, {
       actorId,
       entityType: "queue_entry",
       entityId: entryId,
-      action: "disqualify",
+      action,
       before: { status: entry.status },
-      after: { status: "disqualified" },
+      after: { status: newStatus },
       reason,
     });
     return res.rows[0];
   });
 }
 
+/** Manual, audited, for repeated no-shows (H34). Terminal — no automatic path back in. */
+export function disqualify(
+  entryId: number,
+  actorId: number,
+  reason: string,
+): Promise<QueueEntryRow> {
+  return endEntry(entryId, actorId, "disqualify", "disqualified", DISQUALIFY_FROM, reason);
+}
+
 /** Admin cleanup (repo withdrawn, duplicate, etc). Not one of the H29-H40 actions but low-risk to expose. */
-export async function cancelEntry(
+export function cancelEntry(
   entryId: number,
   actorId: number,
   reason?: string,
 ): Promise<QueueEntryRow> {
-  return transitionEntry(async (client) => {
-    const entry = await lockEntry(client, entryId);
-    await assertEntryFixtureScope(client, actorId, entryId);
-    assertFrom(entry, ["waiting", "called"], "cancel");
-    const res = await client.query(
-      `UPDATE queue_entries SET status = 'cancelled', precalled_at = NULL WHERE id = $1 RETURNING *`,
-      [entryId],
-    );
-    await writeQueueHistory(client, {
-      audit: false,
-      entryId,
-      actorId,
-      previousStatus: entry.status,
-      newStatus: "cancelled",
-      action: "cancel",
-      reason,
-    });
-    await audit(client, {
-      actorId,
-      entityType: "queue_entry",
-      entityId: entryId,
-      action: "cancel",
-      before: { status: entry.status },
-      after: { status: "cancelled" },
-      reason,
-    });
-    return res.rows[0];
-  });
+  return endEntry(entryId, actorId, "cancel", "cancelled", CANCEL_FROM, reason);
 }
 
 // ── manual call (any team, any position, H37 search-and-bring-in) ──────────
