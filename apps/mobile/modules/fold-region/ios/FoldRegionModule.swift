@@ -100,10 +100,10 @@ public class FoldRegionModule: Module {
   }
 
   private static func pose() -> [String: Any] {
-    let region: Any = region(division: true).map { $0 as Any } ?? NSNull()
+    let divisionRegion: Any = region(division: true).map { $0 as Any } ?? NSNull()
     let edge: Any = verticalBarEdge().map { $0 as Any } ?? NSNull()
-    let occlusion: Any = region(division: false).map { $0 as Any } ?? NSNull()
-    return ["region": region, "barEdge": edge, "occlusion": occlusion]
+    let occlusionRegion: Any = region(division: false).map { $0 as Any } ?? NSNull()
+    return ["region": divisionRegion, "barEdge": edge, "occlusion": occlusionRegion]
   }
 
   /// Pose changes reach an app as trait and geometry changes, so the window's traits are
