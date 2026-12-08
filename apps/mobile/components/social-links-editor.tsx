@@ -2,6 +2,7 @@ import { handleOf, SOCIAL_HANDLE_PREFIX, urlForHandle } from "@hackos/shared/soc
 import { useRef } from "react";
 import { Linking, Text, TextInput, View } from "react-native";
 import { type AppMenuAction, MenuView } from "@/components/app-menu";
+import { useInk } from "@/components/form-ink";
 import { Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { VisibilityToggle } from "@/components/profile-parts";
@@ -180,6 +181,7 @@ function GithubRow({
   rowStyle: object;
 }) {
   const { t } = useLocale();
+  const ink = useInk();
   const { login } = github;
   if (!login) {
     return (
@@ -190,7 +192,9 @@ function GithubRow({
         style={rowStyle}
       >
         <SocialTile kind="github" />
-        <Text style={{ ...type.body, color: colors.accent }}>{t("networkingGithubLink")}</Text>
+        <Text style={{ ...type.body, color: ink.scheme === "dark" ? ink.label : colors.accent }}>
+          {t("networkingGithubLink")}
+        </Text>
       </PressableFeedback>
     );
   }

@@ -1769,6 +1769,10 @@ architecture: [`mobile.md`](./mobile.md).**
   symbol drifts like the signed-out mark.
   Rejected answers use `ErrorToast`. Answering "No restrictions"
   removes the food options. It only scrolls when the step does not fit.
+- **The networking profile sheet wears the same wash**: translucent cards, white
+  text and actions (the accent blue does not read on it) and the drifting
+  symbol. Dark appearance applies only while a washed screen is focused
+  (`use-dark-appearance.ts`).
 - Password recovery follows the same composition and error handling. Session restoration uses a neutral surface for the first 500 ms and
   only presents a progress announcement when the operation is genuinely slow,
   preventing transient content and VoiceOver noise during normal launches.

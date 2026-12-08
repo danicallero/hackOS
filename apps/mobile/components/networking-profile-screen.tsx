@@ -1,9 +1,13 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
+import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ActivityBackdrop } from "@/components/activity-hero";
 import { useCvViewer } from "@/components/cv-viewer";
+import { DriftingSymbol } from "@/components/drifting-symbol";
+import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HelperProfileSection } from "@/components/help-desk/helper-profile-section";
 import { HelperCompany, RoleBadge } from "@/components/help-desk/rows";
@@ -15,6 +19,7 @@ import { QuickAction, VisibilityToggle } from "@/components/profile-parts";
 import { ProfilePhotoMenu } from "@/components/profile-photo-menu";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SocialLinksEditor } from "@/components/social-links-editor";
+import { useDarkAppearance } from "@/components/use-dark-appearance";
 import { alert } from "@/lib/alert";
 import type { DirectoryEntry } from "@/lib/directory";
 import { fetchGithubAccount, type GithubAccount, linkGithubAccount } from "@/lib/github";
@@ -62,6 +67,7 @@ function asError(cause: unknown): Error {
  * the application did not provide one.
  */
 export default function NetworkingProfileScreen() {
+  useDarkAppearance();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const sideInsets = useSideInsets();
@@ -458,11 +464,11 @@ export default function NetworkingProfileScreen() {
   const shared = editing ? draft?.directoryVisible : stored?.directoryVisible;
 
   return (
-    <>
+    <InkContext.Provider value={BACKDROP_INK}>
+      <StatusBar style="light" />
       <ScrollView
         testID="networking-profile-scroll"
         style={{
-          backgroundColor: colors.background,
           flex: 1,
           ...(nativeHeader && !padIdiom
             ? { paddingLeft: sideInsets.left, paddingRight: sideInsets.right }
@@ -481,6 +487,7 @@ export default function NetworkingProfileScreen() {
           paddingTop: 16 + topInset,
         }}
       >
+        <DriftingSymbol name="person.2" top={topInset} />
         {nativeHeader ? null : (
           <View style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: 60 }}>
             <Text
@@ -526,6 +533,10 @@ export default function NetworkingProfileScreen() {
           />
         ) : null}
       </ScrollView>
+      {/* Behind the scroll view, which must stay the sheet's first view. */}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: -1 }]}>
+        <ActivityBackdrop dark type="workshop" vivid />
+      </View>
       {nativeHeader ? (
         <>
           <Stack.Screen
@@ -537,6 +548,7 @@ export default function NetworkingProfileScreen() {
               headerBlurEffect: "none",
               scrollEdgeEffects: { top: "soft" },
               headerShadowVisible: false,
+              headerTitleStyle: { color: colors.onBackdrop as string },
               title: t("networkingTitle"),
             }}
           />
@@ -593,7 +605,7 @@ export default function NetworkingProfileScreen() {
           )}
         </>
       )}
-    </>
+    </InkContext.Provider>
   );
 }
 
@@ -624,7 +636,7 @@ function CvRow({
     >
       <Text
         style={{
-          color: destructive ? colors.destructive : colors.accent,
+          color: destructive ? colors.onBackdropDestructive : colors.onBackdrop,
           fontSize: type.callout.fontSize,
         }}
       >

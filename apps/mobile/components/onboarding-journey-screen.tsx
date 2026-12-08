@@ -12,8 +12,8 @@ import {
   useState,
 } from "react";
 import {
-  Appearance,
   BackHandler,
+  Keyboard,
   KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
@@ -26,14 +26,13 @@ import Animated, {
   FadeInRight,
   FadeOut,
   type SharedValue,
-  useAnimatedStyle,
   useSharedValue,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityBackdrop } from "@/components/activity-hero";
-import { useDrift } from "@/components/auth-backdrop";
 import { AuthLink } from "@/components/auth-ui";
 import { DietaryFields } from "@/components/dietary-fields";
+import { DriftingSymbol } from "@/components/drifting-symbol";
 import { ErrorToast, type FormError } from "@/components/error-toast";
 import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
 import { LiquidDockRow } from "@/components/liquid-dock-row";
@@ -45,6 +44,7 @@ import { RsvpFields } from "@/components/rsvp-fields";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
+import { useDarkAppearance } from "@/components/use-dark-appearance";
 import { apiFetch } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -163,14 +163,7 @@ export default function OnboardingJourneyScreen() {
     }
   }, [me, load]);
 
-  // Native controls on the wash must be dark, but only here: the appearance is app wide, so a
-  // sheet opened from a step gets the person's own back.
-  useFocusEffect(
-    useCallback(() => {
-      Appearance.setColorScheme("dark");
-      return () => Appearance.setColorScheme("unspecified");
-    }, []),
-  );
+  useDarkAppearance();
   const step = queue && index >= 0 ? queue[index] : null;
   const data = useStepData(queue, step);
   const [forward, setForward] = useState(true);
@@ -297,6 +290,24 @@ function useStepData(queue: JourneyStep[] | null, step: JourneyStep | null) {
   return { intolerances, rsvps, preferences, deviceChecked };
 }
 
+function useKeyboardOpen() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const ios = process.env.EXPO_OS === "ios";
+    const shown = Keyboard.addListener(ios ? "keyboardWillShow" : "keyboardDidShow", () =>
+      setOpen(true),
+    );
+    const hidden = Keyboard.addListener(ios ? "keyboardWillHide" : "keyboardDidHide", () =>
+      setOpen(false),
+    );
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
+  return open;
+}
+
 /** The ways out as quiet links, then back and the answer as one liquid row. */
 function Dock({
   primary,
@@ -313,10 +324,11 @@ function Dock({
   const { t } = useLocale();
   const page = useContext(PageContext);
   const back = onBack ?? page?.back;
+  const typing = useKeyboardOpen();
   return (
     <View style={{ gap: space.xs }}>
       {children}
-      {links.map((link) => (
+      {(typing ? [] : links).map((link) => (
         <AuthLink key={link.label} role="button" {...link} />
       ))}
       {primary && page ? (
@@ -327,23 +339,6 @@ function Dock({
         />
       ) : null}
     </View>
-  );
-}
-
-function DriftingSymbol({ name, top }: { name: SymbolViewProps["name"]; top: number }) {
-  const drift = useDrift();
-  const motion = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: drift.value * 14 },
-      { translateY: drift.value * 18 },
-      { rotate: `${drift.value * 4 - 14}deg` },
-      { scale: 1 + drift.value * 0.03 },
-    ],
-  }));
-  return (
-    <Animated.View pointerEvents="none" style={[{ position: "absolute", right: -36, top }, motion]}>
-      <SymbolView accessible={false} name={name} size={210} tintColor={colors.onBackdropCard} />
-    </Animated.View>
   );
 }
 
@@ -360,10 +355,20 @@ function StepPage({
   const page = useContext(PageContext);
   const readable = useParticipantLayout("form");
   const insets = useSafeAreaInsets();
+  const scroll = useRef<ScrollView>(null);
+  const typing = useKeyboardOpen();
+  // The only typed field closes its step, so the end of the page is where it is.
+  useEffect(() => {
+    if (!typing) return;
+    const shown = Keyboard.addListener("keyboardDidShow", () => scroll.current?.scrollToEnd());
+    scroll.current?.scrollToEnd();
+    return () => shown.remove();
+  }, [typing]);
   if (!page) return null;
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <ScrollView
+        ref={scroll}
         scrollEnabled={!page.dragging}
         alwaysBounceVertical={false}
         contentInsetAdjustmentBehavior="never"
@@ -400,7 +405,7 @@ function StepPage({
         style={{
           ...readable.content,
           gap: space.xs,
-          paddingBottom: Math.max(space.lg, insets.bottom),
+          paddingBottom: typing ? space.sm : Math.max(space.lg, insets.bottom),
           paddingTop: space.sm,
         }}
       >
