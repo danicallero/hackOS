@@ -43,6 +43,17 @@ describe("wallet button placement (H28)", () => {
     expect(toolbarWalletRect({ ...place, edge: "left" }).x).toBe(16);
     expect(toolbarWalletRect({ ...place, edge: "right", trailing: 100 }).x).toBe(240);
   });
+
+  it("puts the item on the indicators' axis, below them, in a Duo side column (H4)", () => {
+    const place = { screenWidth: 400, safeAreaTop: 50, edge: "left" as const };
+    expect(toolbarWalletRect({ ...place, side: { left: 0, right: 84 } })).toEqual({
+      x: 400 - 20 - 6 - 44,
+      y: 176,
+      width: 44,
+      height: 44,
+    });
+    expect(toolbarWalletRect({ ...place, side: { left: 84, right: 0 } }).x).toBe(14);
+  });
 });
 
 describe("pulling the wallet down (H28)", () => {

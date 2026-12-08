@@ -1,10 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { Dimensions } from "react-native";
+import { isIPadAppOnMac } from "@/lib/apple-platform";
+import FoldRegion, { type DivisionRegion, type FoldRegionPose } from "@/modules/fold-region";
 
-import FoldRegion, { type DivisionRegion } from "@/modules/fold-region";
+export type BarEdge = "left" | "right" | null;
 
-/** How often the pose is re-read; a hinge move changes neither the window size nor the traits. */
-export const POSE_POLL_MS = 400;
+/** What the system reports about the foldable's layout: the fold and the edge of its vertical bar. */
+export interface Pose {
+  region: DivisionRegion | null;
+  barEdge: BarEdge;
+  occlusion: DivisionRegion | null;
+}
 
 export function sameRegion(a: DivisionRegion | null, b: DivisionRegion | null): boolean {
   if (a === b) return true;
@@ -12,35 +18,93 @@ export function sameRegion(a: DivisionRegion | null, b: DivisionRegion | null): 
   return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 }
 
-function readRegion(): DivisionRegion | null {
-  try {
-    return FoldRegion?.getDivisionRegion?.() ?? null;
-  } catch {
-    return null;
-  }
+const listeners = new Set<() => void>();
+let pose: Pose = { region: null, barEdge: null, occlusion: null };
+let revision = 0;
+let stopWatching: (() => void) | null = null;
+
+function normalizedPose(next: FoldRegionPose): Pose {
+  return {
+    region: next.region ?? null,
+    barEdge: isIPadAppOnMac() ? null : (next.barEdge ?? null),
+    occlusion: next.occlusion ?? null,
+  };
 }
 
-/**
- * The fold, re-read when the window resizes, the native module reports a change, and on a short
- * poll: moving the hinge between flat and a laptop pose reaches the app as neither, so without
- * the poll the layout kept the previous pose until the app was relaunched.
- */
+function publish(value: FoldRegionPose) {
+  revision += 1;
+  const next = normalizedPose(value);
+  if (
+    sameRegion(pose.region, next.region) &&
+    pose.barEdge === next.barEdge &&
+    sameRegion(pose.occlusion, next.occlusion)
+  ) {
+    return;
+  }
+  pose = {
+    // An unchanged fold keeps its object, so a memo keyed on it does not recompute.
+    region: sameRegion(pose.region, next.region) ? pose.region : next.region,
+    barEdge: next.barEdge,
+    occlusion: sameRegion(pose.occlusion, next.occlusion) ? pose.occlusion : next.occlusion,
+  };
+  for (const listener of listeners) listener();
+}
+
+function readPose() {
+  const startedAtRevision = revision;
+  void FoldRegion?.getPose?.()
+    .then((next) => {
+      if (revision === startedAtRevision) publish(next);
+    })
+    .catch((error) => {
+      if (__DEV__) console.warn("FoldRegion could not read the current pose", error);
+    });
+}
+
+function watch(): () => void {
+  const native = FoldRegion?.addListener?.("onChange", publish);
+  const resize = Dimensions.addEventListener("change", readPose);
+  readPose();
+  return () => {
+    resize.remove();
+    native?.remove();
+  };
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  if (listeners.size === 1) stopWatching = watch();
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) {
+      stopWatching?.();
+      stopWatching = null;
+    }
+  };
+}
+
+function snapshot(): Pose {
+  return pose;
+}
+
+/** The shared pose, refreshed asynchronously on mount, window resize and native pose events. */
+export function usePose(): Pose {
+  return useSyncExternalStore(subscribe, snapshot, snapshot);
+}
+
+/** The fold, as the pose reports it. */
 export function useDivisionRegion(): DivisionRegion | null {
-  const [region, setRegion] = useState<DivisionRegion | null>(readRegion);
-  useEffect(() => {
-    const refresh = (next: DivisionRegion | null) =>
-      setRegion((current) => (sameRegion(current, next) ? current : next));
-    refresh(readRegion());
-    const resize = Dimensions.addEventListener("change", () => refresh(readRegion()));
-    const native = FoldRegion?.addListener?.("onChange", (event) => refresh(event.region ?? null));
-    const poll = FoldRegion ? setInterval(() => refresh(readRegion()), POSE_POLL_MS) : null;
-    return () => {
-      resize.remove();
-      native?.remove();
-      if (poll) clearInterval(poll);
-    };
-  }, []);
-  return region;
+  return usePose().region;
+}
+
+/** The edge the system puts its vertical bar on, re-read when the pose or window changes. */
+export function useVerticalBarEdge(): BarEdge {
+  return usePose().barEdge;
+}
+
+/** The system-reported Dynamic Island or camera occlusion, in window points. */
+export function useOcclusionRegion(): DivisionRegion | null {
+  return usePose().occlusion;
 }
 
 /** The crease of a book pose (running top to bottom), in window points; null otherwise. */
@@ -53,4 +117,21 @@ export function bookCrease(region: DivisionRegion | null): { x: number; width: n
 export function useBookCrease(): { x: number; width: number } | null {
   const region = useDivisionRegion();
   return useMemo(() => bookCrease(region), [region]);
+}
+
+/**
+ * H4: the insets that keep a full-window surface's controls and content on one page of a book
+ * pose, instead of straddling the hinge. The page with more room left after the system's side
+ * column wins; the leading one when they tie. Without a crease the side insets pass through.
+ */
+export function bookPageInsets(
+  windowWidth: number,
+  crease: { x: number; width: number } | null,
+  side: { left: number; right: number },
+): { left: number; right: number } {
+  if (!crease) return side;
+  const leftPage = { left: side.left, right: windowWidth - crease.x };
+  const rightPage = { left: crease.x + crease.width, right: side.right };
+  const room = (page: { left: number; right: number }) => windowWidth - page.left - page.right;
+  return room(rightPage) > room(leftPage) ? rightPage : leftPage;
 }

@@ -1,14 +1,6 @@
-import MaskedView from "@react-native-masked-view/masked-view";
 import { Stack } from "expo-router/stack";
 import { type ReactNode, type Ref, useState } from "react";
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-  type ViewStyle,
-} from "react-native";
+import { ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
@@ -23,8 +15,12 @@ import { SortableScrollLock } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useLocale } from "@/lib/i18n";
+import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, radius, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
+
+/** Height below the card's top inset that the title bar and its fade cover; rows rest under it. */
+export const IMMERSIVE_HEADER_BAND = 72;
 
 export function FormModalShell({
   ambient,
@@ -58,13 +54,16 @@ export function FormModalShell({
 }) {
   const { t } = useLocale();
   const insets = useSafeAreaInsets();
+  const side = useSideInsets();
 
   const nativeSheet = process.env.EXPO_OS === "ios";
   const nativeHeader = nativeSheet && !immersive && isRealLiquidGlassAvailable();
-  const readable = useParticipantLayout("form");
+  // A sheet titles itself in the middle, so its column centers under that title.
+  const readable = useParticipantLayout("form", true);
   const [dragging, setDragging] = useState(false);
   // The whole-screen card runs under the status bar.
-  const chromeTop = immersive ? insets.top + 18 : 16;
+  const cardTop = useCardChromeTop();
+  const chromeTop = immersive ? cardTop : 16;
   const pageInk = useInk();
   const ink = immersive ? { ...BACKDROP_INK, sheetTint } : pageInk;
   const form = (
@@ -82,8 +81,10 @@ export function FormModalShell({
           ...readable.content,
           gap: 22,
           paddingHorizontal: 16,
+          // The whole-screen card bleeds under the side column; its form stays clear of it.
+          ...(immersive ? { paddingLeft: 16 + side.left, paddingRight: 16 + side.right } : null),
           paddingBottom: Math.max(32, insets.bottom + 16),
-          paddingTop: immersive ? chromeTop + 56 : 16,
+          paddingTop: immersive ? chromeTop + IMMERSIVE_HEADER_BAND : 16,
         }}
       >
         {nativeHeader || immersive ? null : (
@@ -124,9 +125,7 @@ export function FormModalShell({
         </>
       ) : (
         <>
-          {immersive ? (
-            <ImmersiveHeader ambient={ambient} ink={ink} title={title} top={chromeTop} />
-          ) : null}
+          {immersive ? <ImmersiveHeader ink={ink} title={title} top={chromeTop} /> : null}
           <CloseButton ink={ink} onClose={onClose} top={chromeTop} />
           <FloatingGlassButton
             top={chromeTop}
@@ -193,52 +192,41 @@ function CloseButton({ ink, onClose, top }: { ink: Ink; onClose: () => void; top
  * The grabber and a small title over a soft blur. The band takes its own touches, so dragging it
  * pulls the card down however far the form has scrolled.
  */
+/**
+ * The grabber and the title share the axis of the area the system's side column leaves, so the
+ * grabber is not centred on the whole window while the title sits off to one side.
+ */
+export function immersiveHeaderFrame(side: { left: number; right: number }) {
+  return {
+    band: { left: side.left, right: side.right },
+    title: { left: TITLE_CONTROL_CLEARANCE, right: TITLE_CONTROL_CLEARANCE },
+  };
+}
+
+const TITLE_CONTROL_CLEARANCE = 72;
+
 export function ImmersiveHeader({
-  ambient,
   ink,
   title,
   top,
   grabber = true,
 }: {
-  ambient: ReactNode;
   ink: Ink;
   title: string;
   top: number;
   /** False on a full screen that cannot be pulled down. */
   grabber?: boolean;
 }) {
-  const window = useWindowDimensions();
-  const band = top + 72;
+  const side = useSideInsets();
+  const band = top + IMMERSIVE_HEADER_BAND;
+  const frame = immersiveHeaderFrame(side);
   return (
     <>
-      <TopEdgeBlur dark height={band} />
-      {/* The page's own colour over the blur, so rows passing under the title fade out. */}
-      <MaskedView
-        pointerEvents="none"
-        style={{
-          height: band,
-          left: 0,
-          opacity: 0.9,
-          position: "absolute",
-          right: 0,
-          top: 0,
-          zIndex: 5,
-        }}
-        maskElement={
-          <View
-            style={{
-              experimental_backgroundImage: `linear-gradient(to bottom, rgba(0,0,0,1) 0px, rgba(0,0,0,1) ${top + 36}px, rgba(0,0,0,0) ${band}px)`,
-              flex: 1,
-            }}
-          />
-        }
-      >
-        <View style={{ height: window.height }}>{ambient}</View>
-      </MaskedView>
+      <TopEdgeBlur dark firm height={band} />
       <CardDragArea>
         <View
           collapsable={false}
-          style={{ height: top + 44, left: 0, position: "absolute", right: 0, top: 0, zIndex: 6 }}
+          style={{ height: top + 44, position: "absolute", top: 0, zIndex: 6, ...frame.band }}
         >
           {grabber ? (
             <View
@@ -259,10 +247,10 @@ export function ImmersiveHeader({
             style={{
               ...type.headline,
               color: ink.label,
-              left: 72,
+              left: frame.title.left,
               lineHeight: 44,
               position: "absolute",
-              right: 72,
+              right: frame.title.right,
               textAlign: "center",
               top,
             }}

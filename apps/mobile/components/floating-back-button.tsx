@@ -3,7 +3,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassView } from "@/components/glass-view";
 import { LegacyHeaderIconButton } from "@/components/native-ui";
 import { useLocale } from "@/lib/i18n";
-import { radius } from "@/theme";
+import { CONTROL_INSET, radius } from "@/theme";
 
 /**
  * The back control pinned to a hero screen's top-left corner: the same 44pt
@@ -14,7 +14,7 @@ export function FloatingBackButton({ onPress }: { onPress: () => void }) {
   const { t } = useLocale();
   const insets = useSafeAreaInsets();
   return (
-    <View style={{ left: 16, position: "absolute", top: insets.top, zIndex: 10 }}>
+    <View style={{ left: CONTROL_INSET, position: "absolute", top: insets.top, zIndex: 10 }}>
       <GlassView
         colorScheme="auto"
         glassEffectStyle="regular"

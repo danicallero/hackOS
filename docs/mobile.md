@@ -420,6 +420,9 @@ layouts), `theme/layout-participant.ts` (`useParticipantLayout`: centered
 form/list/grid columns) and `lib/pane-width.ts` (list pane share, column
 counts, badge-beside-title rule). Pure functions, so every layout decision is
 unit-tested; screens never branch on a device model.
+Single-column lists and details stay in the readable column (960 dp expanded) and only
+a grid spans an expanded window. A form starts under a leading native title; pages with a
+centered title or none (sheets, onboarding) pass `centered` so the column centers.
 
 ## Foldables and large screens
 
@@ -473,7 +476,15 @@ or a fold posture, only on the window the app has right now (`lib/window-size.ts
   "View people" opens the people finder over the scanner pane only. Rows show
   every person's account photo, whether or not their public profile shares it; the person
   screen uses the person profile's header (blurred photo hero bleeding to the viewport edges, centered
-  avatar, name and email) and the meal/activity scan result shows the same photo. On iOS the pane is its own
+  avatar, name and email). The embedded person's name stays centered below the avatar, not in the pane
+  bar; its cards use the full available embedded detail-pane width, including in non-compact windows,
+  while its saturated activity wash and symbol-free mesh sit under the photo hero. `SideBleed` plus the
+  scroll-edge blur continue under the system column while foreground content stays within the host's
+  side inset. Folded standalone person routes use the same saturated activity wash and
+  symbol-free mesh under the photo hero; asymmetric side-column insets keep the hero centered
+  on the display. Standalone person routes
+  keep the hidden native title as the back-chevron label.
+  The meal/activity scan result shows the same photo. On iOS the pane is its own
   native stack (`components/pane-people-stack.ios.tsx`, an independent react-navigation tree):
   its root bar carries the title, role filter and sync status, `People` is pushed with the native
   large title, back item, integrated search and filter, and the route's header is hidden
@@ -552,17 +563,26 @@ background. Their list stays first in the native descendant chain. The hidden na
 compete for toolbar width; the visible leading title keeps `SCREEN_TITLE`. Contacts
 and My projects use automatic list insets, with their scroll view before toolbar
 portals in a full-height page container. The
-two-pane Schedule keeps per-column title bands, with `components/system-blur.tsx` (`expo-blur`, a native
-dependency) behind the detail title.
+two-pane Schedule on iOS Liquid Glass mounts each column as its own native stack (`PaneNativeStack`, as
+Activities does) and hides the route header (H4, H55): the list pane's bar holds the title, the filter menu
+and the native integrated search, with the cards below; the detail pane's bar holds the alerts and add
+items (passed as `barItems`). The route header stays hidden in every window, a folded Duo included: a
+visible route header there inset the nested stacks and pushed the list bar off screen, so no pane
+position depends on a header height. Android, web and iPad on Mac keep per-column title bands, with
+`components/system-blur.tsx` (`expo-blur`, a native dependency) behind the detail title.
 
 **Fold and island (iOS 27.1).** `modules/fold-region` reads `UIView.reservedRegions(kind:)`
-for the key window: `getDivisionRegion()` is the fold, `getOcclusionRegion()` the Dynamic Island,
-both in window points, `null` before iOS 27.1 or when no region is active; `getVerticalBarEdge()` is
-`traitCollection.verticalBarEdge`, the edge the system puts its vertical bar on. In Split View the
+for the key window: `getPose()` asynchronously returns the fold, Dynamic Island and vertical-bar
+edge in window points; regions are `null` before iOS 27.1 or when none is active. The module emits
+pose changes and polls natively every 400 ms because moving the hinge changes neither window size
+nor traits. JavaScript subscribes to those events and reads the initial/resized pose asynchronously,
+so layout never waits synchronously for UIKit while a sheet is being presented. In Split View the
 left app gets the column on its left edge while its safe-area insets stay 0, so `useSideInsets`
 (`lib/vertical-bar-edge.ts`) folds a 64 pt column into the insets from that edge. The profile avatar's
 collapse uses the island region as its morph target (it sits in the side column on a foldable
-iPhone, not at the top center). `lib/fold-region.ts` has `useDivisionRegion()` and `AdaptiveFrame` spans both pages of a vertical fold (book pose) and Schedule and Gallery put the list before the crease and the detail after it (`bookCrease()`, `listDetailLayout(..., crease)`). The pose is polled every 400 ms (`POSE_POLL_MS`) because moving the hinge changes neither the window size nor the traits, so the native event alone left the previous pose on screen. A horizontal
+iPhone, not at the top center). `lib/fold-region.ts` has `useDivisionRegion()` and `AdaptiveFrame` spans both pages of a vertical fold (book pose) and Schedule and Gallery put the list before the crease and the detail after it (`bookCrease()`, `listDetailLayout(..., crease)`). The list pane's width glides to the crease with `useAnimatedPaneWidth` (`lib/use-animated-pane-width.ts`, `motion.duration.base`, no animation on first render, a snap under reduced motion) in Schedule, Activities, Scanner and Gallery, instead of jumping. In every two-pane screen the detail pane starts after the crease (`marginLeft: gutter`, then the divider hairline), so the crease reads as the hinge in page colour and the activity wash begins exactly at the hairline; without a crease the gutter is 0 and the panes touch. A horizontal
+
+Full-bleed backdrops (sign-in, update required, onboarding) draw through `SideBleed`, which runs the wash under the system's side column (a folded Duo's hinge bar) and overshoots so the window clips it; `AdaptiveFrame` and `withSheetFrame` take `fill` so those screens skip the readable-width cap and the wash reaches every edge. The Schedule detail pane's wash and category mark span the whole pane while its text stays in a 760 dp column, and its scrolled title sits on the soft `TopEdgeBlur`. Sheet routes (`/form-sheet`, `/glass-sheet`) inset their content from the side column in `NativeFormSheetScreen` and mark it with `SideInsetsAppliedContext`, so floating controls inside do not offset twice; content sheets stay compact cards on every window (`SHEET_SIZE` in `lib/navigation.ts`: only creators and editors are whole-screen), so a wide window never stretches a few options; the whole-screen `/form-screen` card bleeds under the column, drops its own top radius once it rests (the display's corners clip it), centres its grabber on the area the column leaves (`immersiveHeaderFrame`) and its forms pad by `useSideInsets`, with floating controls placed at `useCardChromeTop` (status bar plus a corner allowance beside a side column). `LiquidDockRow` places labels at their resting position and slides them by transform only.
 fold (laptop or tabletop) is not avoided: the whole display stays available so lists scroll to the real bottom edge. Schedule and Gallery
 show list and detail side by side on expanded windows (840 dp and up). The module is a native dependency: it needs a
 rebuilt development client, and without it every call reports "no region".
@@ -1126,7 +1146,7 @@ they are not device screenshots or proof of native toolbar behavior.
   (`components/schedule-timeline.tsx`) draws one line per day with a node per
   entry, coloured by category, and the cards carry title, kind, location and
   linked companies (no speakers, no pictures). The list rests below the
-  transparent header through `components/header-inset-section-list.tsx`. The
+  transparent header through `components/header-inset-section-list.tsx` (a list resting at its top follows the inset when the pane bar's height arrives late, so the first pinned date sits above the first card). The
   reminder bell sits absolutely positioned in the card's top-right corner
   (`hitSlop` — a 44pt touch box stretched the row and pulled the bell off the
   title, #374) and toggles the H59 per-category notification model

@@ -24,7 +24,8 @@ jest.mock("expo-router", () => ({
     isFocused: () => true,
     setOptions: mockSetOptions,
   }),
-  useRouter: () => ({ push: mockPush }),
+  useLocalSearchParams: () => ({}),
+  useRouter: () => ({ push: mockPush, setParams: jest.fn() }),
 }));
 jest.mock("expo-router/stack", () => {
   const Toolbar = Object.assign(({ children }: { children?: unknown }) => children ?? null, {

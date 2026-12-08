@@ -48,7 +48,9 @@ export function ActivityActions({ actions }: { actions: ActivityAction[] }) {
             >
               <SymbolView accessible={false} name={action.icon} size={20} tintColor={color} />
               <Text
+                adjustsFontSizeToFit
                 maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+                minimumFontScale={0.75}
                 numberOfLines={1}
                 style={[alone ? type.headline : type.footnote, { color, fontWeight: "600" }]}
               >

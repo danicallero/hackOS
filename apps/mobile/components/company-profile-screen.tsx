@@ -29,6 +29,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { QuietAction } from "@/components/profile-facts";
 import { ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { SideBleed } from "@/components/side-bleed";
 import {
   RevealView,
   SkeletonGroup,
@@ -48,6 +49,7 @@ import { safeBack } from "@/lib/navigation";
 import { isTransientError } from "@/lib/offline-error";
 import { type CompanySeed, companySeed, seedCompanies, seedPeople } from "@/lib/profile-seed";
 import { resolveScheduleText } from "@/lib/schedule";
+import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, MIN_TARGET, motion, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
@@ -252,6 +254,7 @@ export function CompanyProfileScreen() {
   const { t, language } = useLocale();
   const insets = useSafeAreaInsets();
   const readable = useParticipantLayout("detail");
+  const side = useSideInsets();
   const dark = useColorScheme() === "dark";
   const [state, setState] = useState<State>({ status: "loading" });
   const [refreshing, setRefreshing] = useState(false);
@@ -265,7 +268,7 @@ export function CompanyProfileScreen() {
   // iOS keeps the native back circle; a cold deep link has nothing to pop (H59).
   // The zoom transition's canceled swipe-to-dismiss leaves the native back
   // button hidden, so these screens always draw their own glass circle.
-  const floatingBack = true;
+  const floatingBack = process.env.EXPO_OS === "android" || !router.canGoBack();
 
   // What the list that opened this page already knew (memory only, #935): the
   // logo and name draw from it on the first frame while the rest loads.
@@ -422,8 +425,12 @@ export function CompanyProfileScreen() {
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
       {floatingBack ? <FloatingBackButton onPress={() => safeBack(router, "/")} /> : null}
-      <Stack.Screen options={{ headerShown: false }} />
-      {header ? <ImageBackdrop uri={heroLogo} dark={dark} /> : null}
+      {floatingBack ? <Stack.Screen options={{ headerShown: false }} /> : null}
+      {header ? (
+        <SideBleed reach="window">
+          <ImageBackdrop uri={heroLogo} dark={dark} />
+        </SideBleed>
+      ) : null}
       <Animated.ScrollView
         testID="company-profile"
         onScroll={onScroll}
@@ -435,7 +442,11 @@ export function CompanyProfileScreen() {
         contentContainerStyle={{
           flexGrow: 1,
           gap: 24,
+          // On the content, not the scroll view: the hero is absolute and so spans the full width,
+          // under the side column, while the rows stay clear of it.
           paddingBottom: Math.max(40, insets.bottom + 24),
+          paddingLeft: side.left,
+          paddingRight: side.right,
           paddingTop: insets.top + 56,
         }}
       >

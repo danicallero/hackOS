@@ -6,14 +6,17 @@ import Animated, {
   interpolate,
   runOnJS,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withSpring,
+  withTiming,
 } from "react-native-reanimated";
 import { rubberBand, shouldDismissCard } from "@/lib/card-dismiss";
-import { colors, radius } from "@/theme";
+import { colors, motion, radius } from "@/theme";
 
 const SETTLE = { dampingRatio: 0.88, duration: 420 };
 const STRETCH_LIMIT = 80;
+const CORNER_RISE = 96;
 
 const DragContext = createContext<ReturnType<typeof Gesture.Pan> | null>(null);
 
@@ -30,18 +33,24 @@ export function CardDragArea({ children }: { children: ReactElement }) {
 export function RisingCard({
   children,
   closing,
+  frameInsets = { left: 0, right: 0 },
   onClosed,
   onDismiss,
 }: {
   children: ReactNode;
   closing: boolean;
+  /** Insets from a vertical book crease; the card stays on one page while spanning other poses. */
+  frameInsets?: { left: number; right: number };
   onClosed: () => void;
   onDismiss: () => void;
 }) {
   const { height } = useWindowDimensions();
+  const reduceMotion = useReducedMotion();
   const offset = useSharedValue(height);
   const grabbedAt = useSharedValue(0);
   const releaseVelocity = useSharedValue(0);
+  const frameLeft = useSharedValue(frameInsets.left);
+  const frameRight = useSharedValue(frameInsets.right);
 
   useEffect(() => {
     if (!closing) {
@@ -57,6 +66,13 @@ export function RisingCard({
       },
     );
   }, [closing, height, offset, onClosed, releaseVelocity]);
+
+  useEffect(() => {
+    const transition = (value: number) =>
+      reduceMotion ? value : withTiming(value, { duration: motion.duration.base });
+    frameLeft.value = transition(frameInsets.left);
+    frameRight.value = transition(frameInsets.right);
+  }, [frameInsets.left, frameInsets.right, frameLeft, frameRight, reduceMotion]);
 
   const drag = Gesture.Pan()
     .activeOffsetY([-8, 8])
@@ -81,6 +97,16 @@ export function RisingCard({
     marginTop: Math.min(0, offset.value),
     transform: [{ translateY: Math.max(0, offset.value) }],
   }));
+  // At rest the card covers the display, whose own corners already clip it: a radius of ours
+  // would show the page through the cut-out. It rounds only while the card is rising.
+  const corners = useAnimatedStyle(() => {
+    const rounded = interpolate(offset.value, [0, CORNER_RISE], [0, radius.screen], "clamp");
+    return { borderTopLeftRadius: rounded, borderTopRightRadius: rounded };
+  });
+  const frame = useAnimatedStyle(() => ({
+    marginLeft: frameLeft.value,
+    marginRight: frameRight.value,
+  }));
   const scrim = useAnimatedStyle(() => ({
     opacity: interpolate(offset.value, [0, height], [0.25, 0], "clamp"),
   }));
@@ -97,12 +123,12 @@ export function RisingCard({
           style={[
             {
               borderCurve: "continuous",
-              borderTopLeftRadius: radius.screen,
-              borderTopRightRadius: radius.screen,
               flex: 1,
               overflow: "hidden",
             },
+            corners,
             card,
+            frame,
           ]}
         >
           {children}

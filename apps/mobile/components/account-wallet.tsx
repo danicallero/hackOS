@@ -26,6 +26,7 @@ import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { useSideRegion } from "@/lib/side-region";
 import { isPadIdiom } from "@/lib/tabs";
+import { useSideInsets } from "@/lib/vertical-bar-edge";
 import {
   ACCOUNT_WALLET_BUTTON_SIZE,
   accountWalletChrome,
@@ -38,6 +39,7 @@ import {
   walletDragDismisses,
   walletDragScale,
 } from "@/lib/wallet-reveal";
+import FoldRegion from "@/modules/fold-region";
 import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import { radius, type } from "@/theme/tokens";
@@ -55,15 +57,24 @@ export function useAccountWallet() {
   const [open, setOpen] = useState(false);
   const [origin, setOrigin] = useState<WalletRect | null>(null);
   const anchor = useRef<View>(null);
+  const { t } = useLocale();
+  const label = t("tabWallet");
 
   const show = useCallback(() => {
     void haptic("light");
     setOrigin(null);
-    anchor.current?.measureInWindow((x, y, width, height) => {
-      if (width && height) setOrigin({ x, y, width, height });
-    });
+    if (anchor.current) {
+      anchor.current.measureInWindow((x, y, width, height) => {
+        if (width && height) setOrigin({ x, y, width, height });
+      });
+    } else {
+      // A native toolbar item cannot be measured from React.
+      void FoldRegion?.barItemFrame?.(label)
+        .then((frame) => frame && setOrigin(frame))
+        .catch(() => undefined);
+    }
     setOpen(true);
-  }, []);
+  }, [label]);
   const close = useCallback(() => {
     void haptic("light");
     setOpen(false);
@@ -167,14 +178,19 @@ export function WalletReveal({
   const place =
     toolbar ??
     (accountToolbar ? { edge: isPadIdiom() ? ("right" as const) : ("left" as const) } : null);
+  const side = useSideInsets();
   const origin =
     wallet.origin ??
     toolbarWalletRect({
       screenWidth: screen.width,
       safeAreaTop: insets.top,
+      side,
       edge: place?.edge ?? "left",
       trailing: place && "trailing" in place ? place.trailing : 0,
     });
+  // The native item's frame includes its padding, so the close control centres on it.
+  const closeLeft = origin.x + (origin.width - ACCOUNT_WALLET_BUTTON_SIZE) / 2;
+  const closeTop = origin.y + (origin.height - ACCOUNT_WALLET_BUTTON_SIZE) / 2;
   const size = { width: screen.width, height: screen.height };
 
   // Only on the stage: the ordinary wallet page scrolls and pulls to refresh.
@@ -265,7 +281,7 @@ export function WalletReveal({
                 contentStyle,
               ]}
             >
-              <AdaptiveFrame>
+              <AdaptiveFrame background={dark ? "transparent" : undefined}>
                 <View testID="wallet-reveal" style={{ flex: 1 }}>
                   <StatusBar style={dark ? "light" : "auto"} />
                   <WalletScreen
@@ -286,7 +302,8 @@ export function WalletReveal({
         <Animated.View pointerEvents="box-none" style={[fill, pulledStyle]}>
           {/* Outside the fading card: liquid glass does not render under a parent's opacity. */}
           <Animated.View
-            style={[{ left: 16, position: "absolute", top: chrome.buttonTop }, chromeStyle]}
+            testID="wallet-close-frame"
+            style={[{ left: closeLeft, position: "absolute", top: closeTop }, chromeStyle]}
           >
             <WalletCircle
               testID="wallet-close"
@@ -299,7 +316,13 @@ export function WalletReveal({
           {dark && me ? (
             <Animated.View
               style={[
-                { maxWidth: "60%", position: "absolute", right: 16, top: chrome.buttonTop },
+                {
+                  maxWidth: "60%",
+                  position: "absolute",
+                  right: 16 + side.right,
+                  // On one line with the close control, wherever the open button stood.
+                  top: side.left > 0 || side.right > 0 ? chrome.buttonTop : closeTop,
+                },
                 chromeStyle,
               ]}
             >

@@ -2,9 +2,6 @@ import { SCREEN_TITLE_CENTER } from "@/theme/screen-title";
 
 /** Layout of the Scanner's two-pane window (reader left, person right); see `lib/scan-pane.ts`. */
 
-/** Widest the person profile grows in the right pane; the column starts at the pane divider. */
-export const SCAN_DETAIL_MAX_WIDTH = 760;
-
 /** Space between the top band and the profile's first row. */
 export const SCAN_DETAIL_TOP_GAP = 8;
 
@@ -30,10 +27,14 @@ export function profileHeroMargins(
   headerWidth: number,
   padding: number,
   leading: boolean,
+  sideInsets: { left: number; right: number } = { left: 0, right: 0 },
 ) {
   const extra = Math.max(0, viewportWidth - headerWidth - padding * 2);
+  // An asymmetric side column shifts the centered content. Keep its full-width hero centered
+  // on the display instead of on the narrower content area.
+  const centerOffset = (sideInsets.left - sideInsets.right) / 2;
   return {
-    marginStart: -padding - (leading ? 0 : extra / 2),
-    marginEnd: -padding - (leading ? extra : extra / 2),
+    marginStart: -padding - (leading ? 0 : extra / 2) - (leading ? 0 : centerOffset),
+    marginEnd: -padding - (leading ? extra : extra / 2) + (leading ? 0 : centerOffset),
   };
 }

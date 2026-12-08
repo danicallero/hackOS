@@ -7,7 +7,7 @@ import { ActivityBackdrop } from "@/components/activity-hero";
 import { useCvViewer } from "@/components/cv-viewer";
 import { DriftingSymbol } from "@/components/drifting-symbol";
 import { BACKDROP_INK, InkContext, PAGE_INK } from "@/components/form-ink";
-import { ImmersiveHeader } from "@/components/form-modal-sections";
+import { IMMERSIVE_HEADER_BAND, ImmersiveHeader } from "@/components/form-modal-sections";
 import { GlassView } from "@/components/glass-view";
 import { HelperProfileSection } from "@/components/help-desk/helper-profile-section";
 import {
@@ -25,6 +25,7 @@ import { ProfilePhotoMenu } from "@/components/profile-photo-menu";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SocialLinksEditor } from "@/components/social-links-editor";
 import { SymbolView } from "@/components/symbol";
+import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { alert } from "@/lib/alert";
 import type { DirectoryEntry } from "@/lib/directory";
 import { fetchGithubAccount, type GithubAccount, linkGithubAccount } from "@/lib/github";
@@ -47,7 +48,7 @@ import {
 } from "@/lib/networking-profile";
 import { cvErrorKey, deleteCv, pickCv, uploadCv } from "@/lib/profile-cv";
 import { colors, radius, space, type } from "@/theme";
-import { useScreenGutter } from "@/theme/layout";
+import { useParticipantLayout } from "@/theme/layout-participant";
 
 const AVATAR_SIZE = 112;
 
@@ -86,7 +87,7 @@ export default function NetworkingProfileScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { t } = useLocale();
-  const gutter = useScreenGutter();
+  const readable = useParticipantLayout("detail", true);
   const { me } = useMeContext();
   const [helperProfile, setHelperProfile] = useState<MyHelperProfile<DirectoryEntry> | null>(null);
   const [profile, setProfile] = useState<NetworkingProfile | null>(null);
@@ -442,6 +443,7 @@ export default function NetworkingProfileScreen() {
     ]);
   }
 
+  const shareBand = Math.max(space.lg, insets.bottom) + 96;
   return (
     <InkContext.Provider value={BACKDROP_INK}>
       <View style={{ backgroundColor: colors.background, flex: 1 }}>
@@ -459,13 +461,12 @@ export default function NetworkingProfileScreen() {
           automaticallyAdjustKeyboardInsets
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
+            ...readable.content,
             gap: 22,
             paddingVertical: 16,
-            width: "100%",
-            paddingHorizontal: gutter,
             // Room to scroll the last field clear of the floating share panel.
             paddingBottom: Math.max(32, insets.bottom + 16) + 96,
-            paddingTop: insets.top + 60,
+            paddingTop: insets.top + IMMERSIVE_HEADER_BAND,
           }}
         >
           <DriftingSymbol name="person.2" top={insets.top} />
@@ -488,20 +489,21 @@ export default function NetworkingProfileScreen() {
           ) : null}
         </ScrollView>
         <ImmersiveHeader
-          ambient={<ActivityBackdrop dark type="workshop" vivid />}
           grabber={false}
           ink={BACKDROP_INK}
           title={t("networkingTitle")}
           top={insets.top}
         />
+        {profile && draft && stored ? <TopEdgeBlur dark edge="bottom" height={shareBand} /> : null}
         {profile && draft && stored ? (
           <View
             pointerEvents="box-none"
             style={{
               bottom: Math.max(space.lg, insets.bottom),
-              left: gutter,
+              alignSelf: "center",
               position: "absolute",
-              right: gutter,
+              width: readable.innerWidth,
+              zIndex: 7,
             }}
           >
             <GlassView

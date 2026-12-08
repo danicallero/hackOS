@@ -10,7 +10,7 @@ import { AuthBackdrop } from "@/components/auth-backdrop";
 export default function AuthLayout() {
   const signIn = usePathname() === "/sign-in";
   return (
-    <View style={{ flex: 1, overflow: "hidden" }}>
+    <View style={{ flex: 1 }}>
       <AuthBackdrop markSide={signIn ? "right" : "left"} />
       <LayoutAnimationConfig skipEntering>
         <Slot />

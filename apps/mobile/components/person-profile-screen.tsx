@@ -27,6 +27,7 @@ import { QuietAction } from "@/components/profile-facts";
 import { NoteRow, QuickAction } from "@/components/profile-parts";
 import { ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { SideBleed } from "@/components/side-bleed";
 import {
   RevealView,
   SkeletonGroup,
@@ -54,6 +55,7 @@ import {
 import { reportContent } from "@/lib/reports";
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import { isPadIdiom } from "@/lib/tabs";
+import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
@@ -101,6 +103,7 @@ export function PersonProfileScreen({
   const router = useRouter();
   const { t, language } = useLocale();
   const readable = useParticipantLayout("detail");
+  const side = useSideInsets();
   const dark = useColorScheme() === "dark";
   const insets = useSafeAreaInsets();
   const tabBarBottomInset = useRouterTabBarBottomInset();
@@ -140,7 +143,7 @@ export function PersonProfileScreen({
   const usesCustomAndroidHeader = process.env.EXPO_OS === "android";
   // The zoom transition's canceled swipe-to-dismiss leaves the native back
   // button hidden, so these screens always draw their own glass circle.
-  const floatingBack = true;
+  const floatingBack = usesCustomAndroidHeader || !router.canGoBack();
 
   // What the list that opened this page already knew (memory only, #935): the
   // header draws from it on the first frame while the rest loads.
@@ -325,7 +328,7 @@ export function PersonProfileScreen({
   return (
     <View ref={avatarCollapse.hostRef} onLayout={avatarCollapse.onHostLayout} style={{ flex: 1 }}>
       {floatingBack ? <FloatingBackButton onPress={goBack} /> : null}
-      {preview ? null : <Stack.Screen options={{ headerShown: false }} />}
+      {preview || !floatingBack ? null : <Stack.Screen options={{ headerShown: false }} />}
       {cv.viewer}
       <DiaryNoteEditor
         visible={!preview && editingNote && entry !== null}
@@ -336,7 +339,11 @@ export function PersonProfileScreen({
           patch({ note }, "note");
         }}
       />
-      {shown ? <ImageBackdrop uri={shown.photoUrl} dark={dark} fallback={noPhotoTint} /> : null}
+      {shown ? (
+        <SideBleed reach="window">
+          <ImageBackdrop uri={shown.photoUrl} dark={dark} fallback={noPhotoTint} />
+        </SideBleed>
+      ) : null}
       <Animated.ScrollView
         ref={avatarCollapse.scrollRef}
         testID="person-profile"
@@ -351,7 +358,11 @@ export function PersonProfileScreen({
           gap: 24,
           // A short profile still scrolls to the collapsed avatar (#935).
           minHeight: shown ? avatarCollapse.contentMinHeight : undefined,
+          // On the content, not the scroll view: the hero is absolute and so spans the full width,
+          // under the side column, while the rows stay clear of it.
           paddingBottom: Math.max(40, tabBarBottomInset + 24),
+          paddingLeft: side.left,
+          paddingRight: side.right,
           paddingTop: insets.top + (usesCustomAndroidHeader ? 64 : 52),
         }}
         refreshControl={
@@ -600,7 +611,7 @@ export function PersonProfileScreen({
             height: 44,
             justifyContent: "center",
             position: "absolute",
-            right: 16,
+            right: 16 + side.right,
             top: insets.top,
             zIndex: 6,
           }}

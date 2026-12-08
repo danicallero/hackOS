@@ -14,7 +14,20 @@ import { PANE_BAR_INSET } from "@/theme/screen-title";
 
 export const NATIVE_PANE_STACK = true;
 
+// The reported column can be narrower than the strip the system leaves bare (as `SideBleed`).
+export const PANE_BLEED_OVERSHOOT = 48;
+
 const Stack = createNativeStackNavigator();
+
+/**
+ * A transparent pane lets the wash behind it show everywhere, so the navigator paints no
+ * background of its own: its theme colour would otherwise cover the wash inside the stack and leave
+ * it only in the strips beside it.
+ */
+export function paneTheme(scheme: string | null | undefined, transparent: boolean | undefined) {
+  const base = scheme === "dark" ? DarkTheme : DefaultTheme;
+  return transparent ? { ...base, colors: { ...base.colors, background: "transparent" } } : base;
+}
 
 /**
  * H22-H26, H55: on iOS a pane is a real native navigation stack inside its own view (an
@@ -23,16 +36,34 @@ const Stack = createNativeStackNavigator();
  * own bar, back item and large title. The route's header is hidden by the host while this is
  * active, so nothing transparent covers the pane and every bar button is a real, pressable item.
  */
-export function PaneNativeStack({ children, enabled, pushed, rootOptions }: PaneNativeStackProps) {
+export function PaneNativeStack({
+  bleedRight,
+  children,
+  enabled,
+  pushed,
+  rootOptions,
+  transparent,
+}: PaneNativeStackProps) {
   if (!enabled) return <>{children}</>;
   return (
-    <NativePane pushed={pushed} rootOptions={rootOptions}>
+    <NativePane
+      bleedRight={bleedRight}
+      pushed={pushed}
+      rootOptions={rootOptions}
+      transparent={transparent}
+    >
       {children}
     </NativePane>
   );
 }
 
-function NativePane({ children, pushed, rootOptions }: Omit<PaneNativeStackProps, "enabled">) {
+function NativePane({
+  bleedRight = 0,
+  children,
+  pushed,
+  rootOptions,
+  transparent,
+}: Omit<PaneNativeStackProps, "enabled">) {
   const scheme = useColorScheme();
   const navigation = useNavigationContainerRef();
   const [ready, setReady] = useState(false);
@@ -46,16 +77,22 @@ function NativePane({ children, pushed, rootOptions }: Omit<PaneNativeStackProps
   }, [navigation, open, ready]);
 
   return (
-    <View style={{ flex: 1, paddingHorizontal: PANE_BAR_INSET }}>
+    <View
+      style={{
+        flex: 1,
+        marginRight: bleedRight > 0 ? -(bleedRight + PANE_BLEED_OVERSHOOT) : 0,
+        paddingHorizontal: PANE_BAR_INSET,
+      }}
+    >
       <NavigationIndependentTree>
         <NavigationContainer
           ref={navigation}
           onReady={() => setReady(true)}
-          theme={scheme === "dark" ? DarkTheme : DefaultTheme}
+          theme={paneTheme(scheme, transparent)}
         >
           <Stack.Navigator
             screenOptions={{
-              contentStyle: { backgroundColor: colors.background },
+              contentStyle: { backgroundColor: transparent ? "transparent" : colors.background },
               headerShadowVisible: false,
             }}
           >

@@ -1,15 +1,19 @@
-import { fireEvent, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen } from "@testing-library/react-native";
+import { Dimensions } from "react-native";
 import type { ScheduleItem } from "@/lib/schedule";
 
 const mockLoad = jest.fn();
 const mockNotificationLoad = jest.fn();
 const mockFetchAdminSchedule = jest.fn();
 const mockStackScreen = jest.fn();
+let mockFocused = true;
+let mockPaneProps: { rootOptions: Record<string, unknown> } | null = null;
 const mockAvatarRows: { key: string; subtitle?: string | null }[][] = [];
 const mockRouter = {
   back: jest.fn(),
   canGoBack: jest.fn(() => true),
   replace: jest.fn(),
+  dismissTo: jest.fn(),
 };
 
 type MockScheduleItem = ScheduleItem & { requiresScan?: boolean };
@@ -39,18 +43,45 @@ jest.mock("expo-router", () => ({
     const { useEffect } = jest.requireActual("react");
     useEffect(callback, [callback]);
   },
+  useIsFocused: () => mockFocused,
   useLocalSearchParams: () => ({ id: "1" }),
   useRouter: () => mockRouter,
 }));
-jest.mock("expo-router/stack", () => ({
-  __esModule: true,
-  default: {
-    Screen: (props: unknown) => {
-      mockStackScreen(props);
-      return null;
-    },
+jest.mock("expo-router/react-navigation", () => {
+  const { createContext } = require("react");
+  return { HeaderHeightContext: createContext(96) };
+});
+// The iOS build mounts the pane as a native stack; jest renders its contract: the host's props.
+jest.mock("@/components/pane-native-stack", () => ({
+  NATIVE_PANE_STACK: true,
+  PaneNativeStack: (props: { rootOptions: Record<string, () => unknown[]>; children: unknown }) => {
+    mockPaneProps = props;
+    return props.children;
   },
 }));
+jest.mock("expo-router/stack", () => {
+  const Toolbar = ({ children }: { children?: unknown }) => children ?? null;
+  Toolbar.Button = ({
+    accessibilityLabel,
+    onPress,
+  }: {
+    accessibilityLabel?: string;
+    onPress?: () => void;
+  }) => {
+    const { Pressable } = require("react-native");
+    return <Pressable accessibilityLabel={accessibilityLabel} onPress={onPress} />;
+  };
+  return {
+    __esModule: true,
+    default: {
+      Screen: (props: unknown) => {
+        mockStackScreen(props);
+        return null;
+      },
+      Toolbar,
+    },
+  };
+});
 jest.mock(
   "@/components/native-form-sheet",
   () => require("../schedule-detail-mocks").nativeFormSheet,
@@ -62,12 +93,6 @@ jest.mock("@/components/profile-rows", () => ({
   ProfileRows: ({ items }: { items: { key: string; subtitle?: string | null }[] }) => {
     mockAvatarRows.push(items);
     return null;
-  },
-}));
-jest.mock("@/components/floating-back-button", () => ({
-  FloatingBackButton: ({ onPress }: { onPress: () => void }) => {
-    const { Pressable } = require("react-native");
-    return <Pressable accessibilityLabel="back" onPress={onPress} />;
   },
 }));
 jest.mock("@/components/glass-view", () => ({
@@ -170,6 +195,7 @@ jest.mock("@/theme/colors", () => ({
 }));
 
 import ScheduleDetailScreen from "@/app/schedule/[id]";
+import { ScheduleDetailScreen as EmbeddedScheduleDetail } from "@/components/schedule-detail-screen";
 import { renderMobile } from "./render";
 
 describe("schedule detail staff fields (H59)", () => {
@@ -212,25 +238,12 @@ describe("schedule detail staff fields (H59)", () => {
     expect(mockAvatarRows.at(-1)?.map((item) => item.subtitle)).toEqual(["Acme · Globex", null]);
   });
 
-  it("draws the activity name as the large title without a native bar", async () => {
+  it("draws the activity name as the large title under the native bar", async () => {
     await renderMobile(<ScheduleDetailScreen />);
 
     await screen.findByLabelText(/^Date,/);
     expect(screen.getAllByText(mockActivity.title).length).toBeGreaterThan(0);
-    const options = (mockStackScreen.mock.calls.at(-1)?.[0] as { options: Record<string, unknown> })
-      .options;
-    // No native bar: a populated one would take the touches of the buttons drawn over it.
-    expect(options.headerShown).toBe(false);
-  });
-
-  it("draws the back button in the screen and pops when there is history", async () => {
-    await renderMobile(<ScheduleDetailScreen />);
-
-    const options = (mockStackScreen.mock.calls.at(-1)?.[0] as { options: Record<string, unknown> })
-      .options;
-    expect(options.headerShown).toBe(false);
-    await fireEvent.press(screen.getByLabelText("back"));
-    expect(mockRouter.back).toHaveBeenCalled();
+    expect(screen.queryByLabelText("back")).toBeNull();
   });
 
   it("gives a cold deep link a safe back action", async () => {
@@ -243,6 +256,74 @@ describe("schedule detail staff fields (H59)", () => {
       expect(mockRouter.replace).toHaveBeenCalledWith("/(tabs)/schedule");
     } finally {
       mockRouter.canGoBack.mockReturnValue(true);
+    }
+  });
+
+  it("embedded in a native pane keeps the large title in the content and only the host's actions in the bar", async () => {
+    mockPaneProps = null;
+    await renderMobile(<EmbeddedScheduleDetail embedded id="1" nativePane />);
+
+    await screen.findByLabelText(/^Date,/);
+    expect(screen.getAllByText(mockActivity.title).length).toBeGreaterThan(0);
+    const options = (mockPaneProps as { rootOptions: Record<string, unknown> } | null)
+      ?.rootOptions as Record<string, unknown>;
+    expect(options.headerTransparent).toBe(true);
+    // The bar keeps only the host's actions: Edit and Reminder stay on their tiles, so it cannot overflow.
+    // Nothing has scrolled yet: no compact title is mounted, so none can ghost over the large one.
+    expect((options.unstable_headerLeftItems as () => unknown[])()).toEqual([]);
+    // No manager capability in this render, so only the host's items remain (none here).
+    expect((options.unstable_headerRightItems as () => unknown[])()).toEqual([]);
+  });
+
+  it("mounts the compact title in the pane bar with the pencil once the large title scrolls away (H4)", async () => {
+    mockPaneProps = null;
+    await renderMobile(<EmbeddedScheduleDetail embedded id="1" nativePane />);
+    const large = (await screen.findAllByText(mockActivity.title))[0];
+    let block = large.parent;
+    while (block && !block.props.onLayout) block = block.parent;
+    await act(async () => {
+      block?.props.onLayout({ nativeEvent: { layout: { x: 0, y: 40, width: 300, height: 60 } } });
+    });
+    await fireEvent.scroll(screen.getByTestId("schedule-detail-scroll"), {
+      nativeEvent: { contentOffset: { x: 0, y: 400 } },
+    });
+    const options = (mockPaneProps as { rootOptions: Record<string, unknown> } | null)
+      ?.rootOptions as Record<string, unknown>;
+    const items = (
+      options.unstable_headerLeftItems as () => {
+        element: { props: { style: { fontSize: number } } };
+      }[]
+    )();
+    expect(items).toHaveLength(1);
+    // Further scroll events past the threshold change no state, so the bar items are not rebuilt.
+    const paneProps = () => mockPaneProps as { rootOptions: Record<string, unknown> } | null;
+    const before = paneProps()?.rootOptions;
+    await fireEvent.scroll(screen.getByTestId("schedule-detail-scroll"), {
+      nativeEvent: { contentOffset: { x: 0, y: 520 } },
+    });
+    expect(paneProps()?.rootOptions).toBe(before);
+    // The compact title is the navigation-title size, never the 26 pt screen title.
+    expect(items[0].element.props.style.fontSize).toBeLessThan(20);
+  });
+
+  it("hops to the two-pane Schedule only while focused, once (H4)", async () => {
+    const original = Dimensions.get("window");
+    const set = (width: number, height: number) => {
+      const metrics = { width, height, scale: 2, fontScale: 1 };
+      Dimensions.set({ window: metrics, screen: metrics });
+    };
+    try {
+      set(400, 800);
+      mockFocused = false;
+      await renderMobile(<EmbeddedScheduleDetail id="1" />);
+      await act(async () => set(1100, 800));
+      expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+      mockFocused = true;
+      await act(async () => set(1100, 801));
+      expect(mockRouter.dismissTo).toHaveBeenCalledTimes(1);
+    } finally {
+      mockFocused = true;
+      set(original.width, original.height);
     }
   });
 

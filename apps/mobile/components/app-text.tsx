@@ -1,4 +1,5 @@
 import { Text, type TextProps } from "react-native";
+import { useInk } from "@/components/form-ink";
 import { colors, type TypeVariant, type } from "@/theme";
 
 type Tone = "primary" | "secondary" | "accent" | "destructive";
@@ -23,5 +24,14 @@ export function AppText({
   style,
   ...props
 }: TextProps & { variant?: TypeVariant; tone?: Tone }) {
-  return <Text {...props} style={[type[variant], { color: colors[TONE_KEY[tone]] }, style]} />;
+  const ink = useInk();
+  // On a painted backdrop the plain label tones follow its ink; accent and destructive stay semantic.
+  const onBackdrop = ink.scheme === "dark";
+  const color =
+    onBackdrop && tone === "primary"
+      ? ink.label
+      : onBackdrop && tone === "secondary"
+        ? ink.secondaryLabel
+        : colors[TONE_KEY[tone]];
+  return <Text {...props} style={[type[variant], { color }, style]} />;
 }

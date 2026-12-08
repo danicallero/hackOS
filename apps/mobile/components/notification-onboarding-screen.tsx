@@ -26,7 +26,7 @@ import { useParticipantLayout } from "@/theme/layout-participant";
  * email is how they reach the person, so the sheet shows it on.
  */
 export default function NotificationOnboardingScreen() {
-  const readable = useParticipantLayout("form");
+  const readable = useParticipantLayout("form", true);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { t } = useLocale();

@@ -94,7 +94,15 @@ const TOP = -300;
 const HEIGHT = 640;
 
 /** H45: the wash behind an activity's detail, a colour mesh with the category's own mark. */
-export function ActivityHero({ type, dark }: { type: string | null; dark: boolean }) {
+export function ActivityHero({
+  type,
+  dark,
+  showSymbol = true,
+}: {
+  type: string | null;
+  dark: boolean;
+  showSymbol?: boolean;
+}) {
   const [a, b, c] = MESH[toActivityKind(type) ?? DEFAULT_ACTIVITY_KIND];
   const strength = dark ? 0.5 : 0.62;
   const blob = (rgb: string, size: number, at: string, alpha = strength) =>
@@ -129,16 +137,23 @@ export function ActivityHero({ type, dark }: { type: string | null; dark: boolea
             },
           ]}
         />
-        <View
-          style={{ position: "absolute", right: -36, top: 400, transform: [{ rotate: "-14deg" }] }}
-        >
-          <SymbolView
-            accessible={false}
-            name={activityKindSymbol(type)}
-            size={210}
-            tintColor={dark ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.45)"}
-          />
-        </View>
+        {showSymbol ? (
+          <View
+            style={{
+              position: "absolute",
+              right: -8,
+              top: 360,
+              transform: [{ rotate: "-14deg" }],
+            }}
+          >
+            <SymbolView
+              accessible={false}
+              name={activityKindSymbol(type)}
+              size={300}
+              tintColor={dark ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.45)"}
+            />
+          </View>
+        ) : null}
       </MaskedView>
     </View>
   );

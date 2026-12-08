@@ -121,7 +121,7 @@ export default function RootLayout() {
 function StacklessScreen({ children }: { children: ReactNode }) {
   const sideInsets = useSideInsets();
   return (
-    <AdaptiveFrame padSides={false}>
+    <AdaptiveFrame fill padSides={false}>
       <View
         style={{
           backgroundColor: colors.background,
@@ -185,7 +185,7 @@ function RootLayoutSessionContents() {
       <PersonalEventStream authenticated={authenticated} />
       <OnboardingPrompts authenticated={authenticated} sessionPending={initialSessionPending} />
       <PendingCompanyTagResume authenticated={authenticated} />
-      <AdaptiveFrame padSides={false}>
+      <AdaptiveFrame fill={!authenticated} padSides={false}>
         <AppBackGesture>
           <RootLayoutNav
             authenticated={authenticated}
@@ -642,6 +642,8 @@ function RootLayoutNav({
     title: t("scannerPeople"),
   } as const;
   const noSidePadding = { ...page, paddingLeft: 0, paddingRight: 0 };
+  // A profile's wash runs under the side column; its scroll view keeps the content clear of it.
+  const profileOptions = { ...transparentDetailHeaderOptions, contentStyle: noSidePadding };
   // Onboarding is a step of its own, not a card to swipe away: only its actions leave it.
   const onboardingOptions = {
     contentStyle: noSidePadding,
@@ -770,35 +772,23 @@ function RootLayoutNav({
             name="others/delete-account"
             options={{ ...compactTitle, title: t("accountDeleteSection") }}
           />
-          <Stack.Screen name="others/person/[id]" options={transparentDetailHeaderOptions} />
-          <Stack.Screen
-            name="others/person/presence/[id]"
-            options={transparentDetailHeaderOptions}
-          />
+          <Stack.Screen name="others/person/[id]" options={profileOptions} />
+          <Stack.Screen name="others/person/presence/[id]" options={profileOptions} />
           <Stack.Protected guard={canUseHelpDesk(capabilities)}>
             <Stack.Screen name="help-desk/request/[id]" options={compactTitle} />
-            <Stack.Screen name="help-desk/helper/[id]" options={transparentDetailHeaderOptions} />
-            <Stack.Screen
-              name="help-desk/requester/[id]"
-              options={transparentDetailHeaderOptions}
-            />
+            <Stack.Screen name="help-desk/helper/[id]" options={profileOptions} />
+            <Stack.Screen name="help-desk/requester/[id]" options={profileOptions} />
             <Stack.Screen name="help-desk/new-request" options={helpSheetOptions} />
           </Stack.Protected>
           <Stack.Protected guard={canScanActivities(capabilities)}>
             <Stack.Screen name="activities/people/index" options={scannerDirectory} />
-            <Stack.Screen name="activities/person/[id]" options={transparentDetailHeaderOptions} />
-            <Stack.Screen
-              name="activities/person/presence/[id]"
-              options={transparentDetailHeaderOptions}
-            />
+            <Stack.Screen name="activities/person/[id]" options={profileOptions} />
+            <Stack.Screen name="activities/person/presence/[id]" options={profileOptions} />
           </Stack.Protected>
           <Stack.Protected guard={isOperator(capabilities)}>
             <Stack.Screen name="scan/people/index" options={scannerDirectory} />
-            <Stack.Screen name="scan/person/[id]" options={transparentDetailHeaderOptions} />
-            <Stack.Screen
-              name="scan/person/presence/[id]"
-              options={transparentDetailHeaderOptions}
-            />
+            <Stack.Screen name="scan/person/[id]" options={profileOptions} />
+            <Stack.Screen name="scan/person/presence/[id]" options={profileOptions} />
           </Stack.Protected>
           <Stack.Screen
             name="projects"
@@ -807,8 +797,8 @@ function RootLayoutNav({
           />
           <Stack.Screen
             name="schedule/[id]"
-            // The screen draws its own chrome, so the zoom has no native bar to restore.
-            options={{ headerShown: false }}
+            // Like a profile: the wash and mark run under the side column, the screen pads its content.
+            options={profileOptions}
           />
           <Stack.Screen
             name="people/[id]"
@@ -816,7 +806,7 @@ function RootLayoutNav({
               // #935 directory profile: Android draws its own back button;
               // iOS uses the transparent native header of the other detail
               // screens, so no band ever covers the centered avatar.
-              ...transparentDetailHeaderOptions,
+              ...profileOptions,
               headerShown: process.env.EXPO_OS === "ios",
             }}
           />
@@ -824,7 +814,7 @@ function RootLayoutNav({
             name="companies/[id]"
             options={{
               // Hero over a transparent native header; the name joins the bar on scroll.
-              ...transparentDetailHeaderOptions,
+              ...profileOptions,
               headerShown: process.env.EXPO_OS === "ios",
             }}
           />
@@ -906,7 +896,9 @@ function DevelopmentIndicator() {
   // a plain status bar and Android's bar are all filled to their bottom edge.
   const topSafeAreaHasRoom =
     process.env.EXPO_OS === "ios" && insets.top >= DYNAMIC_ISLAND_TOP_INSET;
-  const useBottomCorner = sideRegion.edge || !topSafeAreaHasRoom;
+  // The Duo's side column holds the camera: the pill sits beside it, in the free strip above the controls.
+  const besideCamera = sideRegion.edge;
+  const useBottomCorner = !besideCamera && !topSafeAreaHasRoom;
   return (
     <View
       pointerEvents="none"
@@ -925,8 +917,8 @@ function DevelopmentIndicator() {
         ...(useBottomCorner
           ? { bottom: tabBarInsets.contentBottomInset + 4, left: 12 }
           : {
-              right: sideInsets.right + 12,
-              top: insets.top - indicatorHeight - 4,
+              right: besideCamera ? 4 : sideInsets.right + 12,
+              ...(besideCamera ? { bottom: 8 } : { top: insets.top - indicatorHeight - 4 }),
             }),
         zIndex: 10,
       }}

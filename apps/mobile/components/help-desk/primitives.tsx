@@ -265,7 +265,7 @@ export function HelpPage({
       {fixedTitle && glass ? (
         <Stack.Toolbar placement="left">
           <Stack.Toolbar.View hidesSharedBackground>
-            {screenTitleElement(title, { numberOfLines: 1 })}
+            {screenTitleElement(title, { inPane: false, numberOfLines: 1 })}
           </Stack.Toolbar.View>
         </Stack.Toolbar>
       ) : null}

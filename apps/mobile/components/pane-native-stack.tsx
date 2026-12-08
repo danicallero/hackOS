@@ -13,6 +13,10 @@ export interface PaneNativeStackProps {
     options?: NativeStackNavigationOptions;
     render: () => ReactNode;
   };
+  /** Width the pane runs under the system's side column; its content keeps clear of it. */
+  bleedRight?: number;
+  /** The screens paint no page colour, so a backdrop behind the stack shows through. */
+  transparent?: boolean;
   /** The root screen's content; its scroll view should be the direct child. */
   children: ReactNode;
 }
@@ -23,3 +27,6 @@ export const NATIVE_PANE_STACK = false;
 export function PaneNativeStack({ children }: PaneNativeStackProps) {
   return <>{children}</>;
 }
+
+/** How far an iOS pane runs past the reported side column, as `SideBleed` does. */
+export const PANE_BLEED_OVERSHOOT = 48;

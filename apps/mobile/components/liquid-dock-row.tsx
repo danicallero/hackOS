@@ -70,18 +70,28 @@ export function LiquidDockRow({
     const target = apart ? 1 : 0;
     split.value = reducedMotion ? target : withSpring(target, { dampingRatio: 0.8, duration: 650 });
   }, [apart, reducedMotion, split]);
-  // Fixed per row: each step mounts its own, so no motion carries a stale offset across steps.
+  // A row can outlive its step, so the second answer follows its prop instead of its first render.
   const aside = useSharedValue(secondary ? 1 : 0);
+  const hasSecond = Boolean(secondary);
+  useEffect(() => {
+    aside.value = reducedMotion
+      ? Number(hasSecond)
+      : withSpring(Number(hasSecond), { duration: 450 });
+  }, [aside, hasSecond, reducedMotion]);
 
   const start = () => {
     "worklet";
     return Math.max(0, split.value * SPLIT + aside.value * (ASIDE + GAP));
   };
   const shape = useAnimatedProps(() => ({ d: drop(start(), width, split.value) }));
-  const capsule = useAnimatedStyle(() => ({ left: start() }));
+  // The labels sit at their resting place and only slide by transform: animating `left` left a
+  // label centred on the whole row on some steps while the drop had already moved.
+  const restSecond = apart ? SPLIT : 0;
+  const restPrimary = restSecond + (secondary ? ASIDE + GAP : 0);
+  const capsule = useAnimatedStyle(() => ({ transform: [{ translateX: start() - restPrimary }] }));
   const second = useAnimatedStyle(() => ({
-    left: Math.max(0, split.value * SPLIT),
     opacity: aside.value,
+    transform: [{ translateX: Math.max(0, split.value * SPLIT) - restSecond }],
   }));
   const arrow = useAnimatedStyle(() => ({
     opacity: interpolate(split.value, [0.5, 1], [0, 1], "clamp"),
@@ -96,69 +106,73 @@ export function LiquidDockRow({
         </Svg>
       ) : null}
       {secondary ? (
-        <Animated.View style={[{ position: "absolute", top: 0, width: ASIDE }, second]}>
-          <PressableFeedback
-            accessibilityLabel={secondary.label}
-            accessibilityRole="button"
-            disabled={secondary.disabled}
-            feedback="opacity"
-            haptic="light"
-            onPress={secondary.onPress}
-            style={{
-              alignItems: "center",
-              backgroundColor: colors.onBackdropCard,
-              borderRadius: RADIUS,
-              height: HEIGHT,
-              justifyContent: "center",
-              paddingHorizontal: space.sm,
-            }}
-          >
-            <Text
-              adjustsFontSizeToFit
-              numberOfLines={1}
+        <View style={{ left: restSecond, position: "absolute", top: 0, width: ASIDE }}>
+          <Animated.View style={second}>
+            <PressableFeedback
+              accessibilityLabel={secondary.label}
+              accessibilityRole="button"
+              disabled={secondary.disabled}
+              feedback="opacity"
+              haptic="light"
+              onPress={secondary.onPress}
               style={{
-                color: colors.onBackdrop,
-                fontSize: type.subhead.fontSize,
-                fontWeight: "600",
+                alignItems: "center",
+                backgroundColor: colors.onBackdropCard,
+                borderRadius: RADIUS,
+                height: HEIGHT,
+                justifyContent: "center",
+                paddingHorizontal: space.sm,
               }}
             >
-              {secondary.label}
+              <Text
+                adjustsFontSizeToFit
+                numberOfLines={1}
+                style={{
+                  color: colors.onBackdrop,
+                  fontSize: type.subhead.fontSize,
+                  fontWeight: "600",
+                }}
+              >
+                {secondary.label}
+              </Text>
+            </PressableFeedback>
+          </Animated.View>
+        </View>
+      ) : null}
+      <View style={{ bottom: 0, left: restPrimary, position: "absolute", right: 0, top: 0 }}>
+        <Animated.View style={[{ flex: 1 }, capsule]}>
+          <PressableFeedback
+            accessibilityLabel={primary.label}
+            accessibilityRole="button"
+            accessibilityState={{ busy: primary.busy }}
+            disabled={primary.disabled || primary.busy}
+            feedback="opacity"
+            haptic="light"
+            onPress={primary.onPress}
+            style={{
+              alignItems: "center",
+              flex: 1,
+              flexDirection: "row",
+              gap: space.sm,
+              justifyContent: "center",
+              paddingHorizontal: space.xl,
+            }}
+          >
+            {primary.busy ? <AppActivityIndicator color={ink} /> : null}
+            <Text
+              numberOfLines={1}
+              style={{
+                color: ink,
+                flexShrink: 1,
+                fontSize: type.callout.fontSize,
+                fontWeight: "700",
+              }}
+            >
+              {primary.label}
             </Text>
           </PressableFeedback>
         </Animated.View>
-      ) : null}
-      <Animated.View style={[{ bottom: 0, position: "absolute", right: 0, top: 0 }, capsule]}>
-        <PressableFeedback
-          accessibilityLabel={primary.label}
-          accessibilityRole="button"
-          accessibilityState={{ busy: primary.busy }}
-          disabled={primary.disabled || primary.busy}
-          feedback="opacity"
-          haptic="light"
-          onPress={primary.onPress}
-          style={{
-            alignItems: "center",
-            flex: 1,
-            flexDirection: "row",
-            gap: space.sm,
-            justifyContent: "center",
-            paddingHorizontal: space.xl,
-          }}
-        >
-          {primary.busy ? <AppActivityIndicator color={ink} /> : null}
-          <Text
-            numberOfLines={1}
-            style={{
-              color: ink,
-              flexShrink: 1,
-              fontSize: type.callout.fontSize,
-              fontWeight: "700",
-            }}
-          >
-            {primary.label}
-          </Text>
-        </PressableFeedback>
-      </Animated.View>
+      </View>
       {back ? (
         <Animated.View style={[{ left: 0, position: "absolute", top: 0 }, arrow]}>
           <PressableFeedback

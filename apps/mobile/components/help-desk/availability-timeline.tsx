@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import { useInk } from "@/components/form-ink";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import {
@@ -150,6 +151,11 @@ export function DayTrack({
         }}
       />
     );
+  const ink = useInk();
+  const onBackdrop = ink.scheme === "dark";
+  const trackFill = onBackdrop ? colors.onBackdropTrack : colors.elevatedSurface;
+  const stretchFill = onBackdrop ? ink.label : colors.accent;
+  const lineFill = onBackdrop ? ink.separator : colors.separator;
   const track = (
     <Pressable
       accessible={false}
@@ -157,7 +163,7 @@ export function DayTrack({
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       onPress={(event) => onTouch?.(minuteAt(event.nativeEvent.locationX, width))}
       style={{
-        backgroundColor: colors.elevatedSurface,
+        backgroundColor: trackFill,
         borderCurve: "continuous",
         borderRadius: radius.chip,
         height: onTouch ? TRACK_HEIGHT : OVERVIEW_TRACK_HEIGHT,
@@ -168,7 +174,7 @@ export function DayTrack({
         <View
           pointerEvents="none"
           style={{
-            backgroundColor: colors.separator,
+            backgroundColor: lineFill,
             bottom: 0,
             left: 0,
             opacity: 0.6,
@@ -183,7 +189,7 @@ export function DayTrack({
           key={hour}
           pointerEvents="none"
           style={{
-            backgroundColor: colors.separator,
+            backgroundColor: lineFill,
             bottom: 0,
             left: percent(hour * 60),
             position: "absolute",
@@ -203,7 +209,7 @@ export function DayTrack({
           hitSlop={{ bottom: 4, left: 8, right: 8, top: 4 }}
           onPress={() => onEdit?.(piece.index)}
           style={{
-            backgroundColor: colors.accent,
+            backgroundColor: stretchFill,
             borderBottomLeftRadius: piece.fromPrev ? 0 : 6,
             borderBottomRightRadius: piece.toNext ? 0 : 6,
             borderCurve: "continuous",
