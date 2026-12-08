@@ -33,7 +33,8 @@ guarded when switching questions or navigating away; save the values before
 saving the form definition. Selected values can be
 deleted or merged into a retained value. Merge rewrites working answers and removes
 duplicates; deletion removes the value from working answers. Submitted project
-snapshots and submitted application responses retain the original names.
+snapshots, submitted application responses and working project answers from
+closed editions retain the original names.
 
 `POST /api/projects/form/libraries/:id/manage` requires project editing;
 `POST /api/applications/:applicationId/libraries/:id/manage` requires application
@@ -52,7 +53,8 @@ stale or alternative client cannot silently destroy it. Canceling the dialog
 leaves the field intact; leaving without saving does not delete database rows.
 
 Form saving locks the owner and synchronizes its libraries in the same transaction
-as the immutable form version and audit. Removing a catalog clears its working answer keys and deletes its child
+as the immutable form version and audit. Removing a catalog clears its working
+answer keys in writable editions and deletes its child
 rows through `ON DELETE CASCADE`. Deleting an application also cascades its
 catalogs and values. Historical JSON form versions and submission answers are
 purposeful history, not live catalog rows. Migration `0307_field_libraries.sql`

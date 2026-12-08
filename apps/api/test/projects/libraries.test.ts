@@ -3,6 +3,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { afterAll, beforeEach, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
+import { closeOld } from "../edition-fixtures.js";
 import {
   asUser,
   buildTestApp,
@@ -129,6 +130,24 @@ it("renames, merges and deletes working values while preserving a submitted snap
       .rows[0].values,
   ).toEqual([]);
 });
+it("rejects reusing a catalog for two project fields without changing the saved form (H16)", async () => {
+  const update = await app.inject({
+    method: "PUT",
+    url: "/api/projects/form",
+    headers: asUser(staff),
+    payload: { template: [field, { ...field, key: "tools" }], sections: [] },
+  });
+  expect(update.statusCode, update.body).toBe(400);
+
+  const read = await app.inject({
+    method: "GET",
+    url: "/api/projects/form",
+    headers: asUser(staff),
+  });
+  expect(read.statusCode, read.body).toBe(200);
+  expect(read.json().template).toEqual([field]);
+});
+
 it("requires explicit field-library deletion and cascades every value atomically (H11/H16)", async () => {
   await propose("React");
   const save = (ack?: string[]) =>
@@ -157,6 +176,42 @@ it("requires explicit field-library deletion and cascades every value atomically
   expect(
     (await pool.query(`SELECT id FROM form_libraries WHERE id=$1`, [libraryId])).rowCount,
   ).toBe(0);
+});
+
+it.each([
+  "rename",
+  "delete",
+] as const)("can %s a project catalog in the current edition without altering a closed edition (H16)", async (operation) => {
+  const proposal = await propose("React");
+  expect(proposal.statusCode, proposal.body).toBe(200);
+  await pool.query(
+    "INSERT INTO editions (event_key, name, status) VALUES ('old', 'Old', 'active')",
+  );
+  await pool.query(
+    `INSERT INTO repos (name, responses, event_key)
+       VALUES ('Archived', '{"tech":["React"]}', 'old'),
+              ('Current', '{"tech":["React"]}', current_edition())`,
+  );
+  await closeOld();
+
+  const update =
+    operation === "rename"
+      ? await manage({ renames: [{ id: proposal.json().id, name: "React.js" }] })
+      : await app.inject({
+          method: "PUT",
+          url: "/api/projects/form",
+          headers: asUser(staff),
+          payload: { template: [], sections: [], library_deletions: [libraryId] },
+        });
+  expect(update.statusCode, update.body).toBe(200);
+
+  const { rows } = await pool.query(
+    "SELECT name, responses FROM repos WHERE name IN ('Archived', 'Current') ORDER BY name",
+  );
+  expect(rows).toEqual([
+    { name: "Archived", responses: { tech: ["React"] } },
+    { name: "Current", responses: operation === "rename" ? { tech: ["React.js"] } : {} },
+  ]);
 });
 
 it("keeps application libraries scoped and cascades them when their form is deleted (H11)", async () => {
