@@ -231,29 +231,37 @@ function detailsItems(
   ];
 }
 
-function eventTicketClass(event: GoogleEventConfig) {
-  const eventName = event.name?.trim() || ORGANIZATION_NAME;
-  const venueName = event.venue_name?.trim();
-  const dateTime = eventDateTime(event);
-  const logo = walletImage(
-    event.settings.artwork.googleLogo?.url ?? config.GOOGLE_WALLET_LOGO_URL,
-    "GPUL logo",
-  );
-  const heroImage = walletImage(
-    event.settings.artwork.googleHero?.url ?? config.GOOGLE_WALLET_HERO_IMAGE_URL,
-    `${eventName} artwork`,
-  );
-  const wideLogo = walletImage(
-    event.settings.artwork.googleWideLogo?.url ?? config.GOOGLE_WALLET_WIDE_LOGO_URL,
-    `${eventName} wide logo`,
-  );
+function classImages(event: GoogleEventConfig, eventName: string) {
+  const { artwork } = event.settings;
+  return {
+    logo: walletImage(artwork.googleLogo?.url ?? config.GOOGLE_WALLET_LOGO_URL, "GPUL logo"),
+    heroImage: walletImage(
+      artwork.googleHero?.url ?? config.GOOGLE_WALLET_HERO_IMAGE_URL,
+      `${eventName} artwork`,
+    ),
+    wideLogo: walletImage(
+      artwork.googleWideLogo?.url ?? config.GOOGLE_WALLET_WIDE_LOGO_URL,
+      `${eventName} wide logo`,
+    ),
+  };
+}
+
+function textModulePaths(event: GoogleEventConfig) {
   const visible = resolvePassFieldVisibility(event.pass_field_visibility);
-  const paths = [
+  return [
     ...Object.entries(visible)
       .filter(([, shown]) => shown)
       .map(([key]) => `object.textModulesData['${key}']`),
     ...frontModules(event).map((module) => `object.textModulesData['${module.id}']`),
   ];
+}
+
+function eventTicketClass(event: GoogleEventConfig) {
+  const eventName = event.name?.trim() || ORGANIZATION_NAME;
+  const venueName = event.venue_name?.trim();
+  const dateTime = eventDateTime(event);
+  const { logo, heroImage, wideLogo } = classImages(event, eventName);
+  const paths = textModulePaths(event);
   const cardRowTemplateInfos = cardRows(paths);
   const detailsItemInfos = detailsItems(event, dateTime, venueName, paths);
 
