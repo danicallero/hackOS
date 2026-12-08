@@ -814,7 +814,7 @@ export function registerRoleRoutes(app: FastifyInstance): void {
       config: manageAccess,
       schema: {
         description:
-          "Assigns the role to the user in the viewed edition, enforcing role-authority rules. Audited in the same transaction (H8/H53).",
+          "Assigns an active role to the user in the viewed edition, enforcing role-authority rules. Audited in the same transaction (H8/H53).",
         summary: "Assign a role to a user",
         params: roleUserParams,
         response: { 200: roleResponse },
@@ -826,6 +826,7 @@ export function registerRoleRoutes(app: FastifyInstance): void {
         await lockRoleGraph(client);
         const actorId = req.userId as number;
         const role = await loadRole(client, roleId);
+        if (role.deletedAt) throw new NotFoundError("Role not found", { roleId });
         assertNotProtectedRole(role);
         await requireRoleMutationAuthority(client, actorId, role.position);
         // H8: independent, second guard — the actor may only assign a role
@@ -878,7 +879,7 @@ export function registerRoleRoutes(app: FastifyInstance): void {
       config: manageAccess,
       schema: {
         description:
-          "Removes the role from the user in the viewed edition only, enforcing role-authority rules. Audited in the same transaction (H8/H53).",
+          "Removes the role from the user in the viewed edition only, enforcing role-authority rules. An already absent assignment has no side effects. Changes are audited in the same transaction (H8/H53).",
         summary: "Remove a role from a user",
         params: roleUserParams,
         response: { 200: roleResponse },
@@ -900,11 +901,12 @@ export function registerRoleRoutes(app: FastifyInstance): void {
           [userId],
         );
         if (userRows.length === 0) throw new NotFoundError("User not found", { userId });
-        await client.query(
+        const { rowCount } = await client.query(
           `DELETE FROM user_roles
             WHERE user_id = $1 AND role_id = $2 AND event_key = current_edition()`,
           [userId, roleId],
         );
+        if (!rowCount) return { role, ticketChanges: null };
         // H8: the removal-side counterpart of applyRoleAssignmentGrantRules
         // above — revokes an implied role ONLY if no other role the user
         // still holds justifies it (see role-grants.ts for the full guard).
@@ -927,8 +929,10 @@ export function registerRoleRoutes(app: FastifyInstance): void {
           },
         };
       });
-      await publishTicketChanges(result.ticketChanges);
-      await announceRoleChange(roleId, result.ticketChanges.userIds);
+      if (result.ticketChanges) {
+        await publishTicketChanges(result.ticketChanges);
+        await announceRoleChange(roleId, result.ticketChanges.userIds);
+      }
       return result.role;
     },
   );
