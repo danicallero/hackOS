@@ -1760,6 +1760,10 @@ architecture: [`mobile.md`](./mobile.md).**
 - **Onboarding is not a card to dismiss.** It takes the full screen, with no
   swipe, close button or Android back; only its own actions ("Later" included)
   leave it.
+  It is painted like an activity page: a category wash that changes with the
+  step, its large faint symbol, a leading large title, translucent cards (the
+  points share one pane of glass) and the actions docked at the bottom. It only
+  scrolls when the step does not fit.
 - Password recovery follows the same composition and error handling. Session restoration uses a neutral surface for the first 500 ms and
   only presents a progress announcement when the operation is genuinely slow,
   preventing transient content and VoiceOver noise during normal launches.

@@ -5,7 +5,7 @@ import {
 } from "@hackos/shared/activity-kinds";
 import MaskedView from "@react-native-masked-view/masked-view";
 import { type ColorValue, DynamicColorIOS, Platform, StyleSheet, View } from "react-native";
-import { SymbolView } from "@/components/symbol";
+import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { activityKindSymbol } from "@/lib/activity-kind-symbol";
 
 type Mesh = readonly [string, string, string];
@@ -21,6 +21,12 @@ const MESH: Record<ActivityKind, Mesh> = {
   deadline: ["244, 82, 74", "255, 150, 44", "198, 62, 150"],
   other: ["46, 188, 184", "78, 122, 240", "148, 104, 232"],
 };
+
+/** Cards that show more of the wash than a detail page's, for a screen that is mostly wash. */
+export const glassSurface: ColorValue | undefined =
+  Platform.OS === "ios"
+    ? DynamicColorIOS({ light: "rgba(255, 255, 255, 0.5)", dark: "rgba(255, 255, 255, 0.09)" })
+    : undefined;
 
 /** Cards on the tinted page let its colour through. */
 export const washSurface: ColorValue | undefined =
@@ -85,7 +91,16 @@ const TOP = -300;
 const HEIGHT = 640;
 
 /** H45: the wash behind an activity's detail, a colour mesh with the category's own mark. */
-export function ActivityHero({ type, dark }: { type: string | null; dark: boolean }) {
+export function ActivityHero({
+  type,
+  dark,
+  symbol,
+}: {
+  type: string | null;
+  dark: boolean;
+  /** Replaces the category's mark, for a page that borrows only its colour. */
+  symbol?: SymbolViewProps["name"];
+}) {
   const [a, b, c] = MESH[toActivityKind(type) ?? DEFAULT_ACTIVITY_KIND];
   const strength = dark ? 0.5 : 0.62;
   const blob = (rgb: string, size: number, at: string, alpha = strength) =>
@@ -125,7 +140,7 @@ export function ActivityHero({ type, dark }: { type: string | null; dark: boolea
         >
           <SymbolView
             accessible={false}
-            name={activityKindSymbol(type)}
+            name={symbol ?? activityKindSymbol(type)}
             size={210}
             tintColor={dark ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.45)"}
           />

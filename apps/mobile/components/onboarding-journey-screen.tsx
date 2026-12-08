@@ -1,9 +1,21 @@
 import type { OnboardingStep } from "@hackos/shared/onboarding";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { BackHandler, ScrollView, Text, View } from "react-native";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { BackHandler, KeyboardAvoidingView, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ActivityBackdrop, ActivityHero, glassSurface } from "@/components/activity-hero";
+import { AuthButton } from "@/components/auth-ui";
 import { DietaryFields } from "@/components/dietary-fields";
+import { InkContext, useInk } from "@/components/form-ink";
+import { GlassView } from "@/components/glass-view";
 import { KindOrderList } from "@/components/live-activity-kinds-screen";
 import { ActionButton, Section, Separator, ToggleRow } from "@/components/native-ui";
 import { categoryTitle } from "@/components/notification-settings-screen";
@@ -11,6 +23,8 @@ import { RequestFeedback } from "@/components/RequestFeedback";
 import { RsvpFields } from "@/components/rsvp-fields";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import { TopEdgeBlur } from "@/components/top-edge-blur";
+import { useColorScheme } from "@/components/useColorScheme";
 import { apiFetch } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -73,6 +87,15 @@ const ICONS: Record<JourneyStep, SymbolViewProps["name"]> = {
   notifications: "bell",
 };
 
+/** Each step borrows an activity category's colour, so moving on is visible at a glance. */
+const WASH: Record<JourneyStep, string> = {
+  dietary: "meal",
+  networking: "workshop",
+  mentor_profile: "games",
+  rsvp: "ceremony",
+  notifications: "deadline",
+};
+
 /**
  * The resumable onboarding journey, one step at a time. The server decides which
  * steps are open (anything done on the web, skipped or declined is not listed);
@@ -118,7 +141,9 @@ export default function OnboardingJourneyScreen() {
     }
   }, [me, load]);
 
-  const topInset = process.env.EXPO_OS === "android" ? insets.top : 0;
+  const dark = useColorScheme() === "dark";
+  const pageInk = useInk();
+  const card = glassSurface ?? pageInk.card;
   const step = queue && index >= 0 ? queue[index] : null;
 
   function next() {
@@ -130,58 +155,101 @@ export default function OnboardingJourneyScreen() {
     } else setIndex(index + 1);
   }
 
+  const wash = step ? WASH[step] : "talk";
+  const page = {
+    dragging,
+    wash,
+    symbol: step ? ICONS[step] : ("sparkles" as const),
+    title: step ? t(TITLES[step]) : t("onboardingTitle"),
+    progress: step && queue ? <Progress count={queue.length} index={index} /> : null,
+  };
+
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
-      <SortableScrollLock.Provider value={setDragging}>
-        <ScrollView
-          scrollEnabled={!dragging}
-          alwaysBounceVertical
-          automaticallyAdjustKeyboardInsets
-          contentInsetAdjustmentBehavior="automatic"
-          keyboardDismissMode="interactive"
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{
-            gap: 22,
-            ...readable.content,
-            paddingBottom: Math.max(32, insets.bottom + 16),
-            paddingTop: 16 + topInset,
-          }}
-        >
-          <View style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: 52 }}>
-            <Text
-              accessibilityRole="header"
-              selectable
-              style={{
-                color: colors.label,
-                fontSize: type.title3.fontSize,
-                fontWeight: "700",
-                textAlign: "center",
-              }}
-            >
-              {step ? t(TITLES[step]) : t("onboardingTitle")}
-            </Text>
-          </View>
-
-          {!queue ? (
-            <>
-              <RequestFeedback loading={!error} error={error} onRetry={() => void load()} />
-              <ActionButton label={t("onboardingLater")} onPress={() => router.back()} />
-            </>
-          ) : step ? (
-            <>
-              <Progress count={queue.length} index={index} />
-              <StepBody step={step} onDone={next} onLeave={() => router.back()} />
-            </>
-          ) : (
-            <Intro
-              steps={queue}
-              onStart={() => (queue.length ? setIndex(0) : router.back())}
-              onLater={() => router.back()}
-            />
-          )}
-        </ScrollView>
-      </SortableScrollLock.Provider>
+      <ActivityBackdrop dark={dark} type={wash} />
+      <TopEdgeBlur
+        height={insets.top + space.sm}
+        backdrop={<ActivityBackdrop dark={dark} type={wash} />}
+      />
+      <InkContext.Provider value={{ ...pageInk, card, row: card }}>
+        <SortableScrollLock.Provider value={setDragging}>
+          <PageContext.Provider value={page}>
+            {!queue ? (
+              <StepPage
+                actions={
+                  <ActionButton label={t("onboardingLater")} onPress={() => router.back()} />
+                }
+              >
+                <RequestFeedback loading={!error} error={error} onRetry={() => void load()} />
+              </StepPage>
+            ) : step ? (
+              <StepBody key={step} step={step} onDone={next} onLeave={() => router.back()} />
+            ) : (
+              <Intro
+                steps={queue}
+                onStart={() => (queue.length ? setIndex(0) : router.back())}
+                onLater={() => router.back()}
+              />
+            )}
+          </PageContext.Provider>
+        </SortableScrollLock.Provider>
+      </InkContext.Provider>
     </View>
+  );
+}
+
+const PageContext = createContext<{
+  dragging: boolean;
+  wash: string;
+  symbol: SymbolViewProps["name"];
+  title: string;
+  progress: ReactNode;
+} | null>(null);
+
+/** One step: what it says scrolls, what it asks stays docked at the bottom. */
+function StepPage({ children, actions }: { children: ReactNode; actions: ReactNode }) {
+  const page = useContext(PageContext);
+  const readable = useParticipantLayout("form");
+  const insets = useSafeAreaInsets();
+  const dark = useColorScheme() === "dark";
+  if (!page) return null;
+  return (
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      <ScrollView
+        scrollEnabled={!page.dragging}
+        alwaysBounceVertical={false}
+        contentInsetAdjustmentBehavior="never"
+        keyboardDismissMode="interactive"
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          gap: space.xxl,
+          ...readable.content,
+          paddingBottom: space.xxl,
+          paddingTop: insets.top + 56,
+        }}
+      >
+        <ActivityHero type={page.wash} dark={dark} symbol={page.symbol} />
+        <Text
+          accessibilityRole="header"
+          selectable
+          style={{ color: colors.label, fontSize: type.largeTitle.fontSize, fontWeight: "700" }}
+        >
+          {page.title}
+        </Text>
+        {page.progress}
+        {children}
+      </ScrollView>
+      <View
+        style={{
+          ...readable.content,
+          gap: space.xs,
+          paddingBottom: Math.max(space.lg, insets.bottom),
+          paddingTop: space.sm,
+        }}
+      >
+        {actions}
+      </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -229,23 +297,23 @@ function Intro({
 }) {
   const { t } = useLocale();
   return (
-    <>
-      <Text style={{ ...type.callout, color: colors.secondaryLabel, textAlign: "center" }}>
+    <StepPage
+      actions={
+        <>
+          <AuthButton label={t("onboardingStart")} onPress={onStart} />
+          <ActionButton label={t("onboardingLater")} onPress={onLater} />
+        </>
+      }
+    >
+      <Text style={{ ...type.callout, color: colors.secondaryLabel }}>
         {t("onboardingIntroSub")}
       </Text>
-      <Section>
-        {steps.map((item, position) => (
-          <View key={item}>
-            {position > 0 ? <Separator /> : null}
-            <PointRow icon={ICONS[item]} title={t(TITLES[item])} body={t(BLURBS[item])} />
-          </View>
+      <Points>
+        {steps.map((item) => (
+          <PointRow key={item} icon={ICONS[item]} title={t(TITLES[item])} body={t(BLURBS[item])} />
         ))}
-      </Section>
-      <View style={{ gap: space.sm }}>
-        <ActionButton label={t("onboardingStart")} variant="filled" onPress={onStart} />
-        <ActionButton label={t("onboardingLater")} onPress={onLater} />
-      </View>
-    </>
+      </Points>
+    </StepPage>
   );
 }
 
@@ -259,18 +327,9 @@ function PointRow({
   body: string;
 }) {
   return (
-    <View style={{ flexDirection: "row", gap: space.md, padding: space.lg }}>
-      <View
-        style={{
-          alignItems: "center",
-          backgroundColor: colors.accentSurface,
-          borderRadius: radius.full,
-          height: 40,
-          justifyContent: "center",
-          width: 40,
-        }}
-      >
-        <SymbolView name={icon} tintColor={colors.accent} size={19} />
+    <View style={{ flexDirection: "row", gap: space.lg }}>
+      <View style={{ alignItems: "center", paddingTop: 2, width: 30 }}>
+        <SymbolView name={icon} tintColor={colors.label} size={24} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text
@@ -279,7 +338,7 @@ function PointRow({
         >
           {title}
         </Text>
-        <Text selectable style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}>
+        <Text selectable style={{ color: colors.secondaryLabel, fontSize: type.subhead.fontSize }}>
           {body}
         </Text>
       </View>
@@ -287,27 +346,49 @@ function PointRow({
   );
 }
 
+/** The points share one pane of glass over the wash. */
+function Points({ children }: { children: ReactNode }) {
+  return (
+    <GlassView
+      colorScheme="auto"
+      glassEffectStyle="regular"
+      style={{
+        borderCurve: "continuous",
+        borderRadius: radius.pass,
+        gap: space.xl,
+        padding: space.xl,
+      }}
+    >
+      {children}
+    </GlassView>
+  );
+}
+
 /** Why first, with the opt-out, so the person decides before any form appears. */
 function Why({
   points,
-  children,
+  note,
+  actions,
 }: {
   points: { icon: SymbolViewProps["name"]; title: MessageKey; body: MessageKey }[];
-  children: React.ReactNode;
+  note?: ReactNode;
+  actions: ReactNode;
 }) {
   const { t } = useLocale();
   return (
-    <>
-      <Section>
-        {points.map((point, position) => (
-          <View key={point.title}>
-            {position > 0 ? <Separator /> : null}
-            <PointRow icon={point.icon} title={t(point.title)} body={t(point.body)} />
-          </View>
+    <StepPage actions={actions}>
+      <Points>
+        {points.map((point) => (
+          <PointRow
+            key={point.title}
+            icon={point.icon}
+            title={t(point.title)}
+            body={t(point.body)}
+          />
         ))}
-      </Section>
-      <View style={{ gap: space.sm }}>{children}</View>
-    </>
+      </Points>
+      {note}
+    </StepPage>
   );
 }
 
@@ -376,7 +457,28 @@ function DietaryStep({ onDone }: { onDone: () => void }) {
   const [needsAnswer, setNeedsAnswer] = useState(false);
   if (!dietary) return null;
   return (
-    <>
+    <StepPage
+      actions={
+        <>
+          <AuthButton
+            label={t("onboardingContinue")}
+            busy={decide.busy}
+            onPress={() => {
+              if (!isDietaryAnswered(dietary)) return setNeedsAnswer(true);
+              void decide.answer("complete", async () => {
+                await saveDietary(dietary);
+                await refetch();
+              });
+            }}
+          />
+          <ActionButton
+            label={t("onboardingLater")}
+            disabled={decide.busy}
+            onPress={() => void decide.later()}
+          />
+        </>
+      }
+    >
       <DietaryFields dietary={dietary} setDietary={setDietary} intolerances={intolerances} />
       {needsAnswer ? (
         <Text style={{ ...type.footnote, color: colors.destructive }}>
@@ -384,26 +486,7 @@ function DietaryStep({ onDone }: { onDone: () => void }) {
         </Text>
       ) : null}
       <Failure error={decide.error} />
-      <View style={{ gap: space.sm }}>
-        <ActionButton
-          label={t("onboardingContinue")}
-          variant="filled"
-          busy={decide.busy}
-          onPress={() => {
-            if (!isDietaryAnswered(dietary)) return setNeedsAnswer(true);
-            void decide.answer("complete", async () => {
-              await saveDietary(dietary);
-              await refetch();
-            });
-          }}
-        />
-        <ActionButton
-          label={t("onboardingLater")}
-          disabled={decide.busy}
-          onPress={() => void decide.later()}
-        />
-      </View>
-    </>
+    </StepPage>
   );
 }
 
@@ -436,40 +519,44 @@ function NetworkingStep({ onDone }: { onDone: () => void }) {
         },
         { icon: "hand.raised", title: "publicProfileWhy3Title", body: "publicProfileWhy3Body" },
       ]}
-    >
-      <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
-        {t("publicProfileExplainScreensBody")}
-      </Text>
-      <Failure error={decide.error} />
-      <ActionButton
-        label={t("networkingOnboardingSetUp")}
-        variant="filled"
-        disabled={decide.busy}
-        onPress={() => {
-          opened.current = true;
-          router.push(NETWORKING_PROFILE_PATH);
-        }}
-      />
-      <ActionButton
-        label={t("networkingOnboardingHidden")}
-        variant="outlined"
-        disabled={decide.busy}
-        onPress={() =>
-          void decide.answer("decline", async () =>
-            saveNetworkingProfile(
-              { ...draftFromProfile(await fetchNetworkingProfile()), directoryVisible: false },
-              undefined,
-              true,
-            ),
-          )
-        }
-      />
-      <ActionButton
-        label={t("onboardingLater")}
-        disabled={decide.busy}
-        onPress={() => void decide.later()}
-      />
-    </Why>
+      note={
+        <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
+          {t("publicProfileExplainScreensBody")}
+        </Text>
+      }
+      actions={
+        <>
+          <Failure error={decide.error} />
+          <AuthButton
+            label={t("networkingOnboardingSetUp")}
+            disabled={decide.busy}
+            onPress={() => {
+              opened.current = true;
+              router.push(NETWORKING_PROFILE_PATH);
+            }}
+          />
+          <ActionButton
+            label={t("networkingOnboardingHidden")}
+            variant="outlined"
+            disabled={decide.busy}
+            onPress={() =>
+              void decide.answer("decline", async () =>
+                saveNetworkingProfile(
+                  { ...draftFromProfile(await fetchNetworkingProfile()), directoryVisible: false },
+                  undefined,
+                  true,
+                ),
+              )
+            }
+          />
+          <ActionButton
+            label={t("onboardingLater")}
+            disabled={decide.busy}
+            onPress={() => void decide.later()}
+          />
+        </>
+      }
+    />
   );
 }
 
@@ -494,29 +581,31 @@ function MentorStep({ onDone }: { onDone: () => void }) {
         { icon: "person.2", title: "mentorWhy2Title", body: "mentorWhy2Body" },
         { icon: "calendar.badge.checkmark", title: "mentorWhy3Title", body: "mentorWhy3Body" },
       ]}
-    >
-      <Failure error={decide.error} />
-      <ActionButton
-        label={t("onboardingMentorYes")}
-        variant="filled"
-        disabled={decide.busy}
-        onPress={() => {
-          opened.current = true;
-          router.push("/helper-profile");
-        }}
-      />
-      <ActionButton
-        label={t("onboardingNoThanks")}
-        variant="outlined"
-        disabled={decide.busy}
-        onPress={() => void decide.answer("skip")}
-      />
-      <ActionButton
-        label={t("onboardingLater")}
-        disabled={decide.busy}
-        onPress={() => void decide.later()}
-      />
-    </Why>
+      actions={
+        <>
+          <Failure error={decide.error} />
+          <AuthButton
+            label={t("onboardingMentorYes")}
+            disabled={decide.busy}
+            onPress={() => {
+              opened.current = true;
+              router.push("/helper-profile");
+            }}
+          />
+          <ActionButton
+            label={t("onboardingNoThanks")}
+            variant="outlined"
+            disabled={decide.busy}
+            onPress={() => void decide.answer("skip")}
+          />
+          <ActionButton
+            label={t("onboardingLater")}
+            disabled={decide.busy}
+            onPress={() => void decide.later()}
+          />
+        </>
+      }
+    />
   );
 }
 
@@ -526,7 +615,27 @@ function RsvpStep({ onDone }: { onDone: () => void }) {
   const rsvps = useRsvps(me?.id ?? null);
   const decide = useDecide("rsvp", onDone);
   return (
-    <>
+    <StepPage
+      actions={
+        <>
+          <AuthButton
+            label={t("onboardingContinue")}
+            busy={decide.busy}
+            disabled={!rsvps.data}
+            onPress={() =>
+              void decide.answer("complete", () =>
+                rsvps.changed ? rsvps.save() : Promise.resolve(),
+              )
+            }
+          />
+          <ActionButton
+            label={t("onboardingLater")}
+            disabled={decide.busy}
+            onPress={() => void decide.later()}
+          />
+        </>
+      }
+    >
       {!rsvps.data ? (
         <RequestFeedback
           loading={rsvps.loading}
@@ -542,23 +651,7 @@ function RsvpStep({ onDone }: { onDone: () => void }) {
         onChange={(id, answer) => rsvps.setDraft((draft) => ({ ...draft, [id]: answer }))}
       />
       <Failure error={decide.error} />
-      <View style={{ gap: space.sm }}>
-        <ActionButton
-          label={t("onboardingContinue")}
-          variant="filled"
-          busy={decide.busy}
-          disabled={!rsvps.data}
-          onPress={() =>
-            void decide.answer("complete", () => (rsvps.changed ? rsvps.save() : Promise.resolve()))
-          }
-        />
-        <ActionButton
-          label={t("onboardingLater")}
-          disabled={decide.busy}
-          onPress={() => void decide.later()}
-        />
-      </View>
-    </>
+    </StepPage>
   );
 }
 
@@ -596,36 +689,58 @@ function NotificationsStep({ onDone }: { onDone: () => void }) {
   };
   if (!prefs || !draft || !deviceChecked || phase === null)
     return (
-      <RequestFeedback
-        loading={preferences.loading}
-        error={preferences.error}
-        onRetry={() => void preferences.load()}
-      />
+      <StepPage actions={null}>
+        <RequestFeedback
+          loading={preferences.loading}
+          error={preferences.error}
+          onRetry={() => void preferences.load()}
+        />
+      </StepPage>
     );
   if (phase === "phone")
     return (
-      <>
+      <StepPage
+        actions={
+          <AuthButton
+            label={t("onboardingContinue")}
+            onPress={() => setPhase(liveActivitiesAvailable ? "live" : "email")}
+          />
+        }
+      >
         <PhoneAlerts preferences={preferences} />
-        <ActionButton
-          label={t("onboardingContinue")}
-          variant="filled"
-          onPress={() => setPhase(liveActivitiesAvailable ? "live" : "email")}
-        />
-      </>
+      </StepPage>
     );
   if (phase === "live")
     return (
-      <>
+      <StepPage
+        actions={<AuthButton label={t("onboardingContinue")} onPress={() => setPhase("email")} />}
+      >
         <LiveActivitiesPhase />
-        <ActionButton
-          label={t("onboardingContinue")}
-          variant="filled"
-          onPress={() => setPhase("email")}
-        />
-      </>
+      </StepPage>
     );
   return (
-    <>
+    <StepPage
+      actions={
+        <>
+          <AuthButton
+            label={t("onboardingContinue")}
+            busy={decide.busy}
+            onPress={() =>
+              void decide.answer("complete", async () => {
+                emitNotificationPreferenceChange(
+                  await completeNotificationOnboarding(prefs, draft),
+                );
+              })
+            }
+          />
+          <ActionButton
+            label={t("onboardingSkip")}
+            disabled={decide.busy}
+            onPress={() => void decide.answer("skip")}
+          />
+        </>
+      }
+    >
       <Section title={t("emailLabel")} footer={t("onboardingNotificationsEditLater")}>
         {ONBOARDING_CATEGORIES.map((category, position) => (
           <View key={category}>
@@ -640,24 +755,7 @@ function NotificationsStep({ onDone }: { onDone: () => void }) {
         ))}
       </Section>
       <Failure error={decide.error} />
-      <View style={{ gap: space.sm }}>
-        <ActionButton
-          label={t("onboardingContinue")}
-          variant="filled"
-          busy={decide.busy}
-          onPress={() =>
-            void decide.answer("complete", async () => {
-              emitNotificationPreferenceChange(await completeNotificationOnboarding(prefs, draft));
-            })
-          }
-        />
-        <ActionButton
-          label={t("onboardingSkip")}
-          disabled={decide.busy}
-          onPress={() => void decide.answer("skip")}
-        />
-      </View>
-    </>
+    </StepPage>
   );
 }
 
