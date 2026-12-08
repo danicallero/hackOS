@@ -10,6 +10,8 @@ export interface SegmentedControlProps {
   selectedIndex: number;
   onChange: (index: number) => void;
   label: string;
+  /** Fixed appearance, for a control over a surface that is dark in both. */
+  appearance?: "dark";
 }
 
 /** Cross-platform fallback; iOS resolves segmented-control.ios.tsx instead. */
@@ -18,16 +20,19 @@ export function SegmentedControl({
   selectedIndex,
   onChange,
   label,
+  appearance,
 }: SegmentedControlProps) {
+  const dark = appearance === "dark";
   // The thumb must stand out from the track in both appearances.
-  const thumb = useColorScheme() === "dark" ? colors.separator : colors.surface;
+  const systemThumb = useColorScheme() === "dark" ? colors.separator : colors.surface;
+  const thumb = dark ? colors.stageSelection : systemThumb;
   return (
     <View
       accessibilityLabel={label}
       accessibilityRole="tablist"
       style={{
         // A wash, not a surface color: Android's elevated surface is the page's own color.
-        backgroundColor: colors.hover,
+        backgroundColor: dark ? colors.stageSelection : colors.hover,
         borderCurve: "continuous",
         borderRadius: radius.control,
         flexDirection: "row",
@@ -72,7 +77,7 @@ export function SegmentedControl({
               minimumFontScale={CHROME_MIN_FONT_SCALE}
               maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
               style={{
-                color: colors.label,
+                color: dark ? colors.onStage : colors.label,
                 fontSize: type.footnote.fontSize,
                 fontWeight: selected ? "600" : "500",
                 flexShrink: 1,

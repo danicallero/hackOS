@@ -1,274 +1,340 @@
+import { BlurView } from "expo-blur";
 import Stack from "expo-router/stack";
-import { useCallback, useEffect, useState } from "react";
-import { Modal, Platform, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Modal, Platform, Text, useWindowDimensions, View } from "react-native";
 import Animated, {
-  SlideInRight,
-  SlideOutRight,
+  Easing,
+  runOnJS,
+  useAnimatedProps,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withSpring,
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
-import { useBackDismiss } from "@/components/app-back-gesture";
 import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { AndroidStatusBarScrim } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import WalletScreen from "@/components/wallet-screen";
-import {
-  ACCOUNT_WALLET_BUTTON_GAP,
-  ACCOUNT_WALLET_BUTTON_SIZE,
-  accountWalletChrome,
-  walletToggleIconFrames,
-} from "@/lib/account-wallet-toggle";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
+import { useMeContext } from "@/lib/me-context";
 import { useSideRegion } from "@/lib/side-region";
 import { isPadIdiom } from "@/lib/tabs";
+import {
+  ACCOUNT_WALLET_BUTTON_SIZE,
+  accountWalletChrome,
+  toolbarWalletRect,
+  WALLET_CLOSE_MS,
+  WALLET_OPEN_SPRING,
+  type WalletRect,
+  walletCardFrame,
+} from "@/lib/wallet-reveal";
 import { colors } from "@/theme/colors";
+import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
+import { radius, type } from "@/theme/tokens";
 
-const MORPH_MS = 220;
+const AnimatedBlurView = Animated.createAnimatedComponent(BlurView);
 
 export type AccountWalletController = ReturnType<typeof useAccountWallet>;
 
 /**
- * H28: Wallet lives in Account. A back-button-sized glass circle at the top-left
- * of the scrolling content opens the wallet as an overlay of this screen; the
- * overlay carries its own close button in the same corner. The button scrolls
- * away with the content (it is not pinned), so at rest the overlay's X sits
- * exactly over it and the glyph morphs in place. An overlay, not a pushed or
- * modal route, keeps that corner steady across both states. The
- * `others/wallet` route stays for deep links.
+ * H28: the wallet opens out of the button that asked for it and folds back into it.
+ * Attach `anchor` to that button; a native toolbar item has no view to measure, so
+ * its screen passes `WalletReveal` the rect instead.
  */
 export function useAccountWallet() {
-  const reduceMotion = useReducedMotion();
   const [open, setOpen] = useState(false);
-  const progress = useSharedValue(0);
+  const [origin, setOrigin] = useState<WalletRect | null>(null);
+  const anchor = useRef<View>(null);
 
-  useEffect(() => {
-    progress.value = withTiming(open ? 1 : 0, { duration: reduceMotion ? 0 : MORPH_MS });
-  }, [open, progress, reduceMotion]);
-
-  const toggle = useCallback(() => {
+  const show = useCallback(() => {
     void haptic("light");
-    setOpen((current) => !current);
+    setOrigin(null);
+    anchor.current?.measureInWindow((x, y, width, height) => {
+      if (width && height) setOrigin({ x, y, width, height });
+    });
+    setOpen(true);
+  }, []);
+  const close = useCallback(() => {
+    void haptic("light");
+    setOpen(false);
   }, []);
 
-  useBackDismiss(open, toggle);
-  return { open, progress, reduceMotion, toggle };
+  return { open, origin, anchor, show, close };
 }
 
 /** The wallet glyph button; render it inside the Account scroll content. */
 export function AccountWalletButton({ wallet }: { wallet: AccountWalletController }) {
   const chrome = accountWalletChrome(useSafeAreaInsets().top, Platform.OS);
   const { t } = useLocale();
-  const sideRegion = useSideRegion();
   // Beside a side column the in-page circle cannot join the system's vertical bar;
   // a native toolbar item can (the Diary's wallet button is the same item).
-  if ((sideRegion.edge || isPadIdiom()) && isRealLiquidGlassAvailable()) {
+  if (useToolbarWalletButton()) {
     return (
       <Stack.Toolbar placement={isPadIdiom() ? "right" : "left"}>
-        {/* The same item becomes the close control while the wallet is open. */}
         <Stack.Toolbar.Button
-          icon={wallet.open ? "xmark" : "wallet.pass"}
-          accessibilityLabel={wallet.open ? t("close") : t("tabWallet")}
-          onPress={wallet.toggle}
+          icon="wallet.pass"
+          accessibilityLabel={t("tabWallet")}
+          onPress={wallet.show}
         />
       </Stack.Toolbar>
     );
   }
   return (
-    <WalletToggleButton
-      testID="account-wallet-button"
-      wallet={wallet}
-      glyph="wallet"
-      top={chrome.scrollButtonTop}
-    />
+    <View
+      ref={wallet.anchor}
+      collapsable={false}
+      style={{ left: 16, position: "absolute", top: chrome.scrollButtonTop, zIndex: 31 }}
+    >
+      <WalletCircle
+        testID="account-wallet-button"
+        symbol="wallet.pass"
+        label={t("tabWallet")}
+        expanded={wallet.open}
+        onPress={wallet.show}
+      />
+    </View>
   );
 }
 
-/** The wallet overlay and its close button; render it over the whole screen. */
-export function AccountWalletOverlay({
-  wallet,
-  nativeToolbar,
-  initialPurpose,
-}: {
-  wallet: AccountWalletController;
-  nativeToolbar?: boolean;
-  initialPurpose?: "ticket" | "badge";
-}) {
-  // Beside a side column the Account toolbar item itself turns into the close control.
+function useToolbarWalletButton() {
   const side = useSideRegion();
-  const toolbarCloses =
-    nativeToolbar ?? ((Boolean(side.edge) || isPadIdiom()) && isRealLiquidGlassAvailable());
-  if (!wallet.open) return null;
-  return (
-    <Animated.View
-      entering={wallet.reduceMotion ? undefined : SlideInRight.duration(MORPH_MS)}
-      exiting={wallet.reduceMotion ? undefined : SlideOutRight.duration(MORPH_MS)}
-      testID="account-wallet-overlay"
-      style={{
-        backgroundColor: colors.background,
-        bottom: 0,
-        left: 0,
-        position: "absolute",
-        right: 0,
-        top: 0,
-        // Above the collapsing avatar's overlay (z 21).
-        zIndex: 30,
-      }}
-    >
-      <WalletOverlayContent
-        wallet={wallet}
-        closeTestID="account-wallet-close"
-        initialPurpose={initialPurpose}
-        toolbarCloses={toolbarCloses}
-      />
-    </Animated.View>
-  );
+  return (Boolean(side.edge) || isPadIdiom()) && isRealLiquidGlassAvailable();
 }
 
 /**
- * The same wallet and close button in a full-screen modal, for screens whose
- * native header would cover an in-page overlay (the Diary, #935). The close
- * button sits where the Account one does. It opens on the badge, the card
- * someone you meet scans.
+ * The wallet over the whole display, tab and navigation bars included. A card grows
+ * from the button into the wallet while it comes into focus; closing plays it back.
  */
-export function WalletModal({ wallet }: { wallet: AccountWalletController }) {
+export function WalletReveal({
+  wallet,
+  initialPurpose,
+  toolbar,
+}: {
+  wallet: AccountWalletController;
+  initialPurpose?: "ticket" | "badge";
+  /** The native toolbar item the wallet button is, when it is one. */
+  toolbar?: { edge: "left" | "right"; trailing?: number };
+}) {
+  const reduceMotion = useReducedMotion();
+  const screen = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const { t } = useLocale();
+  const { me } = useMeContext();
+  const progress = useSharedValue(0);
+  const [present, setPresent] = useState(false);
+  const [shown, setShown] = useState(false);
+  const accountToolbar = useToolbarWalletButton();
+  const [dark, setDark] = useState(false);
+  const { open, close } = wallet;
+  if (open && !present) setPresent(true);
+
+  useEffect(() => {
+    if (!present) return;
+    const dismiss = () => {
+      setPresent(false);
+      setShown(false);
+    };
+    if (reduceMotion) {
+      progress.value = 1;
+      if (!open) dismiss();
+    } else if (!open) {
+      const timing = { duration: WALLET_CLOSE_MS, easing: Easing.inOut(Easing.cubic) };
+      progress.value = withTiming(0, timing, (finished) => {
+        if (finished) runOnJS(dismiss)();
+      });
+    } else if (shown) {
+      // Waits for the modal to be on screen, or the first frames are lost.
+      progress.value = withSpring(1, WALLET_OPEN_SPRING);
+    }
+  }, [open, present, shown, reduceMotion, progress]);
+
+  const place =
+    toolbar ??
+    (accountToolbar ? { edge: isPadIdiom() ? ("right" as const) : ("left" as const) } : null);
+  const origin =
+    wallet.origin ??
+    toolbarWalletRect({
+      screenWidth: screen.width,
+      safeAreaTop: insets.top,
+      edge: place?.edge ?? "left",
+      trailing: place && "trailing" in place ? place.trailing : 0,
+    });
+  const size = { width: screen.width, height: screen.height };
+
+  const scrimStyle = useAnimatedStyle(() => ({ opacity: 0.25 * progress.value }));
+  const cardStyle = useAnimatedStyle(() => {
+    const frame = walletCardFrame(progress.value, origin, size);
+    return { ...frame.card, opacity: frame.presence };
+  });
+  const stageStyle = useAnimatedStyle(() => ({
+    opacity: walletCardFrame(progress.value, origin, size).stage,
+  }));
+  const contentStyle = useAnimatedStyle(() => {
+    const { left, top, scale, opacity } = walletCardFrame(progress.value, origin, size).content;
+    return { left, top, opacity, transform: [{ scale }] };
+  });
+  const chromeStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: Math.max(0.01, Math.min(1, (progress.value - 0.5) * 2)) }],
+  }));
+  const blurProps = useAnimatedProps(() => ({
+    intensity: walletCardFrame(progress.value, origin, size).blur,
+  }));
+
+  if (!present) return null;
+  const chrome = accountWalletChrome(insets.top, Platform.OS);
   return (
     <Modal
-      visible={wallet.open}
-      animationType="slide"
-      onRequestClose={() => {
-        if (wallet.open) wallet.toggle();
-      }}
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      supportedOrientations={["portrait", "landscape"]}
+      animationType={reduceMotion ? "fade" : "none"}
+      onShow={() => setShown(true)}
+      onRequestClose={close}
     >
-      <AdaptiveFrame>
-        <View testID="wallet-modal" style={{ backgroundColor: colors.background, flex: 1 }}>
-          <WalletOverlayContent
-            wallet={wallet}
-            closeTestID="wallet-modal-close"
-            // The modal fills the rounded display: keep the button clear of the corner arc.
-            cornerInset={12}
-            initialPurpose="badge"
-          />
-        </View>
-      </AdaptiveFrame>
+      <Animated.View
+        pointerEvents="none"
+        style={[fill, { backgroundColor: colors.passInk }, scrimStyle]}
+      />
+      <Animated.View
+        style={[
+          {
+            backgroundColor: colors.background,
+            borderCurve: "continuous",
+            overflow: "hidden",
+            position: "absolute",
+          },
+          cardStyle,
+        ]}
+      >
+        {dark ? (
+          <Animated.View style={[fill, { backgroundColor: colors.stage }, stageStyle]} />
+        ) : null}
+        <Animated.View
+          style={[
+            { height: screen.height, position: "absolute", width: screen.width },
+            contentStyle,
+          ]}
+        >
+          <AdaptiveFrame>
+            <View testID="wallet-reveal" style={{ flex: 1 }}>
+              <StatusBar style={dark ? "light" : "auto"} />
+              <WalletScreen
+                onStage={setDark}
+                contentTopInset={chrome.walletContentTop}
+                insetAdjustment="never"
+                initialPurpose={initialPurpose}
+              />
+              <AndroidStatusBarScrim />
+            </View>
+          </AdaptiveFrame>
+        </Animated.View>
+        {Platform.OS === "ios" && !reduceMotion ? (
+          <AnimatedBlurView pointerEvents="none" animatedProps={blurProps} style={fill} />
+        ) : null}
+      </Animated.View>
+      {/* Outside the fading card: liquid glass does not render under a parent's opacity. */}
+      <Animated.View
+        style={[{ left: 16, position: "absolute", top: chrome.buttonTop }, chromeStyle]}
+      >
+        <WalletCircle
+          testID="wallet-close"
+          symbol="xmark"
+          label={t("close")}
+          dark={dark}
+          onPress={close}
+        />
+      </Animated.View>
+      {dark && me ? (
+        <Animated.View
+          style={[
+            { maxWidth: "60%", position: "absolute", right: 16, top: chrome.buttonTop },
+            chromeStyle,
+          ]}
+        >
+          <GlassView
+            colorScheme="dark"
+            glassEffectStyle="regular"
+            style={{
+              borderRadius: radius.full,
+              height: ACCOUNT_WALLET_BUTTON_SIZE,
+              justifyContent: "center",
+              paddingHorizontal: 18,
+            }}
+          >
+            <Text
+              numberOfLines={1}
+              accessibilityLabel={`${t("walletHolderRole")}: ${me.visibleRoleName ?? t("roleUnassigned")}`}
+              maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+              style={{
+                color: colors.onStage,
+                fontSize: type.subhead.fontSize,
+                fontWeight: "600",
+              }}
+            >
+              {me.visibleRoleName ?? t("roleUnassigned")}
+            </Text>
+          </GlassView>
+        </Animated.View>
+      ) : null}
     </Modal>
   );
 }
 
-function WalletOverlayContent({
-  closeTestID,
-  cornerInset = 0,
-  initialPurpose,
-  toolbarCloses = false,
-  wallet,
-}: {
-  /** Extra inset from the display's rounded corner, for a full-screen modal. */
-  cornerInset?: number;
-  closeTestID: string;
-  initialPurpose?: "ticket" | "badge";
-  wallet: AccountWalletController;
-  /** The Account toolbar item is the close control, so no in-page button is drawn. */
-  toolbarCloses?: boolean;
-}) {
-  const chrome = accountWalletChrome(useSafeAreaInsets().top, Platform.OS);
-  return (
-    <>
-      <WalletScreen
-        // No button row to clear when the toolbar item is the close control.
-        contentTopInset={toolbarCloses ? ACCOUNT_WALLET_BUTTON_GAP : chrome.walletContentTop}
-        initialPurpose={initialPurpose}
-      />
-      <AndroidStatusBarScrim />
-      {toolbarCloses ? null : (
-        <WalletToggleButton
-          testID={closeTestID}
-          wallet={wallet}
-          glyph="close"
-          left={16 + cornerInset}
-          top={chrome.buttonTop + cornerInset}
-        />
-      )}
-    </>
-  );
-}
-
-function WalletToggleButton({
-  glyph,
-  left = 16,
+function WalletCircle({
+  dark = false,
+  expanded,
+  label,
+  onPress,
+  symbol,
   testID,
-  top,
-  wallet,
 }: {
-  glyph: "wallet" | "close";
-  left?: number;
+  dark?: boolean;
+  expanded?: boolean;
+  label: string;
+  onPress: () => void;
+  symbol: "wallet.pass" | "xmark";
   testID: string;
-  top: number;
-  wallet: AccountWalletController;
 }) {
-  const { t } = useLocale();
-  const { open, progress, toggle } = wallet;
-  const iconStyle = useAnimatedStyle(() => {
-    const frame = walletToggleIconFrames(progress.value)[glyph];
-    return {
-      opacity: frame.opacity,
-      transform: [{ rotate: `${frame.rotate}deg` }, { scale: frame.scale }],
-    };
-  });
-
+  const round = { borderRadius: ACCOUNT_WALLET_BUTTON_SIZE / 2 };
   return (
     <GlassView
+      colorScheme={dark ? "dark" : "auto"}
       glassEffectStyle="regular"
       isInteractive
-      style={{
-        borderRadius: ACCOUNT_WALLET_BUTTON_SIZE / 2,
-        height: ACCOUNT_WALLET_BUTTON_SIZE,
-        left,
-        position: "absolute",
-        top,
-        width: ACCOUNT_WALLET_BUTTON_SIZE,
-        zIndex: 31,
-      }}
+      style={{ ...round, height: ACCOUNT_WALLET_BUTTON_SIZE, width: ACCOUNT_WALLET_BUTTON_SIZE }}
     >
       <PressableFeedback
         feedback="opacity"
         testID={testID}
-        accessibilityLabel={glyph === "close" ? t("close") : t("tabWallet")}
+        accessibilityLabel={label}
         accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        onPress={toggle}
+        accessibilityState={expanded === undefined ? undefined : { expanded }}
+        onPress={onPress}
         style={{
-          cursor: "pointer",
-          borderRadius: ACCOUNT_WALLET_BUTTON_SIZE / 2,
+          ...round,
           alignItems: "center",
+          cursor: "pointer",
           flex: 1,
           justifyContent: "center",
         }}
       >
-        <Animated.View style={[iconLayer, iconStyle]}>
-          <SymbolView
-            accessible={false}
-            name={glyph === "close" ? "xmark" : "wallet.pass"}
-            size={19}
-            tintColor={colors.label}
-            weight="semibold"
-          />
-        </Animated.View>
+        <SymbolView
+          accessible={false}
+          name={symbol}
+          size={19}
+          tintColor={dark ? colors.onStage : colors.label}
+          weight="semibold"
+        />
       </PressableFeedback>
     </GlassView>
   );
 }
 
-const iconLayer = {
-  alignItems: "center",
-  bottom: 0,
-  justifyContent: "center",
-  left: 0,
-  position: "absolute",
-  right: 0,
-  top: 0,
-} as const;
+const fill = { bottom: 0, left: 0, position: "absolute", right: 0, top: 0 } as const;

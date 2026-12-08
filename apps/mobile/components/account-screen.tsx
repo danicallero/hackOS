@@ -34,11 +34,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from "react-native-reanimated";
-import {
-  AccountWalletButton,
-  AccountWalletOverlay,
-  useAccountWallet,
-} from "@/components/account-wallet";
+import { AccountWalletButton, useAccountWallet, WalletReveal } from "@/components/account-wallet";
 import { type MenuAction, type MenuComponentRef, MenuView } from "@/components/app-menu";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { EditionClosedNotice } from "@/components/edition-closed-notice";
@@ -114,7 +110,6 @@ export default function AccountScreen() {
       headerTitle: "",
       headerShown: nativeHeader,
       headerBackVisible: false,
-      gestureEnabled: !wallet.open,
       headerLargeTitle: false,
       headerShadowVisible: false,
       headerTransparent: true,
@@ -124,7 +119,7 @@ export default function AccountScreen() {
       // side-column island, Reduce Motion).
       scrollEdgeEffects: { top: "soft" },
     });
-  }, [navigation, nativeHeader, wallet.open]);
+  }, [navigation, nativeHeader]);
   const avatarCollapse = useProfileAvatarCollapse(scrollRef);
   useScrollToTop(avatarCollapse.scrollToTopRef);
   useFocusEffect(avatarCollapse.settleAtRest);
@@ -245,7 +240,7 @@ export default function AccountScreen() {
 
   return (
     <View ref={avatarCollapse.hostRef} onLayout={avatarCollapse.onHostLayout} style={{ flex: 1 }}>
-      {nativeHeader && !wallet.open ? (
+      {nativeHeader ? (
         <Stack.Toolbar placement="left">
           <Stack.Toolbar.View hidesSharedBackground>
             <Text
@@ -583,7 +578,7 @@ export default function AccountScreen() {
         name={fullName}
         size={avatarSize}
       />
-      <AccountWalletOverlay wallet={wallet} />
+      <WalletReveal wallet={wallet} />
     </View>
   );
 }

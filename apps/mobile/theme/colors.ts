@@ -263,6 +263,14 @@ type Palette = { [K in keyof typeof SPECS]: ColorValue } & {
   controlShadow: string;
   scrim: string;
   qrBackground: string;
+  /** The wallet's dark stage and the white pass on it, fixed in both appearances (H28). */
+  stage: string;
+  stageLight: string;
+  stageMid: string;
+  stageSelection: string;
+  onStage: string;
+  passInk: string;
+  passMutedInk: string;
   glassLightSurface: string;
   glassDarkSurface: string;
 };
@@ -290,6 +298,13 @@ function buildPalette(): Palette {
     controlShadow: "0 1px 2px rgba(0, 0, 0, 0.14)",
     scrim: "rgba(0, 0, 0, 0.4)",
     qrBackground: "#ffffff",
+    stage: "#121214",
+    stageLight: "#3a3a3d",
+    stageMid: "#222224",
+    stageSelection: "rgba(255,255,255,0.18)",
+    onStage: "#ffffff",
+    passInk: "#000000",
+    passMutedInk: "#6c6c70",
     glassLightSurface,
     glassDarkSurface,
   } as Palette;

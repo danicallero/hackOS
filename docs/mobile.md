@@ -276,12 +276,18 @@ distributed to other Expo Router apps without importing hackOS code.
   Diary, Account, and any secondary operations join them directly while five
   fit, moving to Others only beyond that. Wallet is not a tab: a
   back-button-sized glass circle at the top-left of Account's scrolling content
-  (it scrolls away with the content, on both platforms) opens it as an
-  overlay of Account (`components/account-wallet.tsx`, H28); the overlay
-  carries its own close button in the same corner, so from the rest position
-  the glyph morphs in place. Android's system back also closes it. The
-  overlay avoids a pushed or modal route, which would slide or cover the corner.
-  The wallet has no title: the Ticket/Badge control leads it.
+  (it scrolls away with the content, on both platforms) opens it (H28), as does
+  the wallet button in Contacts. `components/account-wallet.tsx` shows it in a
+  transparent modal over the whole display: a card grows out of the button into
+  the wallet and folds back into it, and the QR modules spread from the center
+  (`components/reveal-qr.tsx`). Reduce Motion fades instead. Native toolbar
+  buttons cannot be measured, so their position is computed
+  (`lib/wallet-reveal.ts`). The pass is shown on a dark stage
+  (`components/wallet-immersive.tsx`): the Ticket/Badge control, a white card
+  with the code, the app mark and the holder's name, the platform wallet button,
+  and the holder's role opposite the close button. While an accepted spot awaits
+  an answer, the modal shows the ordinary wallet page instead. Android's system
+  back also closes it.
   `app/(tabs)/others/wallet.tsx` remains for deep links, without a top bar and with an
   explicit close action that returns through available stack history or falls
   back to Account when opened directly. On iOS with native glass, the close
@@ -773,8 +779,8 @@ they are not device screenshots or proof of native toolbar behavior.
   Apple documents custom edge containers in
   [Build a UIKit app with the new design](https://developer.apple.com/videos/play/wwdc2025/284/).
 - `app/(tabs)/schedule.tsx`, `queue.tsx`, `schedule/alerts.tsx` (inbox sheet),
-  `others/account.tsx`, and `components/wallet-screen.tsx` (an overlay of
-  Account, or `others/wallet` for deep links) — the five participant screens. API-backed screens expose
+  `others/account.tsx`, and `components/wallet-screen.tsx` (opened over
+  Account or Contacts, or `others/wallet` for deep links) — the five participant screens. API-backed screens expose
   loading, retryable error, and empty states without leaking rejected promises.
   The account screen displays the shared `/api/me` profile and keeps the
   participant-facing overview short. Pulling down refreshes `/api/me` and the
