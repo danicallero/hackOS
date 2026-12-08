@@ -1,14 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-export interface RevealOrigin {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
 interface SignInReveal {
-  origin: RevealOrigin;
   /** The screen underneath has its data, so the cover may open. */
   ready: boolean;
 }
@@ -21,9 +13,9 @@ function publish(next: SignInReveal | null) {
   for (const listener of listeners) listener();
 }
 
-/** H4: covers the app from the sign-in button while the first screen loads behind. */
-export function startSignInReveal(origin: RevealOrigin) {
-  publish({ origin, ready: false });
+/** H4: covers the app while the first screen loads behind. */
+export function startSignInReveal() {
+  publish({ ready: false });
 }
 
 export function markFirstScreenReady() {

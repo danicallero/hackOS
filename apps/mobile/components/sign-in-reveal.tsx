@@ -22,8 +22,8 @@ import {
 } from "@/assets/images/iso-strokes";
 import { backdropStops } from "@/components/activity-hero";
 import { haptic } from "@/lib/haptics";
-import { endSignInReveal, type RevealOrigin, useSignInReveal } from "@/lib/sign-in-reveal";
-import { colors, radius } from "@/theme";
+import { endSignInReveal, useSignInReveal } from "@/lib/sign-in-reveal";
+import { colors } from "@/theme";
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
@@ -31,7 +31,7 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 /** The mark is rasterised at its resting size: every drawn frame repaints it on the UI thread. */
 const MARK = 190;
 const MARK_HEIGHT = (MARK * ISO_VIEWBOX.height) / ISO_VIEWBOX.width;
-const MORPH_MS = 320;
+const FADE_MS = 260;
 const DRAW_MS = Math.max(...ISO_TRACKS.map((track) => track.delay + track.duration));
 /**
  * Mounting the app blocks the UI thread, so the drawing waits for the first screen, this long at
@@ -53,18 +53,17 @@ function hexagon(cx: number, cy: number, width: number) {
 
 export function SignInReveal() {
   const reveal = useSignInReveal();
-  return reveal ? <Cover origin={reveal.origin} ready={reveal.ready} /> : null;
+  return reveal ? <Cover ready={reveal.ready} /> : null;
 }
 
-function Cover({ origin, ready }: { origin: RevealOrigin; ready: boolean }) {
+function Cover({ ready }: { ready: boolean }) {
   const { width, height } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
   const [held, setHeld] = useState(false);
-  const [morphed, setMorphed] = useState(false);
+  const [covered, setCovered] = useState(false);
   const [settled, setSettled] = useState(false);
   const [expired, setExpired] = useState(false);
   const appear = useSharedValue(0);
-  const morph = useSharedValue(0);
   const trace = useSharedValue(0);
   const open = useSharedValue(0);
   const opening = held && (ready || expired);
@@ -73,20 +72,19 @@ function Cover({ origin, ready }: { origin: RevealOrigin; ready: boolean }) {
   // Wide enough for the hexagon's slanted sides to clear the corners.
   const cover = Math.hypot(width, height) * 1.8;
 
-  const drawing = morphed && (ready || settled);
+  const drawing = covered && (ready || settled);
 
   useEffect(() => {
-    appear.value = withTiming(1, { duration: 260 });
-    morph.value = withTiming(1, { duration: MORPH_MS, easing: Easing.inOut(Easing.cubic) });
-    const gathered = setTimeout(() => setMorphed(true), MORPH_MS - 100);
+    appear.value = withTiming(1, { duration: FADE_MS });
+    const faded = setTimeout(() => setCovered(true), FADE_MS);
     const settle = setTimeout(() => setSettled(true), SETTLE_MS);
     const cap = setTimeout(() => setExpired(true), MAX_WAIT_MS);
     return () => {
-      clearTimeout(gathered);
+      clearTimeout(faded);
       clearTimeout(settle);
       clearTimeout(cap);
     };
-  }, [appear, morph]);
+  }, [appear]);
 
   useEffect(() => {
     if (!drawing) return;
@@ -137,14 +135,6 @@ function Cover({ origin, ready }: { origin: RevealOrigin; ready: boolean }) {
   const fade = useAnimatedStyle(() => ({
     opacity: reducedMotion ? appear.value * (1 - open.value) : appear.value,
   }));
-  // The button gathers into the middle, where the trace begins.
-  const button = useAnimatedStyle(() => ({
-    height: interpolate(morph.value, [0, 1], [origin.height, 12]),
-    left: interpolate(morph.value, [0, 1], [origin.x, cx - 6]),
-    opacity: interpolate(morph.value, [0.6, 1], [1, 0], "clamp"),
-    top: interpolate(morph.value, [0, 1], [origin.y, cy - 6]),
-    width: interpolate(morph.value, [0, 1], [origin.width, 12]),
-  }));
   const [top, middle, bottom] = backdropStops("talk", true, true);
 
   return (
@@ -163,12 +153,6 @@ function Cover({ origin, ready }: { origin: RevealOrigin; ready: boolean }) {
         </Defs>
         <AnimatedPath animatedProps={hole} fill="url(#cover)" fillRule="evenodd" />
       </Svg>
-      <Animated.View
-        style={[
-          { backgroundColor: colors.onBackdrop, borderRadius: radius.full, position: "absolute" },
-          button,
-        ]}
-      />
       <Animated.View
         style={[
           {

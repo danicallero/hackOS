@@ -49,7 +49,6 @@ export default function SignInScreen() {
   const { refetch } = useMeActions();
   const emailRef = useRef<TextInput>(null);
   const passwordRef = useRef<TextInput>(null);
-  const buttonRef = useRef<View>(null);
   // The native fields own their text (Password AutoFill fills them without a JS event), so no
   // `value` is passed and a re-render can never write over them. These mirror what they report.
   const emailText = useRef(getSignInEmailDraft());
@@ -142,9 +141,7 @@ export default function SignInScreen() {
         }
         return;
       }
-      buttonRef.current?.measureInWindow((x, y, width, height) =>
-        startSignInReveal({ x, y, width, height }),
-      );
+      startSignInReveal();
       const me = await refetch();
       if (!me) {
         endSignInReveal();
@@ -338,15 +335,13 @@ export default function SignInScreen() {
             onSubmitEditing={() => void onSubmit()}
           />
         </AuthFieldGroup>
-        <View ref={buttonRef} collapsable={false}>
-          <AuthButton
-            label={t("signInButton")}
-            testID={UI_TEST_IDS.auth.submit}
-            busy={submitting}
-            disabled={submitting}
-            onPress={() => void onSubmit()}
-          />
-        </View>
+        <AuthButton
+          label={t("signInButton")}
+          testID={UI_TEST_IDS.auth.submit}
+          busy={submitting}
+          disabled={submitting}
+          onPress={() => void onSubmit()}
+        />
         <AuthLink
           label={t("forgotPassword")}
           onPress={() =>
