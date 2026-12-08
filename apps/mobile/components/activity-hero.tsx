@@ -130,12 +130,12 @@ export function ActivityHero({ type, dark }: { type: string | null; dark: boolea
           ]}
         />
         <View
-          style={{ position: "absolute", right: -36, top: 400, transform: [{ rotate: "-14deg" }] }}
+          style={{ position: "absolute", right: -8, top: 360, transform: [{ rotate: "-14deg" }] }}
         >
           <SymbolView
             accessible={false}
             name={activityKindSymbol(type)}
-            size={210}
+            size={300}
             tintColor={dark ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.45)"}
           />
         </View>

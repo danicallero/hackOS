@@ -10,10 +10,13 @@ import { useSideInsets } from "@/lib/vertical-bar-edge";
 export function SideBleed({
   children,
   reach = "column",
+  edge = "both",
 }: {
   children: ReactNode;
   /** `window` for a wash that sits in a width-capped frame and has no mark to keep in place. */
   reach?: "column" | "window";
+  /** `right` for a pane that borders other content on its left. */
+  edge?: "both" | "right";
 }) {
   const side = useSideInsets();
   // The reported column can be narrower than the strip the system leaves bare, so the wash
@@ -25,7 +28,11 @@ export function SideBleed({
       pointerEvents="none"
       style={[
         StyleSheet.absoluteFill,
-        { left: -(side.left + width), overflow: "hidden", right: -(side.right + width) },
+        {
+          left: edge === "right" ? 0 : -(side.left + width),
+          overflow: "hidden",
+          right: -(side.right + width),
+        },
       ]}
     >
       {children}

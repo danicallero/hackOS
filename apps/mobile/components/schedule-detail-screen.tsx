@@ -71,6 +71,7 @@ import { useCachedApi } from "@/lib/use-cached-api";
 import { useRsvpAttending } from "@/lib/use-rsvp-attending";
 import { useScheduleNotifications } from "@/lib/use-schedule-notifications";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
+import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, motion, radius, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
 import { useParticipantLayout } from "@/theme/layout-participant";
@@ -114,6 +115,7 @@ export function ScheduleDetailScreen({
   const router = useRouter();
   const { t, language } = useLocale();
   const { me } = useMeContext();
+  const side = useSideInsets();
   const insets = useSafeAreaInsets();
   const readable = useParticipantLayout("form");
   const canManage = canManageSchedule(me?.capabilities ?? []);
@@ -518,7 +520,11 @@ export function ScheduleDetailScreen({
         </Animated.View>
       ) : null}
       <View style={{ backgroundColor: colors.background, flex: 1 }}>
-        {detailItem && embedded ? <ActivityBackdrop dark={dark} type={detailItem.type} /> : null}
+        {detailItem && embedded ? (
+          <SideBleed edge="right">
+            <ActivityBackdrop dark={dark} type={detailItem.type} />
+          </SideBleed>
+        ) : null}
         {detailItem && !embedded ? (
           <SideBleed reach="window">
             <ActivityBackdrop dark={dark} type={detailItem.type} />
@@ -543,10 +549,11 @@ export function ScheduleDetailScreen({
             flexGrow: 1,
             paddingBottom: 40,
             // Embedded in the two-pane layout the pane already bounds the column.
-            ...(embedded ? null : readable.content),
+            ...(embedded ? { paddingRight: side.right + 48 } : readable.content),
             paddingTop: embedded ? topInset + 8 : insets.top + 44,
           }}
-          style={{ flex: 1 }}
+          // The pane borders the system's side column: its wash and mark run under it.
+          style={{ flex: 1, marginRight: embedded ? -(side.right + 48) : 0 }}
         >
           {detailItem ? <ActivityHero dark={dark} type={detailItem.type} /> : null}
           {/* The wash and its mark belong to the whole pane; only the text is bounded. */}
