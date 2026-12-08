@@ -496,6 +496,89 @@ export async function listSchedule() {
   };
 }
 
+async function insertScheduleRow(
+  client: Queryable,
+  input: ScheduleInput,
+  derived: {
+    requiresScan: boolean;
+    visibility: string;
+    publishAt: string | Date | null;
+    audiences: string[];
+    primaryLanguage: string;
+  },
+) {
+  const { rows } = await client.query(
+    `INSERT INTO schedule
+       (title, description, location, type, requires_scan, starts_at, ends_at, visibility, publish_at, audiences, contact_note, notes, primary_language, live_activity_audience)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+     RETURNING ${SCHEDULE_COLUMNS}`,
+    [
+      input.title,
+      input.description ?? null,
+      input.location ?? null,
+      input.type ?? null,
+      derived.requiresScan,
+      input.startsAt,
+      input.endsAt,
+      derived.visibility,
+      derived.publishAt,
+      derived.audiences,
+      input.contactNote ?? null,
+      input.notes ?? null,
+      derived.primaryLanguage,
+      input.liveActivityAudience ?? false,
+    ],
+  );
+  return serialize(rows[0]);
+}
+
+async function insertLinkedActivity(
+  client: Queryable,
+  item: ReturnType<typeof serialize>,
+): Promise<number> {
+  const { rows: activities } = await client.query<{ id: number }>(
+    `INSERT INTO activities (name, description, category, requires_scan, schedule_id, primary_language)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING id`,
+    [
+      item.title,
+      item.description,
+      toActivityCategory(item.type),
+      item.requiresScan,
+      item.id,
+      item.primaryLanguage,
+    ],
+  );
+  const activityId = activities[0]?.id;
+  if (activityId === undefined) throw new Error("Activity insert returned no id");
+  return activityId;
+}
+
+async function insertInitialRsvp(
+  client: Queryable,
+  activityId: number,
+  type: string | null,
+  rsvp: NonNullable<ScheduleInput["rsvp"]>,
+) {
+  const settings = {
+    enabled: true,
+    kinds: [...rsvp.kinds].sort((a, b) => a.localeCompare(b)),
+    roleIds: [...(rsvp.roleIds ?? [])].sort((a, b) => a - b),
+    nameI18n: null,
+    descriptionI18n: null,
+    rsvpDate: null,
+    closesAt: null,
+  };
+  validateRsvpSettings(settings, isMealActivityKind(type));
+  await assertRsvpRoles(client, settings.roleIds);
+  const eventKey = await currentEventKey(client);
+  await client.query(
+    `INSERT INTO activity_rsvp_settings (activity_id, event_key, enabled, kinds, role_ids)
+     VALUES ($1, $2, $3, $4::text[], $5::int[])`,
+    [activityId, eventKey, settings.enabled, settings.kinds, settings.roleIds],
+  );
+}
+
 export async function createScheduleItem(actorId: number | null, input: ScheduleInput) {
   assertWindow(input.startsAt, input.endsAt);
   const requiresScan = isMealActivityKind(input.type) || input.requiresScan === true;
@@ -511,65 +594,17 @@ export async function createScheduleItem(actorId: number | null, input: Schedule
   const primaryLanguage =
     input.titleLanguage ?? (actorId == null ? "es" : await getUserLanguage(actorId));
   const created = await withTransaction(async (client) => {
-    const { rows } = await client.query(
-      `INSERT INTO schedule
-         (title, description, location, type, requires_scan, starts_at, ends_at, visibility, publish_at, audiences, contact_note, notes, primary_language, live_activity_audience)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-       RETURNING ${SCHEDULE_COLUMNS}`,
-      [
-        input.title,
-        input.description ?? null,
-        input.location ?? null,
-        input.type ?? null,
-        requiresScan,
-        input.startsAt,
-        input.endsAt,
-        visibility,
-        publishAt,
-        audiences,
-        input.contactNote ?? null,
-        input.notes ?? null,
-        primaryLanguage,
-        input.liveActivityAudience ?? false,
-      ],
-    );
-    const item = serialize(rows[0]);
-    const { rows: activities } = await client.query<{ id: number }>(
-      `INSERT INTO activities (name, description, category, requires_scan, schedule_id, primary_language)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING id`,
-      [
-        item.title,
-        item.description,
-        toActivityCategory(item.type),
-        item.requiresScan,
-        item.id,
-        item.primaryLanguage,
-      ],
-    );
-    const activityId = activities[0]?.id;
-    if (activityId === undefined) throw new Error("Activity insert returned no id");
+    const item = await insertScheduleRow(client, input, {
+      requiresScan,
+      visibility,
+      publishAt,
+      audiences,
+      primaryLanguage,
+    });
+    const activityId = await insertLinkedActivity(client, item);
     await replaceScheduleLinks(client, item.id, input);
     const rsvp = input.rsvp;
-    if (rsvp?.enabled) {
-      const settings = {
-        enabled: true,
-        kinds: [...rsvp.kinds].sort((a, b) => a.localeCompare(b)),
-        roleIds: [...(rsvp.roleIds ?? [])].sort((a, b) => a - b),
-        nameI18n: null,
-        descriptionI18n: null,
-        rsvpDate: null,
-        closesAt: null,
-      };
-      validateRsvpSettings(settings, isMealActivityKind(item.type));
-      await assertRsvpRoles(client, settings.roleIds);
-      const eventKey = await currentEventKey(client);
-      await client.query(
-        `INSERT INTO activity_rsvp_settings (activity_id, event_key, enabled, kinds, role_ids)
-         VALUES ($1, $2, $3, $4::text[], $5::int[])`,
-        [activityId, eventKey, settings.enabled, settings.kinds, settings.roleIds],
-      );
-    }
+    if (rsvp?.enabled) await insertInitialRsvp(client, activityId, item.type, rsvp);
     await audit(client, {
       actorId,
       entityType: "schedule",
