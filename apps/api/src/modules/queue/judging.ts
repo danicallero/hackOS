@@ -1,12 +1,11 @@
-import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { EVENTS } from "@hackos/shared/events";
 import { type Question, validateAnswers } from "@hackos/shared/questions";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { afterCommit } from "../../lib/after-commit.js";
 import { audit } from "../../lib/audit.js";
 import { BadRequestError, NotFoundError } from "../../lib/errors.js";
 import { likeContains } from "../../lib/like.js";
-import { broadcast } from "../../lib/sse.js";
-import { broadcastQueueEventWithMarker } from "./broadcast.js";
+import { broadcastQueueEventWithMarker, broadcastReviewChanged } from "./broadcast.js";
 import { resolveChallengePanel } from "./criteria-merge.js";
 import { lockQueueGroupForEntry } from "./evaluation-lock.js";
 import { assertQueueChallengeReadScope } from "./fixture-scope.js";
@@ -265,11 +264,7 @@ export async function upsertAttemptReview(
   // Post-commit realtime echoes run off the response path (autosave and
   // submit must not wait on Valkey/BullMQ round trips).
   if (changed) {
-    await afterCommit(`review ${entryId} broadcast`, () =>
-      broadcast(`${SSE_TOPICS.QUEUE_REVIEW_PREFIX}${entryId}`, EVENTS.QUEUE_REVIEW_CHANGED, {
-        entryId,
-      }),
-    );
+    await afterCommit(`review ${entryId} broadcast`, () => broadcastReviewChanged(entryId));
   }
   // One queue transition -> one broadcast (plan/07 invariant 5). The judging
   // panel's live query drops the completed team from the room on this event.
@@ -321,11 +316,7 @@ export async function joinJudgingSession(entryId: number, judgeId: number, roomI
     [judgeId, entryId, roomId ?? null],
   );
   if (rows.length > 0) {
-    await afterCommit(`session ${entryId} join broadcast`, () =>
-      broadcast(`${SSE_TOPICS.QUEUE_REVIEW_PREFIX}${entryId}`, EVENTS.QUEUE_REVIEW_CHANGED, {
-        entryId,
-      }),
-    );
+    await afterCommit(`session ${entryId} join broadcast`, () => broadcastReviewChanged(entryId));
     return rows[0];
   }
   const existing = await pool.query(
@@ -343,11 +334,7 @@ export async function leaveJudgingSession(entryId: number, judgeId: number) {
     [judgeId, entryId],
   );
   if (rows[0]) {
-    await afterCommit(`session ${entryId} leave broadcast`, () =>
-      broadcast(`${SSE_TOPICS.QUEUE_REVIEW_PREFIX}${entryId}`, EVENTS.QUEUE_REVIEW_CHANGED, {
-        entryId,
-      }),
-    );
+    await afterCommit(`session ${entryId} leave broadcast`, () => broadcastReviewChanged(entryId));
   }
   return rows[0] ?? null;
 }

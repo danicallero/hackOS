@@ -1,4 +1,4 @@
-import { SSE_TOPICS, type SseEnvelope } from "@hackos/shared/events";
+import { EVENTS, SSE_TOPICS, type SseEnvelope } from "@hackos/shared/events";
 import type { Queryable } from "../../db/pool.js";
 import { AppError } from "../../lib/errors.js";
 import {
@@ -228,4 +228,11 @@ export async function broadcastQueueEventWithMarker<T>(
 ): Promise<SseEnvelope<T> | null> {
   if (marker === null) return null;
   return broadcast(queueTopicForFixture(marker), type, data);
+}
+
+/** Tell every judge watching an entry's evaluation that it changed. */
+export function broadcastReviewChanged(entryId: number) {
+  return broadcast(`${SSE_TOPICS.QUEUE_REVIEW_PREFIX}${entryId}`, EVENTS.QUEUE_REVIEW_CHANGED, {
+    entryId,
+  });
 }
