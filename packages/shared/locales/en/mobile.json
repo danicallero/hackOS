@@ -931,6 +931,7 @@
   "networkingNoticeOffTitle": "You can disappear",
   "networkingNoticeOffBody": "Turn off sharing at any time.",
   "networkingShare": "Share my profile",
+  "networkingShareScreens": "Also shown on event screens",
   "networkingShareMore": "More info",
   "networkingShareAction": "Share",
   "networkingShowSurname": "Full surname",

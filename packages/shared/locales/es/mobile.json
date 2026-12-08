@@ -931,6 +931,7 @@
   "networkingNoticeOffTitle": "Puedes desaparecer",
   "networkingNoticeOffBody": "Desactiva compartir cuando quieras.",
   "networkingShare": "Compartir mi perfil",
+  "networkingShareScreens": "También saldrá en las pantallas",
   "networkingShareMore": "Más información",
   "networkingShareAction": "Compartir",
   "networkingShowSurname": "Apellido completo",

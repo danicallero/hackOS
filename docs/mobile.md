@@ -810,7 +810,9 @@ they are not device screenshots or proof of native toolbar behavior.
   event screens, which can be photographed or copied, and turning sharing off) and
   "Preview", which opens the pending card in the very screen a scan opens
   (`PersonProfileScreen` with `preview`; nothing there writes). Turning sharing on
-  asks for confirmation with the full notice (#934, #935).
+  asks for confirmation with the full notice (#934, #935). Opened from
+  onboarding while nothing is shared, the switch is one "Share my profile" button
+  that saves and returns, with a line on the event screens beside "More info".
   The card keeps its layout and is edited in place: headline under the name,
   bio and where-to-find-you as inputs, the account photo through
   `ProfilePhotoMenu`. Small eyes (`VisibilityToggle`, a `switch` role) sit on

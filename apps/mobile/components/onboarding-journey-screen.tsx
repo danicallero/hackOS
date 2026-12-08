@@ -707,7 +707,7 @@ function NetworkingStep({ onDone }: { onDone: () => void }) {
             disabled: decide.busy,
             onPress: () => {
               opened.current = true;
-              router.push(NETWORKING_PROFILE_PATH);
+              router.push(`${NETWORKING_PROFILE_PATH}?from=onboarding`);
             },
           }}
           links={[

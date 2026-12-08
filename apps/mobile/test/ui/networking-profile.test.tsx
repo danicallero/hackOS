@@ -4,6 +4,7 @@ import { Alert, StyleSheet } from "react-native";
 const mockApiFetch = jest.fn();
 const mockPush = jest.fn();
 const mockBack = jest.fn();
+let mockParams: { from?: string } = {};
 const mockPickDocument = jest.fn();
 const mockHeaderOptions = jest.fn();
 jest.mock("@/components/adaptive-frame", () => ({
@@ -70,6 +71,7 @@ jest.mock("expo-file-system", () => ({
   },
 }));
 jest.mock("expo-router", () => ({
+  useLocalSearchParams: () => mockParams,
   useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
   useRouter: () => ({ push: mockPush, back: mockBack }),
 }));
@@ -597,6 +599,20 @@ describe("Networking profile safe areas and native controls (H55, #935)", () => 
     await fireEvent.press(await screen.findByRole("button", { name: "networkingPreview" }));
     expect(await screen.findByTestId("scanned-profile")).toBeTruthy();
     expect(mockApiFetch.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
+  });
+  test("from onboarding, one button shares and leaves", async () => {
+    mockParams = { from: "onboarding" };
+    mockApiFetch.mockResolvedValue({ ...shared, directoryVisible: false });
+    try {
+      await renderMobile(<NetworkingProfileRoute />);
+      expect(screen.queryByRole("switch", { name: "networkingShare" })).toBeNull();
+      await fireEvent.press(await screen.findByRole("button", { name: "networkingShare" }));
+      await waitFor(() => expect(mockBack).toHaveBeenCalled());
+      const put = mockApiFetch.mock.calls.find(([, init]) => init?.method === "PUT");
+      expect(JSON.parse(put?.[1].body).directoryVisible).toBe(true);
+    } finally {
+      mockParams = {};
+    }
   });
   test("wide networking content fills its presentation instead of a leading form column", async () => {
     const dimensions = jest
