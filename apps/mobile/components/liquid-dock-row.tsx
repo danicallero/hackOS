@@ -6,6 +6,7 @@ import Animated, {
   useAnimatedProps,
   useAnimatedStyle,
   useReducedMotion,
+  useSharedValue,
   withSpring,
 } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
@@ -52,14 +53,11 @@ function drop(x: number, width: number, apart: number) {
  */
 export function LiquidDockRow({
   split,
-  aside,
   back,
   secondary,
   primary,
 }: {
   split: SharedValue<number>;
-  /** 1 while the second answer takes room beside the main one; owned like `split`. */
-  aside: SharedValue<number>;
   secondary?: { label: string; onPress: () => void; disabled?: boolean };
   back?: { label: string; onPress: () => void };
   primary: { label: string; onPress: () => void; disabled?: boolean; busy?: boolean };
@@ -72,11 +70,8 @@ export function LiquidDockRow({
     const target = apart ? 1 : 0;
     split.value = reducedMotion ? target : withSpring(target, { dampingRatio: 0.8, duration: 650 });
   }, [apart, reducedMotion, split]);
-  const beside = Boolean(secondary);
-  useEffect(() => {
-    const target = beside ? 1 : 0;
-    aside.value = reducedMotion ? target : withSpring(target, { dampingRatio: 0.9, duration: 500 });
-  }, [aside, beside, reducedMotion]);
+  // Fixed per row: each step mounts its own, so no motion carries a stale offset across steps.
+  const aside = useSharedValue(secondary ? 1 : 0);
 
   const start = () => {
     "worklet";

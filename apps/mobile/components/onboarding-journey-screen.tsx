@@ -138,7 +138,6 @@ export default function OnboardingJourneyScreen() {
   const [index, setIndex] = useState(-1);
   const [dragging, setDragging] = useState(false);
   const split = useSharedValue(0);
-  const aside = useSharedValue(0);
   const meId = me?.id;
   // Steps already answered in this visit: going back to one must not decide it again.
   const decided = useRef(new Set<OnboardingStep>()).current;
@@ -185,8 +184,9 @@ export default function OnboardingJourneyScreen() {
     if (!queue) return;
     void haptic("light");
     if (index + 1 >= queue.length) {
-      void refetch();
       router.back();
+      // After the dismissal: a new profile mid-slide re-renders the screen being dismissed.
+      setTimeout(() => void refetch(), 600);
     } else {
       setForward(true);
       setIndex(index + 1);
@@ -197,7 +197,6 @@ export default function OnboardingJourneyScreen() {
   const page = {
     dragging,
     split,
-    aside,
     decided,
     data,
     forward,
@@ -259,7 +258,6 @@ export default function OnboardingJourneyScreen() {
 const PageContext = createContext<{
   dragging: boolean;
   split: SharedValue<number>;
-  aside: SharedValue<number>;
   decided: Set<OnboardingStep>;
   data: StepData;
   forward: boolean;
@@ -351,7 +349,6 @@ function Dock({
       {primary && page ? (
         <LiquidDockRow
           split={page.split}
-          aside={page.aside}
           secondary={secondary}
           back={back ? { label: t("back"), onPress: back } : undefined}
           primary={primary}
