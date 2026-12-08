@@ -1,6 +1,6 @@
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { ONBOARDING_STEPS } from "@hackos/shared/onboarding";
+import { ONBOARDING_STEPS, type ResolvedOnboardingStep } from "@hackos/shared/onboarding";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
@@ -19,6 +19,15 @@ const actionBody = z
     deferUntil: z.coerce.date().optional(),
   })
   .strict();
+
+function hasOutstandingRequiredSteps(steps: ResolvedOnboardingStep[]): boolean {
+  return steps.some(
+    (item) =>
+      item.step !== "completion" &&
+      item.required &&
+      (item.status === "pending" || item.status === "deferred"),
+  );
+}
 
 export function registerOnboardingModule(app: FastifyInstance): void {
   const api = app.withTypeProvider<ZodTypeProvider>();
@@ -50,7 +59,7 @@ export function registerOnboardingModule(app: FastifyInstance): void {
       schema: {
         summary: "Decide an onboarding step",
         description:
-          "Persist one current-edition step decision with idempotency, row locking and audit. Declining networking also withdraws directory visibility and consent in the same transaction; deferring never grants consent.",
+          "Persist one current-edition step decision with idempotency, row locking and audit. Completion requires all applicable required steps to be finished, including deferred ones. Declining networking also withdraws directory visibility and consent in the same transaction; deferring never grants consent.",
         params: z.object({ step: z.enum(ONBOARDING_STEPS) }),
         body: actionBody,
       },
@@ -104,11 +113,9 @@ export function registerOnboardingModule(app: FastifyInstance): void {
         if (
           step === "completion" &&
           action === "complete" &&
-          current.steps.some(
-            (item) => item.step !== "completion" && item.required && item.status === "pending",
-          )
+          hasOutstandingRequiredSteps(current.steps)
         ) {
-          throw new BadRequestError("Required onboarding steps remain pending", {
+          throw new BadRequestError("Required onboarding steps are unfinished", {
             code: ERROR_REASONS.ONBOARDING_STEP_REQUIRED,
           });
         }
