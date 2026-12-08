@@ -907,7 +907,9 @@ function DevelopmentIndicator() {
   // a plain status bar and Android's bar are all filled to their bottom edge.
   const topSafeAreaHasRoom =
     process.env.EXPO_OS === "ios" && insets.top >= DYNAMIC_ISLAND_TOP_INSET;
-  const useBottomCorner = sideRegion.edge || !topSafeAreaHasRoom;
+  // The Duo's side column holds the camera: the pill sits beside it, in the free strip above the controls.
+  const besideCamera = sideRegion.edge;
+  const useBottomCorner = !besideCamera && !topSafeAreaHasRoom;
   return (
     <View
       pointerEvents="none"
@@ -927,7 +929,7 @@ function DevelopmentIndicator() {
           ? { bottom: tabBarInsets.contentBottomInset + 4, left: 12 }
           : {
               right: sideInsets.right + 12,
-              top: insets.top - indicatorHeight - 4,
+              top: besideCamera ? 4 : insets.top - indicatorHeight - 4,
             }),
         zIndex: 10,
       }}
