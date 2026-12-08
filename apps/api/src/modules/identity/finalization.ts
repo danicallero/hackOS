@@ -42,6 +42,7 @@ import type {
   AccountRemovalResult,
   AnonymousAuditField,
   RunAccountRemovalOptions,
+  UserRemovalRow,
 } from "./types.js";
 
 /**
@@ -168,17 +169,18 @@ export async function resetReviewFixtureAccount(
   if (wasWildcardHolder) await assertActiveWildcardHolder(client);
 }
 
-export async function finalizeAccountRemoval(
+type RetainedAnonymity = {
+  anonymousId: string;
+  fields: AnonymousAuditField[];
+  roleNames: string[];
+};
+
+async function assertFinalizable(
   client: pg.PoolClient,
-  options: RunAccountRemovalOptions & {
-    action: AccountRemovalAction;
-    deletedQueueEntries?: DeletedQueueEntryNotification[];
-  },
-): Promise<AccountRemovalResult> {
-  await withClosedEditionWrites(client, async () => undefined);
-  await lockRoleGraph(client);
-  const user = await loadUserForRemoval(client, options.targetId);
-  if (user.account_state !== "removal_pending" || user.removal_action !== options.action) {
+  user: UserRemovalRow,
+  action: AccountRemovalAction,
+): Promise<void> {
+  if (user.account_state !== "removal_pending" || user.removal_action !== action) {
     throw new ConflictError("This account-removal request is not in the expected state.", {
       state: user.account_state,
       action: user.removal_action,
@@ -194,6 +196,125 @@ export async function finalizeAccountRemoval(
       },
     );
   }
+}
+
+async function retainAnonymousParticipant(
+  client: pg.PoolClient,
+  user: UserRemovalRow,
+): Promise<RetainedAnonymity> {
+  const anonymousId = randomUUID();
+  const retainedApplicationFields = await extractAnonymousAuditFields(client, user);
+  const guaranteedMinutes = await guaranteedMinutesAtRemoval(client, user.id);
+  // H8/H53: the departing identity's own role assignments collapse to
+  // visible-only before the users row (and therefore every user_roles row,
+  // via ON DELETE CASCADE) is gone below. The org's stated intent is
+  // coarse — "I care they were staff", not the granular internal role name
+  // a hidden role like "Door Operator" would otherwise carry — so the
+  // hidden-role rows are dropped explicitly here and only the visible
+  // role names are copied into the permanent anonymous_participant audit
+  // trail (below), the one place that outlives this transaction's final
+  // DELETE FROM users. This never touches roles this person assigned to
+  // OTHERS (assigned_by is nulled separately in scrubRelationships).
+  const assignedRoles = await getAssignedRoles(client, user.id);
+  const retainedRoleNames = assignedRoles.filter((role) => role.isVisible).map((role) => role.name);
+  await client.query(
+    `DELETE FROM user_roles ur
+       USING roles r
+      WHERE ur.role_id = r.id AND ur.user_id = $1 AND r.is_visible = false`,
+    [user.id],
+  );
+  await client.query(
+    `INSERT INTO anonymous_participants
+       (id, guaranteed_presence_minutes, is_test_account)
+     VALUES ($1, $2, $3)`,
+    [anonymousId, guaranteedMinutes, user.is_test_account],
+  );
+  // Per-edition participation, still without any mapping to a person.
+  const perEdition = await guaranteedMinutesPerEdition(client, user.id);
+  if (perEdition.length > 0) {
+    await client.query(
+      `INSERT INTO anonymous_participant_editions
+         (anonymous_participant_id, event_key, guaranteed_presence_minutes)
+       SELECT $1::uuid, t.event_key, t.minutes
+         FROM unnest($2::text[], $3::int[]) AS t(event_key, minutes)`,
+      [anonymousId, perEdition.map((e) => e.eventKey), perEdition.map((e) => e.minutes)],
+    );
+  }
+  if (retainedApplicationFields.length > 0) {
+    await client.query(
+      `INSERT INTO anonymous_participant_fields
+         (anonymous_participant_id, application_id, application_form_version,
+          field_key, anonymous_audit_dimension, field_kind, value)
+       SELECT $1::uuid, t.application_id, t.form_version, t.field_key, t.dimension,
+              t.field_kind, t.value
+         FROM unnest($2::int[], $3::int[], $4::text[], $5::text[], $6::text[], $7::jsonb[])
+              WITH ORDINALITY AS t(application_id, form_version, field_key, dimension,
+                                   field_kind, value, ord)
+        ORDER BY t.ord`,
+      [
+        anonymousId,
+        retainedApplicationFields.map((field) => field.applicationId),
+        retainedApplicationFields.map((field) => field.applicationFormVersion),
+        retainedApplicationFields.map((field) => field.fieldKey),
+        retainedApplicationFields.map((field) => field.dimension),
+        retainedApplicationFields.map((field) => field.fieldKind),
+        retainedApplicationFields.map((field) => JSON.stringify(field.value)),
+      ],
+    );
+  }
+
+  return { anonymousId, fields: retainedApplicationFields, roleNames: retainedRoleNames };
+}
+
+async function auditAnonymization(
+  client: pg.PoolClient,
+  options: RunAccountRemovalOptions,
+  user: UserRemovalRow,
+  retained: RetainedAnonymity,
+): Promise<void> {
+  await audit(client, {
+    // Self-service removal cannot leave an audit_log.actor_id FK pointing
+    // at the row that is deleted immediately below. A null system actor is
+    // intentional here; the anonymous row contains no identity bridge.
+    actorId: options.actorId === user.id ? null : options.actorId,
+    entityType: "anonymous_participant",
+    entityId: retained.anonymousId,
+    action: "anonymized",
+    source: options.source,
+    // A request-supplied reason may contain the participant's name, email,
+    // or another identifier. Do not create a new identity bridge while
+    // recording the identity-free completion event; omit it entirely.
+    // H54: this event must not become a new IP/user-agent bridge to the
+    // anonymous participant.  The audit helper treats explicit null as a
+    // deliberate suppression of request context.
+    ip: null,
+    userAgent: null,
+    after: {
+      // H8: the coarse visible-role names this identity held (e.g.
+      // "Staff"), never a hidden role's name — those user_roles rows were
+      // dropped above rather than copied here.
+      retainedRoles: retained.roleNames,
+      retainedFields: [
+        ...new Set([
+          ...retained.fields.map((field) => field.dimension ?? field.fieldKey),
+          VERIFIED_PRESENCE_AUDIT_FIELD,
+        ]),
+      ],
+    },
+  });
+}
+
+export async function finalizeAccountRemoval(
+  client: pg.PoolClient,
+  options: RunAccountRemovalOptions & {
+    action: AccountRemovalAction;
+    deletedQueueEntries?: DeletedQueueEntryNotification[];
+  },
+): Promise<AccountRemovalResult> {
+  await withClosedEditionWrites(client, async () => undefined);
+  await lockRoleGraph(client);
+  const user = await loadUserForRemoval(client, options.targetId);
+  await assertFinalizable(client, user, options.action);
 
   // Synthetic queue/project data is a reviewer fixture, never anonymous audit
   // data. Remove it before the identity scrub so no generated challenge or
@@ -201,71 +322,9 @@ export async function finalizeAccountRemoval(
   await purgeReviewFixtureQueuesForUser(client, user.id);
 
   const wasWildcardHolder = await userHasWildcardRegardlessOfState(client, user.id);
-  let anonymousId: string | null = null;
-  let retainedApplicationFields: AnonymousAuditField[] = [];
-  let retainedRoleNames: string[] = [];
-  if (options.action === "anonymize") {
-    anonymousId = randomUUID();
-    retainedApplicationFields = await extractAnonymousAuditFields(client, user);
-    const guaranteedMinutes = await guaranteedMinutesAtRemoval(client, user.id);
-    // H8/H53: the departing identity's own role assignments collapse to
-    // visible-only before the users row (and therefore every user_roles row,
-    // via ON DELETE CASCADE) is gone below. The org's stated intent is
-    // coarse — "I care they were staff", not the granular internal role name
-    // a hidden role like "Door Operator" would otherwise carry — so the
-    // hidden-role rows are dropped explicitly here and only the visible
-    // role names are copied into the permanent anonymous_participant audit
-    // trail (below), the one place that outlives this transaction's final
-    // DELETE FROM users. This never touches roles this person assigned to
-    // OTHERS (assigned_by is nulled separately in scrubRelationships).
-    const assignedRoles = await getAssignedRoles(client, user.id);
-    retainedRoleNames = assignedRoles.filter((role) => role.isVisible).map((role) => role.name);
-    await client.query(
-      `DELETE FROM user_roles ur
-         USING roles r
-        WHERE ur.role_id = r.id AND ur.user_id = $1 AND r.is_visible = false`,
-      [user.id],
-    );
-    await client.query(
-      `INSERT INTO anonymous_participants
-         (id, guaranteed_presence_minutes, is_test_account)
-       VALUES ($1, $2, $3)`,
-      [anonymousId, guaranteedMinutes, user.is_test_account],
-    );
-    // Per-edition participation, still without any mapping to a person.
-    const perEdition = await guaranteedMinutesPerEdition(client, user.id);
-    if (perEdition.length > 0) {
-      await client.query(
-        `INSERT INTO anonymous_participant_editions
-           (anonymous_participant_id, event_key, guaranteed_presence_minutes)
-         SELECT $1::uuid, t.event_key, t.minutes
-           FROM unnest($2::text[], $3::int[]) AS t(event_key, minutes)`,
-        [anonymousId, perEdition.map((e) => e.eventKey), perEdition.map((e) => e.minutes)],
-      );
-    }
-    if (retainedApplicationFields.length > 0) {
-      await client.query(
-        `INSERT INTO anonymous_participant_fields
-           (anonymous_participant_id, application_id, application_form_version,
-            field_key, anonymous_audit_dimension, field_kind, value)
-         SELECT $1::uuid, t.application_id, t.form_version, t.field_key, t.dimension,
-                t.field_kind, t.value
-           FROM unnest($2::int[], $3::int[], $4::text[], $5::text[], $6::text[], $7::jsonb[])
-                WITH ORDINALITY AS t(application_id, form_version, field_key, dimension,
-                                     field_kind, value, ord)
-          ORDER BY t.ord`,
-        [
-          anonymousId,
-          retainedApplicationFields.map((field) => field.applicationId),
-          retainedApplicationFields.map((field) => field.applicationFormVersion),
-          retainedApplicationFields.map((field) => field.fieldKey),
-          retainedApplicationFields.map((field) => field.dimension),
-          retainedApplicationFields.map((field) => field.fieldKind),
-          retainedApplicationFields.map((field) => JSON.stringify(field.value)),
-        ],
-      );
-    }
-  }
+  const retained =
+    options.action === "anonymize" ? await retainAnonymousParticipant(client, user) : null;
+  const anonymousId = retained?.anonymousId ?? null;
 
   await scrubRelationships(client, user, options.preserveIdempotency, options.deletedQueueEntries);
   const completion = anonymousId
@@ -302,38 +361,7 @@ export async function finalizeAccountRemoval(
       [user.removal_idempotency_key, JSON.stringify(completion), completionScope],
     );
   }
-  if (anonymousId) {
-    await audit(client, {
-      // Self-service removal cannot leave an audit_log.actor_id FK pointing
-      // at the row that is deleted immediately below. A null system actor is
-      // intentional here; the anonymous row contains no identity bridge.
-      actorId: options.actorId === user.id ? null : options.actorId,
-      entityType: "anonymous_participant",
-      entityId: anonymousId,
-      action: "anonymized",
-      source: options.source,
-      // A request-supplied reason may contain the participant's name, email,
-      // or another identifier. Do not create a new identity bridge while
-      // recording the identity-free completion event; omit it entirely.
-      // H54: this event must not become a new IP/user-agent bridge to the
-      // anonymous participant.  The audit helper treats explicit null as a
-      // deliberate suppression of request context.
-      ip: null,
-      userAgent: null,
-      after: {
-        // H8: the coarse visible-role names this identity held (e.g.
-        // "Staff"), never a hidden role's name — those user_roles rows were
-        // dropped above rather than copied here.
-        retainedRoles: retainedRoleNames,
-        retainedFields: [
-          ...new Set([
-            ...retainedApplicationFields.map((field) => field.dimension ?? field.fieldKey),
-            VERIFIED_PRESENCE_AUDIT_FIELD,
-          ]),
-        ],
-      },
-    });
-  }
+  if (retained) await auditAnonymization(client, options, user, retained);
   await client.query(`DELETE FROM users WHERE id = $1`, [user.id]);
   if (wasWildcardHolder) await assertActiveWildcardHolder(client);
   return completion;

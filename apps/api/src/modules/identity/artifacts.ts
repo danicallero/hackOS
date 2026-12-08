@@ -136,6 +136,14 @@ export async function collectWalletArtifactsByPassIds(
   };
 }
 
+async function pushPassUpdateIfRegistered(pushToken: string): Promise<void> {
+  try {
+    await sendApplePush(pushToken, PASS_TYPE_IDENTIFIER);
+  } catch (error) {
+    if (!(error instanceof ApplePushUnregisteredError)) throw error;
+  }
+}
+
 export async function invalidateWalletProviders(
   preparation: Pick<RemovalPreparation, "googleWalletObjectIds" | "appleWalletPushTokens">,
 ): Promise<void> {
@@ -144,12 +152,7 @@ export async function invalidateWalletProviders(
       await expireGoogleObject(object.objectId, object.objectType);
     }
     for (const pushToken of preparation.appleWalletPushTokens) {
-      try {
-        await sendApplePush(pushToken, PASS_TYPE_IDENTIFIER);
-      } catch (error) {
-        if (error instanceof ApplePushUnregisteredError) continue;
-        throw error;
-      }
+      await pushPassUpdateIfRegistered(pushToken);
     }
   } catch (error) {
     console.error("[removal] wallet provider cleanup failed", error);

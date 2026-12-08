@@ -142,76 +142,19 @@ async function betterAuthPassthrough(
     await requireRevokeReauthentication(request);
   }
 
-  const isEmailSignIn =
-    request.method === "POST" && request.url.split("?", 1)[0] === "/api/auth/sign-in/email";
+  const isEmailSignIn = request.method === "POST" && authPath === "/api/auth/sign-in/email";
   const attemptedSignInEmail = isEmailSignIn ? emailFromAuthBody(request) : null;
   if (attemptedSignInEmail) {
-    const fixture = await findReviewFixtureByEmail(pool, attemptedSignInEmail).catch((error) => {
-      request.log.warn({ err: error }, "review fixture lookup failed");
-      return null;
-    });
-    if (fixture) request.reviewFixtureContext = fixture;
+    await attachReviewFixtureContext(request, attemptedSignInEmail);
+    await limitSignInAccount(attemptedSignInEmail);
   }
 
-  // #559: one attacked account must not consume the shared venue IP's whole
-  // sign-in budget. Apply a stricter distributed counter to the normalized
-  // account identifier before Better Auth applies its generous IP ceiling.
-  // Hashing keeps email addresses out of Valkey keys and operational tooling.
-  if (isEmailSignIn && attemptedSignInEmail) {
-    const accountKey = createHash("sha256").update(attemptedSignInEmail).digest("hex");
-    const accountLimit = await consumeRateLimit("auth-sign-in-account", accountKey, {
-      windowSeconds: 300,
-      max: 10,
-    });
-    if (!accountLimit.allowed) {
-      throw new TooManyRequestsError(
-        "Too many requests — try again later.",
-        accountLimit.retryAfterSeconds,
-      );
-    }
-  }
-
-  const host = request.headers.host ?? "localhost";
-  const url = new URL(request.url, `http://${host}`);
-  if (verifying) {
-    const form = Buffer.isBuffer(request.body)
-      ? new URLSearchParams(request.body.toString("utf8"))
-      : new URLSearchParams();
-    const token = form.get("token");
-    const callback = form.get("callback");
-    if (!token || !callback?.startsWith("/verify-email?") || callback.startsWith("//")) {
-      throw new ForbiddenError("Invalid verification request");
-    }
-    url.pathname = "/api/auth/verify-email";
-    url.search = new URLSearchParams({
-      token,
-      callbackURL: new URL(callback, config.WEB_URL).toString(),
-    }).toString();
-  }
-
-  const headers = new Headers();
-  for (const [key, value] of Object.entries(request.headers)) {
-    if (value === undefined) continue;
-    headers.set(key, Array.isArray(value) ? value.join(", ") : String(value));
-  }
-  // #538: overwrite whatever x-forwarded-for the client sent with Fastify's
-  // own trust-aware resolution (`request.ip`, honoring `config.trustProxy`)
-  // so Better Auth's rate limiter (auth.ts) can't be spoofed by a client
-  // forging that header when the API isn't actually behind a proxy.
-  headers.set("x-forwarded-for", request.ip);
-
-  const init: RequestInit = { method: verifying ? "GET" : request.method, headers };
-  const hasBody =
-    !verifying && !["GET", "HEAD"].includes(request.method) && Buffer.isBuffer(request.body);
-  if (hasBody) init.body = new Uint8Array(request.body as Buffer);
-
-  const webRequest = new Request(url, init);
-  const response = await auth.handler(webRequest);
+  const response = await auth.handler(buildAuthRequest(request, verifying));
 
   // Keep a non-sensitive operational signal for the admin fixture dashboard.
   // This records only successful sign-ins for the current synthetic account;
   // a telemetry failure must never turn a successful login into a 500.
-  if (isEmailSignIn && attemptedSignInEmail && response.ok) {
+  if (attemptedSignInEmail && response.ok) {
     await recordReviewFixtureAuthentication(pool, attemptedSignInEmail, request.ip).catch((error) =>
       request.log.warn({ err: error }, "review fixture sign-in record failed"),
     );
@@ -219,17 +162,7 @@ async function betterAuthPassthrough(
 
   reply.status(response.status);
   response.headers.forEach((value, key) => {
-    // Fastify sets its own; letting Better Auth's through as-is is fine for
-    // everything else (set-cookie, content-type, etc.)
-    if (key.toLowerCase() === "content-length") return;
-    reply.header(key, value);
-    // #538: Better Auth's own rate-limiter (auth.ts's `rateLimit` option)
-    // rejects with its own `X-Retry-After` header, bypassing our error
-    // handler's `retry-after` (app.ts) entirely — normalize it to the same
-    // header every other rate limit in this app uses (and the one CORS
-    // actually exposes cross-origin, see app.ts's `exposedHeaders`), so
-    // clients handle 429s from any endpoint the same way.
-    if (key.toLowerCase() === "x-retry-after") reply.header("retry-after", value);
+    copyAuthResponseHeader(reply, key, value);
   });
 
   const buf = Buffer.from(await response.arrayBuffer());
@@ -240,6 +173,80 @@ async function betterAuthPassthrough(
   return reply.send(buf.length > 0 ? buf : null);
 }
 
+async function attachReviewFixtureContext(request: FastifyRequest, email: string): Promise<void> {
+  const fixture = await findReviewFixtureByEmail(pool, email).catch((error) => {
+    request.log.warn({ err: error }, "review fixture lookup failed");
+    return null;
+  });
+  if (fixture) request.reviewFixtureContext = fixture;
+}
+
+// #559: one attacked account must not consume the shared venue IP's whole
+// sign-in budget. Apply a stricter distributed counter to the normalized
+// account identifier before Better Auth applies its generous IP ceiling.
+// Hashing keeps email addresses out of Valkey keys and operational tooling.
+async function limitSignInAccount(email: string): Promise<void> {
+  const accountKey = createHash("sha256").update(email).digest("hex");
+  const accountLimit = await consumeRateLimit("auth-sign-in-account", accountKey, {
+    windowSeconds: 300,
+    max: 10,
+  });
+  if (!accountLimit.allowed) {
+    throw new TooManyRequestsError(
+      "Too many requests — try again later.",
+      accountLimit.retryAfterSeconds,
+    );
+  }
+}
+
+function rewriteToVerificationGet(request: FastifyRequest, url: URL): void {
+  const form = Buffer.isBuffer(request.body)
+    ? new URLSearchParams(request.body.toString("utf8"))
+    : new URLSearchParams();
+  const token = form.get("token");
+  const callback = form.get("callback");
+  if (!token || !callback?.startsWith("/verify-email?") || callback.startsWith("//")) {
+    throw new ForbiddenError("Invalid verification request");
+  }
+  url.pathname = "/api/auth/verify-email";
+  url.search = new URLSearchParams({
+    token,
+    callbackURL: new URL(callback, config.WEB_URL).toString(),
+  }).toString();
+}
+
+function buildAuthRequest(request: FastifyRequest, verifying: boolean): Request {
+  const host = request.headers.host ?? "localhost";
+  const url = new URL(request.url, `http://${host}`);
+  if (verifying) rewriteToVerificationGet(request, url);
+
+  const headers = requestHeaders(request);
+  // #538: overwrite whatever x-forwarded-for the client sent with Fastify's
+  // own trust-aware resolution (`request.ip`, honoring `config.trustProxy`)
+  // so Better Auth's rate limiter (auth.ts) can't be spoofed by a client
+  // forging that header when the API isn't actually behind a proxy.
+  headers.set("x-forwarded-for", request.ip);
+
+  const init: RequestInit = { method: verifying ? "GET" : request.method, headers };
+  const hasBody =
+    !verifying && !["GET", "HEAD"].includes(request.method) && Buffer.isBuffer(request.body);
+  if (hasBody) init.body = new Uint8Array(request.body as Buffer);
+  return new Request(url, init);
+}
+
+function copyAuthResponseHeader(reply: FastifyReply, key: string, value: string): void {
+  const name = key.toLowerCase();
+  // Fastify sets its own; letting Better Auth's through as-is is fine for
+  // everything else (set-cookie, content-type, etc.)
+  if (name === "content-length") return;
+  reply.header(key, value);
+  // #538: Better Auth's own rate-limiter rejects with `X-Retry-After`,
+  // bypassing our error handler's `retry-after` (app.ts); normalize it so
+  // clients handle 429s from any endpoint the same way (CORS exposes it,
+  // see app.ts's `exposedHeaders`).
+  if (name === "x-retry-after") reply.header("retry-after", value);
+}
+
 /**
  * Fields of an auth request body, read the way Better Auth reads it: sign-in and
  * sign-up also accept form encoding, so the account limit and the pending-account
@@ -248,27 +255,31 @@ async function betterAuthPassthrough(
 function authBody(request: FastifyRequest): Record<string, unknown> | null {
   const { body } = request;
   if (!Buffer.isBuffer(body)) {
-    return typeof body === "object" && body !== null ? (body as Record<string, unknown>) : null;
+    return asRecord(body);
   }
   // TextDecoder drops a byte-order mark, as Request.json() does.
   const text = new TextDecoder().decode(body);
-  const contentType = (request.headers["content-type"] ?? "").toLowerCase();
-  if (
-    !/^application\/([a-z0-9.+-]*\+)?json/.test(contentType) &&
-    contentType.includes("application/x-www-form-urlencoded")
-  ) {
+  if (isFormEncoded((request.headers["content-type"] ?? "").toLowerCase())) {
     // Better Auth keeps the last of repeated keys.
     return Object.fromEntries(new URLSearchParams(text));
   }
   try {
-    const parsed: unknown = JSON.parse(text);
-    return typeof parsed === "object" && parsed !== null
-      ? (parsed as Record<string, unknown>)
-      : null;
+    return asRecord(JSON.parse(text));
   } catch {
     // Better Auth owns malformed-body validation and its public error shape.
     return null;
   }
+}
+
+function isFormEncoded(contentType: string): boolean {
+  return (
+    !/^application\/([a-z0-9.+-]*\+)?json/.test(contentType) &&
+    contentType.includes("application/x-www-form-urlencoded")
+  );
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : null;
 }
 
 function emailFromAuthBody(request: FastifyRequest): string | null {
@@ -329,14 +340,7 @@ async function requireRevokeReauthentication(request: FastifyRequest): Promise<v
   if (!session || session.fresh) return;
   const userId = session.user_id;
 
-  let password: unknown;
-  try {
-    password = Buffer.isBuffer(request.body)
-      ? (JSON.parse(request.body.toString("utf8")) as { password?: unknown }).password
-      : undefined;
-  } catch {
-    password = undefined;
-  }
+  const password = revokePasswordFromBody(request);
   if (typeof password !== "string" || password === "") {
     throw new BadRequestError("Re-enter your current password to continue.", {
       code: "session_revoke_reauthentication_required",
@@ -353,6 +357,15 @@ async function requireRevokeReauthentication(request: FastifyRequest): Promise<v
     throw new BadRequestError("The current password is incorrect.", {
       code: "session_revoke_reauthentication_invalid",
     });
+  }
+}
+
+function revokePasswordFromBody(request: FastifyRequest): unknown {
+  if (!Buffer.isBuffer(request.body)) return undefined;
+  try {
+    return (JSON.parse(request.body.toString("utf8")) as { password?: unknown }).password;
+  } catch {
+    return undefined;
   }
 }
 
