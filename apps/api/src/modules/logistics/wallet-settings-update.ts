@@ -93,6 +93,64 @@ export async function resetWalletSettings(actorId: number): Promise<WalletSettin
   await syncWalletSettings();
   return readWalletSettings();
 }
+const UPLOAD_REJECTED = "Upload a PNG, JPEG, or WebP image under 5 MB and 20 megapixels";
+const MAX_INPUT_PIXELS = 20_000_000;
+
+type ArtworkSource = { scale: WalletArtworkScale; bytes: Buffer };
+
+function artworkSources(
+  slot: WalletArtworkSlot,
+  files: Partial<Record<WalletArtworkScale, Buffer>>,
+): ArtworkSource[] {
+  const sources = Object.entries(files)
+    .map(([scale, bytes]) => ({ scale: Number(scale) as WalletArtworkScale, bytes }))
+    .filter((item): item is ArtworkSource => !!item.bytes);
+  const onlyBaseScale = !slot.startsWith("apple");
+  if (!sources.length || (onlyBaseScale && sources.some((item) => item.scale !== 1)))
+    throw new BadRequestError("Choose an image");
+  return sources;
+}
+
+async function assertSupportedImage(bytes: Buffer): Promise<void> {
+  const metadata = await sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS }).metadata();
+  if (!["png", "jpeg", "webp"].includes(metadata.format ?? "") || (metadata.pages ?? 1) > 1)
+    throw new Error("Unsupported image");
+}
+
+async function normalizeArtwork(
+  slot: WalletArtworkSlot,
+  sources: ArtworkSource[],
+  files: Partial<Record<WalletArtworkScale, Buffer>>,
+): Promise<{ scale: number; bytes: Buffer }[]> {
+  const { width, height } = WALLET_ARTWORK_DIMENSIONS[slot];
+  const scales = slot.startsWith("apple") ? ([1, 2, 3] as const) : ([1] as const);
+  const fit = slot.endsWith("Strip") || slot.endsWith("Hero") ? "cover" : "contain";
+  try {
+    for (const source of sources) await assertSupportedImage(source.bytes);
+    const fallback = sources.reduce(
+      (best, source) => (source.scale > best.scale ? source : best),
+      sources[0]!,
+    );
+    const normalized: { scale: number; bytes: Buffer }[] = [];
+    for (const scale of scales) {
+      const bytes = await sharp(files[scale] ?? fallback.bytes, {
+        limitInputPixels: MAX_INPUT_PIXELS,
+      })
+        .rotate()
+        .resize(width * scale, height * scale, {
+          fit,
+          background: { r: 0, g: 0, b: 0, alpha: 0 },
+        })
+        .png()
+        .toBuffer();
+      normalized.push({ scale, bytes });
+    }
+    return normalized;
+  } catch {
+    throw new BadRequestError(UPLOAD_REJECTED);
+  }
+}
+
 export async function uploadWalletArtwork(
   actorId: number,
   slot: WalletArtworkSlot,
@@ -101,41 +159,8 @@ export async function uploadWalletArtwork(
   await assertRealOperator(actorId);
   const files = Buffer.isBuffer(input) ? { 1: input } : input;
   const id = randomUUID();
-  const { width, height } = WALLET_ARTWORK_DIMENSIONS[slot];
-  const scales = slot.startsWith("apple") ? ([1, 2, 3] as const) : ([1] as const);
-  const sources = Object.entries(files)
-    .map(([scale, bytes]) => ({ scale: Number(scale) as WalletArtworkScale, bytes }))
-    .filter((item): item is { scale: WalletArtworkScale; bytes: Buffer } => !!item.bytes);
-  if (!sources.length || (!slot.startsWith("apple") && sources.some((item) => item.scale !== 1)))
-    throw new BadRequestError("Choose an image");
-  const normalized: { scale: number; bytes: Buffer }[] = [];
-  try {
-    for (const source of sources) {
-      const metadata = await sharp(source.bytes, { limitInputPixels: 20_000_000 }).metadata();
-      if (!["png", "jpeg", "webp"].includes(metadata.format ?? "") || (metadata.pages ?? 1) > 1)
-        throw new Error("Unsupported image");
-    }
-    const fallback = sources.reduce(
-      (best, source) => (source.scale > best.scale ? source : best),
-      sources[0]!,
-    );
-    for (const scale of scales) {
-      const bytes = files[scale] ?? fallback.bytes;
-      normalized.push({
-        scale,
-        bytes: await sharp(bytes, { limitInputPixels: 20_000_000 })
-          .rotate()
-          .resize(width * scale, height * scale, {
-            fit: slot.endsWith("Strip") || slot.endsWith("Hero") ? "cover" : "contain",
-            background: { r: 0, g: 0, b: 0, alpha: 0 },
-          })
-          .png()
-          .toBuffer(),
-      });
-    }
-  } catch {
-    throw new BadRequestError("Upload a PNG, JPEG, or WebP image under 5 MB and 20 megapixels");
-  }
+  const sources = artworkSources(slot, files);
+  const normalized = await normalizeArtwork(slot, sources, files);
   for (const image of normalized)
     await putObject(`wallet/${id}/${image.scale}.png`, image.bytes, "image/png");
   await withTransaction(async (client) => {
