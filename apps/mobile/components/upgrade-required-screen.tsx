@@ -1,5 +1,4 @@
 import { MASCOT_BACKGROUNDS } from "@hackos/shared/mascot-avatars";
-import { nativeBuildVersion } from "expo-application";
 import { useEffect } from "react";
 import { Image, Linking, Platform, Text, View } from "react-native";
 import Animated, {
@@ -24,11 +23,6 @@ import { colors, radius, space, type } from "@/theme";
 
 const MASCOT_SIZE = 168;
 const mascot = require("@hackos/shared/assets/avatars/emilia-center.png");
-
-/** The installed version and build, for the person and for support to read off a screenshot. */
-const installedVersion = nativeBuildVersion
-  ? `${appVersionLabel} (${nativeBuildVersion})`
-  : appVersionLabel;
 
 /** The cloud as overlapping circles `[x, y, r]`, and the two puffs that lead to it. */
 const CLOUD = [
@@ -126,7 +120,7 @@ export function UpgradeRequiredScreen() {
             testID="upgrade-required-action"
           />
           <PressableFeedback
-            accessibilityLabel={installedVersion}
+            accessibilityLabel={appVersionLabel}
             feedback="opacity"
             hitSlop={10}
             onPress={revealDeveloperMode}
@@ -141,7 +135,7 @@ export function UpgradeRequiredScreen() {
                 textAlign: "center",
               }}
             >
-              {installedVersion}
+              {appVersionLabel}
             </Text>
           </PressableFeedback>
         </View>
