@@ -424,7 +424,6 @@ export function ActivitiesScreen({
                         error={loadError}
                         message={t("requestError")}
                         onRetry={() => void refresh()}
-                        retrying={loading || refreshing}
                       />
                     ) : null}
                     {syncError && isSyncConflict(syncError) ? (
@@ -432,7 +431,6 @@ export function ActivitiesScreen({
                         error={new Error(syncError.message)}
                         message={t("scannerSyncRejected")}
                         onRetry={() => void sync.sync()}
-                        retrying={sync.syncing}
                       />
                     ) : null}
                     {showStale ? <StaleDataBanner updatedAt={sync.lastSync} /> : null}
@@ -447,7 +445,6 @@ export function ActivitiesScreen({
                     error={loadError ?? unreachable}
                     message={t("requestError")}
                     onRetry={() => void refresh()}
-                    retrying={loading || refreshing}
                   />
                 ) : filtering ? (
                   <EmptyState

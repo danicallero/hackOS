@@ -46,7 +46,7 @@ async function attendee(options: { sponsor?: boolean } = {}): Promise<number> {
 async function meal(
   options: {
     startsInHours?: number;
-    audiences?: string[];
+    rsvp?: boolean;
     visibility?: "shown" | "hidden";
     category?: string;
     name?: string;
@@ -55,7 +55,6 @@ async function meal(
   const pool = await db();
   await seedEventConfig(pool);
   const startsAt = new Date(Date.now() + (options.startsInHours ?? 72) * HOUR);
-  const audiences = options.audiences ?? ["sponsor"];
   const { rows: schedule } = await pool.query(
     `INSERT INTO schedule (title, starts_at, ends_at, visibility, audiences)
      VALUES ($1, $2, $3, $4, $5) RETURNING id`,
@@ -63,8 +62,8 @@ async function meal(
       options.name ?? "Lunch",
       startsAt,
       new Date(startsAt.getTime() + HOUR),
-      audiences.length === 0 ? "hidden" : (options.visibility ?? "shown"),
-      audiences,
+      options.visibility ?? "shown",
+      [],
     ],
   );
   const { rows } = await pool.query(
@@ -76,7 +75,7 @@ async function meal(
   await pool.query(
     `INSERT INTO activity_rsvp_settings (activity_id, event_key, enabled, kinds)
      SELECT $1, event_key, $2, ARRAY['sponsor'] FROM event_config WHERE id = 1`,
-    [rows[0].id, audiences.includes("sponsor") || audiences.length === 0],
+    [rows[0].id, options.rsvp ?? true],
   );
   return rows[0].id;
 }
@@ -144,11 +143,10 @@ describe("GET /api/me/meal-plan (#933)", () => {
   it("lists sponsor meals only, flagging locked ones", async () => {
     const sponsor = await attendee({ sponsor: true });
     const sponsorMeal = await meal({ name: "Sponsor lunch" });
-    const sharedMeal = await meal({ name: "Dinner", audiences: ["participant", "sponsor"] });
-    // No audiences means staff-only in the schedule: never offered to sponsors.
-    await meal({ name: "Staff dinner", audiences: [] });
+    const sharedMeal = await meal({ name: "Dinner" });
+    await meal({ name: "Staff dinner", visibility: "hidden" });
     const soonMeal = await meal({ name: "Breakfast", startsInHours: 2 });
-    await meal({ name: "Participant lunch", audiences: ["participant"] });
+    await meal({ name: "Participant lunch", rsvp: false });
     await meal({ name: "Unpublished", visibility: "hidden" });
     await meal({ name: "Workshop", category: "activity" });
     const pastMeal = await meal({ name: "Past", startsInHours: -5 });
@@ -264,8 +262,8 @@ describe("PUT /api/me/meal-plan (#933)", () => {
   it("ignores meals that stopped being offered since the list was loaded", async () => {
     const sponsor = await attendee({ sponsor: true });
     const lunch = await meal();
-    const withdrawn = await meal({ audiences: ["participant"] });
-    const staffOnly = await meal({ audiences: [] });
+    const withdrawn = await meal({ rsvp: false });
+    const staffOnly = await meal({ visibility: "hidden" });
 
     const res = await putPlan(sponsor, [
       { activityId: lunch, attending: true },

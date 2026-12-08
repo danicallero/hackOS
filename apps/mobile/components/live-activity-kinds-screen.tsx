@@ -76,18 +76,10 @@ export function LiveActivityKindsScreen() {
       >
         {kinds.loading && !kinds.ready ? <RequestFeedback loading /> : null}
         {kinds.error ? (
-          <RequestFeedback
-            error={kinds.error}
-            onRetry={() => void kinds.load()}
-            retrying={kinds.loading}
-          />
+          <RequestFeedback error={kinds.error} onRetry={() => void kinds.load()} />
         ) : null}
         {kinds.actionError ? (
-          <RequestFeedback
-            error={kinds.actionError}
-            onRetry={kinds.retry}
-            retrying={kinds.ordering || kinds.busyKind !== null}
-          />
+          <RequestFeedback error={kinds.actionError} onRetry={kinds.retry} />
         ) : null}
         {kinds.ready && !kinds.error && kinds.kinds.length === 0 ? (
           <EmptyState icon="bell" title={t("scannerNoResults")} />

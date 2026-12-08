@@ -1,7 +1,6 @@
 import type { Language } from "./locale.js";
-export const SCHEDULE_AUDIENCES = ["sponsor", "participant", "mentor"] as const;
-/** An attendance audience, or a publicly visible role as `role:<id>` (H59). */
-export type ScheduleAudience = (typeof SCHEDULE_AUDIENCES)[number] | `role:${number}`;
+/** A publicly visible role as `role:<id>`; an item without audience is for everyone (H59). */
+export type ScheduleAudience = `role:${number}`;
 export const roleAudienceId = (audience: string): number | null =>
   /^role:[1-9][0-9]*$/.test(audience) ? Number(audience.slice(5)) : null;
 const LANGUAGES: Language[] = ["es", "gl", "en"];
@@ -18,7 +17,7 @@ export interface ScheduleInput {
   audiences: ScheduleAudience[];
   contactNote: string | null;
   notes: string | null;
-  /** Opt-in attendee Live Activity; only an item with an audience can have it (#966). */
+  /** Opt-in attendee Live Activity (#966). */
   liveActivityAudience?: boolean;
   /** Replace-all speakers (order = display order) and linked companies. */
   speakerUserIds?: number[];

@@ -15,7 +15,7 @@ const mockActivity = {
   type: "talk",
   startsAt: "2026-08-29T20:00:00.000Z",
   endsAt: "2026-08-29T21:00:00.000Z",
-  audiences: ["participant"],
+  audiences: [],
   primaryLanguage: "en",
   titleI18n: {},
   descriptionI18n: {},
@@ -50,6 +50,7 @@ jest.mock("@/components/glass-view", () => ({
 jest.mock("@/components/native-ui", () => ({
   EmptyState: () => null,
   LegacyHeaderIconButton: () => null,
+  Separator: () => null,
 }));
 jest.mock("@/components/RequestFeedback", () => ({
   RequestFeedback: ({ error, onRetry }: { error?: Error | null; onRetry?: () => void }) =>
@@ -88,6 +89,7 @@ jest.mock("@/lib/schedule", () => ({
   scheduleLiveStatus: () => null,
   collapseBlankLines: (value: string) => value,
   fetchAdminSchedule: (...args: unknown[]) => mockFetchAdminSchedule(...args),
+  fetchScheduleAudienceRoles: () => Promise.resolve([{ id: 7, name: "Sponsor" }]),
   fetchPublicSchedule: jest.fn(),
   resolveScheduleText: (value: { title: string; description: string | null }) => ({
     title: value.title,

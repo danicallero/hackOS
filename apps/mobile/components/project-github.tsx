@@ -73,9 +73,7 @@ export function ProjectGithubLink({
   }
 
   if (!status?.configured)
-    return error ? (
-      <RequestFeedback error={error} onRetry={() => void load()} retrying={busy} />
-    ) : null;
+    return error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null;
   const { link } = status;
   if (locked && !link) return repoUrl ? <ProjectRepoRow url={repoUrl} /> : null;
   return (
@@ -117,7 +115,7 @@ export function ProjectGithubLink({
           />
         </>
       )}
-      {error ? <RequestFeedback error={error} onRetry={() => void load()} retrying={busy} /> : null}
+      {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
     </Section>
   );
 }

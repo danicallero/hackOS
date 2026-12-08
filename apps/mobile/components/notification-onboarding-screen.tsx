@@ -129,9 +129,7 @@ export default function NotificationOnboardingScreen() {
         )}
 
         {saving ? <RequestFeedback loading compact /> : null}
-        {saveError ? (
-          <RequestFeedback error={saveError} onRetry={() => void save()} retrying={saving} />
-        ) : null}
+        {saveError ? <RequestFeedback error={saveError} onRetry={() => void save()} /> : null}
       </ScrollView>
 
       <FloatingGlassButton

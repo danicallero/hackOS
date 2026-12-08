@@ -9,7 +9,6 @@ import { ACTIVITY_KINDS, isMealActivityKind } from "@hackos/shared/activity-kind
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import {
   prepareScheduleSubmission,
-  SCHEDULE_AUDIENCES,
   type ScheduleAudience,
   scheduleItemToForm as sharedScheduleItemToForm,
 } from "@hackos/shared/schedule-form";
@@ -32,7 +31,6 @@ import {
   type RsvpSaveController,
 } from "@/components/onboarding/catering-settings";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -63,7 +61,6 @@ import { toast } from "@/lib/toast";
 import type { Language } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ScheduleLinksFields } from "./schedule-links-fields";
-import { scheduleAudienceLabel } from "./schedule-model";
 
 const LANGUAGES = ["es", "gl", "en"] as const;
 
@@ -81,7 +78,7 @@ export const EMPTY_SCHEDULE_FORM: ScheduleInput = {
   endsAt: "",
   visibility: "hidden",
   publishAt: null,
-  // Unchecked/empty is a valid state and means staff-only (H59) — no default audience.
+  // No audience means everyone (H59).
   audiences: [],
   liveActivityAudience: false,
   contactNote: "",
@@ -143,8 +140,7 @@ export function cleanScheduleForm(form: ScheduleInput): ScheduleInput {
     visibility: form.visibility,
     publishAt: form.publishAt ? fromDatetimeLocal(form.publishAt) : null,
     audiences: form.audiences ?? [],
-    // #966: only an item with an audience can show it a Live Activity.
-    liveActivityAudience: (form.audiences ?? []).length > 0 && form.liveActivityAudience === true,
+    liveActivityAudience: form.liveActivityAudience === true,
     contactNote: form.contactNote?.trim() || null,
     notes: form.notes?.trim() || null,
     speakerUserIds: form.speakerUserIds ?? [],
@@ -379,33 +375,9 @@ export function ScheduleFormModal({
   const hasAnyTitle =
     values.title.trim() !== "" ||
     Object.values(translations).some((translation) => translation?.title?.trim());
-  const isParticipant = (values.audiences ?? []).includes("participant");
   const isMeal = isMealActivityKind(values.type);
   const rsvpInvalid = (rsvpEnabled && rsvpRoleIds.length === 0) || rsvpController?.invalid === true;
-  // An item with no audience tag is staff-only, full stop — visibility/publishAt
-  // describe when a *tagged* audience gets to see an item, so they're meaningless
-  // (and the API silently forces them back to hidden/null) without one (H59 follow-up).
-  const hasAudience = (values.audiences ?? []).length > 0;
   const audienceRoles = useAudienceRoles();
-
-  function toggleAudience(audience: ScheduleAudience, checked: boolean) {
-    setValues((v) => {
-      const current = new Set(v.audiences ?? []);
-      if (checked) current.add(audience);
-      else current.delete(audience);
-      // Only a participant-visible item can be scanner-registrable (H59).
-      const requiresScan = audience === "participant" && !checked ? false : v.requiresScan;
-      const next = { ...v, audiences: Array.from(current), requiresScan };
-      // Mirror the API's own normalization immediately so the form never shows
-      // a "Shown"/scheduled-publish state that's about to become a no-op.
-      if (next.audiences.length === 0) {
-        next.visibility = "hidden";
-        next.publishAt = null;
-        setScheduledPublish(false);
-      }
-      return next;
-    });
-  }
 
   return (
     <SidePanelEditor
@@ -429,174 +401,155 @@ export function ScheduleFormModal({
         </>
       }
     >
-      <div className="space-y-5">
-        <Field
-          id="schedule-title"
-          label={`${t("titleLabel")} · ${languageTag(accountLanguage, t)}`}
-        >
-          <Input
+      <div className="space-y-6">
+        <div className="space-y-5">
+          <Field
             id="schedule-title"
-            value={values.title}
-            onChange={(e) => setValues((v) => ({ ...v, title: e.target.value }))}
-            placeholder={t("openingCeremonyPlaceholder")}
-          />
-        </Field>
-
-        <Field
-          id="schedule-description"
-          label={`${t("descriptionLabel")} · ${languageTag(accountLanguage, t)}`}
-        >
-          <Textarea
-            id="schedule-description"
-            value={values.description ?? ""}
-            onChange={(e) => setValues((v) => ({ ...v, description: e.target.value }))}
-            placeholder={t("visibleInPublicAgenda")}
-          />
-        </Field>
-
-        <div className="grid gap-3">
-          <Field id="schedule-starts" label={t("colStarts")} className="min-w-0">
-            <DateTimeInput
-              id="schedule-starts"
-              value={values.startsAt}
-              onChange={(startsAt) => setValues((v) => ({ ...v, startsAt }))}
-            />
-          </Field>
-          <Field id="schedule-ends" label={t("endsLabel")} className="min-w-0">
-            <DateTimeInput
-              id="schedule-ends"
-              value={values.endsAt}
-              onChange={(endsAt) => setValues((v) => ({ ...v, endsAt }))}
-            />
-          </Field>
-          <Field id="schedule-location" label={t("locationLabel")} className="min-w-0">
+            label={`${t("titleLabel")} · ${languageTag(accountLanguage, t)}`}
+          >
             <Input
-              id="schedule-location"
-              value={values.location ?? ""}
-              onChange={(e) => setValues((v) => ({ ...v, location: e.target.value }))}
-              placeholder={t("mainHallPlaceholder")}
+              id="schedule-title"
+              value={values.title}
+              onChange={(e) => setValues((v) => ({ ...v, title: e.target.value }))}
+              placeholder={t("openingCeremonyPlaceholder")}
             />
           </Field>
 
-          <Field id="schedule-type" label={t("colType")}>
-            <Select
-              value={values.type ?? "activity"}
-              onValueChange={(type) => {
-                setValues((v) => ({
-                  ...v,
-                  type,
-                  requiresScan: isMealActivityKind(type) || v.requiresScan,
-                }));
-              }}
-            >
-              <SelectTrigger id="schedule-type" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {ACTIVITY_KINDS.map((type) => (
-                  <SelectItem key={type} value={type}>
-                    {scheduleTypeLabel(type, t)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field id="schedule-starts" label={t("colStarts")} className="min-w-0">
+              <DateTimeInput
+                id="schedule-starts"
+                value={values.startsAt}
+                onChange={(startsAt) => setValues((v) => ({ ...v, startsAt }))}
+              />
+            </Field>
+            <Field id="schedule-ends" label={t("endsLabel")} className="min-w-0">
+              <DateTimeInput
+                id="schedule-ends"
+                value={values.endsAt}
+                onChange={(endsAt) => setValues((v) => ({ ...v, endsAt }))}
+              />
+            </Field>
+            <Field id="schedule-type" label={t("colType")} className="min-w-0">
+              <Select
+                value={values.type ?? "activity"}
+                onValueChange={(type) => {
+                  setValues((v) => ({
+                    ...v,
+                    type,
+                    requiresScan: isMealActivityKind(type) || v.requiresScan,
+                  }));
+                }}
+              >
+                <SelectTrigger id="schedule-type" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {ACTIVITY_KINDS.map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {scheduleTypeLabel(type, t)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field id="schedule-location" label={t("locationLabel")} className="min-w-0">
+              <Input
+                id="schedule-location"
+                value={values.location ?? ""}
+                onChange={(e) => setValues((v) => ({ ...v, location: e.target.value }))}
+                placeholder={t("mainHallPlaceholder")}
+              />
+            </Field>
+          </div>
+
+          <Field
+            id="schedule-description"
+            label={`${t("descriptionLabel")} · ${languageTag(accountLanguage, t)}`}
+          >
+            <Textarea
+              id="schedule-description"
+              value={values.description ?? ""}
+              onChange={(e) => setValues((v) => ({ ...v, description: e.target.value }))}
+              placeholder={t("visibleInPublicAgenda")}
+            />
           </Field>
         </div>
 
         <div className="space-y-5 border-t pt-5">
           <Field id="schedule-audiences" label={t("audienceLabel")}>
-            <p className="text-muted-foreground -mt-1 text-xs">{t("staffSeeAllHint")}</p>
             <MultiSelect
               id="schedule-audiences"
               inDialog
-              options={[
-                ...SCHEDULE_AUDIENCES.map((audience) => ({
-                  value: audience,
-                  label: scheduleAudienceLabel(audience, t),
-                })),
-                ...audienceRoles.roles.map((role) => ({
-                  value: `role:${role.id}`,
-                  label: role.name,
-                })),
-              ]}
+              options={audienceRoles.roles.map((role) => ({
+                value: `role:${role.id}`,
+                label: role.name,
+              }))}
               value={values.audiences ?? []}
-              onChange={(next) => {
-                const current = values.audiences ?? [];
-                for (const audience of new Set([...current, ...next]) as Set<ScheduleAudience>) {
-                  const was = current.includes(audience);
-                  const now = next.includes(audience);
-                  if (was !== now) toggleAudience(audience, now);
-                }
-              }}
-              placeholder={t("audienceStaffOnly")}
+              onChange={(next) =>
+                setValues((v) => ({ ...v, audiences: next as ScheduleAudience[] }))
+              }
+              placeholder={t("audienceEveryone")}
             />
           </Field>
 
-          {isParticipant && (
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="requires-scan"
-                checked={isMeal || values.requiresScan === true}
-                disabled={isMeal}
-                onCheckedChange={(checked) =>
-                  setValues((v) => ({ ...v, requiresScan: checked === true }))
-                }
-              />
-              <Label htmlFor="requires-scan" className="font-normal">
-                {t("registrableByScanner")}
-                {isMeal ? t("mealsAlwaysRegistrable") : ""}
-              </Label>
-            </div>
-          )}
+          <PublicationControls
+            id="schedule-publication"
+            visibility={values.visibility}
+            hiddenValue="hidden"
+            publishedValue="shown"
+            hiddenLabel={t("hiddenOption")}
+            publishedLabel={t("shownOption")}
+            visibilityLabel={t("colVisibility")}
+            scheduleLabel={t("schedulePublicationLabel")}
+            publishAtLabel={t("publishAtLabel")}
+            scheduled={scheduledPublish}
+            publishAt={values.publishAt ?? ""}
+            onVisibilityChange={(visibility) => {
+              setValues((v) => ({
+                ...v,
+                visibility,
+                publishAt: visibility === "shown" ? null : v.publishAt,
+              }));
+              if (visibility === "shown") setScheduledPublish(false);
+            }}
+            onScheduledChange={(scheduled) => {
+              setScheduledPublish(scheduled);
+              setValues((v) => ({
+                ...v,
+                publishAt: scheduled ? toDatetimeLocal(new Date().toISOString()) : null,
+              }));
+            }}
+            onPublishAtChange={(publishAt) =>
+              setValues((v) => ({ ...v, publishAt: publishAt || null }))
+            }
+          />
 
-          {hasAudience && (
-            <div className="flex items-center justify-between gap-3">
-              <Label htmlFor="live-activity-audience" className="font-normal">
-                {t("liveActivityAudienceLabel")}
-              </Label>
-              <Switch
-                id="live-activity-audience"
-                checked={values.liveActivityAudience === true}
-                onCheckedChange={(checked) =>
-                  setValues((v) => ({ ...v, liveActivityAudience: checked }))
-                }
-              />
-            </div>
-          )}
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="requires-scan" className="font-normal">
+              {t("registrableByScanner")}
+              {isMeal ? t("mealsAlwaysRegistrable") : ""}
+            </Label>
+            <Switch
+              id="requires-scan"
+              checked={isMeal || values.requiresScan === true}
+              disabled={isMeal}
+              onCheckedChange={(checked) => setValues((v) => ({ ...v, requiresScan: checked }))}
+            />
+          </div>
 
-          {hasAudience && (
-            <PublicationControls
-              id="schedule-publication"
-              visibility={values.visibility}
-              hiddenValue="hidden"
-              publishedValue="shown"
-              hiddenLabel={t("hiddenOption")}
-              publishedLabel={t("shownOption")}
-              visibilityLabel={t("colVisibility")}
-              scheduleLabel={t("schedulePublicationLabel")}
-              publishAtLabel={t("publishAtLabel")}
-              scheduled={scheduledPublish}
-              publishAt={values.publishAt ?? ""}
-              onVisibilityChange={(visibility) => {
-                setValues((v) => ({
-                  ...v,
-                  visibility,
-                  publishAt: visibility === "shown" ? null : v.publishAt,
-                }));
-                if (visibility === "shown") setScheduledPublish(false);
-              }}
-              onScheduledChange={(scheduled) => {
-                setScheduledPublish(scheduled);
-                setValues((v) => ({
-                  ...v,
-                  publishAt: scheduled ? toDatetimeLocal(new Date().toISOString()) : null,
-                }));
-              }}
-              onPublishAtChange={(publishAt) =>
-                setValues((v) => ({ ...v, publishAt: publishAt || null }))
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="live-activity-audience" className="font-normal">
+              {t("liveActivityAudienceLabel")}
+            </Label>
+            <Switch
+              id="live-activity-audience"
+              checked={values.liveActivityAudience === true}
+              onCheckedChange={(checked) =>
+                setValues((v) => ({ ...v, liveActivityAudience: checked }))
               }
             />
-          )}
+          </div>
         </div>
 
         <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>

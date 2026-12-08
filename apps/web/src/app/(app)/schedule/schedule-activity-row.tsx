@@ -141,10 +141,6 @@ export function ActivityRow({
 
   async function saveType(next: string | null): Promise<boolean> {
     if (next === (item.type ?? null)) return true;
-    if (isMealActivityKind(next) && !(item.audiences ?? []).includes("participant")) {
-      toast.error(t("mealNeedsParticipantAudience"), t("toastActivityType"));
-      return false;
-    }
     try {
       const updated = await logisticsApi.updateSchedule(item.id, { type: next });
       onUpdate(updated);
@@ -156,18 +152,8 @@ export function ActivityRow({
   }
 
   async function saveAudiences(next: ScheduleAudience[]): Promise<boolean> {
-    if (isMealActivityKind(item.type) && !next.includes("participant")) {
-      toast.error(t("mealNeedsParticipantAudience"), t("toastActivityAudience"));
-      return false;
-    }
-    const requiresScan = next.includes("participant") ? item.requiresScan === true : false;
     try {
-      const updated = await logisticsApi.updateSchedule(item.id, {
-        audiences: next,
-        requiresScan,
-        // #966: an item without an audience cannot show a Live Activity.
-        ...(next.length === 0 && item.liveActivityAudience ? { liveActivityAudience: false } : {}),
-      });
+      const updated = await logisticsApi.updateSchedule(item.id, { audiences: next });
       onUpdate(updated);
       return true;
     } catch (err) {
@@ -229,16 +215,10 @@ export function ActivityRow({
   }
 
   const status = scheduleStatus(item);
-  // A staff-only item has no audience waiting to be revealed, and an item
-  // that's already shown has nothing left to schedule — in both cases
-  // publish_at is meaningless (the API forces it back to null for the first),
-  // so the cell reads instead of edits (H59).
-  const isStaffOnly = (item.audiences ?? []).length === 0;
-  const publishAtDisabledHint = isStaffOnly
-    ? t("publishDateStaffOnlyHint")
-    : item.visibility === "shown"
-      ? t("publishDateAlreadyShownHint")
-      : undefined;
+  // An item that's already shown has nothing left to schedule, so the cell
+  // reads instead of edits (H59).
+  const publishAtDisabledHint =
+    item.visibility === "shown" ? t("publishDateAlreadyShownHint") : undefined;
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: `item-${item.id}`,
     disabled: !canEdit,
@@ -264,10 +244,6 @@ export function ActivityRow({
           <EditableStatusCell
             item={item}
             status={status}
-            // Staff-only items are shown to staff unconditionally and the API
-            // rejects 'shown' on them — nothing to toggle (H59).
-            disabled={isStaffOnly}
-            disabledHint={isStaffOnly ? t("staffSeeAllHint") : undefined}
             fieldLabel={t("statusColumn")}
             onSave={saveVisibility}
           />
@@ -330,16 +306,8 @@ export function ActivityRow({
         return canEdit ? (
           <EditableScannableCell
             checked={item.requiresScan === true}
-            disabled={
-              isMealActivityKind(item.type) || !(item.audiences ?? []).includes("participant")
-            }
-            disabledHint={
-              isMealActivityKind(item.type)
-                ? t("mealsAlwaysRegistrable")
-                : !(item.audiences ?? []).includes("participant")
-                  ? t("scannableRequiresParticipant")
-                  : undefined
-            }
+            disabled={isMealActivityKind(item.type)}
+            disabledHint={isMealActivityKind(item.type) ? t("mealsAlwaysRegistrable") : undefined}
             fieldLabel={t("scheduleScannableColumn")}
             onSave={saveScannable}
           />
@@ -352,10 +320,6 @@ export function ActivityRow({
         return canEdit ? (
           <EditableScannableCell
             checked={item.liveActivityAudience === true}
-            disabled={(item.audiences ?? []).length === 0 && item.liveActivityAudience !== true}
-            disabledHint={
-              (item.audiences ?? []).length === 0 ? t("liveActivityRequiresAudience") : undefined
-            }
             fieldLabel={t("scheduleLiveActivityColumn")}
             errorTitle={t("toastActivityLiveActivity")}
             onSave={saveLiveActivity}

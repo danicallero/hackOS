@@ -24,11 +24,9 @@ import {
   type DiaryEntry,
   FavouritesToggle,
   PersonActions,
-  type SponsorCard,
   useDiaryMutations,
 } from "./diary-actions";
 import {
-  type DirectoryEntry,
   PersonMobileRow,
   type PersonRowModel,
   personColumns,

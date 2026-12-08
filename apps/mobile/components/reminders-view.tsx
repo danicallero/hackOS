@@ -132,15 +132,12 @@ export function ScheduleReminderSections({
   return (
     <>
       <StaleDataBanner updatedAt={staleSince} />
-      {error ? (
-        <RequestFeedback error={error} onRetry={() => void reload()} retrying={loading} />
-      ) : null}
+      {error ? <RequestFeedback error={error} onRetry={() => void reload()} /> : null}
       {notifications.error ? (
         <RequestFeedback
           error={notifications.error}
           message={t("scheduleReminderError")}
           onRetry={notifications.retry}
-          retrying={notifications.savingKey !== null}
         />
       ) : null}
 
@@ -238,14 +235,13 @@ export function ReminderPickerScreen({ kind }: { kind: string }) {
     >
       <StaleDataBanner updatedAt={staleSince} />
       {error && items.length > 0 ? (
-        <RequestFeedback error={error} onRetry={() => void reload()} retrying={loading} />
+        <RequestFeedback error={error} onRetry={() => void reload()} />
       ) : null}
       {notifications.error ? (
         <RequestFeedback
           error={notifications.error}
           message={t("scheduleReminderError")}
           onRetry={notifications.retry}
-          retrying={notifications.savingKey !== null}
         />
       ) : null}
       {!notifications.ready && notifications.error ? null : !notifications.ready ||

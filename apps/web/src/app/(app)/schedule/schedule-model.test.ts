@@ -34,10 +34,7 @@ function item(overrides: Partial<PublicScheduleItem> = {}): PublicScheduleItem {
     endsAt: "2026-07-22T14:00:00.000Z",
     visibility: "hidden",
     publishAt: null,
-    // Most fixtures below are about the audience-having visibility states
-    // (draft/scheduled/public); the staff-only branch (no audience tag) gets
-    // its own case below.
-    audiences: ["participant"],
+    audiences: ["role:15"],
     primaryLanguage: "es",
     titleI18n: {},
     descriptionI18n: {},
@@ -69,24 +66,14 @@ describe("scheduleStatus", () => {
     ]) {
       expect(scheduleStatus(item({ visibility: "shown", ...window }), NOW)).toBe("public");
       expect(scheduleStatus(item({ visibility: "hidden", ...window }), NOW)).toBe("draft");
-      expect(scheduleStatus(item({ audiences: [], ...window }), NOW)).toBe("staffOnly");
     }
   });
 
-  it("an item with no audience is always staffOnly, regardless of visibility/publishAt (H59 follow-up)", () => {
+  it("an item without audience follows its visibility like any other (H59)", () => {
     expect(
       scheduleStatus(item({ audiences: [], visibility: "hidden", publishAt: null }), NOW),
-    ).toBe("staffOnly");
-    // Never "draft"/"scheduled"/"public" even if those fields were somehow
-    // still set — the API itself forces them back to hidden/null the moment
-    // audiences goes empty (schedule_visibility_requires_audience),
-    // but the client-side status derivation stays defensive regardless.
-    expect(
-      scheduleStatus(
-        item({ audiences: [], visibility: "shown", publishAt: "2026-07-22T11:59:00.000Z" }),
-        NOW,
-      ),
-    ).toBe("staffOnly");
+    ).toBe("draft");
+    expect(scheduleStatus(item({ audiences: [], visibility: "shown" }), NOW)).toBe("public");
   });
 });
 
@@ -411,7 +398,7 @@ describe("ownerNames", () => {
 });
 
 describe("filterScheduleItems", () => {
-  const noFilter = { query: "", audienceFilter: new Set<never>(), staffOnlyFilter: false };
+  const noFilter = { query: "", audienceFilter: new Set<never>(), everyoneFilter: false };
 
   it("with no filters, returns every item sorted chronologically", () => {
     const a = item({ id: 1, startsAt: "2026-07-22T14:00:00.000Z" });
@@ -449,13 +436,13 @@ describe("filterScheduleItems", () => {
     ).toEqual([2]);
   });
 
-  it("staff-only items match only when staffOnlyFilter is set, ignoring audienceFilter", () => {
+  it("items without audience match only when everyoneFilter is set, ignoring audienceFilter", () => {
     const staffOnly = item({ id: 1, audiences: [] });
     expect(
       filterScheduleItems([staffOnly], {
         query: "",
-        audienceFilter: new Set(["participant"]),
-        staffOnlyFilter: false,
+        audienceFilter: new Set(["role:15"]),
+        everyoneFilter: false,
         kindFilter: new Set(),
       }),
     ).toEqual([]);
@@ -463,7 +450,7 @@ describe("filterScheduleItems", () => {
       filterScheduleItems([staffOnly], {
         query: "",
         audienceFilter: new Set(),
-        staffOnlyFilter: true,
+        everyoneFilter: true,
         kindFilter: new Set(),
       }),
     ).toEqual([staffOnly]);
@@ -482,15 +469,15 @@ describe("filterScheduleItems", () => {
 
   it("combines the audience and kind filters", () => {
     const items = [
-      item({ id: 1, type: "talk", audiences: ["mentor"] }),
-      item({ id: 2, type: "talk", audiences: ["participant"] }),
-      item({ id: 3, type: "meal", audiences: ["participant"] }),
+      item({ id: 1, type: "talk", audiences: ["role:14"] }),
+      item({ id: 2, type: "talk", audiences: ["role:15"] }),
+      item({ id: 3, type: "meal", audiences: ["role:15"] }),
     ];
     expect(
       filterScheduleItems(items, {
         query: "",
-        audienceFilter: new Set(["participant"]),
-        staffOnlyFilter: false,
+        audienceFilter: new Set(["role:15"]),
+        everyoneFilter: false,
         kindFilter: new Set(["talk"]),
       }).map((i) => i.id),
     ).toEqual([2]);

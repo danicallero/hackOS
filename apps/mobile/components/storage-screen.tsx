@@ -100,18 +100,13 @@ export default function StorageScreen() {
     >
       {usageLoading && !storageUsage ? <RequestFeedback loading /> : null}
       {usageError ? (
-        <RequestFeedback
-          error={usageError}
-          onRetry={() => void loadStorageUsage()}
-          retrying={usageLoading}
-        />
+        <RequestFeedback error={usageError} onRetry={() => void loadStorageUsage()} />
       ) : null}
       {storageError ? (
         <RequestFeedback
           error={storageError}
           message={t("storageClearError")}
           onRetry={confirmClearCache}
-          retrying={clearingCache}
         />
       ) : null}
 

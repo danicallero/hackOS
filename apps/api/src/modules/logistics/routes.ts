@@ -277,7 +277,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Published schedule, audience-aware",
         description:
-          "H47/H48/H59 schedule feed. Everyone else (including anonymous callers) always sees the participant slice, and signed-in mentor or sponsor callers additionally see items tagged for their own audience; a sponsor rep's sponsor audience is additive, so they see the entire participant schedule plus sponsor-tagged items on top, getting the coordinators (owners) and contactNote (never the staff-only notes) on the latter. Non-staff responses expose only the audience tags that apply to that caller, keeping client-side audience filters within the caller's actual access. Staff (a caller holding `schedule:read` or `schedule:manage`; any other capability, such as an attendee's own `queue:status`, does not count) is unconditionally exempt from both the audience filter *and* the visibility/publishAt one — the full run-of-show including drafts and items scheduled to reveal later, each with its notes, coordinators (owners)/contactNote, and its own `visibility` so a staff client can tell a draft apart from a live item (H59 follow-up: previewing a draft on the run-of-show shouldn't require publishing it first).",
+          "H47/H48/H59 schedule feed. Everyone else (including anonymous callers) sees the items without audience plus those naming a role they hold; holders of the Sponsor role also get the coordinators (owners) and contactNote (never the staff-only notes) on the items tagged with it. Non-staff responses expose only the audience tags that apply to that caller, keeping client-side audience filters within the caller's actual access. Staff (a caller holding `schedule:read` or `schedule:manage`; any other capability, such as an attendee's own `queue:status`, does not count) is unconditionally exempt from both the audience filter *and* the visibility/publishAt one — the full run-of-show including drafts and items scheduled to reveal later, each with its notes, coordinators (owners)/contactNote, and its own `visibility` so a staff client can tell a draft apart from a live item (H59 follow-up: previewing a draft on the run-of-show shouldn't require publishing it first).",
         response: { 200: z.object({ items: z.array(publicActivitySchema) }) },
       },
     },
@@ -727,7 +727,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         querystring: mealPlanSummariesQuery,
         summary: "Planned sponsor meal headcounts",
         description:
-          "Per meal offered to sponsors (meal-kind activity whose schedule entry includes the `sponsor` audience, ended meals included): how many sponsor representatives plan to attend, declined, or have not answered, plus the intolerance breakdown and the number with dietary notes among those attending. Aggregates only; excludes inactive and anonymized accounts, and counts only test accounts for a synthetic review operator (real ones otherwise). Hidden schedule entries are not offered. `activityId` narrows to one meal. Requires logistics statistics access.",
+          "Per meal offered to sponsors (meal-kind activity whose attendance is asked of sponsors, ended meals included): how many sponsor representatives plan to attend, declined, or have not answered, plus the intolerance breakdown and the number with dietary notes among those attending. Aggregates only; excludes inactive and anonymized accounts, and counts only test accounts for a synthetic review operator (real ones otherwise). Hidden schedule entries are not offered. `activityId` narrows to one meal. Requires logistics statistics access.",
         response: { 200: mealPlanSummariesResponse },
       },
     },
@@ -877,7 +877,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         summary: "Create a schedule item",
         description:
           "Creates a schedule item and its linked scanner activity (H48, H25, H26). " +
-          "`audiences` decides who sees it once shown (H59); `liveActivityAudience` " +
+          "`audiences` (publicly visible roles, empty = everyone) decides who sees it once shown (H59); `liveActivityAudience` " +
           "(default false) also gives that audience an attendee Live Activity (#966). " +
           "`rsvp` marks the activity as asking attendance to those kinds from creation. " +
           "`speakerUserIds` (ordered) and `enterpriseIds` link speakers and companies; " +

@@ -87,7 +87,7 @@ async function sponsor(
 async function meal(
   options: {
     name?: string;
-    audiences?: string[];
+    rsvp?: boolean;
     startsInHours?: number;
     category?: string;
     hidden?: boolean;
@@ -96,7 +96,6 @@ async function meal(
   const pool = await db();
   await seedEventConfig(pool);
   const startsAt = new Date(Date.now() + (options.startsInHours ?? 72) * HOUR);
-  const audiences = options.audiences ?? ["sponsor"];
   const { rows: schedule } = await pool.query(
     `INSERT INTO schedule (title, starts_at, ends_at, visibility, audiences)
      VALUES ($1, $2, $3, $4, $5) RETURNING id`,
@@ -104,8 +103,8 @@ async function meal(
       options.name ?? "Lunch",
       startsAt,
       new Date(startsAt.getTime() + HOUR),
-      audiences.length === 0 || options.hidden ? "hidden" : "shown",
-      audiences,
+      options.hidden ? "hidden" : "shown",
+      [],
     ],
   );
   const { rows } = await pool.query(
@@ -117,7 +116,7 @@ async function meal(
   await pool.query(
     `INSERT INTO activity_rsvp_settings (activity_id, event_key, enabled, kinds)
      SELECT $1, event_key, $2, ARRAY['sponsor'] FROM event_config WHERE id = 1`,
-    [rows[0].id, audiences.includes("sponsor") || audiences.length === 0],
+    [rows[0].id, options.rsvp ?? true],
   );
   return rows[0].id;
 }
@@ -137,7 +136,7 @@ describe("GET /api/logistics/meal-plans (#933)", () => {
     const lunch = await meal({ name: "Lunch" });
     const dinner = await meal({ name: "Dinner", startsInHours: 80 });
     // Not offered to sponsors: never listed.
-    await meal({ name: "Participant lunch", audiences: ["participant"] });
+    await meal({ name: "Participant lunch", rsvp: false });
     await meal({ name: "Talk", category: "activity" });
     // Hidden schedule entry: not offered, so not listed either.
     await meal({ name: "Hidden lunch", hidden: true });

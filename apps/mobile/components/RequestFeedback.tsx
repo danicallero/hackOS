@@ -25,7 +25,6 @@ export function RequestFeedback({
   compact = false,
   onRetry,
   message,
-  retrying = false,
 }: {
   error?: Error | null;
   loading?: boolean;
@@ -33,7 +32,6 @@ export function RequestFeedback({
   compact?: boolean;
   onRetry?: () => void;
   message?: string;
-  retrying?: boolean;
 }) {
   const { t } = useLocale();
   if (loading && !compact) {

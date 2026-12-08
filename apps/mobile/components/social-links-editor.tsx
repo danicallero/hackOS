@@ -13,7 +13,6 @@ import {
 } from "@/components/social-glyph";
 import { SymbolView } from "@/components/symbol";
 import { type SocialKind, socialLabel } from "@/lib/directory";
-import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { createIdempotencyKey } from "@/lib/idempotency-key";
 import { type NetworkingDraft, SOCIALS_MAX } from "@/lib/networking-profile";

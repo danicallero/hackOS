@@ -81,7 +81,7 @@ describe("account photo access", () => {
     // The speaker grant would let any attendee through; the fixture boundary still wins for staff.
     const schedule = await pool.query(
       `INSERT INTO schedule (title, starts_at, ends_at, visibility, audiences)
-       VALUES ('Talk', now() + interval '1 hour', now() + interval '2 hours', 'shown', '{participant}')
+       VALUES ('Talk', now() + interval '1 hour', now() + interval '2 hours', 'shown', '{}')
        RETURNING id`,
     );
     await pool.query(`INSERT INTO schedule_speakers (schedule_id, user_id) VALUES ($1, $2)`, [
@@ -103,7 +103,7 @@ describe("account photo access", () => {
 
     const schedule = await pool.query(
       `INSERT INTO schedule (title, starts_at, ends_at, visibility, audiences)
-       VALUES ('Talk', now() + interval '1 hour', now() + interval '2 hours', 'shown', '{participant}')
+       VALUES ('Talk', now() + interval '1 hour', now() + interval '2 hours', 'shown', '{}')
        RETURNING id`,
     );
     await pool.query(`INSERT INTO schedule_speakers (schedule_id, user_id) VALUES ($1, $2)`, [

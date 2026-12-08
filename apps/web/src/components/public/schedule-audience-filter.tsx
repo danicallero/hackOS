@@ -1,5 +1,6 @@
 "use client";
 
+import { roleAudienceId } from "@hackos/shared/schedule-form";
 import type { Translate } from "@/lib/i18n";
 import type { PublicScheduleItem, ScheduleAudience } from "@/lib/logistics";
 
@@ -9,36 +10,39 @@ import type { PublicScheduleItem, ScheduleAudience } from "@/lib/logistics";
  * schedule-dialogs.tsx), which filters an *editor's* view while managing
  * every item including drafts. This one narrows what a viewer already
  * received from /api/public/activities — the API only ever sends items a
- * caller is entitled to see (`callerScheduleAudiences`/
- * `listScheduleForAudiences`), so the segments worth offering are exactly the
- * caller-visible tags actually present across the items they got back: no
- * separate capability/role lookup is needed, and it can never offer a segment
- * the viewer doesn't already have access to. The API strips non-applicable
- * tags from non-staff responses, which keeps a participant-only feed at the
- * participant segment even when an item is also aimed at mentors.
- *
- * An item with no `audiences` tags is staff-only (schedule.ts's
- * `ScheduleAudience` doc comment) — only a staff caller's feed ever includes
- * one, so its presence alone is what makes the "staff" segment appear here.
+ * caller is entitled to see and strips role tags the caller doesn't hold, so
+ * the segments worth offering are what is present across the items: "everyone"
+ * for items without audience, plus each named role. A role the viewer cannot
+ * name (no role list without schedule access) is not offered.
  */
-export type ViewerScheduleSegment = "staff" | ScheduleAudience;
-
-const SEGMENT_ORDER: ViewerScheduleSegment[] = ["staff", "sponsor", "participant", "mentor"];
+export type ViewerScheduleSegment = "everyone" | ScheduleAudience;
 
 function itemScheduleSegments(item: PublicScheduleItem): ViewerScheduleSegment[] {
-  return item.audiences && item.audiences.length > 0 ? item.audiences : ["staff"];
+  return item.audiences && item.audiences.length > 0 ? item.audiences : ["everyone"];
 }
 
-/** Distinct segments across `items`, in a stable display order. */
+/** Distinct segments across `items` with a displayable name, in a stable display order. */
 export function deriveViewerScheduleSegments(
   items: readonly PublicScheduleItem[],
+  roleNames: ReadonlyMap<number, string>,
 ): ViewerScheduleSegment[] {
   const present = new Set<ViewerScheduleSegment>();
   for (const item of items) {
-    if (item.visibility !== undefined) present.add("staff");
-    for (const segment of itemScheduleSegments(item)) present.add(segment);
+    for (const segment of itemScheduleSegments(item)) {
+      const roleId = roleAudienceId(segment);
+      if (segment === "everyone" || (roleId !== null && roleNames.has(roleId)))
+        present.add(segment);
+    }
   }
-  return SEGMENT_ORDER.filter((segment) => present.has(segment));
+  const roles = [...present].filter(
+    (segment): segment is ScheduleAudience => segment !== "everyone",
+  );
+  const ordered = roles.sort((a, b) =>
+    (roleNames.get(roleAudienceId(a) ?? 0) ?? "").localeCompare(
+      roleNames.get(roleAudienceId(b) ?? 0) ?? "",
+    ),
+  );
+  return present.has("everyone") ? ["everyone", ...ordered] : ordered;
 }
 
 export function matchesScheduleSegmentFilter(
@@ -49,12 +53,11 @@ export function matchesScheduleSegmentFilter(
   return itemScheduleSegments(item).some((segment) => selected.has(segment));
 }
 
-export function segmentLabel(segment: ViewerScheduleSegment, t: Translate): string {
-  if (segment === "staff") return t("audienceFilterStaffOnly");
-  const labels: Record<ScheduleAudience, string> = {
-    sponsor: t("audienceSponsor"),
-    participant: t("audienceParticipant"),
-    mentor: t("audienceMentor"),
-  };
-  return labels[segment];
+export function segmentLabel(
+  segment: ViewerScheduleSegment,
+  t: Translate,
+  roleNames: ReadonlyMap<number, string>,
+): string {
+  if (segment === "everyone") return t("audienceEveryone");
+  return roleNames.get(roleAudienceId(segment) ?? 0) ?? t("rolesTitle");
 }

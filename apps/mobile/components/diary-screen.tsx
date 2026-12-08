@@ -601,11 +601,7 @@ export function DiaryScreen() {
         onChange={(index) => selectSection(SECTIONS[index] ?? "people")}
       />
       {section === "companies" && collection && collectionError ? (
-        <RequestFeedback
-          error={collectionError}
-          onRetry={() => void loadCollection()}
-          retrying={refreshing}
-        />
+        <RequestFeedback error={collectionError} onRetry={() => void loadCollection()} />
       ) : null}
       {section === "companies" ? (
         collection ? (

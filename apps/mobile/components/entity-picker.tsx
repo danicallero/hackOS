@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
-import { type ColorValue, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { ScrollView, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
+import Swipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { SheetModal } from "@/components/app-sheet";
@@ -17,6 +18,7 @@ import { RequestFeedback } from "@/components/RequestFeedback";
 import { SearchablePickerSheet, SearchField } from "@/components/searchable-picker";
 import { SORTABLE_HANDLE_WIDTH, SortableList } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
+import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { colors, space, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
@@ -83,43 +85,78 @@ function EntityText({ entity }: { entity: PickerEntity }) {
   );
 }
 
-function IconAction({
+const REMOVE_ACTION_WIDTH = 88;
+
+/** Swiping a chosen row left removes it, as in Mail; a full swipe removes it at once. */
+function SwipeToRemove({
+  name,
   label,
-  icon,
-  tint,
   disabled,
-  onPress,
+  onRemove,
+  contentStyle,
+  fill,
+  children,
 }: {
+  name: string;
   label: string;
-  icon: "minus.circle.fill";
-  tint?: ColorValue;
-  disabled?: boolean;
-  onPress: () => void;
+  disabled: boolean;
+  onRemove: () => void;
+  contentStyle?: ViewStyle;
+  /** Inside a sortable row the swipe area takes the space after the handle. */
+  fill?: boolean;
+  children: ReactNode;
 }) {
+  const swipeable = useRef<SwipeableMethods>(null);
   return (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      disabled={disabled}
-      onPress={onPress}
-      hitSlop={4}
-      style={{
-        alignItems: "center",
-        justifyContent: "center",
-        minHeight: 44,
-        minWidth: 36,
-        opacity: disabled ? 0.3 : 1,
+    <Swipeable
+      ref={swipeable}
+      enabled={!disabled}
+      containerStyle={fill ? { alignSelf: "stretch", flex: 1 } : { width: "100%" }}
+      friction={2}
+      overshootRight={false}
+      rightThreshold={REMOVE_ACTION_WIDTH * 1.6}
+      onSwipeableOpen={() => {
+        void haptic("selection");
+        swipeable.current?.close();
+        onRemove();
       }}
+      renderRightActions={() => (
+        <View
+          accessible={false}
+          style={{
+            alignItems: "center",
+            backgroundColor: colors.destructive,
+            justifyContent: "center",
+            width: REMOVE_ACTION_WIDTH,
+          }}
+        >
+          <SymbolView
+            accessible={false}
+            name="trash.fill"
+            size={22}
+            tintColor={colors.accentText}
+          />
+        </View>
+      )}
     >
-      <SymbolView
-        accessible={false}
-        name={icon}
-        size={22}
-        tintColor={tint ?? colors.secondaryLabel}
-        weight="semibold"
-      />
-    </PressableFeedback>
+      <View
+        accessible
+        accessibilityLabel={name}
+        accessibilityActions={[{ name: "delete", label }]}
+        onAccessibilityAction={() => onRemove()}
+        style={[
+          {
+            alignItems: "center",
+            backgroundColor: colors.surface,
+            flexDirection: "row",
+            gap: space.md,
+          },
+          contentStyle,
+        ]}
+      >
+        {children}
+      </View>
+    </Swipeable>
   );
 }
 
@@ -176,22 +213,26 @@ export function EntityPicker({
   const rowHeight = Math.round(60 * Math.max(1, useWindowDimensions().fontScale));
   const chosenRow = (entity: PickerEntity) => (
     <>
-      <EntityAvatar entity={entity} />
+      {entity.kind === "plain" ? null : <EntityAvatar entity={entity} />}
       <EntityText entity={entity} />
       {pending === `remove:${entity.key}` ? (
         <View style={{ alignItems: "center", minWidth: 44 }}>
           <AppActivityIndicator size="small" color={colors.destructive} />
         </View>
-      ) : (
-        <IconAction
-          label={`${t("pickerRemove")}: ${entity.name}`}
-          icon="minus.circle.fill"
-          tint={colors.destructive}
-          disabled={pending !== null}
-          onPress={() => void run(`remove:${entity.key}`, () => onRemove(entity))}
-        />
-      )}
+      ) : null}
     </>
+  );
+  const removable = (entity: PickerEntity, content: ReactNode, style?: ViewStyle, fill = false) => (
+    <SwipeToRemove
+      name={entity.name}
+      contentStyle={style}
+      fill={fill}
+      label={`${t("pickerRemove")}: ${entity.name}`}
+      disabled={pending !== null || entity.locked === true}
+      onRemove={() => void run(`remove:${entity.key}`, () => onRemove(entity))}
+    >
+      {content}
+    </SwipeToRemove>
   );
 
   return (
@@ -239,26 +280,22 @@ export function EntityPicker({
             })}
             renderRow={(key) => {
               const entity = items.find((candidate) => candidate.key === key);
-              return entity ? chosenRow(entity) : null;
+              return entity
+                ? removable(entity, chosenRow(entity), { flex: 1, minHeight: rowHeight }, true)
+                : null;
             }}
           />
         ) : (
           items.map((entity) => (
             <View key={entity.key}>
-              <Separator inset={space.lg + AVATAR + space.md} />
-              <View
-                style={{
-                  alignItems: "center",
-                  flexDirection: "row",
-                  gap: space.md,
-                  minHeight: 56,
-                  paddingLeft: space.lg,
-                  paddingRight: space.xs,
-                  paddingVertical: space.xs,
-                }}
-              >
-                {chosenRow(entity)}
-              </View>
+              <Separator
+                inset={entity.kind === "plain" ? space.lg : space.lg + AVATAR + space.md}
+              />
+              {removable(entity, chosenRow(entity), {
+                minHeight: 56,
+                paddingHorizontal: space.lg,
+                paddingVertical: space.xs,
+              })}
             </View>
           ))
         )}

@@ -892,15 +892,16 @@ row. Its internal viewport fills the remaining window height; all timed activiti
 
 At narrow widths the Day view presents a chronological agenda with readable event
 metadata; desktop Day and Week keep the hour grid. Overlapping grid events expand
-into available lanes. Audience filtering offers only caller-visible audience tags,
-even when the feed currently contains a single audience.
+into available lanes. Audience filtering offers "Everyone" (items without audience) and the named roles the viewer can see, once there are at least two.
 
 Gallery has a route-level loading boundary with skeleton cards. Gallery/challenge
 URLs live in the same app route group as My projects; the shared shell persists across
 sibling navigation while still exposing anonymous record views. My projects loads
 initial records on the server and keeps client reads for invitation mutation refreshes.
-The web audience filter mirrors mobile: empty audiences mean staff-only, and a staff
-projection keeps that filter available even before staff-only activities are scheduled.
+An item's audience is a set of publicly visible roles; empty means everyone. The Manage
+Schedule creator (side panel) leads with title, dates, type, location and description, then
+audience (role picker), publication, scanner and Live Activity switches; speakers, RSVP,
+translations and staff notes sit under More options.
 
 Schedule filters retain the unfiltered day/hour grid and only remove event blocks.
 

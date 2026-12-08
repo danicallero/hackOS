@@ -311,16 +311,11 @@ export const scheduleIdParam = z.object({ id: z.coerce.number().int().positive()
 
 /**
  * H59: who a live schedule item is shown to, on top of always-on staff
- * visibility (never stored — every live item is visible to staff
- * unconditionally). Empty is valid and means "staff-only". `participant`
- * also drives the anonymous public site/TV feed — there's no audience
- * distinct from "what participants see" for anonymous visitors.
+ * visibility (never stored). Empty means everyone; otherwise only holders of
+ * at least one named publicly visible role (`role:<id>`, checked against the
+ * roles on write).
  */
-/** An attendance audience, or a publicly visible role as `role:<id>` (checked against the roles on write). */
-export const scheduleAudience = z.union([
-  z.enum(["sponsor", "participant", "mentor"]),
-  z.string().regex(/^role:[1-9][0-9]{0,8}$/),
-]);
+export const scheduleAudience = z.string().regex(/^role:[1-9][0-9]{0,8}$/);
 
 /** A speaker on a schedule item, with every company they belong to that is visible to the caller. */
 export const scheduleSpeakerSchema = z.object({

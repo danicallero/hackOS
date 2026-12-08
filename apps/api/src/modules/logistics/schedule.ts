@@ -12,7 +12,7 @@ import { likeTokens, matchesAllTokens } from "../../lib/like.js";
 import { photoUrl } from "../../lib/profile-files.js";
 import { broadcast } from "../../lib/sse.js";
 import { currentEventKey } from "../event/context.js";
-import { computeMembershipFlags, mentorOrParticipantType } from "../identity/role.js";
+import { REVIEW_FIXTURE_ROLES } from "../identity/review-fixture-roles.js";
 import { requestLiveActivitySync } from "../live-activities/kick.js";
 import { normalizeLanguage } from "../notifications/templates.js";
 import type { Language } from "../notifications/translate/index.js";
@@ -58,17 +58,19 @@ function toActivityCategory(type: string | null): string {
 
 /**
  * Who a live schedule item is shown to, on top of always-on staff visibility
- * (staff see every live item unconditionally — never stored). Empty is valid
- * and means "staff-only". `participant` also drives the anonymous public
- * site/TV feed (H59) — there's no audience distinct from "what participants
- * see" for an anonymous visitor.
+ * (staff see every live item unconditionally — never stored). Empty means
+ * everyone, anonymous site/TV visitors included; otherwise only holders of at
+ * least one named publicly visible role.
  */
-export type ScheduleAudience = "sponsor" | "participant" | "mentor" | `role:${number}`;
+export type ScheduleAudience = `role:${number}`;
 
 /** The roles an item can be addressed to: those marked as publicly visible. */
 export async function listAudienceRoles(db: Queryable = pool) {
   const { rows } = await db.query<{ id: number; name: string }>(
-    `SELECT id, name FROM roles WHERE is_visible AND deleted_at IS NULL ORDER BY position DESC, name, id`,
+    `SELECT id, name FROM roles
+      WHERE is_visible AND deleted_at IS NULL AND NOT (name = ANY($1::text[]))
+      ORDER BY position DESC, name, id`,
+    [Object.values(REVIEW_FIXTURE_ROLES).map((role) => role.name)],
   );
   return rows.map((row) => ({ id: Number(row.id), name: row.name }));
 }
@@ -194,23 +196,6 @@ function serialize(row: Record<string, unknown>) {
 }
 
 /**
- * A staff-only item (no audience tags) has no meaningful "visibility" at
- * all — it's neither public nor private, staff sees it unconditionally
- * regardless (H59 follow-up, schedule_visibility_requires_audience constraint).
- * `visibility`/`publish_at` only describe when a *tagged* audience gets to
- * see an item, so they're forced back to their staff-only defaults the
- * moment an item ends up with no audience — silently, not a validation
- * error, since "remove the last audience tag" is a normal edit and
- * shouldn't require a second step to also blank these out.
- */
-function normalizeVisibilityForAudiences<
-  T extends { visibility: "shown" | "hidden"; publishAt: Date | null },
->(next: T, audiences: readonly string[]): T {
-  if (audiences.length > 0) return next;
-  return { ...next, visibility: "hidden", publishAt: null };
-}
-
-/**
  * Hiding an item by hand has to stick. `publish_at` is left behind when the
  * publisher reveals an item (revealDueScheduleItems), so an item hidden again
  * later still carries a due date — and the next publisher tick would flip it
@@ -240,23 +225,6 @@ function assertWindow(startsAt: Date, endsAt: Date) {
   }
 }
 
-/**
- * A scanner station reads a badge against an activity the *attendee* can
- * already see is happening — a staff/sponsor/mentor-only item has no
- * business being scannable (H59). `participant` is the anonymous-visible
- * audience (see `ScheduleAudience`), so it's the one that gates scanning.
- */
-function assertScanRequiresParticipantAudience(
-  requiresScan: boolean,
-  audiences: readonly string[],
-) {
-  if (requiresScan && !audiences.includes("participant")) {
-    throw new BadRequestError("Only a participant-visible item can require scanning", {
-      code: ERROR_REASONS.SCHEDULE_SCAN_NEEDS_PARTICIPANTS,
-    });
-  }
-}
-
 export async function emitScheduleChanged(data: unknown) {
   await broadcast(SSE_TOPICS.CONTENT, EVENTS.CONTENT_SCHEDULE_CHANGED, data);
   // #966 (H25, H59): staff and attendee Live Activities follow schedule items.
@@ -271,10 +239,7 @@ export async function emitScheduleChanged(data: unknown) {
  * challenges, publish_at is left intact rather than nulled — admins still
  * see "when this was scheduled to go live" via serialize()/GET /api/schedule,
  * and leaving it doesn't cause re-triggering since visibility='hidden' no
- * longer matches once flipped. Never touches a staff-only (empty-audience)
- * item — schedule_visibility_requires_audience guarantees those never
- * carry a publish_at in the first place, since "reveal" only means anything
- * for an item some non-staff audience is waiting on.
+ * longer matches once flipped.
  */
 export async function revealDueScheduleItems(client: Queryable = pool): Promise<number[]> {
   const { rows } = await client.query(
@@ -538,12 +503,11 @@ export async function createScheduleItem(actorId: number | null, input: Schedule
   assertWindow(input.startsAt, input.endsAt);
   const requiresScan = isMealActivityKind(input.type) || input.requiresScan === true;
   const audiences = input.audiences ?? [];
-  assertScanRequiresParticipantAudience(requiresScan, audiences);
   await assertAudienceRoles(pool, audiences);
-  const { visibility, publishAt } = normalizeVisibilityForAudiences(
-    { visibility: input.visibility, publishAt: input.publishAt ?? null },
-    audiences,
-  );
+  const { visibility, publishAt } = {
+    visibility: input.visibility,
+    publishAt: input.publishAt ?? null,
+  };
   // The author's own account language, not a picker — see the module doc
   // comment above ScheduleTranslation.
   const primaryLanguage =
@@ -685,16 +649,10 @@ function mergeSchedulePatch(
     patch.requiresScan === true ||
     (patch.requiresScan === undefined && Boolean(current.requires_scan));
   assertWindow(startsAt, endsAt);
-  assertScanRequiresParticipantAudience(requiresScan, audiences);
-  const { visibility, publishAt } = clearSpentPublishAt(
-    normalizeVisibilityForAudiences(
-      {
-        visibility: patch.visibility ?? (current.visibility as "shown" | "hidden"),
-        publishAt: keepUnlessSet(patch.publishAt, current.publish_at) as Date | null,
-      },
-      audiences,
-    ),
-  );
+  const { visibility, publishAt } = clearSpentPublishAt({
+    visibility: patch.visibility ?? (current.visibility as "shown" | "hidden"),
+    publishAt: keepUnlessSet(patch.publishAt, current.publish_at) as Date | null,
+  });
   return {
     title: patch.title ?? current.title,
     description: keepUnlessSet(patch.description, current.description),
@@ -950,14 +908,10 @@ export async function setScheduleVisibility(
       `SELECT id, visibility FROM schedule WHERE id = ANY($1::int[]) FOR UPDATE`,
       [ids],
     );
-    // schedule_visibility_requires_audience rejects 'shown' on a
-    // staff-only item — silently skip those rather than let a batch that
-    // happens to include one fail the whole transaction; "hidden" is always
-    // safe for every row.
     const { rows } = await client.query(
       visibility === "shown"
         ? `UPDATE schedule SET visibility = $2
-            WHERE id = ANY($1::int[]) AND array_length(audiences, 1) > 0
+            WHERE id = ANY($1::int[])
           RETURNING id`
         : // Same spent-publish_at rule as updateScheduleItem: a due date left
           // over from an earlier reveal would have the publisher flip these
@@ -994,16 +948,8 @@ export async function setScheduleBulkPublishAt(
       `SELECT id, publish_at FROM schedule WHERE id = ANY($1::int[]) FOR UPDATE`,
       [ids],
     );
-    // schedule_visibility_requires_audience rejects a non-null
-    // publish_at on a staff-only item (nothing tagged is waiting on a
-    // reveal) — silently skip those; clearing (publishAt: null) is always
-    // safe for every row.
     const { rows } = await client.query(
-      publishAt !== null
-        ? `UPDATE schedule SET publish_at = $2
-            WHERE id = ANY($1::int[]) AND array_length(audiences, 1) > 0
-          RETURNING id`
-        : `UPDATE schedule SET publish_at = $2 WHERE id = ANY($1::int[]) RETURNING id`,
+      `UPDATE schedule SET publish_at = $2 WHERE id = ANY($1::int[]) RETURNING id`,
       [ids, publishAt],
     );
     await audit(client, {
@@ -1228,7 +1174,7 @@ export async function removeScheduleOwner(
 export interface CallerScheduleAudience {
   /** Sees every item unconditionally, plus owners/contactNote/notes on all of them. */
   isStaff: boolean;
-  /** `participant` is universal; `sponsor`/`mentor` are additional per-item toggles. */
+  /** The `role:<id>` tags of the publicly visible roles the caller holds; items without audience reach everyone. */
   audiences: Set<ScheduleAudience>;
 }
 
@@ -1237,43 +1183,29 @@ export interface CallerScheduleAudience {
  * everything — never gated by the stored `audiences` set. Holding some other
  * capability is not enough: attendee roles carry self-service capabilities
  * (the Participant role holds `queue:status`, help desk requesters hold
- * `helpdesk:request`), so "any capability" leaked staff-only items, drafts,
- * notes and owners to hackers (H8, H59). Everyone else
- * always sees the participant audience, then gains the mentor audience when
- * they hold the Mentor role and the sponsor audience when they're a linked
- * sponsor rep. An anonymous caller (no session — the public site/TV) gets
- * the same universal participant slice (H59).
+ * `helpdesk:request`), so "any capability" leaked drafts, notes and owners to
+ * hackers (H8, H59). Everyone else, anonymous visitors included, sees the
+ * items without audience plus those naming a role they hold.
  */
 export async function callerScheduleAudiences(
   context: AuthorizationContext,
 ): Promise<CallerScheduleAudience> {
   const userId = context.userId;
-  if (userId == null) return { isStaff: false, audiences: new Set(["participant"]) };
-  const [readsFullSchedule, { isSponsorRep }, attendeeType, roleTags] = await Promise.all([
+  if (userId == null) return { isStaff: false, audiences: new Set() };
+  const [readsFullSchedule, roleTags] = await Promise.all([
     userHasAnyCapability(context, [CAPABILITIES.SCHEDULE_READ, CAPABILITIES.SCHEDULE_MANAGE]),
-    computeMembershipFlags(pool, userId),
-    mentorOrParticipantType(pool, userId),
     roleAudienceTagsForUsers([userId]),
   ]);
   if (readsFullSchedule) return { isStaff: true, audiences: new Set() };
-  const audiences = new Set<ScheduleAudience>(["participant"]);
-  // Sponsor and mentor views are additive to the universal participant feed,
-  // never narrower views (H59).
-  if (isSponsorRep) audiences.add("sponsor");
-  if (attendeeType === "mentor") audiences.add("mentor");
-  for (const tag of roleTags.get(userId) ?? []) audiences.add(tag);
-  return { isStaff: false, audiences };
+  return { isStaff: false, audiences: new Set(roleTags.get(userId) ?? []) };
 }
 
 /**
  * Bulk counterpart of {@link callerScheduleAudiences}'s attendee rule, for
- * the Live Activity worker (#966): the universal participant audience, plus
- * `sponsor` for a linked sponsor rep and `mentor` for a holder of the Mentor
- * role as their displayed role (`user_effective_role_name`, the bulk form of
- * `mentorOrParticipantType`). The staff override (capability holders see
- * every item) is deliberately not applied: it exists so staff can run the
- * show, and would push every opted-in item onto every staff device.
- * Keep the two rules in step.
+ * the Live Activity worker (#966) and reminders: the role tags each active
+ * account holds. The staff override is deliberately not applied: it exists so
+ * staff can run the show, and would push every opted-in item onto every staff
+ * device.
  */
 export async function attendeeScheduleAudiencesForUsers(
   userIds: number[],
@@ -1281,28 +1213,22 @@ export async function attendeeScheduleAudiencesForUsers(
 ): Promise<Map<number, Set<ScheduleAudience>>> {
   const result = new Map<number, Set<ScheduleAudience>>();
   if (userIds.length === 0) return result;
-  const { rows } = await db.query<{ id: number; is_sponsor_rep: boolean; is_mentor: boolean }>(
-    `SELECT u.id,
-            EXISTS (
-              SELECT 1 FROM sponsors s
-                JOIN enterprises e ON e.id = s.enterprise_id
-               WHERE s.user_id = u.id AND e.event_key = current_edition()
-            ) AS is_sponsor_rep,
-            COALESCE(uern.role_name = 'Mentor', false) AS is_mentor
-       FROM users u
-       LEFT JOIN user_effective_role_name uern ON uern.user_id = u.id
-      WHERE u.id = ANY($1::int[]) AND u.account_state = 'active' AND u.anonymized_at IS NULL`,
+  const { rows } = await db.query<{ id: number }>(
+    `SELECT id FROM users
+      WHERE id = ANY($1::int[]) AND account_state = 'active' AND anonymized_at IS NULL`,
     [userIds],
   );
   const roleTags = await roleAudienceTagsForUsers(userIds, db);
-  for (const row of rows) {
-    const audiences = new Set<ScheduleAudience>(["participant"]);
-    if (row.is_sponsor_rep) audiences.add("sponsor");
-    if (row.is_mentor) audiences.add("mentor");
-    for (const tag of roleTags.get(row.id) ?? []) audiences.add(tag);
-    result.set(row.id, audiences);
-  }
+  for (const row of rows) result.set(row.id, new Set(roleTags.get(row.id) ?? []));
   return result;
+}
+
+/** True when an item reaches someone holding `held`: no audience means everyone. */
+export function audienceReaches(
+  itemAudiences: readonly string[],
+  held: ReadonlySet<string> | undefined,
+): boolean {
+  return itemAudiences.length === 0 || itemAudiences.some((tag) => held?.has(tag) === true);
 }
 
 export interface AudienceScheduleItem {
@@ -1348,9 +1274,13 @@ function projectForCaller(
   row: ScheduleRow,
   caller: CallerScheduleAudience,
   related: { owners: ScheduleOwner[]; links: ScheduleLinks },
+  sponsorRoleId: number | null,
 ): AudienceScheduleItem {
   const itemAudiences = new Set(orNull<string[]>(row.audiences) ?? []);
-  const sharesSponsorAudience = itemAudiences.has("sponsor") && caller.audiences.has("sponsor");
+  const sharesSponsorAudience =
+    sponsorRoleId != null &&
+    itemAudiences.has(`role:${sponsorRoleId}`) &&
+    caller.audiences.has(`role:${sponsorRoleId}`);
   const base = {
     ...sharedFields(row),
     // Non-sensitive categorization metadata lets a sponsor rep's client
@@ -1361,7 +1291,7 @@ function projectForCaller(
   };
   // Staff sees coordinators/contact/notes for every item, regardless of that
   // item's own audience tags. A sponsor rep gets coordinators and the contact
-  // note for items explicitly tagged `sponsor`, and never the staff-internal notes.
+  // note for items explicitly tagged with the Sponsor role, and never the staff-internal notes.
   if (!caller.isStaff && !sharesSponsorAudience) return base;
   return {
     ...base,
@@ -1380,6 +1310,13 @@ function projectForCaller(
         }
       : {}),
   };
+}
+
+async function seededSponsorRoleId(): Promise<number | null> {
+  const { rows } = await pool.query<{ id: number }>(
+    `SELECT id FROM roles WHERE name = 'Sponsor' AND is_seeded AND deleted_at IS NULL LIMIT 1`,
+  );
+  return rows[0] ? Number(rows[0].id) : null;
 }
 
 export async function listScheduleForAudiences(
@@ -1402,7 +1339,7 @@ export async function listScheduleForAudiences(
          OR (
            visibility = 'shown'
            AND (publish_at IS NULL OR publish_at <= now())
-           AND audiences && $1::text[]
+           AND (cardinality(audiences) = 0 OR audiences && $1::text[])
          ))
         AND ($3::int IS NULL
          OR EXISTS (SELECT 1 FROM schedule_enterprises se
@@ -1416,15 +1353,21 @@ export async function listScheduleForAudiences(
     [Array.from(caller.audiences), caller.isStaff, filter.enterpriseId ?? null],
   );
   const ids = rows.map((r: Record<string, unknown>) => Number(r.id));
-  const [ownersByScheduleId, linksByScheduleId] = await Promise.all([
+  const [ownersByScheduleId, linksByScheduleId, sponsorRoleId] = await Promise.all([
     loadOwnersByScheduleId(ids),
     loadScheduleLinks(ids, caller.isStaff),
+    seededSponsorRoleId(),
   ]);
 
   return rows.map((row: ScheduleRow) =>
-    projectForCaller(row, caller, {
-      owners: ownersByScheduleId.get(Number(row.id)) ?? [],
-      links: linksByScheduleId.get(Number(row.id)) ?? NO_LINKS,
-    }),
+    projectForCaller(
+      row,
+      caller,
+      {
+        owners: ownersByScheduleId.get(Number(row.id)) ?? [],
+        links: linksByScheduleId.get(Number(row.id)) ?? NO_LINKS,
+      },
+      sponsorRoleId,
+    ),
   );
 }

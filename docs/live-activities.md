@@ -142,7 +142,7 @@ activities without an alert.
 
 - Items: `schedule.live_activity_audience = true`, live for their audience
   with the same rule as the audience-aware schedule feed (`visibility =
-  'shown'`, `publish_at` unset or past, at least one audience tag), starting
+  'shown'`, `publish_at` unset or past; an empty audience means every attendee), starting
   within the configured lead time or still running. `phase` is `upcoming`
   before `starts_at` and `live` until `ends_at`, when it ends.
 - Audience: `attendeeScheduleAudiencesForUsers` (logistics/schedule.ts), the
@@ -311,12 +311,9 @@ summary. The editor shows the kind's description, the read-only
 shown-at-once limit, the lead time ("Show before start", minutes, 0–240, with a
 reset to the deployment default) and every kind share one draft; the deadline and accreditation editors also carry their own timing fields (deadline: appears before the deadline, urgent when time left; accreditation: opens before the event, open after hacking starts), each with inline range validation and a "Default (N min)" reset. They and the category's single
 Save footer and unsaved-changes guard, sent as one `PUT`. Per schedule item,
-the item editor's "Show Live Activity to audience" switch (web and mobile; only
-for items with an audience) sets `liveActivityAudience`, and the schedule
+the item editor's "Show Live Activity to audience" switch (web and mobile) sets `liveActivityAudience`, and the schedule
 roster's "Live Activity" column is an inline checkbox like "Scannable" (same
-`PATCH /api/schedule/:id`, disabled while the item has no audience and for
-`schedule:read`-only viewers; clearing the last audience also clears the
-opt-in).
+`PATCH /api/schedule/:id`, disabled for `schedule:read`-only viewers).
 
 ### Ranking and the per-device limit
 

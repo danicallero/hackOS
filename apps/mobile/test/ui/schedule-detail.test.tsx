@@ -77,6 +77,7 @@ jest.mock("@/components/glass-view", () => ({
 jest.mock("@/components/native-ui", () => ({
   EmptyState: () => null,
   LegacyHeaderIconButton: () => null,
+  Separator: () => null,
 }));
 jest.mock("@/components/RequestFeedback", () => ({ RequestFeedback: () => null }));
 jest.mock("@/components/schedule-form-modal", () => ({
@@ -104,7 +105,7 @@ jest.mock("@/lib/i18n", () => ({
         scheduleRequiresScanLabel: "Requires check-in scan",
         scheduleStaffInformation: "Staff information",
         scheduleStaffAction: "Staff info",
-        scheduleStaffOnlyBadge: "Staff only",
+        scheduleAudienceEveryone: "Everyone",
         scheduleTime: "Time",
         scheduleVisibilityLabel: "Visible",
         yesLabel: "Yes",
@@ -119,6 +120,7 @@ jest.mock("@/lib/schedule", () => ({
   scheduleLiveStatus: () => null,
   collapseBlankLines: (value: string) => value,
   fetchAdminSchedule: (...args: unknown[]) => mockFetchAdminSchedule(...args),
+  fetchScheduleAudienceRoles: () => Promise.resolve([{ id: 7, name: "Sponsor" }]),
   fetchPublicSchedule: jest.fn(),
   resolveScheduleText: (value: typeof mockActivity) => ({
     title: value.title,
@@ -244,25 +246,26 @@ describe("schedule detail staff fields (H59)", () => {
     }
   });
 
-  it("hides scan, visibility, and publish fields for staff-only items", async () => {
+  it("names Everyone when the item has no audience and the roles it is limited to otherwise", async () => {
+    mockSchedule = [{ ...mockActivity, notes: null, visibility: "shown" as const }];
+    await renderMobile(<ScheduleDetailScreen />);
+    await fireEvent.press(await screen.findByText("Staff info"));
+    expect(screen.getByText("Everyone")).toBeTruthy();
+    expect(screen.getByText("Visible")).toBeTruthy();
+  });
+
+  it("lists the roles an item is limited to without a stray separator", async () => {
     mockSchedule = [
       {
         ...mockActivity,
-        title: "Staff briefing",
+        audiences: ["role:7" as const],
         notes: null,
-        requiresScan: true,
-        visibility: "hidden" as const,
-        publishAt: null,
+        visibility: "shown" as const,
       },
     ];
-
     await renderMobile(<ScheduleDetailScreen />);
-
     await fireEvent.press(await screen.findByText("Staff info"));
-    expect(screen.getByText("Staff only")).toBeTruthy();
-    expect(screen.queryByText("Requires check-in scan")).toBeNull();
-    expect(screen.queryByText("Visible")).toBeNull();
-    expect(screen.queryByText("Scheduled publish time")).toBeNull();
+    expect(await screen.findByText("Sponsor")).toBeTruthy();
   });
 
   it("does not show a spent publish date once the item is visible", async () => {
@@ -270,7 +273,7 @@ describe("schedule detail staff fields (H59)", () => {
       {
         ...mockActivity,
         title: "Participant talk",
-        audiences: ["participant" as const],
+        audiences: ["role:7" as const],
         notes: null,
         visibility: "shown" as const,
         publishAt: "2026-08-29T18:00:00.000Z",

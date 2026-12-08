@@ -211,7 +211,6 @@ export function SearchablePickerSheet({
   );
   const searched = useRef(false);
   // A new search answers at the top: a list scrolled further down would hide it behind the keyboard.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the query is the trigger.
   useEffect(() => {
     // Not on opening: the true top is unknown until iOS has applied its automatic inset.
     if (!searched.current && !query && past === 0) return;

@@ -239,7 +239,7 @@ function entrySql(profiles: string, mentorOnly = false): string {
             WHERE ss.user_id = u.id AND ${!mentorOnly} AND s.event_key = current_edition()
               AND s.visibility = 'shown'
               AND (s.publish_at IS NULL OR s.publish_at <= now())
-              AND 'participant' = ANY (s.audiences)
+              AND cardinality(s.audiences) = 0
          ), '[]'::jsonb) AS activities,
          COALESCE((
            SELECT jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name, 'logoUrl', m.logo_url, 'logoNegativeUrl', m.logo_negative_url) ORDER BY m.sp_id)
@@ -343,7 +343,7 @@ async function sharedOnPublicSurface(
           WHERE ss.user_id = u.id AND s.visibility = 'shown'
             AND s.event_key = current_edition()
             AND (s.publish_at IS NULL OR s.publish_at <= now())
-            AND 'participant' = ANY (s.audiences))
+            AND cardinality(s.audiences) = 0)
        OR EXISTS (
          SELECT 1 FROM sponsors sp JOIN enterprises e ON e.id = sp.enterprise_id
           WHERE sp.user_id = u.id AND e.visibility = 'visible' AND e.event_key = current_edition()

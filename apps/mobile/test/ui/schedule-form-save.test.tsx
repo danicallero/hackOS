@@ -64,7 +64,7 @@ const baseForm = {
   endsAt: "2026-08-29T21:00:00.000Z",
   visibility: "shown",
   publishAt: null,
-  audiences: ["participant"],
+  audiences: [],
   liveActivityAudience: false,
   contactNote: null,
   notes: null,

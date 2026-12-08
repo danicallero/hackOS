@@ -275,7 +275,6 @@ export function ProjectReadView({
                 .catch((cause) => setRefreshError(cause as Error))
                 .finally(() => setRefreshing(false));
             }}
-            retrying={refreshing}
           />
         ) : null}
         {titleHeader ? (

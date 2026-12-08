@@ -152,9 +152,11 @@ describe("entity picker (H48, H50, H59)", () => {
         onRemove={onRemove}
       />,
     );
-    await fireEvent.press(screen.getByLabelText("pickerRemove: Ada L"));
+    await fireEvent(screen.getByLabelText("Ada L"), "accessibilityAction", {
+      nativeEvent: { actionName: "delete" },
+    });
     expect(onRemove).toHaveBeenCalledWith(ada);
-    await waitFor(() => expect(screen.queryByLabelText("pickerRemove: Ada L")).toBeTruthy());
+    await waitFor(() => expect(screen.queryByLabelText("Ada L")).toBeTruthy());
   });
 
   it("reorders from the drag handle's VoiceOver actions when the order matters", async () => {

@@ -4,6 +4,7 @@ import {
   isMealActivityKind,
 } from "@hackos/shared/activity-kinds";
 import type { Language } from "@hackos/shared/locale";
+import { roleAudienceId } from "@hackos/shared/schedule-form";
 import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { type ScrollView, Text, TextInput, View } from "react-native";
 import { MenuView } from "@/components/app-menu";
@@ -17,20 +18,23 @@ import {
   type SpeakerEntry,
   SpeakersField,
 } from "@/components/schedule-links-fields";
+import { ScheduleRolePicker } from "@/components/schedule-role-picker";
 import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import { useLocale } from "@/lib/i18n";
 import {
   type AdminScheduleItem,
   addScheduleOwner,
+  fetchScheduleAudienceRoles,
   fetchScheduleOwnerCandidates,
+  fetchScheduleRsvp,
   fetchScheduleTranslateAvailability,
   removeScheduleOwner,
-  SCHEDULE_AUDIENCES,
-  type ScheduleAudience,
   type ScheduleInput,
   type ScheduleOwner,
+  type ScheduleRsvpSettings,
   type ScheduleTranslations,
+  saveScheduleRsvp,
   saveScheduleTranslations,
   scheduleTypeLabel,
   translateScheduleContent,
@@ -118,17 +122,6 @@ function languageTag(language: Language, t: ReturnType<typeof useLocale>["t"]): 
   return t(language === "es" ? "spanishTag" : language === "gl" ? "galicianTag" : "englishTag");
 }
 
-function audienceLabel(audience: ScheduleAudience, t: ReturnType<typeof useLocale>["t"]): string {
-  switch (audience) {
-    case "participant":
-      return t("scheduleAudienceParticipant");
-    case "sponsor":
-      return t("scheduleAudienceSponsor");
-    case "mentor":
-      return t("scheduleAudienceMentor");
-  }
-}
-
 function emptyForm(): ScheduleInput {
   const now = new Date();
   const startsAt = new Date(now);
@@ -144,9 +137,7 @@ function emptyForm(): ScheduleInput {
     endsAt: endsAt.toISOString(),
     visibility: "hidden",
     publishAt: null,
-    // New items default to reaching participants — staff-only (empty) is an
-    // explicit opt-out, not the common case.
-    audiences: ["participant"],
+    audiences: [],
     liveActivityAudience: false,
     contactNote: null,
     notes: null,
@@ -227,10 +218,10 @@ export function ScheduleFormModal({
   const [translateAvailable, setTranslateAvailable] = useState(false);
   const [translating, setTranslating] = useState(false);
   const [translationsOpen, setTranslationsOpen] = useState(false);
-  // An item with no audience tag is staff-only, full stop — visibility/publishAt
-  // describe when a *tagged* audience gets to see an item, so they're meaningless
-  // (and the API silently forces them back to hidden/null) without one (H59 follow-up).
-  const hasAudience = (values.audiences ?? []).length > 0;
+  const [roles, setRoles] = useState<{ id: number; name: string }[] | null>(null);
+  const [rsvpEnabled, setRsvpEnabled] = useState(false);
+  const [rsvpRoleIds, setRsvpRoleIds] = useState<number[]>([]);
+  const [rsvpStored, setRsvpStored] = useState<ScheduleRsvpSettings | null>(null);
 
   // Parents rebuild these props on every render (and the schedule now
   // refreshes in the background), so the form must only reset when it opens —
@@ -266,10 +257,38 @@ export function ScheduleFormModal({
     );
     setEnterpriseIds(start.initialEnterpriseIds ?? []);
     setScheduledPublish(Boolean(start.initial?.publishAt));
+    setRsvpEnabled(false);
+    setRsvpRoleIds([]);
+    setRsvpStored(null);
     setTranslations(start.initialTranslations ?? {});
     setTranslationsOpen(false);
     setError(null);
   }, [ready]);
+
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    void fetchScheduleAudienceRoles()
+      .then((list) => {
+        if (!cancelled) setRoles(list);
+      })
+      .catch(() => {
+        if (!cancelled) setRoles([]);
+      });
+    if (scheduleId) {
+      void fetchScheduleRsvp(scheduleId)
+        .then((settings) => {
+          if (cancelled) return;
+          setRsvpStored(settings);
+          setRsvpEnabled(settings.enabled);
+          setRsvpRoleIds(settings.roleIds);
+        })
+        .catch(() => {});
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, scheduleId]);
 
   useEffect(() => {
     if (!visible) return;
@@ -343,6 +362,10 @@ export function ScheduleFormModal({
       showError(t("scheduleEndBeforeStart"));
       return;
     }
+    if (rsvpEnabled && rsvpRoleIds.length === 0) {
+      showError(t("scheduleRsvpRolesRequired"));
+      return;
+    }
     setPending(true);
     setError(null);
     try {
@@ -352,10 +375,10 @@ export function ScheduleFormModal({
           publishAt: scheduledPublish ? prepared.values.publishAt : null,
           speakerUserIds: speakers.map((speaker) => speaker.userId),
           enterpriseIds,
-          // #966: only an item with an audience can show it a Live Activity.
-          liveActivityAudience:
-            (prepared.values.audiences ?? []).length > 0 &&
-            prepared.values.liveActivityAudience === true,
+          liveActivityAudience: prepared.values.liveActivityAudience === true,
+          ...(!scheduleId && rsvpEnabled
+            ? { rsvp: { enabled: true, kinds: [], roleIds: rsvpRoleIds } }
+            : {}),
         },
         owners.map((owner) =>
           owner.userId !== null
@@ -364,6 +387,23 @@ export function ScheduleFormModal({
         ),
       );
       const saved = result;
+      if (
+        scheduleId &&
+        rsvpStored &&
+        (rsvpEnabled !== rsvpStored.enabled ||
+          rsvpRoleIds.join() !== [...rsvpStored.roleIds].join())
+      ) {
+        try {
+          await saveScheduleRsvp(scheduleId, rsvpStored, {
+            enabled: rsvpEnabled,
+            roleIds: rsvpRoleIds,
+          });
+        } catch {
+          await onSaved?.(saved);
+          alert(t("scheduleRsvpSaveError"));
+          return;
+        }
+      }
       if (Object.keys(prepared.translations).length > 0) {
         try {
           result = await saveScheduleTranslations(result.id, prepared.translations);
@@ -524,92 +564,85 @@ export function ScheduleFormModal({
         </FieldRow>
       </Section>
 
-      <Section title={t("scheduleFilterAudience")} footer={t("scheduleStaffSeeAllHint")}>
-        {SCHEDULE_AUDIENCES.map((audience, index) => {
-          const selected = (values.audiences ?? []).includes(audience);
-          return (
-            <View key={audience}>
-              {index > 0 ? <Separator inset={space.lg} /> : null}
-              <ToggleRow
-                label={audienceLabel(audience, t)}
-                value={selected}
-                disabled={isMealActivityKind(values.type) && audience === "participant"}
-                onChange={(next) => {
-                  const audiences = next
-                    ? [...(values.audiences ?? []), audience]
-                    : (values.audiences ?? []).filter((a) => a !== audience);
-                  setValues((current) => ({
-                    ...current,
-                    audiences,
-                    requiresScan: audiences.includes("participant") ? current.requiresScan : false,
-                    // Mirror the API's own normalization immediately so the
-                    // form never shows a "Shown"/scheduled-publish state
-                    // that's about to become a no-op (H59 follow-up).
-                    ...(audiences.length === 0
-                      ? { visibility: "hidden" as const, publishAt: null }
-                      : {}),
-                  }));
-                  if (audiences.length === 0) setScheduledPublish(false);
-                }}
-              />
-            </View>
-          );
-        })}
+      <ScheduleRolePicker
+        title={t("scheduleFilterAudience")}
+        roles={roles}
+        selectedIds={(values.audiences ?? []).flatMap((tag) => roleAudienceId(tag) ?? [])}
+        onChange={(ids) =>
+          setValues((current) => ({
+            ...current,
+            audiences: ids.map((id) => `role:${id}` as const),
+          }))
+        }
+        emptyLabel={t("scheduleAudienceEveryone")}
+      />
+
+      <Section title={t("schedulePublishingLabel")}>
+        <ToggleRow
+          label={t("scheduleVisibilityLabel")}
+          value={values.visibility === "shown"}
+          onChange={(shown) =>
+            setValues((current) => ({
+              ...current,
+              visibility: shown ? "shown" : "hidden",
+            }))
+          }
+        />
+        {values.visibility === "shown" ? null : (
+          <>
+            <Separator inset={space.lg} />
+            <ToggleRow
+              label={t("schedulePublishAtLabel")}
+              value={scheduledPublish}
+              onChange={setScheduledPublish}
+            />
+            {scheduledPublish ? (
+              <View style={{ padding: space.lg, paddingTop: 0 }}>
+                <DateTimeField
+                  dateAccessibilityLabel={t("schedulePublishAtLabel")}
+                  timeAccessibilityLabel={t("schedulePublishAtLabel")}
+                  value={values.publishAt ? new Date(values.publishAt) : new Date()}
+                  onChange={(date) =>
+                    setValues((current) => ({ ...current, publishAt: date.toISOString() }))
+                  }
+                />
+              </View>
+            ) : null}
+          </>
+        )}
+        <Separator inset={space.lg} />
+        <ToggleRow
+          label={t("scheduleRequiresScanLabel")}
+          value={isMealActivityKind(values.type) || values.requiresScan}
+          disabled={isMealActivityKind(values.type)}
+          onChange={(requiresScan) => setValues((current) => ({ ...current, requiresScan }))}
+        />
+        <Separator inset={space.lg} />
+        <ToggleRow
+          label={t("scheduleLiveActivityLabel")}
+          value={values.liveActivityAudience === true}
+          onChange={(liveActivityAudience) =>
+            setValues((current) => ({ ...current, liveActivityAudience }))
+          }
+        />
+        <Separator inset={space.lg} />
+        <ToggleRow
+          label={t("scheduleRsvpAsk")}
+          value={rsvpEnabled}
+          onChange={(enabled) => {
+            setRsvpEnabled(enabled);
+            if (!enabled) setRsvpRoleIds([]);
+          }}
+        />
       </Section>
 
-      {hasAudience ? (
-        <Section title={t("schedulePublishingLabel")}>
-          <ToggleRow
-            label={t("scheduleVisibilityLabel")}
-            value={values.visibility === "shown"}
-            onChange={(shown) =>
-              setValues((current) => ({
-                ...current,
-                visibility: shown ? "shown" : "hidden",
-              }))
-            }
-          />
-          {values.visibility === "shown" ? null : (
-            <>
-              <Separator inset={space.lg} />
-              <ToggleRow
-                label={t("schedulePublishAtLabel")}
-                value={scheduledPublish}
-                onChange={setScheduledPublish}
-              />
-              {scheduledPublish ? (
-                <View style={{ padding: space.lg, paddingTop: 0 }}>
-                  <DateTimeField
-                    dateAccessibilityLabel={t("schedulePublishAtLabel")}
-                    timeAccessibilityLabel={t("schedulePublishAtLabel")}
-                    value={values.publishAt ? new Date(values.publishAt) : new Date()}
-                    onChange={(date) =>
-                      setValues((current) => ({ ...current, publishAt: date.toISOString() }))
-                    }
-                  />
-                </View>
-              ) : null}
-            </>
-          )}
-          {(values.audiences ?? []).includes("participant") ? (
-            <>
-              <Separator inset={space.lg} />
-              <ToggleRow
-                label={t("scheduleRequiresScanLabel")}
-                value={values.requiresScan}
-                onChange={(requiresScan) => setValues((current) => ({ ...current, requiresScan }))}
-              />
-            </>
-          ) : null}
-          <Separator inset={space.lg} />
-          <ToggleRow
-            label={t("scheduleLiveActivityLabel")}
-            value={values.liveActivityAudience === true}
-            onChange={(liveActivityAudience) =>
-              setValues((current) => ({ ...current, liveActivityAudience }))
-            }
-          />
-        </Section>
+      {rsvpEnabled ? (
+        <ScheduleRolePicker
+          title={t("scheduleRsvpAudience")}
+          roles={roles}
+          selectedIds={rsvpRoleIds}
+          onChange={setRsvpRoleIds}
+        />
       ) : null}
 
       <PressableFeedback

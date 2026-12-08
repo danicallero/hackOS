@@ -5,6 +5,7 @@ import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { FlagIcon } from "@phosphor-icons/react/dist/csr/Flag";
 import { ForkKnifeIcon } from "@phosphor-icons/react/dist/csr/ForkKnife";
+import { GameControllerIcon } from "@phosphor-icons/react/dist/csr/GameController";
 import { MicrophoneStageIcon } from "@phosphor-icons/react/dist/csr/MicrophoneStage";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import { WrenchIcon } from "@phosphor-icons/react/dist/csr/Wrench";
@@ -16,6 +17,7 @@ import { cn } from "@/lib/utils";
 const KIND_ICON: Record<ActivityKind, PhosphorIcon> = {
   activity: CalendarDotsIcon,
   meal: ForkKnifeIcon,
+  games: GameControllerIcon,
   workshop: WrenchIcon,
   talk: MicrophoneStageIcon,
   ceremony: TrophyIcon,

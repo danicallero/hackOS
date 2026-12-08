@@ -41,7 +41,7 @@ describe("schedule speakers and companies", () => {
       payload: {
         title: "Keynote",
         ...window,
-        audiences: ["participant"],
+        audiences: [],
         visibility: "shown",
         speakerUserIds: [second, first],
         enterpriseIds: [acme],
@@ -162,7 +162,7 @@ describe("schedule speakers and companies", () => {
         payload: {
           title: "Panel",
           ...window,
-          audiences: ["participant"],
+          audiences: [],
           visibility: "shown",
           enterpriseIds: [secret, shown],
         },

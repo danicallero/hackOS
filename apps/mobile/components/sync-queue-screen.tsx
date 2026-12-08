@@ -186,18 +186,13 @@ export default function SyncQueueScreen() {
       </Text>
 
       {labelsError ? (
-        <RequestFeedback
-          error={labelsError}
-          onRetry={() => void onRefresh()}
-          retrying={refreshing}
-        />
+        <RequestFeedback error={labelsError} onRetry={() => void onRefresh()} />
       ) : null}
       {syncError ? (
         <RequestFeedback
           error={new Error(syncError.message)}
           message={t("scannerSyncRejected")}
           onRetry={() => void sync.sync()}
-          retrying={sync.syncing}
         />
       ) : null}
       {syncError && !syncError.conflict ? <StaleDataBanner updatedAt={sync.lastSync} /> : null}

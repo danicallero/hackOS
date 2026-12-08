@@ -1,5 +1,4 @@
 "use client";
-import { roleAudienceId, SCHEDULE_AUDIENCES } from "@hackos/shared/schedule-form";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useId, useState } from "react";
 import { DateTimeInput } from "@/components/common/datetime-input";
@@ -58,13 +57,6 @@ export function StatusPill({
   status: ReturnType<typeof scheduleStatus>;
 }) {
   const { t, language } = useLocale();
-  if (status === "staffOnly") {
-    return (
-      <span className="text-muted-foreground" title={t("staffSeeAllHint")}>
-        —
-      </span>
-    );
-  }
   const badge = (
     <StatusBadge tone={SCHEDULE_STATUS_TONES[status]}>{scheduleStatusLabel(status, t)}</StatusBadge>
   );
@@ -76,7 +68,7 @@ export function StatusPill({
 
 /**
  * Status cell (H59): reads as the plain state badge (Hidden / Scheduled /
- * Shown / Staff only) and opens a two-option menu so staff can flip an item
+ * Shown) and opens a two-option menu so staff can flip an item
  * between shown and hidden without opening the editor. Deliberately a bare
  * badge rather than a bordered `<Select>` — a pill nested inside a second box
  * with its own chevron reads as two controls, and this column is scanned far
@@ -85,15 +77,11 @@ export function StatusPill({
 export function EditableStatusCell({
   item,
   status,
-  disabled,
-  disabledHint,
   fieldLabel,
   onSave,
 }: {
   item: PublicScheduleItem;
   status: ScheduleStatus;
-  disabled: boolean;
-  disabledHint?: string;
   fieldLabel: string;
   onSave: (next: "shown" | "hidden") => Promise<CellSaveResult>;
 }) {
@@ -115,14 +103,6 @@ export function EditableStatusCell({
     } finally {
       setSaving(false);
     }
-  }
-
-  if (disabled) {
-    return (
-      <span title={disabledHint} className="block">
-        <StatusPill item={item} status={status} />
-      </span>
-    );
   }
 
   return (
@@ -426,7 +406,7 @@ export function audienceSummary(
   t: ReturnType<typeof useLocale>["t"],
   roleNames?: ReadonlyMap<number, string>,
 ): string {
-  if (audiences.length === 0) return t("audienceFilterStaffOnly");
+  if (audiences.length === 0) return t("audienceEveryone");
   return audiences.map((audience) => scheduleAudienceLabel(audience, t, roleNames)).join(", ");
 }
 
@@ -456,10 +436,7 @@ export function EditableAudienceCell({
       const next = new Set(current);
       if (checked) next.add(audience);
       else next.delete(audience);
-      return [
-        ...SCHEDULE_AUDIENCES.filter((option) => next.has(option)),
-        ...[...next].filter((option) => roleAudienceId(option) !== null),
-      ];
+      return [...next];
     });
   }
 
@@ -493,26 +470,19 @@ export function EditableAudienceCell({
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 space-y-3">
         <div className="max-h-64 space-y-1 overflow-y-auto">
-          {[
-            ...SCHEDULE_AUDIENCES.map((audience) => ({
-              value: audience as ScheduleAudience,
-              label: scheduleAudienceLabel(audience, t),
-            })),
-            ...audienceRoles.roles.map((role) => ({
-              value: `role:${role.id}` as ScheduleAudience,
-              label: role.name,
-            })),
-          ].map(({ value, label }) => (
-            <div key={value} className="flex items-center gap-2 py-1 text-sm">
-              <Checkbox
-                id={`${inputId}-${value}`}
-                checked={draft.includes(value)}
-                disabled={saving}
-                onCheckedChange={(checked) => toggle(value, checked === true)}
-              />
-              <Label htmlFor={`${inputId}-${value}`}>{label}</Label>
-            </div>
-          ))}
+          {audienceRoles.roles
+            .map((role) => ({ value: `role:${role.id}` as ScheduleAudience, label: role.name }))
+            .map(({ value, label }) => (
+              <div key={value} className="flex items-center gap-2 py-1 text-sm">
+                <Checkbox
+                  id={`${inputId}-${value}`}
+                  checked={draft.includes(value)}
+                  disabled={saving}
+                  onCheckedChange={(checked) => toggle(value, checked === true)}
+                />
+                <Label htmlFor={`${inputId}-${value}`}>{label}</Label>
+              </div>
+            ))}
         </div>
         <div className="flex justify-end gap-2 border-t pt-3">
           <Button type="button" size="sm" variant="outline" onClick={() => setOpen(false)}>
@@ -535,14 +505,14 @@ export function EditableAudienceCell({
 
 export function EditableScannableCell({
   checked,
-  disabled,
+  disabled = false,
   disabledHint,
   fieldLabel,
   errorTitle,
   onSave,
 }: {
   checked: boolean;
-  disabled: boolean;
+  disabled?: boolean;
   disabledHint?: string;
   fieldLabel: string;
   /** Toast heading naming the edited field; defaults to the scanning one. */

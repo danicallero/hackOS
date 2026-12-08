@@ -10,6 +10,7 @@ import { useState } from "react";
 import { Modal } from "@/components/common/modal";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useAudienceRoles } from "@/hooks/use-audience-roles";
 import { downloadCsv } from "@/lib/csv";
 import { useLocale } from "@/lib/i18n";
 import type { PublicScheduleItem } from "@/lib/logistics";
@@ -49,6 +50,7 @@ function ScheduleExportDialog({
   onClose: () => void;
 }) {
   const { t, language } = useLocale();
+  const audienceRoles = useAudienceRoles();
   const [selected, setSelected] = useState<Set<ColumnId>>(
     () => new Set(defaultExportColumns(config)),
   );
@@ -56,7 +58,10 @@ function ScheduleExportDialog({
   const columns = config.order.filter((id) => selected.has(id));
 
   function exportCsv() {
-    downloadCsv(scheduleCsvFilename(), buildScheduleCsv(items, columns, { t, language }));
+    downloadCsv(
+      scheduleCsvFilename(),
+      buildScheduleCsv(items, columns, { t, language, roleNames: audienceRoles.names }),
+    );
     onClose();
   }
 

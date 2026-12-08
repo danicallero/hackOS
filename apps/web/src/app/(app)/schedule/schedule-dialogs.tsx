@@ -2,7 +2,7 @@
 
 import { ACTIVITY_KINDS, type ActivityKind } from "@hackos/shared/activity-kinds";
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
-import { SCHEDULE_AUDIENCES } from "@hackos/shared/schedule-form";
+import { roleAudienceId } from "@hackos/shared/schedule-form";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { CalendarPlusIcon } from "@phosphor-icons/react/dist/csr/CalendarPlus";
 import { FunnelSimpleIcon } from "@phosphor-icons/react/dist/csr/FunnelSimple";
@@ -14,48 +14,50 @@ import { Modal } from "@/components/common/modal";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useAudienceRoles } from "@/hooks/use-audience-roles";
 import { fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import type { PublicScheduleItem, ScheduleAudience } from "@/lib/logistics";
-import { scheduleAudienceLabel } from "./schedule-model";
 
 // The Manage Schedule table's popovers and modals (H59): the audience filter,
 // the bulk publish-date popover, and the date prompt a row dropped on the
 // "new date" strip opens. Extracted from page.tsx, which the page-size ratchet
 // keeps to the page itself.
 
+const EVERYONE_FILTER = "everyone";
+
 export function useScheduleFilters({
   audiences,
-  staffOnly,
+  everyone,
   kinds,
   onAudienceChange,
   onKindChange,
 }: {
   audiences: Set<ScheduleAudience>;
-  staffOnly: boolean;
+  everyone: boolean;
   kinds: Set<ActivityKind>;
-  onAudienceChange: (selected: Set<ScheduleAudience>, staffOnly: boolean) => void;
+  onAudienceChange: (selected: Set<ScheduleAudience>, everyone: boolean) => void;
   onKindChange: (selected: Set<ActivityKind>) => void;
 }) {
   const { t } = useLocale();
+  const audienceRoles = useAudienceRoles();
   return [
     {
       id: "audience",
       label: t("audienceFilterAction"),
       icon: UsersIcon,
       type: "multiple",
-      value: [...audiences, ...(staffOnly ? ["staffOnly"] : [])],
+      value: [...audiences, ...(everyone ? [EVERYONE_FILTER] : [])],
       onChange: (values) =>
         onAudienceChange(
-          new Set(SCHEDULE_AUDIENCES.filter((audience) => values.includes(audience))),
-          values.includes("staffOnly"),
+          new Set(
+            values.filter((value): value is ScheduleAudience => roleAudienceId(value) !== null),
+          ),
+          values.includes(EVERYONE_FILTER),
         ),
       options: [
-        ...SCHEDULE_AUDIENCES.map((audience) => ({
-          value: audience,
-          label: scheduleAudienceLabel(audience, t),
-        })),
-        { value: "staffOnly", label: t("audienceFilterStaffOnly") },
+        { value: EVERYONE_FILTER, label: t("audienceEveryone") },
+        ...audienceRoles.roles.map((role) => ({ value: `role:${role.id}`, label: role.name })),
       ],
     },
     {

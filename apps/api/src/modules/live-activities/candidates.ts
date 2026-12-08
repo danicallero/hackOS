@@ -21,7 +21,7 @@ import type { Language } from "@hackos/shared/locale";
 import { pool, type Queryable } from "../../db/pool.js";
 import { isScopedEditionClosed } from "../../lib/edition.js";
 import { occupancyEstimate } from "../logistics/presence.js";
-import { attendeeScheduleAudiencesForUsers } from "../logistics/schedule.js";
+import { attendeeScheduleAudiencesForUsers, audienceReaches } from "../logistics/schedule.js";
 import {
   type AccreditationCounts,
   buildAccreditationLiveProps,
@@ -380,7 +380,7 @@ function attendeeCandidates(
   const audiences = ctx.audiences.get(userId);
   if (!user.kinds.has("attendee_activity") || !audiences) return [];
   return ctx.attendeeItems
-    .filter((item) => item.audiences.some((a) => audiences.has(a)))
+    .filter((item) => audienceReaches(item.audiences, audiences))
     .map((item) => ({
       kind: "attendee_activity",
       subject: attendeeActivityLiveActivitySubject(item.id),

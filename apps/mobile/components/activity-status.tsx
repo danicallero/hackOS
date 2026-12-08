@@ -25,15 +25,17 @@ export function ActivityStatus({
 }) {
   if (!live)
     return (
-      <Text style={[noTextShadow, type.headline, TABULAR, { color: colors.warning }]}>
+      <Text style={[noTextShadow, type.subhead, TABULAR, { color: colors.warning }]}>
         {label} {time}
       </Text>
     );
   return (
     <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
       <PulsingDot />
-      <Text style={[noTextShadow, type.headline, { color: colors.destructive }]}>{label}</Text>
-      <Text style={[noTextShadow, type.subhead, TABULAR, { color: colors.secondaryLabel }]}>
+      <Text style={[noTextShadow, type.subhead, { color: colors.destructive, fontWeight: "600" }]}>
+        {label}
+      </Text>
+      <Text style={[noTextShadow, type.footnote, TABULAR, { color: colors.secondaryLabel }]}>
         {time}
       </Text>
     </View>

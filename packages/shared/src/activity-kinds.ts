@@ -31,6 +31,7 @@ export interface ActivityKindDefinition {
 const KINDS = {
   activity: { symbol: "sparkles", scan: "activity" },
   meal: { symbol: "fork.knife", scan: "meal" },
+  games: { symbol: "gamecontroller", scan: "activity" },
   workshop: { symbol: "mic", scan: "activity" },
   talk: { symbol: "mic", scan: "activity" },
   ceremony: { symbol: "party.popper", scan: "activity" },

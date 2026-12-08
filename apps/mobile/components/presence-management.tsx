@@ -265,12 +265,7 @@ export function PresenceManagement({
 
       <View style={{ gap: 16 }}>
         {error && timeline ? (
-          <RequestFeedback
-            error={new Error(error)}
-            message={error}
-            onRetry={() => void load()}
-            retrying={loading}
-          />
+          <RequestFeedback error={new Error(error)} message={error} onRetry={() => void load()} />
         ) : null}
         <Section title={t("presenceTimeline")}>
           {canEdit ? (

@@ -1,3 +1,4 @@
+import { roleAudienceId } from "@hackos/shared/schedule-form";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import {
@@ -10,7 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Alert, ScrollView, Text, useColorScheme, View } from "react-native";
+import { Alert, ScrollView, StyleSheet, Text, useColorScheme, View } from "react-native";
 import Animated, {
   FadeIn,
   FadeInDown,
@@ -53,10 +54,10 @@ import {
   collapseBlankLines,
   fetchAdminSchedule,
   fetchPublicSchedule,
+  fetchScheduleAudienceRoles,
   resolveScheduleText,
   SCHEDULE_FRESH_MS,
   SCHEDULE_POLL_MS,
-  type ScheduleAudience,
   type ScheduleInput,
   type ScheduleOwner,
   scheduleLiveStatus,
@@ -236,9 +237,21 @@ export function ScheduleDetailScreen({
     seedCompanies(companies ?? []);
   }, [speakers, companies]);
   const staffItem = adminItem ?? (item?.notes !== undefined ? item : null);
-  const staffOnly = (staffItem?.audiences ?? []).length === 0;
-  const showStaffVisibility = Boolean(staffItem && !staffOnly);
-  const showStaffPublishAt = staffItem?.visibility === "hidden" && !staffOnly;
+  const hasStaffItem = staffItem !== null && staffItem !== undefined;
+  const [audienceRoles, setAudienceRoles] = useState<{ id: number; name: string }[]>([]);
+  useEffect(() => {
+    if (!staffOpen || !hasStaffItem) return;
+    let cancelled = false;
+    void fetchScheduleAudienceRoles()
+      .then((roles) => {
+        if (!cancelled) setAudienceRoles(roles);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [staffOpen, hasStaffItem]);
+  const showStaffPublishAt = staffItem?.visibility === "hidden";
   const eventZone = useEventTimeZone();
   const zoneHint = eventZoneHint(language, eventZone);
   const startsAt = detailItem ? new Date(detailItem.startsAt) : null;
@@ -538,7 +551,6 @@ export function ScheduleDetailScreen({
                 error={notifications.error}
                 message={t("scheduleReminderError")}
                 onRetry={notifications.retry}
-                retrying={notifications.savingKey !== null}
               />
             ) : null}
           </View>
@@ -602,16 +614,13 @@ export function ScheduleDetailScreen({
                     ) : null}
                   </View>
                 ) : null}
-                {item.location ? (
-                  <IconInfoRow
-                    icon="mappin.and.ellipse"
-                    label={t("scheduleLocation")}
-                    title={item.location}
-                  />
-                ) : null}
               </View>
 
               <ActivityActions actions={actions} />
+
+              {item.location ? (
+                <LocationSection heading={t("scheduleLocation")} location={item.location} />
+              ) : null}
 
               {detailItem?.description ? (
                 <View style={{ gap: 10 }}>
@@ -662,7 +671,7 @@ export function ScheduleDetailScreen({
                   <StatTile
                     icon="person.2.fill"
                     label={t("scheduleFilterAudience")}
-                    value={scheduleAudienceSummary(staffItem, t)}
+                    value={scheduleAudienceSummary(staffItem, audienceRoles, t)}
                   />
                   {rsvp.count !== null ? (
                     <StatTile
@@ -671,14 +680,14 @@ export function ScheduleDetailScreen({
                       value={String(rsvp.count)}
                     />
                   ) : null}
-                  {!staffOnly && adminItem ? (
+                  {adminItem ? (
                     <StatTile
                       icon="qrcode"
                       label={t("scheduleRequiresScanLabel")}
                       value={adminItem.requiresScan ? t("yesLabel") : t("noLabel")}
                     />
                   ) : null}
-                  {showStaffVisibility ? (
+                  {staffItem.visibility ? (
                     <StatTile
                       icon="eye.fill"
                       label={t("scheduleVisibilityLabel")}
@@ -765,24 +774,16 @@ export function ScheduleDetailScreen({
 
 function scheduleAudienceSummary(
   item: Pick<AdminScheduleItem, "audiences">,
+  roles: { id: number; name: string }[],
   t: ReturnType<typeof useLocale>["t"],
 ): string {
-  if (item.audiences.length === 0) return t("scheduleStaffOnlyBadge");
-  return item.audiences.map((audience) => scheduleAudienceLabel(audience, t)).join(", ");
-}
-
-function scheduleAudienceLabel(
-  audience: ScheduleAudience,
-  t: ReturnType<typeof useLocale>["t"],
-): string {
-  switch (audience) {
-    case "participant":
-      return t("scheduleAudienceParticipant");
-    case "sponsor":
-      return t("scheduleAudienceSponsor");
-    case "mentor":
-      return t("scheduleAudienceMentor");
-  }
+  if (item.audiences.length === 0) return t("scheduleAudienceEveryone");
+  const names = item.audiences.flatMap((tag) => {
+    const id = roleAudienceId(tag);
+    const name = roles.find((role) => role.id === id)?.name;
+    return name ? [name] : [];
+  });
+  return names.length > 0 ? names.join(", ") : "…";
 }
 
 function ownerDisplayName(owner: ScheduleOwner): string {
@@ -837,26 +838,24 @@ function DetailCard({ title, children }: { title: string; children: ReactNode })
   );
 }
 
-/** A fact the icon already names; `label` is what VoiceOver calls it. */
-function IconInfoRow({
-  icon,
-  label,
-  title,
-}: {
-  icon: ComponentProps<typeof SymbolView>["name"];
-  label: string;
-  title: string;
-}) {
+/** Luma-style place block: a heading over a hairline, the place's name large, the rest of the address quiet. */
+function LocationSection({ heading, location }: { heading: string; location: string }) {
+  const [name, ...rest] = location.split(",");
+  const address = rest.join(",").trim();
   return (
-    <View
-      accessible
-      accessibilityLabel={`${label}, ${title}`}
-      style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}
-    >
-      <SymbolView accessible={false} name={icon} size={18} tintColor={colors.secondaryLabel} />
-      <Text selectable style={[noTextShadow, type.body, { color: colors.label, flex: 1 }]}>
-        {title}
-      </Text>
+    <View accessible accessibilityLabel={`${heading}, ${location}`} style={{ gap: space.sm }}>
+      <SectionTitle>{heading}</SectionTitle>
+      <View style={{ backgroundColor: colors.separator, height: StyleSheet.hairlineWidth }} />
+      <View style={{ gap: space.xxs, paddingTop: space.xs }}>
+        <Text selectable style={[noTextShadow, type.body, { color: colors.label }]}>
+          {(name ?? location).trim()}
+        </Text>
+        {address ? (
+          <Text selectable style={[noTextShadow, type.subhead, { color: colors.secondaryLabel }]}>
+            {address}
+          </Text>
+        ) : null}
+      </View>
     </View>
   );
 }

@@ -56,7 +56,6 @@ import {
   subscribeToCategory,
   subscribeToNotificationChanges,
 } from "@/lib/notification-events";
-import type { NotificationChannel } from "@/lib/notification-preferences";
 import { subscribeToServerEvent } from "@/lib/server-events";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { colors, radius, type } from "@/theme";
@@ -64,7 +63,6 @@ import { useParticipantLayout } from "@/theme/layout-participant";
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
-type Channel = NotificationChannel;
 interface InboxItem {
   id: number;
   category: string;
@@ -534,7 +532,6 @@ const MessagesView = memo(function MessagesView({ unreadOnly }: { unreadOnly: bo
   );
 
   const retryAction = actionRetry.current;
-  const actionRetrying = readingId !== null || deletingId !== null || loadingMore;
   const loadMoreIndicator = (
     <>
       <PullHintText
@@ -576,7 +573,6 @@ const MessagesView = memo(function MessagesView({ unreadOnly }: { unreadOnly: bo
           <RequestFeedback
             error={actionError}
             onRetry={retryAction ? () => void retryAction() : undefined}
-            retrying={actionRetrying}
           />
         ) : null}
         {loading && !data ? <RequestFeedback loading /> : null}

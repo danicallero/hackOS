@@ -111,9 +111,7 @@ export function NewProjectScreen() {
         style={{ backgroundColor: colors.background }}
       >
         {checking ? <RequestFeedback loading compact /> : null}
-        {loadError ? (
-          <RequestFeedback error={loadError} onRetry={() => void load()} retrying={checking} />
-        ) : null}
+        {loadError ? <RequestFeedback error={loadError} onRetry={() => void load()} /> : null}
         {busy ? <RequestFeedback loading compact /> : null}
         <Section footer={!canCreate && !checking && !loadError ? t("projectLocked") : undefined}>
           <View style={{ minHeight: 56, justifyContent: "center", paddingHorizontal: 16 }}>
@@ -137,9 +135,7 @@ export function NewProjectScreen() {
             />
           </View>
         </Section>
-        {error ? (
-          <RequestFeedback error={error} onRetry={() => void create()} retrying={busy} />
-        ) : null}
+        {error ? <RequestFeedback error={error} onRetry={() => void create()} /> : null}
       </ScrollView>
     </>
   );
