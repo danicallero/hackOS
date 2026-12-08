@@ -746,6 +746,15 @@ function DietaryReviewStep({ onDone }: { onDone: () => void }) {
  * Consent is only ever the explicit opt-in: setting up opens the profile editor
  * and the step completes once the profile is shared; "No thanks" saves it hidden.
  */
+/**
+ * Runs once the sheet that was just closed has finished sliding away. Finishing the journey
+ * dismisses this screen too, and a second dismissal mid-transition leaves the stack broken.
+ */
+function afterReturn(run: () => Promise<unknown>) {
+  const timer = setTimeout(() => void run().catch(() => undefined), 600);
+  return () => clearTimeout(timer);
+}
+
 function NetworkingStep({ onDone }: { onDone: () => void }) {
   const { t } = useLocale();
   const router = useRouter();
@@ -756,10 +765,12 @@ function NetworkingStep({ onDone }: { onDone: () => void }) {
   useFocusEffect(
     useCallback(() => {
       if (!opened.current) return;
-      void fetchNetworkingProfile().then((profile) => {
-        if (profile.directoryVisible) void decide.answer("complete");
-        else setReturned(true);
-      });
+      return afterReturn(() =>
+        fetchNetworkingProfile().then((profile) => {
+          if (profile.directoryVisible) void decide.answer("complete");
+          else setReturned(true);
+        }),
+      );
     }, [decide.answer]),
   );
   return (
@@ -837,9 +848,11 @@ function MentorStep({ onDone }: { onDone: () => void }) {
   useFocusEffect(
     useCallback(() => {
       if (!opened.current) return;
-      void apiFetch<{ published: boolean }>("/api/me/helper-profile").then((profile) => {
-        if (profile.published) void decide.answer("complete");
-      });
+      return afterReturn(() =>
+        apiFetch<{ published: boolean }>("/api/me/helper-profile").then((profile) => {
+          if (profile.published) void decide.answer("complete");
+        }),
+      );
     }, [decide.answer]),
   );
   return (
