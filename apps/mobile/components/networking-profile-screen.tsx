@@ -10,7 +10,6 @@ import { BACKDROP_INK, InkContext, PAGE_INK } from "@/components/form-ink";
 import { ImmersiveHeader } from "@/components/form-modal-sections";
 import { GlassView } from "@/components/glass-view";
 import { HelperProfileSection } from "@/components/help-desk/helper-profile-section";
-import { HelperCompany, RoleBadge } from "@/components/help-desk/rows";
 import {
   AppSwitch,
   FloatingGlassButton,
@@ -18,7 +17,6 @@ import {
   Separator,
   SWITCH_IN_ROW_STYLE,
 } from "@/components/native-ui";
-import { PersonAvatar } from "@/components/person-avatar";
 import { PersonProfileScreen } from "@/components/person-profile-screen";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProfileCard, type ProfileCardData } from "@/components/profile-card";
@@ -77,11 +75,9 @@ function asError(cause: unknown): Error {
 
 /**
  * #934, #935: the participant's public profile, the one people who scan their
- * badge read. It opens as that card exactly as scanners see it; the pencil
- * edits it in place with the same layout. The "share" switch is always
- * reachable: in the preview it saves on its own, while editing it is part of
- * the pending change, including social links. A phone can upload a CV when
- * the application did not provide one.
+ * wristband read. It is edited in place, social links included; "Preview" opens
+ * the pending card in the screen a scan opens. A phone can upload a CV when the
+ * application did not provide one.
  */
 export default function NetworkingProfileScreen() {
   // The preview is read in the reader's own appearance.
@@ -96,12 +92,9 @@ export default function NetworkingProfileScreen() {
   const [profile, setProfile] = useState<NetworkingProfile | null>(null);
   const [stored, setStored] = useState<NetworkingDraft | null>(null);
   const [draft, setDraft] = useState<NetworkingDraft | null>(null);
-  const [editing, setEditing] = useState(false);
   const [explaining, setExplaining] = useState(false);
-  const editingRef = useRef(false);
-  editingRef.current = editing;
+  const dirtyRef = useRef(false);
   const [saving, setSaving] = useState(false);
-  const [togglingShare, setTogglingShare] = useState(false);
   const [cvBusy, setCvBusy] = useState<"upload" | "remove" | null>(null);
   const cv = useCvViewer();
   const [failure, setFailure] = useState<Failure | null>(null);
@@ -136,8 +129,6 @@ export default function NetworkingProfileScreen() {
     try {
       const next = await fetchNetworkingProfile();
       apply(next);
-      // Nothing shared yet: the useful first step is filling it in.
-      if (!next.directoryVisible) setEditing(true);
     } catch (cause) {
       setFailure({
         message: "networkingLoadError",
@@ -183,7 +174,8 @@ export default function NetworkingProfileScreen() {
       settled.current = true;
       return;
     }
-    if (!editingRef.current) void load();
+    // Coming back must not overwrite what is still unsaved.
+    if (!dirtyRef.current) void load();
   }, [load]);
   useFocusEffect(reload);
 
@@ -202,8 +194,8 @@ export default function NetworkingProfileScreen() {
       const next = await saveNetworkingProfile(draft, idempotencyKey.current);
       idempotencyKey.current = null;
       apply(next);
-      setEditing(false);
       void haptic("success");
+      router.back();
     } catch (cause) {
       setFailure({
         message: "networkingSaveError",
@@ -216,39 +208,6 @@ export default function NetworkingProfileScreen() {
   }
 
   /** The preview's switch saves at once; a failure puts it back. */
-  async function toggleShare(directoryVisible: boolean) {
-    if (!stored || togglingShare) return;
-    const before = stored;
-    setTogglingShare(true);
-    setFailure(null);
-    setStored({ ...stored, directoryVisible });
-    try {
-      apply(await saveNetworkingProfile({ ...before, directoryVisible }, createIdempotencyKey()));
-      void haptic("selection");
-    } catch (cause) {
-      setStored(before);
-      setFailure({ message: "networkingSaveError", cause: asError(cause) });
-    } finally {
-      setTogglingShare(false);
-    }
-  }
-
-  function startEditing() {
-    if (!stored) return;
-    idempotencyKey.current = null;
-    setFailure(null);
-    setDraft(stored);
-    setEditing(true);
-  }
-
-  function stopEditing() {
-    idempotencyKey.current = null;
-    setFailure(null);
-    setDraft(stored);
-    setEditing(false);
-    setPreviewing(false);
-  }
-
   /** The CV file saves on its own, like the photo; only its sharing waits for Save. */
   async function changeCv(action: "upload" | "remove") {
     if (cvBusy) return;
@@ -284,11 +243,12 @@ export default function NetworkingProfileScreen() {
   }
 
   const dirty = Boolean(draft && stored && !sameDraft(draft, stored));
+  dirtyRef.current = dirty;
   const fullName = me ? [me.name, me.surname].filter(Boolean).join(" ") || me.email : "";
 
   function openCv() {
     if (!profile?.cv) return;
-    cv.open(fullName, editing ? OWN_CV_PATH : (profile.preview.cvUrl ?? OWN_CV_PATH));
+    cv.open(fullName, OWN_CV_PATH);
   }
 
   function shownName(form: NetworkingDraft) {
@@ -306,6 +266,7 @@ export default function NetworkingProfileScreen() {
       headline: form.headline.trim() || null,
       bio: form.bio.trim() || null,
       locationNote: form.locationNote.trim() || null,
+      ...(helperProfile ? { helpTopics: helperProfile.topics } : {}),
       socials: [
         ...(form.showGithub
           ? current.preview.socials.filter((link) => link.kind === "github")
@@ -319,46 +280,33 @@ export default function NetworkingProfileScreen() {
 
   function renderCard(current: NetworkingProfile, form: NetworkingDraft): ReactNode {
     const hasCv = current.cv !== null;
-    let cvTile: ReactNode = null;
-    if (editing) {
-      cvTile = hasCv ? (
-        <QuickAction
-          icon="doc.text"
-          label={t("directoryCv")}
-          title={t("directoryCv")}
-          busy={cvBusy !== null || cv.opening}
-          dimmed={form.shareCv === false}
-          onPress={openCv}
-          accessory={
-            <VisibilityToggle
-              visible={form.shareCv === true}
-              label={t("directoryCv")}
-              onChange={(shareCv) => update({ shareCv })}
-            />
-          }
-        />
-      ) : (
-        <QuickAction
-          icon="plus"
-          label={t("networkingCvUpload")}
-          title={t("networkingCvUpload")}
-          busy={cvBusy === "upload"}
-          onPress={() => void changeCv("upload")}
-        />
-      );
-    } else if (current.preview.cvUrl) {
-      cvTile = (
-        <QuickAction
-          icon="doc.text"
-          label={t("directoryCv")}
-          title={t("directoryCv")}
-          busy={cv.opening}
-          onPress={openCv}
-        />
-      );
-    }
+    const cvTile = hasCv ? (
+      <QuickAction
+        icon="doc.text"
+        label={t("directoryCv")}
+        title={t("directoryCv")}
+        busy={cvBusy !== null || cv.opening}
+        dimmed={form.shareCv === false}
+        onPress={openCv}
+        accessory={
+          <VisibilityToggle
+            visible={form.shareCv === true}
+            label={t("directoryCv")}
+            onChange={(shareCv) => update({ shareCv })}
+          />
+        }
+      />
+    ) : (
+      <QuickAction
+        icon="plus"
+        label={t("networkingCvUpload")}
+        title={t("networkingCvUpload")}
+        busy={cvBusy === "upload"}
+        onPress={() => void changeCv("upload")}
+      />
+    );
     // An application CV is read-only here; only an upload can be replaced or removed.
-    const manageCv = editing && current.cv?.source === "upload";
+    const manageCv = current.cv?.source === "upload";
     const actions = (
       <View style={{ gap: 14 }}>
         {/* The scanner's tile row: their favorite and note tiles, grayed and
@@ -385,7 +333,7 @@ export default function NetworkingProfileScreen() {
               onPress={() => {}}
             />
           </View>
-          {cvTile ?? <View style={{ flex: 1 }} />}
+          {cvTile}
         </View>
         {manageCv ? (
           <Section>
@@ -405,32 +353,6 @@ export default function NetworkingProfileScreen() {
         ) : null}
       </View>
     );
-
-    if (!editing) {
-      const preview = helperProfile
-        ? { ...current.preview, helpTopics: helperProfile.topics }
-        : current.preview;
-      return (
-        <ProfileCard
-          data={preview}
-          identityAccessory={
-            helperProfile ? <RoleBadge role={helperProfile.preview.visibleRoleName} /> : undefined
-          }
-          beforeCategories={
-            helperProfile ? <HelperCompany helper={helperProfile.preview} /> : undefined
-          }
-          avatar={
-            <PersonAvatar
-              userId={preview.userId}
-              size={AVATAR_SIZE}
-              name={preview.displayName}
-              uri={preview.photoUrl}
-            />
-          }
-          actions={actions}
-        />
-      );
-    }
 
     const displayName = shownName(form);
     return (
@@ -501,12 +423,9 @@ export default function NetworkingProfileScreen() {
     );
   }
 
-  const shared = editing ? draft?.directoryVisible : stored?.directoryVisible;
-
   /** Turning sharing on is consent, so what it publishes is read first. */
   function askShare(directoryVisible: boolean) {
-    const apply = () =>
-      editing ? update({ directoryVisible }) : void toggleShare(directoryVisible);
+    const apply = () => update({ directoryVisible });
     if (!directoryVisible) return apply();
     alert(t("networkingShare"), t("networkingAudience"), [
       { text: t("cancel"), style: "cancel" },
@@ -543,7 +462,7 @@ export default function NetworkingProfileScreen() {
           <DriftingSymbol name="person.2" top={insets.top} />
           {profile && draft && stored ? (
             <>
-              <View style={{ gap: 24 }}>{renderCard(profile, editing ? draft : stored)}</View>
+              <View style={{ gap: 24 }}>{renderCard(profile, draft)}</View>
               {/* H61: helpers extend this same profile; their help desk settings follow it. */}
               <HelperProfileSection onProfileChange={setHelperProfile} />
             </>
@@ -624,8 +543,8 @@ export default function NetworkingProfileScreen() {
               </PressableFeedback>
               <AppSwitch
                 accessibilityLabel={t("networkingShare")}
-                value={Boolean(shared)}
-                disabled={saving || togglingShare}
+                value={Boolean(draft.directoryVisible)}
+                disabled={saving}
                 onValueChange={askShare}
                 style={SWITCH_IN_ROW_STYLE}
               />
@@ -711,7 +630,7 @@ export default function NetworkingProfileScreen() {
             {previewing && profile && draft && stored ? (
               <PersonProfileScreen
                 preview={{
-                  person: scannedEntry(profile, editing ? draft : stored),
+                  person: scannedEntry(profile, draft),
                   onClose: () => setPreviewing(false),
                 }}
               />
@@ -724,31 +643,20 @@ export default function NetworkingProfileScreen() {
           top={insets.top}
           side="left"
           icon="xmark"
-          accessibilityLabel={editing ? t("cancel") : t("back")}
+          accessibilityLabel={t("cancel")}
           disabled={saving}
-          onPress={() => (editing ? stopEditing() : router.back())}
+          onPress={() => router.back()}
         />
-        {editing ? (
-          <FloatingGlassButton
-            top={insets.top}
-            side="right"
-            icon="checkmark"
-            tintColor={colors.accent}
-            accessibilityLabel={t("save")}
-            accessibilityState={{ busy: saving }}
-            disabled={saving || !dirty || cvBusy !== null}
-            onPress={() => void save()}
-          />
-        ) : (
-          <FloatingGlassButton
-            top={insets.top}
-            side="right"
-            icon="pencil"
-            accessibilityLabel={t("networkingEdit")}
-            disabled={!stored || togglingShare}
-            onPress={startEditing}
-          />
-        )}
+        <FloatingGlassButton
+          top={insets.top}
+          side="right"
+          icon="checkmark"
+          tintColor={colors.onBackdrop}
+          accessibilityLabel={t("save")}
+          accessibilityState={{ busy: saving }}
+          disabled={saving || !dirty || cvBusy !== null}
+          onPress={() => void save()}
+        />
       </View>
     </InkContext.Provider>
   );
