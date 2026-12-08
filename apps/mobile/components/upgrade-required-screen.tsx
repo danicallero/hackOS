@@ -125,7 +125,7 @@ export function UpgradeRequiredScreen() {
             feedback="opacity"
             hitSlop={10}
             onPress={revealDeveloperMode}
-            style={{ alignSelf: "center", padding: space.xs }}
+            style={{ alignSelf: "stretch", padding: space.xs }}
             testID="upgrade-required-version"
           >
             <VersionText color={BACKDROP_INK.tertiaryLabel} fontSize={type.compact.fontSize} />

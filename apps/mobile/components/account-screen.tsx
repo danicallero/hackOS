@@ -563,7 +563,7 @@ export default function AccountScreen() {
         <Pressable
           accessibilityLabel={appVersionLabel}
           onPress={revealDeveloperMode}
-          style={{ alignSelf: "center", padding: 8 }}
+          style={{ alignSelf: "stretch", padding: 8 }}
         >
           <VersionText color={colors.secondaryLabel} fontSize={type.caption.fontSize} />
         </Pressable>
