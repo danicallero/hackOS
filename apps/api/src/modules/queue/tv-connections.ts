@@ -127,29 +127,23 @@ interface RawEdge {
 
 const DEFAULT_LIMITS = { nodes: TV_GRAPH_MAX_NODES, edges: TV_GRAPH_MAX_EDGES };
 
-/** Builds the bounded public snapshot from raw rows; exported for unit tests of the bound. */
-export function buildGraph(
-  rows: GraphRow[],
-  now: number,
-  limits = DEFAULT_LIMITS,
-): TvConnectionsResponse {
-  const idOf = nodeIdFactory(now);
-  const key = (kind: "p" | "c", id: number) => `${kind}${id}`;
-  const nodes = new Map<
-    string,
-    {
-      kind: Kind;
-      internal: number;
-      label: string;
-      degree: number;
-      logoUrl: string | null;
-      logoNegativeUrl: string | null;
-    }
-  >();
+type GraphNode = {
+  kind: Kind;
+  internal: number;
+  label: string;
+  degree: number;
+  logoUrl: string | null;
+  logoNegativeUrl: string | null;
+};
+
+const nodeKey = (kind: "p" | "c", id: number) => `${kind}${id}`;
+
+function parseGraphRows(rows: GraphRow[]): { nodes: Map<string, GraphNode>; edges: RawEdge[] } {
+  const nodes = new Map<string, GraphNode>();
   const edges: RawEdge[] = [];
   for (const row of rows) {
     if (row.row_type === "n") {
-      nodes.set(key(row.a_kind, Number(row.a_id)), {
+      nodes.set(nodeKey(row.a_kind, Number(row.a_id)), {
         kind: row.a_kind === "p" ? "person" : "company",
         internal: Number(row.a_id),
         label: row.label ?? "",
@@ -159,71 +153,81 @@ export function buildGraph(
       });
     } else {
       edges.push({
-        a: key(row.a_kind, Number(row.a_id)),
-        b: key(row.b_kind ?? "p", Number(row.b_id)),
+        a: nodeKey(row.a_kind, Number(row.a_id)),
+        b: nodeKey(row.b_kind ?? "p", Number(row.b_id)),
       });
     }
   }
-  const totals = {
-    people: [...nodes.values()].filter((n) => n.kind === "person").length,
-    companies: [...nodes.values()].filter((n) => n.kind === "company").length,
-    connections: edges.length,
-  };
+  return { nodes, edges };
+}
 
-  // Deterministic order: highest degree first, then kind and internal id.
-  const rank = (a: string, b: string) => {
+const compareText = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
+
+// Deterministic order: highest degree first, then kind and internal id.
+function nodeRank(nodes: Map<string, GraphNode>) {
+  const kindOrder = (kind: Kind) => (kind === "person" ? 0 : 1);
+  return (a: string, b: string) => {
     const na = nodes.get(a);
     const nb = nodes.get(b);
     if (!na || !nb) return 0;
     return (
-      nb.degree - na.degree ||
-      (na.kind === nb.kind ? 0 : na.kind === "person" ? -1 : 1) ||
-      na.internal - nb.internal
+      nb.degree - na.degree || kindOrder(na.kind) - kindOrder(nb.kind) || na.internal - nb.internal
     );
   };
-  let keptKeys = [...nodes.keys()].sort(rank);
-  let truncated = false;
-  if (keptKeys.length > limits.nodes) {
-    truncated = true;
-    keptKeys = keptKeys.slice(0, limits.nodes);
+}
+
+function keepStrongestEdges(
+  edges: RawEdge[],
+  nodes: Map<string, GraphNode>,
+  limit: number,
+): RawEdge[] {
+  const score = (e: RawEdge) => Math.min(nodes.get(e.a)?.degree ?? 0, nodes.get(e.b)?.degree ?? 0);
+  return edges
+    .sort((x, y) => score(y) - score(x) || compareText(x.a, y.a) || compareText(x.b, y.b))
+    .slice(0, limit);
+}
+
+function toPublicNode(n: GraphNode, id: string): TvConnectionNode {
+  const out: TvConnectionNode = { id, kind: n.kind, label: n.label, degree: n.degree };
+  if (n.kind === "company") {
+    out.logoUrl = n.logoUrl;
+    out.logoNegativeUrl = n.logoNegativeUrl;
   }
+  return out;
+}
+
+/** Builds the bounded public snapshot from raw rows; exported for unit tests of the bound. */
+export function buildGraph(
+  rows: GraphRow[],
+  now: number,
+  limits = DEFAULT_LIMITS,
+): TvConnectionsResponse {
+  const idOf = nodeIdFactory(now);
+  const { nodes, edges } = parseGraphRows(rows);
+  const nodeList = [...nodes.values()];
+  const totals = {
+    people: nodeList.filter((n) => n.kind === "person").length,
+    companies: nodeList.filter((n) => n.kind === "company").length,
+    connections: edges.length,
+  };
+
+  const sortedKeys = [...nodes.keys()].sort(nodeRank(nodes));
+  let truncated = sortedKeys.length > limits.nodes;
+  const keptKeys = truncated ? sortedKeys.slice(0, limits.nodes) : sortedKeys;
   const kept = new Set(keptKeys);
   let keptEdges = edges.filter((e) => kept.has(e.a) && kept.has(e.b));
-  if (keptEdges.length < edges.length) truncated = true;
+  truncated = truncated || keptEdges.length < edges.length;
   if (keptEdges.length > limits.edges) {
     truncated = true;
-    const score = (e: RawEdge) =>
-      Math.min(nodes.get(e.a)?.degree ?? 0, nodes.get(e.b)?.degree ?? 0);
-    keptEdges = keptEdges
-      .sort(
-        (x, y) =>
-          score(y) - score(x) ||
-          (x.a < y.a ? -1 : x.a > y.a ? 1 : 0) ||
-          (x.b < y.b ? -1 : x.b > y.b ? 1 : 0),
-      )
-      .slice(0, limits.edges);
+    keptEdges = keepStrongestEdges(keptEdges, nodes, limits.edges);
   }
   // Never emit a node without an edge in the payload.
-  const used = new Set<string>();
-  for (const e of keptEdges) {
-    used.add(e.a);
-    used.add(e.b);
-  }
+  const used = new Set(keptEdges.flatMap((e) => [e.a, e.b]));
   const outNodes: TvConnectionNode[] = keptKeys
     .filter((k) => used.has(k))
     .map((k) => {
       const n = nodes.get(k)!;
-      const out: TvConnectionNode = {
-        id: idOf(n.kind, n.internal),
-        kind: n.kind,
-        label: n.label,
-        degree: n.degree,
-      };
-      if (n.kind === "company") {
-        out.logoUrl = n.logoUrl;
-        out.logoNegativeUrl = n.logoNegativeUrl;
-      }
-      return out;
+      return toPublicNode(n, idOf(n.kind, n.internal));
     });
   const outEdges: TvConnectionEdge[] = keptEdges.map((e) => {
     const a = nodes.get(e.a)!;

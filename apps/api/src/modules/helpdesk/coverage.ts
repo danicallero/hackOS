@@ -50,6 +50,94 @@ interface HelperRow {
   intervals: { s: string; e: string }[];
 }
 
+interface ParsedHelper {
+  user_id: number;
+  kind: HelperKind;
+  present: boolean;
+  topics: HelpTopic[];
+  intervals: { s: number; e: number }[];
+}
+
+const byScheduledThenName = (
+  a: { scheduled: number; name: string },
+  b: { scheduled: number; name: string },
+) => b.scheduled - a.scheduled || a.name.localeCompare(b.name);
+
+// Default window: the event, else the span of every stated interval, else
+// today. Defaults snap outward to step boundaries (UTC), so slots read
+// 17:00-18:00 rather than starting at an arbitrary instant; an explicit
+// `from`/`to` is kept as given.
+function resolveWindow(
+  opts: { from?: string; to?: string; stepMinutes: number },
+  parsed: ParsedHelper[],
+  meta: { event_starts_at?: Date | null; event_ends_at?: Date | null } | undefined,
+  now: number,
+): { from: number; to: number; stepMs: number; slotCount: number } {
+  const allStarts = parsed.flatMap((h) => h.intervals.map((i) => i.s));
+  const allEnds = parsed.flatMap((h) => h.intervals.map((i) => i.e));
+  const stepMs = opts.stepMinutes * 60_000;
+  const floorStep = (t: number) => t - (((t % stepMs) + stepMs) % stepMs);
+  const ceilStep = (t: number) => floorStep(t + stepMs - 1);
+  const defaultFrom =
+    meta?.event_starts_at?.getTime() ?? (allStarts.length ? Math.min(...allStarts) : now);
+  const from = opts.from ? Date.parse(opts.from) : floorStep(defaultFrom);
+  const defaultTo =
+    meta?.event_ends_at?.getTime() ??
+    (allEnds.length ? Math.max(...allEnds) : from + 24 * 3_600_000);
+  const to = opts.to ? Date.parse(opts.to) : ceilStep(defaultTo);
+  if (!(to > from)) throw new BadRequestError("`to` must be after `from`");
+  const slotCount = Math.ceil((to - from) / stepMs);
+  if (slotCount > MAX_SLOTS) {
+    throw new BadRequestError(`At most ${MAX_SLOTS} slots; use a larger step or a shorter range`);
+  }
+  return { from, to, stepMs, slotCount };
+}
+
+function buildSlot(parsed: ParsedHelper[], s: number, e: number): CoverageReport["slots"][number] {
+  const byKind = emptyByKind();
+  const topics = new Map<number, { id: number; name: string; scheduled: number }>();
+  let scheduled = 0;
+  for (const h of parsed) {
+    if (!h.intervals.some((iv) => iv.s < e && iv.e > s)) continue;
+    scheduled += 1;
+    byKind[h.kind] += 1;
+    for (const t of h.topics) {
+      const entry = topics.get(t.id) ?? { ...t, scheduled: 0 };
+      entry.scheduled += 1;
+      topics.set(t.id, entry);
+    }
+  }
+  return {
+    startsAt: new Date(s).toISOString(),
+    endsAt: new Date(e).toISOString(),
+    scheduled,
+    byKind,
+    topics: [...topics.values()].sort(byScheduledThenName),
+  };
+}
+
+function buildNowSnapshot(parsed: ParsedHelper[], now: number) {
+  const topics = new Map<
+    number,
+    { id: number; name: string; scheduled: number; available: number }
+  >();
+  let scheduled = 0;
+  let present = 0;
+  for (const h of parsed) {
+    const sched = h.intervals.some((iv) => iv.s <= now && iv.e > now);
+    if (sched) scheduled += 1;
+    if (h.present) present += 1;
+    if (!sched && !h.present) continue;
+    for (const t of h.topics) {
+      const entry = topics.get(t.id) ?? { ...t, scheduled: 0, available: 0 };
+      if (sched) entry.scheduled += 1;
+      if (h.present) entry.available += 1;
+      topics.set(t.id, entry);
+    }
+  }
+  return { topics, scheduled, present };
+}
+
 export async function coverageReport(opts: {
   from?: string;
   to?: string;
@@ -79,33 +167,13 @@ export async function coverageReport(opts: {
       ORDER BY ec.id LIMIT 1`,
   );
   const now = (meta[0] as { now: Date }).now.getTime();
-  const parsed = helpers.map((h) => ({
+  const parsed: ParsedHelper[] = helpers.map((h) => ({
     ...h,
     topics: h.topics.map((t) => ({ id: Number(t.id), name: t.name })),
     intervals: h.intervals.map((i) => ({ s: Date.parse(i.s), e: Date.parse(i.e) })),
   }));
 
-  // Default window: the event, else the span of every stated interval, else
-  // today. Defaults snap outward to step boundaries (UTC), so slots read
-  // 17:00-18:00 rather than starting at an arbitrary instant; an explicit
-  // `from`/`to` is kept as given.
-  const allStarts = parsed.flatMap((h) => h.intervals.map((i) => i.s));
-  const allEnds = parsed.flatMap((h) => h.intervals.map((i) => i.e));
-  const stepMs = opts.stepMinutes * 60_000;
-  const floorStep = (t: number) => t - (((t % stepMs) + stepMs) % stepMs);
-  const ceilStep = (t: number) => floorStep(t + stepMs - 1);
-  const defaultFrom =
-    meta[0]?.event_starts_at?.getTime() ?? (allStarts.length ? Math.min(...allStarts) : now);
-  const from = opts.from ? Date.parse(opts.from) : floorStep(defaultFrom);
-  const defaultTo =
-    meta[0]?.event_ends_at?.getTime() ??
-    (allEnds.length ? Math.max(...allEnds) : from + 24 * 3_600_000);
-  const to = opts.to ? Date.parse(opts.to) : ceilStep(defaultTo);
-  if (!(to > from)) throw new BadRequestError("`to` must be after `from`");
-  const slotCount = Math.ceil((to - from) / stepMs);
-  if (slotCount > MAX_SLOTS) {
-    throw new BadRequestError(`At most ${MAX_SLOTS} slots; use a larger step or a shorter range`);
-  }
+  const { from, to, stepMs, slotCount } = resolveWindow(opts, parsed, meta[0], now);
 
   const totals = { publishedHelpers: parsed.length, byKind: emptyByKind() };
   for (const h of parsed) totals.byKind[h.kind] += 1;
@@ -113,51 +181,10 @@ export async function coverageReport(opts: {
   const slots: CoverageReport["slots"] = [];
   for (let i = 0; i < slotCount; i++) {
     const s = from + i * stepMs;
-    const e = Math.min(s + stepMs, to);
-    const byKind = emptyByKind();
-    const topics = new Map<number, { id: number; name: string; scheduled: number }>();
-    let scheduled = 0;
-    for (const h of parsed) {
-      if (!h.intervals.some((iv) => iv.s < e && iv.e > s)) continue;
-      scheduled += 1;
-      byKind[h.kind] += 1;
-      for (const t of h.topics) {
-        const entry = topics.get(t.id) ?? { ...t, scheduled: 0 };
-        entry.scheduled += 1;
-        topics.set(t.id, entry);
-      }
-    }
-    slots.push({
-      startsAt: new Date(s).toISOString(),
-      endsAt: new Date(e).toISOString(),
-      scheduled,
-      byKind,
-      topics: [...topics.values()].sort(
-        (a, b) => b.scheduled - a.scheduled || a.name.localeCompare(b.name),
-      ),
-    });
+    slots.push(buildSlot(parsed, s, Math.min(s + stepMs, to)));
   }
 
-  const nowTopics = new Map<
-    number,
-    { id: number; name: string; scheduled: number; available: number }
-  >();
-  let scheduledNow = 0;
-  let presentNow = 0;
-  let availableNow = 0;
-  for (const h of parsed) {
-    const sched = h.intervals.some((iv) => iv.s <= now && iv.e > now);
-    if (sched) scheduledNow += 1;
-    if (h.present) presentNow += 1;
-    if (h.present) availableNow += 1;
-    for (const t of h.topics) {
-      if (!sched && !h.present) continue;
-      const entry = nowTopics.get(t.id) ?? { ...t, scheduled: 0, available: 0 };
-      if (sched) entry.scheduled += 1;
-      if (h.present) entry.available += 1;
-      nowTopics.set(t.id, entry);
-    }
-  }
+  const nowSnapshot = buildNowSnapshot(parsed, now);
 
   // Topics that open requests ask for but no available helper covers now.
   const { rows: uncovered } = await pool.query<{ id: number; name: string }>(
@@ -168,7 +195,9 @@ export async function coverageReport(opts: {
       WHERE hr.status = 'open' AND hr.event_key = current_edition()
       ORDER BY t.name, t.id`,
   );
-  const covered = new Set([...nowTopics.values()].filter((t) => t.available > 0).map((t) => t.id));
+  const covered = new Set(
+    [...nowSnapshot.topics.values()].filter((t) => t.available > 0).map((t) => t.id),
+  );
 
   return {
     from: new Date(from).toISOString(),
@@ -178,12 +207,10 @@ export async function coverageReport(opts: {
     slots,
     now: {
       at: new Date(now).toISOString(),
-      scheduled: scheduledNow,
-      present: presentNow,
-      available: availableNow,
-      topics: [...nowTopics.values()].sort(
-        (a, b) => b.scheduled - a.scheduled || a.name.localeCompare(b.name),
-      ),
+      scheduled: nowSnapshot.scheduled,
+      present: nowSnapshot.present,
+      available: nowSnapshot.present,
+      topics: [...nowSnapshot.topics.values()].sort(byScheduledThenName),
     },
     uncoveredTopics: uncovered
       .map((t) => ({ id: Number(t.id), name: t.name }))

@@ -125,12 +125,13 @@ function assertTargetingExclusivity(
   intoleranceIds: number[],
   recipientUserIds: number[],
 ): void {
-  if ((roleIds.length > 0 || intoleranceIds.length > 0) && recipientUserIds.length > 0) {
+  if (recipientUserIds.length === 0) return;
+  if (roleIds.length > 0 || intoleranceIds.length > 0) {
     throw new BadRequestError(
       "Choose either role/dietary targeting or specific recipients for an announcement, not both",
     );
   }
-  if (screenPlacement !== "none" && recipientUserIds.length > 0) {
+  if (screenPlacement !== "none") {
     throw new BadRequestError(
       "A screen-placed announcement can't be targeted to specific recipients — the TV feed is anonymous",
     );
@@ -425,6 +426,36 @@ export async function createAnnouncement(
   return created;
 }
 
+const orExisting = <T>(next: T | undefined, existing: T): T =>
+  next !== undefined ? next : existing;
+
+function mergeAnnouncementContent(existing: Announcement, input: Partial<AnnouncementInput>) {
+  const title = input.title ?? existing.title;
+  const body = input.body ?? existing.body;
+  if (input.translations !== undefined) {
+    return normalizeAnnouncementContent({ title, body, translations: input.translations });
+  }
+  return { title: title.trim(), body: body.trim(), translations: existing.translations };
+}
+
+function mergeAnnouncementUpdate(
+  existing: Announcement,
+  input: Partial<AnnouncementInput>,
+  recipientUserIds: number[],
+) {
+  return {
+    ...mergeAnnouncementContent(existing, input),
+    notifyUsers: input.notifyUsers ?? existing.notify_users,
+    screenPlacement: input.screenPlacement ?? existing.screen_placement,
+    publishAt: orExisting(input.publishAt, existing.publish_at),
+    expiresAt: orExisting(input.expiresAt, existing.expires_at),
+    roleIds: input.roleIds ?? existing.role_ids ?? [],
+    intoleranceIds: input.intoleranceIds ?? existing.intolerance_ids ?? [],
+    channels: input.channels ?? existing.channels,
+    recipientUserIds,
+  };
+}
+
 export async function updateAnnouncement(
   db: Queryable,
   id: number,
@@ -433,33 +464,13 @@ export async function updateAnnouncement(
 ): Promise<Announcement> {
   const existing = await getAnnouncement(db, id, actorId);
   const fixtureMarker = await announcementFixtureMarker(db, existing.author_id, existing.id);
-  const existingRecipientIds =
+  const merged = mergeAnnouncementUpdate(
+    existing,
+    input,
     input.recipientUserIds !== undefined
       ? input.recipientUserIds
-      : await getAnnouncementRecipientIds(db, id);
-  const content =
-    input.translations !== undefined
-      ? normalizeAnnouncementContent({
-          title: input.title ?? existing.title,
-          body: input.body ?? existing.body,
-          translations: input.translations,
-        })
-      : {
-          title: (input.title ?? existing.title).trim(),
-          body: (input.body ?? existing.body).trim(),
-          translations: existing.translations,
-        };
-  const merged = {
-    ...content,
-    notifyUsers: input.notifyUsers ?? existing.notify_users,
-    screenPlacement: input.screenPlacement ?? existing.screen_placement,
-    publishAt: input.publishAt !== undefined ? input.publishAt : existing.publish_at,
-    expiresAt: input.expiresAt !== undefined ? input.expiresAt : existing.expires_at,
-    roleIds: input.roleIds ?? existing.role_ids ?? [],
-    intoleranceIds: input.intoleranceIds ?? existing.intolerance_ids ?? [],
-    channels: input.channels ?? existing.channels,
-    recipientUserIds: existingRecipientIds,
-  };
+      : await getAnnouncementRecipientIds(db, id),
+  );
   assertVisibilityWindow(
     merged.screenPlacement,
     merged.notifyUsers,
