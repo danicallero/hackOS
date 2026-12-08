@@ -134,13 +134,7 @@ async function betterAuthPassthrough(
     return reply.code(405).header("allow", "POST").send({ error: "Use the verification page" });
   }
   const verifying = authPath === "/api/auth/verify-email/confirm" && request.method === "POST";
-  if (verifying && request.headers.origin !== new URL(config.WEB_URL).origin) {
-    throw new ForbiddenError("Verification requires the site origin");
-  }
-  await enforcePendingBetterAuthRoute(request);
-  if (request.method === "POST" && authPath && REVOKE_SESSION_PATHS.has(authPath)) {
-    await requireRevokeReauthentication(request);
-  }
+  await guardAuthRoute(request, authPath, verifying);
 
   const isEmailSignIn = request.method === "POST" && authPath === "/api/auth/sign-in/email";
   const attemptedSignInEmail = isEmailSignIn ? emailFromAuthBody(request) : null;
@@ -171,6 +165,20 @@ async function betterAuthPassthrough(
   // ends, and a handler that resolves `undefined` before that makes Fastify
   // fire a second send (ERR_HTTP_HEADERS_SENT as an unhandled rejection).
   return reply.send(buf.length > 0 ? buf : null);
+}
+
+async function guardAuthRoute(
+  request: FastifyRequest,
+  authPath: string | undefined,
+  verifying: boolean,
+): Promise<void> {
+  if (verifying && request.headers.origin !== new URL(config.WEB_URL).origin) {
+    throw new ForbiddenError("Verification requires the site origin");
+  }
+  await enforcePendingBetterAuthRoute(request);
+  if (request.method === "POST" && authPath && REVOKE_SESSION_PATHS.has(authPath)) {
+    await requireRevokeReauthentication(request);
+  }
 }
 
 async function attachReviewFixtureContext(request: FastifyRequest, email: string): Promise<void> {

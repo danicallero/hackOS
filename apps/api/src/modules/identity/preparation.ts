@@ -28,6 +28,7 @@ import { assertActiveWildcardHolder, lockRoleGraph } from "./role-authority.js";
 
 import type {
   AccountRemovalAction,
+  AccountRemovalEligibility,
   RemovalPreparation,
   RemovalRetryJob,
   RunAccountRemovalOptions,
@@ -116,12 +117,10 @@ function isStaleRetry(user: UserRemovalRow, options: RunAccountRemovalOptions): 
   );
 }
 
-async function startActiveRemoval(
-  client: pg.PoolClient,
+function assertRequestedAction(
   options: RunAccountRemovalOptions,
-  user: UserRemovalRow,
-): Promise<RemovalPlan | { refused: BadRequestError }> {
-  const eligibility = await getAccountRemovalEligibility(client, options.targetId);
+  eligibility: AccountRemovalEligibility,
+): void {
   if (options.requestedAction && options.requestedAction !== eligibility.action) {
     throw new ConflictError(
       eligibility.action === "anonymize"
@@ -130,6 +129,37 @@ async function startActiveRemoval(
       { reasonCode: eligibility.reasonCode },
     );
   }
+}
+
+// A verified primary address is an additional proof of intent for
+// self-service deletion/anonymization. Verify it while this transaction
+// owns the same user-row lock that selects the lifecycle boundary, so a
+// concurrent email change or second destructive request cannot race the
+// PIN/password check.
+async function verifySelfServiceIntent(
+  client: pg.PoolClient,
+  options: RunAccountRemovalOptions,
+  user: UserRemovalRow,
+): Promise<BadRequestError | null> {
+  const refused = await consumeRemovalPin(client, user, options.securityPin);
+  // Nothing else has been written yet: commit the attempt counter.
+  if (refused) return refused;
+  await verifyUnverifiedSelfServicePassword(
+    client,
+    user,
+    options.reauthenticationPassword,
+    options.allowPasswordlessReauthentication,
+  );
+  return null;
+}
+
+async function startActiveRemoval(
+  client: pg.PoolClient,
+  options: RunAccountRemovalOptions,
+  user: UserRemovalRow,
+): Promise<RemovalPlan | { refused: BadRequestError }> {
+  const eligibility = await getAccountRemovalEligibility(client, options.targetId);
+  assertRequestedAction(options, eligibility);
   const action = options.requestedAction ?? eligibility.action;
   // A request made while the participant is inside is accepted.  The
   // identity remains only long enough to record a valid exit, after which
@@ -139,21 +169,9 @@ async function startActiveRemoval(
     ? await pendingRecoveryExpiry(client, options.targetId, options.sessionToken)
     : null;
 
-  // A verified primary address is an additional proof of intent for
-  // self-service deletion/anonymization. Verify it while this transaction
-  // owns the same user-row lock that selects the lifecycle boundary, so a
-  // concurrent email change or second destructive request cannot race the
-  // PIN/password check.
   if (options.actorId === options.targetId) {
-    const refused = await consumeRemovalPin(client, user, options.securityPin);
-    // Nothing else has been written yet: commit the attempt counter.
+    const refused = await verifySelfServiceIntent(client, options, user);
     if (refused) return { refused };
-    await verifyUnverifiedSelfServicePassword(
-      client,
-      user,
-      options.reauthenticationPassword,
-      options.allowPasswordlessReauthentication,
-    );
   }
 
   // Retire wallet credentials while the account is still active. The H54

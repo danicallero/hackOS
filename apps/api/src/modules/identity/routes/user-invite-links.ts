@@ -111,6 +111,18 @@ function statusFor(
   return "active";
 }
 
+function toRedemption(item: Record<string, unknown>) {
+  return {
+    id: Number(item.id),
+    userId: item.user_id == null ? null : Number(item.user_id),
+    email: String(item.email),
+    name: (item.name as string | null) ?? null,
+    redeemedAt: new Date(item.redeemed_at as string).toISOString(),
+    redeemedIp: (item.redeemed_ip as string | null) ?? null,
+    redeemedUserAgent: (item.redeemed_user_agent as string | null) ?? null,
+  };
+}
+
 function toResponse(row: Record<string, unknown>): UserInviteLinkResponse {
   const link = {
     kind: row.kind as UserInviteLinkKind,
@@ -137,18 +149,9 @@ function toResponse(row: Record<string, unknown>): UserInviteLinkResponse {
     createdAt: (row.created_at as Date).toISOString(),
     createdByName: (row.created_by_name as string | null) ?? null,
     status: statusFor(link),
-    redemptions: redemptions.map((redemption) => {
-      const item = redemption as Record<string, unknown>;
-      return {
-        id: Number(item.id),
-        userId: item.user_id == null ? null : Number(item.user_id),
-        email: String(item.email),
-        name: (item.name as string | null) ?? null,
-        redeemedAt: new Date(item.redeemed_at as string).toISOString(),
-        redeemedIp: (item.redeemed_ip as string | null) ?? null,
-        redeemedUserAgent: (item.redeemed_user_agent as string | null) ?? null,
-      };
-    }),
+    redemptions: redemptions.map((redemption) =>
+      toRedemption(redemption as Record<string, unknown>),
+    ),
   };
 }
 

@@ -226,6 +226,30 @@ function redeemableKind(
   return enterpriseLink ? "sponsor" : (userLink?.kind as Kind);
 }
 
+async function findInviteSource(
+  client: Parameters<typeof lockRoleGraph>[0],
+  token: string,
+  invite: TokenRow | undefined,
+): Promise<Omit<RedeemableInvite, "kind">> {
+  if (invite) return { invite, enterpriseLink: undefined, userLink: undefined };
+  const enterpriseLink = await findEnterpriseInviteLink(client, token, true);
+  if (enterpriseLink) return { invite, enterpriseLink, userLink: undefined };
+  return { invite, enterpriseLink, userLink: await findUserInviteLink(client, token, true) };
+}
+
+async function assertWildcardAuthorized(
+  client: Parameters<typeof lockRoleGraph>[0],
+  source: { role_ids: number[]; wildcard_authorized: boolean } | undefined,
+): Promise<void> {
+  if (
+    source &&
+    !source.wildcard_authorized &&
+    (await inviteContainsWildcardRole(client, source.role_ids))
+  ) {
+    throw new ForbiddenError("This invitation was not authorized to grant the wildcard capability");
+  }
+}
+
 /**
  * Locks and validates the invite behind `token` (H9/H10): one-use tokens and
  * bounded reusable links serialize on the row lock so exactly one redeemer wins.
@@ -242,21 +266,14 @@ async function loadRedeemableInvite(
      FOR UPDATE`,
     [token],
   );
-  const invite = rows[0] as TokenRow | undefined;
-  const enterpriseLink = invite ? undefined : await findEnterpriseInviteLink(client, token, true);
-  const userLink =
-    invite || enterpriseLink ? undefined : await findUserInviteLink(client, token, true);
+  const { invite, enterpriseLink, userLink } = await findInviteSource(
+    client,
+    token,
+    rows[0] as TokenRow | undefined,
+  );
   if (!invite && !enterpriseLink && !userLink) throw new NotFoundError("Invite not found");
   assertInviteRedeemable(invite, enterpriseLink, userLink);
-  const wildcardRoleIds = invite?.role_ids ?? userLink?.role_ids;
-  const wildcardAuthorized = invite?.wildcard_authorized ?? userLink?.wildcard_authorized;
-  if (
-    !wildcardAuthorized &&
-    wildcardRoleIds &&
-    (await inviteContainsWildcardRole(client, wildcardRoleIds))
-  ) {
-    throw new ForbiddenError("This invitation was not authorized to grant the wildcard capability");
-  }
+  await assertWildcardAuthorized(client, invite ?? userLink);
   const kind = redeemableKind(invite, enterpriseLink, userLink);
   return { invite, enterpriseLink, userLink, kind };
 }
@@ -276,12 +293,12 @@ interface RedeemTarget {
  */
 async function redeemInvite(
   client: Parameters<typeof lockRoleGraph>[0],
-  { invite, enterpriseLink, userLink, kind }: RedeemableInvite,
+  redeemable: RedeemableInvite,
   { userId, email, name, req }: RedeemTarget,
   linkedExistingAccount: boolean,
 ): Promise<void> {
-  const userAgent =
-    typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"] : null;
+  const { invite, kind } = redeemable;
+  const provenance = describeInvite(redeemable);
   if (invite) {
     await client.query(
       `UPDATE email_verification_tokens SET used_at = now(), user_id = $2 WHERE id = $1`,
@@ -289,19 +306,23 @@ async function redeemInvite(
     );
   }
 
-  const enterpriseId =
-    invite?.enterprise_id ?? enterpriseLink?.enterprise_id ?? userLink?.enterprise_id ?? null;
+  const { enterpriseId, roleIds } = provenance;
   if (kind === "sponsor" && enterpriseId !== null) {
     await linkSponsorToEnterprise(client, userId, enterpriseId);
   }
 
-  const redeemer = { userId, email, name, ip: req.ip, userAgent };
-  if (enterpriseLink) {
-    await recordLinkRedemption(client, "enterprise_invite_link", enterpriseLink.id, redeemer);
+  if (provenance.reusable) {
+    const userAgent =
+      typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"] : null;
+    await recordLinkRedemption(client, provenance.entityType, provenance.entityId, {
+      userId,
+      email,
+      name,
+      ip: req.ip,
+      userAgent,
+    });
   }
-  if (userLink) await recordLinkRedemption(client, "user_invite_link", userLink.id, redeemer);
 
-  const roleIds = invite?.role_ids ?? userLink?.role_ids ?? [];
   await grantPreassignedRoles(client, userId, roleIds);
 
   // Every invite kind follows the same role-derived entitlement rule.
@@ -312,12 +333,8 @@ async function redeemInvite(
 
   await audit(client, {
     actorId: userId,
-    entityType: enterpriseLink
-      ? "enterprise_invite_link"
-      : userLink
-        ? "user_invite_link"
-        : "invite",
-    entityId: invite?.id ?? enterpriseLink?.id ?? userLink?.id ?? 0,
+    entityType: provenance.entityType,
+    entityId: provenance.entityId,
     action: "accept",
     source: invite ? "email" : "link",
     after: {
@@ -325,10 +342,54 @@ async function redeemInvite(
       kind,
       enterpriseId,
       roleIds,
-      reusable: Boolean(enterpriseLink || userLink),
+      reusable: provenance.reusable,
       linkedExistingAccount,
     },
   });
+}
+
+type InviteProvenance =
+  | {
+      reusable: false;
+      entityType: "invite";
+      entityId: number;
+      enterpriseId: number | null;
+      roleIds: number[];
+    }
+  | {
+      reusable: true;
+      entityType: keyof typeof LINK_REDEMPTION_TABLES;
+      entityId: number;
+      enterpriseId: number | null;
+      roleIds: number[];
+    };
+
+function describeInvite({ invite, enterpriseLink, userLink }: RedeemableInvite): InviteProvenance {
+  if (invite) {
+    return {
+      reusable: false,
+      entityType: "invite",
+      entityId: invite.id,
+      enterpriseId: invite.enterprise_id ?? null,
+      roleIds: invite.role_ids ?? [],
+    };
+  }
+  if (enterpriseLink) {
+    return {
+      reusable: true,
+      entityType: "enterprise_invite_link",
+      entityId: enterpriseLink.id,
+      enterpriseId: enterpriseLink.enterprise_id ?? null,
+      roleIds: [],
+    };
+  }
+  return {
+    reusable: true,
+    entityType: "user_invite_link",
+    entityId: userLink?.id ?? 0,
+    enterpriseId: userLink?.enterprise_id ?? null,
+    roleIds: userLink?.role_ids ?? [],
+  };
 }
 
 type RoleGraphTx = Parameters<typeof lockRoleGraph>[0];
@@ -522,6 +583,60 @@ async function applyInviteeProfile(
         (body.foodIntolerances !== undefined || body.foodIntoleranceNotes !== undefined),
     ],
   );
+}
+
+async function roleNamesOf(roleIds: number[]): Promise<string[]> {
+  const { rows } = await pool.query<{ name: string }>(
+    "SELECT name FROM roles WHERE id = ANY($1::int[]) AND deleted_at IS NULL ORDER BY position DESC, id",
+    [roleIds],
+  );
+  return rows.map((role) => role.name);
+}
+
+async function enterpriseNameOf(enterpriseId: number | null): Promise<string | null> {
+  if (enterpriseId === null) return null;
+  const { rows } = await pool.query(`SELECT name FROM enterprises WHERE id = $1`, [enterpriseId]);
+  return (rows[0] as { name?: string } | undefined)?.name ?? null;
+}
+
+async function previewEmailInvite(row: TokenRow) {
+  const kind = (row.kind ?? "staff") as z.infer<typeof inviteKind>;
+  return {
+    email: row.email,
+    kind,
+    enterpriseName: await enterpriseNameOf(row.enterprise_id),
+    reusable: false,
+    maxRedeems: null,
+    redeemedCount: 0,
+    remainingRedeems: null,
+    expired: row.expires_at < new Date(),
+    roleNames: await roleNamesOf(row.role_ids),
+    ...(await inviteRequirements(kind)),
+  };
+}
+
+async function previewReusableLink(
+  enterpriseLink: RedeemableInvite["enterpriseLink"],
+  userLink: RedeemableInvite["userLink"],
+) {
+  const link = enterpriseLink ?? userLink;
+  const kind = enterpriseLink ? "sponsor" : (userLink?.kind as z.infer<typeof inviteKind>);
+  const maxRedeems = link?.max_redeems ?? null;
+  return {
+    email: null,
+    kind,
+    enterpriseName: await enterpriseNameOf(link?.enterprise_id ?? null),
+    reusable: true,
+    maxRedeems,
+    redeemedCount: link?.redeemed_count ?? 0,
+    remainingRedeems:
+      maxRedeems === null || !link ? null : Math.max(0, maxRedeems - link.redeemed_count),
+    expired: enterpriseLink
+      ? enterpriseInviteLinkIsExpired(enterpriseLink)
+      : userInviteLinkIsExpired(userLink as NonNullable<typeof userLink>),
+    roleNames: await roleNamesOf(userLink?.role_ids ?? []),
+    ...(await inviteRequirements(kind)),
+  };
 }
 
 export function registerInviteRoutes(app: FastifyInstance): void {
@@ -963,78 +1078,18 @@ export function registerInviteRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => {
-      const roleNamesOf = async (roleIds: number[]) =>
-        (
-          await pool.query<{ name: string }>(
-            "SELECT name FROM roles WHERE id = ANY($1::int[]) AND deleted_at IS NULL ORDER BY position DESC, id",
-            [roleIds],
-          )
-        ).rows.map((role) => role.name);
       const { rows } = await pool.query(
         `SELECT * FROM email_verification_tokens
          WHERE token = $1 AND type IN ('sponsor_invite', 'account_claim')`,
         [req.query.token],
       );
       const row = rows[0] as TokenRow | undefined;
-      if (row && row.used_at === null) {
-        let enterpriseName: string | null = null;
-        if (row.enterprise_id !== null) {
-          const { rows: enterprises } = await pool.query(
-            `SELECT name FROM enterprises WHERE id = $1`,
-            [row.enterprise_id],
-          );
-          enterpriseName = (enterprises[0] as { name?: string } | undefined)?.name ?? null;
-        }
-        const kind = (row.kind ?? "staff") as z.infer<typeof inviteKind>;
-        return {
-          email: row.email,
-          kind,
-          enterpriseName,
-          reusable: false,
-          maxRedeems: null,
-          redeemedCount: 0,
-          remainingRedeems: null,
-          expired: row.expires_at < new Date(),
-          roleNames: await roleNamesOf(row.role_ids),
-          ...(await inviteRequirements(kind)),
-        };
-      }
+      if (row && row.used_at === null) return previewEmailInvite(row);
 
       const enterpriseLink = await findEnterpriseInviteLink(pool, req.query.token);
       const userLink = enterpriseLink ? undefined : await findUserInviteLink(pool, req.query.token);
       if (!enterpriseLink && !userLink) throw new NotFoundError("Invite not found or already used");
-
-      const enterpriseId = enterpriseLink?.enterprise_id ?? userLink?.enterprise_id ?? null;
-      let enterpriseName: string | null = null;
-      if (enterpriseId !== null) {
-        const { rows: enterprises } = await pool.query(
-          `SELECT name FROM enterprises WHERE id = $1`,
-          [enterpriseId],
-        );
-        enterpriseName = (enterprises[0] as { name?: string } | undefined)?.name ?? null;
-      }
-      const kind = enterpriseLink ? "sponsor" : (userLink?.kind as z.infer<typeof inviteKind>);
-      return {
-        email: null,
-        kind,
-        enterpriseName,
-        reusable: true,
-        maxRedeems: enterpriseLink?.max_redeems ?? userLink?.max_redeems ?? null,
-        redeemedCount: enterpriseLink?.redeemed_count ?? userLink?.redeemed_count ?? 0,
-        remainingRedeems:
-          enterpriseLink?.max_redeems === null || userLink?.max_redeems === null
-            ? null
-            : enterpriseLink?.max_redeems !== undefined
-              ? Math.max(0, enterpriseLink.max_redeems - enterpriseLink.redeemed_count)
-              : userLink?.max_redeems !== undefined
-                ? Math.max(0, userLink.max_redeems - userLink.redeemed_count)
-                : null,
-        expired: enterpriseLink
-          ? enterpriseInviteLinkIsExpired(enterpriseLink)
-          : userInviteLinkIsExpired(userLink as NonNullable<typeof userLink>),
-        roleNames: await roleNamesOf(userLink?.role_ids ?? []),
-        ...(await inviteRequirements(kind)),
-      };
+      return previewReusableLink(enterpriseLink, userLink);
     },
   );
 

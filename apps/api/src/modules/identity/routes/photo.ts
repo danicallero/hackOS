@@ -63,33 +63,35 @@ async function canSeePhoto(req: FastifyRequest, subjectId: number): Promise<bool
   const staffReader =
     (await userHasCapability(context, CAPABILITIES.USERS_READ)) ||
     (await userHasAnyCapability(context, SCANNER_ROSTER_CAPABILITIES));
-  if (staffReader) {
-    try {
-      await assertFixtureSubjectScope(pool, readerId, subjectId);
-      return true;
-    } catch (err) {
-      if (err instanceof AppError) return false;
-      throw err;
-    }
+  if (staffReader) return isFixtureScopeAllowed(readerId, subjectId);
+  return (
+    (await savedAndPublishedForReader(readerId, subjectId)) ||
+    // H44, H48: a speaker's or company representative's shared photo, on the
+    // schedule and company pages every signed-in user can open.
+    (await photoPublishedOnPublicSurface(pool, subjectId)) ||
+    // H63: a published helper's card photo, for anyone who may browse helpers.
+    ((await mayOpenHelper(req, pool, subjectId)) && (await helperPhotoShown(pool, subjectId))) ||
+    // H64, H66: a requester's shared photo, for the helpers their request reached.
+    ((await photoPublishedInDirectory(pool, subjectId)) &&
+      (await mayOpenRequester(req, pool, subjectId)))
+  );
+}
+
+async function isFixtureScopeAllowed(readerId: number, subjectId: number): Promise<boolean> {
+  try {
+    await assertFixtureSubjectScope(pool, readerId, subjectId);
+    return true;
+  } catch (err) {
+    if (err instanceof AppError) return false;
+    throw err;
   }
-  if (
+}
+
+async function savedAndPublishedForReader(readerId: number, subjectId: number): Promise<boolean> {
+  return (
     (await savedByReader(pool, readerId, subjectId)) &&
     (await hasEventAccess(pool, readerId)) &&
     (await photoPublishedInDirectory(pool, subjectId))
-  ) {
-    return true;
-  }
-  // H44, H48: a speaker's or company representative's shared photo, on the
-  // schedule and company pages every signed-in user can open.
-  if (await photoPublishedOnPublicSurface(pool, subjectId)) return true;
-  // H63: a published helper's card photo, for anyone who may browse helpers.
-  if ((await mayOpenHelper(req, pool, subjectId)) && (await helperPhotoShown(pool, subjectId))) {
-    return true;
-  }
-  // H64, H66: a requester's shared photo, for the helpers their request reached.
-  return (
-    (await photoPublishedInDirectory(pool, subjectId)) &&
-    (await mayOpenRequester(req, pool, subjectId))
   );
 }
 

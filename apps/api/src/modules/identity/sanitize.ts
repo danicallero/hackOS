@@ -130,30 +130,50 @@ async function sanitizeAnonymousAuditValue(
 
   const dimension = field.anonymous_audit_dimension ?? null;
   if (field.kind === "university") {
-    const university = await applicationUniversityValue(client, value, identity, universityNames);
-    return university;
+    return applicationUniversityValue(client, value, identity, universityNames);
   }
+  const age = derivedAge(field.kind, dimension, value, asOf);
+  if (age !== undefined) return age;
+  return sanitizeAnswer(field.kind, dimension, value, identity);
+}
 
-  if (field.kind === "date" && dimension === "age") {
-    return ageFromDate(value, asOf);
-  }
+/** Undefined means the field is not an age source and takes the generic path. */
+function derivedAge(
+  kind: string,
+  dimension: string | null,
+  value: unknown,
+  asOf: Date,
+): number | null | undefined {
+  if (dimension !== "age") return undefined;
+  if (kind === "date") return ageFromDate(value, asOf);
+  if (kind === "birth_year") return ageFromBirthYear(value, asOf);
+  return undefined;
+}
 
-  if (field.kind === "birth_year" && dimension === "age") {
-    return ageFromBirthYear(value, asOf);
-  }
-
-  if (typeof value === "number") {
-    return Number.isFinite(value) && withinDimensionRange(dimension, value, true) ? value : null;
-  }
+function sanitizeAnswer(
+  kind: string,
+  dimension: string | null,
+  value: unknown,
+  identity: Pick<UserRemovalRow, "email" | "name" | "surname" | "dni"> & {
+    historicalEmails?: readonly string[];
+  },
+): AnonymousAuditValue | null {
+  if (typeof value === "number") return rangedNumber(dimension, value, true);
   if (typeof value === "boolean") return value;
   if (typeof value === "string") {
-    if (field.kind === "number") {
-      const number = numericValue(value);
-      return number != null && withinDimensionRange(dimension, number, false) ? number : null;
-    }
-    return safeDemographicText(value, field.kind === "textarea" ? 4000 : 500, identity);
+    if (kind === "number") return rangedNumber(dimension, numericValue(value), false);
+    return safeDemographicText(value, kind === "textarea" ? 4000 : 500, identity);
   }
   return Array.isArray(value) ? sanitizeScalarList(value, identity) : null;
+}
+
+function rangedNumber(
+  dimension: string | null,
+  value: number | null,
+  requireInteger: boolean,
+): number | null {
+  if (value === null || !Number.isFinite(value)) return null;
+  return withinDimensionRange(dimension, value, requireInteger) ? value : null;
 }
 
 const DIMENSION_RANGES: Record<string, readonly [number, number]> = {

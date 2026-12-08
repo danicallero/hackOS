@@ -149,6 +149,15 @@ type RulePatchBody = {
   enterpriseId?: number | null;
 };
 
+/** A key present in the body (even as null) overrides the stored value. */
+function patched<K extends "triggerEvent" | "sourceRoleId" | "enterpriseId">(
+  body: RulePatchBody,
+  key: K,
+  stored: NonNullable<RulePatchBody[K]> | null,
+): NonNullable<RulePatchBody[K]> | null {
+  return key in body ? (body[key] ?? null) : stored;
+}
+
 // Setting either trigger field to a non-null value clears the other
 // — see resolveTrigger's doc comment for the mutual-exclusivity rule.
 function mergeRulePatch(
@@ -156,8 +165,8 @@ function mergeRulePatch(
   before: Awaited<ReturnType<typeof loadRule>>,
   roleId: number,
 ) {
-  let triggerEvent = "triggerEvent" in body ? (body.triggerEvent ?? null) : before.triggerEvent;
-  let sourceRoleId = "sourceRoleId" in body ? (body.sourceRoleId ?? null) : before.sourceRoleId;
+  let triggerEvent = patched(body, "triggerEvent", before.triggerEvent);
+  let sourceRoleId = patched(body, "sourceRoleId", before.sourceRoleId);
   if (body.triggerEvent != null) sourceRoleId = null;
   if (body.sourceRoleId != null) triggerEvent = null;
   return {
@@ -166,7 +175,7 @@ function mergeRulePatch(
     sourceRoleId,
     action: body.action ?? before.action,
     enabled: body.enabled ?? before.enabled,
-    enterpriseId: "enterpriseId" in body ? (body.enterpriseId ?? null) : before.enterpriseId,
+    enterpriseId: patched(body, "enterpriseId", before.enterpriseId),
   };
 }
 
