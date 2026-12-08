@@ -95,6 +95,15 @@ declare module "fastify" {
   }
 }
 
+function assertSameRequest(row: { request_hash: string } | undefined, hash: string): void {
+  if (!row) throw new ConflictError("Idempotency record vanished; retry");
+  if (row.request_hash !== hash) {
+    throw new ConflictError("Idempotency-Key reused with a different request target or body", {
+      code: ERROR_REASONS.IDEMPOTENCY_PAYLOAD_MISMATCH,
+    });
+  }
+}
+
 async function reclaimStaleInFlight(
   key: string,
   scope: string,
@@ -146,12 +155,7 @@ export async function idempotencyGuard(req: FastifyRequest, reply: FastifyReply)
     [key, scope],
   );
   const row = existing.rows[0];
-  if (!row) throw new ConflictError("Idempotency record vanished; retry");
-  if (row.request_hash !== hash) {
-    throw new ConflictError("Idempotency-Key reused with a different request target or body", {
-      code: ERROR_REASONS.IDEMPOTENCY_PAYLOAD_MISMATCH,
-    });
-  }
+  assertSameRequest(row, hash);
   if (row.response_status === null) {
     if (await reclaimStaleInFlight(key, scope, row.created_at)) {
       req.idempotency = { key, scope, hash, replayed: false };

@@ -28,6 +28,11 @@ const BOUNDED_EDIT_ACTIONS: readonly string[] = [
   "onboarding.step_decided",
 ];
 
+/** An explicit `null` marks an intentionally identity-free event; only `undefined` falls back. */
+function explicitOrContext(explicit: string | null | undefined, fromContext?: string | null) {
+  return explicit !== undefined ? explicit : (fromContext ?? null);
+}
+
 function minimizedJson(value: unknown, entityType: string): string | null {
   return value === undefined ? null : JSON.stringify(minimizeAuditSnapshot(value, entityType));
 }
@@ -103,8 +108,8 @@ export async function audit(db: Queryable, entry: AuditEntry): Promise<void> {
       minimizedJson(entry.before, entry.entityType),
       minimizedJson(entry.after, entry.entityType),
       entry.reason ?? null,
-      entry.ip !== undefined ? entry.ip : (requestContext?.ip ?? null),
-      entry.userAgent !== undefined ? entry.userAgent : (requestContext?.userAgent ?? null),
+      explicitOrContext(entry.ip, requestContext?.ip),
+      explicitOrContext(entry.userAgent, requestContext?.userAgent),
       entry.changedFields ?? changedAuditFields(entry.before, entry.after),
       actor.requestId,
       actor.kind,

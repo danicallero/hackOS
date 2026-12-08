@@ -447,6 +447,15 @@ function consumeDisconnectReason(reply: FastifyReply, state: Multiplexed | undef
   return state?.disconnectReason ?? "normal";
 }
 
+function registerLocalSubscriber(reply: FastifyReply, topics: readonly string[]): void {
+  for (const topic of topics) {
+    const conns = localSubscribers.get(topic) ?? new Set<FastifyReply>();
+    localSubscribers.set(topic, conns);
+    conns.add(reply);
+  }
+  subscriberLanes.set(reply, topics.map(laneForSseTopic).sort()[0] ?? "P1");
+}
+
 async function attachSubscriptions(
   subscriptions: readonly SseSubscription[],
   req: FastifyRequest,
@@ -480,16 +489,7 @@ async function attachSubscriptions(
   });
   writeChunk(reply, authorize ? `: connected\n\n` : `: connected topic=${topics[0]}\n\n`);
 
-  for (const topic of topics) {
-    let conns = localSubscribers.get(topic);
-    if (!conns) {
-      conns = new Set();
-      localSubscribers.set(topic, conns);
-    }
-    conns.add(reply);
-  }
-  const lane = topics.map(laneForSseTopic).sort()[0] ?? "P1";
-  subscriberLanes.set(reply, lane);
+  registerLocalSubscriber(reply, topics);
   const state: Multiplexed | undefined = authorize
     ? {
         subscriptions,

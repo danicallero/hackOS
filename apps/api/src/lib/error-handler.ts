@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyReply } from "fastify";
+import type { FastifyBaseLogger, FastifyInstance, FastifyReply } from "fastify";
 import { POOL_CONNECT_TIMEOUT_MESSAGE } from "../db/pool.js";
 import { dbTimeoutsTotal, isTimeoutError } from "./db-errors.js";
 import { editionClosedFromDatabase } from "./edition.js";
@@ -25,17 +25,19 @@ function fastifyClientErrorStatus(err: unknown): number | null {
   return isClientError && typeof code === "string" && code.startsWith("FST_ERR_") ? status : null;
 }
 
+// #1367: no pooled connection freed up in time. That is overload, not a
+// bug: answer 503 with a retry hint instead of a 500.
+function overloadAsServiceUnavailable(err: unknown, log: FastifyBaseLogger): unknown {
+  if (!(err instanceof Error) || err.message !== POOL_CONNECT_TIMEOUT_MESSAGE) return err;
+  log.warn({ err }, "database connection checkout timed out");
+  return new ServiceUnavailableError("The API is busy. Try again shortly.", undefined, 2);
+}
+
 /** Map AppError, validation and unexpected failures to the `{ error: { code, message } }` envelope. */
 export function registerErrorHandler(app: FastifyInstance): void {
   app.setErrorHandler((rawErr, req, reply) => {
     // The edition write guard trigger (migration 1001) is a business error.
-    let err = editionClosedFromDatabase(rawErr) ?? rawErr;
-    // #1367: no pooled connection freed up in time. That is overload, not a
-    // bug: answer 503 with a retry hint instead of a 500.
-    if (err instanceof Error && err.message === POOL_CONNECT_TIMEOUT_MESSAGE) {
-      req.log.warn({ err }, "database connection checkout timed out");
-      err = new ServiceUnavailableError("The API is busy. Try again shortly.", undefined, 2);
-    }
+    const err = overloadAsServiceUnavailable(editionClosedFromDatabase(rawErr) ?? rawErr, req.log);
     if (err instanceof AppError) {
       setRetryAfter(err, reply);
       return reply.code(err.statusCode).send({

@@ -48,6 +48,10 @@ const SOURCE_BY_KIND: Partial<Record<AuditActorKind, string>> = {
   token: "link",
 };
 
+function defaultSource(kind: AuditActorKind, hasContext: boolean): string {
+  return SOURCE_BY_KIND[kind] ?? (hasContext ? "web" : "admin");
+}
+
 function actorIdFor(
   kind: AuditActorKind,
   entry: AuditEntry,
@@ -81,7 +85,7 @@ export function resolveAuditActor(entry: AuditEntry) {
     actorId: actorIdFor(kind, entry, sessionActor),
     kind,
     initiatedBy: identityFree ? null : initiatedByFor(entry, kind, sessionActor),
-    source: intrinsic ?? entry.source ?? SOURCE_BY_KIND[kind] ?? (context ? "web" : "admin"),
+    source: intrinsic ?? entry.source ?? defaultSource(kind, !!context),
     requestId: identityFree ? null : (context?.requestId ?? null),
   };
 }

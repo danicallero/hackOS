@@ -6,7 +6,7 @@ import { ServiceUnavailableError } from "./errors.js";
 import { httpRequestsInFlight, observeHttpRequest, observeHttpResponse } from "./metrics.js";
 import { RequestAdmission, type RequestAdmissionLease } from "./request-admission.js";
 import { getRequestContext } from "./request-context.js";
-import { classifyRequestLane, isSseRequest } from "./request-lanes.js";
+import { classifyRequestLane, isSseRequest, type RequestLane } from "./request-lanes.js";
 import { isProbePath, pathOf } from "./request-path.js";
 import { findReviewFixtureByUserId } from "./review-fixture-log.js";
 import { broadcast } from "./sse.js";
@@ -125,6 +125,11 @@ export function registerAdmissionHooks(app: FastifyInstance): void {
   // sees a disconnect whichever hook is awaiting at the time (#1367).
   app.addHook("onRequestAbort", async (req) => abandon(req));
 
+  const assignPoolLane = (requestPath: string, lane: RequestLane) => {
+    const context = getRequestContext();
+    if (context && !isProbePath(requestPath)) context.lane = lane;
+  };
+
   const trackInFlight = (req: FastifyRequest, reply: FastifyReply, state: AdmissionState) => {
     state.startedAt = process.hrtime.bigint();
     httpRequestsInFlight.inc();
@@ -159,8 +164,7 @@ export function registerAdmissionHooks(app: FastifyInstance): void {
     observeHttpRequest(lane, req.method);
     // The pool's checkout gate orders connections by this lane, now that the
     // user is known; probes keep the P0 set by the request-context plugin.
-    const context = getRequestContext();
-    if (context && !isProbePath(requestPath)) context.lane = lane;
+    assignPoolLane(requestPath, lane);
     // #1367: never count or admit a request whose client is already gone.
     // Nothing can receive its response, and a handler writing to a dead
     // socket never reaches onResponse, so stop the lifecycle here.
@@ -169,13 +173,12 @@ export function registerAdmissionHooks(app: FastifyInstance): void {
       reply.hijack();
       return;
     }
-    if (!isSseRequest(req.url)) trackInFlight(req, reply, state);
+    const isSse = isSseRequest(req.url);
+    if (!isSse) trackInFlight(req, reply, state);
     // A long-lived SSE socket must never hold an admission slot for its whole
     // lifetime. The connection budget/backpressure contract remains entirely
     // owned by sse.ts (#540).
-    if (isSseRequest(req.url) || isProbePath(requestPath) || isSessionProbe) {
-      return;
-    }
+    if (isSse || isProbePath(requestPath) || isSessionProbe) return;
     // Admission must not perform a DB lookup before the gate: a burst of
     // authenticated requests could otherwise consume the same pool slots that
     // the gate is meant to protect. Lane classification already keeps P0/P1
