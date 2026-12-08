@@ -337,6 +337,13 @@ async function typeGate(
   }
   if (definition.demoRequirement === "none" || approved) return null;
   const presented = facts?.presented ?? (await presentationsOf(userId, db));
+  return demoGate(definition, presented);
+}
+
+function demoGate(
+  definition: CertificateType,
+  presented: { any: boolean; mandatory: boolean; challengeIds: Set<number> },
+): GateReason | null {
   if (definition.demoRequirement === "any") return presented.any ? null : "demo_required";
   const met =
     definition.demoRequirement === "mandatory"
@@ -1193,11 +1200,21 @@ export async function verifyCode(code: string): Promise<Verification> {
   );
   const row = rows[0];
   if (!row) throw new NotFoundError("Certificate not found");
+  return verificationFromRow(row);
+}
+
+function isoOrNull(value: unknown): string | null {
+  return value ? (value as Date).toISOString() : null;
+}
+
+function verificationFromRow(row: Record<string, unknown>): Verification {
   const snapshot = row.snapshot as Partial<CertificateSnapshot>;
   const revoked = row.revoked_at != null;
+  const variant = row.variant as CertificateVariant;
+  const showsHours = !revoked && statesHours(snapshot, variant);
   return {
     status: revoked ? "revoked" : "valid",
-    variant: row.variant,
+    variant,
     issuedAt: (row.issued_at as Date).toISOString(),
     issuerName: snapshot.issuerName ?? null,
     name: revoked ? null : (snapshot.name ?? null),
@@ -1205,11 +1222,14 @@ export async function verifyCode(code: string): Promise<Verification> {
     eventName: snapshot.eventName ?? null,
     eventStartsAt: snapshot.eventStartsAt ?? null,
     eventEndsAt: snapshot.eventEndsAt ?? null,
-    hours: !revoked && statesHours(snapshot, row.variant) ? (snapshot.hours ?? null) : null,
-    supersededAt: row.superseded_at ? (row.superseded_at as Date).toISOString() : null,
-    sha256: row.pdf_sha256 ?? null,
-    generatedAt: row.pdf_generated_at ? (row.pdf_generated_at as Date).toISOString() : null,
-    edition: { eventKey: row.event_key, name: row.edition_name ?? row.event_key },
+    hours: showsHours ? (snapshot.hours ?? null) : null,
+    supersededAt: isoOrNull(row.superseded_at),
+    sha256: (row.pdf_sha256 as string | null) ?? null,
+    generatedAt: isoOrNull(row.pdf_generated_at),
+    edition: {
+      eventKey: row.event_key as string,
+      name: (row.edition_name as string | null) ?? (row.event_key as string),
+    },
   };
 }
 
