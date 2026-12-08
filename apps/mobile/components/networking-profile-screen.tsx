@@ -614,18 +614,11 @@ export default function NetworkingProfileScreen() {
                 accessibilityRole="button"
                 feedback="opacity"
                 haptic="light"
-                hitSlop={6}
+                hitSlop={10}
                 onPress={() => setPreviewing(true)}
-                style={{
-                  alignItems: "center",
-                  backgroundColor: colors.onBackdropCard,
-                  borderRadius: radius.full,
-                  height: 34,
-                  justifyContent: "center",
-                  paddingHorizontal: space.md,
-                }}
+                style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: space.xs }}
               >
-                <Text style={{ ...type.footnote, color: colors.onBackdrop, fontWeight: "700" }}>
+                <Text style={{ ...type.footnote, color: colors.onBackdrop, fontWeight: "600" }}>
                   {t("networkingPreview")}
                 </Text>
               </PressableFeedback>
