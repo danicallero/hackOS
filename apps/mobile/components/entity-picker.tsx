@@ -25,7 +25,7 @@ import { FloatingGlassButton, Section, Separator } from "@/components/native-ui"
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SearchablePickerSheet, SearchField } from "@/components/searchable-picker";
-import { SortableList } from "@/components/sortable-list";
+import { SORTABLE_HANDLE_WIDTH, SortableList } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
 import { colors, space, type } from "@/theme";
@@ -154,7 +154,6 @@ function SwipeToRemove({
   onRemove,
   contentStyle,
   fill,
-  trailing,
   children,
 }: {
   name: string;
@@ -162,10 +161,8 @@ function SwipeToRemove({
   disabled: boolean;
   onRemove: () => void;
   contentStyle?: ViewStyle;
-  /** Inside a sortable row the swipe area takes the whole row. */
+  /** Inside a sortable row the swipe area takes the space after the handle. */
   fill?: boolean;
-  /** Slides with the row but keeps its own accessibility, outside the row's element. */
-  trailing?: ReactNode;
   children: ReactNode;
 }) {
   const swipeable = useRef<SwipeableMethods>(null);
@@ -194,18 +191,16 @@ function SwipeToRemove({
       )}
     >
       <View
-        style={[{ alignItems: "center", backgroundColor: row, flexDirection: "row" }, contentStyle]}
+        accessible
+        accessibilityLabel={name}
+        accessibilityActions={[{ name: "delete", label }]}
+        onAccessibilityAction={() => onRemove()}
+        style={[
+          { alignItems: "center", backgroundColor: row, flexDirection: "row", gap: space.md },
+          contentStyle,
+        ]}
       >
-        <View
-          accessible
-          accessibilityLabel={name}
-          accessibilityActions={[{ name: "delete", label }]}
-          onAccessibilityAction={() => onRemove()}
-          style={{ alignItems: "center", flex: 1, flexDirection: "row", gap: space.md }}
-        >
-          {children}
-        </View>
-        {trailing}
+        {children}
       </View>
     </Swipeable>
   );
@@ -274,17 +269,11 @@ export function EntityPicker({
       ) : null}
     </>
   );
-  const removable = (
-    entity: PickerEntity,
-    content: ReactNode,
-    style?: ViewStyle,
-    handle?: ReactNode,
-  ) => (
+  const removable = (entity: PickerEntity, content: ReactNode, style?: ViewStyle, fill = false) => (
     <SwipeToRemove
       name={entity.name}
       contentStyle={style}
-      fill={Boolean(handle)}
-      trailing={handle}
+      fill={fill}
       label={`${t("pickerRemove")}: ${entity.name}`}
       disabled={pending !== null || entity.locked === true}
       onRemove={() => void run(`remove:${entity.key}`, () => onRemove(entity))}
@@ -306,7 +295,9 @@ export function EntityPicker({
             flexDirection: "row",
             gap: space.md,
             minHeight: 52,
-            paddingHorizontal: space.lg,
+            // Over the avatars, which a reorderable list starts after the drag handle.
+            paddingLeft: onReorder && items.length ? SORTABLE_HANDLE_WIDTH : space.lg,
+            paddingRight: space.lg,
           }}
         >
           <View style={{ alignItems: "center", width: items.length ? AVATAR : 20 }}>
@@ -324,9 +315,8 @@ export function EntityPicker({
           <SortableList
             keys={items.map((entity) => entity.key)}
             height={rowHeight}
-            separatorInset={space.lg + AVATAR + space.md}
+            separatorInset={SORTABLE_HANDLE_WIDTH + AVATAR + space.md}
             separateFirst
-            handleInContent
             onReorder={(order) =>
               onReorder(order.flatMap((key) => items.filter((entity) => entity.key === key)))
             }
@@ -336,15 +326,10 @@ export function EntityPicker({
               moveUp: t("scheduleMoveUp"),
               moveDown: t("scheduleMoveDown"),
             })}
-            renderRow={(key, handle) => {
+            renderRow={(key) => {
               const entity = items.find((candidate) => candidate.key === key);
               return entity
-                ? removable(
-                    entity,
-                    chosenRow(entity),
-                    { flex: 1, minHeight: rowHeight, paddingLeft: space.lg },
-                    handle,
-                  )
+                ? removable(entity, chosenRow(entity), { flex: 1, minHeight: rowHeight }, true)
                 : null;
             }}
           />
