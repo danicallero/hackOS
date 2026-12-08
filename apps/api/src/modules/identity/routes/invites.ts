@@ -29,16 +29,15 @@ import {
 import { enqueueAuthEmail } from "../outbox.js";
 import { applyRoleAssignmentGrantRules, applyRoleGrantRule } from "../role-grants.js";
 import {
-  enterpriseInviteClaimUrl,
-  enterpriseInviteLinkIsExpired,
   findEnterpriseInviteLink,
   registerEnterpriseInviteLinkRoutes,
 } from "./enterprise-invite-links.js";
 import {
-  findUserInviteLink,
-  registerUserInviteLinkRoutes,
-  userInviteLinkIsExpired,
-} from "./user-invite-links.js";
+  inviteClaimUrl,
+  inviteLinkIsExpired,
+  remainingLinkRedeems,
+} from "./invite-link-response.js";
+import { findUserInviteLink, registerUserInviteLinkRoutes } from "./user-invite-links.js";
 
 /**
  * Whether an invited sponsor/staff account is asked for a shirt size and/or
@@ -100,6 +99,23 @@ const INVITE_TTL_HOURS = 24 * 7;
 // Same lifetime as Better Auth's own sign-up verification link.
 const VERIFY_LINK_SECONDS = 3600;
 
+async function inviteEnterpriseName(enterpriseId: number | null): Promise<string | null> {
+  if (enterpriseId === null) return null;
+  const { rows } = await pool.query<{ name: string }>(
+    "SELECT name FROM enterprises WHERE id = $1",
+    [enterpriseId],
+  );
+  return rows.at(0)?.name ?? null;
+}
+
+async function roleNamesOf(roleIds: number[]): Promise<string[]> {
+  const { rows } = await pool.query<{ name: string }>(
+    "SELECT name FROM roles WHERE id = ANY($1::int[]) AND deleted_at IS NULL ORDER BY position DESC, id",
+    [roleIds],
+  );
+  return rows.map((role) => role.name);
+}
+
 const inviteKind = z.enum(["staff", "sponsor", "participant"]);
 const inviteListStatus = z.enum(["active", "expired", "used", "withdrawn"]);
 
@@ -130,7 +146,7 @@ interface TokenRow {
   enterprise_id: number | null;
   expires_at: Date;
   used_at: Date | null;
-  kind: string | null;
+  kind: Kind | null;
   role_ids: number[];
   wildcard_authorized: boolean;
   created_at: Date;
@@ -178,7 +194,7 @@ async function enqueueInviteEmail(
         recipient,
         language,
         vars: {
-          claimUrl: enterpriseInviteClaimUrl(invite.token),
+          claimUrl: inviteClaimUrl(invite.token),
           inviterName,
           eventName: await getEventName(db),
           roleNames: roles.map((role) => role.name),
@@ -208,58 +224,45 @@ async function loadRedeemableInvite(
   token: string,
 ): Promise<RedeemableInvite> {
   await lockRoleGraph(client);
-  const { rows } = await client.query(
+  const { rows } = await client.query<TokenRow>(
     `SELECT * FROM email_verification_tokens
      WHERE token = $1 AND type IN ('sponsor_invite', 'account_claim')
      FOR UPDATE`,
     [token],
   );
-  const invite = rows[0] as TokenRow | undefined;
-  const enterpriseLink = invite ? undefined : await findEnterpriseInviteLink(client, token, true);
-  const userLink =
-    invite || enterpriseLink ? undefined : await findUserInviteLink(client, token, true);
-  if (!invite && !enterpriseLink && !userLink) throw new NotFoundError("Invite not found");
-  if (invite && invite.used_at !== null) {
-    throw new ConflictError("Invite already used", { inviteId: invite.id });
+  const invite = rows.at(0);
+  if (invite) {
+    if (invite.used_at !== null) {
+      throw new ConflictError("Invite already used", { inviteId: invite.id });
+    }
+    if (invite.expires_at < new Date()) throw expiredInviteError();
+    await assertInviteWildcardAuthorized(client, invite);
+    const kind = invite.kind ?? (invite.type === "sponsor_invite" ? "sponsor" : "staff");
+    return { invite, enterpriseLink: undefined, userLink: undefined, kind };
   }
-  if (invite && invite.expires_at < new Date()) {
-    throw new ConflictError("Invite expired — ask the organization to send a new one", {
-      expired: true,
-    });
-  }
-  if (enterpriseLink && enterpriseInviteLinkIsExpired(enterpriseLink)) {
-    throw new ConflictError("Invite expired — ask the organization to send a new one", {
-      expired: true,
-    });
-  }
-  if (userLink && userInviteLinkIsExpired(userLink)) {
-    throw new ConflictError("Invite expired — ask the organization to send a new one", {
-      expired: true,
-    });
-  }
-  if (
-    invite &&
-    (await inviteContainsWildcardRole(client, invite.role_ids)) &&
-    !invite.wildcard_authorized
-  ) {
+
+  const enterpriseLink = await findEnterpriseInviteLink(client, token, true);
+  const userLink = enterpriseLink ? undefined : await findUserInviteLink(client, token, true);
+  const link = enterpriseLink ?? userLink;
+  if (!link) throw new NotFoundError("Invite not found");
+  if (inviteLinkIsExpired(link)) throw expiredInviteError();
+  if (userLink) await assertInviteWildcardAuthorized(client, userLink);
+  return { invite, enterpriseLink, userLink, kind: userLink?.kind ?? "sponsor" };
+}
+
+function expiredInviteError(): ConflictError {
+  return new ConflictError("Invite expired — ask the organization to send a new one", {
+    expired: true,
+  });
+}
+
+async function assertInviteWildcardAuthorized(
+  client: Parameters<typeof lockRoleGraph>[0],
+  invite: Pick<TokenRow, "role_ids" | "wildcard_authorized">,
+): Promise<void> {
+  if (!invite.wildcard_authorized && (await inviteContainsWildcardRole(client, invite.role_ids))) {
     throw new ForbiddenError("This invitation was not authorized to grant the wildcard capability");
   }
-  if (
-    userLink &&
-    (await inviteContainsWildcardRole(client, userLink.role_ids)) &&
-    !userLink.wildcard_authorized
-  ) {
-    throw new ForbiddenError("This invitation was not authorized to grant the wildcard capability");
-  }
-  const kind = invite
-    ? ((invite.kind ?? (invite.type === "sponsor_invite" ? "sponsor" : "staff")) as
-        | "staff"
-        | "sponsor"
-        | "participant")
-    : enterpriseLink
-      ? "sponsor"
-      : (userLink?.kind as "staff" | "sponsor" | "participant");
-  return { invite, enterpriseLink, userLink, kind };
 }
 
 interface RedeemTarget {
@@ -662,7 +665,8 @@ export function registerInviteRoutes(app: FastifyInstance): void {
       config: routeAccess({ kind: "capability", capability: CAPABILITIES.INVITES_MANAGE }),
       schema: {
         summary: "Expire an invite",
-        description: "Immediately invalidates an unused invite (H9).",
+        description:
+          "Immediately invalidates an unused invite. A repeat withdrawal leaves the original timestamp and audit entry intact (H9/H53).",
         params: z.object({ id: z.coerce.number().int() }),
         response: { 200: z.object({ success: z.literal(true) }) },
       },
@@ -675,6 +679,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
         if (invite.user_id !== null) {
           throw new ConflictError("Invite already accepted — cannot expire", { id });
         }
+        if (invite.used_at !== null) return;
         await client.query(`UPDATE email_verification_tokens SET used_at = now() WHERE id = $1`, [
           id,
         ]);
@@ -830,13 +835,6 @@ export function registerInviteRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => {
-      const roleNamesOf = async (roleIds: number[]) =>
-        (
-          await pool.query<{ name: string }>(
-            "SELECT name FROM roles WHERE id = ANY($1::int[]) AND deleted_at IS NULL ORDER BY position DESC, id",
-            [roleIds],
-          )
-        ).rows.map((role) => role.name);
       const { rows } = await pool.query(
         `SELECT * FROM email_verification_tokens
          WHERE token = $1 AND type IN ('sponsor_invite', 'account_claim')`,
@@ -844,19 +842,11 @@ export function registerInviteRoutes(app: FastifyInstance): void {
       );
       const row = rows[0] as TokenRow | undefined;
       if (row && row.used_at === null) {
-        let enterpriseName: string | null = null;
-        if (row.enterprise_id !== null) {
-          const { rows: enterprises } = await pool.query(
-            `SELECT name FROM enterprises WHERE id = $1`,
-            [row.enterprise_id],
-          );
-          enterpriseName = (enterprises[0] as { name?: string } | undefined)?.name ?? null;
-        }
-        const kind = (row.kind ?? "staff") as z.infer<typeof inviteKind>;
+        const kind = row.kind ?? "staff";
         return {
           email: row.email,
           kind,
-          enterpriseName,
+          enterpriseName: await inviteEnterpriseName(row.enterprise_id),
           reusable: false,
           maxRedeems: null,
           redeemedCount: 0,
@@ -869,36 +859,19 @@ export function registerInviteRoutes(app: FastifyInstance): void {
 
       const enterpriseLink = await findEnterpriseInviteLink(pool, req.query.token);
       const userLink = enterpriseLink ? undefined : await findUserInviteLink(pool, req.query.token);
-      if (!enterpriseLink && !userLink) throw new NotFoundError("Invite not found or already used");
+      const link = enterpriseLink ?? userLink;
+      if (!link) throw new NotFoundError("Invite not found or already used");
 
-      const enterpriseId = enterpriseLink?.enterprise_id ?? userLink?.enterprise_id ?? null;
-      let enterpriseName: string | null = null;
-      if (enterpriseId !== null) {
-        const { rows: enterprises } = await pool.query(
-          `SELECT name FROM enterprises WHERE id = $1`,
-          [enterpriseId],
-        );
-        enterpriseName = (enterprises[0] as { name?: string } | undefined)?.name ?? null;
-      }
-      const kind = enterpriseLink ? "sponsor" : (userLink?.kind as z.infer<typeof inviteKind>);
+      const kind = userLink?.kind ?? "sponsor";
       return {
         email: null,
         kind,
-        enterpriseName,
+        enterpriseName: await inviteEnterpriseName(link.enterprise_id),
         reusable: true,
-        maxRedeems: enterpriseLink?.max_redeems ?? userLink?.max_redeems ?? null,
-        redeemedCount: enterpriseLink?.redeemed_count ?? userLink?.redeemed_count ?? 0,
-        remainingRedeems:
-          enterpriseLink?.max_redeems === null || userLink?.max_redeems === null
-            ? null
-            : enterpriseLink?.max_redeems !== undefined
-              ? Math.max(0, enterpriseLink.max_redeems - enterpriseLink.redeemed_count)
-              : userLink?.max_redeems !== undefined
-                ? Math.max(0, userLink.max_redeems - userLink.redeemed_count)
-                : null,
-        expired: enterpriseLink
-          ? enterpriseInviteLinkIsExpired(enterpriseLink)
-          : userInviteLinkIsExpired(userLink as NonNullable<typeof userLink>),
+        maxRedeems: link.max_redeems,
+        redeemedCount: link.redeemed_count,
+        remainingRedeems: remainingLinkRedeems(link),
+        expired: inviteLinkIsExpired(link),
         roleNames: await roleNamesOf(userLink?.role_ids ?? []),
         ...(await inviteRequirements(kind)),
       };
@@ -917,7 +890,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Accept an invite",
         description:
-          "Redeem an invite token and create the invitee's account (H9/H10). Public, unauthenticated; rate limited to 20/hour per IP (#538).",
+          "Redeem an invite token and create the invitee's account (H9/H10). Dietary confirmation requires an explicit answer when the invite asks for one. Public and rate limited to 20/hour per IP (#538).",
         body: z.object({
           token: z.string().min(1),
           email: z.string().email().optional(),
@@ -925,7 +898,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
           surname: z.string().min(1).max(200),
           password: z.string().min(8).max(128),
           language: languageSchema.optional(),
-          foodIntolerances: z.array(z.number().int()).default([]),
+          foodIntolerances: z.array(z.number().int()).optional(),
           foodIntoleranceNotes: z.string().max(2000).nullable().optional(),
           // Optional: only participants must supply a shirt size (enforced in the
           // handler once we know the invite kind). Staff/sponsors can skip it.
