@@ -1,6 +1,6 @@
 import { MASCOT_BACKGROUNDS } from "@hackos/shared/mascot-avatars";
 import { useEffect } from "react";
-import { Image, Linking, Platform, Text, View } from "react-native";
+import { Image, Linking, Platform, View } from "react-native";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -15,6 +15,7 @@ import { AuthBackdrop } from "@/components/auth-backdrop";
 import { AuthButton, AuthHeader, AuthScreen } from "@/components/auth-ui";
 import { BACKDROP_INK } from "@/components/form-ink";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { VersionText } from "@/components/version-text";
 import { appVersionLabel } from "@/lib/app-version";
 import { storeUrl } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
@@ -127,16 +128,7 @@ export function UpgradeRequiredScreen() {
             style={{ alignSelf: "center", padding: space.xs }}
             testID="upgrade-required-version"
           >
-            <Text
-              style={{
-                color: BACKDROP_INK.tertiaryLabel,
-                fontSize: type.compact.fontSize,
-                fontVariant: ["tabular-nums"],
-                textAlign: "center",
-              }}
-            >
-              {appVersionLabel}
-            </Text>
+            <VersionText color={BACKDROP_INK.tertiaryLabel} fontSize={type.compact.fontSize} />
           </PressableFeedback>
         </View>
       </AuthScreen>

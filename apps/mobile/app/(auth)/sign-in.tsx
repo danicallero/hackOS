@@ -15,6 +15,7 @@ import {
 import { ErrorToast, type FormError } from "@/components/error-toast";
 import { BACKDROP_INK } from "@/components/form-ink";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { VersionText } from "@/components/version-text";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
 import { appVersionLabel } from "@/lib/app-version";
@@ -221,9 +222,7 @@ export default function SignInScreen() {
             hitSlop={10}
             onPress={revealDeveloperMode}
           >
-            <Text style={{ color: BACKDROP_INK.tertiaryLabel, fontSize: type.caption.fontSize }}>
-              {appVersionLabel}
-            </Text>
+            <VersionText color={BACKDROP_INK.tertiaryLabel} fontSize={type.caption.fontSize} />
           </PressableFeedback>
         </View>
       }
