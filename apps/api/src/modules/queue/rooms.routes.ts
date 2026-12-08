@@ -1,6 +1,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS } from "@hackos/shared/events";
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
@@ -17,7 +17,7 @@ import {
 } from "../../lib/fixture-queue-scope.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { requestLiveActivitySync } from "../live-activities/kick.js";
-import { actor } from "./actor.js";
+import { actor, auditRequest } from "./actor.js";
 import {
   broadcastQueueEvent,
   broadcastQueueEventWithMarker,
@@ -43,14 +43,6 @@ import {
   updateRoomBody,
 } from "./schemas.js";
 import { enqueueChallenge, pauseRoom, resumeRoom } from "./service.js";
-
-function auditRequest(req: FastifyRequest) {
-  return {
-    ip: req.ip,
-    userAgent:
-      typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"] : undefined,
-  };
-}
 
 type QueueTopologySnapshot = {
   queueGroupIds: number[];
