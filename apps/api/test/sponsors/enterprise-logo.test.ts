@@ -73,8 +73,8 @@ describe("enterprise logo upload (H44)", () => {
   it("rejects unsupported types, missing files and unlinked users", async () => {
     const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
     const id = await enterprise("Rejects Co");
-    const gif = await upload(admin, id, { contentType: "text/html" });
-    expect(gif.statusCode).toBe(400);
+    const html = await upload(admin, id, { contentType: "text/html" });
+    expect(html.statusCode).toBe(400);
     expect((await upload(admin, id, { omitFile: true })).statusCode).toBe(400);
     expect((await upload(await createUser(), id)).statusCode).toBe(403);
     const { rows } = await pool.query("SELECT logo_url FROM enterprises WHERE id = $1", [id]);
