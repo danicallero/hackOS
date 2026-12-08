@@ -307,6 +307,67 @@ export async function roomView(roomId: number, opts: { includeCrossRoomSkips?: b
   return view;
 }
 
+// `called` teams have already entered the waiting room, so they have no
+// "teams ahead of entering it" number — never show the stale combined
+// ordering value here.
+function groupCalledByRoom<T extends { assigned_room_id: number }>(rows: T[]) {
+  const byRoom = new Map<number, (T & { position: null })[]>();
+  for (const row of rows) {
+    const roomId = Number(row.assigned_room_id);
+    const list = byRoom.get(roomId) ?? [];
+    list.push({ ...row, position: null });
+    byRoom.set(roomId, list);
+  }
+  return byRoom;
+}
+
+function groupChallengeIdsByRoom(rows: { room_id: number; challenge_id: number }[]) {
+  const byRoom = new Map<number, number[]>();
+  for (const row of rows) {
+    const roomId = Number(row.room_id);
+    const list = byRoom.get(roomId) ?? [];
+    list.push(Number(row.challenge_id));
+    byRoom.set(roomId, list);
+  }
+  return byRoom;
+}
+
+// The whole group queue — the operator/judge panel shows every upcoming
+// team, not just the head (the waiting-area top-up is bounded separately by
+// max_in_waiting_area in the pump). Rooms serving the same challenge set
+// share one evaluation.
+async function upcomingTeamsByRoom(roomIds: number[], challengeIdsByRoom: Map<number, number[]>) {
+  const setIndexByKey = new Map<string, number>();
+  const challengeSets: number[][] = [];
+  const setIndexByRoom = new Map<number, number>();
+  for (const roomId of roomIds) {
+    const set = challengeIdsByRoom.get(roomId) ?? [];
+    if (set.length === 0) continue;
+    const key = set.join(",");
+    let index = setIndexByKey.get(key);
+    if (index === undefined) {
+      index = challengeSets.length;
+      setIndexByKey.set(key, index);
+      challengeSets.push(set);
+    }
+    setIndexByRoom.set(roomId, index);
+  }
+  const waitingSets = await waitingQueueViews(challengeSets);
+  const withEta = await withEtaMinutes(waitingSets.flat());
+  const etaBySet = new Map<number, typeof withEta>();
+  let offset = 0;
+  waitingSets.forEach((set, index) => {
+    etaBySet.set(index, withEta.slice(offset, offset + set.length));
+    offset += set.length;
+  });
+  return new Map<number, typeof withEta>(
+    roomIds.map((roomId) => {
+      const index = setIndexByRoom.get(roomId);
+      return [roomId, index === undefined ? [] : (etaBySet.get(index) ?? [])];
+    }),
+  );
+}
+
 /**
  * Set-based {@link roomView}: the same projection for many rooms using one
  * query per concern (rooms, state, active, called, challenge sets, labels,
@@ -364,16 +425,7 @@ export async function roomViews(roomIds: number[], opts: { includeCrossRoomSkips
       ORDER BY qe.called_at ASC NULLS LAST, qe.id ASC`,
     [present],
   );
-  // `called` teams have already entered the waiting room, so they have no
-  // "teams ahead of entering it" number — never show the stale combined
-  // ordering value here.
-  const calledByRoom = new Map<number, (typeof calledRows)[number][]>();
-  for (const row of calledRows) {
-    const roomId = Number(row.assigned_room_id);
-    const list = calledByRoom.get(roomId) ?? [];
-    list.push({ ...row, position: null });
-    calledByRoom.set(roomId, list);
-  }
+  const calledByRoom = groupCalledByRoom(calledRows);
 
   const { rows: challengeRows } = await pool.query(
     `SELECT rqg.room_id, qgc.challenge_id
@@ -384,13 +436,7 @@ export async function roomViews(roomIds: number[], opts: { includeCrossRoomSkips
       ORDER BY rqg.room_id, qgc.challenge_id ASC`,
     [present],
   );
-  const challengeIdsByRoom = new Map<number, number[]>();
-  for (const row of challengeRows) {
-    const roomId = Number(row.room_id);
-    const list = challengeIdsByRoom.get(roomId) ?? [];
-    list.push(Number(row.challenge_id));
-    challengeIdsByRoom.set(roomId, list);
-  }
+  const challengeIdsByRoom = groupChallengeIdsByRoom(challengeRows);
 
   // H29/H46: a room serves one queue_group. The judging panel renders it as a
   // read-only label, so expose it directly. A 1:1 group (every group today)
@@ -399,39 +445,7 @@ export async function roomViews(roomIds: number[], opts: { includeCrossRoomSkips
   // H41: the TV shows the sponsoring enterprise above that title.
   const labelByRoom = await roomQueueLabels(present);
 
-  // The whole group queue — the operator/judge panel shows every upcoming
-  // team, not just the head (the waiting-area top-up is bounded separately by
-  // max_in_waiting_area in the pump). Rooms serving the same challenge set
-  // share one evaluation.
-  const setIndexByKey = new Map<string, number>();
-  const challengeSets: number[][] = [];
-  const setIndexByRoom = new Map<number, number>();
-  for (const roomId of present) {
-    const set = challengeIdsByRoom.get(roomId) ?? [];
-    if (set.length === 0) continue;
-    const key = set.join(",");
-    let index = setIndexByKey.get(key);
-    if (index === undefined) {
-      index = challengeSets.length;
-      setIndexByKey.set(key, index);
-      challengeSets.push(set);
-    }
-    setIndexByRoom.set(roomId, index);
-  }
-  const waitingSets = await waitingQueueViews(challengeSets);
-  const withEta = await withEtaMinutes(waitingSets.flat());
-  const etaBySet = new Map<number, typeof withEta>();
-  let offset = 0;
-  waitingSets.forEach((set, index) => {
-    etaBySet.set(index, withEta.slice(offset, offset + set.length));
-    offset += set.length;
-  });
-  const nextByRoom = new Map<number, typeof withEta>(
-    present.map((roomId) => {
-      const index = setIndexByRoom.get(roomId);
-      return [roomId, index === undefined ? [] : (etaBySet.get(index) ?? [])];
-    }),
-  );
+  const nextByRoom = await upcomingTeamsByRoom(present, challengeIdsByRoom);
 
   // H30/#203: read-only projection of the same cross-room busy-member guard
   // callNextForRoom enforces (guard.ts) — explains, without mutating
@@ -1090,53 +1104,20 @@ export async function myQueueStatus(userId: number) {
   return results;
 }
 
-/**
- * H39: desired minutes/team vs remaining schedule time vs pending count.
- *
- * The track's presentation time (`target_seconds_per_team`, the strictest one
- * in a merged group) is squeezed when the remaining judging window can't fit
- * every pending team, accounting for every room sharing this queue (N rooms
- * means N× the throughput for the same remaining time).
- */
-export async function roomPace(
-  roomId: number,
-  requestedChallengeId?: number,
-  db: Queryable = pool,
-  fixtureMarker = false,
-  startingEntryId?: number,
+async function groupChallengeIds(db: Queryable, challengeId: number): Promise<number[]> {
+  const { rows } = await db.query(
+    `SELECT sibling.challenge_id FROM queue_group_challenges anchor JOIN queue_group_challenges sibling ON sibling.queue_group_id=anchor.queue_group_id WHERE anchor.challenge_id=$1`,
+    [challengeId],
+  );
+  return rows.map((r) => Number(r.challenge_id));
+}
+
+async function loadPaceInputs(
+  db: Queryable,
+  challengeIds: number[],
+  primaryChallengeId: number | null,
+  fixtureMarker: boolean,
 ) {
-  // Independent reads run concurrently because all current callers use the
-  // pool, which assigns each query its own client.
-  const [roomState, settingsRes, primaryRes] = await Promise.all([
-    db.query(`SELECT 1 FROM room_queue_state WHERE room_id = $1`, [roomId]),
-    db.query(`SELECT * FROM queue_settings WHERE id = 1`),
-    // H29/H46: the track whose queue_group the room is serving right now.
-    db.query(
-      `SELECT qgc.challenge_id::int AS id
-         FROM room_queue_groups rqg
-         JOIN queue_group_challenges qgc ON qgc.queue_group_id = rqg.queue_group_id
-         JOIN challenges c ON c.id = qgc.challenge_id AND c.is_test_account = $3
-         WHERE rqg.room_id = $1 AND ($2::int IS NULL OR qgc.challenge_id=$2)
-         ORDER BY EXISTS(SELECT 1 FROM queue_entries active JOIN queue_group_challenges ag ON ag.challenge_id=active.challenge_id WHERE ag.queue_group_id=rqg.queue_group_id AND active.assigned_room_id=$1 AND active.status IN ('in_room','presenting')) DESC,qgc.challenge_id ASC
-         LIMIT 1`,
-      [roomId, requestedChallengeId ?? null, fixtureMarker],
-    ),
-  ]);
-  if (!roomState.rowCount) throw new NotFoundError("Room not found", { roomId });
-  const settings = settingsRes.rows[0];
-  const primaryChallenge = primaryRes.rows[0] as { id: number } | undefined;
-
-  if (requestedChallengeId && !primaryChallenge)
-    throw new NotFoundError("This room does not judge the requested track");
-  const challengeIds = primaryChallenge
-    ? (
-        await db.query(
-          `SELECT sibling.challenge_id FROM queue_group_challenges anchor JOIN queue_group_challenges sibling ON sibling.queue_group_id=anchor.queue_group_id WHERE anchor.challenge_id=$1`,
-          [primaryChallenge.id],
-        )
-      ).rows.map((r) => Number(r.challenge_id))
-    : [];
-
   // pendingCount: distinct teams, not rows: a repo merged across two of the
   // group's challenges is one team still to be judged (the "call once" view).
   // timing: #997/H38 queue_group_pace() is the one pace source. Every active
@@ -1157,7 +1138,7 @@ export async function roomPace(
       `SELECT p.* FROM (SELECT $1::int AS challenge_id) anchor
          LEFT JOIN queue_group_challenges qgc ON qgc.challenge_id = anchor.challenge_id
          CROSS JOIN LATERAL queue_group_pace(qgc.queue_group_id) p`,
-      [primaryChallenge?.id ?? null],
+      [primaryChallengeId],
     ),
     // The track's configured allowance (H32), same max-over-group rule as
     // queue_group_pace, and the longest a presentation may run, as `start`
@@ -1177,62 +1158,201 @@ export async function roomPace(
         )
       : null,
   ]);
-  const pendingCount = pendingRes ? pendingRes.rows[0].n : 0;
-  const timing = timingRes.rows[0];
-  const roomCount = Math.max(1, Number(timing.active_rooms));
+  return { pendingRes, timingRes, challengeSettingsRes, activeRes };
+}
+
+interface ActiveEntryClock {
+  id: number;
+  status: string;
+  presentation_started_at: string | Date | null;
+  presentation_paused_at: string | Date | null;
+  presentation_paused_seconds: number | string;
+  room_entered_at: string | Date | null;
+  called_at: string | Date | null;
+}
+
+const minutesSince = (from: string | Date, until: number) =>
+  Math.max(0, (until - new Date(from).getTime()) / 60000);
+
+function presentingElapsedMinutes(entry: ActiveEntryClock, now: number): number {
+  if (!entry.presentation_started_at) return 0;
+  const until = entry.presentation_paused_at
+    ? new Date(entry.presentation_paused_at).getTime()
+    : now;
+  return minutesSince(
+    entry.presentation_started_at,
+    until - Number(entry.presentation_paused_seconds) * 1000,
+  );
+}
+
+// How long this entry still occupies its room.
+function activeEntryMinutes(
+  entry: ActiveEntryClock,
+  ctx: {
+    now: number;
+    startingEntryId: number | undefined;
+    estimatedPresentationMinutes: number;
+    preparationMinutes: number;
+  },
+): number {
+  // #926: the entry being started has finished preparing; only its own
+  // presentation still occupies the room.
+  if (entry.id === ctx.startingEntryId) return ctx.estimatedPresentationMinutes;
+  if (entry.status === "presenting") {
+    return Math.max(0, ctx.estimatedPresentationMinutes - presentingElapsedMinutes(entry, ctx.now));
+  }
+  const entered = entry.room_entered_at ?? entry.called_at;
+  const elapsed = entered ? minutesSince(entered, ctx.now) : 0;
+  return ctx.estimatedPresentationMinutes + Math.max(0, ctx.preparationMinutes - elapsed);
+}
+
+function minutesUntil(at: string | Date | null): number | null {
+  if (!at) return null;
+  return Math.max(0, (new Date(at).getTime() - Date.now()) / 60_000);
+}
+
+const numberOrNull = (value: unknown) => (value == null ? null : Number(value));
+
+async function loadPaceRoomContext(
+  db: Queryable,
+  roomId: number,
+  requestedChallengeId: number | undefined,
+  fixtureMarker: boolean,
+) {
+  // Independent reads run concurrently because all current callers use the
+  // pool, which assigns each query its own client.
+  const [roomState, settingsRes, primaryRes] = await Promise.all([
+    db.query(`SELECT 1 FROM room_queue_state WHERE room_id = $1`, [roomId]),
+    db.query(`SELECT * FROM queue_settings WHERE id = 1`),
+    // H29/H46: the track whose queue_group the room is serving right now.
+    db.query(
+      `SELECT qgc.challenge_id::int AS id
+         FROM room_queue_groups rqg
+         JOIN queue_group_challenges qgc ON qgc.queue_group_id = rqg.queue_group_id
+         JOIN challenges c ON c.id = qgc.challenge_id AND c.is_test_account = $3
+         WHERE rqg.room_id = $1 AND ($2::int IS NULL OR qgc.challenge_id=$2)
+         ORDER BY EXISTS(SELECT 1 FROM queue_entries active JOIN queue_group_challenges ag ON ag.challenge_id=active.challenge_id WHERE ag.queue_group_id=rqg.queue_group_id AND active.assigned_room_id=$1 AND active.status IN ('in_room','presenting')) DESC,qgc.challenge_id ASC
+         LIMIT 1`,
+      [roomId, requestedChallengeId ?? null, fixtureMarker],
+    ),
+  ]);
+  if (!roomState.rowCount) throw new NotFoundError("Room not found", { roomId });
+  const primaryChallenge = primaryRes.rows[0] as { id: number } | undefined;
+  if (requestedChallengeId && !primaryChallenge)
+    throw new NotFoundError("This room does not judge the requested track");
+  return { settings: settingsRes.rows[0], primaryChallenge };
+}
+
+function timingFigures(timing: Record<string, unknown>) {
   const targetMinutes = Number(timing.target_minutes);
   const estimatedCycleMinutes = Number(timing.estimated_cycle_minutes);
   const samples = Number(timing.sample_count);
   const estimatedPresentationMinutes =
     (5 * targetMinutes + samples * Number(timing.observed_presentation_minutes ?? targetMinutes)) /
     (5 + samples);
-  const preparationMinutes = estimatedCycleMinutes - estimatedPresentationMinutes;
-  // The track's configured allowance (H32).
-  const configuredPreparationSeconds = challengeSettingsRes
-    ? Number(challengeSettingsRes.rows[0].preparation_seconds)
-    : 120;
-  const configuredPresentationSeconds = challengeSettingsRes
-    ? (challengeSettingsRes.rows[0]?.presentation_seconds ?? null)
-    : null;
+  return {
+    roomCount: Math.max(1, Number(timing.active_rooms)),
+    targetMinutes,
+    estimatedCycleMinutes,
+    samples,
+    estimatedPresentationMinutes,
+    preparationMinutes: estimatedCycleMinutes - estimatedPresentationMinutes,
+  };
+}
+
+// The track's configured allowance (H32).
+function configuredAllowances(challengeSettingsRes: { rows: Record<string, unknown>[] } | null) {
+  const row = challengeSettingsRes?.rows[0];
+  return {
+    configuredPreparationSeconds: challengeSettingsRes ? Number(row?.preparation_seconds) : 120,
+    configuredPresentationSeconds: challengeSettingsRes
+      ? (row?.presentation_seconds ?? null)
+      : null,
+  };
+}
+
+function suggestMinutesPerTeam(v: {
+  remainingMinutes: number | null;
+  pendingCount: number;
+  roomCount: number;
+  activeWork: number;
+  preparationMinutes: number;
+}): number | null {
+  if (v.remainingMinutes === null || v.pendingCount <= 0) return null;
+  return Math.max(
+    0,
+    (v.remainingMinutes * v.roomCount - v.activeWork) / v.pendingCount - v.preparationMinutes,
+  );
+}
+
+/**
+ * H39: desired minutes/team vs remaining schedule time vs pending count.
+ *
+ * The track's presentation time (`target_seconds_per_team`, the strictest one
+ * in a merged group) is squeezed when the remaining judging window can't fit
+ * every pending team, accounting for every room sharing this queue (N rooms
+ * means N× the throughput for the same remaining time).
+ */
+export async function roomPace(
+  roomId: number,
+  requestedChallengeId?: number,
+  db: Queryable = pool,
+  fixtureMarker = false,
+  startingEntryId?: number,
+) {
+  const { settings, primaryChallenge } = await loadPaceRoomContext(
+    db,
+    roomId,
+    requestedChallengeId,
+    fixtureMarker,
+  );
+  const challengeIds = primaryChallenge ? await groupChallengeIds(db, primaryChallenge.id) : [];
+
+  const { pendingRes, timingRes, challengeSettingsRes, activeRes } = await loadPaceInputs(
+    db,
+    challengeIds,
+    primaryChallenge?.id ?? null,
+    fixtureMarker,
+  );
+  const pendingCount = pendingRes ? pendingRes.rows[0].n : 0;
+  const timing = timingRes.rows[0];
+  const {
+    roomCount,
+    targetMinutes,
+    estimatedCycleMinutes,
+    samples,
+    estimatedPresentationMinutes,
+    preparationMinutes,
+  } = timingFigures(timing);
+  const { configuredPreparationSeconds, configuredPresentationSeconds } =
+    configuredAllowances(challengeSettingsRes);
   const activeEntries = activeRes ? activeRes.rows : [];
+  const hasWork = pendingCount > 0 || activeEntries.length > 0;
   const now = Date.now();
-  const activeMinutes = activeEntries.map((entry) => {
-    // #926: the entry being started has finished preparing; only its own
-    // presentation still occupies the room.
-    if (entry.id === startingEntryId) return estimatedPresentationMinutes;
-    if (entry.status === "presenting") {
-      const elapsed = entry.presentation_started_at
-        ? Math.max(
-            0,
-            ((entry.presentation_paused_at
-              ? new Date(entry.presentation_paused_at).getTime()
-              : now) -
-              new Date(entry.presentation_started_at).getTime() -
-              Number(entry.presentation_paused_seconds) * 1000) /
-              60000,
-          )
-        : 0;
-      return Math.max(0, estimatedPresentationMinutes - elapsed);
-    }
-    const entered = entry.room_entered_at ?? entry.called_at;
-    const elapsed = entered ? Math.max(0, (now - new Date(entered).getTime()) / 60000) : 0;
-    return estimatedPresentationMinutes + Math.max(0, preparationMinutes - elapsed);
-  });
+  const activeMinutes = activeEntries.map((entry) =>
+    activeEntryMinutes(entry, {
+      now,
+      startingEntryId,
+      estimatedPresentationMinutes,
+      preparationMinutes,
+    }),
+  );
   const activeWork = activeMinutes.reduce((total, minutes) => total + minutes, 0);
 
-  const remainingMinutes = settings.schedule_end_at
-    ? Math.max(0, (new Date(settings.schedule_end_at).getTime() - Date.now()) / 60_000)
-    : null;
+  const remainingMinutes = minutesUntil(settings.schedule_end_at);
   const requiredMinutes = Math.max(
     (pendingCount * estimatedCycleMinutes + activeWork) / roomCount,
     ...activeMinutes,
     0,
   );
   const insufficientTime = remainingMinutes !== null && requiredMinutes > remainingMinutes;
-  const suggestedMinutesPerTeam =
-    remainingMinutes !== null && pendingCount > 0
-      ? Math.max(0, (remainingMinutes * roomCount - activeWork) / pendingCount - preparationMinutes)
-      : null;
+  const suggestedMinutesPerTeam = suggestMinutesPerTeam({
+    remainingMinutes,
+    pendingCount,
+    roomCount,
+    activeWork,
+    preparationMinutes,
+  });
 
   // H39: honor the judging end time. When the desired pace won't fit every
   // pending team before schedule_end_at, the effective time per team is
@@ -1253,24 +1373,15 @@ export async function roomPace(
     roomId,
     desiredMinutesPerTeam: targetMinutes,
     judgingClosesAt: settings.schedule_end_at,
-    estimatedFinishAt:
-      pendingCount > 0 || activeEntries.length > 0
-        ? new Date(now + requiredMinutes * 60000).toISOString()
-        : null,
+    estimatedFinishAt: hasWork ? new Date(now + requiredMinutes * 60000).toISOString() : null,
     exceedsJudgingClose: insufficientTime,
     estimatedCycleMinutes,
     preparationMinutes,
     configuredPreparationSeconds,
     configuredPresentationSeconds,
     timingSampleCount: samples,
-    observedPresentationMinutes:
-      timing.observed_presentation_minutes == null
-        ? null
-        : Number(timing.observed_presentation_minutes),
-    observedPreparationMinutes:
-      timing.observed_preparation_minutes == null
-        ? null
-        : Number(timing.observed_preparation_minutes),
+    observedPresentationMinutes: numberOrNull(timing.observed_presentation_minutes),
+    observedPreparationMinutes: numberOrNull(timing.observed_preparation_minutes),
     roomCount,
     pendingCount,
     remainingMinutes,
