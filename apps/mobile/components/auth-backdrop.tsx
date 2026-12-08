@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
-import { useColorScheme, useWindowDimensions } from "react-native";
+import { StyleSheet, useColorScheme, useWindowDimensions, View } from "react-native";
 import Animated, {
   Easing,
   interpolate,
@@ -12,7 +12,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-import { ActivityBackdrop } from "@/components/activity-hero";
+import { backdropStops } from "@/components/activity-hero";
 import { colors } from "@/theme";
 
 const MARK_WIDTH = 376;
@@ -20,11 +20,21 @@ const MARK_OVERHANG = 100;
 /** One way of the mark's idle drift: slow enough not to pull the eye from the form. */
 const DRIFT_MS = 6000;
 
+/** Sky blue in light mode, dark enough all the way for the white text on it. */
+const SKY = ["rgb(42, 128, 214)", "rgb(37, 108, 196)", "rgb(32, 88, 170)"];
+
+/** The signed-out wash at the top, at 55 % and at the bottom edge. */
+export function useAuthStops() {
+  const dim = useColorScheme() === "dark";
+  return dim ? backdropStops("talk", true) : SKY;
+}
+
 /** The wash, with the app's mark large and faint in a top corner it travels between. */
 export function AuthBackdrop({ markSide }: { markSide: "left" | "right" }) {
   const { width } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
   const dim = useColorScheme() === "dark";
+  const [top, middle, bottom] = useAuthStops();
   const side = useSharedValue(markSide === "right" ? 1 : 0);
 
   useEffect(() => {
@@ -59,7 +69,15 @@ export function AuthBackdrop({ markSide }: { markSide: "left" | "right" }) {
   return (
     <>
       <StatusBar style="light" />
-      <ActivityBackdrop type="talk" dark rich={!dim} />
+      <View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            experimental_backgroundImage: `linear-gradient(to bottom, ${top} 0%, ${middle} 55%, ${bottom} 100%)`,
+          },
+        ]}
+      />
       <Animated.View
         pointerEvents="none"
         style={[{ left: 0, position: "absolute", top: -30 }, mark]}

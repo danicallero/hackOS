@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { StyleSheet, useColorScheme, useWindowDimensions } from "react-native";
+import { StyleSheet, useWindowDimensions } from "react-native";
 import Animated, {
   Easing,
   interpolate,
@@ -20,7 +20,7 @@ import {
   ISO_VIEWBOX,
   type IsoTrack,
 } from "@/assets/images/iso-strokes";
-import { backdropStops } from "@/components/activity-hero";
+import { useAuthStops } from "@/components/auth-backdrop";
 import { haptic } from "@/lib/haptics";
 import { endSignInReveal, useSignInReveal } from "@/lib/sign-in-reveal";
 import { colors } from "@/theme";
@@ -59,7 +59,6 @@ export function SignInReveal() {
 function Cover({ ready }: { ready: boolean }) {
   const { width, height } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
-  const dim = useColorScheme() === "dark";
   const [held, setHeld] = useState(false);
   const [covered, setCovered] = useState(false);
   const [settled, setSettled] = useState(false);
@@ -136,7 +135,7 @@ function Cover({ ready }: { ready: boolean }) {
   const fade = useAnimatedStyle(() => ({
     opacity: reducedMotion ? appear.value * (1 - open.value) : appear.value,
   }));
-  const [top, middle, bottom] = backdropStops("talk", true, !dim);
+  const [top, middle, bottom] = useAuthStops();
 
   return (
     <Animated.View
