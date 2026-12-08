@@ -164,6 +164,80 @@ export interface LiveActivitySettingsInput {
   kinds: { kind: LiveActivityConfigKind; enabled: boolean; roleIds: number[] }[];
 }
 
+async function assertKnownRoles(
+  client: Queryable,
+  kinds: LiveActivitySettingsInput["kinds"],
+): Promise<void> {
+  const roleIds = [...new Set(kinds.flatMap((k) => k.roleIds))];
+  if (roleIds.length === 0) return;
+  const { rows } = await client.query<{ id: number }>(
+    `SELECT id FROM roles WHERE id = ANY($1::int[]) AND deleted_at IS NULL`,
+    [roleIds],
+  );
+  const known = new Set(rows.map((r) => r.id));
+  const unknown = roleIds.filter((id) => !known.has(id));
+  if (unknown.length > 0) {
+    throw new BadRequestError(`Unknown role ids: ${unknown.join(", ")}`, { roleIds: unknown });
+  }
+}
+
+async function writeSettingsScalars(
+  client: Queryable,
+  input: LiveActivitySettingsInput,
+): Promise<void> {
+  await client.query(`UPDATE live_activity_settings SET max_concurrent = $1 WHERE id = 1`, [
+    input.maxConcurrent,
+  ]);
+  if (input.leadMinutes !== undefined) {
+    // R018: a value equal to the deployment default is stored as "no override".
+    const override =
+      input.leadMinutes === null || input.leadMinutes === config.LIVE_ACTIVITY_LEAD_MINUTES
+        ? null
+        : input.leadMinutes;
+    await client.query(`UPDATE live_activity_settings SET lead_minutes = $1 WHERE id = 1`, [
+      override,
+    ]);
+  }
+  for (const key of TIMING_KEYS) {
+    const requested = input.timings?.[key];
+    if (requested === undefined) continue;
+    // R018: a value equal to the default is stored as "no override".
+    const override = requested === TIMINGS[key].fallback() ? null : requested;
+    await client.query(
+      `UPDATE live_activity_settings SET ${TIMINGS[key].column} = $1 WHERE id = 1`,
+      [override],
+    );
+  }
+}
+
+async function writeKindSettings(
+  client: Queryable,
+  kinds: LiveActivitySettingsInput["kinds"],
+): Promise<void> {
+  if (kinds.length === 0) return;
+  await client.query(
+    `INSERT INTO live_activity_kind_settings (kind, enabled, priority)
+     SELECT t.kind, t.enabled, t.priority
+       FROM unnest($1::text[], $2::boolean[], $3::int[]) AS t(kind, enabled, priority)
+     ON CONFLICT (kind) DO UPDATE SET enabled = EXCLUDED.enabled, priority = EXCLUDED.priority`,
+    [
+      kinds.map((kind) => kind.kind),
+      kinds.map((kind) => kind.enabled),
+      kinds.map((_kind, priority) => priority),
+    ],
+  );
+  await client.query(`DELETE FROM live_activity_kind_roles WHERE kind = ANY($1::text[])`, [
+    kinds.map((kind) => kind.kind),
+  ]);
+  const roleKinds = kinds.flatMap((kind) => kind.roleIds.map(() => kind.kind));
+  if (roleKinds.length === 0) return;
+  await client.query(
+    `INSERT INTO live_activity_kind_roles (kind, role_id)
+     SELECT * FROM unnest($1::text[], $2::int[]) ON CONFLICT DO NOTHING`,
+    [roleKinds, kinds.flatMap((kind) => kind.roleIds)],
+  );
+}
+
 /** Replaces the whole configuration in one transaction, audited (H53). */
 export async function saveLiveActivitySettings(
   actorId: number,
@@ -177,66 +251,9 @@ export async function saveLiveActivitySettings(
     await client.query(`SELECT id FROM live_activity_settings WHERE id = 1 FOR UPDATE`);
     const before = await readLiveActivitySettings(client);
 
-    const roleIds = [...new Set(input.kinds.flatMap((k) => k.roleIds))];
-    if (roleIds.length > 0) {
-      const { rows } = await client.query<{ id: number }>(
-        `SELECT id FROM roles WHERE id = ANY($1::int[]) AND deleted_at IS NULL`,
-        [roleIds],
-      );
-      const known = new Set(rows.map((r) => r.id));
-      const unknown = roleIds.filter((id) => !known.has(id));
-      if (unknown.length > 0) {
-        throw new BadRequestError(`Unknown role ids: ${unknown.join(", ")}`, { roleIds: unknown });
-      }
-    }
-
-    await client.query(`UPDATE live_activity_settings SET max_concurrent = $1 WHERE id = 1`, [
-      input.maxConcurrent,
-    ]);
-    if (input.leadMinutes !== undefined) {
-      // R018: a value equal to the deployment default is stored as "no override".
-      const override =
-        input.leadMinutes === null || input.leadMinutes === config.LIVE_ACTIVITY_LEAD_MINUTES
-          ? null
-          : input.leadMinutes;
-      await client.query(`UPDATE live_activity_settings SET lead_minutes = $1 WHERE id = 1`, [
-        override,
-      ]);
-    }
-    for (const key of TIMING_KEYS) {
-      const requested = input.timings?.[key];
-      if (requested === undefined) continue;
-      // R018: a value equal to the default is stored as "no override".
-      const override = requested === TIMINGS[key].fallback() ? null : requested;
-      await client.query(
-        `UPDATE live_activity_settings SET ${TIMINGS[key].column} = $1 WHERE id = 1`,
-        [override],
-      );
-    }
-    if (input.kinds.length > 0) {
-      await client.query(
-        `INSERT INTO live_activity_kind_settings (kind, enabled, priority)
-         SELECT t.kind, t.enabled, t.priority
-           FROM unnest($1::text[], $2::boolean[], $3::int[]) AS t(kind, enabled, priority)
-         ON CONFLICT (kind) DO UPDATE SET enabled = EXCLUDED.enabled, priority = EXCLUDED.priority`,
-        [
-          input.kinds.map((kind) => kind.kind),
-          input.kinds.map((kind) => kind.enabled),
-          input.kinds.map((_kind, priority) => priority),
-        ],
-      );
-      await client.query(`DELETE FROM live_activity_kind_roles WHERE kind = ANY($1::text[])`, [
-        input.kinds.map((kind) => kind.kind),
-      ]);
-      const roleKinds = input.kinds.flatMap((kind) => kind.roleIds.map(() => kind.kind));
-      if (roleKinds.length > 0) {
-        await client.query(
-          `INSERT INTO live_activity_kind_roles (kind, role_id)
-           SELECT * FROM unnest($1::text[], $2::int[]) ON CONFLICT DO NOTHING`,
-          [roleKinds, input.kinds.flatMap((kind) => kind.roleIds)],
-        );
-      }
-    }
+    await assertKnownRoles(client, input.kinds);
+    await writeSettingsScalars(client, input);
+    await writeKindSettings(client, input.kinds);
 
     const after = await readLiveActivitySettings(client);
     await audit(client, {
