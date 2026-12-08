@@ -640,7 +640,6 @@ describe("H64-H65 requests and routing", () => {
 describe("H66 claiming", () => {
   async function openRequest() {
     const p = await createUserWithCapabilities(participantCaps);
-    const mate = p;
     const t = await topic(`T-${crypto.randomUUID().slice(0, 6)}`, p);
     const helpers = [await helper([t]), await helper([t]), await helper([t])];
     const res = await call("POST", "/api/helpdesk/requests", p, {
@@ -649,11 +648,12 @@ describe("H66 claiming", () => {
       topicIds: [t],
       other: false,
     });
-    return { p, mate, helpers, id: res.json().id as number };
+    expect(res.statusCode).toBe(201);
+    return { p, helpers, id: res.json().id as number };
   }
 
   it("lets the requester open the claiming helper's profile, even unpublished, and nobody else", async () => {
-    const { p, mate, helpers, id } = await openRequest();
+    const { p, helpers, id } = await openRequest();
     const [h, other] = helpers as [number, number];
     const unrelated = await createUserWithCapabilities(participantCaps);
     const claim = await call("POST", `/api/helpdesk/requests/${id}/claim`, h, {
@@ -665,11 +665,9 @@ describe("H66 claiming", () => {
       .json()
       .topics.map((x: { id: number }) => x.id);
     await call("PUT", "/api/me/helper-profile", h, { published: false, topicIds: topics });
-    for (const viewer of [p, mate]) {
-      const res = await call("GET", `/api/helpdesk/helpers/${h}`, viewer);
-      expect(res.statusCode).toBe(200);
-      expect(res.json().profile.userId).toBe(h);
-    }
+    const res = await call("GET", `/api/helpdesk/helpers/${h}`, p);
+    expect(res.statusCode).toBe(200);
+    expect(res.json().profile.userId).toBe(h);
     expect((await call("GET", `/api/helpdesk/helpers/${h}`, unrelated)).statusCode).toBe(404);
     // A different, unclaimed and unpublished helper stays hidden from the requester.
     await call("PUT", "/api/me/helper-profile", other, { published: false, topicIds: topics });
@@ -680,7 +678,7 @@ describe("H66 claiming", () => {
   });
 
   it("lets exactly one of several simultaneous claims win", async () => {
-    const { p, mate, helpers, id } = await openRequest();
+    const { p, helpers, id } = await openRequest();
     const results = await Promise.all(
       helpers.map((h) =>
         call("POST", `/api/helpdesk/requests/${id}/claim`, h, { mode: "on_my_way" }),
@@ -692,12 +690,14 @@ describe("H66 claiming", () => {
       expect(loser.statusCode).toBe(409);
       expect(loser.json().error.details.code).toBe("help_request_already_claimed");
     }
-    for (const member of [p, mate]) {
-      const notices = (await outbox(member)).filter((n) => n.kind === "request_claimed");
-      expect(notices).toHaveLength(1);
-    }
-    const view = await call("GET", `/api/helpdesk/requests/${id}`, mate);
-    expect(view.json()).toMatchObject({ status: "claimed", claim: { mode: "on_my_way" } });
+    const notices = (await outbox(p)).filter((n) => n.kind === "request_claimed");
+    expect(notices).toHaveLength(1);
+    const view = await call("GET", `/api/helpdesk/requests/${id}`, p);
+    expect(view.statusCode).toBe(200);
+    expect(view.json()).toMatchObject({
+      status: "claimed",
+      claim: { mode: "on_my_way", helper: { userId: helpers[results.indexOf(winners[0]!)] } },
+    });
   });
 
   it("replays a retried claim without delivering twice and supports meet_at", async () => {
@@ -719,6 +719,8 @@ describe("H66 claiming", () => {
     });
     const fresh = await call("POST", `/api/helpdesk/requests/${id}/claim`, h, payload);
     expect([first.statusCode, retry.statusCode, fresh.statusCode]).toEqual([200, 200, 200]);
+    expect(retry.headers["idempotency-replayed"]).toBe("true");
+    expect(retry.json()).toEqual(first.json());
     expect(first.json().claim).toMatchObject({
       mode: "meet_at",
       meetingLocation: "Sponsor stand B",
@@ -746,7 +748,7 @@ describe("H66 claiming", () => {
   });
 
   it("runs release, resolve and cancel transitions with explicit errors", async () => {
-    const { p, mate, helpers, id } = await openRequest();
+    const { p, helpers, id } = await openRequest();
     const [h1, h2] = helpers as [number, number];
     expect(
       (await call("POST", `/api/helpdesk/requests/${id}/resolve`, p)).json().error.details.code,
@@ -755,7 +757,7 @@ describe("H66 claiming", () => {
     expect((await call("POST", `/api/helpdesk/requests/${id}/release`, h2)).statusCode).toBe(409);
     const released = await call("POST", `/api/helpdesk/requests/${id}/release`, h1);
     expect(released.json()).toMatchObject({ status: "open", claim: null });
-    expect((await outbox(mate)).some((n) => n.kind === "request_released")).toBe(true);
+    expect((await outbox(p)).some((n) => n.kind === "request_released")).toBe(true);
     await call("POST", `/api/helpdesk/requests/${id}/claim`, h2, { mode: "on_my_way" });
     const resolved = await call("POST", `/api/helpdesk/requests/${id}/resolve`, p);
     expect(resolved.json()).toMatchObject({ status: "resolved" });
@@ -765,7 +767,7 @@ describe("H66 claiming", () => {
     expect((await outbox(p)).filter((notice) => notice.kind === "request_resolved")).toHaveLength(
       0,
     );
-    expect((await call("POST", `/api/helpdesk/requests/${id}/resolve`, mate)).statusCode).toBe(409);
+    expect((await call("POST", `/api/helpdesk/requests/${id}/resolve`, p)).statusCode).toBe(409);
     expect((await outbox(h2)).filter((notice) => notice.kind === "request_resolved")).toHaveLength(
       1,
     );
