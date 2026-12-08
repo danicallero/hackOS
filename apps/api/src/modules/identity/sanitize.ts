@@ -143,41 +143,57 @@ async function sanitizeAnonymousAuditValue(
   }
 
   if (typeof value === "number") {
-    if (!Number.isFinite(value)) return null;
-    if (dimension === "age" && (!Number.isInteger(value) || value < 0 || value > 150)) {
-      return null;
-    }
-    if (
-      dimension === "graduation_year" &&
-      (!Number.isInteger(value) || value < 1900 || value > 2200)
-    ) {
-      return null;
-    }
-    return value;
+    return Number.isFinite(value) && withinDimensionRange(dimension, value, true) ? value : null;
   }
   if (typeof value === "boolean") return value;
   if (typeof value === "string") {
     if (field.kind === "number") {
       const number = numericValue(value);
-      if (number == null) return null;
-      if (dimension === "age" && (number < 0 || number > 150)) return null;
-      if (dimension === "graduation_year" && (number < 1900 || number > 2200)) return null;
-      return number;
+      return number != null && withinDimensionRange(dimension, number, false) ? number : null;
     }
     return safeDemographicText(value, field.kind === "textarea" ? 4000 : 500, identity);
   }
-  if (Array.isArray(value)) {
-    const sanitized: Array<string | number | boolean> = [];
-    for (const item of value.slice(0, 100)) {
-      if (typeof item === "boolean") sanitized.push(item);
-      else if (typeof item === "number" && Number.isFinite(item)) sanitized.push(item);
-      else if (typeof item === "string") {
-        const text = safeDemographicText(item, 200, identity);
-        if (text != null) sanitized.push(text);
-      }
-    }
-    return sanitized.length > 0 ? sanitized : null;
+  return Array.isArray(value) ? sanitizeScalarList(value, identity) : null;
+}
+
+const DIMENSION_RANGES: Record<string, readonly [number, number]> = {
+  age: [0, 150],
+  graduation_year: [1900, 2200],
+};
+
+function withinDimensionRange(
+  dimension: string | null,
+  value: number,
+  requireInteger: boolean,
+): boolean {
+  const range = dimension ? DIMENSION_RANGES[dimension] : undefined;
+  if (!range) return true;
+  return (!requireInteger || Number.isInteger(value)) && value >= range[0] && value <= range[1];
+}
+
+function sanitizeScalarList(
+  items: unknown[],
+  identity: Pick<UserRemovalRow, "email" | "name" | "surname" | "dni"> & {
+    historicalEmails?: readonly string[];
+  },
+): Array<string | number | boolean> | null {
+  const sanitized: Array<string | number | boolean> = [];
+  for (const item of items.slice(0, 100)) {
+    const kept = sanitizeScalarItem(item, identity);
+    if (kept != null) sanitized.push(kept);
   }
+  return sanitized.length > 0 ? sanitized : null;
+}
+
+function sanitizeScalarItem(
+  item: unknown,
+  identity: Pick<UserRemovalRow, "email" | "name" | "surname" | "dni"> & {
+    historicalEmails?: readonly string[];
+  },
+): string | number | boolean | null {
+  if (typeof item === "boolean") return item;
+  if (typeof item === "number") return Number.isFinite(item) ? item : null;
+  if (typeof item === "string") return safeDemographicText(item, 200, identity);
   return null;
 }
 
@@ -223,16 +239,13 @@ export async function extractAnonymousAuditFields(
   for (const row of rows) {
     const fields = Array.isArray(row.template) ? row.template : [];
     for (const candidate of fields) {
-      if (!candidate || typeof candidate !== "object") continue;
-      const field = candidate as TemplateField;
-      const key = typeof field.key === "string" ? field.key : "";
-      if (!key) continue;
-      if (field.retention_mode !== "anonymous_audit") continue;
-      const value = firstResponseValue(row.responses ?? {}, key);
+      const field = retainedField(candidate);
+      if (!field) continue;
+      const value = firstResponseValue(row.responses ?? {}, field.key);
       if (value === undefined || value === null) continue;
       const sanitized = await sanitizeAnonymousAuditValue(
         client,
-        field,
+        field.template,
         value,
         identity,
         universityNames,
@@ -242,15 +255,22 @@ export async function extractAnonymousAuditFields(
       retained.push({
         applicationId: row.application_id,
         applicationFormVersion: row.form_version,
-        fieldKey: key,
+        fieldKey: field.key,
         dimension:
-          typeof field.anonymous_audit_dimension === "string"
-            ? field.anonymous_audit_dimension
+          typeof field.template.anonymous_audit_dimension === "string"
+            ? field.template.anonymous_audit_dimension
             : null,
-        fieldKind: field.kind,
+        fieldKind: field.template.kind,
         value: sanitized,
       });
     }
   }
   return retained;
+}
+
+function retainedField(candidate: unknown): { key: string; template: TemplateField } | null {
+  if (!candidate || typeof candidate !== "object") return null;
+  const template = candidate as TemplateField;
+  if (template.retention_mode !== "anonymous_audit") return null;
+  return typeof template.key === "string" && template.key ? { key: template.key, template } : null;
 }

@@ -198,6 +198,34 @@ interface RedeemableInvite {
   kind: Kind;
 }
 
+const INVITE_EXPIRED_MESSAGE = "Invite expired — ask the organization to send a new one";
+
+function assertInviteRedeemable(
+  invite: TokenRow | undefined,
+  enterpriseLink: RedeemableInvite["enterpriseLink"],
+  userLink: RedeemableInvite["userLink"],
+): void {
+  if (invite && invite.used_at !== null) {
+    throw new ConflictError("Invite already used", { inviteId: invite.id });
+  }
+  const expired =
+    (invite && invite.expires_at < new Date()) ||
+    (enterpriseLink && enterpriseInviteLinkIsExpired(enterpriseLink)) ||
+    (userLink && userInviteLinkIsExpired(userLink));
+  if (expired) throw new ConflictError(INVITE_EXPIRED_MESSAGE, { expired: true });
+}
+
+function redeemableKind(
+  invite: TokenRow | undefined,
+  enterpriseLink: RedeemableInvite["enterpriseLink"],
+  userLink: RedeemableInvite["userLink"],
+): Kind {
+  if (invite) {
+    return (invite.kind ?? (invite.type === "sponsor_invite" ? "sponsor" : "staff")) as Kind;
+  }
+  return enterpriseLink ? "sponsor" : (userLink?.kind as Kind);
+}
+
 /**
  * Locks and validates the invite behind `token` (H9/H10): one-use tokens and
  * bounded reusable links serialize on the row lock so exactly one redeemer wins.
@@ -219,46 +247,17 @@ async function loadRedeemableInvite(
   const userLink =
     invite || enterpriseLink ? undefined : await findUserInviteLink(client, token, true);
   if (!invite && !enterpriseLink && !userLink) throw new NotFoundError("Invite not found");
-  if (invite && invite.used_at !== null) {
-    throw new ConflictError("Invite already used", { inviteId: invite.id });
-  }
-  if (invite && invite.expires_at < new Date()) {
-    throw new ConflictError("Invite expired — ask the organization to send a new one", {
-      expired: true,
-    });
-  }
-  if (enterpriseLink && enterpriseInviteLinkIsExpired(enterpriseLink)) {
-    throw new ConflictError("Invite expired — ask the organization to send a new one", {
-      expired: true,
-    });
-  }
-  if (userLink && userInviteLinkIsExpired(userLink)) {
-    throw new ConflictError("Invite expired — ask the organization to send a new one", {
-      expired: true,
-    });
-  }
+  assertInviteRedeemable(invite, enterpriseLink, userLink);
+  const wildcardRoleIds = invite?.role_ids ?? userLink?.role_ids;
+  const wildcardAuthorized = invite?.wildcard_authorized ?? userLink?.wildcard_authorized;
   if (
-    invite &&
-    (await inviteContainsWildcardRole(client, invite.role_ids)) &&
-    !invite.wildcard_authorized
+    !wildcardAuthorized &&
+    wildcardRoleIds &&
+    (await inviteContainsWildcardRole(client, wildcardRoleIds))
   ) {
     throw new ForbiddenError("This invitation was not authorized to grant the wildcard capability");
   }
-  if (
-    userLink &&
-    (await inviteContainsWildcardRole(client, userLink.role_ids)) &&
-    !userLink.wildcard_authorized
-  ) {
-    throw new ForbiddenError("This invitation was not authorized to grant the wildcard capability");
-  }
-  const kind = invite
-    ? ((invite.kind ?? (invite.type === "sponsor_invite" ? "sponsor" : "staff")) as
-        | "staff"
-        | "sponsor"
-        | "participant")
-    : enterpriseLink
-      ? "sponsor"
-      : (userLink?.kind as "staff" | "sponsor" | "participant");
+  const kind = redeemableKind(invite, enterpriseLink, userLink);
   return { invite, enterpriseLink, userLink, kind };
 }
 
@@ -293,76 +292,17 @@ async function redeemInvite(
   const enterpriseId =
     invite?.enterprise_id ?? enterpriseLink?.enterprise_id ?? userLink?.enterprise_id ?? null;
   if (kind === "sponsor" && enterpriseId !== null) {
-    // H9/H43: link to the enterprise automatically.
-    await client.query(
-      `INSERT INTO sponsors (enterprise_id, user_id)
-       SELECT $1, $2
-       WHERE NOT EXISTS (
-         SELECT 1 FROM sponsors WHERE enterprise_id = $1 AND user_id = $2
-       )`,
-      [enterpriseId, userId],
-    );
-    // H8: the Sponsor role is granted through the generic
-    // role_grant_rules mechanism, not an ad hoc user_roles write. The
-    // enterprise is passed as context so an admin can additionally (or
-    // instead) configure a rule scoped to this one enterprise.
-    await applyRoleGrantRule(client, userId, TRIGGER_EVENTS.SPONSOR_ENTERPRISE_LINKED, null, {
-      enterpriseId,
-    });
+    await linkSponsorToEnterprise(client, userId, enterpriseId);
   }
 
+  const redeemer = { userId, email, name, ip: req.ip, userAgent };
   if (enterpriseLink) {
-    await client.query(
-      `INSERT INTO enterprise_invite_link_redemptions
-         (link_id, user_id, email, name, redeemed_ip, redeemed_user_agent)
-       VALUES ($1, $2, $3, $4, $5::inet, $6)`,
-      [enterpriseLink.id, userId, email, name, req.ip, userAgent],
-    );
-    await client.query(
-      `UPDATE enterprise_invite_links
-          SET redeemed_count = redeemed_count + 1
-        WHERE id = $1`,
-      [enterpriseLink.id],
-    );
+    await recordLinkRedemption(client, "enterprise_invite_link", enterpriseLink.id, redeemer);
   }
-  if (userLink) {
-    await client.query(
-      `INSERT INTO user_invite_link_redemptions
-         (link_id, user_id, email, name, redeemed_ip, redeemed_user_agent)
-       VALUES ($1, $2, $3, $4, $5::inet, $6)`,
-      [userLink.id, userId, email, name, req.ip, userAgent],
-    );
-    await client.query(
-      `UPDATE user_invite_links
-          SET redeemed_count = redeemed_count + 1
-        WHERE id = $1`,
-      [userLink.id],
-    );
-  }
+  if (userLink) await recordLinkRedemption(client, "user_invite_link", userLink.id, redeemer);
 
-  // H8/H10: pre-assigned roles (`role_ids` holds roles.id), assigned in
-  // the active edition at redemption time (user_roles.event_key defaults
-  // to current_edition(); protected roles stay global). Authority was
-  // checked when the invitation was issued. A deleted role is skipped,
-  // implication rules included: deletion revokes deferred grants.
-  for (const roleId of invite?.role_ids ?? userLink?.role_ids ?? []) {
-    const { rowCount: live } = await client.query(
-      `SELECT 1 FROM roles WHERE id = $1 AND deleted_at IS NULL`,
-      [roleId],
-    );
-    if (!live) continue;
-    await client.query(
-      `INSERT INTO user_roles (user_id, role_id, assigned_by, source)
-       VALUES ($1, $2, NULL, 'invite')
-       ON CONFLICT (user_id, role_id, event_key) DO NOTHING`,
-      [userId, roleId],
-    );
-    // A deferred invite assignment is still a role assignment. Apply
-    // the same H8 implication rules as the direct role-management
-    // route so roles granted by an invite can grant their own related
-    // roles in this transaction and audit trail.
-    await applyRoleAssignmentGrantRules(client, userId, roleId, null);
-  }
+  const roleIds = invite?.role_ids ?? userLink?.role_ids ?? [];
+  await grantPreassignedRoles(client, userId, roleIds);
 
   // Every invite kind follows the same role-derived entitlement rule.
   // This runs after both enterprise-triggered and pre-assigned role
@@ -384,11 +324,204 @@ async function redeemInvite(
       userId,
       kind,
       enterpriseId,
-      roleIds: invite?.role_ids ?? userLink?.role_ids ?? [],
+      roleIds,
       reusable: Boolean(enterpriseLink || userLink),
       linkedExistingAccount,
     },
   });
+}
+
+type RoleGraphTx = Parameters<typeof lockRoleGraph>[0];
+
+async function linkSponsorToEnterprise(
+  client: RoleGraphTx,
+  userId: number,
+  enterpriseId: number,
+): Promise<void> {
+  // H9/H43: link to the enterprise automatically.
+  await client.query(
+    `INSERT INTO sponsors (enterprise_id, user_id)
+     SELECT $1, $2
+     WHERE NOT EXISTS (
+       SELECT 1 FROM sponsors WHERE enterprise_id = $1 AND user_id = $2
+     )`,
+    [enterpriseId, userId],
+  );
+  // H8: the Sponsor role is granted through the generic
+  // role_grant_rules mechanism, not an ad hoc user_roles write. The
+  // enterprise is passed as context so an admin can additionally (or
+  // instead) configure a rule scoped to this one enterprise.
+  await applyRoleGrantRule(client, userId, TRIGGER_EVENTS.SPONSOR_ENTERPRISE_LINKED, null, {
+    enterpriseId,
+  });
+}
+
+const LINK_REDEMPTION_TABLES = {
+  enterprise_invite_link: {
+    redemptions: "enterprise_invite_link_redemptions",
+    links: "enterprise_invite_links",
+  },
+  user_invite_link: {
+    redemptions: "user_invite_link_redemptions",
+    links: "user_invite_links",
+  },
+} as const;
+
+async function recordLinkRedemption(
+  client: RoleGraphTx,
+  kind: keyof typeof LINK_REDEMPTION_TABLES,
+  linkId: number,
+  redeemer: { userId: number; email: string; name: string; ip: string; userAgent: string | null },
+): Promise<void> {
+  const tables = LINK_REDEMPTION_TABLES[kind];
+  await client.query(
+    `INSERT INTO ${tables.redemptions}
+       (link_id, user_id, email, name, redeemed_ip, redeemed_user_agent)
+     VALUES ($1, $2, $3, $4, $5::inet, $6)`,
+    [linkId, redeemer.userId, redeemer.email, redeemer.name, redeemer.ip, redeemer.userAgent],
+  );
+  await client.query(
+    `UPDATE ${tables.links}
+        SET redeemed_count = redeemed_count + 1
+      WHERE id = $1`,
+    [linkId],
+  );
+}
+
+// H8/H10: pre-assigned roles (`role_ids` holds roles.id), assigned in
+// the active edition at redemption time (user_roles.event_key defaults
+// to current_edition(); protected roles stay global). Authority was
+// checked when the invitation was issued. A deleted role is skipped,
+// implication rules included: deletion revokes deferred grants.
+async function grantPreassignedRoles(
+  client: RoleGraphTx,
+  userId: number,
+  roleIds: readonly number[],
+): Promise<void> {
+  for (const roleId of roleIds) {
+    const { rowCount: live } = await client.query(
+      `SELECT 1 FROM roles WHERE id = $1 AND deleted_at IS NULL`,
+      [roleId],
+    );
+    if (!live) continue;
+    await client.query(
+      `INSERT INTO user_roles (user_id, role_id, assigned_by, source)
+       VALUES ($1, $2, NULL, 'invite')
+       ON CONFLICT (user_id, role_id, event_key) DO NOTHING`,
+      [userId, roleId],
+    );
+    // A deferred invite assignment is still a role assignment. Apply
+    // the same H8 implication rules as the direct role-management
+    // route so roles granted by an invite can grant their own related
+    // roles in this transaction and audit trail.
+    await applyRoleAssignmentGrantRules(client, userId, roleId, null);
+  }
+}
+
+function assertInviteAddressMatches(
+  invite: TokenRow | undefined,
+  user: { email: string; email_verified: boolean },
+): void {
+  if (invite && (invite.email.toLowerCase() !== user.email.toLowerCase() || !user.email_verified)) {
+    throw new ForbiddenError("This invitation was sent to a different, verified email address", {
+      field: "email",
+    });
+  }
+}
+
+async function assertLinkNotRedeemedBy(
+  client: RoleGraphTx,
+  { enterpriseLink, userLink }: RedeemableInvite,
+  userId: number,
+): Promise<void> {
+  const link = enterpriseLink ?? userLink;
+  if (!link) return;
+  const { redemptions } =
+    LINK_REDEMPTION_TABLES[enterpriseLink ? "enterprise_invite_link" : "user_invite_link"];
+  const { rowCount } = await client.query(
+    `SELECT 1 FROM ${redemptions} WHERE link_id = $1 AND user_id = $2`,
+    [link.id, userId],
+  );
+  if (rowCount) throw new ConflictError("This account already used this invite link");
+}
+
+async function createInviteeAccount(
+  client: RoleGraphTx,
+  {
+    email,
+    name,
+    surname,
+    password,
+  }: { email: string; name: string; surname: string; password: string },
+): Promise<number> {
+  const { rows: clash } = await client.query(`SELECT id FROM users WHERE email = $1`, [email]);
+  if (clash.length > 0) {
+    throw new ConflictError("An account with this email already exists", { email });
+  }
+
+  // The rows Better Auth sign-in expects (user + credential account),
+  // written on this transaction so a failure leaves nothing behind (H10).
+  const { rows: createdUsers } = await client.query<{ id: number }>(
+    `INSERT INTO users (email, name, surname) VALUES ($1, $2, $3)
+       ON CONFLICT (email) DO NOTHING
+       RETURNING id`,
+    [email, name, surname],
+  );
+  const userId = createdUsers[0]?.id;
+  if (userId === undefined) {
+    throw new ConflictError("An account with this email already exists", { email });
+  }
+  await client.query(
+    `INSERT INTO accounts (user_id, account_id, provider_id, password)
+       VALUES ($1, $2, 'credential', $3)`,
+    [userId, String(userId), await hashPassword(password)],
+  );
+  return userId;
+}
+
+type InviteeProfileBody = {
+  language?: string;
+  foodIntolerances?: number[];
+  foodIntoleranceNotes?: string | null;
+  shirtSize?: string | null;
+};
+
+async function applyInviteeProfile(
+  client: RoleGraphTx,
+  userId: number,
+  body: InviteeProfileBody,
+  { emailVerified, requireDietary }: { emailVerified: boolean; requireDietary: boolean },
+): Promise<void> {
+  // An email-bound link proves mailbox ownership. A reusable link does
+  // not, so it gets the sign-up verification email.
+  await client.query(
+    `UPDATE users
+       SET email_verified = CASE WHEN $6 THEN true ELSE email_verified END,
+           language = COALESCE($2, language),
+           food_intolerances = COALESCE($3, food_intolerances),
+           food_intolerance_notes = COALESCE($4, food_intolerance_notes),
+           dietary_data_state = CASE
+             WHEN cardinality(COALESCE($3, food_intolerances)) > 0
+               OR NULLIF(BTRIM(COALESCE($4, food_intolerance_notes)), '') IS NOT NULL
+             THEN 'present'
+             ELSE 'not_provided'
+           END,
+           -- #933: an answer counts only when this invite kind showed the
+           -- dietary fields (H10) and the claimant sent them.
+           dietary_confirmed_at = CASE WHEN $7 THEN now() ELSE dietary_confirmed_at END,
+           shirt_size = COALESCE($5, shirt_size)
+       WHERE id = $1`,
+    [
+      userId,
+      body.language ?? null,
+      body.foodIntolerances ?? null,
+      body.foodIntoleranceNotes ?? null,
+      body.shirtSize ?? null,
+      emailVerified,
+      requireDietary &&
+        (body.foodIntolerances !== undefined || body.foodIntoleranceNotes !== undefined),
+    ],
+  );
 }
 
 export function registerInviteRoutes(app: FastifyInstance): void {
@@ -970,62 +1103,11 @@ export function registerInviteRoutes(app: FastifyInstance): void {
           throw new BadRequestError("Shirt size is required", { field: "shirtSize" });
         }
 
-        const { rows: clash } = await client.query(`SELECT id FROM users WHERE email = $1`, [
-          email,
-        ]);
-        if (clash.length > 0) {
-          throw new ConflictError("An account with this email already exists", { email });
-        }
-
-        // The rows Better Auth sign-in expects (user + credential account),
-        // written on this transaction so a failure leaves nothing behind (H10).
-        const { rows: createdUsers } = await client.query<{ id: number }>(
-          `INSERT INTO users (email, name, surname) VALUES ($1, $2, $3)
-           ON CONFLICT (email) DO NOTHING
-           RETURNING id`,
-          [email, name, surname],
-        );
-        const userId = createdUsers[0]?.id;
-        if (userId === undefined) {
-          throw new ConflictError("An account with this email already exists", { email });
-        }
-        await client.query(
-          `INSERT INTO accounts (user_id, account_id, provider_id, password)
-           VALUES ($1, $2, 'credential', $3)`,
-          [userId, String(userId), await hashPassword(password)],
-        );
-
-        // An email-bound link proves mailbox ownership. A reusable link does
-        // not, so it gets the sign-up verification email.
-        await client.query(
-          `UPDATE users
-           SET email_verified = CASE WHEN $6 THEN true ELSE email_verified END,
-               language = COALESCE($2, language),
-               food_intolerances = COALESCE($3, food_intolerances),
-               food_intolerance_notes = COALESCE($4, food_intolerance_notes),
-               dietary_data_state = CASE
-                 WHEN cardinality(COALESCE($3, food_intolerances)) > 0
-                   OR NULLIF(BTRIM(COALESCE($4, food_intolerance_notes)), '') IS NOT NULL
-                 THEN 'present'
-                 ELSE 'not_provided'
-               END,
-               -- #933: an answer counts only when this invite kind showed the
-               -- dietary fields (H10) and the claimant sent them.
-               dietary_confirmed_at = CASE WHEN $7 THEN now() ELSE dietary_confirmed_at END,
-               shirt_size = COALESCE($5, shirt_size)
-           WHERE id = $1`,
-          [
-            userId,
-            req.body.language ?? null,
-            req.body.foodIntolerances ?? null,
-            req.body.foodIntoleranceNotes ?? null,
-            req.body.shirtSize ?? null,
-            Boolean(invite),
-            requireDietary &&
-              (req.body.foodIntolerances !== undefined ||
-                req.body.foodIntoleranceNotes !== undefined),
-          ],
-        );
+        const userId = await createInviteeAccount(client, { email, name, surname, password });
+        await applyInviteeProfile(client, userId, req.body, {
+          emailVerified: Boolean(invite),
+          requireDietary,
+        });
         if (!invite) {
           await enqueueAuthEmail(client, userId, "auth.verify", {
             name,
@@ -1074,7 +1156,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
       const userId = req.userId as number;
       return withTransaction(async (client) => {
         const redeemable = await loadRedeemableInvite(client, req.body.token);
-        const { invite, enterpriseLink, userLink, kind } = redeemable;
+        const { invite, kind } = redeemable;
 
         const { rows: users } = await client.query<{
           email: string;
@@ -1090,28 +1172,8 @@ export function registerInviteRoutes(app: FastifyInstance): void {
         const user = users[0];
         if (!user) throw new NotFoundError("User not found");
 
-        if (
-          invite &&
-          (invite.email.toLowerCase() !== user.email.toLowerCase() || !user.email_verified)
-        ) {
-          throw new ForbiddenError(
-            "This invitation was sent to a different, verified email address",
-            {
-              field: "email",
-            },
-          );
-        }
-        const link = enterpriseLink ?? userLink;
-        if (link) {
-          const table = enterpriseLink
-            ? "enterprise_invite_link_redemptions"
-            : "user_invite_link_redemptions";
-          const { rowCount } = await client.query(
-            `SELECT 1 FROM ${table} WHERE link_id = $1 AND user_id = $2`,
-            [link.id, userId],
-          );
-          if (rowCount) throw new ConflictError("This account already used this invite link");
-        }
+        assertInviteAddressMatches(invite, user);
+        await assertLinkNotRedeemedBy(client, redeemable, userId);
 
         const { requireShirtSize } = await inviteRequirements(kind);
         if (requireShirtSize && !user.shirt_size && !req.body.shirtSize) {

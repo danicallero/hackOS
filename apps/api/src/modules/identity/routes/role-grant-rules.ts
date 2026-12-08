@@ -140,6 +140,36 @@ async function loadRule(client: RoleGraphClient, ruleId: number) {
   return toResponse(rows[0]);
 }
 
+type RulePatchBody = {
+  roleId?: number;
+  triggerEvent?: string | null;
+  sourceRoleId?: number | null;
+  action?: "grant" | "revoke";
+  enabled?: boolean;
+  enterpriseId?: number | null;
+};
+
+// Setting either trigger field to a non-null value clears the other
+// — see resolveTrigger's doc comment for the mutual-exclusivity rule.
+function mergeRulePatch(
+  body: RulePatchBody,
+  before: Awaited<ReturnType<typeof loadRule>>,
+  roleId: number,
+) {
+  let triggerEvent = "triggerEvent" in body ? (body.triggerEvent ?? null) : before.triggerEvent;
+  let sourceRoleId = "sourceRoleId" in body ? (body.sourceRoleId ?? null) : before.sourceRoleId;
+  if (body.triggerEvent != null) sourceRoleId = null;
+  if (body.sourceRoleId != null) triggerEvent = null;
+  return {
+    roleId,
+    triggerEvent,
+    sourceRoleId,
+    action: body.action ?? before.action,
+    enabled: body.enabled ?? before.enabled,
+    enterpriseId: "enterpriseId" in body ? (body.enterpriseId ?? null) : before.enterpriseId,
+  };
+}
+
 function assertKnownTriggerEvent(triggerEvent: string): void {
   if (!isKnownTriggerEvent(triggerEvent)) {
     throw new BadRequestError("Unknown trigger event", {
@@ -355,27 +385,16 @@ export function registerRoleGrantRuleRoutes(app: FastifyInstance): void {
         await assertActorCanConfigureRule(client, actorId, before.roleId);
         const roleId = req.body.roleId ?? before.roleId;
         if (roleId !== before.roleId) await assertActorCanConfigureRule(client, actorId, roleId);
-        const enterpriseIdProvided = "enterpriseId" in req.body;
-        const enterpriseId = enterpriseIdProvided
-          ? (req.body.enterpriseId ?? null)
-          : before.enterpriseId;
-        await assertEnterpriseExists(client, enterpriseId);
-
-        // Setting either trigger field to a non-null value clears the other
-        // — see resolveTrigger's doc comment for the mutual-exclusivity rule.
-        let triggerEvent =
-          "triggerEvent" in req.body ? (req.body.triggerEvent ?? null) : before.triggerEvent;
-        let sourceRoleId =
-          "sourceRoleId" in req.body ? (req.body.sourceRoleId ?? null) : before.sourceRoleId;
-        if ("triggerEvent" in req.body && req.body.triggerEvent != null) sourceRoleId = null;
-        if ("sourceRoleId" in req.body && req.body.sourceRoleId != null) triggerEvent = null;
-        ({ triggerEvent, sourceRoleId } = resolveTrigger(triggerEvent, sourceRoleId));
+        const patch = mergeRulePatch(req.body, before, roleId);
+        await assertEnterpriseExists(client, patch.enterpriseId);
+        const { triggerEvent, sourceRoleId } = resolveTrigger(
+          patch.triggerEvent,
+          patch.sourceRoleId,
+        );
         if (sourceRoleId !== null) {
           await assertValidSourceRole(client, sourceRoleId, roleId, ruleId);
         }
-
-        const action = req.body.action ?? before.action;
-        const enabled = req.body.enabled ?? before.enabled;
+        const { action, enabled, enterpriseId } = patch;
         await client.query(
           `UPDATE role_grant_rules
               SET role_id = $2, trigger_event = $3, source_role_id = $4, action = $5, enabled = $6, enterprise_id = $7
