@@ -94,6 +94,11 @@ export default function NetworkingProfileScreen() {
   const [profile, setProfile] = useState<NetworkingProfile | null>(null);
   const [stored, setStored] = useState<NetworkingDraft | null>(null);
   const [draft, setDraft] = useState<NetworkingDraft | null>(null);
+  // Decided once, when the profile arrives: after sharing, the switch stays a switch.
+  const [offerShare, setOfferShare] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (offerShare === null && stored) setOfferShare(fromOnboarding && !stored.directoryVisible);
+  }, [offerShare, stored, fromOnboarding]);
   const [explaining, setExplaining] = useState(false);
   const dirtyRef = useRef(false);
   const [saving, setSaving] = useState(false);
@@ -427,7 +432,11 @@ export default function NetworkingProfileScreen() {
 
   /** Turning sharing on is consent, so what it publishes is read first. */
   function askShare(directoryVisible: boolean) {
-    const apply = () => update({ directoryVisible });
+    // From onboarding, confirming is the whole answer: save and go back.
+    const apply = () =>
+      fromOnboarding && draft && directoryVisible
+        ? void save({ ...draft, directoryVisible })
+        : update({ directoryVisible });
     if (!directoryVisible) return apply();
     alert(t("networkingShare"), t("networkingAudience"), [
       { text: t("cancel"), style: "cancel" },
@@ -457,7 +466,7 @@ export default function NetworkingProfileScreen() {
             width: "100%",
             paddingHorizontal: gutter,
             // Room to scroll the last field clear of the floating share panel.
-            paddingBottom: Math.max(32, insets.bottom + 16) + (fromOnboarding ? 160 : 96),
+            paddingBottom: Math.max(32, insets.bottom + 16) + 96,
             paddingTop: insets.top + 60,
           }}
         >
@@ -497,124 +506,75 @@ export default function NetworkingProfileScreen() {
               right: gutter,
             }}
           >
-            {fromOnboarding && !stored.directoryVisible ? (
-              <View style={{ gap: space.sm }}>
+            <GlassView
+              colorScheme="dark"
+              glassEffectStyle="regular"
+              style={{
+                alignItems: "center",
+                borderRadius: radius.pass,
+                flexDirection: "row",
+                gap: space.sm,
+                paddingHorizontal: space.lg,
+                paddingVertical: space.sm,
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={{ ...type.body, color: colors.onBackdrop }}>
+                  {t("networkingShare")}
+                </Text>
+                <PressableFeedback
+                  accessibilityRole="button"
+                  feedback="opacity"
+                  hitSlop={8}
+                  onPress={() => setExplaining(true)}
+                  style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}
+                >
+                  <Text style={{ ...type.footnote, color: colors.onBackdropSecondary }}>
+                    {t("networkingShareMore")}
+                  </Text>
+                  <SymbolView
+                    accessible={false}
+                    name="chevron.right"
+                    size={11}
+                    tintColor={colors.onBackdropSecondary}
+                  />
+                </PressableFeedback>
+              </View>
+              <PressableFeedback
+                accessibilityRole="button"
+                feedback="opacity"
+                haptic="light"
+                hitSlop={10}
+                onPress={() => setPreviewing(true)}
+                style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: space.xs }}
+              >
+                <Text style={{ ...type.footnote, color: colors.onBackdrop, fontWeight: "600" }}>
+                  {t("networkingPreview")}
+                </Text>
+              </PressableFeedback>
+              {offerShare ? (
                 <PressableFeedback
                   accessibilityRole="button"
                   accessibilityState={{ busy: saving }}
                   disabled={saving || cvBusy !== null}
                   feedback="scale"
-                  haptic="medium"
-                  onPress={() => void save({ ...draft, directoryVisible: true })}
+                  haptic="light"
+                  onPress={() => askShare(true)}
                   style={{
-                    alignItems: "center",
                     backgroundColor: colors.onBackdrop,
                     borderRadius: radius.full,
-                    height: 54,
                     justifyContent: "center",
+                    minHeight: 40,
+                    paddingHorizontal: space.lg,
                   }}
                 >
                   <Text
-                    style={{ ...type.callout, color: colors.onBackdropInverse, fontWeight: "700" }}
+                    style={{ ...type.subhead, color: colors.onBackdropInverse, fontWeight: "700" }}
                   >
-                    {t("networkingShare")}
+                    {t("networkingShareAction")}
                   </Text>
                 </PressableFeedback>
-                <GlassView
-                  colorScheme="dark"
-                  glassEffectStyle="regular"
-                  style={{
-                    alignItems: "center",
-                    borderRadius: radius.pass,
-                    flexDirection: "row",
-                    gap: space.sm,
-                    paddingHorizontal: space.lg,
-                    paddingVertical: space.sm,
-                  }}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ ...type.footnote, color: colors.onBackdrop }}>
-                      {t("networkingShareScreens")}
-                    </Text>
-                    <PressableFeedback
-                      accessibilityRole="button"
-                      feedback="opacity"
-                      hitSlop={8}
-                      onPress={() => setExplaining(true)}
-                      style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}
-                    >
-                      <Text style={{ ...type.footnote, color: colors.onBackdropSecondary }}>
-                        {t("networkingShareMore")}
-                      </Text>
-                      <SymbolView
-                        accessible={false}
-                        name="chevron.right"
-                        size={11}
-                        tintColor={colors.onBackdropSecondary}
-                      />
-                    </PressableFeedback>
-                  </View>
-                  <PressableFeedback
-                    accessibilityRole="button"
-                    feedback="opacity"
-                    haptic="light"
-                    hitSlop={10}
-                    onPress={() => setPreviewing(true)}
-                    style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: space.xs }}
-                  >
-                    <Text style={{ ...type.footnote, color: colors.onBackdrop, fontWeight: "600" }}>
-                      {t("networkingPreview")}
-                    </Text>
-                  </PressableFeedback>
-                </GlassView>
-              </View>
-            ) : (
-              <GlassView
-                colorScheme="dark"
-                glassEffectStyle="regular"
-                style={{
-                  alignItems: "center",
-                  borderRadius: radius.pass,
-                  flexDirection: "row",
-                  gap: space.sm,
-                  paddingHorizontal: space.lg,
-                  paddingVertical: space.sm,
-                }}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={{ ...type.body, color: colors.onBackdrop }}>
-                    {t("networkingShare")}
-                  </Text>
-                  <PressableFeedback
-                    accessibilityRole="button"
-                    feedback="opacity"
-                    hitSlop={8}
-                    onPress={() => setExplaining(true)}
-                    style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}
-                  >
-                    <Text style={{ ...type.footnote, color: colors.onBackdropSecondary }}>
-                      {t("networkingShareMore")}
-                    </Text>
-                    <SymbolView
-                      accessible={false}
-                      name="chevron.right"
-                      size={11}
-                      tintColor={colors.onBackdropSecondary}
-                    />
-                  </PressableFeedback>
-                </View>
-                <PressableFeedback
-                  accessibilityRole="button"
-                  feedback="opacity"
-                  haptic="light"
-                  hitSlop={10}
-                  onPress={() => setPreviewing(true)}
-                  style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: space.xs }}
-                >
-                  <Text style={{ ...type.footnote, color: colors.onBackdrop, fontWeight: "600" }}>
-                    {t("networkingPreview")}
-                  </Text>
-                </PressableFeedback>
+              ) : (
                 <AppSwitch
                   accessibilityLabel={t("networkingShare")}
                   value={Boolean(draft.directoryVisible)}
@@ -622,8 +582,8 @@ export default function NetworkingProfileScreen() {
                   onValueChange={askShare}
                   style={SWITCH_IN_ROW_STYLE}
                 />
-              </GlassView>
-            )}
+              )}
+            </GlassView>
           </View>
         ) : null}
         <Modal

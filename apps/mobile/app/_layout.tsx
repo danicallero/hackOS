@@ -43,8 +43,10 @@ import {
 import { setupNotificationListeners } from "@/lib/notifications-setup";
 import {
   journeySteps,
+  type LocalOnboarding,
   ONBOARDING_PATH,
   type OnboardingJourney,
+  readLocalOnboarding,
   readOnboarding,
   shouldPresentOnboarding,
 } from "@/lib/onboarding-journey";
@@ -396,14 +398,19 @@ function OnboardingPrompts({
   const { me, offline } = useMeContext();
   const navigationState = useRootNavigationState();
   const [journey, setJourney] = useState<OnboardingJourney | null | "failed">(null);
+  const [local, setLocal] = useState<LocalOnboarding | null>(null);
   const entitled = authenticated && Boolean(me?.hasEventAccess) && !offline;
   const meId = me?.id;
 
   useEffect(() => {
     if (!entitled || meId === undefined) return;
     let active = true;
-    readOnboarding()
-      .then((next) => active && setJourney(next))
+    Promise.all([readOnboarding(), readLocalOnboarding(meId)])
+      .then(([next, answers]) => {
+        if (!active) return;
+        setLocal(answers);
+        setJourney(next);
+      })
       // A failed read never blocks the older sheets: the journey is optional.
       .catch(() => active && setJourney("failed"));
     return () => {
@@ -411,7 +418,7 @@ function OnboardingPrompts({
     };
   }, [entitled, meId]);
 
-  const steps = journeySteps(journey === "failed" ? null : journey, me);
+  const steps = journeySteps(journey === "failed" ? null : journey, me, local);
   const present =
     authenticated &&
     shouldPresentOnboarding({

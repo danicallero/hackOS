@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { Alert, StyleSheet } from "react-native";
 
 const mockApiFetch = jest.fn();
@@ -600,13 +600,17 @@ describe("Networking profile safe areas and native controls (H55, #935)", () => 
     expect(await screen.findByTestId("scanned-profile")).toBeTruthy();
     expect(mockApiFetch.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
   });
-  test("from onboarding, one button shares and leaves", async () => {
+  test("from onboarding, a confirmed Share button saves and leaves", async () => {
     mockParams = { from: "onboarding" };
     mockApiFetch.mockResolvedValue({ ...shared, directoryVisible: false });
     try {
       await renderMobile(<NetworkingProfileRoute />);
       expect(screen.queryByRole("switch", { name: "networkingShare" })).toBeNull();
-      await fireEvent.press(await screen.findByRole("button", { name: "networkingShare" }));
+      const ask = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+      await fireEvent.press(await screen.findByRole("button", { name: "networkingShareAction" }));
+      const buttons = ask.mock.calls[0][2] as { text: string; onPress?: () => void }[];
+      await act(async () => buttons.find((b) => b.text === "networkingShareAction")?.onPress?.());
+      ask.mockRestore();
       await waitFor(() => expect(mockBack).toHaveBeenCalled());
       const put = mockApiFetch.mock.calls.find(([, init]) => init?.method === "PUT");
       expect(JSON.parse(put?.[1].body).directoryVisible).toBe(true);

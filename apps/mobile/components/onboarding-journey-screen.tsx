@@ -45,7 +45,7 @@ import { SortableScrollLock } from "@/components/sortable-list";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useDarkAppearance } from "@/components/use-dark-appearance";
-import { apiFetch } from "@/lib/api";
+import { ApiError, apiFetch } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useLiveActivitiesSetting } from "@/lib/live-activities/use-live-activities-setting";
@@ -64,12 +64,14 @@ import {
   onboardingEmailDraft,
   onboardingEmailLocked,
 } from "@/lib/notification-onboarding";
+import { markDeviceStep } from "@/lib/onboarding-device";
 import {
   decideStep,
   deferUntilTomorrow,
   type JourneyStep,
   journeySteps,
   markOnboardingHandled,
+  readLocalOnboarding,
   readOnboarding,
 } from "@/lib/onboarding-journey";
 import {
@@ -87,6 +89,7 @@ import { useParticipantLayout } from "@/theme/layout-participant";
 
 const TITLES: Record<JourneyStep, MessageKey> = {
   dietary: "onboardingStepDietary",
+  dietary_review: "onboardingStepDietaryReview",
   networking: "onboardingStepNetworking",
   mentor_profile: "onboardingStepMentor",
   rsvp: "onboardingStepRsvp",
@@ -94,6 +97,7 @@ const TITLES: Record<JourneyStep, MessageKey> = {
 };
 const BLURBS: Record<JourneyStep, MessageKey> = {
   dietary: "onboardingDescDietary",
+  dietary_review: "onboardingDescDietaryReview",
   networking: "onboardingDescNetworking",
   mentor_profile: "onboardingDescMentor",
   rsvp: "onboardingDescRsvp",
@@ -101,6 +105,7 @@ const BLURBS: Record<JourneyStep, MessageKey> = {
 };
 const ICONS: Record<JourneyStep, SymbolViewProps["name"]> = {
   dietary: "fork.knife",
+  dietary_review: "fork.knife",
   networking: "person.2",
   mentor_profile: "hand.raised",
   rsvp: "calendar.badge.checkmark",
@@ -110,6 +115,7 @@ const ICONS: Record<JourneyStep, SymbolViewProps["name"]> = {
 /** Each step borrows an activity category's colour, so moving on is visible at a glance. */
 const WASH: Record<JourneyStep, string> = {
   dietary: "meal",
+  dietary_review: "meal",
   networking: "workshop",
   mentor_profile: "games",
   rsvp: "ceremony",
@@ -132,18 +138,25 @@ export default function OnboardingJourneyScreen() {
   const [index, setIndex] = useState(-1);
   const [dragging, setDragging] = useState(false);
   const split = useSharedValue(0);
+  const aside = useSharedValue(0);
+  const meId = me?.id;
   // Steps already answered in this visit: going back to one must not decide it again.
   const decided = useRef(new Set<OnboardingStep>()).current;
-  const meId = me?.id;
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      setQueue(journeySteps(await readOnboarding(), me));
+      if (!me) return;
+      const [journey, local] = await Promise.all([readOnboarding(), readLocalOnboarding(me.id)]);
+      // The server takes one decision per step: what it already closed is not decided again.
+      for (const item of journey.steps) {
+        if (item.status !== "pending" && item.status !== "deferred") decided.add(item.step);
+      }
+      setQueue(journeySteps(journey, me, local));
     } catch (cause) {
       setError(cause instanceof Error ? cause : new Error("Failed to load"));
     }
-  }, [me]);
+  }, [me, decided]);
 
   useEffect(() => {
     if (meId !== undefined) markOnboardingHandled(meId);
@@ -184,6 +197,7 @@ export default function OnboardingJourneyScreen() {
   const page = {
     dragging,
     split,
+    aside,
     decided,
     data,
     forward,
@@ -245,6 +259,7 @@ export default function OnboardingJourneyScreen() {
 const PageContext = createContext<{
   dragging: boolean;
   split: SharedValue<number>;
+  aside: SharedValue<number>;
   decided: Set<OnboardingStep>;
   data: StepData;
   forward: boolean;
@@ -268,7 +283,7 @@ function useStepData(queue: JourneyStep[] | null, step: JourneyStep | null) {
   const { me } = useMeContext();
   const meId = me?.id;
   const wants = (name: JourneyStep) => queue?.includes(name) ?? false;
-  const { intolerances } = useFoodIntolerances(wants("dietary"));
+  const { intolerances } = useFoodIntolerances(wants("dietary") || wants("dietary_review"));
   const rsvps = useRsvps(wants("rsvp") ? (meId ?? null) : null);
   const preferences = useNotificationPreferences();
   const [deviceChecked, setDeviceChecked] = useState(false);
@@ -311,11 +326,13 @@ function useKeyboardOpen() {
 /** The ways out as quiet links, then back and the answer as one liquid row. */
 function Dock({
   primary,
+  secondary,
   links = [],
   onBack,
   children,
 }: {
   primary?: DockAction;
+  secondary?: DockAction;
   links?: DockAction[];
   /** Overrides going to the previous step, for a step with phases of its own. */
   onBack?: () => void;
@@ -334,6 +351,8 @@ function Dock({
       {primary && page ? (
         <LiquidDockRow
           split={page.split}
+          aside={page.aside}
+          secondary={secondary}
           back={back ? { label: t("back"), onPress: back } : undefined}
           primary={primary}
         />
@@ -560,6 +579,8 @@ function StepBody({ step, onDone, onLeave }: StepProps) {
   switch (step) {
     case "dietary":
       return <DietaryStep onDone={onDone} />;
+    case "dietary_review":
+      return <DietaryReviewStep onDone={onDone} />;
     case "networking":
       return <NetworkingStep onDone={onDone} />;
     case "mentor_profile":
@@ -575,6 +596,7 @@ function StepBody({ step, onDone, onLeave }: StepProps) {
 
 /** Persists an answer, then moves on; a failure keeps the person on the step with Retry. */
 function useDecide(step: OnboardingStep, onDone: () => void) {
+  const { me } = useMeContext();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const decided = useContext(PageContext)?.decided;
@@ -586,7 +608,11 @@ function useDecide(step: OnboardingStep, onDone: () => void) {
       await task();
       onDone();
     } catch (cause) {
-      setError(cause instanceof Error ? cause : new Error("Failed to save"));
+      // Already decided elsewhere (the web, another phone): the answer stands, move on.
+      if (cause instanceof ApiError && cause.status === 409) {
+        decided?.add(step);
+        onDone();
+      } else setError(cause instanceof Error ? cause : new Error("Failed to save"));
     } finally {
       setBusy(false);
     }
@@ -605,6 +631,10 @@ function useDecide(step: OnboardingStep, onDone: () => void) {
         // The server takes one decision per step; only a networking opt-out can overwrite it.
         if (!decided?.has(step) || action === "decline") await decideStep(step, action);
         decided?.add(step);
+        if (!me) return;
+        if (step === "notifications") await markDeviceStep(me.id, "notifications");
+        // Just entered here: nothing left to read back.
+        if (step === "dietary") await markDeviceStep(me.id, "dietary_review");
       }),
   };
 }
@@ -666,6 +696,57 @@ function DietaryStep({ onDone }: { onDone: () => void }) {
   );
 }
 
+/** Dietary data entered elsewhere, read back: correcting it is the staff's job by now. */
+function DietaryReviewStep({ onDone }: { onDone: () => void }) {
+  const { t, language } = useLocale();
+  const { me } = useMeContext();
+  const intolerances = useContext(PageContext)?.data.intolerances ?? [];
+  const ink = useInk();
+  if (!me) return null;
+  const draft = dietaryDraftFromMe(me);
+  const chosen = intolerances.filter((item) => draft.intolerances.includes(item.id));
+  const sections = draft.noRestrictions
+    ? [{ title: null, lines: [t("noRestrictions")] }]
+    : [
+        { title: t("accountFoodIntolerances"), lines: chosen.map((item) => item.label[language]) },
+        { title: t("accountDietaryNotes"), lines: draft.notes.trim() ? [draft.notes.trim()] : [] },
+      ].filter((section) => section.lines.length > 0);
+  return (
+    <StepPage
+      actions={
+        <Dock
+          primary={{
+            label: t("onboardingOk"),
+            onPress: () => void markDeviceStep(me.id, "dietary_review").finally(onDone),
+          }}
+        />
+      }
+    >
+      <Points>
+        {sections.map((section) => (
+          <View key={section.title ?? "none"} style={{ gap: space.xs }}>
+            {section.title ? (
+              <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>{section.title}</Text>
+            ) : null}
+            {section.lines.map((line) => (
+              <Text
+                key={line}
+                selectable
+                style={{ ...type.body, color: ink.label, fontWeight: "600" }}
+              >
+                {line}
+              </Text>
+            ))}
+          </View>
+        ))}
+      </Points>
+      <Text style={{ ...type.subhead, color: ink.secondaryLabel }}>
+        {t("onboardingDietaryReviewHelp")}
+      </Text>
+    </StepPage>
+  );
+}
+
 /**
  * Consent is only ever the explicit opt-in: setting up opens the profile editor
  * and the step completes once the profile is shared; "No thanks" saves it hidden.
@@ -710,22 +791,22 @@ function NetworkingStep({ onDone }: { onDone: () => void }) {
               router.push(`${NETWORKING_PROFILE_PATH}?from=onboarding`);
             },
           }}
-          links={[
-            {
-              label: t("networkingOnboardingHidden"),
-              disabled: decide.busy,
-              onPress: () =>
-                void decide.answer("decline", async () =>
-                  saveNetworkingProfile(
-                    {
-                      ...draftFromProfile(await fetchNetworkingProfile()),
-                      directoryVisible: false,
-                    },
-                    undefined,
-                    true,
-                  ),
+          secondary={{
+            label: t("networkingOnboardingOptOut"),
+            disabled: decide.busy,
+            onPress: () =>
+              void decide.answer("decline", async () =>
+                saveNetworkingProfile(
+                  {
+                    ...draftFromProfile(await fetchNetworkingProfile()),
+                    directoryVisible: false,
+                  },
+                  undefined,
+                  true,
                 ),
-            },
+              ),
+          }}
+          links={[
             {
               label: t("onboardingLater"),
               disabled: decide.busy,

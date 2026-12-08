@@ -21,6 +21,8 @@ const RADIUS = HEIGHT / 2;
 const GAP = 8;
 /** How far the capsule's left edge travels when the back button splits off. */
 const SPLIT = HEIGHT + GAP;
+/** Width of the quieter second answer, between back and the main one. */
+const ASIDE = 104;
 /** Where the neck between the two starts to thin. */
 const PINCH_FROM = 24;
 const PINCH_TO = SPLIT - 2;
@@ -31,11 +33,11 @@ function disc(x: number) {
 }
 
 /** The drop's outline for a capsule starting at `x`: the disc left behind, the capsule and the neck. */
-function drop(x: number, width: number) {
+function drop(x: number, width: number, apart: number) {
   "worklet";
   const end = width - RADIUS;
   let path = `M${x + RADIUS} 0H${end}a${RADIUS} ${RADIUS} 0 0 1 0 ${HEIGHT}H${x + RADIUS}a${RADIUS} ${RADIUS} 0 0 1 0 ${-HEIGHT}Z`;
-  if (x < 0.5) return path;
+  if (apart < 0.01) return path;
   path += disc(0);
   const pinch = Math.max(0, (x - PINCH_FROM) / (PINCH_TO - PINCH_FROM));
   if (pinch >= 1) return path;
@@ -50,10 +52,15 @@ function drop(x: number, width: number) {
  */
 export function LiquidDockRow({
   split,
+  aside,
   back,
+  secondary,
   primary,
 }: {
   split: SharedValue<number>;
+  /** 1 while the second answer takes room beside the main one; owned like `split`. */
+  aside: SharedValue<number>;
+  secondary?: { label: string; onPress: () => void; disabled?: boolean };
   back?: { label: string; onPress: () => void };
   primary: { label: string; onPress: () => void; disabled?: boolean; busy?: boolean };
 }) {
@@ -65,9 +72,22 @@ export function LiquidDockRow({
     const target = apart ? 1 : 0;
     split.value = reducedMotion ? target : withSpring(target, { dampingRatio: 0.8, duration: 650 });
   }, [apart, reducedMotion, split]);
+  const beside = Boolean(secondary);
+  useEffect(() => {
+    const target = beside ? 1 : 0;
+    aside.value = reducedMotion ? target : withSpring(target, { dampingRatio: 0.9, duration: 500 });
+  }, [aside, beside, reducedMotion]);
 
-  const shape = useAnimatedProps(() => ({ d: drop(Math.max(0, split.value * SPLIT), width) }));
-  const capsule = useAnimatedStyle(() => ({ left: Math.max(0, split.value * SPLIT) }));
+  const start = () => {
+    "worklet";
+    return Math.max(0, split.value * SPLIT + aside.value * (ASIDE + GAP));
+  };
+  const shape = useAnimatedProps(() => ({ d: drop(start(), width, split.value) }));
+  const capsule = useAnimatedStyle(() => ({ left: start() }));
+  const second = useAnimatedStyle(() => ({
+    left: Math.max(0, split.value * SPLIT),
+    opacity: aside.value,
+  }));
   const arrow = useAnimatedStyle(() => ({
     opacity: interpolate(split.value, [0.5, 1], [0, 1], "clamp"),
   }));
@@ -79,6 +99,38 @@ export function LiquidDockRow({
         <Svg width={width} height={HEIGHT} style={StyleSheet.absoluteFill}>
           <AnimatedPath animatedProps={shape} fill={colors.onBackdrop as string} />
         </Svg>
+      ) : null}
+      {secondary ? (
+        <Animated.View style={[{ position: "absolute", top: 0, width: ASIDE }, second]}>
+          <PressableFeedback
+            accessibilityLabel={secondary.label}
+            accessibilityRole="button"
+            disabled={secondary.disabled}
+            feedback="opacity"
+            haptic="light"
+            onPress={secondary.onPress}
+            style={{
+              alignItems: "center",
+              backgroundColor: colors.onBackdropCard,
+              borderRadius: RADIUS,
+              height: HEIGHT,
+              justifyContent: "center",
+              paddingHorizontal: space.sm,
+            }}
+          >
+            <Text
+              adjustsFontSizeToFit
+              numberOfLines={1}
+              style={{
+                color: colors.onBackdrop,
+                fontSize: type.subhead.fontSize,
+                fontWeight: "600",
+              }}
+            >
+              {secondary.label}
+            </Text>
+          </PressableFeedback>
+        </Animated.View>
       ) : null}
       <Animated.View style={[{ bottom: 0, position: "absolute", right: 0, top: 0 }, capsule]}>
         <PressableFeedback
