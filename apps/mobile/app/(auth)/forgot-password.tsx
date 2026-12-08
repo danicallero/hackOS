@@ -53,11 +53,13 @@ export default function ForgotPasswordScreen() {
     }
   }
 
+  const back = () => safeBack(router, "/(auth)/sign-in");
+
   if (sent) {
     return (
-      <AuthScreen backdrop scrollable={false}>
+      <AuthScreen backdrop onSwipeBack={back} scrollable={false}>
         <AuthHeader align="leading" title={t("checkEmail")} description={t("resetEmailSent")} />
-        <AuthButton label={t("backToSignIn")} onPress={() => safeBack(router, "/(auth)/sign-in")} />
+        <AuthButton label={t("backToSignIn")} onPress={back} />
       </AuthScreen>
     );
   }
@@ -65,14 +67,13 @@ export default function ForgotPasswordScreen() {
   return (
     <AuthScreen
       backdrop
+      onSwipeBack={back}
       toast={
         error ? (
           <ErrorToast error={error} onDismiss={dismissError} top={safe.top + space.sm} />
         ) : null
       }
-      footer={
-        <AuthLink label={t("backToSignIn")} onPress={() => safeBack(router, "/(auth)/sign-in")} />
-      }
+      footer={<AuthLink label={t("backToSignIn")} onPress={back} />}
     >
       <AuthHeader
         align="leading"

@@ -1723,7 +1723,11 @@ architecture: [`mobile.md`](./mobile.md).**
   ordinary page background.
 - Mobile authentication (H4) shares the activity editor's language: the dark
   category wash (`ActivityBackdrop`, in both appearances) with the app mark large
-  and faint in its corner, the event name as a leading title, one translucent
+  and faint in a top corner. The wash stays still between the flow's screens:
+  only the content slides, and the mark travels from the right corner (sign-in)
+  to the left one (recovery). Recovery screens are also left
+  by dragging their content to the right. The mark drifts very slowly while a
+  screen is open (still under Reduce Motion). The event name is a leading title, one translucent
   card whose rows are the fields (leading symbol, placeholder as the name), a
   white capsule button, "Forgot password?" under it, and the account note at the
   bottom. A whole row focuses its field and nothing shifts with focus or typing.
@@ -1736,8 +1740,9 @@ architecture: [`mobile.md`](./mobile.md).**
   typing. Each rejection shakes the card with an error haptic (no motion under
   Reduce Motion). Password reveal keeps a localized name and a 44-point target.
 - **Signing in opens the app (H4).** The button spins while the request runs.
-  Once accepted it folds into a circle, becomes the mark's hexagon with a check,
-  and that hexagon opens as a hole onto the first screen, with one ripple. The
+  Once accepted it gathers into the middle, where the app mark (`iso.svg`) draws
+  itself outline by outline while coming closer and then fills in. It flies past
+  the edges while its hexagon opens as a window onto the first screen. The
   screen loads behind the cover, which waits for its data (6 s at most), so there
   is no loading state after the transition. Reduce Motion crossfades.
 - **Onboarding is not a card to dismiss.** It takes the full screen, with no

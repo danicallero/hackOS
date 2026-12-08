@@ -191,6 +191,7 @@ export default function SignInScreen() {
   return (
     <AuthScreen
       backdrop
+      from="left"
       toast={
         error ? (
           <ErrorToast

@@ -1,5 +1,3 @@
-import { Image } from "expo-image";
-import { StatusBar } from "expo-status-bar";
 import {
   Children,
   type ReactElement,
@@ -20,11 +18,25 @@ import {
   TextInput,
   type TextInputProps,
   TouchableWithoutFeedback,
+  useWindowDimensions,
   View,
 } from "react-native";
-import { useReducedMotion } from "react-native-reanimated";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Reanimated, {
+  FadeIn,
+  FadeInLeft,
+  FadeInRight,
+  FadeOut,
+  FadeOutLeft,
+  FadeOutRight,
+  runOnJS,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { ActivityBackdrop } from "@/components/activity-hero";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -58,6 +70,8 @@ export function AuthScreen({
   scrollable = true,
   backdrop = false,
   toast,
+  from = "right",
+  onSwipeBack,
 }: {
   children: ReactNode;
   footer?: ReactNode;
@@ -66,6 +80,10 @@ export function AuthScreen({
   backdrop?: boolean;
   /** Floats over a backdrop screen, outside what scrolls. */
   toast?: ReactNode;
+  /** The side this screen slides in from and out to. */
+  from?: "left" | "right";
+  /** Dragging the content to the right goes back, as in any iOS push. */
+  onSwipeBack?: () => void;
 }) {
   const safe = useSafeAreaInsets();
   const extra = useAuthFrameExtra();
@@ -75,7 +93,13 @@ export function AuthScreen({
         {children}
       </FixedAuthScreen>
     );
-    return backdrop ? <AuthBackdrop>{fixed}</AuthBackdrop> : fixed;
+    return backdrop ? (
+      <AuthStage from={from} onSwipeBack={onSwipeBack}>
+        {fixed}
+      </AuthStage>
+    ) : (
+      fixed
+    );
   }
   // The stack already pads the side column; "automatic" would inset the scroll content by the
   // horizontal safe area a second time (a foldable's column pushed the form far off-center), so
@@ -102,39 +126,60 @@ export function AuthScreen({
     </ScrollView>
   );
   return backdrop ? (
-    <AuthBackdrop>
+    <AuthStage from={from} onSwipeBack={onSwipeBack}>
       {form}
       {toast}
-    </AuthBackdrop>
+    </AuthStage>
   ) : (
     form
   );
 }
 
-/** The wash, with the app's mark large and faint in its corner. */
-function AuthBackdrop({ children }: { children: ReactNode }) {
+/** The content of one signed-out screen, which slides over the layout's still backdrop. */
+function AuthStage({
+  children,
+  from,
+  onSwipeBack,
+}: {
+  children: ReactNode;
+  from: "left" | "right";
+  onSwipeBack?: () => void;
+}) {
+  const reducedMotion = useReducedMotion();
+  const { width } = useWindowDimensions();
+  const offset = useSharedValue(0);
+  const drag = Gesture.Pan()
+    .enabled(Boolean(onSwipeBack))
+    .activeOffsetX(16)
+    .failOffsetY([-12, 12])
+    .onUpdate(({ translationX }) => {
+      offset.value = Math.max(0, translationX);
+    })
+    .onEnd(({ translationX, velocityX }) => {
+      if (onSwipeBack && (translationX > width / 3 || velocityX > 600)) {
+        offset.value = withTiming(width, { duration: 200 });
+        runOnJS(onSwipeBack)();
+      } else {
+        offset.value = withSpring(0, { dampingRatio: 1, duration: 300, velocity: velocityX });
+      }
+    });
+  const follow = useAnimatedStyle(() => ({ transform: [{ translateX: offset.value }] }));
+  const [entering, exiting] = reducedMotion
+    ? [FadeIn, FadeOut]
+    : from === "left"
+      ? [FadeInLeft, FadeOutLeft]
+      : [FadeInRight, FadeOutRight];
   return (
     <InkContext.Provider value={BACKDROP_INK}>
-      <View style={{ flex: 1, overflow: "hidden" }}>
-        <StatusBar style="light" />
-        <ActivityBackdrop type="talk" dark rich />
-        <Image
-          accessible={false}
-          contentFit="contain"
-          source={require("@/assets/images/iso.svg")}
-          style={{
-            height: 330,
-            opacity: 0.09,
-            position: "absolute",
-            right: -100,
-            top: -30,
-            transform: [{ rotate: "-14deg" }],
-            width: 376,
-          }}
-          tintColor={colors.onBackdrop as string}
-        />
-        {children}
-      </View>
+      <GestureDetector gesture={drag}>
+        <Reanimated.View
+          entering={entering?.duration(320)}
+          exiting={exiting?.duration(220)}
+          style={{ flex: 1 }}
+        >
+          <Reanimated.View style={[{ flex: 1 }, follow]}>{children}</Reanimated.View>
+        </Reanimated.View>
+      </GestureDetector>
     </InkContext.Provider>
   );
 }

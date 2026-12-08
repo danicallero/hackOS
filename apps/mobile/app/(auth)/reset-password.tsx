@@ -61,15 +61,17 @@ export default function ResetPasswordScreen() {
     }
   }
 
+  const back = () => router.replace("/(auth)/sign-in");
+
   if (updated) {
     return (
-      <AuthScreen backdrop scrollable={false}>
+      <AuthScreen backdrop onSwipeBack={back} scrollable={false}>
         <AuthHeader
           align="leading"
           title={t("passwordUpdatedTitle")}
           description={t("passwordUpdated")}
         />
-        <AuthButton label={t("backToSignIn")} onPress={() => router.replace("/(auth)/sign-in")} />
+        <AuthButton label={t("backToSignIn")} onPress={back} />
       </AuthScreen>
     );
   }
@@ -77,14 +79,13 @@ export default function ResetPasswordScreen() {
   return (
     <AuthScreen
       backdrop
+      onSwipeBack={back}
       toast={
         error ? (
           <ErrorToast error={error} onDismiss={dismissError} top={safe.top + space.sm} />
         ) : null
       }
-      footer={
-        <AuthLink label={t("backToSignIn")} onPress={() => router.replace("/(auth)/sign-in")} />
-      }
+      footer={<AuthLink label={t("backToSignIn")} onPress={back} />}
     >
       <AuthHeader
         align="leading"
