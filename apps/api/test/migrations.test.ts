@@ -6,36 +6,16 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { migrate, migrationChecksum, validateMigrationFilenames } from "../scripts/migrate.js";
 import { renderSchemaDbml } from "../scripts/schema-dbml.js";
-import { TEST_DATABASE_URL } from "./test-env.js";
+import { databaseUrl, dropDatabase, ensureDatabase } from "./test-database.js";
 
 const databaseName = `hackos_migrations_${process.pid}_${randomUUID().replaceAll("-", "")}`;
-const databaseUrl = new URL(TEST_DATABASE_URL);
-databaseUrl.pathname = `/${databaseName}`;
-const adminUrl = new URL(TEST_DATABASE_URL);
-adminUrl.pathname = "/postgres";
+const scratchUrl = databaseUrl(databaseName);
 
-beforeAll(async () => {
-  const client = new pg.Client({ connectionString: adminUrl.toString() });
-  await client.connect();
-  try {
-    await client.query(`CREATE DATABASE "${databaseName}"`);
-  } finally {
-    await client.end();
-  }
-});
-
-afterAll(async () => {
-  const client = new pg.Client({ connectionString: adminUrl.toString() });
-  await client.connect();
-  try {
-    await client.query(`DROP DATABASE IF EXISTS "${databaseName}" WITH (FORCE)`);
-  } finally {
-    await client.end();
-  }
-});
+beforeAll(() => ensureDatabase(databaseName));
+afterAll(() => dropDatabase(databaseName));
 
 async function withClient<T>(fn: (client: pg.Client) => Promise<T>): Promise<T> {
-  const client = new pg.Client({ connectionString: databaseUrl.toString() });
+  const client = new pg.Client({ connectionString: scratchUrl });
   await client.connect();
   try {
     return await fn(client);
@@ -54,10 +34,7 @@ describe("consolidated migration baseline (H1-H59)", () => {
     expect(names[0]).toBe("0001_hackos_baseline.sql");
     validateMigrationFilenames(names);
 
-    const results = await Promise.all([
-      migrate(databaseUrl.toString()),
-      migrate(databaseUrl.toString()),
-    ]);
+    const results = await Promise.all([migrate(scratchUrl), migrate(scratchUrl)]);
     expect(results.filter((result) => result.length > 0)).toEqual([names]);
     const ledger = await withClient((client) =>
       client.query<{ name: string }>("SELECT name FROM _migrations ORDER BY name"),
@@ -67,7 +44,7 @@ describe("consolidated migration baseline (H1-H59)", () => {
 
   it("matches the checked-in ERD and retains the required relational boundaries", async () => {
     const [dbml, committed, contract] = await Promise.all([
-      renderSchemaDbml(databaseUrl.toString()),
+      renderSchemaDbml(scratchUrl),
       readFile(join(dirname(fileURLToPath(import.meta.url)), "..", "db", "schema.dbml"), "utf8"),
       withClient(async (client) => {
         const tables = await client.query<{ name: string | null }>(
@@ -113,7 +90,7 @@ describe("consolidated migration baseline (H1-H59)", () => {
   });
 
   it("is a no-op after the first apply and protects its ledger checksum", async () => {
-    await expect(migrate(databaseUrl.toString())).resolves.toEqual([]);
+    await expect(migrate(scratchUrl)).resolves.toEqual([]);
     const original = await withClient((client) =>
       client.query<{ checksum: string }>("SELECT checksum FROM _migrations WHERE name = $1", [
         "0001_hackos_baseline.sql",
@@ -125,7 +102,7 @@ describe("consolidated migration baseline (H1-H59)", () => {
         "0001_hackos_baseline.sql",
       ]),
     );
-    await expect(migrate(databaseUrl.toString())).rejects.toThrow(
+    await expect(migrate(scratchUrl)).rejects.toThrow(
       /Migration checksum mismatch for "0001_hackos_baseline\.sql"/,
     );
     await withClient((client) =>
@@ -144,14 +121,14 @@ describe("consolidated migration baseline (H1-H59)", () => {
       ]),
     );
     try {
-      await expect(migrate(databaseUrl.toString())).resolves.toEqual([]);
+      await expect(migrate(scratchUrl)).resolves.toEqual([]);
       await withClient((client) =>
         client.query("UPDATE _migrations SET name = $1 WHERE name = $2", [
           "0001_retired_lineage.sql",
           "0001_hackos_baseline.sql",
         ]),
       );
-      await expect(migrate(databaseUrl.toString())).rejects.toThrow(
+      await expect(migrate(scratchUrl)).rejects.toThrow(
         /Migration ledger contains "0001_retired_lineage\.sql"/,
       );
     } finally {

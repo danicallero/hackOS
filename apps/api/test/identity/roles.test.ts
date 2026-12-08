@@ -12,7 +12,7 @@ import {
   seedRoleDefaults,
   useTestApp,
 } from "../helpers.js";
-import { TEST_DATABASE_URL } from "../test-env.js";
+import { databaseUrl, dropDatabase, ensureDatabase } from "../test-database.js";
 
 /**
  * H8: the hierarchical, position-ordered multi-role model — tri-state (ALLOW/DENY/
@@ -1373,8 +1373,11 @@ describe("H8 default seeded role set", () => {
   // its own and inspects that, mirroring test/migrations.test.ts's pattern.
   let seedPool: import("pg").Pool | undefined;
 
+  let seedDatabase: string | undefined;
+
   afterAll(async () => {
     await seedPool?.end();
+    if (seedDatabase) await dropDatabase(seedDatabase);
   });
 
   async function seededRoles() {
@@ -1382,17 +1385,10 @@ describe("H8 default seeded role set", () => {
       const { randomUUID } = await import("node:crypto");
       const pgModule = await import("pg");
       const { migrate } = await import("../../scripts/migrate.js");
-      const dbName = `hackos_roles_seed_${process.pid}_${randomUUID().replaceAll("-", "")}`;
-      const adminUrl = new URL(TEST_DATABASE_URL);
-      adminUrl.pathname = "/postgres";
-      const admin = new pgModule.default.Client({ connectionString: adminUrl.toString() });
-      await admin.connect();
-      await admin.query(`CREATE DATABASE "${dbName}"`);
-      await admin.end();
-      const dbUrl = new URL(TEST_DATABASE_URL);
-      dbUrl.pathname = `/${dbName}`;
-      await migrate(dbUrl.toString());
-      seedPool = new pgModule.default.Pool({ connectionString: dbUrl.toString() });
+      seedDatabase = `hackos_roles_seed_${process.pid}_${randomUUID().replaceAll("-", "")}`;
+      await ensureDatabase(seedDatabase);
+      await migrate(databaseUrl(seedDatabase));
+      seedPool = new pgModule.default.Pool({ connectionString: databaseUrl(seedDatabase) });
     }
     return seedPool;
   }
