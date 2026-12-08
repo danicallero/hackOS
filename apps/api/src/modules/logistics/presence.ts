@@ -20,6 +20,7 @@ import {
   DEFAULT_SUSPICIOUS_GAP_MS,
   guaranteedPresenceMs,
   isPresentAt,
+  type PresenceBreakdownEntry,
   type PresenceEvent,
   totalPresenceMs,
 } from "./estimate.js";
@@ -540,6 +541,33 @@ export async function userHours(
   };
 }
 
+interface RosterPerson {
+  name: string | null;
+  surname: string | null;
+  dni: string | null;
+}
+
+/** Active people in the caller's account partition (H54), keyed by user id. */
+async function loadRoster(
+  userIds: number[],
+  actorId: number | null,
+  syntheticOperator: boolean,
+): Promise<Map<number, RosterPerson>> {
+  const fixtureFilter = await fixtureReadFilter(pool, actorId ?? undefined, "u");
+  const { rows } = await pool.query(
+    `SELECT u.id, u.name, u.surname, u.dni FROM users u
+      WHERE u.id = ANY($1) AND u.account_state = 'active' AND u.anonymized_at IS NULL
+        ${syntheticOperator ? fixtureFilter : "AND u.is_test_account = false"}`,
+    [userIds],
+  );
+  return new Map(
+    (rows as (RosterPerson & { id: number })[]).map((p) => [
+      p.id,
+      { name: p.name, surname: p.surname, dni: p.dni },
+    ]),
+  );
+}
+
 /** H24: estimated hours for every user with presence signals (bulk, admin display). */
 export async function allHours(opts: {
   actorId: number | null;
@@ -556,19 +584,7 @@ export async function allHours(opts: {
   const userIds = [...map.keys()];
   if (userIds.length === 0) return [];
 
-  const fixtureFilter = await fixtureReadFilter(pool, actorId ?? undefined, "u");
-  const { rows: people } = await pool.query(
-    `SELECT u.id, u.name, u.surname FROM users u
-      WHERE u.id = ANY($1) AND u.account_state = 'active' AND u.anonymized_at IS NULL
-        ${syntheticOperator ? fixtureFilter : "AND u.is_test_account = false"}`,
-    [userIds],
-  );
-  const nameById = new Map(
-    (people as { id: number; name: string | null; surname: string | null }[]).map((p) => [
-      p.id,
-      { name: p.name, surname: p.surname },
-    ]),
-  );
+  const nameById = await loadRoster(userIds, actorId, syntheticOperator);
 
   return userIds
     .map((userId) => {
@@ -610,46 +626,41 @@ export async function hoursWithBreakdown(
     accountScope: syntheticOperator ? "synthetic" : "real",
   });
   const suspiciousGapMs = await certaintyWindowMs();
-  const wantedIds = userIds != null ? new Set(userIds) : null;
-  const allIds = [...map.keys()].filter((id) => wantedIds == null || wantedIds.has(id));
+  const allIds = [...map.keys()];
   if (allIds.length === 0) return [];
 
-  const fixtureFilter = await fixtureReadFilter(pool, actorId ?? undefined, "u");
-  const { rows: people } = await pool.query(
-    `SELECT u.id, u.name, u.surname, u.dni FROM users u
-      WHERE u.id = ANY($1) AND u.account_state = 'active' AND u.anonymized_at IS NULL
-        ${syntheticOperator ? fixtureFilter : "AND u.is_test_account = false"}`,
-    [allIds],
-  );
-  const byId = new Map(
-    (
-      people as { id: number; name: string | null; surname: string | null; dni: string | null }[]
-    ).map((p) => [p.id, p]),
-  );
+  const byId = await loadRoster(allIds, actorId, syntheticOperator);
 
   return allIds
-    .filter((userId) => byId.has(userId))
-    .map((userId) => {
+    .flatMap((userId) => {
+      const person = byId.get(userId);
+      if (!person) return [];
       const events = map.get(userId) ?? [];
-      const person = byId.get(userId)!;
-      const breakdown = buildPresenceBreakdown(events, now, { suspiciousGapMs });
-      return {
-        userId,
-        name: person.name,
-        surname: person.surname,
-        dni: person.dni,
-        hours: round2(totalPresenceMs(events, now, { suspiciousGapMs }) / MS_PER_HOUR),
-        intervals: breakdown.map((entry) => ({
-          activity: entry.activityName,
-          start: new Date(entry.start).toISOString(),
-          end: new Date(entry.end).toISOString(),
-          confirmed: entry.confirmed,
-          expired: entry.expired,
-          contributedHours: entry.expired ? 0 : round2((entry.end - entry.start) / MS_PER_HOUR),
-        })),
-      };
+      return [
+        {
+          userId,
+          name: person.name,
+          surname: person.surname,
+          dni: person.dni,
+          hours: round2(totalPresenceMs(events, now, { suspiciousGapMs }) / MS_PER_HOUR),
+          intervals: buildPresenceBreakdown(events, now, { suspiciousGapMs }).map(
+            breakdownInterval,
+          ),
+        },
+      ];
     })
     .sort((a, b) => a.userId - b.userId);
+}
+
+function breakdownInterval(entry: PresenceBreakdownEntry) {
+  return {
+    activity: entry.activityName,
+    start: new Date(entry.start).toISOString(),
+    end: new Date(entry.end).toISOString(),
+    confirmed: entry.confirmed,
+    expired: entry.expired,
+    contributedHours: entry.expired ? 0 : round2((entry.end - entry.start) / MS_PER_HOUR),
+  };
 }
 
 function round2(n: number): number {
