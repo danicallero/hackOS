@@ -424,6 +424,18 @@ async function readSnapshotPerson(
   return rows[0];
 }
 
+function snapshotPersonFacts(person: Record<string, unknown>) {
+  return {
+    name: (person.name as string | null) ?? "",
+    surname: (person.surname as string | null) ?? null,
+    eventName: (person.event_name as string | null) ?? "",
+    venue: (person.venue_name as string | null) ?? null,
+    timezone: person.timezone as string,
+    eventStartsAt: (person.event_starts_at as Date).toISOString(),
+    eventEndsAt: (person.event_ends_at as Date).toISOString(),
+  };
+}
+
 async function buildSnapshot(
   db: pg.Pool | pg.PoolClient,
   userId: number | null,
@@ -442,13 +454,7 @@ async function buildSnapshot(
   }
   const activities = preloaded?.activities ?? (await attendedActivities(db, userId, locale));
   return {
-    name: person.name ?? "",
-    surname: person.surname ?? null,
-    eventName: person.event_name ?? "",
-    venue: person.venue_name ?? null,
-    timezone: person.timezone,
-    eventStartsAt: (person.event_starts_at as Date).toISOString(),
-    eventEndsAt: (person.event_ends_at as Date).toISOString(),
+    ...snapshotPersonFacts(person),
     issuerName: issuer.issuerName,
     ...(issuer.issuerTaxId && { issuerTaxId: issuer.issuerTaxId }),
     hours,
@@ -1686,7 +1692,13 @@ async function configuredAttendance(
   if (!definition.attendancePolicy || (await isExemptRecipient(definition, input.userId))) {
     return base;
   }
-  const eligibility = await eligibilityFor(input.userId);
+  return awardedAttendance(input, await eligibilityFor(input.userId));
+}
+
+function awardedAttendance(
+  input: ConfiguredIssueInput,
+  eligibility: Eligibility,
+): { hours: number; approval?: IssueOptions["approval"] } {
   const hasOverride = input.overrideReason && input.certifiedHours != null;
   if (!eligibility.eligible && !hasOverride)
     throw reasonError(eligibility.reason ?? "not_available");

@@ -110,6 +110,24 @@ async function mergeIntoEditSession(
   return Boolean(merged.rowCount);
 }
 
+type ReviewValues = { score: number | null; notes: string | null };
+
+async function readOwnReview(
+  client: pg.PoolClient,
+  responseId: number,
+  authorId: number,
+): Promise<ReviewValues> {
+  const { rows } = await client.query<ReviewValues>(
+    `SELECT score, notes FROM applicant_reviews WHERE response_id = $1 AND author_id = $2`,
+    [responseId, authorId],
+  );
+  return rows[0] ?? { score: null, notes: null };
+}
+
+function changedReviewFields(before: ReviewValues, next: ReviewValues): string[] {
+  return (["score", "notes"] as const).filter((field) => before[field] !== next[field]);
+}
+
 export async function upsertReview(
   authorId: number,
   responseId: number,
@@ -119,35 +137,21 @@ export async function upsertReview(
 ): Promise<void> {
   await withTransaction(async (client) => {
     await lockResponse(client, responseId, authorId); // ensures the response exists and is in scope
-    const { rows: previous } = await client.query<{ score: number | null; notes: string | null }>(
-      `SELECT score, notes FROM applicant_reviews WHERE response_id = $1 AND author_id = $2`,
-      [responseId, authorId],
-    );
-    const before = previous[0] ?? { score: null, notes: null };
+    const before = await readOwnReview(client, responseId, authorId);
     const next = { score: score ?? null, notes: notes ?? null };
-    if (before.score === next.score && before.notes === next.notes) return;
+    // H53: one bounded editing session, without retaining private review text.
+    // The response lock serializes saves, including the first audit insertion.
+    const changedFields = changedReviewFields(before, next);
+    if (changedFields.length === 0) return;
     await client.query(
       `INSERT INTO applicant_reviews (response_id, author_id, score, notes)
        VALUES ($1, $2, $3, $4)
        ON CONFLICT (response_id, author_id)
        DO UPDATE SET score = EXCLUDED.score, notes = EXCLUDED.notes`,
-      [responseId, authorId, score ?? null, notes ?? null],
+      [responseId, authorId, next.score, next.notes],
     );
-    // H53: one bounded editing session, without retaining private review text.
-    // The response lock serializes saves, including the first audit insertion.
-    const changedFields = [
-      ...(before.score !== next.score ? ["score"] : []),
-      ...(before.notes !== next.notes ? ["notes"] : []),
-    ];
-    if (editSessionId) {
-      const merged = await mergeIntoEditSession(
-        client,
-        { authorId, responseId, editSessionId },
-        next.score,
-        changedFields,
-      );
-      if (merged) return;
-    }
+    const session = editSessionId && { authorId, responseId, editSessionId };
+    if (session && (await mergeIntoEditSession(client, session, next.score, changedFields))) return;
     await audit(client, {
       actorId: authorId,
       entityType: "application_response",
