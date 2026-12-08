@@ -3,6 +3,7 @@ import Stack from "expo-router/stack";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Modal, Platform, Text, useWindowDimensions, View } from "react-native";
+import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, {
   Easing,
   runOnJS,
@@ -28,11 +29,14 @@ import { isPadIdiom } from "@/lib/tabs";
 import {
   ACCOUNT_WALLET_BUTTON_SIZE,
   accountWalletChrome,
+  FLIGHT_CORNER_RADIUS,
   toolbarWalletRect,
   WALLET_CLOSE_MS,
   WALLET_OPEN_SPRING,
   type WalletRect,
   walletCardFrame,
+  walletDragDismisses,
+  walletDragScale,
 } from "@/lib/wallet-reveal";
 import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
@@ -127,6 +131,8 @@ export function WalletReveal({
   const { t } = useLocale();
   const { me } = useMeContext();
   const progress = useSharedValue(0);
+  const dragX = useSharedValue(0);
+  const dragY = useSharedValue(0);
   const [present, setPresent] = useState(false);
   const [shown, setShown] = useState(false);
   const accountToolbar = useToolbarWalletButton();
@@ -139,12 +145,16 @@ export function WalletReveal({
     const dismiss = () => {
       setPresent(false);
       setShown(false);
+      dragX.value = 0;
+      dragY.value = 0;
     };
     if (reduceMotion) {
       progress.value = 1;
       if (!open) dismiss();
     } else if (!open) {
       const timing = { duration: WALLET_CLOSE_MS, easing: Easing.inOut(Easing.cubic) };
+      dragX.value = withTiming(0, timing);
+      dragY.value = withTiming(0, timing);
       progress.value = withTiming(0, timing, (finished) => {
         if (finished) runOnJS(dismiss)();
       });
@@ -152,7 +162,7 @@ export function WalletReveal({
       // Waits for the modal to be on screen, or the first frames are lost.
       progress.value = withSpring(1, WALLET_OPEN_SPRING);
     }
-  }, [open, present, shown, reduceMotion, progress]);
+  }, [open, present, shown, reduceMotion, progress, dragX, dragY]);
 
   const place =
     toolbar ??
@@ -167,10 +177,40 @@ export function WalletReveal({
     });
   const size = { width: screen.width, height: screen.height };
 
-  const scrimStyle = useAnimatedStyle(() => ({ opacity: 0.25 * progress.value }));
+  // Only on the stage: the ordinary wallet page scrolls and pulls to refresh.
+  const pull = Gesture.Pan()
+    .enabled(dark)
+    .activeOffsetY(12)
+    .failOffsetY(-12)
+    .failOffsetX([-20, 20])
+    .onUpdate((event) => {
+      dragX.value = event.translationX;
+      dragY.value = Math.max(0, event.translationY);
+    })
+    .onEnd((event) => {
+      if (walletDragDismisses(event.translationY, event.velocityY)) {
+        runOnJS(close)();
+        return;
+      }
+      dragX.value = withSpring(0, WALLET_OPEN_SPRING);
+      dragY.value = withSpring(0, WALLET_OPEN_SPRING);
+    });
+  const dragTransform = () => {
+    "worklet";
+    return [
+      { translateX: dragX.value },
+      { translateY: dragY.value },
+      { scale: walletDragScale(dragY.value, screen.height) },
+    ];
+  };
+  const pulledStyle = useAnimatedStyle(() => ({ transform: dragTransform() }));
+  const scrimStyle = useAnimatedStyle(() => ({
+    opacity: 0.25 * progress.value * (1 - Math.min(1, dragY.value / screen.height)),
+  }));
   const cardStyle = useAnimatedStyle(() => {
     const frame = walletCardFrame(progress.value, origin, size);
-    return { ...frame.card, opacity: frame.presence };
+    const borderRadius = dragY.value > 0 ? FLIGHT_CORNER_RADIUS : frame.card.borderRadius;
+    return { ...frame.card, borderRadius, opacity: frame.presence, transform: dragTransform() };
   });
   const stageStyle = useAnimatedStyle(() => ({
     opacity: walletCardFrame(progress.value, origin, size).stage,
@@ -198,91 +238,98 @@ export function WalletReveal({
       onShow={() => setShown(true)}
       onRequestClose={close}
     >
-      <Animated.View
-        pointerEvents="none"
-        style={[fill, { backgroundColor: colors.passInk }, scrimStyle]}
-      />
-      <Animated.View
-        style={[
-          {
-            backgroundColor: colors.background,
-            borderCurve: "continuous",
-            overflow: "hidden",
-            position: "absolute",
-          },
-          cardStyle,
-        ]}
-      >
-        {dark ? (
-          <Animated.View style={[fill, { backgroundColor: colors.stage }, stageStyle]} />
-        ) : null}
+      {/* A modal is its own native hierarchy: gestures need a root inside it. */}
+      <GestureHandlerRootView style={{ flex: 1 }}>
         <Animated.View
-          style={[
-            { height: screen.height, position: "absolute", width: screen.width },
-            contentStyle,
-          ]}
-        >
-          <AdaptiveFrame>
-            <View testID="wallet-reveal" style={{ flex: 1 }}>
-              <StatusBar style={dark ? "light" : "auto"} />
-              <WalletScreen
-                onStage={setDark}
-                contentTopInset={chrome.walletContentTop}
-                insetAdjustment="never"
-                initialPurpose={initialPurpose}
-              />
-              <AndroidStatusBarScrim />
-            </View>
-          </AdaptiveFrame>
-        </Animated.View>
-        {Platform.OS === "ios" && !reduceMotion ? (
-          <AnimatedBlurView pointerEvents="none" animatedProps={blurProps} style={fill} />
-        ) : null}
-      </Animated.View>
-      {/* Outside the fading card: liquid glass does not render under a parent's opacity. */}
-      <Animated.View
-        style={[{ left: 16, position: "absolute", top: chrome.buttonTop }, chromeStyle]}
-      >
-        <WalletCircle
-          testID="wallet-close"
-          symbol="xmark"
-          label={t("close")}
-          dark={dark}
-          onPress={close}
+          pointerEvents="none"
+          style={[fill, { backgroundColor: colors.passInk }, scrimStyle]}
         />
-      </Animated.View>
-      {dark && me ? (
-        <Animated.View
-          style={[
-            { maxWidth: "60%", position: "absolute", right: 16, top: chrome.buttonTop },
-            chromeStyle,
-          ]}
-        >
-          <GlassView
-            colorScheme="dark"
-            glassEffectStyle="regular"
-            style={{
-              borderRadius: radius.full,
-              height: ACCOUNT_WALLET_BUTTON_SIZE,
-              justifyContent: "center",
-              paddingHorizontal: 18,
-            }}
+        <GestureDetector gesture={pull}>
+          <Animated.View
+            style={[
+              {
+                backgroundColor: colors.background,
+                borderCurve: "continuous",
+                overflow: "hidden",
+                position: "absolute",
+              },
+              cardStyle,
+            ]}
           >
-            <Text
-              numberOfLines={1}
-              accessibilityLabel={`${t("walletHolderRole")}: ${me.visibleRoleName ?? t("roleUnassigned")}`}
-              maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-              style={{
-                color: colors.onStage,
-                fontSize: type.subhead.fontSize,
-                fontWeight: "600",
-              }}
+            {dark ? (
+              <Animated.View style={[fill, { backgroundColor: colors.stage }, stageStyle]} />
+            ) : null}
+            <Animated.View
+              style={[
+                { height: screen.height, position: "absolute", width: screen.width },
+                contentStyle,
+              ]}
             >
-              {me.visibleRoleName ?? t("roleUnassigned")}
-            </Text>
-          </GlassView>
+              <AdaptiveFrame>
+                <View testID="wallet-reveal" style={{ flex: 1 }}>
+                  <StatusBar style={dark ? "light" : "auto"} />
+                  <WalletScreen
+                    onStage={setDark}
+                    contentTopInset={chrome.walletContentTop}
+                    insetAdjustment="never"
+                    initialPurpose={initialPurpose}
+                  />
+                  <AndroidStatusBarScrim />
+                </View>
+              </AdaptiveFrame>
+            </Animated.View>
+            {Platform.OS === "ios" && !reduceMotion ? (
+              <AnimatedBlurView pointerEvents="none" animatedProps={blurProps} style={fill} />
+            ) : null}
+          </Animated.View>
+        </GestureDetector>
+        <Animated.View pointerEvents="box-none" style={[fill, pulledStyle]}>
+          {/* Outside the fading card: liquid glass does not render under a parent's opacity. */}
+          <Animated.View
+            style={[{ left: 16, position: "absolute", top: chrome.buttonTop }, chromeStyle]}
+          >
+            <WalletCircle
+              testID="wallet-close"
+              symbol="xmark"
+              label={t("close")}
+              dark={dark}
+              onPress={close}
+            />
+          </Animated.View>
+          {dark && me ? (
+            <Animated.View
+              style={[
+                { maxWidth: "60%", position: "absolute", right: 16, top: chrome.buttonTop },
+                chromeStyle,
+              ]}
+            >
+              <GlassView
+                colorScheme="dark"
+                glassEffectStyle="regular"
+                style={{
+                  borderRadius: radius.full,
+                  height: ACCOUNT_WALLET_BUTTON_SIZE,
+                  justifyContent: "center",
+                  paddingHorizontal: 18,
+                }}
+              >
+                <Text
+                  numberOfLines={1}
+                  accessibilityLabel={`${t("walletHolderRole")}: ${me.visibleRoleName ?? t("roleUnassigned")}`}
+                  maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+                  style={{
+                    color: colors.onStage,
+                    fontSize: type.subhead.fontSize,
+                    fontWeight: "600",
+                  }}
+                >
+                  {me.visibleRoleName ?? t("roleUnassigned")}
+                </Text>
+              </GlassView>
+            </Animated.View>
+          ) : null}
         </Animated.View>
-      ) : null}
+      </GestureHandlerRootView>
     </Modal>
   );
 }

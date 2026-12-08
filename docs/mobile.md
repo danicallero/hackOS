@@ -280,7 +280,8 @@ distributed to other Expo Router apps without importing hackOS code.
   the wallet button in Contacts. `components/account-wallet.tsx` shows it in a
   transparent modal over the whole display: a card grows out of the button into
   the wallet and folds back into it, and the QR modules spread from the center
-  (`components/reveal-qr.tsx`). Reduce Motion fades instead. Native toolbar
+  (`components/reveal-qr.tsx`). Reduce Motion fades instead. Pulling the dark
+  stage down shrinks it with the finger and, far or fast enough, closes it. Native toolbar
   buttons cannot be measured, so their position is computed
   (`lib/wallet-reveal.ts`). The pass is shown on a dark stage
   (`components/wallet-immersive.tsx`): the Ticket/Badge control, a white card

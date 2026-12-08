@@ -1,4 +1,10 @@
-import { accountWalletChrome, toolbarWalletRect, walletCardFrame } from "./wallet-reveal";
+import {
+  accountWalletChrome,
+  toolbarWalletRect,
+  walletCardFrame,
+  walletDragDismisses,
+  walletDragScale,
+} from "./wallet-reveal";
 
 const origin = { x: 16, y: 60, width: 44, height: 44 };
 const screen = { width: 400, height: 800 };
@@ -36,5 +42,20 @@ describe("wallet button placement (H28)", () => {
     const place = { screenWidth: 400, safeAreaTop: 50 };
     expect(toolbarWalletRect({ ...place, edge: "left" }).x).toBe(16);
     expect(toolbarWalletRect({ ...place, edge: "right", trailing: 100 }).x).toBe(240);
+  });
+});
+
+describe("pulling the wallet down (H28)", () => {
+  it("shrinks it with the pull, down to three quarters", () => {
+    expect(walletDragScale(0, 800)).toBe(1);
+    expect(walletDragScale(-50, 800)).toBe(1);
+    expect(walletDragScale(800, 800)).toBe(0.75);
+  });
+
+  it("closes after a long pull or a flick, not when pushed back up", () => {
+    expect(walletDragDismisses(150, 0)).toBe(true);
+    expect(walletDragDismisses(40, 900)).toBe(true);
+    expect(walletDragDismisses(60, 100)).toBe(false);
+    expect(walletDragDismisses(150, -300)).toBe(false);
   });
 });

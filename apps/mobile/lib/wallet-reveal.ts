@@ -8,7 +8,7 @@ export const WALLET_OPEN_SPRING = { duration: 380, dampingRatio: 1 } as const;
 export const WALLET_CLOSE_MS = 300;
 
 /** The corner radius of the card while it is nearly as big as the display. */
-const FLIGHT_CORNER_RADIUS = 52;
+export const FLIGHT_CORNER_RADIUS = 52;
 
 export type WalletRect = { x: number; y: number; width: number; height: number };
 
@@ -90,4 +90,17 @@ export function walletCardFrame(
     stage: ramp(0.1, 0.5),
     blur: 30 * (1 - ramp(0.2, 0.85)),
   };
+}
+
+/** How small the wallet gets as it is pulled down by `distance`. */
+export function walletDragScale(distance: number, screenHeight: number) {
+  "worklet";
+  return 1 - 0.25 * Math.min(1, Math.max(0, (2 * distance) / screenHeight));
+}
+
+/** Whether letting go of a pulled-down wallet closes it: pulled far, or flicked. */
+export function walletDragDismisses(distance: number, velocity: number) {
+  "worklet";
+  if (velocity < -100) return false;
+  return distance > 120 || (velocity > 600 && distance > 10);
 }
