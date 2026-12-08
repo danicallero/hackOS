@@ -29,6 +29,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { QuietAction } from "@/components/profile-facts";
 import { ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { SideBleed } from "@/components/side-bleed";
 import {
   RevealView,
   SkeletonGroup,
@@ -265,7 +266,7 @@ export function CompanyProfileScreen() {
   // iOS keeps the native back circle; a cold deep link has nothing to pop (H59).
   // The zoom transition's canceled swipe-to-dismiss leaves the native back
   // button hidden, so these screens always draw their own glass circle.
-  const floatingBack = true;
+  const floatingBack = process.env.EXPO_OS === "android" || !router.canGoBack();
 
   // What the list that opened this page already knew (memory only, #935): the
   // logo and name draw from it on the first frame while the rest loads.
@@ -423,7 +424,11 @@ export function CompanyProfileScreen() {
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
       {floatingBack ? <FloatingBackButton onPress={() => safeBack(router, "/")} /> : null}
       <Stack.Screen options={{ headerShown: false }} />
-      {header ? <ImageBackdrop uri={heroLogo} dark={dark} /> : null}
+      {header ? (
+        <SideBleed reach="window">
+          <ImageBackdrop uri={heroLogo} dark={dark} />
+        </SideBleed>
+      ) : null}
       <Animated.ScrollView
         testID="company-profile"
         onScroll={onScroll}

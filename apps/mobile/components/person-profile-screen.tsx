@@ -27,6 +27,7 @@ import { QuietAction } from "@/components/profile-facts";
 import { NoteRow, QuickAction } from "@/components/profile-parts";
 import { ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { SideBleed } from "@/components/side-bleed";
 import {
   RevealView,
   SkeletonGroup,
@@ -140,7 +141,7 @@ export function PersonProfileScreen({
   const usesCustomAndroidHeader = process.env.EXPO_OS === "android";
   // The zoom transition's canceled swipe-to-dismiss leaves the native back
   // button hidden, so these screens always draw their own glass circle.
-  const floatingBack = true;
+  const floatingBack = usesCustomAndroidHeader || !router.canGoBack();
 
   // What the list that opened this page already knew (memory only, #935): the
   // header draws from it on the first frame while the rest loads.
@@ -336,7 +337,11 @@ export function PersonProfileScreen({
           patch({ note }, "note");
         }}
       />
-      {shown ? <ImageBackdrop uri={shown.photoUrl} dark={dark} fallback={noPhotoTint} /> : null}
+      {shown ? (
+        <SideBleed reach="window">
+          <ImageBackdrop uri={shown.photoUrl} dark={dark} fallback={noPhotoTint} />
+        </SideBleed>
+      ) : null}
       <Animated.ScrollView
         ref={avatarCollapse.scrollRef}
         testID="person-profile"

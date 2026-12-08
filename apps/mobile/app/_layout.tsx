@@ -928,8 +928,8 @@ function DevelopmentIndicator() {
         ...(useBottomCorner
           ? { bottom: tabBarInsets.contentBottomInset + 4, left: 12 }
           : {
-              right: sideInsets.right + 12,
-              top: besideCamera ? 4 : insets.top - indicatorHeight - 4,
+              right: besideCamera ? 4 : sideInsets.right + 12,
+              ...(besideCamera ? { bottom: 8 } : { top: insets.top - indicatorHeight - 4 }),
             }),
         zIndex: 10,
       }}
