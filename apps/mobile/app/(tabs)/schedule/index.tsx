@@ -686,7 +686,10 @@ export default function ScheduleScreen() {
                       ? tabBarScrollBottomInset + FAB_BOTTOM_OFFSET + FAB_SIZE + 16
                       : listInsetAdjustment === "never"
                         ? tabBarBottomInset
-                        : tabBarScrollBottomInset - space.lg,
+                        : // Android ignores automatic adjustment, so nothing else clears the bar.
+                          process.env.EXPO_OS === "android"
+                          ? tabBarBottomInset + space.sm
+                          : tabBarScrollBottomInset - space.lg,
                 }}
                 refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
                 stickySectionHeadersEnabled

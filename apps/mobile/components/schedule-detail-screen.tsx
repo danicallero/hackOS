@@ -27,12 +27,7 @@ import { AppRefreshControl } from "@/components/app-refresh-control";
 import { FloatingBackButton } from "@/components/floating-back-button";
 import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { MarkdownText } from "@/components/markdown-text";
-import {
-  AndroidDetailHeader,
-  EmptyState,
-  LegacyHeaderIconButton,
-  useAndroidDetailHeaderInset,
-} from "@/components/native-ui";
+import { EmptyState, LegacyHeaderIconButton } from "@/components/native-ui";
 import { SectionTitle } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
 import { ProfileRows } from "@/components/profile-rows";
@@ -115,7 +110,6 @@ export function ScheduleDetailScreen({
   const { t, language } = useLocale();
   const { me } = useMeContext();
   const insets = useSafeAreaInsets();
-  const androidHeaderInset = useAndroidDetailHeaderInset();
   const readable = useParticipantLayout("form");
   const canManage = canManageSchedule(me?.capabilities ?? []);
   const canReadFull = canReadFullSchedule(me?.capabilities ?? []);
@@ -208,7 +202,6 @@ export function ScheduleDetailScreen({
   // this screen keeps reading plain item.title/item.description unchanged.
   const item = rawItem ? { ...rawItem, ...resolveScheduleText(rawItem, language) } : null;
   const reminderOn = item && notifications.ready ? notifications.isEntrySubscribed(item) : null;
-  const usesCustomAndroidHeader = process.env.EXPO_OS === "android";
   const glassAvailable = isRealLiquidGlassAvailable();
 
   async function saveEdit(
@@ -383,32 +376,7 @@ export function ScheduleDetailScreen({
 
   return (
     <>
-      {embedded ? null : usesCustomAndroidHeader ? (
-        <AndroidDetailHeader
-          title={item?.title ?? knownTitle ?? t("scheduleDetails")}
-          onBack={() => safeBack(router, "/(tabs)/schedule")}
-          trailing={
-            item && reminderOn !== null ? (
-              <GlassView
-                colorScheme="auto"
-                glassEffectStyle="regular"
-                isInteractive
-                style={{ borderRadius: radius.full, height: 44, width: 44 }}
-              >
-                <LegacyHeaderIconButton
-                  accessibilityLabel={t(reminderOn ? "scheduleReminderOn" : "scheduleReminderOff", {
-                    name: item.title,
-                  })}
-                  accessibilityState={{ selected: reminderOn }}
-                  icon={reminderOn ? "bell.fill" : "bell"}
-                  tintColor={reminderOn ? colors.accent : colors.label}
-                  onPress={() => void notifications.toggleEntry(item)}
-                />
-              </GlassView>
-            ) : null
-          }
-        />
-      ) : (
+      {embedded ? null : (
         <Stack.Screen
           options={{
             // No native bar: it moved its items while the card was dragged back, and once it
@@ -418,10 +386,15 @@ export function ScheduleDetailScreen({
           }}
         />
       )}
-      {!embedded && !usesCustomAndroidHeader ? (
+      {!embedded ? (
         <>
           {titleShown ? (
-            <TopEdgeBlur height={insets.top + 44 + (usesCustomAndroidHeader ? 8 : space.xxl)} />
+            <TopEdgeBlur
+              height={insets.top + 44 + space.xxl}
+              backdrop={
+                detailItem ? <ActivityBackdrop dark={dark} type={detailItem.type} /> : undefined
+              }
+            />
           ) : null}
           <FloatingBackButton onPress={() => safeBack(router, "/(tabs)/schedule")} />
           {item && actionsWidth > 0 ? (
@@ -480,7 +453,7 @@ export function ScheduleDetailScreen({
           ) : null}
         </>
       ) : null}
-      {!embedded && !usesCustomAndroidHeader && titleShown ? (
+      {!embedded && titleShown ? (
         <Animated.View
           entering={FadeInDown.duration(motion.duration.base).withInitialValues({
             transform: [{ translateY: space.sm }],
@@ -530,11 +503,7 @@ export function ScheduleDetailScreen({
             paddingBottom: 40,
             // Embedded in the two-pane layout the pane already bounds the column.
             ...(embedded ? { paddingHorizontal: CONTENT_PADDING } : readable.content),
-            paddingTop: embedded
-              ? topInset + 8
-              : usesCustomAndroidHeader
-                ? androidHeaderInset
-                : insets.top + 44,
+            paddingTop: embedded ? topInset + 8 : insets.top + 44,
           }}
           style={{ flex: 1 }}
         >
@@ -552,7 +521,7 @@ export function ScheduleDetailScreen({
                   {scheduleTypeLabel(detailItem.type, t)}
                 </Text>
               ) : null}
-              {embedded || usesCustomAndroidHeader ? null : (
+              {embedded ? null : (
                 <Text accessibilityRole="header" style={[type.largeTitle, { color: colors.label }]}>
                   {shownTitle}
                 </Text>

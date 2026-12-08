@@ -688,7 +688,11 @@ export function CompanyProfileScreen() {
         )}
       </Animated.ScrollView>
       {scrolled && header ? (
-        <FloatingTitle title={titleShown ? name : null} end={entry ? 72 : 16} />
+        <FloatingTitle
+          title={titleShown ? name : null}
+          end={entry ? 72 : 16}
+          backdrop={<ImageBackdrop uri={heroLogo} dark={dark} />}
+        />
       ) : null}
       {scrolled && entry ? (
         <BarStar

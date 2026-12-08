@@ -1576,6 +1576,8 @@ architecture: [`mobile.md`](./mobile.md).**
   the strength or reach is off, tune its height; do not swap the technique.
   Android paints the page color instead. Native large-title bars keep UIKit's
   own scroll edge effect.
+  Android has no live blur there: pass the page's wash as `backdrop` so the band
+  matches the page, and never give a content page an opaque header bar.
 - **Mobile typography.** Auth headings and the shared `SCREEN_TITLE` style
   use the platform typeface and the mobile `type.*` tokens, like body text,
   controls and tab labels.

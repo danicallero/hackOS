@@ -579,7 +579,11 @@ export function PersonProfileScreen({
         />
       ) : null}
       {scrolled && shown ? (
-        <FloatingTitle title={titleShown ? shown.displayName : null} end={roleName ? 112 : 16} />
+        <FloatingTitle
+          title={titleShown ? shown.displayName : null}
+          end={roleName ? 112 : 16}
+          backdrop={<ImageBackdrop uri={shown.photoUrl} dark={dark} fallback={noPhotoTint} />}
+        />
       ) : null}
       {roleName ? (
         // H61: drawn over the screen on iOS too: an item in the native bar makes the whole bar
