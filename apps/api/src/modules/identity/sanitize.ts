@@ -4,6 +4,10 @@ import type { TemplateField } from "../applications/schemas.js";
 
 import type { AnonymousAuditField, AnonymousAuditValue, UserRemovalRow } from "./types.js";
 
+type AuditIdentity = Pick<UserRemovalRow, "email" | "name" | "surname" | "dni"> & {
+  historicalEmails?: readonly string[];
+};
+
 function firstResponseValue(responses: Record<string, unknown>, key: string): unknown {
   if (Object.hasOwn(responses, key)) return responses[key];
   const wanted = key.toLowerCase();
@@ -30,9 +34,7 @@ function escapeRegExp(value: string): string {
 function safeDemographicText(
   value: unknown,
   maxLength: number,
-  user: Pick<UserRemovalRow, "email" | "name" | "surname" | "dni"> & {
-    historicalEmails?: readonly string[];
-  },
+  user: AuditIdentity,
 ): string | null {
   const text = textValue(value, maxLength);
   if (!text) return null;
@@ -93,9 +95,7 @@ function ageFromBirthYear(value: unknown, asOf: Date): number | null {
 async function applicationUniversityValue(
   client: pg.PoolClient,
   value: unknown,
-  identity: Pick<UserRemovalRow, "email" | "name" | "surname" | "dni"> & {
-    historicalEmails?: readonly string[];
-  },
+  identity: AuditIdentity,
   cachedNames: Map<number, string | null>,
 ): Promise<string | null> {
   const id = numericValue(value);
@@ -114,13 +114,66 @@ async function applicationUniversityValue(
   return safeDemographicText(value, 200, identity);
 }
 
+/** Plausible integer ranges for numeric answers that feed a demographic dimension. */
+const NUMBER_RANGES: Record<string, { min: number; max: number }> = {
+  age: { min: 0, max: 150 },
+  graduation_year: { min: 1900, max: 2200 },
+};
+
+function inDimensionRange(value: number, dimension: string | null): boolean {
+  const range = dimension ? NUMBER_RANGES[dimension] : undefined;
+  if (!range) return true;
+  return Number.isInteger(value) && value >= range.min && value <= range.max;
+}
+
+function sanitizeNumber(value: number, dimension: string | null): number | null {
+  if (!Number.isFinite(value)) return null;
+  return inDimensionRange(value, dimension) ? value : null;
+}
+
+function sanitizeNumberText(value: string, dimension: string | null): number | null {
+  const number = numericValue(value);
+  return number != null && inDimensionRange(number, dimension) ? number : null;
+}
+
+const MAX_LIST_ITEMS = 100;
+
+function sanitizeListItem(
+  item: unknown,
+  identity: AuditIdentity,
+): string | number | boolean | null {
+  if (typeof item === "boolean") return item;
+  if (typeof item === "number") return Number.isFinite(item) ? item : null;
+  if (typeof item === "string") return safeDemographicText(item, 200, identity);
+  return null;
+}
+
+function sanitizeList(
+  items: unknown[],
+  identity: AuditIdentity,
+): Array<string | number | boolean> | null {
+  const sanitized = items
+    .slice(0, MAX_LIST_ITEMS)
+    .map((item) => sanitizeListItem(item, identity))
+    .filter((item): item is string | number | boolean => item != null);
+  return sanitized.length > 0 ? sanitized : null;
+}
+
+function sanitizeText(
+  field: TemplateField,
+  value: string,
+  dimension: string | null,
+  identity: AuditIdentity,
+): AnonymousAuditValue | null {
+  if (field.kind === "number") return sanitizeNumberText(value, dimension);
+  return safeDemographicText(value, field.kind === "textarea" ? 4000 : 500, identity);
+}
+
 async function sanitizeAnonymousAuditValue(
   client: pg.PoolClient,
   field: TemplateField,
   value: unknown,
-  identity: Pick<UserRemovalRow, "email" | "name" | "surname" | "dni"> & {
-    historicalEmails?: readonly string[];
-  },
+  identity: AuditIdentity,
   universityNames: Map<number, string | null>,
   asOf: Date,
 ): Promise<AnonymousAuditValue | null> {
@@ -130,54 +183,15 @@ async function sanitizeAnonymousAuditValue(
 
   const dimension = field.anonymous_audit_dimension ?? null;
   if (field.kind === "university") {
-    const university = await applicationUniversityValue(client, value, identity, universityNames);
-    return university;
+    return applicationUniversityValue(client, value, identity, universityNames);
   }
+  if (dimension === "age" && field.kind === "date") return ageFromDate(value, asOf);
+  if (dimension === "age" && field.kind === "birth_year") return ageFromBirthYear(value, asOf);
 
-  if (field.kind === "date" && dimension === "age") {
-    return ageFromDate(value, asOf);
-  }
-
-  if (field.kind === "birth_year" && dimension === "age") {
-    return ageFromBirthYear(value, asOf);
-  }
-
-  if (typeof value === "number") {
-    if (!Number.isFinite(value)) return null;
-    if (dimension === "age" && (!Number.isInteger(value) || value < 0 || value > 150)) {
-      return null;
-    }
-    if (
-      dimension === "graduation_year" &&
-      (!Number.isInteger(value) || value < 1900 || value > 2200)
-    ) {
-      return null;
-    }
-    return value;
-  }
+  if (typeof value === "number") return sanitizeNumber(value, dimension);
   if (typeof value === "boolean") return value;
-  if (typeof value === "string") {
-    if (field.kind === "number") {
-      const number = numericValue(value);
-      if (number == null) return null;
-      if (dimension === "age" && (number < 0 || number > 150)) return null;
-      if (dimension === "graduation_year" && (number < 1900 || number > 2200)) return null;
-      return number;
-    }
-    return safeDemographicText(value, field.kind === "textarea" ? 4000 : 500, identity);
-  }
-  if (Array.isArray(value)) {
-    const sanitized: Array<string | number | boolean> = [];
-    for (const item of value.slice(0, 100)) {
-      if (typeof item === "boolean") sanitized.push(item);
-      else if (typeof item === "number" && Number.isFinite(item)) sanitized.push(item);
-      else if (typeof item === "string") {
-        const text = safeDemographicText(item, 200, identity);
-        if (text != null) sanitized.push(text);
-      }
-    }
-    return sanitized.length > 0 ? sanitized : null;
-  }
+  if (typeof value === "string") return sanitizeText(field, value, dimension, identity);
+  if (Array.isArray(value)) return sanitizeList(value, identity);
   return null;
 }
 
