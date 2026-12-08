@@ -1,4 +1,5 @@
 import type { OnboardingStep } from "@hackos/shared/onboarding";
+import * as Notifications from "expo-notifications";
 import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import {
@@ -15,10 +16,15 @@ import {
   BackHandler,
   KeyboardAvoidingView,
   ScrollView,
+  StyleSheet,
   Text,
   View,
 } from "react-native";
 import Animated, {
+  FadeIn,
+  FadeInLeft,
+  FadeInRight,
+  FadeOut,
   type SharedValue,
   useAnimatedStyle,
   useSharedValue,
@@ -166,6 +172,8 @@ export default function OnboardingJourneyScreen() {
     }, []),
   );
   const step = queue && index >= 0 ? queue[index] : null;
+  const data = useStepData(queue, step);
+  const [forward, setForward] = useState(true);
 
   function next() {
     if (!queue) return;
@@ -173,7 +181,10 @@ export default function OnboardingJourneyScreen() {
     if (index + 1 >= queue.length) {
       void refetch();
       router.back();
-    } else setIndex(index + 1);
+    } else {
+      setForward(true);
+      setIndex(index + 1);
+    }
   }
 
   const wash = step ? WASH[step] : "talk";
@@ -181,7 +192,14 @@ export default function OnboardingJourneyScreen() {
     dragging,
     split,
     decided,
-    back: step ? () => setIndex(index - 1) : undefined,
+    data,
+    forward,
+    back: step
+      ? () => {
+          setForward(false);
+          setIndex(index - 1);
+        }
+      : undefined,
     symbol: step ? ICONS[step] : ("sparkles" as const),
     title: step ? t(TITLES[step]) : t("onboardingTitle"),
     progress: step && queue ? <Progress count={queue.length} index={index} /> : null,
@@ -190,7 +208,15 @@ export default function OnboardingJourneyScreen() {
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
       <StatusBar style="light" />
-      <ActivityBackdrop dark type={wash} vivid />
+      <Animated.View
+        key={wash}
+        entering={FadeIn.duration(450)}
+        exiting={FadeOut.delay(450)}
+        pointerEvents="none"
+        style={StyleSheet.absoluteFill}
+      >
+        <ActivityBackdrop dark type={wash} vivid />
+      </Animated.View>
       <TopEdgeBlur
         dark
         height={insets.top + space.sm}
@@ -227,6 +253,8 @@ const PageContext = createContext<{
   dragging: boolean;
   split: SharedValue<number>;
   decided: Set<OnboardingStep>;
+  data: StepData;
+  forward: boolean;
   back: (() => void) | undefined;
   symbol: SymbolViewProps["name"];
   title: string;
@@ -238,6 +266,35 @@ interface DockAction {
   onPress: () => void;
   disabled?: boolean;
   busy?: boolean;
+}
+
+type StepData = ReturnType<typeof useStepData>;
+
+/** What the steps need is read as soon as the queue is known, so a step arrives filled in. */
+function useStepData(queue: JourneyStep[] | null, step: JourneyStep | null) {
+  const { me } = useMeContext();
+  const meId = me?.id;
+  const wants = (name: JourneyStep) => queue?.includes(name) ?? false;
+  const { intolerances } = useFoodIntolerances(wants("dietary"));
+  const rsvps = useRsvps(wants("rsvp") ? (meId ?? null) : null);
+  const preferences = useNotificationPreferences();
+  const [deviceChecked, setDeviceChecked] = useState(false);
+  const loadPreferences = preferences.load;
+  const asksNotifications = wants("notifications");
+  const onNotifications = step === "notifications";
+  // Email defaults and the queue lock depend on this device being registered, so register first.
+  // Registering may prompt for permission, which waits for the step that explains it.
+  useEffect(() => {
+    if (meId === undefined || !asksNotifications) return;
+    void (async () => {
+      if (!onNotifications && (await Notifications.getPermissionsAsync()).status !== "granted")
+        return;
+      await registerForPushNotifications(meId).catch(() => undefined);
+      await loadPreferences();
+      setDeviceChecked(true);
+    })();
+  }, [meId, asksNotifications, onNotifications, loadPreferences]);
+  return { intolerances, rsvps, preferences, deviceChecked };
 }
 
 /** The ways out as quiet links, then back and the answer as one liquid row. */
@@ -320,19 +377,24 @@ function StepPage({
         }}
       >
         <DriftingSymbol name={page.symbol} top={insets.top + 8} />
-        <Text
-          accessibilityRole="header"
-          selectable
-          style={{
-            color: colors.onBackdrop,
-            fontSize: type.largeTitle.fontSize,
-            fontWeight: "700",
-          }}
+        <Animated.View
+          entering={(page.forward ? FadeInRight : FadeInLeft).duration(320)}
+          style={{ gap: space.xxl }}
         >
-          {page.title}
-        </Text>
-        {page.progress}
-        {children}
+          <Text
+            accessibilityRole="header"
+            selectable
+            style={{
+              color: colors.onBackdrop,
+              fontSize: type.largeTitle.fontSize,
+              fontWeight: "700",
+            }}
+          >
+            {page.title}
+          </Text>
+          {page.progress}
+          {children}
+        </Animated.View>
       </ScrollView>
       <View
         style={{
@@ -549,7 +611,7 @@ function Failure({ error }: { error: Error | null }) {
 function DietaryStep({ onDone }: { onDone: () => void }) {
   const { t } = useLocale();
   const { me, refetch } = useMeContext();
-  const { intolerances } = useFoodIntolerances(true);
+  const intolerances = useContext(PageContext)?.data.intolerances ?? [];
   const [dietary, setDietary] = useState<DietaryDraft | null>(() =>
     me ? dietaryDraftFromMe(me) : null,
   );
@@ -726,9 +788,9 @@ function MentorStep({ onDone }: { onDone: () => void }) {
 
 function RsvpStep({ onDone }: { onDone: () => void }) {
   const { t } = useLocale();
-  const { me } = useMeContext();
-  const rsvps = useRsvps(me?.id ?? null);
+  const rsvps = useContext(PageContext)?.data.rsvps;
   const decide = useDecide("rsvp", onDone);
+  if (!rsvps) return null;
   return (
     <StepPage
       actions={
@@ -772,32 +834,30 @@ function RsvpStep({ onDone }: { onDone: () => void }) {
 }
 
 function NotificationsStep({ onDone }: { onDone: () => void }) {
+  const data = useContext(PageContext)?.data;
+  return data ? <NotificationChoices data={data} onDone={onDone} /> : null;
+}
+
+function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => void }) {
   const { t } = useLocale();
-  const preferences = useNotificationPreferences();
+  const { preferences, deviceChecked } = data;
   const prefs = preferences.prefs;
-  const [draft, setDraft] = useState<Record<string, boolean> | null>(null);
+  const ready = prefs && deviceChecked ? prefs : null;
+  const [draft, setDraft] = useState<Record<string, boolean> | null>(() =>
+    ready ? onboardingEmailDraft(ready) : null,
+  );
   const decide = useDecide("notifications", onDone);
-  const { me } = useMeContext();
-  const meId = me?.id;
-  const [deviceChecked, setDeviceChecked] = useState(false);
-  const loadPreferences = preferences.load;
-  // Email defaults and the queue lock depend on this device being registered, so register first.
   useEffect(() => {
-    if (meId === undefined) return;
-    void registerForPushNotifications(meId)
-      .catch(() => undefined)
-      .then(() => loadPreferences())
-      .finally(() => setDeviceChecked(true));
-  }, [meId, loadPreferences]);
-  useEffect(() => {
-    if (prefs && deviceChecked && draft === null) setDraft(onboardingEmailDraft(prefs));
-  }, [prefs, deviceChecked, draft]);
-  const [phase, setPhase] = useState<"phone" | "live" | "email" | null>(null);
+    if (ready && draft === null) setDraft(onboardingEmailDraft(ready));
+  }, [ready, draft]);
   const phoneAlerts = prefs?.hasPushDevice === true;
+  const [phase, setPhase] = useState<"phone" | "live" | "email" | null>(() =>
+    ready ? (phoneAlerts ? "phone" : "email") : null,
+  );
   const liveActivitiesAvailable = useLiveActivitiesSetting().available;
   useEffect(() => {
-    if (prefs && deviceChecked && phase === null) setPhase(phoneAlerts ? "phone" : "email");
-  }, [prefs, deviceChecked, phase, phoneAlerts]);
+    if (ready && phase === null) setPhase(phoneAlerts ? "phone" : "email");
+  }, [ready, phase, phoneAlerts]);
   const labels = {
     queue: t("queueCalls"),
     schedule: t("notificationsActivityReminders"),
@@ -805,7 +865,7 @@ function NotificationsStep({ onDone }: { onDone: () => void }) {
   };
   if (!prefs || !draft || !deviceChecked || phase === null)
     return (
-      <StepPage actions={<Dock />}>
+      <StepPage key="loading" actions={<Dock />}>
         <RequestFeedback
           loading={preferences.loading}
           error={preferences.error}
@@ -816,6 +876,7 @@ function NotificationsStep({ onDone }: { onDone: () => void }) {
   if (phase === "phone")
     return (
       <StepPage
+        key="phone"
         actions={
           <Dock
             primary={{
@@ -831,6 +892,7 @@ function NotificationsStep({ onDone }: { onDone: () => void }) {
   if (phase === "live")
     return (
       <StepPage
+        key="live"
         actions={
           <Dock
             primary={{ label: t("onboardingContinue"), onPress: () => setPhase("email") }}
@@ -843,6 +905,7 @@ function NotificationsStep({ onDone }: { onDone: () => void }) {
     );
   return (
     <StepPage
+      key="email"
       actions={
         <Dock
           primary={{

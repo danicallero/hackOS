@@ -6,6 +6,9 @@ import OnboardingJourneyScreen from "@/components/onboarding-journey-screen";
 const mockBack = jest.fn();
 const mockApiFetch = jest.fn();
 
+jest.mock("expo-notifications", () => ({
+  getPermissionsAsync: jest.fn(async () => ({ status: "granted" })),
+}));
 jest.mock("@/lib/api", () => ({ apiFetch: (...args: unknown[]) => mockApiFetch(...args) }));
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: jest.fn(), back: mockBack, replace: jest.fn() }),
