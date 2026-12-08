@@ -43,56 +43,58 @@ const TAG_DESCRIPTIONS: Record<string, string> = {
   api: "API routes that do not yet have a domain tag.",
 };
 
-/** OpenAPI tag for a route template; the first matching prefix family wins. */
-function docsTagFor(url: string): keyof typeof TAG_DESCRIPTIONS {
-  if (isProbePath(url)) return "foundation";
-  if (pathMatchesPrefix(url, "/api/realtime")) return "foundation";
-  if (pathMatchesPrefix(url, "/api/public")) return "public";
-  if (pathMatchesPrefix(url, "/api/auth")) return "auth";
-  if (pathMatchesPrefix(url, "/api/form-libraries")) return "form-libraries";
-  if (["/api/reports", "/api/content-reports"].some((prefix) => pathMatchesPrefix(url, prefix)))
-    return "reports";
+type DocsTag = keyof typeof TAG_DESCRIPTIONS;
+type TagRule = readonly [tag: DocsTag, matches: (url: string) => boolean];
 
-  if (
-    pathMatchesPrefix(url, "/api/certificates") ||
-    pathMatchesPrefix(url, "/api/me/certificates") ||
-    (url.startsWith("/api/users/") && url.endsWith("/certificates"))
-  )
-    return "certificates";
-  if (pathMatchesPrefix(url, "/api/editions") || pathMatchesPrefix(url, "/api/me/editions"))
-    return "editions";
-  if (pathMatchesPrefix(url, "/api/me/diary")) return "diary";
-  if (pathMatchesPrefix(url, "/api/me/helper-profile")) return "helpdesk";
-  if (pathMatchesPrefix(url, "/api/me/live-activities")) return "live-activities";
-  if (pathMatchesPrefix(url, "/api/me/projects")) return "projects";
-  if (
-    ["/api/me/notifications", "/api/me/notification-preferences", "/api/me/push-tokens"].some(
-      (prefix) => pathMatchesPrefix(url, prefix),
-    )
-  )
-    return "notifications";
-  if (
-    ["/api/me/applications", "/api/me/responses"].some((prefix) => pathMatchesPrefix(url, prefix))
-  )
-    return "applications";
-  if (pathMatchesPrefix(url, "/api/me/public-profile") || url.includes("/public-profile"))
-    return "directory";
-  if (
-    ["/api/me/logistics", "/api/me/meal-plan", "/api/me/ticket", "/api/me/wallet"].some((prefix) =>
-      pathMatchesPrefix(url, prefix),
-    )
-  )
-    return "logistics";
-  if (/^\/api\/users\/[^/]+\/(?:applications|responses)(?:\/|$)/.test(url)) return "applications";
-  if (/^\/api\/users\/[^/]+\/projects(?:\/|$)/.test(url)) return "projects";
-  if (/^\/api\/users\/[^/]+\/enterprises(?:\/|$)/.test(url)) return "sponsors";
-  if (/^\/api\/users\/[^/]+\/(?:activity|meal-plan|ticket)(?:\/|$)/.test(url)) return "logistics";
-  if (/^\/api\/enterprises\/[^/]+\/(?:assignable-rooms|queue-groups)(?:\/|$)/.test(url))
-    return "queue";
-  if (pathMatchesPrefix(url, "/api/event/wallet")) return "logistics";
+const underPrefix =
+  (...prefixes: string[]) =>
+  (url: string) =>
+    prefixes.some((prefix) => pathMatchesPrefix(url, prefix));
+const matchingPattern = (pattern: RegExp) => (url: string) => pattern.test(url);
 
-  if (
-    [
+/** Ordered: the first matching rule wins, so specific `/api/me/*` families precede broad ones. */
+const TAG_RULES: readonly TagRule[] = [
+  ["foundation", (url) => isProbePath(url) || pathMatchesPrefix(url, "/api/realtime")],
+  ["public", underPrefix("/api/public")],
+  ["auth", underPrefix("/api/auth")],
+  ["form-libraries", underPrefix("/api/form-libraries")],
+  ["reports", underPrefix("/api/reports", "/api/content-reports")],
+  [
+    "certificates",
+    (url) =>
+      underPrefix("/api/certificates", "/api/me/certificates")(url) ||
+      (url.startsWith("/api/users/") && url.endsWith("/certificates")),
+  ],
+  ["editions", underPrefix("/api/editions", "/api/me/editions")],
+  ["diary", underPrefix("/api/me/diary")],
+  ["helpdesk", underPrefix("/api/me/helper-profile")],
+  ["live-activities", underPrefix("/api/me/live-activities")],
+  ["projects", underPrefix("/api/me/projects")],
+  [
+    "notifications",
+    underPrefix("/api/me/notifications", "/api/me/notification-preferences", "/api/me/push-tokens"),
+  ],
+  ["applications", underPrefix("/api/me/applications", "/api/me/responses")],
+  [
+    "directory",
+    (url) => pathMatchesPrefix(url, "/api/me/public-profile") || url.includes("/public-profile"),
+  ],
+  [
+    "logistics",
+    underPrefix("/api/me/logistics", "/api/me/meal-plan", "/api/me/ticket", "/api/me/wallet"),
+  ],
+  ["applications", matchingPattern(/^\/api\/users\/[^/]+\/(?:applications|responses)(?:\/|$)/)],
+  ["projects", matchingPattern(/^\/api\/users\/[^/]+\/projects(?:\/|$)/)],
+  ["sponsors", matchingPattern(/^\/api\/users\/[^/]+\/enterprises(?:\/|$)/)],
+  ["logistics", matchingPattern(/^\/api\/users\/[^/]+\/(?:activity|meal-plan|ticket)(?:\/|$)/)],
+  [
+    "queue",
+    matchingPattern(/^\/api\/enterprises\/[^/]+\/(?:assignable-rooms|queue-groups)(?:\/|$)/),
+  ],
+  ["logistics", underPrefix("/api/event/wallet")],
+  [
+    "identity",
+    underPrefix(
       "/api/me",
       "/api/users",
       "/api/permissions",
@@ -103,29 +105,15 @@ function docsTagFor(url: string): keyof typeof TAG_DESCRIPTIONS {
       "/api/role-grant-rules",
       "/api/role-templates",
       "/api/unverified-account-removal",
-    ].some((prefix) => pathMatchesPrefix(url, prefix))
-  )
-    return "identity";
-
-  if (
-    ["/api/applications", "/api/responses", "/api/files"].some((prefix) =>
-      pathMatchesPrefix(url, prefix),
-    )
-  )
-    return "applications";
-  if (
-    ["/api/projects", "/api/repos", "/api/github"].some((prefix) => pathMatchesPrefix(url, prefix))
-  )
-    return "projects";
-  if (pathMatchesPrefix(url, "/api/challenges")) return "challenges";
-  if (
-    ["/api/queue", "/api/tv", "/api/content", "/api/events"].some((prefix) =>
-      pathMatchesPrefix(url, prefix),
-    )
-  )
-    return "queue";
-  if (
-    [
+    ),
+  ],
+  ["applications", underPrefix("/api/applications", "/api/responses", "/api/files")],
+  ["projects", underPrefix("/api/projects", "/api/repos", "/api/github")],
+  ["challenges", underPrefix("/api/challenges")],
+  ["queue", underPrefix("/api/queue", "/api/tv", "/api/content", "/api/events")],
+  [
+    "logistics",
+    underPrefix(
       "/api/accreditation",
       "/api/activities",
       "/api/degrees",
@@ -136,23 +124,25 @@ function docsTagFor(url: string): keyof typeof TAG_DESCRIPTIONS {
       "/api/schedule",
       "/api/universities",
       "/api/wallet",
-    ].some((prefix) => pathMatchesPrefix(url, prefix))
-  )
-    return "logistics";
-  if (["/api/announcements", "/api/notifications"].some((prefix) => pathMatchesPrefix(url, prefix)))
-    return "notifications";
-  if (pathMatchesPrefix(url, "/api/telemetry")) return "telemetry";
-  if (pathMatchesPrefix(url, "/api/audit")) return "audit";
-  if (pathMatchesPrefix(url, "/api/enterprises")) return "enterprises";
-  if (pathMatchesPrefix(url, "/api/sponsor-faq")) return "sponsors";
-  if (pathMatchesPrefix(url, "/api/diary")) return "diary";
-  if (pathMatchesPrefix(url, "/api/helpdesk")) return "helpdesk";
-  if (pathMatchesPrefix(url, "/api/event")) return "event";
-  if (pathMatchesPrefix(url, "/api/exports")) return "exports";
-  if (pathMatchesPrefix(url, "/api/directory")) return "directory";
-  if (pathMatchesPrefix(url, "/api/statistics")) return "statistics";
-  if (pathMatchesPrefix(url, "/api/live-activities")) return "live-activities";
-  return "api";
+    ),
+  ],
+  ["notifications", underPrefix("/api/announcements", "/api/notifications")],
+  ["telemetry", underPrefix("/api/telemetry")],
+  ["audit", underPrefix("/api/audit")],
+  ["enterprises", underPrefix("/api/enterprises")],
+  ["sponsors", underPrefix("/api/sponsor-faq")],
+  ["diary", underPrefix("/api/diary")],
+  ["helpdesk", underPrefix("/api/helpdesk")],
+  ["event", underPrefix("/api/event")],
+  ["exports", underPrefix("/api/exports")],
+  ["directory", underPrefix("/api/directory")],
+  ["statistics", underPrefix("/api/statistics")],
+  ["live-activities", underPrefix("/api/live-activities")],
+];
+
+/** OpenAPI tag for a route template; the first matching rule wins. */
+function docsTagFor(url: string): DocsTag {
+  return TAG_RULES.find(([, matches]) => matches(url))?.[0] ?? "api";
 }
 
 function addAuthOperation(
