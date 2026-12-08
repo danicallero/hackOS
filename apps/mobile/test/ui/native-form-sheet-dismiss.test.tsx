@@ -21,7 +21,11 @@ jest.mock("expo-router", () => {
   };
 });
 
-import { NativeFormSheet, NativeFormSheetScreen } from "@/components/native-form-sheet";
+import {
+  NativeFormSheet,
+  NativeFormSheetScreen,
+  useSheetDismiss,
+} from "@/components/native-form-sheet";
 
 function Opener() {
   const [open, setOpen] = useState(true);
@@ -47,6 +51,28 @@ describe("creator route dismissal", () => {
     await render(<NativeFormSheetScreen />);
     expect(mockBack).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByLabelText("close"));
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+});
+
+function DismissControl() {
+  const dismiss = useSheetDismiss();
+  return (
+    <Pressable accessibilityLabel="dismiss" onPress={dismiss}>
+      <Text>x</Text>
+    </Pressable>
+  );
+}
+
+describe("a control drawn inside the route", () => {
+  it("pops the route itself, without waiting for the opener to re-render", async () => {
+    mockBack.mockClear();
+    mockPush.mockClear();
+    await render(<NativeFormSheet content={<DismissControl />} onClose={() => {}} />);
+    const [target] = mockPush.mock.calls[0] as [{ params: { id: string } }];
+    mockParams.id = target.params.id;
+    await render(<NativeFormSheetScreen />);
+    await fireEvent.press(screen.getByLabelText("dismiss"));
     expect(mockBack).toHaveBeenCalledTimes(1);
   });
 });

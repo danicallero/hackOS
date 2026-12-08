@@ -1,16 +1,26 @@
 import { Stack } from "expo-router/stack";
 import { type ReactNode, type Ref, useState } from "react";
-import { ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import {
+  ScrollView,
+  type ScrollViewProps,
+  StyleSheet,
+  Text,
+  View,
+  type ViewStyle,
+} from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
 import { SheetModal } from "@/components/app-sheet";
+import { BACKDROP_INK, type Ink, InkContext, useInk } from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { NativeFormSheet } from "@/components/native-form-sheet";
-import { CardSurface, FloatingGlassButton } from "@/components/native-ui";
+import { NativeFormSheet, useSheetDismiss } from "@/components/native-form-sheet";
+import { FloatingGlassButton } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { CardDragArea } from "@/components/rising-card";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
+import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useLocale } from "@/lib/i18n";
 import { colors, radius, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
@@ -30,7 +40,7 @@ export function FormModalShell({
   /** Painted behind the whole sheet, form and overlay alike. */
   ambient?: ReactNode;
   children: ReactNode;
-  /** A full-screen page that rises from the bottom, with floating controls and a painted backdrop. */
+  /** A whole-screen card that rises from the bottom, with floating controls and a painted backdrop. */
   immersive?: boolean;
   onClose: () => void;
   onSave: () => void;
@@ -47,15 +57,14 @@ export function FormModalShell({
   const nativeHeader = nativeSheet && !immersive && isRealLiquidGlassAvailable();
   const readable = useParticipantLayout("form");
   const [dragging, setDragging] = useState(false);
-  const translucent = immersive && nativeSheet;
-  // A full-screen page starts under the status bar, unlike a sheet.
-  const chromeTop = immersive ? insets.top + 8 : 16;
-  const cardSurface = translucent
-    ? { card: colors.glassCard, row: "transparent" }
-    : { card: colors.surface, row: colors.surface };
+  // The whole-screen card runs under the status bar.
+  const chromeTop = immersive ? insets.top + 18 : 16;
+  const pageInk = useInk();
+  const ink = immersive ? BACKDROP_INK : pageInk;
   const form = (
     <>
-      <ScrollView
+      <PullDownScrollView
+        onPullDown={immersive ? onClose : undefined}
         alwaysBounceVertical
         scrollEnabled={!dragging}
         ref={scrollRef}
@@ -69,10 +78,10 @@ export function FormModalShell({
           gap: 22,
           paddingHorizontal: 16,
           paddingBottom: Math.max(32, insets.bottom + 16),
-          paddingTop: immersive ? chromeTop + 52 : 16,
+          paddingTop: immersive ? chromeTop + 56 : 16,
         }}
       >
-        {nativeHeader ? null : (
+        {nativeHeader || immersive ? null : (
           <View style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: 52 }}>
             <Text
               accessibilityRole="header"
@@ -89,9 +98,9 @@ export function FormModalShell({
           </View>
         )}
         <SortableScrollLock.Provider value={setDragging}>
-          <CardSurface.Provider value={cardSurface}>{placeholder ?? children}</CardSurface.Provider>
+          <InkContext.Provider value={ink}>{placeholder ?? children}</InkContext.Provider>
         </SortableScrollLock.Provider>
-      </ScrollView>
+      </PullDownScrollView>
 
       {nativeHeader ? (
         <>
@@ -110,18 +119,14 @@ export function FormModalShell({
         </>
       ) : (
         <>
-          <FloatingGlassButton
-            top={chromeTop}
-            side="left"
-            icon="xmark"
-            accessibilityLabel={t("cancel")}
-            onPress={onClose}
-          />
+          {immersive ? <ImmersiveHeader ink={ink} title={title} top={chromeTop} /> : null}
+          <CloseButton ink={ink} onClose={onClose} top={chromeTop} />
           <FloatingGlassButton
             top={chromeTop}
             side="right"
             icon="checkmark"
-            tintColor={colors.accent}
+            colorScheme={ink.scheme}
+            tintColor={immersive ? ink.label : colors.accent}
             accessibilityLabel={t("save")}
             accessibilityState={{ busy: pending }}
             disabled={pending || Boolean(placeholder)}
@@ -132,11 +137,14 @@ export function FormModalShell({
     </>
   );
 
-  const content = (
-    <>
+  // A native sheet sizes itself from a scroll view at the root, so only the card wraps it.
+  const content = immersive ? (
+    <View style={{ flex: 1 }}>
       {ambient}
       <View style={StyleSheet.absoluteFill}>{form}</View>
-    </>
+    </View>
+  ) : (
+    form
   );
 
   if (nativeSheet) {
@@ -154,6 +162,88 @@ export function FormModalShell({
         <AdaptiveFrame>{content}</AdaptiveFrame>
       </GestureHandlerRootView>
     </SheetModal>
+  );
+}
+
+/** Releasing a pull past the top closes the card, as dragging its header does. */
+function PullDownScrollView({
+  onPullDown,
+  ...props
+}: ScrollViewProps & { onPullDown?: () => void; ref?: Ref<ScrollView> }) {
+  const dismiss = useSheetDismiss();
+  return (
+    <ScrollView
+      {...props}
+      onScrollEndDrag={
+        onPullDown
+          ? ({ nativeEvent }) => {
+              if (nativeEvent.contentOffset.y < -90) (dismiss ?? onPullDown)();
+            }
+          : undefined
+      }
+    />
+  );
+}
+
+function CloseButton({ ink, onClose, top }: { ink: Ink; onClose: () => void; top: number }) {
+  const { t } = useLocale();
+  const dismiss = useSheetDismiss();
+  return (
+    <FloatingGlassButton
+      top={top}
+      side="left"
+      icon="xmark"
+      colorScheme={ink.scheme}
+      tintColor={ink.label}
+      accessibilityLabel={t("cancel")}
+      onPress={dismiss ?? onClose}
+    />
+  );
+}
+
+/**
+ * The grabber and a small title over a soft blur. The band takes its own touches, so dragging it
+ * pulls the card down however far the form has scrolled.
+ */
+function ImmersiveHeader({ ink, title, top }: { ink: Ink; title: string; top: number }) {
+  return (
+    <>
+      <TopEdgeBlur dark height={top + 68} />
+      <CardDragArea>
+        <View
+          collapsable={false}
+          style={{ height: top + 44, left: 0, position: "absolute", right: 0, top: 0, zIndex: 6 }}
+        >
+          <View
+            style={{
+              alignSelf: "center",
+              backgroundColor: ink.tertiaryLabel,
+              borderRadius: radius.full,
+              height: 5,
+              position: "absolute",
+              top: top - 12,
+              width: 40,
+            }}
+          />
+          <Text
+            accessibilityRole="header"
+            numberOfLines={1}
+            style={{
+              ...type.headline,
+              color: ink.label,
+              left: 72,
+              lineHeight: 44,
+              position: "absolute",
+              right: 72,
+              textAlign: "center",
+              top,
+            }}
+          >
+            {title}
+          </Text>
+        </View>
+      </CardDragArea>
+    </>
   );
 }
 

@@ -36,16 +36,26 @@ function mix(rgb: string, base: number, amount: number) {
 }
 
 /** H45: the whole page takes the category's colour, so its surfaces stand out from it. */
-export function ActivityBackdrop({ type, dark }: { type: string | null; dark: boolean }) {
+export function ActivityBackdrop({
+  type,
+  dark,
+  rich = false,
+}: {
+  type: string | null;
+  dark: boolean;
+  /** Keeps the hue to the bottom edge, for a dark surface that is all card and no photo. */
+  rich?: boolean;
+}) {
   const [a, , c] = MESH[toActivityKind(type) ?? DEFAULT_ACTIVITY_KIND];
   const base = dark ? 0 : 255;
+  const strengths = dark ? (rich ? [0.52, 0.44, 0.36] : [0.34, 0.24, 0.14]) : [0.3, 0.26, 0.18];
   return (
     <View
       pointerEvents="none"
       style={[
         StyleSheet.absoluteFill,
         {
-          experimental_backgroundImage: `linear-gradient(to bottom, ${mix(a, base, dark ? 0.34 : 0.3)} 0%, ${mix(c, base, dark ? 0.24 : 0.26)} 55%, ${mix(c, base, dark ? 0.14 : 0.18)} 100%)`,
+          experimental_backgroundImage: `linear-gradient(to bottom, ${mix(a, base, strengths[0])} 0%, ${mix(c, base, strengths[1])} 55%, ${mix(c, base, strengths[2])} 100%)`,
         },
       ]}
     />

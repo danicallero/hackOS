@@ -2,12 +2,13 @@ import { lexer, type Token, type Tokens } from "marked";
 import type { ReactNode } from "react";
 import { Linking, Platform, Text, View } from "react-native";
 import { washSurface } from "@/components/activity-hero";
+import { useInk } from "@/components/form-ink";
 import { colors, radius, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
 
 const MONOSPACE = Platform.select({ ios: "Menlo", default: "monospace" });
 const OPENABLE_LINK = /^(https?:|mailto:)/i;
-const BODY = [noTextShadow, type.body, { color: colors.label, lineHeight: 25 }];
+const BODY = [noTextShadow, type.body, { lineHeight: 25 }];
 
 /** H45: Markdown drawn with native text, line breaks kept as typed. */
 export function MarkdownText({ children }: { children: string }) {
@@ -26,6 +27,7 @@ function Blocks({ tokens }: { tokens: Token[] }) {
 }
 
 function Block({ token }: { token: Token }) {
+  const ink = useInk();
   switch (token.type) {
     case "space":
       return null;
@@ -36,7 +38,7 @@ function Block({ token }: { token: Token }) {
         <Text
           selectable
           accessibilityRole="header"
-          style={[noTextShadow, size ?? type.headline, { color: colors.label }]}
+          style={[noTextShadow, size ?? type.headline, { color: ink.label }]}
         >
           {inline(heading.tokens)}
         </Text>
@@ -49,7 +51,7 @@ function Block({ token }: { token: Token }) {
           {list.items.map((item, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: parsed items have no identity and never reorder
             <View key={index} style={{ flexDirection: "row", gap: space.sm }}>
-              <Text style={[BODY, { color: colors.secondaryLabel, minWidth: space.lg }]}>
+              <Text style={[BODY, { color: ink.secondaryLabel, minWidth: space.lg }]}>
                 {list.ordered ? `${Number(list.start || 1) + index}.` : "•"}
               </Text>
               <View style={{ flex: 1 }}>
@@ -64,7 +66,7 @@ function Block({ token }: { token: Token }) {
       return (
         <View
           style={{
-            borderLeftColor: colors.separator,
+            borderLeftColor: ink.separator,
             borderLeftWidth: space.xxs,
             paddingLeft: space.md,
           }}
@@ -83,18 +85,18 @@ function Block({ token }: { token: Token }) {
         >
           <Text
             selectable
-            style={[noTextShadow, type.footnote, { color: colors.label, fontFamily: MONOSPACE }]}
+            style={[noTextShadow, type.footnote, { color: ink.label, fontFamily: MONOSPACE }]}
           >
             {(token as Tokens.Code).text}
           </Text>
         </View>
       );
     case "hr":
-      return <View style={{ backgroundColor: colors.separator, height: 1 }} />;
+      return <View style={{ backgroundColor: ink.separator, height: 1 }} />;
     default: {
       const content = "tokens" in token && token.tokens ? inline(token.tokens) : token.raw.trim();
       return (
-        <Text selectable style={BODY}>
+        <Text selectable style={[BODY, { color: ink.label }]}>
           {content}
         </Text>
       );

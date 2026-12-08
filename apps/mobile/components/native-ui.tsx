@@ -1,5 +1,5 @@
 import Stack from "expo-router/stack";
-import { createContext, type ReactNode, useContext } from "react";
+import type { ReactNode } from "react";
 import {
   type ColorValue,
   Platform,
@@ -25,6 +25,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { MenuPopover, useMenuPopover } from "@/components/app-menu";
+import { useInk } from "@/components/form-ink";
 import {
   GlassView,
   type GlassViewProps,
@@ -41,15 +42,6 @@ import { colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
 import { androidHeaderShadow, noTextShadow } from "@/theme/android-header";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, CHROME_MIN_FONT_SCALE } from "@/theme/dynamic-type";
 
-/**
- * What a grouped card is filled with, and what its swipeable rows are filled with. Frosted sheets
- * provide a translucent tint for the card and clear rows, so the tint is not applied twice.
- */
-export const CardSurface = createContext<{ card: ColorValue; row: ColorValue }>({
-  card: colors.surface,
-  row: colors.surface,
-});
-
 export function Section({
   title,
   footer,
@@ -59,7 +51,7 @@ export function Section({
   footer?: string;
   children: ReactNode;
 }) {
-  const { card } = useContext(CardSurface);
+  const ink = useInk();
   return (
     <View style={{ gap: 8 }}>
       {title ? (
@@ -68,7 +60,7 @@ export function Section({
           accessibilityRole="header"
           style={{
             ...type.headline,
-            color: colors.secondaryLabel,
+            color: ink.secondaryLabel,
             paddingHorizontal: space.lg,
           }}
         >
@@ -77,7 +69,7 @@ export function Section({
       ) : null}
       <View
         style={{
-          backgroundColor: card,
+          backgroundColor: ink.card,
           borderCurve: "continuous",
           borderRadius: radius.container,
           overflow: "hidden",
@@ -90,7 +82,7 @@ export function Section({
           selectable
           style={{
             ...type.footnote,
-            color: colors.secondaryLabel,
+            color: ink.secondaryLabel,
             paddingHorizontal: space.lg,
           }}
         >
@@ -139,10 +131,11 @@ export function Separator({
   inset?: number;
   trailingInset?: number;
 }) {
+  const ink = useInk();
   return (
     <View
       style={{
-        backgroundColor: colors.separator,
+        backgroundColor: ink.separator,
         height: 0.5,
         marginLeft: inset,
         marginRight: trailingInset,

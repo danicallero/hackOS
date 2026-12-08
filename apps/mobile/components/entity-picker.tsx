@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ScrollView, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
 import Swipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,8 +11,9 @@ import {
   EntityChoices,
   type PickerEntity,
 } from "@/components/entity-choices";
+import { useInk } from "@/components/form-ink";
 import { NativeFormSheet } from "@/components/native-form-sheet";
-import { CardSurface, FloatingGlassButton, Section, Separator } from "@/components/native-ui";
+import { FloatingGlassButton, Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SearchablePickerSheet, SearchField } from "@/components/searchable-picker";
@@ -64,19 +65,20 @@ const SEARCH_MIN = 2;
 const SEARCH_DELAY_MS = 250;
 
 function EntityText({ entity }: { entity: PickerEntity }) {
+  const ink = useInk();
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   return (
     <View style={{ flex: 1, gap: space.hair, minWidth: 0 }}>
       <Text
         numberOfLines={accessibilityText ? undefined : 1}
-        style={{ color: colors.label, fontSize: type.body.fontSize }}
+        style={{ color: ink.label, fontSize: type.body.fontSize }}
       >
         {entity.name}
       </Text>
       {entity.detail ? (
         <Text
           numberOfLines={1}
-          style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}
+          style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}
         >
           {entity.detail}
         </Text>
@@ -107,7 +109,7 @@ function SwipeToRemove({
   children: ReactNode;
 }) {
   const swipeable = useRef<SwipeableMethods>(null);
-  const { row } = useContext(CardSurface);
+  const { row } = useInk();
   return (
     <Swipeable
       ref={swipeable}
@@ -194,6 +196,7 @@ export function EntityPicker({
   emptyLabel?: string;
 }) {
   const { t } = useLocale();
+  const ink = useInk();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<Error | null>(null);
@@ -302,7 +305,7 @@ export function EntityPicker({
         )}
         {items.length === 0 && emptyLabel ? (
           <View style={{ paddingHorizontal: space.lg, paddingBottom: space.md }}>
-            <Text style={{ color: colors.secondaryLabel, fontSize: type.compact.fontSize }}>
+            <Text style={{ color: ink.secondaryLabel, fontSize: type.compact.fontSize }}>
               {emptyLabel}
             </Text>
           </View>

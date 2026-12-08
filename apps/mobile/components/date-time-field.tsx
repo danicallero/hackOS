@@ -2,6 +2,7 @@ import DateTimePicker from "@react-native-community/datetimepicker";
 import { useMemo, useState } from "react";
 import { Modal, Platform, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useInk } from "@/components/form-ink";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { type WheelOption, WheelPicker } from "@/components/wheel-picker";
@@ -390,6 +391,7 @@ export function DateTimeValueRow({
   open: boolean;
   onToggle: () => void;
 }) {
+  const ink = useInk();
   const timeZone = useEventTimeZone();
   const { language } = useLocale();
   const text = timeOnly
@@ -420,15 +422,16 @@ export function DateTimeValueRow({
       >
         <Text
           numberOfLines={1}
-          style={{ color: colors.secondaryLabel, flexShrink: 1, fontSize: type.body.fontSize }}
+          style={{ color: ink.secondaryLabel, flexShrink: 1, fontSize: type.body.fontSize }}
         >
           {label}
         </Text>
-        <Text style={{ color: colors.label, fontSize: type.body.fontSize }}>{text}</Text>
+        <Text style={{ color: ink.label, fontSize: type.body.fontSize }}>{text}</Text>
       </PressableFeedback>
       {open ? (
         <DateTimePicker
           display="spinner"
+          themeVariant={ink.scheme}
           minimumDate={minimumDate ? toPickerDate(minimumDate, timeZone) : undefined}
           mode="datetime"
           onValueChange={(_, date) => date && onChange(fromPickerDate(date, timeZone))}

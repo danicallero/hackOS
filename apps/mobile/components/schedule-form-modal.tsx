@@ -6,19 +6,12 @@ import {
 import type { Language } from "@hackos/shared/locale";
 import { roleAudienceId } from "@hackos/shared/schedule-form";
 import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import {
-  LayoutAnimation,
-  type ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  useColorScheme,
-  View,
-} from "react-native";
+import { LayoutAnimation, type ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { ActivityBackdrop, ActivityHero } from "@/components/activity-hero";
 import { CrossFade } from "@/components/cross-fade";
 import { DateTimeField, DateTimeValueRow } from "@/components/date-time-field";
 import { EntityPicker, type PickerEntity, personEntity } from "@/components/entity-picker";
+import { BACKDROP_INK, useInk } from "@/components/form-ink";
 import { FormModalShell } from "@/components/form-modal-sections";
 import { Separator } from "@/components/native-ui";
 import {
@@ -71,6 +64,7 @@ const TIMELINE_RAIL = 28;
 
 /** A label with its control at the trailing edge, as Calendar lays out Starts, Ends and Repeat. */
 function InlineRow({ label, children }: { label: string; children: ReactNode }) {
+  const ink = useInk();
   return (
     <View
       style={{
@@ -84,7 +78,7 @@ function InlineRow({ label, children }: { label: string; children: ReactNode }) 
     >
       <Text
         numberOfLines={1}
-        style={{ color: colors.secondaryLabel, flexShrink: 1, fontSize: type.body.fontSize }}
+        style={{ color: ink.secondaryLabel, flexShrink: 1, fontSize: type.body.fontSize }}
       >
         {label}
       </Text>
@@ -99,9 +93,10 @@ function InlineRow({ label, children }: { label: string; children: ReactNode }) 
 
 /** The timeline mark in a Start/End row's rail: a filled dot with a dotted tail, then a ring. */
 function TimelineMarker({ kind }: { kind: "start" | "end" }) {
+  const ink = useInk();
   const center = 28;
   const tail = {
-    borderColor: colors.tertiaryLabel,
+    borderColor: ink.tertiaryLabel,
     borderLeftWidth: 1.5,
     borderStyle: "dotted",
     position: "absolute",
@@ -121,14 +116,14 @@ function TimelineMarker({ kind }: { kind: "start" | "end" }) {
         style={
           kind === "start"
             ? {
-                backgroundColor: colors.tertiaryLabel,
+                backgroundColor: ink.tertiaryLabel,
                 borderRadius: radius.full,
                 height: 10,
                 marginTop: center - 5,
                 width: 10,
               }
             : {
-                borderColor: colors.tertiaryLabel,
+                borderColor: ink.tertiaryLabel,
                 borderRadius: radius.full,
                 borderWidth: 1.5,
                 height: 10,
@@ -214,6 +209,7 @@ function FieldRow({
   top?: boolean;
   children: ReactNode;
 }) {
+  const ink = useInk();
   return (
     <View
       accessible={false}
@@ -231,7 +227,7 @@ function FieldRow({
       </View>
       {stacked ? (
         <View style={{ flex: 1, gap: space.sm }}>
-          <Text style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}>
+          <Text style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}>
             {label}
           </Text>
           {children}
@@ -338,7 +334,6 @@ export function ScheduleFormModal({
   const [translating, setTranslating] = useState(false);
   const [editLanguage, setEditLanguage] = useState<Language>(accountLanguage);
   const [sheet, setSheet] = useState<OptionSheetKind | null>(null);
-  const dark = useColorScheme() === "dark";
   const [descriptionOpen, setDescriptionOpen] = useState(false);
   const [openDateRow, setOpenDateRow] = useState<"start" | "end" | "publish" | null>(null);
 
@@ -596,9 +591,9 @@ export function ScheduleFormModal({
     <CrossFade
       render={(type) => (
         <>
-          <ActivityBackdrop dark={dark} type={type} />
+          <ActivityBackdrop dark rich type={type} />
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}>
-            <ActivityHero dark={dark} type={type} />
+            <ActivityHero dark type={type} />
           </View>
         </>
       )}
@@ -606,6 +601,8 @@ export function ScheduleFormModal({
       value={values.type}
     />
   );
+
+  const sheetBackdrop = <ActivityBackdrop dark rich type={values.type} />;
 
   const sheets = (
     <>
@@ -623,6 +620,7 @@ export function ScheduleFormModal({
 
       {sheet === "audience" ? (
         <OptionSheet
+          backdrop={sheetBackdrop}
           icon="person.2"
           title={t("scheduleFilterAudience")}
           onClose={() => setSheet(null)}
@@ -642,6 +640,7 @@ export function ScheduleFormModal({
 
       {sheet === "publishing" ? (
         <OptionSheet
+          backdrop={sheetBackdrop}
           icon="globe"
           title={t("schedulePublishingLabel")}
           onClose={() => setSheet(null)}
@@ -696,6 +695,7 @@ export function ScheduleFormModal({
 
       {sheet === "attendance" ? (
         <OptionSheet
+          backdrop={sheetBackdrop}
           icon="person.crop.circle.badge.checkmark"
           title={t("scheduleRsvpAsk")}
           onClose={() => setSheet(null)}
@@ -760,9 +760,9 @@ export function ScheduleFormModal({
               onChangeText={setTitle}
               scrollEnabled={false}
               placeholder={t("scheduleTitleLabel")}
-              placeholderTextColor={colors.tertiaryLabel}
+              placeholderTextColor={BACKDROP_INK.tertiaryLabel}
               style={{
-                color: colors.label,
+                color: BACKDROP_INK.label,
                 flex: 1,
                 fontSize: type.title.fontSize,
                 fontWeight: "700",
@@ -808,8 +808,13 @@ export function ScheduleFormModal({
                 setValues((current) => ({ ...current, location: location || null }))
               }
               placeholder={t("scheduleLocationLabel")}
-              placeholderTextColor={colors.tertiaryLabel}
-              style={{ color: colors.label, flex: 1, fontSize: type.body.fontSize, minHeight: 44 }}
+              placeholderTextColor={BACKDROP_INK.tertiaryLabel}
+              style={{
+                color: BACKDROP_INK.label,
+                flex: 1,
+                fontSize: type.body.fontSize,
+                minHeight: 44,
+              }}
               value={values.location ?? ""}
             />
           </FieldRow>
@@ -903,9 +908,9 @@ export function ScheduleFormModal({
                 setValues((current) => ({ ...current, contactNote: contactNote || null }))
               }
               placeholder={t("scheduleContactNoteLabel")}
-              placeholderTextColor={colors.tertiaryLabel}
+              placeholderTextColor={BACKDROP_INK.tertiaryLabel}
               style={{
-                color: colors.label,
+                color: BACKDROP_INK.label,
                 flex: 1,
                 fontSize: type.body.fontSize,
                 minHeight: 44,
@@ -922,9 +927,9 @@ export function ScheduleFormModal({
                 setValues((current) => ({ ...current, notes: notes || null }))
               }
               placeholder={t("scheduleNotesLabel")}
-              placeholderTextColor={colors.tertiaryLabel}
+              placeholderTextColor={BACKDROP_INK.tertiaryLabel}
               style={{
-                color: colors.label,
+                color: BACKDROP_INK.label,
                 flex: 1,
                 fontSize: type.body.fontSize,
                 lineHeight: 22,

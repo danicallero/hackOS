@@ -856,15 +856,12 @@ function RootLayoutNav({
           <Stack.Screen
             name="form-screen"
             options={{
-              // A full-screen page rising from the bottom, dismissed by swiping down; it paints its
-              // own backdrop and floating controls.
-              animation: "slide_from_bottom",
-              contentStyle: noSidePadding,
-              fullScreenGestureEnabled: true,
-              gestureDirection: "vertical",
-              gestureEnabled: true,
+              // The content is a card that animates and drags itself over the page below.
+              animation: "none",
+              contentStyle: [noSidePadding, { backgroundColor: "transparent" }],
+              gestureEnabled: false,
               headerShown: false,
-              presentation: "card",
+              presentation: "transparentModal",
             }}
           />
           <Stack.Screen
