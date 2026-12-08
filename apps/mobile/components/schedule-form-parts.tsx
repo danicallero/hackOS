@@ -377,6 +377,95 @@ export function OptionSheet({
   );
 }
 
+/**
+ * A full screen of lists and fields over the creator, with room to read and reorder them. Only
+ * its header drags the card down, so dragging a row never closes it.
+ */
+export function ListScreen({
+  ambient,
+  tint,
+  title,
+  onClose,
+  children,
+}: {
+  ambient: ReactNode;
+  /** The wash of a picker opened from here. */
+  tint: string;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <EditorScreen ambient={ambient} onClose={onClose}>
+      <InkContext.Provider value={{ ...BACKDROP_INK, sheetTint: tint }}>
+        <ListScreenBody title={title} onClose={onClose}>
+          {children}
+        </ListScreenBody>
+      </InkContext.Provider>
+    </EditorScreen>
+  );
+}
+
+function ListScreenBody({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const ink = useInk();
+  const { t } = useLocale();
+  const insets = useSafeAreaInsets();
+  const chromeTop = insets.top + space.sm;
+  const [dragging, setDragging] = useState(false);
+  return (
+    <View style={{ flex: 1 }}>
+      <CardDragArea>
+        <View collapsable={false} style={{ height: chromeTop + 44, paddingTop: chromeTop }}>
+          <Text
+            accessibilityRole="header"
+            numberOfLines={1}
+            style={{
+              ...type.headline,
+              color: ink.label,
+              lineHeight: 44,
+              marginHorizontal: 72,
+              textAlign: "center",
+            }}
+          >
+            {title}
+          </Text>
+        </View>
+      </CardDragArea>
+      <ScrollView
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode="interactive"
+        keyboardShouldPersistTaps="handled"
+        scrollEnabled={!dragging}
+        contentContainerStyle={{
+          gap: space.xl,
+          padding: space.lg,
+          paddingBottom: Math.max(space.xxxl, insets.bottom + space.lg),
+          paddingTop: space.xl,
+        }}
+      >
+        <SortableScrollLock.Provider value={setDragging}>{children}</SortableScrollLock.Provider>
+      </ScrollView>
+      <FloatingGlassButton
+        top={chromeTop}
+        side="left"
+        icon="chevron.left"
+        colorScheme={ink.scheme}
+        tintColor={ink.label}
+        accessibilityLabel={t("close")}
+        onPress={onClose}
+      />
+    </View>
+  );
+}
+
 /** A full-screen editor over the creator: a card rising from the bottom, on the same backdrop. */
 export function EditorScreen({
   ambient,
