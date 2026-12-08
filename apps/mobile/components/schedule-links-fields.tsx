@@ -33,7 +33,6 @@ export function SpeakersField({
   );
   return (
     <EntityPicker
-      bare
       title={t("scheduleSpeakersLabel")}
       addLabel={t("pickerAddSpeaker")}
       searchPlaceholder={t("scheduleOwnerSearchPlaceholder")}
@@ -96,7 +95,7 @@ export type Companies = ReturnType<typeof useCompanies>;
 
 /** Companies linked to an activity, chosen from the staff list. */
 export function CompaniesField({
-  companies: { options },
+  companies: { options, available },
   enterpriseIds,
   onChange,
 }: {
@@ -109,9 +108,9 @@ export function CompaniesField({
     () => ({ type: "options" as const, options: options?.map(companyOption) ?? null }),
     [options],
   );
+  if (!available) return null;
   return (
     <EntityPicker
-      bare
       title={t("scheduleCompaniesLabel")}
       addLabel={t("pickerAddCompany")}
       searchPlaceholder={t("scheduleCompaniesLabel")}

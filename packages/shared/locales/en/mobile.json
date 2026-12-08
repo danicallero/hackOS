@@ -185,6 +185,8 @@
   "scheduleDate": "Date",
   "scheduleLocation": "Location",
   "scheduleDescription": "Description",
+  "scheduleSpeakersCompanies": "Speakers and companies",
+  "scheduleAttendanceLabel": "Attendance",
   "scheduleStaffInformation": "Staff information",
   "scheduleRsvpAttending": "RSVP: yes",
   "scheduleType": "Type",

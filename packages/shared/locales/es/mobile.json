@@ -185,6 +185,8 @@
   "scheduleDate": "Fecha",
   "scheduleLocation": "Ubicación",
   "scheduleDescription": "Descripción",
+  "scheduleSpeakersCompanies": "Ponentes y empresas",
+  "scheduleAttendanceLabel": "Asistencia",
   "scheduleStaffInformation": "Información para el staff",
   "scheduleRsvpAttending": "RSVP: sí",
   "scheduleType": "Tipo",

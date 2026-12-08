@@ -178,6 +178,7 @@ describe("entity picker (H48, H50, H59)", () => {
         onReorder={onReorder}
       />,
     );
+    await fireEvent.press(screen.getByLabelText("pickerReorder"));
     await fireEvent(screen.getByLabelText("pickerReorder: Grace H"), "accessibilityAction", {
       nativeEvent: { actionName: "moveUp" },
     });

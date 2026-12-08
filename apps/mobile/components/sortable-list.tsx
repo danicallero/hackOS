@@ -39,11 +39,12 @@ export interface SortableHandleText {
   moveDown: string;
 }
 
-/** Width of the leading drag handle, for callers' separator insets. */
+/** Width of the drag handle, for callers' separator insets. */
 export const SORTABLE_HANDLE_WIDTH = 44;
 
 /**
- * Rows reordered by dragging their leading handle, away from the side a thumb scrolls with, (or with the VoiceOver move actions). Every
+ * Rows reordered by dragging their handle (or with the VoiceOver move actions). The handle leads,
+ * away from the side a thumb scrolls with, unless the list is in a mode only for reordering. Every
  * row has the same `height`, so a drag maps to a slot by division.
  */
 export function SortableList<K extends string>({
@@ -55,17 +56,19 @@ export function SortableList<K extends string>({
   separatorInset,
   separateFirst = false,
   rowStyle,
+  handleSide = "leading",
 }: {
   keys: readonly K[];
   height: number;
   onReorder: (order: K[]) => void;
-  /** The row's content, laid out after the handle. */
+  /** The row's content, laid out beside the handle. */
   renderRow: (key: K) => ReactNode;
   handleText: (key: K, index: number) => SortableHandleText;
   separatorInset: number;
   /** The list follows another row, so the first one has a separator too. */
   separateFirst?: boolean;
   rowStyle?: ViewStyle;
+  handleSide?: "leading" | "trailing";
 }) {
   const orderKey = keys.join(",");
   const slots = useSharedValue<Slots>(slotsOf(keys));
@@ -99,6 +102,7 @@ export function SortableList<K extends string>({
           separatorInset={separatorInset}
           separateFirst={separateFirst}
           rowStyle={rowStyle}
+          handleSide={handleSide}
           onMove={(delta) => onReorder(moveKey(keys, key, delta))}
           onDragStart={() => lockScroll(true)}
           onDrop={drop}
@@ -121,6 +125,7 @@ function SortableRow({
   separatorInset,
   separateFirst,
   rowStyle,
+  handleSide,
   onMove,
   onDragStart,
   onDrop,
@@ -137,6 +142,7 @@ function SortableRow({
   separatorInset: number;
   separateFirst: boolean;
   rowStyle?: ViewStyle;
+  handleSide: "leading" | "trailing";
   onMove: (delta: number) => void;
   onDragStart: () => void;
   onDrop: (slots: Slots) => void;
@@ -243,6 +249,7 @@ function SortableRow({
         ]}
       />
       <View style={[{ alignItems: "center", flex: 1, flexDirection: "row" }, rowStyle]}>
+        {handleSide === "trailing" ? children : null}
         <GestureDetector gesture={pan}>
           <View
             accessible
@@ -268,7 +275,7 @@ function SortableRow({
             />
           </View>
         </GestureDetector>
-        {children}
+        {handleSide === "leading" ? children : null}
       </View>
     </Animated.View>
   );

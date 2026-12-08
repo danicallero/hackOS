@@ -20,15 +20,16 @@ import {
   type PickerEntity,
 } from "@/components/entity-choices";
 import { type Ink, InkContext, useInk } from "@/components/form-ink";
+import { GlassView } from "@/components/glass-view";
 import { NativeFormSheet } from "@/components/native-form-sheet";
 import { FloatingGlassButton, Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SearchablePickerSheet, SearchField } from "@/components/searchable-picker";
-import { SORTABLE_HANDLE_WIDTH, SortableList } from "@/components/sortable-list";
+import { SortableList } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
-import { colors, space, type } from "@/theme";
+import { colors, radius, space, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
 export type { PickerEntity };
@@ -153,7 +154,6 @@ function SwipeToRemove({
   disabled,
   onRemove,
   contentStyle,
-  fill,
   children,
 }: {
   name: string;
@@ -161,8 +161,6 @@ function SwipeToRemove({
   disabled: boolean;
   onRemove: () => void;
   contentStyle?: ViewStyle;
-  /** Inside a sortable row the swipe area takes the space after the handle. */
-  fill?: boolean;
   children: ReactNode;
 }) {
   const swipeable = useRef<SwipeableMethods>(null);
@@ -171,7 +169,7 @@ function SwipeToRemove({
     <Swipeable
       ref={swipeable}
       enabled={!disabled}
-      containerStyle={fill ? { alignSelf: "stretch", flex: 1 } : { width: "100%" }}
+      containerStyle={{ width: "100%" }}
       friction={1}
       overshootRight={false}
       rightThreshold={REMOVE_ACTION_WIDTH / 2}
@@ -207,9 +205,9 @@ function SwipeToRemove({
 }
 
 /**
- * H48, H50, H59, H61: the one control for choosing accounts, companies and loose names. A grouped
- * card leads with an accent "Add…" row, then lists what is chosen with an avatar, name and detail;
- * "Add…" opens a sheet with search where a tap chooses or un-chooses. With `onAddText`, a name that
+ * H48, H50, H59, H61: the one control for choosing accounts, companies and loose names. The
+ * heading carries add and, where order matters, reorder; the card lists what is chosen with an
+ * avatar, name and detail, and holds the add row while it is empty. Adding opens a sheet with search where a tap chooses or un-chooses. With `onAddText`, a name that
  * has no account can be typed and added too. Handlers may be async: the row shows progress and a
  * failure is reported in the card.
  */
@@ -224,7 +222,6 @@ export function EntityPicker({
   onRemove,
   onReorder,
   emptyLabel,
-  bare = false,
 }: {
   title: string;
   addLabel: string;
@@ -235,15 +232,16 @@ export function EntityPicker({
   /** Enables adding a typed name that is not an account. */
   onAddText?: (name: string) => void | Promise<void>;
   onRemove: (entity: PickerEntity) => void | Promise<void>;
-  /** Enables the drag handles: the list order is meaningful (speakers). */
+  /** Enables reordering: the list order is meaningful (speakers). */
   onReorder?: (order: PickerEntity[]) => void;
   emptyLabel?: string;
-  /** The surface around it already names it, so the card carries no heading. */
-  bare?: boolean;
 }) {
   const { t } = useLocale();
   const ink = useInk();
   const [open, setOpen] = useState(false);
+  const [sorting, setSorting] = useState(false);
+  const sortable = Boolean(onReorder) && items.length > 1;
+  const reordering = sortable && sorting;
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<Error | null>(null);
 
@@ -272,11 +270,10 @@ export function EntityPicker({
       ) : null}
     </>
   );
-  const removable = (entity: PickerEntity, content: ReactNode, style?: ViewStyle, fill = false) => (
+  const removable = (entity: PickerEntity, content: ReactNode, style?: ViewStyle) => (
     <SwipeToRemove
       name={entity.name}
       contentStyle={style}
-      fill={fill}
       label={`${t("pickerRemove")}: ${entity.name}`}
       disabled={pending !== null || entity.locked === true}
       onRemove={() => void run(`remove:${entity.key}`, () => onRemove(entity))}
@@ -284,85 +281,143 @@ export function EntityPicker({
       {content}
     </SwipeToRemove>
   );
+  const headerButton = (
+    icon: "arrow.up.arrow.down" | "plus" | "checkmark",
+    label: string,
+    onPress: () => void,
+  ) => (
+    <PressableFeedback
+      feedback="opacity"
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={{ alignItems: "center", height: 44, justifyContent: "center", width: 48 }}
+    >
+      <SymbolView accessible={false} name={icon} size={20} tintColor={ink.label} />
+    </PressableFeedback>
+  );
 
   return (
     <>
-      <Section title={bare ? undefined : title}>
-        <PressableFeedback
-          feedback="row"
-          accessibilityRole="button"
-          accessibilityLabel={addLabel}
-          onPress={() => setOpen(true)}
+      <View style={{ gap: space.sm }}>
+        <View
           style={{
             alignItems: "center",
             flexDirection: "row",
             gap: space.md,
-            minHeight: 52,
-            // Over the avatars, which a reorderable list starts after the drag handle.
-            paddingLeft: onReorder && items.length ? SORTABLE_HANDLE_WIDTH : space.lg,
-            paddingRight: space.lg,
+            minHeight: 44,
+            paddingLeft: space.lg,
           }}
         >
-          <View style={{ alignItems: "center", width: items.length ? AVATAR : 20 }}>
-            <SymbolView
-              accessible={false}
-              name="plus"
-              size={22}
-              tintColor={colors.accent}
-              weight="regular"
-            />
-          </View>
-          <Text style={{ color: colors.accent, fontSize: type.body.fontSize }}>{addLabel}</Text>
-        </PressableFeedback>
-        {onReorder ? (
-          <SortableList
-            keys={items.map((entity) => entity.key)}
-            height={rowHeight}
-            separatorInset={SORTABLE_HANDLE_WIDTH + AVATAR + space.md}
-            separateFirst
-            onReorder={(order) =>
-              onReorder(order.flatMap((key) => items.filter((entity) => entity.key === key)))
-            }
-            handleText={(key, index) => ({
-              label: `${t("pickerReorder")}: ${items.find((e) => e.key === key)?.name ?? ""}`,
-              position: `${index + 1}/${items.length}`,
-              moveUp: t("scheduleMoveUp"),
-              moveDown: t("scheduleMoveDown"),
-            })}
-            renderRow={(key) => {
-              const entity = items.find((candidate) => candidate.key === key);
-              return entity
-                ? removable(entity, chosenRow(entity), { flex: 1, minHeight: rowHeight }, true)
-                : null;
-            }}
-          />
-        ) : (
-          items.map((entity) => (
-            <View key={entity.key}>
-              <Separator
-                inset={entity.kind === "plain" ? space.lg : space.lg + AVATAR + space.md}
-              />
-              {removable(entity, chosenRow(entity), {
-                minHeight: 56,
+          <Text
+            accessibilityRole="header"
+            style={{ ...type.headline, color: ink.secondaryLabel, flex: 1 }}
+          >
+            {title}
+          </Text>
+          {items.length ? (
+            <GlassView
+              colorScheme={ink.scheme}
+              glassEffectStyle="regular"
+              isInteractive
+              style={{ borderRadius: radius.full, flexDirection: "row" }}
+            >
+              {reordering ? (
+                headerButton("checkmark", t("confirm"), () => setSorting(false))
+              ) : (
+                <>
+                  {sortable
+                    ? headerButton("arrow.up.arrow.down", t("pickerReorder"), () =>
+                        setSorting(true),
+                      )
+                    : null}
+                  {headerButton("plus", addLabel, () => setOpen(true))}
+                </>
+              )}
+            </GlassView>
+          ) : null}
+        </View>
+        <Section>
+          {items.length === 0 ? (
+            <PressableFeedback
+              feedback="row"
+              accessibilityRole="button"
+              accessibilityLabel={addLabel}
+              onPress={() => setOpen(true)}
+              style={{
+                alignItems: "center",
+                flexDirection: "row",
+                gap: space.md,
+                minHeight: 52,
                 paddingHorizontal: space.lg,
-                paddingVertical: space.xs,
+              }}
+            >
+              <SymbolView accessible={false} name="plus" size={20} tintColor={ink.label} />
+              <Text style={{ color: ink.label, fontSize: type.body.fontSize }}>{addLabel}</Text>
+            </PressableFeedback>
+          ) : null}
+          {reordering && onReorder ? (
+            <SortableList
+              keys={items.map((entity) => entity.key)}
+              height={rowHeight}
+              handleSide="trailing"
+              separatorInset={space.lg + AVATAR + space.md}
+              onReorder={(order) =>
+                onReorder(order.flatMap((key) => items.filter((entity) => entity.key === key)))
+              }
+              handleText={(key, index) => ({
+                label: `${t("pickerReorder")}: ${items.find((e) => e.key === key)?.name ?? ""}`,
+                position: `${index + 1}/${items.length}`,
+                moveUp: t("scheduleMoveUp"),
+                moveDown: t("scheduleMoveDown"),
               })}
+              renderRow={(key) => {
+                const entity = items.find((candidate) => candidate.key === key);
+                return entity ? (
+                  <View
+                    style={{
+                      alignItems: "center",
+                      flex: 1,
+                      flexDirection: "row",
+                      gap: space.md,
+                      paddingLeft: space.lg,
+                    }}
+                  >
+                    {chosenRow(entity)}
+                  </View>
+                ) : null;
+              }}
+            />
+          ) : (
+            items.map((entity, index) => (
+              <View key={entity.key}>
+                {index === 0 ? null : (
+                  <Separator
+                    inset={entity.kind === "plain" ? space.lg : space.lg + AVATAR + space.md}
+                  />
+                )}
+                {removable(entity, chosenRow(entity), {
+                  minHeight: rowHeight,
+                  paddingHorizontal: space.lg,
+                  paddingVertical: space.xs,
+                })}
+              </View>
+            ))
+          )}
+          {items.length === 0 && emptyLabel ? (
+            <View style={{ paddingHorizontal: space.lg, paddingBottom: space.md }}>
+              <Text style={{ color: ink.secondaryLabel, fontSize: type.compact.fontSize }}>
+                {emptyLabel}
+              </Text>
             </View>
-          ))
-        )}
-        {items.length === 0 && emptyLabel ? (
-          <View style={{ paddingHorizontal: space.lg, paddingBottom: space.md }}>
-            <Text style={{ color: ink.secondaryLabel, fontSize: type.compact.fontSize }}>
-              {emptyLabel}
-            </Text>
-          </View>
-        ) : null}
-        {error ? (
-          <View style={{ padding: space.lg }}>
-            <RequestFeedback error={error} />
-          </View>
-        ) : null}
-      </Section>
+          ) : null}
+          {error ? (
+            <View style={{ padding: space.lg }}>
+              <RequestFeedback error={error} />
+            </View>
+          ) : null}
+        </Section>
+      </View>
       {open ? (
         <EntityPickerSheet
           title={title}

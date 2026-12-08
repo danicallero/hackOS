@@ -70,14 +70,7 @@ import { colors, radius, space, type } from "@/theme";
 
 const LANGUAGES: Language[] = ["es", "gl", "en"];
 
-type OptionSheetKind =
-  | "audience"
-  | "publishing"
-  | "attendance"
-  | "speakers"
-  | "companies"
-  | "owners"
-  | "staff";
+type OptionSheetKind = "audience" | "publishing" | "attendance" | "people" | "staff";
 
 /** What a row shows of a chosen list: the first, and how many more. */
 const firstAndMore = (names: string[]) =>
@@ -659,6 +652,10 @@ export function ScheduleFormModal({
   // Android's modal has no glass behind it, so its wash is solid.
   const sheetTint = activityTint(values.type, process.env.EXPO_OS === "ios" ? 0.6 : 1);
 
+  const peopleLabel = t(
+    companies.available ? "scheduleSpeakersCompanies" : "scheduleSpeakersLabel",
+  );
+
   const sheets = (
     <>
       {descriptionOpen ? (
@@ -673,24 +670,9 @@ export function ScheduleFormModal({
         </EditorScreen>
       ) : null}
 
-      {sheet === "speakers" ? (
-        <OptionSheet
-          tint={sheetTint}
-          icon="mic"
-          title={t("scheduleSpeakersLabel")}
-          onClose={() => setSheet(null)}
-        >
+      {sheet === "people" ? (
+        <OptionSheet tint={sheetTint} icon="mic" title={peopleLabel} onClose={() => setSheet(null)}>
           <SpeakersField speakers={speakers} onChange={setSpeakers} />
-        </OptionSheet>
-      ) : null}
-
-      {sheet === "companies" ? (
-        <OptionSheet
-          tint={sheetTint}
-          icon="building.2"
-          title={t("scheduleCompaniesLabel")}
-          onClose={() => setSheet(null)}
-        >
           <CompaniesField
             companies={companies}
             enterpriseIds={enterpriseIds}
@@ -699,24 +681,14 @@ export function ScheduleFormModal({
         </OptionSheet>
       ) : null}
 
-      {sheet === "owners" ? (
-        <OptionSheet
-          tint={sheetTint}
-          icon="person.badge.key.fill"
-          title={t("scheduleOwnersLabel")}
-          onClose={() => setSheet(null)}
-        >
-          <OwnersField owners={owners} onChange={setOwners} scheduleId={scheduleId} />
-        </OptionSheet>
-      ) : null}
-
       {sheet === "staff" ? (
         <OptionSheet
           tint={sheetTint}
-          icon="note.text"
+          icon="person.badge.key.fill"
           title={t("scheduleStaffInformation")}
           onClose={() => setSheet(null)}
         >
+          <OwnersField owners={owners} onChange={setOwners} scheduleId={scheduleId} />
           <GlassSection>
             <FieldRow
               icon="person.crop.circle.badge.questionmark"
@@ -836,6 +808,16 @@ export function ScheduleFormModal({
               />
             </GlassSection>
           ) : null}
+          <GlassSection>
+            <SwitchRow
+              icon="bell.badge"
+              label={t("scheduleLiveActivityLabel")}
+              onChange={(liveActivityAudience) =>
+                setValues((current) => ({ ...current, liveActivityAudience }))
+              }
+              value={values.liveActivityAudience === true}
+            />
+          </GlassSection>
         </OptionSheet>
       ) : null}
 
@@ -843,9 +825,18 @@ export function ScheduleFormModal({
         <OptionSheet
           tint={sheetTint}
           icon="person.crop.circle.badge.checkmark"
-          title={t("scheduleRsvpAsk")}
+          title={t("scheduleAttendanceLabel")}
           onClose={() => setSheet(null)}
         >
+          <GlassSection>
+            <SwitchRow
+              disabled={isMealActivityKind(values.type)}
+              icon="qrcode.viewfinder"
+              label={t("scheduleRequiresScanLabel")}
+              onChange={(requiresScan) => setValues((current) => ({ ...current, requiresScan }))}
+              value={isMealActivityKind(values.type) || values.requiresScan}
+            />
+          </GlassSection>
           <GlassSection>
             <SwitchRow
               icon="person.crop.circle.badge.checkmark"
@@ -993,66 +984,39 @@ export function ScheduleFormModal({
             value={publishingLabel}
           />
           <Separator inset={space.lg + FIELD_ICON_SLOT} />
-          <SwitchRow
-            disabled={isMealActivityKind(values.type)}
-            icon="qrcode.viewfinder"
-            label={t("scheduleRequiresScanLabel")}
-            onChange={(requiresScan) => setValues((current) => ({ ...current, requiresScan }))}
-            value={isMealActivityKind(values.type) || values.requiresScan}
-          />
-          <Separator inset={space.lg + FIELD_ICON_SLOT} />
-          <SwitchRow
-            icon="bell.badge"
-            label={t("scheduleLiveActivityLabel")}
-            onChange={(liveActivityAudience) =>
-              setValues((current) => ({ ...current, liveActivityAudience }))
-            }
-            value={values.liveActivityAudience === true}
-          />
-          <Separator inset={space.lg + FIELD_ICON_SLOT} />
           <OptionRow
             icon="person.crop.circle.badge.checkmark"
-            label={t("scheduleRsvpAsk")}
+            label={t("scheduleAttendanceLabel")}
             onPress={() => setSheet("attendance")}
-            value={rsvpEnabled ? roleNames(rsvpRoleIds) : undefined}
+            value={[
+              rsvpEnabled ? "RSVP" : null,
+              isMealActivityKind(values.type) || values.requiresScan ? "QR" : null,
+            ]
+              .filter(Boolean)
+              .join(", ")}
           />
-        </GlassSection>
-
-        <GlassSection>
+          <Separator inset={space.lg + FIELD_ICON_SLOT} />
           <OptionRow
             icon="mic"
-            label={t("scheduleSpeakersLabel")}
-            onPress={() => setSheet("speakers")}
-            value={firstAndMore(speakers.map((speaker) => speaker.name))}
+            label={peopleLabel}
+            onPress={() => setSheet("people")}
+            value={firstAndMore([
+              ...speakers.map((speaker) => speaker.name),
+              ...(companies.options ?? [])
+                .filter((company) => enterpriseIds.includes(company.id))
+                .map((company) => company.name),
+            ])}
           />
-          {companies.available ? (
-            <>
-              <Separator inset={space.lg + FIELD_ICON_SLOT} />
-              <OptionRow
-                icon="building.2"
-                label={t("scheduleCompaniesLabel")}
-                onPress={() => setSheet("companies")}
-                value={firstAndMore(
-                  (companies.options ?? [])
-                    .filter((company) => enterpriseIds.includes(company.id))
-                    .map((company) => company.name),
-                )}
-              />
-            </>
-          ) : null}
           <Separator inset={space.lg + FIELD_ICON_SLOT} />
           <OptionRow
             icon="person.badge.key.fill"
-            label={t("scheduleOwnersLabel")}
-            onPress={() => setSheet("owners")}
-            value={firstAndMore(owners.map(ownerName))}
-          />
-          <Separator inset={space.lg + FIELD_ICON_SLOT} />
-          <OptionRow
-            icon="note.text"
             label={t("scheduleStaffInformation")}
             onPress={() => setSheet("staff")}
-            value={values.contactNote ?? plainPreview(values.notes ?? "")}
+            value={
+              firstAndMore(owners.map(ownerName)) ??
+              values.contactNote ??
+              plainPreview(values.notes ?? "")
+            }
           />
         </GlassSection>
 
@@ -1204,7 +1168,6 @@ function OwnersField({
 
   return (
     <EntityPicker
-      bare
       title={t("scheduleOwnersLabel")}
       addLabel={t("pickerAddCoordinator")}
       searchPlaceholder={t("scheduleOwnerSearchPlaceholder")}
