@@ -29,6 +29,21 @@ export function useAuthStops() {
   return dim ? backdropStops("talk", true) : DAY;
 }
 
+/** 0 to 1 and back, for as long as the screen is up: the idle motion of a backdrop's figure. */
+export function useDrift() {
+  const reducedMotion = useReducedMotion();
+  const drift = useSharedValue(0);
+  useEffect(() => {
+    if (reducedMotion) return;
+    drift.value = withRepeat(
+      withTiming(1, { duration: DRIFT_MS, easing: Easing.inOut(Easing.sin) }),
+      -1,
+      true,
+    );
+  }, [drift, reducedMotion]);
+  return drift;
+}
+
 /** The wash, with the app's mark large and faint in a top corner it travels between. */
 export function AuthBackdrop({ markSide }: { markSide: "left" | "right" }) {
   const { width } = useWindowDimensions();
@@ -42,16 +57,7 @@ export function AuthBackdrop({ markSide }: { markSide: "left" | "right" }) {
     side.value = reducedMotion ? target : withSpring(target, { dampingRatio: 0.9, duration: 700 });
   }, [markSide, reducedMotion, side]);
 
-  const drift = useSharedValue(0);
-
-  useEffect(() => {
-    if (reducedMotion) return;
-    drift.value = withRepeat(
-      withTiming(1, { duration: DRIFT_MS, easing: Easing.inOut(Easing.sin) }),
-      -1,
-      true,
-    );
-  }, [drift, reducedMotion]);
+  const drift = useDrift();
 
   const mark = useAnimatedStyle(() => ({
     transform: [

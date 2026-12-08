@@ -26,7 +26,7 @@ export function DietaryFields({
           onChange={(on) => setDietary((current) => current && setNoRestrictions(current, on))}
         />
       </Section>
-      {intolerances.length > 0 ? (
+      {!dietary.noRestrictions && intolerances.length > 0 ? (
         <Section title={t("accountFoodIntolerances")}>
           {intolerances.map((item, index) => (
             <View key={item.id}>
@@ -42,25 +42,26 @@ export function DietaryFields({
           ))}
         </Section>
       ) : null}
-      <Section title={t("accountDietaryNotes")} footer={t("dietaryDataHandlingNote")}>
-        <TextInput
-          accessibilityLabel={t("accountDietaryNotes")}
-          editable={!dietary.noRestrictions}
-          multiline
-          onChangeText={(notes) => setDietary((current) => current && { ...current, notes })}
-          placeholder={t("accountDietaryNotes")}
-          placeholderTextColor={colors.tertiaryLabel}
-          style={{
-            color: dietary.noRestrictions ? colors.tertiaryLabel : colors.label,
-            fontSize: type.callout.fontSize,
-            lineHeight: 22,
-            minHeight: 90,
-            padding: 16,
-            textAlignVertical: "top",
-          }}
-          value={dietary.notes}
-        />
-      </Section>
+      {dietary.noRestrictions ? null : (
+        <Section title={t("accountDietaryNotes")} footer={t("dietaryDataHandlingNote")}>
+          <TextInput
+            accessibilityLabel={t("accountDietaryNotes")}
+            multiline
+            onChangeText={(notes) => setDietary((current) => current && { ...current, notes })}
+            placeholder={t("accountDietaryNotes")}
+            placeholderTextColor={colors.tertiaryLabel}
+            style={{
+              color: colors.label,
+              fontSize: type.callout.fontSize,
+              lineHeight: 22,
+              minHeight: 90,
+              padding: 16,
+              textAlignVertical: "top",
+            }}
+            value={dietary.notes}
+          />
+        </Section>
+      )}
     </>
   );
 }

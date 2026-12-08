@@ -169,6 +169,19 @@ describe("OnboardingJourneyScreen", () => {
     );
   });
 
+  it("does not decide a step twice after going back to it", async () => {
+    mockHasPushDevice = false;
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    await fireEvent.press(await screen.findByLabelText("No thanks"));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    await fireEvent.press(screen.getByLabelText("No thanks"));
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(2));
+    expect(
+      mockApiFetch.mock.calls.filter(([path]) => path === "/api/me/onboarding/mentor_profile"),
+    ).toHaveLength(1);
+  });
+
   it("puts a step off with Later", async () => {
     await render(<OnboardingJourneyScreen />);
     await fireEvent.press(await screen.findByLabelText("Start"));

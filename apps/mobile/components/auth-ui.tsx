@@ -566,15 +566,19 @@ export function AuthLink({
   label,
   onPress,
   role = "link",
+  disabled,
 }: {
   label: string;
   onPress: () => void;
   role?: "link" | "button";
+  disabled?: boolean;
 }) {
   const ink = useInk();
   return (
     <PressableFeedback
+      accessibilityLabel={label}
       accessibilityRole={role}
+      disabled={disabled}
       feedback="opacity"
       onPress={onPress}
       style={{ alignSelf: "center", justifyContent: "center", minHeight: 44, paddingHorizontal: 4 }}
