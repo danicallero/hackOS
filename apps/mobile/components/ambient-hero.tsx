@@ -4,7 +4,8 @@ import { Image } from "expo-image";
 import { Platform, StyleSheet, View } from "react-native";
 import Animated, { type SharedValue, useAnimatedStyle } from "react-native-reanimated";
 import { apiImageSource } from "@/lib/directory";
-import { ambientVeil, heroTint, type RGB } from "@/lib/hero-tint";
+import { ambientVeil, heroTint, pageTint, type RGB } from "@/lib/hero-tint";
+import { useImageTint } from "@/lib/image-tint";
 
 /** The hero box: it starts above the content to cover the pull-down bounce. */
 const HERO_TOP = -300;
@@ -114,6 +115,31 @@ export function ImageHero({
         <View style={[StyleSheet.absoluteFill, { backgroundColor: ambientVeil(dark) }]} />
       </MaskedView>
     </Animated.View>
+  );
+}
+
+/**
+ * H44, H48: the rest of the page in the picture's color. A flat gradient: a blur this large
+ * under the scrolling content cost frames and legibility.
+ */
+export function ImageBackdrop({
+  uri,
+  dark,
+  fallback,
+}: {
+  uri: string | null | undefined;
+  dark: boolean;
+  fallback?: RGB;
+}) {
+  const { color } = useImageTint(uri);
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        StyleSheet.absoluteFill,
+        { experimental_backgroundImage: pageTint(color, dark, fallback) },
+      ]}
+    />
   );
 }
 

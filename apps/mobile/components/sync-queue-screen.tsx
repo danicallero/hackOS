@@ -6,6 +6,7 @@ import {
   ActionButton,
   EmptyState,
   InfoRow,
+  ROW_ICON_INSET,
   Section,
   Separator,
   StatusPill,
@@ -211,7 +212,7 @@ export default function SyncQueueScreen() {
             ...numberStyle,
           }}
         />
-        <Separator inset={48} />
+        <Separator inset={ROW_ICON_INSET} />
         <InfoRow
           icon="exclamationmark.triangle"
           label={t("scannerQueueNeedsAttention")}
@@ -221,14 +222,14 @@ export default function SyncQueueScreen() {
             ...numberStyle,
           }}
         />
-        <Separator inset={48} />
+        <Separator inset={ROW_ICON_INSET} />
         <InfoRow
           icon="checkmark.circle"
           label={t("scannerQueueConfirmed")}
           value={String(health.confirmed)}
           valueStyle={{ color: colors.success, ...numberStyle }}
         />
-        <Separator inset={48} />
+        <Separator inset={ROW_ICON_INSET} />
         <InfoRow
           icon="clock"
           label={t("scannerQueueLastSync")}

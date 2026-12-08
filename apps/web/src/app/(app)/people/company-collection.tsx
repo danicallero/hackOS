@@ -5,7 +5,6 @@ import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { LockKeyIcon } from "@phosphor-icons/react/dist/csr/LockKey";
-import { NotePencilIcon } from "@phosphor-icons/react/dist/csr/NotePencil";
 import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
 import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
@@ -32,7 +31,7 @@ import { initials } from "@/lib/initials";
 import { invalidateServerState, peekServerState, writeServerState } from "@/lib/server-state";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
-import { type DiaryMark, FavouritesToggle, NoteDialog, type SponsorCard } from "./diary-actions";
+import { type DiaryMark, FavouritesToggle, type SponsorCard } from "./diary-actions";
 import { type ChallengeName, Challenges } from "./person-row";
 
 /** One company of `GET /api/me/diary/sponsors` (#935). */
@@ -160,7 +159,6 @@ export function CompanyCollection({ nameOf }: { nameOf: ChallengeName }) {
   const [favouritesOnly, setFavouritesOnly] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
-  const [noteTarget, setNoteTarget] = useState<(DiaryMark & { title: string }) | null>(null);
   const [removeTarget, setRemoveTarget] = useState<CollectionItem | null>(null);
   const {
     data: collection,
@@ -193,7 +191,7 @@ export function CompanyCollection({ nameOf }: { nameOf: ChallengeName }) {
   }
 
   /** PATCH answers the whole diary entry; only the owner's marks are kept here. */
-  async function patchEntry(item: CollectionItem, body: { starred?: boolean; note?: string }) {
+  async function patchEntry(item: CollectionItem, body: { starred: boolean }) {
     if (!item.entry) return;
     const entry = item.entry;
     setBusyId(entry.id);
@@ -208,24 +206,10 @@ export function CompanyCollection({ nameOf }: { nameOf: ChallengeName }) {
         note: next.note,
         createdAt: entry.createdAt,
       });
-      return true;
     } catch (err) {
-      toast.error(
-        apiErrorText(err, t, t("diaryCouldNotSave")),
-        body.note !== undefined ? t("diaryNote") : t("diaryFavourite"),
-      );
-      return false;
+      toast.error(apiErrorText(err, t, t("diaryCouldNotSave")), t("diaryFavourite"));
     } finally {
       setBusyId(null);
-    }
-  }
-
-  async function saveNote(note: string) {
-    const item = collection?.items.find((candidate) => candidate.entry?.id === noteTarget?.id);
-    if (!item) return;
-    if (await patchEntry(item, { note })) {
-      setNoteTarget(null);
-      toast.success(t("diaryNoteSaved"), { compactTitle: t("diaryNote") });
     }
   }
 
@@ -360,19 +344,6 @@ export function CompanyCollection({ nameOf }: { nameOf: ChallengeName }) {
               <Button
                 type="button"
                 variant="outline"
-                disabled={busyId === open.entry.id}
-                onClick={() => {
-                  const entry = open.entry!;
-                  setOpenId(null);
-                  setNoteTarget({ ...entry, title: open.name });
-                }}
-              >
-                <NotePencilIcon aria-hidden="true" />
-                {open.entry.note ? t("diaryEditNote") : t("diaryAddNote")}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
                 aria-pressed={open.entry.starred}
                 disabled={busyId === open.entry.id}
                 onClick={() => void patchEntry(open, { starred: !open.entry!.starred })}
@@ -422,20 +393,9 @@ export function CompanyCollection({ nameOf }: { nameOf: ChallengeName }) {
               </p>
             )}
             {open.challenges.length > 0 && <Challenges entry={open} nameOf={nameOf} />}
-            {open.entry?.note && (
-              <p className="text-muted-foreground text-sm whitespace-pre-line wrap-break-word">
-                {open.entry.note}
-              </p>
-            )}
           </div>
         )}
       </Modal>
-      <NoteDialog
-        target={noteTarget}
-        pending={noteTarget !== null && busyId === noteTarget.id}
-        onClose={() => setNoteTarget(null)}
-        onSave={(note) => void saveNote(note)}
-      />
       <AlertModal
         open={removeTarget !== null}
         onOpenChange={(next) => {

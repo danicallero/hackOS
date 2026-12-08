@@ -4662,5 +4662,15 @@
   "inviteLinkAddsRoles": "Te otorga el rol {roles}",
   "orSeparator": "o",
   "inviteForOtherEmail": "Esta invitación es solo para {email}.",
-  "signOutAndSignIn": "Cerrar sesión e iniciar con ese correo"
+  "signOutAndSignIn": "Cerrar sesión e iniciar con ese correo",
+  "challenge": "Reto",
+  "talk": "Charla",
+  "activity": "Actividad",
+  "listSeeAll": "Ver todas",
+  "profileMoreCount": "+{count} más",
+  "scheduleStartsInLabel": "Empieza en",
+  "scheduleEndsInLabel": "acaba en",
+  "scheduleAddToCalendar": "Añadir al calendario",
+  "diaryCompanyVisitBooth": "Visita su stand para conseguirla",
+  "helpScheduleEmpty": "Todavía sin rellenar"
 }

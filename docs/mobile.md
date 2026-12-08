@@ -735,7 +735,7 @@ company (logo, name, website), description, public evaluation criteria and
 prizes from `GET /api/public/challenges`, plus a Projects row to the filtered
 gallery only once the gallery answers with projects for it (it is 403 before
 publication). A company's challenges open the same brief from the company page. Each project on a profile opens its page;
-the server decides who may read it. Company pages (`companies/[id]`) and person profiles open from a logo or avatar with the iOS zoom transition (`Link.AppleZoom` in `avatar-row.tsx` and the company rows; the profile's own logo/avatar is the `Link.AppleZoomTarget`): swipe from the edge or pull down to zoom back, and there is no grabber because they are pushed screens, not sheets. Their native bar stays transparent with no blur or title until the large name has scrolled under it. The challenge filter is the native filter menu (multi-select, kept open while choosing; the glass toolbar button is the only filter control) so it scales past a dozen challenges.
+the server decides who may read it. Company pages (`companies/[id]`) and person profiles open from a logo or avatar with the iOS zoom transition (`Link.AppleZoom` in `avatar-row.tsx` and the company rows; the profile's own logo/avatar is the `Link.AppleZoomTarget`): swipe from the edge or pull down to zoom back, and there is no grabber because they are pushed screens, not sheets. They draw their own bar: a soft blur once content passes under it, and the name beside the back button, on a wash of the page's ground, once the large name has scrolled away. The photo or logo colors the whole page. A company's page puts the logo, the favorite star and the website button on one line with the name under them (the star follows the name into the bar on glass; companies take no note here), then description, representatives, challenges and activities under the logo's blurred cover (page pieces: [`DESIGN.md` §12](./DESIGN.md#12-mobile-specifics)). A person's page reads the same however it is opened (contact, activity or help request), with the helper's availability whenever the help desk lets the reader see it: companies and talks first (upcoming before past, three at most with See all opening the rest in a glass sheet), then availability, categories (four, the rest in a glass sheet) and projects, each with its challenges under the company's logo. On a project, a team member who is one of the reader's contacts opens their profile (H18, #935). The challenge filter is the native filter menu (multi-select, kept open while choosing; the glass toolbar button is the only filter control) so it scales past a dozen challenges.
 
 Several projects list as one grouped row section (name, draft/submitted,
 chevron); the editor lists the chosen challenges (mandatory ones with a lock) and an
@@ -1124,19 +1124,11 @@ they are not device screenshots or proof of native toolbar behavior.
   targeted at that route's key, so a listener on the tab navigator never fires.
   There is no in-place
   expansion: every card always opens `app/schedule/[id].tsx` for the full
-  detail. Cards whose copy is long (`isScheduleCardTruncated`: a multi-line
-  description, >90 characters of it, or a >60-character title) clamp title
-  and description to two lines, capping the card's height; the chevron
-  affordance sits in the card's bottom-right corner (where the old "Show
-  more" toggle used to be). The timeline gutter draws one continuous line
-  per day: tight
-  spacing (`TIMELINE_GAP_AFTER_LABEL`) right after a time label, wider
-  spacing (`TIMELINE_GAP_BEFORE_LABEL`) as it approaches the next one, so
-  each label reads as anchored to the line above it with a beat of
-  anticipation before the next. The time gutter reserves 76pt and clamps its
-  labels to one line, keeping 12-hour meridiems such as `AM`/`PM` attached to
-  their time. Adjacent overlapping entries get a warning
-  glyph in the time gutter (`entriesOverlap`, `lib/schedule.ts`). The
+  detail, with the same zoom transition as profiles. The timeline
+  (`components/schedule-timeline.tsx`) draws one line per day with a node per
+  entry, coloured by category, and the cards carry title, kind, location and
+  linked companies (no speakers, no pictures). The list rests below the
+  transparent header through `components/header-inset-section-list.tsx`. The
   reminder bell sits absolutely positioned in the card's top-right corner
   (`hitSlop` — a 44pt touch box stretched the row and pulled the bell off the
   title, #374) and toggles the H59 per-category notification model
@@ -1210,8 +1202,8 @@ they are not device screenshots or proof of native toolbar behavior.
   `useRouterTabBarScrollBottomInset()` so UIKit's bottom safe area is not counted
   twice. The Add button
   (admin only) is a
-  floating glass FAB pinned bottom-right, mirroring the edit FAB on
-  `app/schedule/[id].tsx` and the scanner screen's torch button, rather than
+  floating glass FAB pinned bottom-right, mirroring the scanner screen's torch
+  button, rather than
   living in the header row. Admin rows are swipeable to reveal edit/delete
   (`components/schedule-swipe-row.tsx`); both the swipe's edit action and the
   Add button open `components/schedule-form-modal.tsx`, which mirrors the web
@@ -1252,26 +1244,25 @@ they are not device screenshots or proof of native toolbar behavior.
   and committed preference snapshots update mounted caches without triggering
   inbox/unread reloads. Covered by `test/ui/schedule-list.test.tsx`,
   `test/ui/schedule-swipe-row.test.tsx`, and `lib/notification-events.test.ts`.
-- `app/schedule/[id].tsx` — iOS uses the native large-title navigation bar
-  (`headerLargeTitle` + `headerTransparent` on the `schedule/[id]`
-  `Stack.Screen` in `app/_layout.tsx`, `contentInsetAdjustmentBehavior=
-  "automatic"` on the `ScrollView`): the activity title is the native title,
-  so it collapses into one tail-ellipsized line beside the system Back and
-  reminder controls. Android uses the same in-screen glass
-  chrome as the Schedule tab: a single-line, tail-ellipsized title with back
-  and reminder actions, clear of its status-bar inset, rather than the native
-  Material app bar. The Android header is pinned above the scroll view; the
-  initial content is inset below it, then scrolls naturally underneath it.
-  Staff details follow the schedule rules: staff-only items omit
-  scan/visibility/publish fields, and already-visible items omit the spent
-  publish date. On iOS, the reminder bell is a proper `headerRight` item and
-  back is an explicit localized chevron with a safe fallback for direct links;
-  on Android those actions live in the custom header. Admins get a floating
-  glass pencil (bottom-right,
-  clear of the home indicator) that opens the same `ScheduleFormModal` as the
-  list's swipe-to-edit. List cards visibly mark staff-only, sponsor-only, and
-  mentor-only activities when their audience is restricted to exactly that
-  group.
+- `app/schedule/[id].tsx` — iOS draws its own page over a category-tinted
+  backdrop (`components/activity-hero.tsx`): kind and large title, the company
+  byline when there is exactly one, the day, the start time in bold with the
+  end secondary, and the location. Within a day of the start it shows "Starts
+  in …"; while running, a pulsing "Live" with the time left
+  (`components/activity-status.tsx`); nothing once over. Glass back and action
+  buttons float on top and the title joins them once it scrolls away. Android
+  keeps its in-screen header.
+  - **Actions** (`lib/activity-action-plan.ts`) depend on who is looking and
+    stay available at any time: scanners get Scanner (highlighted from 30
+    minutes before until 30 after), schedule managers Edit, everyone the
+    reminder, attendees Calendar, and Staff info / Contact when there is
+    something to show. Scanner needs the item's `activityId` from
+    `GET /api/schedule`.
+  - **Calendar** opens the system new-event editor (`expo-calendar`, a native
+    module; a build without it asks for an app update).
+  - **Description** renders Markdown (`components/markdown-text.tsx`); only
+    web and mail links open.
+  - **Staff info** opens a two-stop glass sheet (`app/glass-sheet.tsx`).
 
 ### Event diary (#935)
 
@@ -1379,10 +1370,11 @@ logo from 74% to 62% so the circle does not cut its corners.
 **Staff information.** Schedule managers also see how many said yes when the activity asks an
 RSVP (`GET /api/schedule/:id/rsvp`).
 
-**Speakers and companies on activities.** The schedule detail adds Speakers
-(avatar, name, companies as a truncated subtitle joined with " · "; opens `people/[id]`; without a photo the avatar shows the first letters of first name and surname on the account avatar's blue, via `UserAvatar`, as do the company's Representatives) and Companies (logo,
-name; opens `companies/[id]`) rows between the description and Information,
-from the item's optional `speakers` and `enterprises`. A person's profile
+**Speakers and companies on activities.** The schedule detail lists Speakers
+(avatar, name, companies as a truncated subtitle; opens `people/[id]`; without a photo the avatar shows the first letters of first name and surname on the account avatar's blue, via `UserAvatar`, as do the company's Representatives) as rows
+after the description. One company sits under the title; several get their own
+Companies list (logo, name; opens `companies/[id]`), from the item's optional
+`speakers` and `enterprises` (`components/profile-rows.tsx`). A person's profile
 shows every company they belong to (`enterprises`, one row each, opening its
 company screen with the same zoom) and Talks (`activities`) when the API sends
 them, and a challenge's company row opens the company screen.

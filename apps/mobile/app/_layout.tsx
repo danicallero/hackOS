@@ -796,12 +796,8 @@ function RootLayoutNav({
           />
           <Stack.Screen
             name="schedule/[id]"
-            options={{
-              // Android uses the same in-screen chrome as the Schedule tab;
-              // iOS keeps a transparent native bar; the screen draws its own large title.
-              headerShown: process.env.EXPO_OS === "ios",
-              headerTransparent: process.env.EXPO_OS === "ios",
-            }}
+            // The screen draws its own chrome, so the zoom has no native bar to restore.
+            options={{ headerShown: false }}
           />
           <Stack.Screen
             name="people/[id]"
@@ -840,6 +836,21 @@ function RootLayoutNav({
               contentStyle: noSidePadding,
               headerBackVisible: false,
               headerShown: isRealLiquidGlassAvailable(),
+            }}
+          />
+          <Stack.Screen
+            name="glass-sheet"
+            options={{
+              // Liquid Glass shows only while the content paints no background of its own.
+              contentStyle: [
+                noSidePadding,
+                isRealLiquidGlassAvailable() ? { backgroundColor: "transparent" } : null,
+              ],
+              // The content draws its own soft blur; a native bar paints a hard-edged slab.
+              headerShown: false,
+              presentation: "formSheet",
+              sheetAllowedDetents: [0.6, 0.95],
+              sheetGrabberVisible: true,
             }}
           />
           <Stack.Screen

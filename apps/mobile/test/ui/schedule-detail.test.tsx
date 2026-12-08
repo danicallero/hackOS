@@ -51,8 +51,20 @@ jest.mock("expo-router/stack", () => ({
     },
   },
 }));
-jest.mock("@/components/avatar-row", () => ({
-  AvatarRow: ({ items }: { items: { key: string; subtitle?: string | null }[] }) => {
+jest.mock("@/components/native-form-sheet", () => ({
+  NativeFormSheet: ({ content }: { content: unknown }) => content,
+}));
+jest.mock("@/lib/activity-calendar", () => ({ addActivityToCalendar: jest.fn() }));
+jest.mock("@/components/activity-hero", () => ({
+  ActivityBackdrop: () => null,
+  ActivityHero: () => null,
+}));
+jest.mock("@/components/markdown-text", () => {
+  const { Text } = require("react-native");
+  return { MarkdownText: ({ children }: { children: string }) => <Text>{children}</Text> };
+});
+jest.mock("@/components/profile-rows", () => ({
+  ProfileRows: ({ items }: { items: { key: string; subtitle?: string | null }[] }) => {
     mockAvatarRows.push(items);
     return null;
   },
@@ -81,25 +93,26 @@ jest.mock("@/components/schedule-form-modal", () => ({
 }));
 jest.mock("@/components/stale-data-banner", () => ({ StaleDataBanner: () => null }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
+jest.mock("@/lib/directory", () => ({ apiImageSource: (uri: string) => ({ uri }) }));
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({
     language: "en",
     t: (key: string) =>
       ({
         accountNotSet: "Not set",
+        scheduleDate: "Date",
         noLabel: "No",
         scheduleDetails: "Activity details",
         scheduleDescription: "Description",
         scheduleDuration: "Duration",
         scheduleFilterAudience: "Audience",
-        scheduleInformation: "Information",
         scheduleLocation: "Location",
         schedulePublishAtLabel: "Scheduled publish time",
         scheduleRequiresScanLabel: "Requires check-in scan",
         scheduleStaffInformation: "Staff information",
+        scheduleStaffAction: "Staff info",
         scheduleStaffOnlyBadge: "Staff only",
         scheduleTime: "Time",
-        scheduleType: "Type",
         scheduleVisibilityLabel: "Visible",
         yesLabel: "Yes",
       })[key] ?? key,
@@ -109,6 +122,8 @@ jest.mock("@/lib/me-context", () => ({
   useMeContext: () => ({ me: { id: 1, capabilities: [] } }),
 }));
 jest.mock("@/lib/schedule", () => ({
+  activityKindSymbol: () => "calendar",
+  scheduleLiveStatus: () => null,
   collapseBlankLines: (value: string) => value,
   fetchAdminSchedule: (...args: unknown[]) => mockFetchAdminSchedule(...args),
   fetchPublicSchedule: jest.fn(),
@@ -198,14 +213,14 @@ describe("schedule detail staff fields (H59)", () => {
     ];
     mockAvatarRows.length = 0;
     await renderMobile(<ScheduleDetailScreen />);
-    await screen.findByText("Information");
+    await screen.findByLabelText(/^Date,/);
     expect(mockAvatarRows.at(-1)?.map((item) => item.subtitle)).toEqual(["Acme · Globex", null]);
   });
 
   it("draws the activity name as the large title without a native bar", async () => {
     await renderMobile(<ScheduleDetailScreen />);
 
-    await screen.findByText("Information");
+    await screen.findByLabelText(/^Date,/);
     expect(screen.getAllByText(mockActivity.title).length).toBeGreaterThan(0);
     const options = (mockStackScreen.mock.calls.at(-1)?.[0] as { options: Record<string, unknown> })
       .options;
@@ -250,7 +265,7 @@ describe("schedule detail staff fields (H59)", () => {
 
     await renderMobile(<ScheduleDetailScreen />);
 
-    expect(await screen.findByText("Staff information")).toBeTruthy();
+    await fireEvent.press(await screen.findByText("Staff info"));
     expect(screen.getByText("Staff only")).toBeTruthy();
     expect(screen.queryByText("Requires check-in scan")).toBeNull();
     expect(screen.queryByText("Visible")).toBeNull();
@@ -271,7 +286,8 @@ describe("schedule detail staff fields (H59)", () => {
 
     await renderMobile(<ScheduleDetailScreen />);
 
-    expect(await screen.findByText("Visible")).toBeTruthy();
+    await fireEvent.press(await screen.findByText("Staff info"));
+    expect(screen.getByText("Visible")).toBeTruthy();
     expect(screen.queryByText("Scheduled publish time")).toBeNull();
   });
 });

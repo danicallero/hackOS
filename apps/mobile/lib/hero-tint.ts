@@ -60,3 +60,10 @@ export function ambientVeil(dark: boolean): string {
   // H44, H48: the native material already adds a wash; avoid bleaching the image twice.
   return dark ? "rgba(0,0,0,0.45)" : "rgba(255,255,255,0.2)";
 }
+
+/** H44, H48: a faint wash of the picture's color down the whole page, light enough to read on. */
+export function pageTint(color: string | null, dark: boolean, fallback: RGB = NEUTRAL): string {
+  const [r, g, b] = parseHex(color) ?? fallback;
+  const [top, bottom] = dark ? [0.2, 0.1] : [0.14, 0.07];
+  return `linear-gradient(to bottom, rgba(${r},${g},${b},${top}) 0%, rgba(${r},${g},${b},${bottom}) 100%)`;
+}

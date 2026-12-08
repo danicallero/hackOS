@@ -477,7 +477,8 @@ async function loadOwnersByScheduleId(ids: number[]): Promise<Map<number, Schedu
  */
 export async function listSchedule() {
   const { rows } = await pool.query(
-    `SELECT ${SCHEDULE_COLUMNS}
+    `SELECT ${SCHEDULE_COLUMNS},
+            (SELECT min(a.id) FROM activities a WHERE a.schedule_id = schedule.id) AS activity_id
        FROM schedule
       WHERE event_key = current_edition()
       ORDER BY starts_at ASC, id ASC`,
@@ -490,6 +491,8 @@ export async function listSchedule() {
   return {
     items: rows.map((row) => ({
       ...serialize(row),
+      // H25: lets a client open the scanner of this item's activity.
+      activityId: row.activity_id === null ? null : Number(row.activity_id),
       owners: ownersByScheduleId.get(Number(row.id)) ?? [],
       ...(linksByScheduleId.get(Number(row.id)) ?? NO_LINKS),
     })),

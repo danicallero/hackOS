@@ -1,5 +1,4 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
 
 const mockPush = jest.fn();
 const mockSetOptions = jest.fn();
@@ -13,6 +12,8 @@ jest.mock("@/components/glass-view", () => ({
 
 jest.mock("@/lib/use-unread-notifications", () => ({ useUnreadNotificationCount: () => 0 }));
 jest.mock("expo-router", () => ({
+  useScrollToTop: () => {},
+  Link: require("./mock-link").makeLink((href: unknown) => mockPush(href)),
   // Focus is always on in these tests, so run the effect on mount.
   useFocusEffect: (callback: () => undefined | (() => void)) => {
     const { useEffect } = jest.requireActual("react");
@@ -27,6 +28,7 @@ jest.mock("expo-router", () => ({
 }));
 jest.mock("expo-router/stack", () => {
   const Toolbar = Object.assign(({ children }: { children?: unknown }) => children ?? null, {
+    Spacer: () => null,
     Button: ({
       accessibilityLabel,
       onPress,
@@ -139,44 +141,12 @@ beforeEach(() => {
 });
 
 describe("schedule list (#374)", () => {
-  it("clamps a long description instead of expanding in place", async () => {
-    await renderMobile(<ScheduleScreen />);
-
-    await screen.findByText(LONG_DESCRIPTION);
-    expect(screen.getByText(LONG_DESCRIPTION).props.numberOfLines).toBe(2);
-    // There's no in-list expand affordance anymore — the whole card opens the detail view.
-    expect(screen.queryByLabelText("Show more")).toBeNull();
-  });
-
-  it("keeps the type label centered in its metadata row", async () => {
-    await renderMobile(<ScheduleScreen />);
-
-    const pill = await screen.findByText("Meal");
-    const style = StyleSheet.flatten(pill.props.style);
-    expect(style.alignSelf).toBe("center");
-  });
-
-  it("leaves a short description unclamped", async () => {
+  it("leaves the description to the detail view", async () => {
     await renderMobile(<ScheduleScreen />);
 
     await screen.findByText("Check-in");
-    expect(screen.getByText("Mesa 1").props.numberOfLines).toBeUndefined();
-  });
-
-  it("keeps a midnight meridiem on one line in the timeline gutter", async () => {
-    const midnightItems = [
-      {
-        ...items[0],
-        startsAt: "2026-07-04T00:00:00",
-        endsAt: "2026-07-04T01:00:00",
-      },
-    ];
-    mockApi([], midnightItems);
-
-    await renderMobile(<ScheduleScreen />);
-
-    const midnight = await screen.findByText("12:00 AM", { includeHiddenElements: true });
-    expect(midnight.props.numberOfLines).toBe(1);
+    expect(screen.queryByText(LONG_DESCRIPTION)).toBeNull();
+    expect(screen.queryByText("Mesa 1")).toBeNull();
   });
 
   it("marks activities restricted to sponsors or mentors", async () => {
@@ -198,6 +168,15 @@ describe("schedule list (#374)", () => {
 
     expect(await screen.findByText("Sponsors only")).toBeTruthy();
     expect(screen.getByText("Mentors only")).toBeTruthy();
+  });
+
+  it("does not stretch a filled list past its content (H45)", async () => {
+    await renderMobile(<ScheduleScreen />);
+    await screen.findByText("Check-in");
+
+    const [list] =
+      screen.root?.queryAll((node) => node.props.contentContainerStyle !== undefined) ?? [];
+    expect(list.props.contentContainerStyle).toMatchObject({ flexGrow: 0 });
   });
 
   it("toggles the reminder straight from the list without opening the detail view", async () => {

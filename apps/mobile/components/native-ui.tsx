@@ -57,9 +57,8 @@ export function Section({
           selectable
           accessibilityRole="header"
           style={{
-            ...type.footnote,
+            ...type.headline,
             color: colors.secondaryLabel,
-            fontWeight: "600",
             paddingHorizontal: space.lg,
           }}
         >
@@ -88,6 +87,37 @@ export function Section({
           {footer}
         </Text>
       ) : null}
+    </View>
+  );
+}
+
+/** Side of the Settings-style tile behind a row's glyph. */
+export const ROW_ICON_SIZE = 30;
+/** Where a hairline starts under rows that lead with an icon tile: at the label. */
+export const ROW_ICON_INSET = space.lg + ROW_ICON_SIZE + space.md;
+
+export function RowIcon({
+  name,
+  color = colors.accent,
+}: {
+  name: SymbolViewProps["name"];
+  color?: ColorValue;
+}) {
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{
+        alignItems: "center",
+        backgroundColor: color,
+        borderCurve: "continuous",
+        borderRadius: radius.chip - space.hair,
+        height: ROW_ICON_SIZE,
+        justifyContent: "center",
+        width: ROW_ICON_SIZE,
+      }}
+    >
+      <SymbolView accessible={false} name={name} size={17} tintColor={colors.onIconTile} />
     </View>
   );
 }
@@ -157,7 +187,7 @@ export function ToggleRow({
       <Text
         style={{
           color: disabled ? colors.tertiaryLabel : colors.label,
-          fontSize: type.callout.fontSize,
+          fontSize: type.body.fontSize,
         }}
       >
         {label}
@@ -175,7 +205,7 @@ export function ToggleRow({
         alignItems: "center",
         flexDirection: "row",
         gap: 12,
-        minHeight: 50,
+        minHeight: 52,
         paddingHorizontal: 16,
       }}
     >
@@ -224,6 +254,7 @@ export function InfoRow({
   label,
   value,
   icon,
+  iconColor,
   accessoryIcon,
   accessoryColor,
   accessoryLabel,
@@ -235,6 +266,7 @@ export function InfoRow({
   /** The value is still on its way: a shimmering bar stands in for it. */
   loading?: boolean;
   icon?: SymbolViewProps["name"];
+  iconColor?: ColorValue;
   accessoryIcon?: SymbolViewProps["name"];
   /** Tint for `accessoryIcon`; defaults to the neutral chevron tint. */
   accessoryColor?: SymbolViewProps["tintColor"];
@@ -256,14 +288,12 @@ export function InfoRow({
         alignItems: "center",
         flexDirection: "row",
         gap: 12,
-        minHeight: 50,
+        minHeight: 52,
         paddingHorizontal: 16,
         paddingVertical: 10,
       }}
     >
-      {icon ? (
-        <SymbolView name={icon} tintColor={colors.accent} size={20} accessible={false} />
-      ) : null}
+      {icon ? <RowIcon name={icon} color={iconColor} /> : null}
       <View
         style={
           stacked
@@ -282,22 +312,22 @@ export function InfoRow({
         {/* A value that does not fit beside its label moves whole onto the line below. */}
         <Text
           selectable
-          style={{ color: colors.label, flexShrink: 1, fontSize: type.callout.fontSize }}
+          style={{ color: colors.label, flexShrink: 1, fontSize: type.body.fontSize }}
         >
           {label}
         </Text>
         {loading ? (
-          <SkeletonBar width={72} height={type.callout.fontSize} />
+          <SkeletonBar width={72} height={type.body.fontSize} />
         ) : stacked && !value ? null : (
           <Text
             selectable
             style={[
               stacked
-                ? { color: colors.secondaryLabel, fontSize: type.callout.fontSize }
+                ? { color: colors.secondaryLabel, fontSize: type.body.fontSize }
                 : {
                     color: colors.secondaryLabel,
                     flexShrink: 1,
-                    fontSize: type.callout.fontSize,
+                    fontSize: type.body.fontSize,
                   },
               valueStyle,
             ]}

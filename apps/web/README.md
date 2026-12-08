@@ -436,6 +436,10 @@ re-implementing. Each is a **single canonical component configured by props**
 — never fork a second version. Representative primitives and widgets with
 variations are previewed at `/design-system` in the running app.
 
+Person, company, activity and project pages are built from `page-section.tsx`
+(`PageSection`, `RowList`, `PageRow`, `LimitedSection`): flat sections and
+hairline rows, never cards (`docs/DESIGN.md` §12).
+
 Date and time inputs (`DateTimeInput`) and every formatter in `lib/datetime.ts`
 work in the **event's** timezone (`GET /api/me` `eventTimezone`, published by
 `SessionProvider` to `lib/event-time.ts`), not the browser's. Convert with

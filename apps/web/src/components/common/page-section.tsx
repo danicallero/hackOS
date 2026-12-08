@@ -1,0 +1,119 @@
+"use client";
+
+import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
+import Link from "next/link";
+import { Children, type ReactNode, useId, useState } from "react";
+import { Modal } from "@/components/common/modal";
+import { Button } from "@/components/ui/button";
+import { useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+
+/**
+ * The building blocks of person, company and activity pages (`docs/DESIGN.md`
+ * §12): one grey heading, one hairline list and one row, never a card.
+ */
+export function PageSection({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="min-w-0 space-y-1">
+      <h2 id={id} className="type-meta font-medium text-muted-foreground">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+export function RowList({ children }: { children: ReactNode }) {
+  return (
+    <ul className="divide-y divide-border/60">
+      {Children.toArray(children).map((child, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: toArray already keys the rows inside
+        <li key={index} className="min-w-0">
+          {child}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A picture when there is one, a title, a line under it, and a chevron when it opens something. */
+export function PageRow({
+  href,
+  leading,
+  title,
+  subtitle,
+  live = false,
+  compact = false,
+}: {
+  href: string | null;
+  leading?: ReactNode;
+  title: string;
+  subtitle?: string | null;
+  /** The subtitle describes something happening now. */
+  live?: boolean;
+  /** A line belonging to the row above it. */
+  compact?: boolean;
+}) {
+  const className = cn(
+    "group flex min-w-0 items-center gap-3",
+    compact ? "min-h-10 py-1" : "min-h-12 py-2.5",
+  );
+  const content = (
+    <>
+      {leading}
+      <span className="min-w-0 flex-1">
+        <span className={cn("block wrap-anywhere", compact ? "text-sm" : "font-medium")}>
+          {title}
+        </span>
+        {subtitle && (
+          <span
+            className={cn(
+              "line-clamp-2 text-sm wrap-anywhere",
+              live ? "text-destructive" : "text-muted-foreground",
+            )}
+          >
+            {subtitle}
+          </span>
+        )}
+      </span>
+      {href && (
+        <CaretRightIcon
+          aria-hidden="true"
+          className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+        />
+      )}
+    </>
+  );
+  return href ? (
+    <Link href={href} className={cn("row-link", className)}>
+      {content}
+    </Link>
+  ) : (
+    <div className={className}>{content}</div>
+  );
+}
+
+const SHOWN = 3;
+
+/** A section showing three rows; the rest open together in a dialog. */
+export function LimitedSection({ title, children }: { title: string; children: ReactNode }) {
+  const { t } = useLocale();
+  const [open, setOpen] = useState(false);
+  const rows = Children.toArray(children);
+  return (
+    <PageSection title={title}>
+      <RowList>{rows.slice(0, SHOWN)}</RowList>
+      {rows.length > SHOWN && (
+        <>
+          <Button type="button" variant="link" className="px-0" onClick={() => setOpen(true)}>
+            {t("listSeeAll")}
+          </Button>
+          <Modal open={open} onOpenChange={setOpen} title={title} size="sm">
+            <RowList>{rows}</RowList>
+          </Modal>
+        </>
+      )}
+    </PageSection>
+  );
+}

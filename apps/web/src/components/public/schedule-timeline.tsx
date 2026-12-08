@@ -8,11 +8,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { TabBar } from "@/components/common/tab-bar";
-import {
-  ScheduleLinks,
-  ScheduleLinksDetail,
-  SpeakerStack,
-} from "@/components/public/schedule-links";
+import { ActivityDetail } from "@/components/public/activity-detail";
+import { ScheduleAgendaRow } from "@/components/public/schedule-agenda-row";
+import { SpeakerStack } from "@/components/public/schedule-links";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { useNow } from "@/hooks/use-now";
@@ -305,48 +303,29 @@ export function ScheduleTimeline({
           className="h-[calc(100dvh-19rem)] min-h-96 overflow-auto rounded-surface border bg-background"
         >
           {view === "day" && (
-            <div className="divide-y divide-border/60 sm:hidden">
+            <div className="pb-2 sm:hidden">
               <div className="sticky top-0 z-10 bg-background">{dayHeader}</div>
               {activeDay[1].some((item) => visibleIds.has(item.id)) ? (
                 activeDay[1]
                   .filter((item) => visibleIds.has(item.id))
-                  .map((item) => (
-                    <div key={item.id} className="grid grid-cols-[3rem_minmax(0,1fr)] gap-2 p-3">
-                      <time
-                        dateTime={item.startsAt}
-                        className="pt-2 text-xs text-muted-foreground tabular-nums"
-                      >
-                        {timeFormatter.format(new Date(item.startsAt))}
-                      </time>
-                      <button
-                        type="button"
-                        onClick={() => openItem(item)}
-                        className={cn(
-                          "button-interaction min-w-0 rounded-sm border-l-[3px] px-3 py-2 text-left",
-                          SCHEDULE_CATEGORY_STYLES[toActivityKind(item.type) ?? "activity"],
-                          liveIds.has(item.id) && "ring-2 ring-destructive/70",
-                        )}
-                      >
-                        <span className="flex items-start justify-between gap-2">
-                          <span className="block text-sm font-semibold">{item.title}</span>
-                          {(liveIds.has(item.id) || item.id === nextId) && (
-                            <NowBadge live={liveIds.has(item.id)} />
-                          )}
-                        </span>
-                        <span className="mt-1 block text-xs text-muted-foreground">
-                          {t(activityKindLabelKey(toActivityKind(item.type) ?? "activity"))} ·{" "}
-                          {timeFormatter.format(new Date(item.startsAt))}–
-                          {timeFormatter.format(new Date(item.endsAt))}
-                        </span>
-                        {item.location && (
-                          <span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                            <MapPinIcon aria-hidden="true" className="size-3 shrink-0" />
-                            {item.location}
-                          </span>
-                        )}
-                        <ScheduleLinks item={item} maxSpeakers={5} className="mt-2" />
-                      </button>
-                    </div>
+                  .map((item, index, shown) => (
+                    <ScheduleAgendaRow
+                      key={item.id}
+                      item={item}
+                      kind={toActivityKind(item.type) ?? "activity"}
+                      start={timeFormatter.format(new Date(item.startsAt))}
+                      end={timeFormatter.format(new Date(item.endsAt))}
+                      live={liveIds.has(item.id)}
+                      past={Date.parse(item.endsAt) <= now}
+                      first={index === 0}
+                      last={index === shown.length - 1}
+                      badge={
+                        liveIds.has(item.id) || item.id === nextId ? (
+                          <NowBadge live={liveIds.has(item.id)} />
+                        ) : null
+                      }
+                      onOpen={() => openItem(item)}
+                    />
                   ))
               ) : (
                 <EmptyState title={emptyTitle ?? t("schedulePending")} className="py-10" />
@@ -463,7 +442,7 @@ export function ScheduleTimeline({
                           <span className="block max-w-full shrink-0 truncate text-xs opacity-80">
                             {/* Side-by-side items are narrow: the time is the useful part. */}
                             {laneCount === 1 &&
-                              `${t(activityKindLabelKey(toActivityKind(item.type) ?? "activity"))} · `}
+                              `${t(activityKindLabelKey(toActivityKind(item.type) ?? "activity"))}, `}
                             {`${timeFormatter.format(new Date(item.startsAt))}–${timeFormatter.format(new Date(item.endsAt))}`}
                           </span>
                         )}
@@ -519,60 +498,12 @@ export function ScheduleTimeline({
         title={selectedItem?.title ?? ""}
         description={
           selectedItem
-            ? `${dateFormatter.format(new Date(selectedItem.startsAt))} · ${timeFormatter.format(new Date(selectedItem.startsAt))}–${timeFormatter.format(new Date(selectedItem.endsAt))}`
+            ? `${dateFormatter.format(new Date(selectedItem.startsAt))}, ${timeFormatter.format(new Date(selectedItem.startsAt))}–${timeFormatter.format(new Date(selectedItem.endsAt))}`
             : undefined
         }
         icon={CalendarDotsIcon}
       >
-        {selectedItem && (
-          <div className="space-y-4 text-sm">
-            {selectedItem.location && (
-              <p className="text-muted-foreground flex items-start gap-2 text-pretty">
-                <MapPinIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                {selectedItem.location}
-              </p>
-            )}
-            {selectedItem.type && (
-              <p className="text-muted-foreground capitalize">
-                {toActivityKind(selectedItem.type)
-                  ? t(activityKindLabelKey(toActivityKind(selectedItem.type)!))
-                  : selectedItem.type}
-              </p>
-            )}
-            {selectedItem.description && (
-              <p className="whitespace-pre-wrap text-pretty">{selectedItem.description}</p>
-            )}
-            <ScheduleLinksDetail item={selectedItem} />
-            {showResponsible && selectedItem.owners && selectedItem.owners.length > 0 && (
-              <div>
-                <h3 className="type-subheading">{t("ownersLabel")}</h3>
-                <p className="text-muted-foreground whitespace-pre-wrap text-pretty">
-                  {selectedItem.owners
-                    .map(
-                      (owner) =>
-                        owner.freeTextName || [owner.name, owner.surname].filter(Boolean).join(" "),
-                    )
-                    .filter(Boolean)
-                    .join(", ")}
-                </p>
-              </div>
-            )}
-            {showResponsible && selectedItem.contactNote && (
-              <div>
-                <h3 className="type-subheading">{t("contactNoteLabel")}</h3>
-                <p className="text-muted-foreground whitespace-pre-wrap text-pretty">
-                  {selectedItem.contactNote}
-                </p>
-              </div>
-            )}
-            {showResponsible && selectedItem.notes && (
-              <div>
-                <h3 className="type-subheading">{t("internalNotesLabel")}</h3>
-                <p className="whitespace-pre-wrap text-pretty">{selectedItem.notes}</p>
-              </div>
-            )}
-          </div>
-        )}
+        {selectedItem && <ActivityDetail item={selectedItem} showResponsible={showResponsible} />}
       </SidePanelEditor>
     </Tabs>
   );
