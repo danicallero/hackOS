@@ -72,7 +72,7 @@ import { useRsvpAttending } from "@/lib/use-rsvp-attending";
 import { useScheduleNotifications } from "@/lib/use-schedule-notifications";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
-import { colors, motion, radius, space, type } from "@/theme";
+import { CONTROL_INSET, colors, motion, radius, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
@@ -307,8 +307,8 @@ export function ScheduleDetailScreen({
         : withSpring(actionsWidth, motion.spring);
   }, [actionsSize, actionsWidth]);
   const actionsStyle = useAnimatedStyle(() => ({ width: actionsSize.value }));
-  const titleStart = 16 + 44 + 12;
-  const titleEnd = 16 + actionsWidth + 12;
+  const titleStart = CONTROL_INSET + side.left + 44 + 12;
+  const titleEnd = CONTROL_INSET + side.right + actionsWidth + 12;
   const shownTitle = item?.title ?? knownTitle ?? t("scheduleDetails");
   const companyItems = (detailItem?.enterprises ?? []).map((company) => ({
     key: String(company.id),
@@ -434,11 +434,20 @@ export function ScheduleDetailScreen({
               }
             />
           ) : null}
-          <FloatingBackButton onPress={() => safeBack(router, "/(tabs)/schedule")} />
+          <FloatingBackButton
+            inset={side.left}
+            onPress={() => safeBack(router, "/(tabs)/schedule")}
+          />
           {item && actionsWidth > 0 ? (
             <Animated.View
               style={[
-                { height: 44, position: "absolute", right: 16, top: insets.top, zIndex: 10 },
+                {
+                  height: 44,
+                  position: "absolute",
+                  right: CONTROL_INSET + side.right,
+                  top: insets.top,
+                  zIndex: 10,
+                },
                 actionsStyle,
               ]}
             >
@@ -549,7 +558,13 @@ export function ScheduleDetailScreen({
             flexGrow: 1,
             paddingBottom: 40,
             // Embedded in the two-pane layout the pane already bounds the column.
-            ...(embedded ? { paddingRight: side.right + 48 } : readable.content),
+            ...(embedded
+              ? { paddingRight: side.right + 48 }
+              : {
+                  ...readable.content,
+                  paddingLeft: readable.gutter + side.left,
+                  paddingRight: readable.gutter + side.right,
+                }),
             paddingTop: embedded ? topInset + 8 : insets.top + 44,
           }}
           // The pane borders the system's side column: its wash and mark run under it.
