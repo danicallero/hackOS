@@ -48,6 +48,8 @@ export function FormModalShell({
   const readable = useParticipantLayout("form");
   const [dragging, setDragging] = useState(false);
   const translucent = immersive && nativeSheet;
+  // A full-screen page starts under the status bar, unlike a sheet.
+  const chromeTop = immersive ? insets.top + 8 : 16;
   const cardSurface = translucent
     ? { card: colors.glassCard, row: "transparent" }
     : { card: colors.surface, row: colors.surface };
@@ -67,7 +69,7 @@ export function FormModalShell({
           gap: 22,
           paddingHorizontal: 16,
           paddingBottom: Math.max(32, insets.bottom + 16),
-          paddingTop: 16,
+          paddingTop: immersive ? chromeTop + 52 : 16,
         }}
       >
         {nativeHeader ? null : (
@@ -109,14 +111,14 @@ export function FormModalShell({
       ) : (
         <>
           <FloatingGlassButton
-            top={16}
+            top={chromeTop}
             side="left"
             icon="xmark"
             accessibilityLabel={t("cancel")}
             onPress={onClose}
           />
           <FloatingGlassButton
-            top={16}
+            top={chromeTop}
             side="right"
             icon="checkmark"
             tintColor={colors.accent}

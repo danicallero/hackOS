@@ -20,7 +20,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type MenuAction, MenuView } from "@/components/app-menu";
 import { SheetModal } from "@/components/app-sheet";
-import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { GlassView } from "@/components/glass-view";
 import { MarkdownText } from "@/components/markdown-text";
 import { NativeFormSheet } from "@/components/native-form-sheet";
 import {
@@ -52,7 +52,7 @@ export const FORM_LANGUAGES: Language[] = ["es", "gl", "en"];
 /** The short code a language shows next to the translator icon. */
 export const languageCode = (language: Language) => language.toUpperCase();
 
-/** Luma's translucent rounded card, a tint over the frosted sheet rather than glass on glass, with an optional heading above it like the Options group. */
+/** Luma's translucent rounded card, liquid glass over the category backdrop, with an optional heading above it like the Options group. */
 export function GlassSection({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <View style={{ gap: space.sm }}>
@@ -68,16 +68,12 @@ export function GlassSection({ title, children }: { title?: string; children: Re
           {title}
         </Text>
       ) : null}
-      <View
-        style={{
-          backgroundColor: isRealLiquidGlassAvailable() ? colors.glassCard : colors.surface,
-          borderCurve: "continuous",
-          borderRadius: radius.container,
-          overflow: "hidden",
-        }}
+      <GlassView
+        glassEffectStyle="regular"
+        style={{ borderCurve: "continuous", borderRadius: radius.container, overflow: "hidden" }}
       >
         {children}
-      </View>
+      </GlassView>
     </View>
   );
 }

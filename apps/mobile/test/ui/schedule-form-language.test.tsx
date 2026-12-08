@@ -33,7 +33,6 @@ jest.mock("@/components/date-time-field", () => ({
   DateTimeValueRow: () => null,
 }));
 jest.mock("@/components/glass-view", () => ({
-  isRealLiquidGlassAvailable: () => false,
   GlassView: ({ children }: { children: ReactNode }) => <MockView>{children}</MockView>,
 }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));

@@ -86,9 +86,9 @@ const SPECS = {
     android: () => schemeHex("#c6c6c8", "#38383a"),
     web: "#d1d1d6",
   },
-  /** Translucent card over a frosted sheet: tints the material instead of covering it. */
+  /** Card over a tinted page: near-white in light so text keeps its contrast, a faint lift in dark. */
   glassCard: {
-    ios: () => iosDynamic("rgba(120, 120, 128, 0.14)", "rgba(255, 255, 255, 0.14)"),
+    ios: () => iosDynamic("rgba(255, 255, 255, 0.74)", "rgba(255, 255, 255, 0.13)"),
     android: () => schemeHex("#ffffff", "#1c1c1e"),
     web: "#ffffff",
   },
