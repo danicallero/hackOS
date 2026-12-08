@@ -502,6 +502,9 @@ A deployment's look comes from four places; change nothing else:
 | Illustration on the auth screens and error pages (flyer, landmark, mascot, cloud) | `apps/web/src/lib/brand-artwork.ts` (files under `public/brand`); set `BRAND_ARTWORK` to `null` for none. |
 | Wordmark | `components/common/brand.tsx` and `public/icons/brand-mark.svg`. |
 
+The mobile app's mark, in its icon and in the middle of the wallet code, is
+`apps/mobile/assets/images/iso.svg` (the icon bundles carry their own copy).
+
 Auth screens sit on `--hackos-auth-canvas` (the edition's sky, the page
 background in dark mode) with the card on the theme surface, so a new palette
 restyles them with no component change. The HackUDC brand and artwork are not
@@ -1541,7 +1544,7 @@ architecture: [`mobile.md`](./mobile.md).**
   semantic colors on iOS and the same palette as fixed light/dark pairs on
   Android (never Material You, never a Material ripple). `space` (4-pt grid plus
   the 6/10 UIKit half-steps), `radius` (`chip` 10, `control` 12, `container` 24, `sheet` 22,
-  `full` capsule, always with `borderCurve: "continuous"`). One radius per role:
+  `full` capsule, `pass` 40 for the card a code is held up on, always with `borderCurve: "continuous"`). One radius per role:
   fields and glass controls `control`; cards, grouped sections, banners and
   floating menus `container`; modals `sheet`; buttons and badges `full`; a
   segment nested in a padded track is the track radius minus the padding
@@ -1744,6 +1747,52 @@ architecture: [`mobile.md`](./mobile.md).**
 - Capability changes apply without reinstall: tabs recompute from a shared
   `/api/me` fetch that refetches on app foreground (H55).
 
+### Editors that rise over a screen (H48, H59)
+
+- **Group, don't list.** A form shows what every entry needs (title, time, place,
+  description) and one row per concern for the rest (type, audience, publishing,
+  attendance, people, staff information). A row opens its own sheet or screen and
+  says what is chosen.
+- **What a toggle reveals stays with it**, in the same card, directly under the
+  control that caused it.
+- **Long lists and writing get a whole screen**, with the grabber and a down
+  chevron (the back control turned), never a back arrow.
+- **Chosen entities** (`entity-picker.tsx`): add, and reorder where order means
+  something, sit beside the heading; reorder mode shows trailing drag handles and
+  a check. Swipe a row to remove it. Rows animate in, out and into place.
+- **Delete** is quiet red text at the end of the form, with a native
+  confirmation. After deleting, the screen of what was deleted closes too.
+- **A rejected save** shows `ErrorToast`: it drops in under the header buttons,
+  never over them, is announced, can be tapped away and leaves after 5 s. The
+  form keeps what was typed. Reduce Motion skips the entrance.
+- **Markdown** keeps space above a heading that follows text, in the editor too,
+  and links over a dark backdrop are underlined in the label color.
+
+### Wallet pass (H28)
+
+- **It comes out of its button.** A card grows from the control that was pressed
+  to the whole display and folds back into it. Closing is timed, not sprung, so
+  nothing lingers on the button, and the card is clear by the time it arrives.
+- **Pull down to close**, as in any iOS zoom: the screen follows the finger and
+  shrinks; a long pull or a flick closes it, anything less returns. Surfaces that
+  scroll or pull to refresh keep their own gesture instead.
+- **A code to be scanned gets a stage**: dark in both appearances (`colors.stage*`)
+  with a white card (`radius.pass`), a large code with rounded modules around the
+  app mark, and the holder's name. The close control is top-left, the holder's
+  role top-right, the Ticket/Badge segmented control above the card and the
+  platform's wallet button below. Add no action that the screen is not for.
+- **Nothing moves between passes.** Lines and areas one pass lacks keep their
+  height. The card does not scroll or bounce unless large text needs it, and the
+  slide between passes never plays on opening.
+- **The code draws itself** from the center outwards, about 0.6 s, with error
+  correction H so the mark cannot make it unreadable.
+- **Liquid glass never sits under a parent whose opacity animates** (it stops
+  rendering). Keep glass controls outside the fading layer and bring them in by
+  scale.
+- Reduce Motion fades the screen in and out and shows the code whole.
+- A decision the holder owes (an accepted spot) uses the ordinary wallet page,
+  not the stage.
+
 ### Live Activities on iOS (#966)
 
 All five kinds share one visual grammar, following [Apple's Live Activities
@@ -1834,6 +1883,7 @@ Every UI change, web or mobile:
 | Shared actions and control geometry | `apps/web/src/components/common/action-group.tsx`, `icon-button.tsx`, `apps/web/src/components/ui/{button,input,select,tabs}.tsx` |
 | Web navigation | `apps/web/src/lib/nav.ts` |
 | Mobile tabs | `apps/mobile/lib/tabs.ts` |
+| Mobile wallet transition and pass | `apps/mobile/components/{account-wallet,wallet-immersive,reveal-qr}.tsx`, `apps/mobile/lib/{wallet-reveal,qr-reveal}.ts` |
 | Mobile pseudo-tab navigation | `apps/mobile/lib/operations-navigation.ts` |
 | Scanner sync state model | `apps/mobile/lib/scanner-sync.ts` |
 | Product copy | `packages/shared/locales/{en,es,gl}/{common,web,mobile,email}.json` |
@@ -1900,4 +1950,4 @@ and line), following the calendar convention; event categories retain their own
 colors and are never recolored because they overlap the current time.
 
 
-Account beside a navigation rail follows Contacts: leading native title, trailing Wallet action, matching canvas and no root back button (H55). Wallet credentials use a compact selector and QR in the leading pane with identity/actions in the trailing pane from 720 pt of measured content width; compact windows stack the same mounted groups (H28). Profile avatars collapse within the page when the camera island is lateral rather than in the top band (#935).
+Account beside a navigation rail follows Contacts: leading native title, trailing Wallet action, matching canvas and no root back button (H55). On the ordinary wallet page, credentials use a compact selector and QR in the leading pane with identity/actions in the trailing pane from 720 pt of measured content width; compact windows stack the same mounted groups (H28). Profile avatars collapse within the page when the camera island is lateral rather than in the top band (#935).
