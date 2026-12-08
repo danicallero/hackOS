@@ -34,6 +34,53 @@ type QueueFixtureMarkers = {
   enterprise_id?: number;
 };
 
+function mismatchedQueueGraph(message: string, queueGroupId: number): ConflictError {
+  return new ConflictError(message, {
+    code: "review_fixture_scope",
+    resource: "queueGroup",
+    resourceId: queueGroupId,
+  });
+}
+
+async function assertEnterpriseMatchesGroup(
+  client: Queryable,
+  queueGroupId: number,
+  groupIsSynthetic: boolean,
+): Promise<void> {
+  const enterprise = await inspectFixtureEnterpriseScopeOfQueueGroup(client, queueGroupId);
+  if (
+    !enterprise.exists ||
+    enterprise.has_synthetic === enterprise.has_real ||
+    enterprise.has_synthetic !== groupIsSynthetic
+  ) {
+    throw mismatchedQueueGraph(
+      "Queue fixture markers must match across the queue graph",
+      queueGroupId,
+    );
+  }
+}
+
+/** One set-based inspection for every serving room, without a query per room. */
+async function assertRoomsMatchGroup(
+  client: Queryable,
+  queueGroupId: number,
+  groupIsSynthetic: boolean,
+): Promise<void> {
+  for (const room of await inspectFixtureRoomScopesOfQueueGroup(client, queueGroupId)) {
+    if (
+      !room.exists ||
+      (room.has_synthetic && room.has_real) ||
+      (room.has_graph && !room.has_synthetic && !room.has_real) ||
+      room.has_synthetic !== groupIsSynthetic
+    ) {
+      throw mismatchedQueueGraph(
+        "Queue fixture markers must match across the room graph",
+        queueGroupId,
+      );
+    }
+  }
+}
+
 /**
  * Resolve the marker for a complete queue group, including every entry's
  * repo marker. Queue transitions lock their entry/group before calling this;
@@ -43,19 +90,8 @@ export async function queueGroupFixtureMarker(
   client: Queryable,
   queueGroupId: number,
 ): Promise<boolean | null> {
-  // The three reads use the same transaction client, so issue them one at a
-  // time. Capture errors to preserve the marker-first error order while also
-  // ensuring no sibling query outlives the transaction.
-  const settle = async <T>(operation: () => Promise<T>) => {
-    try {
-      return { status: "fulfilled", value: await operation() } as const;
-    } catch (reason) {
-      return { status: "rejected", reason } as const;
-    }
-  };
-  const markerResult = await settle(() =>
-    client.query<QueueFixtureMarkers>(
-      `SELECT COALESCE(bool_or(c.is_test_account IS TRUE), false) AS has_synthetic,
+  const { rows } = await client.query<QueueFixtureMarkers>(
+    `SELECT COALESCE(bool_or(c.is_test_account IS TRUE), false) AS has_synthetic,
             COALESCE(bool_or(c.is_test_account IS NOT TRUE), false) AS has_real,
             COALESCE(
               bool_or(
@@ -72,65 +108,21 @@ export async function queueGroupFixtureMarker(
        LEFT JOIN repos r ON r.id = qe.repo_id
       WHERE qgc.queue_group_id = $1
       GROUP BY qg.enterprise_id`,
-      [queueGroupId],
-    ),
+    [queueGroupId],
   );
-  const enterpriseResult = await settle(() =>
-    inspectFixtureEnterpriseScopeOfQueueGroup(client, queueGroupId),
-  );
-  const roomsResult = await settle(() =>
-    inspectFixtureRoomScopesOfQueueGroup(client, queueGroupId),
-  );
-
-  if (markerResult.status === "rejected") throw markerResult.reason;
-  const { rows } = markerResult.value;
   const marker = rows[0];
   // A queue group without a membership row is malformed, just like a group
   // id that was deleted. Never let either case fall through to the real
   // marker (`false`) — callers that carry queue payloads must fail closed.
   if (!marker) return null;
-  if (marker?.has_entry_marker_mismatch || (marker?.has_synthetic && marker.has_real)) {
-    throw new ConflictError("Queue fixture markers must match", {
-      code: "review_fixture_scope",
-      resource: "queueGroup",
-      resourceId: queueGroupId,
-    });
+  if (marker.has_entry_marker_mismatch || (marker.has_synthetic && marker.has_real)) {
+    throw mismatchedQueueGraph("Queue fixture markers must match", queueGroupId);
   }
-  if (marker && (marker.has_synthetic || marker.has_real)) {
-    if (enterpriseResult.status === "rejected") throw enterpriseResult.reason;
-    const enterprise = enterpriseResult.value;
-    if (
-      !enterprise.exists ||
-      (enterprise.has_synthetic && enterprise.has_real) ||
-      (!enterprise.has_synthetic && !enterprise.has_real) ||
-      enterprise.has_synthetic !== marker.has_synthetic
-    ) {
-      throw new ConflictError("Queue fixture markers must match across the queue graph", {
-        code: "review_fixture_scope",
-        resource: "queueGroup",
-        resourceId: queueGroupId,
-      });
-    }
-
-    // One set-based inspection for every serving room (same verdict per room
-    // as inspectFixtureRoomScope, without a query per room).
-    if (roomsResult.status === "rejected") throw roomsResult.reason;
-    for (const room of roomsResult.value) {
-      if (
-        !room.exists ||
-        (room.has_synthetic && room.has_real) ||
-        (room.has_graph && !room.has_synthetic && !room.has_real) ||
-        room.has_synthetic !== marker.has_synthetic
-      ) {
-        throw new ConflictError("Queue fixture markers must match across the room graph", {
-          code: "review_fixture_scope",
-          resource: "queueGroup",
-          resourceId: queueGroupId,
-        });
-      }
-    }
+  if (marker.has_synthetic || marker.has_real) {
+    await assertEnterpriseMatchesGroup(client, queueGroupId, marker.has_synthetic);
+    await assertRoomsMatchGroup(client, queueGroupId, marker.has_synthetic);
   }
-  return marker?.has_synthetic === true;
+  return marker.has_synthetic;
 }
 
 export type QueueChallengeFixtureScope = {
