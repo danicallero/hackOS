@@ -1,13 +1,21 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useRef, useState } from "react";
-import { Text, type TextInput, View } from "react-native";
-import { AuthAlert, AuthButton, AuthField, AuthHeader, AuthScreen } from "@/components/auth-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { useCallback, useRef, useState } from "react";
+import { type TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  AuthButton,
+  AuthField,
+  AuthFieldGroup,
+  AuthHeader,
+  AuthLink,
+  AuthScreen,
+} from "@/components/auth-ui";
+import { ErrorToast, type FormError } from "@/components/error-toast";
 import { authClient } from "@/lib/auth-client";
 import { useLocale } from "@/lib/i18n";
 import { safeBack } from "@/lib/navigation";
 import { passwordResetRedirect } from "@/lib/password-reset";
-import { colors, type } from "@/theme";
+import { space } from "@/theme";
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
@@ -18,7 +26,9 @@ export default function ForgotPasswordScreen() {
   const [emailError, setEmailError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<FormError | null>(null);
+  const dismissError = useCallback(() => setError(null), []);
+  const safe = useSafeAreaInsets();
 
   async function onSubmit() {
     if (submitting) return;
@@ -34,85 +44,72 @@ export default function ForgotPasswordScreen() {
         email: email.trim(),
         redirectTo: passwordResetRedirect(),
       });
-      if (result.error) setError(t("couldNotSendResetEmail"));
+      if (result.error) setError({ message: t("couldNotSendResetEmail") });
       else setSent(true);
     } catch {
-      setError(t("couldNotSendResetEmail"));
+      setError({ message: t("couldNotSendResetEmail") });
     } finally {
       setSubmitting(false);
     }
   }
 
+  const back = () => safeBack(router, "/(auth)/sign-in");
+
   if (sent) {
     return (
-      <AuthScreen scrollable={false}>
-        <AuthHeader
-          align="leading"
-          context="hackOS"
-          title={t("checkEmail")}
-          description={t("resetEmailSent")}
-        />
-        <AuthButton label={t("backToSignIn")} onPress={() => safeBack(router, "/(auth)/sign-in")} />
+      <AuthScreen backdrop onSwipeBack={back} scrollable={false}>
+        <AuthHeader align="leading" title={t("checkEmail")} description={t("resetEmailSent")} />
+        <AuthButton label={t("backToSignIn")} onPress={back} />
       </AuthScreen>
     );
   }
 
   return (
     <AuthScreen
-      scrollable={false}
-      footer={
-        <PressableFeedback
-          feedback="opacity"
-          accessibilityRole="link"
-          onPress={() => safeBack(router, "/(auth)/sign-in")}
-          style={{ alignItems: "center", justifyContent: "center", minHeight: 44 }}
-        >
-          <Text
-            style={{
-              color: colors.interactiveText,
-              fontSize: type.subhead.fontSize,
-              fontWeight: "600",
-            }}
-          >
-            {t("backToSignIn")}
-          </Text>
-        </PressableFeedback>
+      backdrop
+      onSwipeBack={back}
+      toast={
+        error ? (
+          <ErrorToast error={error} onDismiss={dismissError} top={safe.top + space.sm} />
+        ) : null
       }
     >
       <AuthHeader
         align="leading"
-        context="hackOS"
         title={t("resetPassword")}
         description={t("resetPasswordDescription")}
       />
-      <View style={{ gap: 18 }}>
-        {error ? <AuthAlert message={error} /> : null}
-        <AuthField
-          inputRef={emailRef}
-          label={t("emailLabel")}
-          error={emailError}
-          placeholder={t("emailPlaceholder")}
-          autoCapitalize="none"
-          autoComplete="email"
-          autoCorrect={false}
-          importantForAutofill="yes"
-          keyboardType="email-address"
-          returnKeyType="send"
-          spellCheck={false}
-          textContentType="emailAddress"
-          value={email}
-          onChangeText={(value) => {
-            setEmail(value);
-            if (emailError) setEmailError(null);
-          }}
-          onSubmitEditing={() => void onSubmit()}
-        />
+      <View style={{ gap: 16 }}>
+        <AuthFieldGroup>
+          <AuthField
+            key="email"
+            icon="envelope"
+            inputRef={emailRef}
+            label={t("emailLabel")}
+            error={emailError}
+            autoCapitalize="none"
+            autoComplete="email"
+            autoCorrect={false}
+            importantForAutofill="yes"
+            keyboardType="email-address"
+            returnKeyType="send"
+            spellCheck={false}
+            textContentType="emailAddress"
+            value={email}
+            onChangeText={(value) => {
+              setEmail(value);
+              if (emailError) setEmailError(null);
+            }}
+            onSubmitEditing={() => void onSubmit()}
+          />
+        </AuthFieldGroup>
         <AuthButton
           label={t("sendResetLink")}
           busy={submitting}
           disabled={submitting}
           onPress={() => void onSubmit()}
         />
+        <AuthLink label={t("backToSignIn")} onPress={back} />
       </View>
     </AuthScreen>
   );

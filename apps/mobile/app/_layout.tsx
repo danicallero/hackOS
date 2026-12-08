@@ -8,6 +8,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SignInReveal } from "@/components/sign-in-reveal";
 import "react-native-reanimated";
 
 import { AdaptiveFrame } from "@/components/adaptive-frame";
@@ -42,8 +43,10 @@ import {
 import { setupNotificationListeners } from "@/lib/notifications-setup";
 import {
   journeySteps,
+  type LocalOnboarding,
   ONBOARDING_PATH,
   type OnboardingJourney,
+  readLocalOnboarding,
   readOnboarding,
   shouldPresentOnboarding,
 } from "@/lib/onboarding-journey";
@@ -56,7 +59,7 @@ import { registerForPushNotifications } from "@/lib/push";
 import { useRouterTabBarInsets } from "@/lib/router-tabs-inset";
 import { useOrientationPolicy } from "@/lib/screen-orientation";
 import { startPersonalEventStream, subscribeToServerEvent } from "@/lib/server-events";
-import { sideRegionForInsets, useSideRegion } from "@/lib/side-region";
+import { sideRegionForInsets } from "@/lib/side-region";
 import { canScanActivities, canUseHelpDesk, isOperator } from "@/lib/tabs";
 import { useUpgradeRequired } from "@/lib/upgrade-required";
 import { useHelperPreparationAccess } from "@/lib/use-helper-preparation-access";
@@ -103,6 +106,7 @@ export default function RootLayout() {
       <LocaleProvider>
         <ApiModeProvider>
           <RootLayoutSession />
+          <SignInReveal />
           <AlertHost />
         </ApiModeProvider>
       </LocaleProvider>
@@ -394,14 +398,19 @@ function OnboardingPrompts({
   const { me, offline } = useMeContext();
   const navigationState = useRootNavigationState();
   const [journey, setJourney] = useState<OnboardingJourney | null | "failed">(null);
+  const [local, setLocal] = useState<LocalOnboarding | null>(null);
   const entitled = authenticated && Boolean(me?.hasEventAccess) && !offline;
   const meId = me?.id;
 
   useEffect(() => {
     if (!entitled || meId === undefined) return;
     let active = true;
-    readOnboarding()
-      .then((next) => active && setJourney(next))
+    Promise.all([readOnboarding(), readLocalOnboarding(meId)])
+      .then(([next, answers]) => {
+        if (!active) return;
+        setLocal(answers);
+        setJourney(next);
+      })
       // A failed read never blocks the older sheets: the journey is optional.
       .catch(() => active && setJourney("failed"));
     return () => {
@@ -409,7 +418,7 @@ function OnboardingPrompts({
     };
   }, [entitled, meId]);
 
-  const steps = journeySteps(journey === "failed" ? null : journey, me);
+  const steps = journeySteps(journey === "failed" ? null : journey, me, local);
   const present =
     authenticated &&
     shouldPresentOnboarding({
@@ -611,11 +620,6 @@ function RootLayoutNav({
   const colorScheme = useColorScheme();
   const { t } = useLocale();
   const safeInsets = useSideInsets();
-  const sideRegion = useSideRegion();
-  const networkingPresentation =
-    process.env.EXPO_OS === "ios" && sideRegion.edge
-      ? ({ presentation: "fullScreenModal" } as const)
-      : sheetPresentation;
   const { refetch } = useMeContext();
   const showRestoringSession = useDelayedVisibility(!me && loading, 500);
   const canEnterApp = canEnterMobileApp(authenticated, me?.hasEventAccess);
@@ -638,6 +642,13 @@ function RootLayoutNav({
     title: t("scannerPeople"),
   } as const;
   const noSidePadding = { ...page, paddingLeft: 0, paddingRight: 0 };
+  // Onboarding is a step of its own, not a card to swipe away: only its actions leave it.
+  const onboardingOptions = {
+    contentStyle: noSidePadding,
+    gestureEnabled: false,
+    headerShown: false,
+    presentation: "fullScreenModal",
+  } as const;
 
   // Keep one navigator in charge of session transitions. Protected screens
   // are removed from navigation history when their guard changes, so signing
@@ -821,14 +832,8 @@ function RootLayoutNav({
             name="profile-tasks"
             options={{ contentStyle: noSidePadding, headerShown: false, ...sheetPresentation }}
           />
-          <Stack.Screen
-            name="onboarding"
-            options={{ contentStyle: noSidePadding, headerShown: false, ...sheetPresentation }}
-          />
-          <Stack.Screen
-            name="notification-onboarding"
-            options={{ contentStyle: noSidePadding, headerShown: false, ...sheetPresentation }}
-          />
+          <Stack.Screen name="onboarding" options={onboardingOptions} />
+          <Stack.Screen name="notification-onboarding" options={onboardingOptions} />
           <Stack.Screen
             name="form-sheet"
             options={{
@@ -868,8 +873,8 @@ function RootLayoutNav({
             name="networking-profile"
             options={{
               contentStyle: noSidePadding,
-              headerShown: process.env.EXPO_OS === "ios" && isRealLiquidGlassAvailable(),
-              ...networkingPresentation,
+              headerShown: false,
+              presentation: "fullScreenModal",
             }}
           />
         </Stack.Protected>

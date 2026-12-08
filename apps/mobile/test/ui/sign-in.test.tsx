@@ -53,7 +53,6 @@ jest.mock("@/lib/i18n", () => ({
         emailLabel: "Email",
         emailPlaceholder: "name@example.com",
         emailRequired: "Enter your email.",
-        eventAccessTitle: "Need access?",
         eventAccessNotice: "Event access",
         eventCompanionSubtitle: "Event companion",
         forgotPassword: "Forgot password?",
@@ -65,7 +64,9 @@ jest.mock("@/lib/i18n", () => ({
         passwordRequired: "Enter your password.",
         showPassword: "Show password",
         signInButton: "Sign in",
-        signInError: "Could not sign in",
+        couldNotSignIn: "Could not sign in",
+        incorrectCredentials: "Incorrect email or password.",
+        emailNotVerified: "Verify your email first.",
         signInTitle: "Sign in",
         close: "Close",
         cancel: "Cancel",
@@ -186,7 +187,7 @@ describe("native sign-in UI contract", () => {
     // Native fields own their text: a controlled value would let a re-render erase AutoFill.
     expect(email.props.value).toBeUndefined();
     expect(password.props.value).toBeUndefined();
-    expect(email).not.toHaveProp("placeholder");
+    expect(email).toHaveProp("placeholder", "Email");
 
     await user.press(screen.getByRole("button", { name: "Show password" }));
 
@@ -235,6 +236,22 @@ describe("native sign-in UI contract", () => {
 
     await waitFor(() => expect(screen.getByTestId(UI_TEST_IDS.auth.error)).toBeTruthy());
     expect(screen.getByTestId(UI_TEST_IDS.auth.error)).toHaveProp("accessibilityRole", "alert");
+  });
+
+  it.each([
+    [{ status: 401 }, "Incorrect email or password."],
+    [{ status: 403, code: "EMAIL_NOT_VERIFIED" }, "Verify your email first."],
+    [{ status: 500 }, "Could not sign in"],
+  ])("says what stopped the sign-in: %o (H4)", async (error, message) => {
+    mockSignInEmail.mockResolvedValue({ error });
+    const user = userEvent.setup();
+    await renderMobile(<SignInScreen />);
+
+    await user.type(screen.getByTestId(UI_TEST_IDS.auth.email), "person@example.com");
+    await user.type(screen.getByTestId(UI_TEST_IDS.auth.password), "secret");
+    await user.press(screen.getByTestId(UI_TEST_IDS.auth.submit));
+
+    await waitFor(() => expect(screen.getByText(message)).toBeTruthy());
   });
 
   it("reveals the API mode switch before sign-in after seven version taps", async () => {

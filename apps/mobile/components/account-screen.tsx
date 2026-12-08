@@ -59,6 +59,7 @@ import { ProfilePhotoMenu } from "@/components/profile-photo-menu";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { SymbolView } from "@/components/symbol";
+import { VersionText } from "@/components/version-text";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
 import { appVersionLabel } from "@/lib/app-version";
@@ -564,9 +565,7 @@ export default function AccountScreen() {
           onPress={revealDeveloperMode}
           style={{ alignSelf: "center", padding: 8 }}
         >
-          <Text style={{ color: colors.secondaryLabel, fontSize: type.caption.fontSize }}>
-            {appVersionLabel}
-          </Text>
+          <VersionText color={colors.secondaryLabel} fontSize={type.caption.fontSize} />
         </Pressable>
       </Animated.ScrollView>
       <AndroidStatusBarScrim />

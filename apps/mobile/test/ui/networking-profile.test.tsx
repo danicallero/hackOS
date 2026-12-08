@@ -1,9 +1,10 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
-import { Alert, Platform, StyleSheet } from "react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { Alert, StyleSheet } from "react-native";
 
 const mockApiFetch = jest.fn();
 const mockPush = jest.fn();
 const mockBack = jest.fn();
+let mockParams: { from?: string } = {};
 const mockPickDocument = jest.fn();
 const mockHeaderOptions = jest.fn();
 jest.mock("@/components/adaptive-frame", () => ({
@@ -29,7 +30,19 @@ jest.mock("@/components/adaptive-frame", () => ({
 }));
 let mockNativeHeader = false;
 jest.mock("@/components/glass-view", () => ({
+  GlassView: ({ children }: { children?: unknown }) => children,
   isRealLiquidGlassAvailable: () => mockNativeHeader,
+}));
+jest.mock("@/components/form-modal-sections", () => ({
+  ImmersiveHeader: ({ title }: { title: string }) =>
+    require("react").createElement(require("react-native").Text, null, title),
+}));
+jest.mock("@/components/person-profile-screen", () => ({
+  PersonProfileScreen: ({ preview }: { preview: { person: { headline: string | null } } }) =>
+    require("react").createElement(require("react-native").View, {
+      testID: "scanned-profile",
+      accessibilityHint: preview.person.headline ?? "",
+    }),
 }));
 jest.mock("expo-router/stack", () => {
   const ReactLib = require("react");
@@ -58,6 +71,7 @@ jest.mock("expo-file-system", () => ({
   },
 }));
 jest.mock("expo-router", () => ({
+  useLocalSearchParams: () => mockParams,
   useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
   useRouter: () => ({ push: mockPush, back: mockBack }),
 }));
@@ -93,6 +107,8 @@ jest.mock("@/components/native-ui", () => {
   const box = ({ children }: { children?: unknown }) =>
     ReactLib.createElement(Native.View, null, children);
   return {
+    AppSwitch: (props: object) => ReactLib.createElement(Native.Switch, props),
+    SWITCH_IN_ROW_STYLE: {},
     ActionButton: ({ label, onPress }: { label: string; onPress: () => void }) =>
       ReactLib.createElement(
         Native.Pressable,
@@ -279,43 +295,11 @@ describe("NetworkingInvite after confirming a spot (H15)", () => {
 });
 
 describe("NetworkingProfileScreen", () => {
-  it("opens on the card scanners see, with the share switch and a pencil (#934)", async () => {
-    mockApiFetch.mockResolvedValueOnce(withUploadedCv);
-    await renderMobile(<NetworkingProfileScreen />);
-    expect(await screen.findByText("Ada L.")).toBeTruthy();
-    expect(screen.getByText("Robots")).toBeTruthy();
-    expect(screen.getByLabelText("networkingShare")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "directoryCv" })).toBeTruthy();
-    expect(screen.queryByLabelText("networkingHeadline")).toBeNull();
-    expect(screen.queryByRole("switch", { name: "directoryCv" })).toBeNull();
-  });
-
   it("starts in edit mode while nothing is shared, with the photo control", async () => {
     mockApiFetch.mockResolvedValueOnce(profile);
     await renderMobile(<NetworkingProfileScreen />);
     expect(await screen.findByLabelText("photo-menu:Ada Lovelace")).toBeTruthy();
     expect(screen.getByLabelText("networkingHeadline")).toBeTruthy();
-  });
-
-  it("saves the share switch at once from the preview and rolls back on failure", async () => {
-    mockApiFetch
-      .mockResolvedValueOnce(shared)
-      .mockResolvedValueOnce({ ...shared, directoryVisible: false })
-      .mockRejectedValueOnce(new Error("offline"));
-    await renderMobile(<NetworkingProfileScreen />);
-    const share = await screen.findByLabelText("networkingShare");
-    await fireEvent(share, "valueChange", false);
-    await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(2));
-    const [path, init] = mockApiFetch.mock.calls[1];
-    expect(path).toBe("/api/me/public-profile");
-    expect(init.method).toBe("PUT");
-    expect(init.headers["Idempotency-Key"]).toBeTruthy();
-    expect(JSON.parse(init.body)).toMatchObject({ directoryVisible: false, headline: "Robots" });
-    await waitFor(() => expect(screen.getByLabelText("networkingShare").props.value).toBe(false));
-
-    await fireEvent(screen.getByLabelText("networkingShare"), "valueChange", true);
-    await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(3));
-    await waitFor(() => expect(screen.getByLabelText("networkingShare").props.value).toBe(false));
   });
 
   it("edits in place, greys the CV when its eye is closed and saves shareCv false", async () => {
@@ -325,7 +309,7 @@ describe("NetworkingProfileScreen", () => {
       preview: { ...withUploadedCv.preview, cvUrl: null },
     });
     await renderMobile(<NetworkingProfileScreen />);
-    await fireEvent.press(await screen.findByRole("button", { name: "networkingEdit" }));
+    await screen.findByLabelText("networkingHeadline");
     const eye = screen.getByRole("switch", { name: "directoryCv" });
     expect(eye.props.accessibilityState.checked).toBe(true);
     expect(opacityOf(screen.getByRole("button", { name: "directoryCv" }))).toBe(1);
@@ -346,12 +330,10 @@ describe("NetworkingProfileScreen", () => {
     const body = JSON.parse(init.body);
     expect(body).toMatchObject({ shareCv: false, headline: "Rovers", directoryVisible: true });
     expect(body.socials).toEqual([]);
-    // Back to the preview, which no longer carries the CV.
-    await waitFor(() => expect(screen.queryByRole("button", { name: "save" })).toBeNull());
-    expect(screen.queryByRole("button", { name: "directoryCv" })).toBeNull();
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
   });
 
-  it("adds a link alongside linked GitHub, saves it, and reopens the stored editor (#935)", async () => {
+  it("adds a link alongside linked GitHub, saves it and keeps editing the stored one (#935)", async () => {
     const github = { kind: "github", url: "https://github.com/ada" };
     const link = { kind: "website", url: "https://ada.example/" };
     mockFetchGithubAccount.mockResolvedValue({ configured: true, login: "ada" });
@@ -363,7 +345,7 @@ describe("NetworkingProfileScreen", () => {
         preview: { ...shared.preview, socials: [link, github] },
       });
     await renderMobile(<NetworkingProfileScreen />);
-    await fireEvent.press(await screen.findByRole("button", { name: "networkingEdit" }));
+    await screen.findByLabelText("networkingHeadline");
     await fireEvent.press(screen.getByRole("button", { name: "networkingLinkAdd" }));
     expect(screen.getByLabelText("networkingLinkUrl 1")).toBeTruthy();
     // A new row takes the first unused network and only asks for its handle, as on web.
@@ -383,19 +365,17 @@ describe("NetworkingProfileScreen", () => {
     expect(JSON.parse(mockApiFetch.mock.calls[1][1].body).socials).toEqual([
       { kind: "linkedin", url: "https://linkedin.com/in/lovelace" },
     ]);
-    await fireEvent.press(await screen.findByRole("button", { name: "networkingEdit" }));
+    await screen.findByLabelText("networkingHeadline");
     expect(screen.getByLabelText("networkingLinkUrl 1").props.value).toBe(link.url);
     await fireEvent.press(screen.getByRole("menuitem", { name: "remove" }));
     expect(screen.queryByLabelText("networkingLinkUrl 1")).toBeNull();
-    await fireEvent.press(screen.getByRole("button", { name: "cancel" }));
-    expect(screen.getByRole("link", { name: /ada\.example/ })).toBeTruthy();
   });
 
   it("hides linked GitHub with its eye and saves showGithub (#934)", async () => {
     mockFetchGithubAccount.mockResolvedValue({ configured: true, login: "ada" });
     mockApiFetch.mockResolvedValueOnce(shared).mockResolvedValueOnce(shared);
     await renderMobile(<NetworkingProfileScreen />);
-    await fireEvent.press(await screen.findByRole("button", { name: "networkingEdit" }));
+    await screen.findByLabelText("networkingHeadline");
     expect(await screen.findByText("ada")).toBeTruthy();
     await fireEvent.press(screen.getByRole("switch", { name: "networkingShowGithub" }));
     expect(opacityOf(screen.getByText("ada"))).toBe(0.4);
@@ -408,7 +388,7 @@ describe("NetworkingProfileScreen", () => {
     mockApiFetch.mockResolvedValueOnce(shared);
     mockLinkGithubAccount.mockResolvedValue(true);
     await renderMobile(<NetworkingProfileScreen />);
-    await fireEvent.press(await screen.findByRole("button", { name: "networkingEdit" }));
+    await screen.findByLabelText("networkingHeadline");
     mockFetchGithubAccount.mockResolvedValue({ configured: true, login: "ada" });
     await fireEvent.press(await screen.findByRole("button", { name: "networkingGithubLink" }));
     expect(mockLinkGithubAccount).toHaveBeenCalledWith(false);
@@ -421,7 +401,7 @@ describe("NetworkingProfileScreen", () => {
     mockFetchGithubAccount.mockResolvedValue({ configured: true, login: "ada" });
     mockApiFetch.mockResolvedValueOnce(shared);
     await renderMobile(<NetworkingProfileScreen />);
-    await fireEvent.press(await screen.findByRole("button", { name: "networkingEdit" }));
+    await screen.findByLabelText("networkingHeadline");
     expect(await screen.findByText("ada")).toBeTruthy();
     await fireEvent.press(screen.getByRole("menuitem", { name: "networkingGithubHide" }));
     expect(opacityOf(screen.getByText("ada"))).toBe(0.4);
@@ -434,7 +414,7 @@ describe("NetworkingProfileScreen", () => {
     mockApiFetch.mockResolvedValueOnce(shared);
     mockLinkGithubAccount.mockResolvedValue(true);
     await renderMobile(<NetworkingProfileScreen />);
-    await fireEvent.press(await screen.findByRole("button", { name: "networkingEdit" }));
+    await screen.findByLabelText("networkingHeadline");
     await fireEvent.press(await screen.findByRole("button", { name: "networkingLinkAdd" }));
     await fireEvent.press(screen.getByRole("menuitem", { name: "GitHub" }));
     expect(mockLinkGithubAccount).toHaveBeenCalledWith(false);
@@ -446,7 +426,7 @@ describe("NetworkingProfileScreen", () => {
     mockApiFetch.mockResolvedValueOnce(shared);
     mockLinkGithubAccount.mockRejectedValue(new Error("denied"));
     await renderMobile(<NetworkingProfileScreen />);
-    await fireEvent.press(await screen.findByRole("button", { name: "networkingEdit" }));
+    await screen.findByLabelText("networkingHeadline");
     await fireEvent.press(await screen.findByRole("button", { name: "networkingGithubLink" }));
     expect(mockLinkGithubAccount).toHaveBeenCalledWith(false);
     // The row comes back usable for another attempt; the failure banner reports it.
@@ -497,7 +477,7 @@ describe("NetworkingProfileScreen", () => {
   it("keeps hidden photo and surname on screen while editing", async () => {
     mockApiFetch.mockResolvedValueOnce(shared);
     await renderMobile(<NetworkingProfileScreen />);
-    await fireEvent.press(await screen.findByRole("button", { name: "networkingEdit" }));
+    await screen.findByLabelText("networkingHeadline");
     const photoEye = screen.getByRole("switch", { name: "networkingShowPhoto" });
     expect(photoEye.props.accessibilityState.checked).toBe(false);
     expect(screen.getByLabelText("photo-menu:Ada Lovelace")).toBeTruthy();
@@ -509,17 +489,17 @@ describe("NetworkingProfileScreen", () => {
   it("discards edits with the close button", async () => {
     mockApiFetch.mockResolvedValueOnce(shared);
     await renderMobile(<NetworkingProfileScreen />);
-    await fireEvent.press(await screen.findByRole("button", { name: "networkingEdit" }));
+    await screen.findByLabelText("networkingHeadline");
     await fireEvent.changeText(screen.getByLabelText("networkingHeadline"), "Other");
     await fireEvent.press(screen.getByRole("button", { name: "cancel" }));
-    expect(screen.getByText("Robots")).toBeTruthy();
+    expect(mockBack).toHaveBeenCalled();
     expect(mockApiFetch).toHaveBeenCalledTimes(1);
   });
 
   it("offers no upload or removal for a CV from the application", async () => {
     mockApiFetch.mockResolvedValueOnce(withApplicationCv);
     await renderMobile(<NetworkingProfileScreen />);
-    await fireEvent.press(await screen.findByRole("button", { name: "networkingEdit" }));
+    await screen.findByLabelText("networkingHeadline");
     expect(screen.getByRole("switch", { name: "directoryCv" })).toBeTruthy();
     expect(screen.queryByText("networkingCvUpload")).toBeNull();
     expect(screen.queryByText("networkingCvReplace")).toBeNull();
@@ -539,7 +519,7 @@ describe("NetworkingProfileScreen", () => {
       ],
     });
     await renderMobile(<NetworkingProfileScreen />);
-    await fireEvent.press(await screen.findByRole("button", { name: "networkingEdit" }));
+    await screen.findByLabelText("networkingHeadline");
     expect(screen.queryByRole("switch", { name: "directoryCv" })).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "networkingCvUpload" }));
 
@@ -566,7 +546,7 @@ describe("NetworkingProfileScreen", () => {
       assets: [{ uri: "file:///a.png", name: "a.png", mimeType: "image/png", size: 10 }],
     });
     await renderMobile(<NetworkingProfileScreen />);
-    await fireEvent.press(await screen.findByRole("button", { name: "networkingEdit" }));
+    await screen.findByLabelText("networkingHeadline");
     await fireEvent.press(screen.getByRole("button", { name: "networkingCvUpload" }));
     await waitFor(() => expect(mockPickDocument).toHaveBeenCalled());
     expect(mockApiFetch).toHaveBeenCalledTimes(1);
@@ -583,7 +563,7 @@ describe("NetworkingProfileScreen", () => {
       assets: [{ uri: "file:///new.pdf", name: "new.pdf", mimeType: "application/pdf", size: 5 }],
     });
     await renderMobile(<NetworkingProfileScreen />);
-    await fireEvent.press(await screen.findByRole("button", { name: "networkingEdit" }));
+    await screen.findByLabelText("networkingHeadline");
     await fireEvent.press(screen.getByRole("button", { name: "networkingCvReplace" }));
     await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(2));
     expect(mockApiFetch.mock.calls[1][1].method).toBe("POST");
@@ -604,76 +584,38 @@ describe("Networking profile safe areas and native controls (H55, #935)", () => 
     mockApiFetch.mockResolvedValue(shared);
     await renderMobile(<NetworkingProfileRoute />, { insets: { top: 47 } });
     expect(screen.getByTestId("networking-sheet-frame")).toBeTruthy();
-    const edit = await screen.findByRole("button", { name: "networkingEdit" });
-    expect(StyleSheet.flatten(edit.props.style).top).toBe(63);
+    const edit = await screen.findByRole("button", { name: "cancel" });
+    expect(StyleSheet.flatten(edit.props.style).top).toBe(47);
     expect(
       StyleSheet.flatten(
         screen.getByTestId("networking-profile-scroll").props.contentContainerStyle,
       ).paddingTop,
-    ).toBe(63);
+    ).toBe(47 + 60);
   });
 
-  test("Liquid Glass uses native toolbar actions instead of floating sheet controls", async () => {
-    const previousOs = process.env.EXPO_OS;
-    process.env.EXPO_OS = "ios";
-    mockNativeHeader = true;
-    try {
-      mockApiFetch.mockResolvedValue(shared);
-      await renderMobile(<NetworkingProfileRoute />);
-      await screen.findByRole("button", { name: "networkingEdit" });
-      expect(mockHeaderOptions).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          headerLargeTitle: false,
-          headerTransparent: true,
-          headerBlurEffect: "none",
-          scrollEdgeEffects: { top: "soft" },
-        }),
-      );
-      expect(screen.queryByTestId("networking-sheet-frame")).toBeNull();
-      expect(screen.getByTestId("native-toolbar-left")).toBeTruthy();
-      expect(screen.getByTestId("native-toolbar-right")).toBeTruthy();
-      expect(screen.getByRole("button", { name: "networkingEdit" }).props.style).toBeUndefined();
-      expect(screen.queryByText("networkingTitle")).toBeNull();
-      expect(
-        screen.getByTestId("networking-profile-scroll").props.contentInsetAdjustmentBehavior,
-      ).toBe("automatic");
-      await fireEvent.press(screen.getByRole("button", { name: "networkingEdit" }));
-      expect(screen.getByRole("button", { name: "save" })).toBeTruthy();
-      await fireEvent.press(screen.getByRole("button", { name: "cancel" }));
-      expect(screen.getByRole("button", { name: "networkingEdit" })).toBeTruthy();
-    } finally {
-      if (previousOs === undefined) delete process.env.EXPO_OS;
-      else process.env.EXPO_OS = previousOs;
-      mockNativeHeader = false;
-    }
+  test("previews the pending card in the scanned profile screen, without saving it", async () => {
+    mockApiFetch.mockResolvedValue({ ...shared, directoryVisible: false });
+    await renderMobile(<NetworkingProfileRoute />);
+    await fireEvent.press(await screen.findByRole("button", { name: "networkingPreview" }));
+    expect(await screen.findByTestId("scanned-profile")).toBeTruthy();
+    expect(mockApiFetch.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
   });
-  test("iPad sheet keeps a compact title and does not inherit the window side column", async () => {
-    const previousOs = process.env.EXPO_OS;
-    const padDescriptor = Object.getOwnPropertyDescriptor(Platform, "isPad");
-    process.env.EXPO_OS = "ios";
-    Object.defineProperty(Platform, "isPad", { configurable: true, value: true });
-    mockNativeHeader = true;
+  test("from onboarding, a confirmed Share button saves and leaves", async () => {
+    mockParams = { from: "onboarding" };
+    mockApiFetch.mockResolvedValue({ ...shared, directoryVisible: false });
     try {
-      mockApiFetch.mockResolvedValue(shared);
-      await renderMobile(<NetworkingProfileRoute />, { insets: { left: 200 } });
-      await screen.findByRole("button", { name: "networkingEdit" });
-      expect(mockHeaderOptions).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          headerLargeTitle: false,
-          headerTransparent: true,
-          headerBlurEffect: "none",
-          scrollEdgeEffects: { top: "soft" },
-        }),
-      );
-      expect(
-        StyleSheet.flatten(screen.getByTestId("networking-profile-scroll").props.style).paddingLeft,
-      ).toBeUndefined();
+      await renderMobile(<NetworkingProfileRoute />);
+      expect(screen.queryByRole("switch", { name: "networkingShare" })).toBeNull();
+      const ask = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+      await fireEvent.press(await screen.findByRole("button", { name: "networkingShareAction" }));
+      const buttons = ask.mock.calls[0][2] as { text: string; onPress?: () => void }[];
+      await act(async () => buttons.find((b) => b.text === "networkingShareAction")?.onPress?.());
+      ask.mockRestore();
+      await waitFor(() => expect(mockBack).toHaveBeenCalled());
+      const put = mockApiFetch.mock.calls.find(([, init]) => init?.method === "PUT");
+      expect(JSON.parse(put?.[1].body).directoryVisible).toBe(true);
     } finally {
-      if (previousOs === undefined) delete process.env.EXPO_OS;
-      else process.env.EXPO_OS = previousOs;
-      if (padDescriptor) Object.defineProperty(Platform, "isPad", padDescriptor);
-      else Reflect.deleteProperty(Platform, "isPad");
-      mockNativeHeader = false;
+      mockParams = {};
     }
   });
   test("wide networking content fills its presentation instead of a leading form column", async () => {

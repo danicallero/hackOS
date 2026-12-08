@@ -6,7 +6,20 @@ import OnboardingJourneyScreen from "@/components/onboarding-journey-screen";
 const mockBack = jest.fn();
 const mockApiFetch = jest.fn();
 
-jest.mock("@/lib/api", () => ({ apiFetch: (...args: unknown[]) => mockApiFetch(...args) }));
+jest.mock("expo-notifications", () => ({
+  getPermissionsAsync: jest.fn(async () => ({ status: "granted" })),
+}));
+jest.mock("@/lib/api", () => ({
+  ApiError: class ApiError extends Error {
+    status = 0;
+  },
+  apiFetch: (...args: unknown[]) => mockApiFetch(...args),
+}));
+let mockDeviceSteps: string[] = ["notifications"];
+jest.mock("@/lib/onboarding-device", () => ({
+  readDeviceSteps: async () => mockDeviceSteps,
+  markDeviceStep: jest.fn(async () => undefined),
+}));
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: jest.fn(), back: mockBack, replace: jest.fn() }),
   useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
@@ -119,6 +132,7 @@ const step = (name: string, status: string) => ({
 });
 
 beforeEach(() => {
+  mockDeviceSteps = ["notifications"];
   mockBack.mockReset();
   mockApiFetch.mockReset();
   mockApiFetch.mockImplementation((path: string, init?: { method?: string }) =>
@@ -138,6 +152,7 @@ beforeEach(() => {
 });
 
 function onlyNotificationsOpen() {
+  mockDeviceSteps = [];
   mockApiFetch.mockImplementation((path: string, init?: { method?: string }) =>
     path === "/api/me/onboarding" && !init?.method
       ? Promise.resolve({
@@ -167,6 +182,19 @@ describe("OnboardingJourneyScreen", () => {
       "/api/me/onboarding/mentor_profile",
       expect.objectContaining({ method: "PUT", body: JSON.stringify({ action: "skip" }) }),
     );
+  });
+
+  it("does not decide a step twice after going back to it", async () => {
+    mockHasPushDevice = false;
+    await render(<OnboardingJourneyScreen />);
+    await fireEvent.press(await screen.findByLabelText("Start"));
+    await fireEvent.press(await screen.findByLabelText("No thanks"));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    await fireEvent.press(screen.getByLabelText("No thanks"));
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(2));
+    expect(
+      mockApiFetch.mock.calls.filter(([path]) => path === "/api/me/onboarding/mentor_profile"),
+    ).toHaveLength(1);
   });
 
   it("puts a step off with Later", async () => {

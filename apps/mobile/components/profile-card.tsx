@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { type LayoutChangeEvent, Text, TextInput, View } from "react-native";
 import { ChallengeRow, useChallengeCompanies } from "@/components/challenge-rows";
+import { useInk } from "@/components/form-ink";
 import { Section, Separator } from "@/components/native-ui";
 import { PageSection } from "@/components/page-section";
 import { Chips, IdentityButtons, ProjectList } from "@/components/profile-facts";
@@ -103,6 +104,7 @@ export function ProfileCard({
   /** A reader's CV button, beside the person's networks. */
   cv?: { busy: boolean; onPress: () => void };
 }) {
+  const ink = useInk();
   const { t } = useLocale();
   const router = useRouter();
   const headline = edit ? edit.headline : data.headline;
@@ -144,9 +146,10 @@ export function ProfileCard({
             maxLength={edit.locationMax}
             onChangeText={edit.onLocationNote}
             placeholder={t("networkingLocationPlaceholder")}
-            placeholderTextColor={colors.tertiaryLabel}
+            keyboardAppearance={ink.scheme}
+            placeholderTextColor={ink.tertiaryLabel}
             style={{
-              color: colors.label,
+              color: ink.label,
               fontSize: type.callout.fontSize,
               lineHeight: 22,
               padding: 0,
@@ -212,7 +215,7 @@ export function ProfileCard({
             selectable
             accessibilityRole="header"
             style={{
-              color: nameColor ?? colors.label,
+              color: nameColor ?? ink.label,
               fontSize: type.title.fontSize,
               fontWeight: "700",
               textAlign: "center",
@@ -234,9 +237,10 @@ export function ProfileCard({
             maxLength={edit.headlineMax}
             onChangeText={edit.onHeadline}
             placeholder={t("networkingHeadline")}
-            placeholderTextColor={colors.tertiaryLabel}
+            keyboardAppearance={ink.scheme}
+            placeholderTextColor={ink.tertiaryLabel}
             style={{
-              color: colors.secondaryLabel,
+              color: ink.secondaryLabel,
               fontSize: type.callout.fontSize,
               lineHeight: 21,
               minWidth: 160,
@@ -248,7 +252,7 @@ export function ProfileCard({
           <Text
             selectable
             style={{
-              color: onImageHero ? colors.label : colors.secondaryLabel,
+              color: onImageHero ? colors.label : ink.secondaryLabel,
               fontSize: type.callout.fontSize,
               lineHeight: 21,
               textAlign: "center",
@@ -263,13 +267,8 @@ export function ProfileCard({
             accessibilityLabel={`${t("directoryLocation")}, ${locationNote}`}
             style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}
           >
-            <SymbolView
-              accessible={false}
-              name="mappin"
-              size={13}
-              tintColor={colors.secondaryLabel}
-            />
-            <Text selectable style={{ ...type.subhead, color: colors.secondaryLabel }}>
+            <SymbolView accessible={false} name="mappin" size={13} tintColor={ink.secondaryLabel} />
+            <Text selectable style={{ ...type.subhead, color: ink.secondaryLabel }}>
               {locationNote}
             </Text>
           </View>
@@ -291,9 +290,10 @@ export function ProfileCard({
             multiline
             onChangeText={edit.onBio}
             placeholder={t("networkingBio")}
-            placeholderTextColor={colors.tertiaryLabel}
+            keyboardAppearance={ink.scheme}
+            placeholderTextColor={ink.tertiaryLabel}
             style={{
-              color: colors.label,
+              color: ink.label,
               fontSize: type.callout.fontSize,
               lineHeight: 23,
               minHeight: 96,
@@ -308,7 +308,7 @@ export function ProfileCard({
         <Text
           selectable
           style={{
-            color: colors.label,
+            color: ink.label,
             fontSize: type.callout.fontSize,
             lineHeight: 23,
             paddingHorizontal: space.xs,
