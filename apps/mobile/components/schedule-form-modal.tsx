@@ -40,6 +40,7 @@ import {
   CompaniesField,
   type SpeakerEntry,
   SpeakersField,
+  useCompanies,
 } from "@/components/schedule-links-fields";
 import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
@@ -69,7 +70,18 @@ import { colors, radius, space, type } from "@/theme";
 
 const LANGUAGES: Language[] = ["es", "gl", "en"];
 
-type OptionSheetKind = "audience" | "publishing" | "attendance";
+type OptionSheetKind =
+  | "audience"
+  | "publishing"
+  | "attendance"
+  | "speakers"
+  | "companies"
+  | "owners"
+  | "staff";
+
+/** What a row shows of a chosen list: the first, and how many more. */
+const firstAndMore = (names: string[]) =>
+  names.length > 1 ? `${names[0]} +${names.length - 1}` : names[0];
 
 /** Width reserved at the leading edge of the Start/End card for the timeline dots. */
 /** The one column every leading icon and timeline mark is centred in, as wide as a row's glyph. */
@@ -359,6 +371,7 @@ export function ScheduleFormModal({
   const [translating, setTranslating] = useState(false);
   const [editLanguage, setEditLanguage] = useState<Language>(accountLanguage);
   const [sheet, setSheet] = useState<OptionSheetKind | null>(null);
+  const companies = useCompanies();
   const [descriptionOpen, setDescriptionOpen] = useState(false);
   const [openDateRow, setOpenDateRow] = useState<"start" | "end" | "publish" | null>(null);
 
@@ -660,6 +673,97 @@ export function ScheduleFormModal({
         </EditorScreen>
       ) : null}
 
+      {sheet === "speakers" ? (
+        <OptionSheet
+          tint={sheetTint}
+          icon="mic"
+          title={t("scheduleSpeakersLabel")}
+          onClose={() => setSheet(null)}
+        >
+          <SpeakersField speakers={speakers} onChange={setSpeakers} />
+        </OptionSheet>
+      ) : null}
+
+      {sheet === "companies" ? (
+        <OptionSheet
+          tint={sheetTint}
+          icon="building.2"
+          title={t("scheduleCompaniesLabel")}
+          onClose={() => setSheet(null)}
+        >
+          <CompaniesField
+            companies={companies}
+            enterpriseIds={enterpriseIds}
+            onChange={setEnterpriseIds}
+          />
+        </OptionSheet>
+      ) : null}
+
+      {sheet === "owners" ? (
+        <OptionSheet
+          tint={sheetTint}
+          icon="person.badge.key.fill"
+          title={t("scheduleOwnersLabel")}
+          onClose={() => setSheet(null)}
+        >
+          <OwnersField owners={owners} onChange={setOwners} scheduleId={scheduleId} />
+        </OptionSheet>
+      ) : null}
+
+      {sheet === "staff" ? (
+        <OptionSheet
+          tint={sheetTint}
+          icon="note.text"
+          title={t("scheduleStaffInformation")}
+          onClose={() => setSheet(null)}
+        >
+          <GlassSection>
+            <FieldRow
+              icon="person.crop.circle.badge.questionmark"
+              label={t("scheduleContactNoteLabel")}
+            >
+              <TextInput
+                accessibilityLabel={t("scheduleContactNoteLabel")}
+                onChangeText={(contactNote) =>
+                  setValues((current) => ({ ...current, contactNote: contactNote || null }))
+                }
+                placeholder={t("scheduleContactNoteLabel")}
+                placeholderTextColor={BACKDROP_INK.tertiaryLabel}
+                style={{
+                  color: BACKDROP_INK.label,
+                  flex: 1,
+                  fontSize: type.body.fontSize,
+                  minHeight: 44,
+                }}
+                value={values.contactNote ?? ""}
+              />
+            </FieldRow>
+            <Separator inset={space.lg + FIELD_ICON_SLOT} />
+            <FieldRow icon="note.text" label={t("scheduleNotesLabel")} top>
+              <TextInput
+                accessibilityLabel={t("scheduleNotesLabel")}
+                multiline
+                onChangeText={(notes) =>
+                  setValues((current) => ({ ...current, notes: notes || null }))
+                }
+                placeholder={t("scheduleNotesLabel")}
+                placeholderTextColor={BACKDROP_INK.tertiaryLabel}
+                style={{
+                  color: BACKDROP_INK.label,
+                  flex: 1,
+                  fontSize: type.body.fontSize,
+                  lineHeight: 22,
+                  minHeight: 80,
+                  paddingTop: space.md,
+                  textAlignVertical: "top",
+                }}
+                value={values.notes ?? ""}
+              />
+            </FieldRow>
+          </GlassSection>
+        </OptionSheet>
+      ) : null}
+
       {sheet === "audience" ? (
         <OptionSheet
           tint={sheetTint}
@@ -843,9 +947,7 @@ export function ScheduleFormModal({
               value={values.location ?? ""}
             />
           </FieldRow>
-        </GlassSection>
-
-        <GlassSection>
+          <Separator inset={space.lg + FIELD_ICON_SLOT} />
           <OptionRow
             icon="note.text"
             label={t("scheduleDescriptionLabel")}
@@ -916,55 +1018,42 @@ export function ScheduleFormModal({
           />
         </GlassSection>
 
-        <SpeakersField speakers={speakers} onChange={setSpeakers} />
-
-        <CompaniesField enterpriseIds={enterpriseIds} onChange={setEnterpriseIds} />
-
-        <OwnersField owners={owners} onChange={setOwners} scheduleId={scheduleId} />
-
-        <GlassSection title={t("scheduleStaffInformation")}>
-          <FieldRow
-            icon="person.crop.circle.badge.questionmark"
-            label={t("scheduleContactNoteLabel")}
-          >
-            <TextInput
-              accessibilityLabel={t("scheduleContactNoteLabel")}
-              onChangeText={(contactNote) =>
-                setValues((current) => ({ ...current, contactNote: contactNote || null }))
-              }
-              placeholder={t("scheduleContactNoteLabel")}
-              placeholderTextColor={BACKDROP_INK.tertiaryLabel}
-              style={{
-                color: BACKDROP_INK.label,
-                flex: 1,
-                fontSize: type.body.fontSize,
-                minHeight: 44,
-              }}
-              value={values.contactNote ?? ""}
-            />
-          </FieldRow>
+        <GlassSection>
+          <OptionRow
+            icon="mic"
+            label={t("scheduleSpeakersLabel")}
+            onPress={() => setSheet("speakers")}
+            value={firstAndMore(speakers.map((speaker) => speaker.name))}
+          />
+          {companies.available ? (
+            <>
+              <Separator inset={space.lg + FIELD_ICON_SLOT} />
+              <OptionRow
+                icon="building.2"
+                label={t("scheduleCompaniesLabel")}
+                onPress={() => setSheet("companies")}
+                value={firstAndMore(
+                  (companies.options ?? [])
+                    .filter((company) => enterpriseIds.includes(company.id))
+                    .map((company) => company.name),
+                )}
+              />
+            </>
+          ) : null}
           <Separator inset={space.lg + FIELD_ICON_SLOT} />
-          <FieldRow icon="note.text" label={t("scheduleNotesLabel")} top>
-            <TextInput
-              accessibilityLabel={t("scheduleNotesLabel")}
-              multiline
-              onChangeText={(notes) =>
-                setValues((current) => ({ ...current, notes: notes || null }))
-              }
-              placeholder={t("scheduleNotesLabel")}
-              placeholderTextColor={BACKDROP_INK.tertiaryLabel}
-              style={{
-                color: BACKDROP_INK.label,
-                flex: 1,
-                fontSize: type.body.fontSize,
-                lineHeight: 22,
-                minHeight: 80,
-                paddingTop: space.md,
-                textAlignVertical: "top",
-              }}
-              value={values.notes ?? ""}
-            />
-          </FieldRow>
+          <OptionRow
+            icon="person.badge.key.fill"
+            label={t("scheduleOwnersLabel")}
+            onPress={() => setSheet("owners")}
+            value={firstAndMore(owners.map(ownerName))}
+          />
+          <Separator inset={space.lg + FIELD_ICON_SLOT} />
+          <OptionRow
+            icon="note.text"
+            label={t("scheduleStaffInformation")}
+            onPress={() => setSheet("staff")}
+            value={values.contactNote ?? plainPreview(values.notes ?? "")}
+          />
         </GlassSection>
 
         {scheduleId && onDeleted ? (
@@ -976,13 +1065,13 @@ export function ScheduleFormModal({
             onPress={() => confirmDelete(scheduleId)}
             style={{
               alignItems: "center",
-              backgroundColor: colors.destructiveFill,
-              borderRadius: radius.full,
+              alignSelf: "center",
               justifyContent: "center",
-              minHeight: 52,
+              minHeight: 44,
+              paddingHorizontal: space.xl,
             }}
           >
-            <Text style={{ ...type.headline, color: colors.onBackdrop }}>
+            <Text style={{ ...type.body, color: colors.onBackdropDestructive }}>
               {t("scheduleDelete")}
             </Text>
           </PressableFeedback>
@@ -1115,6 +1204,7 @@ function OwnersField({
 
   return (
     <EntityPicker
+      bare
       title={t("scheduleOwnersLabel")}
       addLabel={t("pickerAddCoordinator")}
       searchPlaceholder={t("scheduleOwnerSearchPlaceholder")}

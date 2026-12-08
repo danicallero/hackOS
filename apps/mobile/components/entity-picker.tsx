@@ -224,6 +224,7 @@ export function EntityPicker({
   onRemove,
   onReorder,
   emptyLabel,
+  bare = false,
 }: {
   title: string;
   addLabel: string;
@@ -237,6 +238,8 @@ export function EntityPicker({
   /** Enables the drag handles: the list order is meaningful (speakers). */
   onReorder?: (order: PickerEntity[]) => void;
   emptyLabel?: string;
+  /** The surface around it already names it, so the card carries no heading. */
+  bare?: boolean;
 }) {
   const { t } = useLocale();
   const ink = useInk();
@@ -284,7 +287,7 @@ export function EntityPicker({
 
   return (
     <>
-      <Section title={title}>
+      <Section title={bare ? undefined : title}>
         <PressableFeedback
           feedback="row"
           accessibilityRole="button"

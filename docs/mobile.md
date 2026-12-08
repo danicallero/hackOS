@@ -1210,8 +1210,10 @@ they are not device screenshots or proof of native toolbar behavior.
   admin's `ScheduleFormModal` field-for-field (including the
   responsible-person picker, ordered speakers and linked companies from
   `components/schedule-links-fields.tsx`; speakers and companies are sent with the item as
-  replace-all `speakerUserIds`/`enterpriseIds`). Attendance questions (RSVP) at creation are
-  not in the mobile form yet. Its sheet shell and translation disclosure are shared with the announcement form in
+  replace-all `speakerUserIds`/`enterpriseIds`). The editor keeps a short list of rows: speakers,
+  companies, coordinators and staff information each open their own sheet, like audience,
+  publishing and RSVP, and the picker opens over that sheet. When editing, Delete sits at the
+  bottom and asks first. Its sheet shell and translation disclosure are shared with the announcement form in
   `components/form-modal-sections.tsx`; every list of accounts, companies and loose names
   (coordinators, speakers, linked companies, announcement recipients) is one `EntityPicker`
   (`components/entity-picker.tsx`): an accent "Add…" row leads a grouped card of avatar or logo

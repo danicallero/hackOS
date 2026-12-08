@@ -33,6 +33,7 @@ export function SpeakersField({
   );
   return (
     <EntityPicker
+      bare
       title={t("scheduleSpeakersLabel")}
       addLabel={t("pickerAddSpeaker")}
       searchPlaceholder={t("scheduleOwnerSearchPlaceholder")}
@@ -69,15 +70,8 @@ const companyOption = (company: CompanyOption) =>
     logoNegativeUrl: company.logo_negative_url,
   });
 
-/** Companies linked to an activity, chosen from the staff list. */
-export function CompaniesField({
-  enterpriseIds,
-  onChange,
-}: {
-  enterpriseIds: number[];
-  onChange: (enterpriseIds: number[]) => void;
-}) {
-  const { t } = useLocale();
+/** The companies an activity can link; `available` is false when there are none to offer. */
+export function useCompanies() {
   const [options, setOptions] = useState<CompanyOption[] | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -95,13 +89,29 @@ export function CompaniesField({
     };
   }, []);
 
+  return { options, available: !failed && options?.length !== 0 };
+}
+
+export type Companies = ReturnType<typeof useCompanies>;
+
+/** Companies linked to an activity, chosen from the staff list. */
+export function CompaniesField({
+  companies: { options },
+  enterpriseIds,
+  onChange,
+}: {
+  companies: Companies;
+  enterpriseIds: number[];
+  onChange: (enterpriseIds: number[]) => void;
+}) {
+  const { t } = useLocale();
   const source = useMemo(
     () => ({ type: "options" as const, options: options?.map(companyOption) ?? null }),
     [options],
   );
-  if (failed || (options !== null && options.length === 0)) return null;
   return (
     <EntityPicker
+      bare
       title={t("scheduleCompaniesLabel")}
       addLabel={t("pickerAddCompany")}
       searchPlaceholder={t("scheduleCompaniesLabel")}

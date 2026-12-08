@@ -19,6 +19,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type MenuAction, MenuView } from "@/components/app-menu";
 import { SheetModal } from "@/components/app-sheet";
@@ -34,6 +35,7 @@ import {
 } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { CardDragArea } from "@/components/rising-card";
+import { SortableScrollLock } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
 import {
@@ -345,7 +347,8 @@ export function OptionSheet({
   children: ReactNode;
 }) {
   const body = (
-    <InkContext.Provider value={BACKDROP_INK}>
+    // A picker opened from this sheet takes the same glass.
+    <InkContext.Provider value={{ ...BACKDROP_INK, sheetTint: tint }}>
       <OptionSheetBody
         icon={icon}
         title={title}
@@ -362,7 +365,9 @@ export function OptionSheet({
   }
   return (
     <SheetModal animationType="slide" onRequestClose={onClose} visible>
-      <View style={{ backgroundColor: colors.background, flex: 1 }}>{body}</View>
+      <GestureHandlerRootView style={{ backgroundColor: colors.background, flex: 1 }}>
+        {body}
+      </GestureHandlerRootView>
     </SheetModal>
   );
 }
@@ -412,12 +417,14 @@ function OptionSheetBody({
   const { t } = useLocale();
   const insets = useSafeAreaInsets();
   const confirmBottom = Math.max(space.lg, insets.bottom);
+  const [dragging, setDragging] = useState(false);
   return (
     // iOS's form sheet only sizes a scroll view that is its first native child, with at most one
     // sibling, and draws an empty sheet otherwise: no wrapper, one overlay for what is pinned.
     <>
       <ScrollView
         keyboardShouldPersistTaps="handled"
+        scrollEnabled={!dragging}
         style={{ backgroundColor: tint, flex: 1 }}
         contentContainerStyle={{
           gap: space.xl,
@@ -446,7 +453,7 @@ function OptionSheetBody({
             <Text style={{ ...type.body, color: ink.secondaryLabel }}>{explanation}</Text>
           ) : null}
         </View>
-        {children}
+        <SortableScrollLock.Provider value={setDragging}>{children}</SortableScrollLock.Provider>
       </ScrollView>
       <View collapsable={false} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
         <PressableFeedback
