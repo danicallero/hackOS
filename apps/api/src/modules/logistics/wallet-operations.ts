@@ -102,13 +102,11 @@ interface Delivery extends PassRow {
   language: string;
   attempts: number;
 }
-export async function processWalletOperations(): Promise<number> {
-  // Closed editions are read-only: no deliveries are claimed for them (multi-edition plan §3).
-  if (await isScopedEditionClosed(pool)) return 0;
-  // Claims have a lease so a restarted worker can resume durable deliveries.
-  const refreshedClasses = new Map<string, Promise<void>>();
-  for (let processed = 0; processed < 25; processed++) {
-    const { rows } = await pool.query(`WITH due AS (
+const BATCH_SIZE = 25;
+type DeliveryStatus = "sent" | "skipped";
+
+async function claimNextDelivery(): Promise<Delivery | undefined> {
+  const { rows } = await pool.query(`WITH due AS (
     SELECT operation_id,pass_id FROM wallet_operation_passes
     WHERE status='queued' AND next_attempt_at<=now()
     ORDER BY next_attempt_at,operation_id,pass_id FOR UPDATE SKIP LOCKED LIMIT 1
@@ -117,101 +115,130 @@ export async function processWalletOperations(): Promise<number> {
     FROM due WHERE d.operation_id=due.operation_id AND d.pass_id=due.pass_id RETURNING d.*
   ) SELECT p.*,c.operation_id,c.attempts,o.kind,o.translations,u.language
     FROM claimed c JOIN wallet_operations o ON o.id=c.operation_id JOIN wallet_passes p ON p.id=c.pass_id JOIN users u ON u.id=p.user_id`);
-    if (!rows.length) return processed;
-    for (const delivery of rows as Delivery[]) {
-      try {
-        // Account removal and entitlement are rechecked at delivery time.
-        const eligible = await pool.query(
-          `SELECT 1 FROM users u JOIN user_event_access a ON a.user_id=u.id
+  return rows[0] as Delivery | undefined;
+}
+
+async function closeDelivery(
+  delivery: Delivery,
+  status: DeliveryStatus,
+  lastError: string | null = null,
+): Promise<void> {
+  await pool.query(
+    `UPDATE wallet_operation_passes SET status=$3,last_error=$4 WHERE operation_id=$1 AND pass_id=$2`,
+    [delivery.operation_id, delivery.id, status, lastError],
+  );
+}
+
+async function holderStillEligible(delivery: Delivery): Promise<boolean> {
+  const { rowCount } = await pool.query(
+    `SELECT 1 FROM users u JOIN user_event_access a ON a.user_id=u.id
         WHERE u.id=$1 AND u.account_state='active' AND u.anonymized_at IS NULL`,
-          [delivery.user_id],
-        );
-        if (!eligible.rowCount || delivery.status === "voided") {
-          await pool.query(
-            `UPDATE wallet_operation_passes SET status='skipped' WHERE operation_id=$1 AND pass_id=$2`,
-            [delivery.operation_id, delivery.id],
-          );
-          continue;
-        }
-        if (delivery.platform === "apple") {
-          if (!config.appleWalletConfigured) {
-            await pool.query(
-              `UPDATE wallet_operation_passes SET status='skipped',last_error='Apple Wallet is not configured' WHERE operation_id=$1 AND pass_id=$2`,
-              [delivery.operation_id, delivery.id],
-            );
-            continue;
-          }
-          const devices = await pool.query(
-            `SELECT device_library_identifier,push_token FROM wallet_pass_devices WHERE pass_id=$1`,
-            [delivery.id],
-          );
-          if (!devices.rowCount) {
-            await pool.query(
-              `UPDATE wallet_operation_passes SET status='skipped',last_error='No registered Apple Wallet device' WHERE operation_id=$1 AND pass_id=$2`,
-              [delivery.operation_id, delivery.id],
-            );
-            continue;
-          }
-          const failures: unknown[] = [];
-          const unregistered: string[] = [];
-          for (const device of devices.rows) {
-            try {
-              await sendApplePush(device.push_token, PASS_TYPE_IDENTIFIER);
-            } catch (err) {
-              if (err instanceof ApplePushUnregisteredError)
-                unregistered.push(device.device_library_identifier);
-              else failures.push(err);
-            }
-          }
-          if (unregistered.length)
-            await pool.query(
-              `DELETE FROM wallet_pass_devices WHERE pass_id=$1 AND device_library_identifier=ANY($2::text[])`,
-              [delivery.id, unregistered],
-            );
-          if (failures.length) throw new AggregateError(failures, "Apple Wallet refresh failed");
-        } else if (delivery.google_object_id) {
-          if (delivery.kind === "alert") {
-            const alert =
-              delivery.translations?.[delivery.language as keyof WalletAlert] ??
-              delivery.translations?.en;
-            if (alert)
-              await sendGoogleWalletAlert(
-                delivery.google_object_id,
-                delivery.google_object_type as GoogleObjectType,
-                delivery.operation_id,
-                alert,
-              );
-          } else {
-            if (delivery.google_object_type === "event_ticket") {
-              let refreshed = refreshedClasses.get(delivery.operation_id);
-              if (!refreshed) {
-                refreshed = refreshGoogleEventTicketClass();
-                refreshedClasses.set(delivery.operation_id, refreshed);
-              }
-              await refreshed;
-            }
-            await refreshGooglePassObject(delivery);
-          }
-        }
-        await pool.query(
-          `UPDATE wallet_operation_passes SET status='sent',last_error=NULL WHERE operation_id=$1 AND pass_id=$2`,
-          [delivery.operation_id, delivery.id],
-        );
-      } catch (err) {
-        await pool.query(
-          `UPDATE wallet_operation_passes SET status=CASE WHEN attempts>=5 THEN 'failed' ELSE 'queued' END,
-        next_attempt_at=now()+($3 * interval '1 second'),last_error=$4 WHERE operation_id=$1 AND pass_id=$2`,
-          [
-            delivery.operation_id,
-            delivery.id,
-            Math.min(300, 5 * 2 ** (delivery.attempts - 1)),
-            err instanceof Error ? err.message : String(err),
-          ],
-        );
-      }
+    [delivery.user_id],
+  );
+  return !!rowCount && delivery.status !== "voided";
+}
+
+/** Returns the reason the delivery was skipped, or null once every device was notified. */
+async function deliverToApple(delivery: Delivery): Promise<string | null> {
+  if (!config.appleWalletConfigured) return "Apple Wallet is not configured";
+  const devices = await pool.query(
+    `SELECT device_library_identifier,push_token FROM wallet_pass_devices WHERE pass_id=$1`,
+    [delivery.id],
+  );
+  if (!devices.rowCount) return "No registered Apple Wallet device";
+  const failures: unknown[] = [];
+  const unregistered: string[] = [];
+  for (const device of devices.rows) {
+    try {
+      await sendApplePush(device.push_token, PASS_TYPE_IDENTIFIER);
+    } catch (err) {
+      if (err instanceof ApplePushUnregisteredError)
+        unregistered.push(device.device_library_identifier);
+      else failures.push(err);
     }
   }
-  return 25;
+  if (unregistered.length)
+    await pool.query(
+      `DELETE FROM wallet_pass_devices WHERE pass_id=$1 AND device_library_identifier=ANY($2::text[])`,
+      [delivery.id, unregistered],
+    );
+  if (failures.length) throw new AggregateError(failures, "Apple Wallet refresh failed");
+  return null;
+}
+
+async function deliverToGoogle(
+  delivery: Delivery & { google_object_id: string },
+  refreshedClasses: Map<string, Promise<void>>,
+): Promise<void> {
+  if (delivery.kind === "alert") {
+    const alert =
+      delivery.translations?.[delivery.language as keyof WalletAlert] ?? delivery.translations?.en;
+    if (alert)
+      await sendGoogleWalletAlert(
+        delivery.google_object_id,
+        delivery.google_object_type as GoogleObjectType,
+        delivery.operation_id,
+        alert,
+      );
+    return;
+  }
+  if (delivery.google_object_type === "event_ticket") {
+    let refreshed = refreshedClasses.get(delivery.operation_id);
+    if (!refreshed) {
+      refreshed = refreshGoogleEventTicketClass();
+      refreshedClasses.set(delivery.operation_id, refreshed);
+    }
+    await refreshed;
+  }
+  await refreshGooglePassObject(delivery);
+}
+
+async function recordFailure(delivery: Delivery, err: unknown): Promise<void> {
+  await pool.query(
+    `UPDATE wallet_operation_passes SET status=CASE WHEN attempts>=5 THEN 'failed' ELSE 'queued' END,
+        next_attempt_at=now()+($3 * interval '1 second'),last_error=$4 WHERE operation_id=$1 AND pass_id=$2`,
+    [
+      delivery.operation_id,
+      delivery.id,
+      Math.min(300, 5 * 2 ** (delivery.attempts - 1)),
+      err instanceof Error ? err.message : String(err),
+    ],
+  );
+}
+
+async function deliver(
+  delivery: Delivery,
+  refreshedClasses: Map<string, Promise<void>>,
+): Promise<void> {
+  // Account removal and entitlement are rechecked at delivery time.
+  if (!(await holderStillEligible(delivery))) return closeDelivery(delivery, "skipped");
+  if (delivery.platform === "apple") {
+    const skipReason = await deliverToApple(delivery);
+    if (skipReason) return closeDelivery(delivery, "skipped", skipReason);
+  } else if (delivery.google_object_id) {
+    await deliverToGoogle(
+      { ...delivery, google_object_id: delivery.google_object_id },
+      refreshedClasses,
+    );
+  }
+  await closeDelivery(delivery, "sent");
+}
+
+export async function processWalletOperations(): Promise<number> {
+  // Closed editions are read-only: no deliveries are claimed for them (multi-edition plan §3).
+  if (await isScopedEditionClosed(pool)) return 0;
+  // Claims have a lease so a restarted worker can resume durable deliveries.
+  const refreshedClasses = new Map<string, Promise<void>>();
+  for (let processed = 0; processed < BATCH_SIZE; processed++) {
+    const delivery = await claimNextDelivery();
+    if (!delivery) return processed;
+    try {
+      await deliver(delivery, refreshedClasses);
+    } catch (err) {
+      await recordFailure(delivery, err);
+    }
+  }
+  return BATCH_SIZE;
 }
 registerWorker(QUEUE, processWalletOperations);
 export async function scheduleWalletOperations(): Promise<void> {
