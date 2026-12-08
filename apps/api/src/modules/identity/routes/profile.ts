@@ -1471,8 +1471,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
   );
 
   // A user's application responses (D): what the admin panel's "Applications" tab
-  // shows. Returns the same shape as the response-detail endpoint but scoped to
-  // one user, without food/shirt data (those go on the general profile tab).
+  // shows (H7). Review visibility follows the application response detail (H13).
   api.get(
     "/api/users/:id/responses",
     {
@@ -1481,7 +1480,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List a user's application responses",
         description:
-          "Staff read (USERS_READ) of every application response the user submitted, with staff notes and reviews.",
+          "Lists a user’s application responses and staff notes (USERS_READ). Application reviewers and decision makers see their own reviews. APPLICATIONS_MANAGE grants visibility of all reviews to those callers (H13).",
         params: z.object({ id: z.coerce.number().int() }),
         response: {
           200: z.object({
@@ -1516,6 +1515,12 @@ export function registerProfileRoutes(app: FastifyInstance): void {
       await assertProfileSubjectScope(req.userId as number, userId);
       // Verify user exists
       await fetchUser(pool, userId);
+      const context = getRequestAuthorizationContext(req);
+      const canReadReviews =
+        (await userHasCapability(context, CAPABILITIES.APPLICATIONS_REVIEW)) ||
+        (await userHasCapability(context, CAPABILITIES.APPLICATIONS_DECIDE));
+      const canViewAllReviews =
+        canReadReviews && (await userHasCapability(context, CAPABILITIES.APPLICATIONS_MANAGE));
 
       const { rows: responseRows } = await pool.query(
         `SELECT r.*, u.notes AS staff_notes, a.name AS app_name,
@@ -1538,11 +1543,12 @@ export function registerProfileRoutes(app: FastifyInstance): void {
          FROM application_responses r
          JOIN applications a ON a.id = r.application_id
          JOIN users u ON u.id = r.user_id
-         LEFT JOIN applicant_reviews ar ON ar.response_id = r.id
+         LEFT JOIN applicant_reviews ar
+           ON ar.response_id = r.id AND ($2::boolean OR ar.author_id = $3::integer)
          WHERE r.user_id = $1
          GROUP BY r.id, a.id, u.notes
          ORDER BY r.id DESC`,
-        [userId],
+        [userId, canViewAllReviews, canReadReviews ? req.userId : null],
       );
 
       const responses = responseRows.map((row: Record<string, unknown>) => {
