@@ -18,7 +18,7 @@ export interface Ink {
   sheetTint?: string;
 }
 
-const PAGE_INK: Ink = {
+export const PAGE_INK: Ink = {
   label: colors.label,
   secondaryLabel: colors.secondaryLabel,
   tertiaryLabel: colors.tertiaryLabel,

@@ -1721,17 +1721,63 @@ architecture: [`mobile.md`](./mobile.md).**
   module-scope `StyleSheet.create`. Text or icons on a tinted `…Surface` use the
   matching `on…Surface` token; the base tone is for a tinted mark on the
   ordinary page background.
-- Mobile authentication keeps submit actions discoverable, reports missing
-  values inline and focuses the first invalid field. Sign-in uses the native
-  `username`/`current-password` credential pairing plus the configured iOS
-  `webcredentials` domain; password reveal controls have changing localized
-  accessible names and at least a 44-point target. Its form is fixed and its
-  short account note stays at the safe-area bottom at standard text sizes;
-  accessibility text sizes may scroll rather than clip content. Filled primary
-  actions and text links use the dedicated high-contrast mobile semantic pairs
-  rather than assuming the system tint is legible as body text.
-- Password recovery follows the same task-first composition and inline error
-  pattern. Session restoration uses a neutral surface for the first 500 ms and
+- Mobile authentication (H4) shares the activity editor's language: the dark
+  wash (white content in both appearances: a few shades lighter and bluer in
+  light mode, the deep category wash in dark mode, as do the entry cover and the launch screen) with the app mark large
+  and faint in a top corner. The wash stays still between the flow's screens:
+  only the content slides, and the mark travels from the right corner (sign-in)
+  to the left one (recovery). Recovery screens are also left
+  by dragging their content to the right. The mark drifts very slowly while a
+  screen is open (still under Reduce Motion). The event name is a leading title, one translucent
+  card whose rows are the fields (leading symbol, placeholder as the name), a
+  white capsule button, "Forgot password?" under it, and the account note at the
+  bottom. A whole row focuses its field and nothing shifts with focus or typing.
+  Fields are uncontrolled (AutoFill and suggested passwords own the text).
+  Sign-in pairs `username`/`current-password` for the keychain; the form scrolls
+  so the keyboard never covers the button. Submit stays enabled. Missing values
+  are reported in their row and the first one is focused. A refusal shows the
+  editor's `ErrorToast`, saying whether credentials, verification or the
+  connection failed; wrong credentials also turn both field symbols red until
+  typing. Each rejection shakes the card with an error haptic (no motion under
+  Reduce Motion). Password reveal keeps a localized name and a 44-point target.
+- The signed-out forms hang from the bottom over a footer of one height, so the
+  button and the link under it ("Forgot password?", "Back to sign in") stay in
+  place between screens.
+- **Signing in opens the app (H4).** The button spins while the request runs.
+  Once accepted the screen crossfades to the bare wash (the button never moves),
+  where the app mark is drawn like a circuit while coming closer: the rim and tower as one line, then the inner
+  tracks from the outside in, both sides at once, each ending in its node
+  (`assets/images/iso-strokes.ts`). It flies past the edges while its hexagon
+  opens as a window onto the first screen. The
+  screen loads behind the cover, which waits for its data (6 s at most), so there
+  is no loading state after the transition. The cover sits above modals, so a
+  pending onboarding is what the window opens onto. Reduce Motion crossfades.
+- **The launch screen is that cover at rest**: the white mark, 190 pt wide, on the
+  wash's middle colour (`expo-splash-screen` in `app.json`).
+- **Update required** uses the sign-in backdrop, drifting mark included: Emilia
+  with an inked thought cloud full of question marks (still under Reduce Motion),
+  and one button.
+- **Onboarding is not a card to dismiss.** It takes the full screen, with no
+  swipe, close button or Android back; only its own actions ("Later" included)
+  leave it.
+  It wears the activity editor's surfaces:
+  a vivid category wash in both appearances (changing with the step) with its
+  symbol large and faint, translucent cards and white text. Docked at the bottom:
+  the ways out as quiet links, then "Continue", which fills the
+  row. Where there is somewhere to go back to, a round back button pinches off it
+  like a drop of liquid and flows back in otherwise (`liquid-dock-row.tsx`). The
+  symbol drifts like the signed-out mark.
+  Rejected answers use `ErrorToast`. Answering "No restrictions"
+  removes the food options. It only scrolls when the step does not fit.
+- **The networking profile is a full screen like the activity editor**, on the
+  same wash: sharing is a glass panel docked at the bottom as wide as the cards ("More info" opens the notice on
+  a glass card and turning it on confirms it); its "Preview" button opens the pending card in the same screen a scan opens,
+  translucent cards, white
+  text and actions (the accent blue does not read on it) and the drifting
+  symbol. The system appearance is never overridden: a washed screen paints
+  itself through `InkContext` (`BACKDROP_INK`), and native controls that take
+  a scheme (keyboard, switch track) read `ink.scheme`.
+- Password recovery follows the same composition and error handling. Session restoration uses a neutral surface for the first 500 ms and
   only presents a progress announcement when the operation is genuinely slow,
   preventing transient content and VoiceOver noise during normal launches.
 - A successfully authenticated account without role-derived mobile/event
@@ -1763,7 +1809,7 @@ architecture: [`mobile.md`](./mobile.md).**
 - **Delete** is quiet red text at the end of the form, with a native
   confirmation. After deleting, the screen of what was deleted closes too.
 - **A rejected save** shows `ErrorToast`: it drops in under the header buttons,
-  never over them, is announced, can be tapped away and leaves after 5 s. The
+  never over them, is announced, can be tapped or swiped up away and leaves after 5 s. The
   form keeps what was typed. Reduce Motion skips the entrance.
 - **Markdown** keeps space above a heading that follows text, in the editor too,
   and links over a dark backdrop are underlined in the label color.

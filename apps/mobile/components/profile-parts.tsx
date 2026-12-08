@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
+import { useInk } from "@/components/form-ink";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { colors, radius, type } from "@/theme";
@@ -9,7 +10,7 @@ import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 /** Contacts-style action tile: icon above a short label. */
 export function QuickAction({
   icon,
-  iconTint = colors.accent,
+  iconTint,
   title,
   label,
   selected,
@@ -36,6 +37,9 @@ export function QuickAction({
   accessory?: ReactNode;
 }) {
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
+  const ink = useInk();
+  // The accent blue is unreadable on a wash.
+  const tint = ink.scheme === "dark" ? ink.label : colors.accent;
   return (
     <View style={{ flex: 1 }}>
       <PressableFeedback
@@ -48,7 +52,7 @@ export function QuickAction({
         onPress={onPress}
         style={{
           alignItems: "center",
-          backgroundColor: colors.surface,
+          backgroundColor: ink.card,
           borderCurve: "continuous",
           borderRadius: radius.container,
           flex: 1,
@@ -61,13 +65,15 @@ export function QuickAction({
         }}
       >
         {busy ? (
-          <AppActivityIndicator color={colors.accent} />
+          <AppActivityIndicator color={tint} />
         ) : (
-          (iconNode ?? <SymbolView accessible={false} name={icon} size={22} tintColor={iconTint} />)
+          (iconNode ?? (
+            <SymbolView accessible={false} name={icon} size={22} tintColor={iconTint ?? tint} />
+          ))
         )}
         <Text
           numberOfLines={accessibilityText ? undefined : 1}
-          style={{ color: colors.accent, fontSize: type.footnote.fontSize, fontWeight: "600" }}
+          style={{ color: tint, fontSize: type.footnote.fontSize, fontWeight: "600" }}
         >
           {title}
         </Text>
@@ -94,6 +100,8 @@ export function VisibilityToggle({
   label: string;
   onChange: (visible: boolean) => void;
 }) {
+  const ink = useInk();
+  const tint = ink.scheme === "dark" ? ink.label : colors.accent;
   return (
     <PressableFeedback
       accessibilityLabel={label}
@@ -105,8 +113,8 @@ export function VisibilityToggle({
       onPress={() => onChange(!visible)}
       style={{
         alignItems: "center",
-        backgroundColor: colors.surface,
-        borderColor: colors.separator,
+        backgroundColor: ink.card,
+        borderColor: ink.separator,
         borderRadius: radius.container,
         borderWidth: 1,
         height: 28,
@@ -118,7 +126,7 @@ export function VisibilityToggle({
         accessible={false}
         name={visible ? "eye" : "eye.slash"}
         size={15}
-        tintColor={visible ? colors.accent : colors.secondaryLabel}
+        tintColor={visible ? tint : ink.secondaryLabel}
       />
     </PressableFeedback>
   );
@@ -138,6 +146,7 @@ export function NoteRow({
   hint: string;
   onPress: () => void;
 }) {
+  const ink = useInk();
   return (
     <PressableFeedback
       feedback="row"
@@ -153,7 +162,7 @@ export function NoteRow({
     >
       <Text
         selectable
-        style={{ color: colors.label, fontSize: type.callout.fontSize, lineHeight: 22 }}
+        style={{ color: ink.label, fontSize: type.callout.fontSize, lineHeight: 22 }}
       >
         {note}
       </Text>
@@ -188,12 +197,20 @@ export function DetailRow({
   /** Grayed, for data the owner has chosen not to share. */
   dimmed?: boolean;
 }) {
+  const ink = useInk();
   const content = (
     <>
-      {leading ?? <SymbolView accessible={false} name={icon} size={20} tintColor={colors.accent} />}
+      {leading ?? (
+        <SymbolView
+          accessible={false}
+          name={icon}
+          size={20}
+          tintColor={ink.scheme === "dark" ? ink.label : colors.accent}
+        />
+      )}
       <View style={{ flex: 1, gap: 2, opacity: dimmed ? 0.4 : 1 }}>
         {label ? (
-          <Text style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}>
+          <Text style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}>
             {label}
           </Text>
         ) : null}
@@ -201,7 +218,7 @@ export function DetailRow({
           <Text
             selectable={!onPress}
             style={{
-              color: onPress ? colors.interactiveText : colors.label,
+              color: onPress && ink.scheme !== "dark" ? colors.interactiveText : ink.label,
               fontSize: type.callout.fontSize,
               lineHeight: 22,
             }}
@@ -216,7 +233,7 @@ export function DetailRow({
           accessible={false}
           name="arrow.up.right"
           size={13}
-          tintColor={colors.tertiaryLabel}
+          tintColor={ink.tertiaryLabel}
         />
       ) : null}
     </>

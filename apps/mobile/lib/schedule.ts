@@ -1,6 +1,5 @@
-import { activityKind, toActivityKind } from "@hackos/shared/activity-kinds";
 import type { Language } from "@hackos/shared/locale";
-import type { SymbolViewProps } from "@/components/symbol";
+import { activityKindSymbol } from "@/lib/activity-kind-symbol";
 import { apiFetch } from "./api";
 import type { CompanyRef, ScheduleSpeaker } from "./company";
 import type { useLocale } from "./i18n";
@@ -238,21 +237,6 @@ export async function removeScheduleOwner(scheduleId: number, ownerId: number): 
 
 export { scheduleTypeLabel } from "@hackos/shared/display-labels";
 
-/**
- * SF Symbol for a schedule item's category (Android aliases live in
- * components/symbol.tsx, where the registry's symbols are mandatory at
- * compile time). Categories this build doesn't know — older rows, retired
- * kinds — get `fallback`. The cast is unavoidable: expo-symbols' name union
- * isn't referenceable from the shared package.
- */
-export function activityKindSymbol(
-  category: string | null | undefined,
-  fallback: SymbolViewProps["name"] = "sparkles",
-): SymbolViewProps["name"] {
-  const kind = toActivityKind(category);
-  return kind ? (activityKind(kind).symbol as SymbolViewProps["name"]) : fallback;
-}
-
 /** `1 h 30 min` / `45 min` — the wall-clock length of a schedule item. */
 export function scheduleDurationLabel(
   item: Pick<ScheduleItem, "startsAt" | "endsAt">,
@@ -299,3 +283,5 @@ export function scheduleLiveStatus(
 export function collapseBlankLines(text: string): string {
   return text.replace(/\n{3,}/g, "\n\n");
 }
+
+export { activityKindSymbol };

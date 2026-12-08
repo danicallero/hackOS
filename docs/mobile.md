@@ -57,7 +57,7 @@ feedback. Activity details draw their large title in the content (a native large
 appear as soon as the profile read resolves. Diary actions populate separately.
 
 The activity and announcement editors use the same iOS native sheet
-presentation as Schedule notifications and the networking profile. Their
+presentation as Schedule notifications. Their
 scroll view hands a downward drag at the top to UIKit for interactive
 dismissal. Android keeps the shared card shell. Opening an editor from the list
 shows its sheet immediately, with a skeleton until its editable data arrives.
@@ -129,7 +129,7 @@ below.
   Sign-out calls `POST /api/me/push-tokens/unregister` (`lib/push.ts`, a
   sign-out listener) so queue calls, activity reminders and challenges fall back
   to email for someone with no device. Those categories' email is opt-in while a
-  device is registered (see `docs/notifications.md`); the first-run sheet
+  device is registered (see `docs/notifications.md`); the first-run screen
   `/notification-onboarding` (`components/notification-onboarding-screen.tsx`,
   prompted from the root layout) asks once, and Account → Notifications has a
   row for queue calls (email only) and challenges.
@@ -803,27 +803,17 @@ they are not device screenshots or proof of native toolbar behavior.
   action buttons.
   "Edit networking profile" (#934, #935), always shown in the same section, opens the
   `app/networking-profile.tsx` modal (`components/networking-profile-screen.tsx`,
-  `lib/networking-profile.ts`). It opens on a **preview**: the card exactly as
-  people who scan the owner see it (`preview` from `GET /api/me/public-profile`,
-  rendered by the same `components/profile-card.tsx` the diary's person screen
-  uses), under an always-visible "Share my profile" switch. In the preview that
-  switch saves on its own (optimistic, rolled back with a localized error if the
-  PUT fails). Its footer discloses (#934, #935) that while the profile is shared
-  the person's name and connections (people and companies) appear on public
-  event screens, which can be photographed or copied, and that turning off
-  sharing removes them; there is no separate switch. A card that is not shared
-  yet is drawn at half opacity and the sheet starts in edit mode. The header follows the other form sheets
-  (native header/toolbars on iOS Liquid Glass, safe-area-inset floating controls
-  elsewhere): X closes, pencil enters edit mode; while editing, X
-  discards the changes (back to the preview) and the checkmark saves. On foldable
-  iPhone with a vertical system bar the route uses a full-screen modal so its
-  native toolbar actions can join that side bar; other windows keep a sheet. The
-  native compact title shares the page background on every device. The profile
-  uses the presentation width with symmetric gutters instead of a narrow,
-  leading-aligned form column. Its scroll view attaches directly to the native
-  screen. Custom fallback
-  controls and the title respect the measured sheet top safe area.
-  **Edit mode** keeps the layout and edits in place: headline under the name,
+  `lib/networking-profile.ts`). It is a full screen on the activity editor's
+  surfaces and is always the editor: X leaves without saving, the checkmark saves
+  and closes. A glass panel docked at the bottom, as wide as the cards, holds the
+  "Share my profile" switch, "More info" (a glass card: wristband scanning, public
+  event screens, which can be photographed or copied, and turning sharing off) and
+  "Preview", which opens the pending card in the very screen a scan opens
+  (`PersonProfileScreen` with `preview`; nothing there writes). Turning sharing on
+  asks for confirmation with the full notice (#934, #935). Opened from
+  onboarding while nothing is shared, the panel's switch is a "Share" button that
+  asks for the same confirmation, saves and returns.
+  The card keeps its layout and is edited in place: headline under the name,
   bio and where-to-find-you as inputs, the account photo through
   `ProfilePhotoMenu`. Small eyes (`VisibilityToggle`, a `switch` role) sit on
   the name (full surname), the photo, the project and challenges rows and the CV
@@ -831,7 +821,7 @@ they are not device screenshots or proof of native toolbar behavior.
   on screen grayed instead of disappearing (while projects are hidden the card
   carries none, so the last ones seen, or a placeholder row, are shown grayed).
   Saving is `PUT /api/me/public-profile` under one `Idempotency-Key` per change
-  set; the response replaces the preview. Social links are rows in the same card
+  set. Social links are rows in the same card
   (network tile, network name, value), up to six. Tiles are neutral gray with a
   monochrome glyph (`components/social-glyph.tsx`, inlined Phosphor paths,
   since SF Symbols has no brand marks); the read-only card rows use the same
@@ -877,7 +867,8 @@ they are not device screenshots or proof of native toolbar behavior.
   **Onboarding journey.** `app/onboarding.tsx` (`components/onboarding-journey-screen.tsx`,
   `lib/onboarding-journey.ts`) walks the server-driven `GET /api/me/onboarding`
   one step at a time: food, public profile, mentor profile, attendance and email
-  notifications. Only steps with status `pending` are offered, so anything
+  notifications. It and `/notification-onboarding` take the full screen and cannot
+  be swiped or backed away; their own actions leave them. Only steps with status `pending` are offered, so anything
   completed on any device, skipped or declined never returns; "Remind me
   later" defers to the next morning and the server brings the step back. Public
   profile and mentor start with why and an opt-out ("No thanks" / hidden
@@ -1938,10 +1929,9 @@ covers the moment and the editor's 24-hour day lines read-only (`AvailabilityOve
 past midnight names its end day ("13:30 – Thu 10:00") and continues on the next day's
 line; today's line carries a hairline at the current time. Editing happens in the same public profile
 editor: `components/help-desk/helper-profile-section.tsx` sits under the card
-for eligible helpers, as a **Help desk** section under the card and its share
-switch (there is no separate help desk page: `/helper-profile` is the same
+for eligible helpers, as a **Help desk** section under the card (there is no separate help desk page: `/helper-profile` is the same
 screen, or only the section plus Sign out for an accepted mentor without event
-access). The pencil edits the card alone; the settings below are always live. The role
+access). The checkmark saves the card; the help desk settings are always live. The role
 renders as an accent pill. Then: an "Available to
 mentor" switch (the published state; it needs no category: a helper with none
 is a generalist who receives every request; publishing also turns the public profile's share

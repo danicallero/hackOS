@@ -89,12 +89,15 @@ type State =
  */
 export function PersonProfileScreen({
   source = "diary",
+  preview,
 }: {
   source?: "diary" | "helpDesk" | "requester";
+  /** The owner's look at their own card, exactly as a scan opens it: nothing here writes. */
+  preview?: { person: DirectoryEntry; onClose: () => void };
 } = {}) {
   const avatarSize = isPadIdiom() ? 144 : 112;
   const { id } = useLocalSearchParams<{ id: string }>();
-  const userId = Number(id);
+  const userId = preview ? preview.person.userId : Number(id);
   const router = useRouter();
   const { t, language } = useLocale();
   const readable = useParticipantLayout("detail");
@@ -221,12 +224,19 @@ export function PersonProfileScreen({
     }
   }, [userId, source]);
 
+  const previewed = preview?.person;
   useEffect(() => {
+    if (previewed) {
+      setState({ status: "ready", person: previewed, helper: null });
+      // A scan adds the person to the reader's contacts, with its star and note.
+      setEntry({ starred: false, note: null } as DiaryEntry);
+      return;
+    }
     setState({ status: "loading" });
     setEntry(null);
     setLoadError(null);
     void load();
-  }, [load]);
+  }, [load, previewed]);
 
   async function onRefresh() {
     setRefreshing(true);
@@ -284,7 +294,7 @@ export function PersonProfileScreen({
     ]);
   }
 
-  const goBack = () => safeBack(router, "/");
+  const goBack = () => (preview ? preview.onClose() : safeBack(router, "/"));
   const person = state.status === "ready" ? state.person : null;
   const helper = state.status === "ready" ? state.helper : null;
   // The header: the loaded profile, else the list's seed while it loads or failed.
@@ -315,10 +325,10 @@ export function PersonProfileScreen({
   return (
     <View ref={avatarCollapse.hostRef} onLayout={avatarCollapse.onHostLayout} style={{ flex: 1 }}>
       {floatingBack ? <FloatingBackButton onPress={goBack} /> : null}
-      <Stack.Screen options={{ headerShown: false }} />
+      {preview ? null : <Stack.Screen options={{ headerShown: false }} />}
       {cv.viewer}
       <DiaryNoteEditor
-        visible={editingNote && entry !== null}
+        visible={!preview && editingNote && entry !== null}
         initialNote={entry?.note ?? null}
         onClose={() => setEditingNote(false)}
         onSave={(note) => {
@@ -451,7 +461,7 @@ export function PersonProfileScreen({
                         selected={entry.starred}
                         iconNode={<FavouriteStar on={entry.starred} size={22} />}
                         busy={busy === "star"}
-                        onPress={() => patch({ starred: !entry.starred }, "star")}
+                        onPress={() => preview || patch({ starred: !entry.starred }, "star")}
                       />
                       {/* With a note, its section below shows it; the tile edits it. */}
                       <QuickAction
@@ -459,7 +469,7 @@ export function PersonProfileScreen({
                         label={t(entry.note ? "diaryEditNote" : "diaryNote")}
                         title={t(entry.note ? "diaryEditNote" : "diaryNote")}
                         busy={busy === "note"}
-                        onPress={() => setEditingNote(true)}
+                        onPress={() => preview || setEditingNote(true)}
                       />
                     </View>
                   ) : undefined
@@ -550,12 +560,12 @@ export function PersonProfileScreen({
                         label={t("diaryRemoveFromDiary")}
                         busy={busy === "remove"}
                         disabled={busy !== null}
-                        onPress={confirmRemove}
+                        onPress={() => preview || confirmRemove()}
                       />
                     ) : null}
                     <QuietAction
                       label={t("reportContent")}
-                      onPress={() => reportContent({ userId: person.userId }, t)}
+                      onPress={() => preview || reportContent({ userId: person.userId }, t)}
                     />
                   </View>
                 </RevealView>

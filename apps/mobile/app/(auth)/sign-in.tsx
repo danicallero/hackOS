@@ -1,16 +1,28 @@
 import { UI_TEST_IDS } from "@hackos/shared/ui-test-ids";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Text, type TextInput, View } from "react-native";
-import { AuthAlert, AuthButton, AuthField, AuthHeader, AuthScreen } from "@/components/auth-ui";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  AuthAlert,
+  AuthButton,
+  AuthField,
+  AuthFieldGroup,
+  AuthHeader,
+  AuthLink,
+  AuthScreen,
+} from "@/components/auth-ui";
+import { ErrorToast, type FormError } from "@/components/error-toast";
+import { BACKDROP_INK } from "@/components/form-ink";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { VersionText } from "@/components/version-text";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
 import { appVersionLabel } from "@/lib/app-version";
 import { signIn, signOut } from "@/lib/auth-client";
 import { EVENT_WEBSITE_DISPLAY, EVENT_WEBSITE_URL } from "@/lib/env";
 import type { MyHelperProfile } from "@/lib/help-desk";
-import { useLocale } from "@/lib/i18n";
+import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useMeActions } from "@/lib/me-context";
 import {
   type AccountRemovalProgress,
@@ -18,9 +30,18 @@ import {
   readAccountRemovalProgress,
 } from "@/lib/removal-progress";
 import { getSignInEmailDraft, setSignInEmailDraft } from "@/lib/sign-in-draft";
+import { endSignInReveal, markFirstScreenReady, startSignInReveal } from "@/lib/sign-in-reveal";
 import type { PublicEvent } from "@/lib/types";
 import { useApiModeSwitcher } from "@/lib/use-api-mode-switcher";
-import { colors, type } from "@/theme";
+import { space, type } from "@/theme";
+
+/** H4: says whether the credentials, the account or the connection is the problem. */
+function signInErrorKey(error: { code?: string; status?: number }): MessageKey {
+  const code = error.code?.toUpperCase();
+  if (code === "EMAIL_NOT_VERIFIED") return "emailNotVerified";
+  if (code === "INVALID_EMAIL_OR_PASSWORD" || error.status === 401) return "incorrectCredentials";
+  return "couldNotSignIn";
+}
 
 export default function SignInScreen() {
   const router = useRouter();
@@ -35,8 +56,12 @@ export default function SignInScreen() {
   const passwordText = useRef("");
   const [emailError, setEmailError] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [rejected, setRejected] = useState(false);
+  const [rejections, setRejections] = useState(0);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<FormError | null>(null);
+  const dismissError = useCallback(() => setError(null), []);
+  const safe = useSafeAreaInsets();
   const [event, setEvent] = useState<PublicEvent | null>(null);
   const [removalProgress, setRemovalProgress] = useState<AccountRemovalProgress | null>(null);
   const revealDeveloperMode = useApiModeSwitcher();
@@ -84,10 +109,11 @@ export default function SignInScreen() {
 
   async function onSubmit() {
     if (submitting) return;
-    // Ending editing makes iOS report the field's real text, AutoFill's included.
+    // Ending editing makes iOS report the field's real text, AutoFill's included. The report
+    // arrives from the native side, so it takes a frame, not just a microtask.
     emailRef.current?.blur();
     passwordRef.current?.blur();
-    await Promise.resolve();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
     const currentEmail = emailText.current;
     const currentPassword = passwordText.current;
     const nextEmailError = currentEmail.trim() ? null : t("emailRequired");
@@ -95,6 +121,7 @@ export default function SignInScreen() {
     setEmailError(nextEmailError);
     setPasswordError(nextPasswordError);
     if (nextEmailError || nextPasswordError) {
+      setRejections((count) => count + 1);
       if (nextEmailError) emailRef.current?.focus();
       else passwordRef.current?.focus();
       return;
@@ -107,20 +134,29 @@ export default function SignInScreen() {
         password: currentPassword,
       });
       if (signInError) {
-        setError(t("signInError"));
+        const key = signInErrorKey(signInError);
+        setError({ message: t(key) });
+        if (key === "incorrectCredentials") {
+          setRejected(true);
+          setRejections((count) => count + 1);
+        }
         return;
       }
+      startSignInReveal();
       const me = await refetch();
       if (!me) {
-        setError(t("signInError"));
+        endSignInReveal();
+        setError({ message: t("couldNotSignIn") });
         return;
       }
       if (!me.hasEventAccess && me.accountState !== "removal_pending") {
         const helper = await apiFetch<MyHelperProfile>("/api/me/helper-profile");
         if (helper.eligible) {
+          markFirstScreenReady();
           router.replace("/helper-profile");
           return;
         }
+        endSignInReveal();
         await signOut();
         router.replace({ pathname: "/(auth)/sign-in", params: { accessDenied: "1" } });
         return;
@@ -128,7 +164,8 @@ export default function SignInScreen() {
       setSignInEmailDraft("");
       router.replace("/");
     } catch {
-      setError(t("signInError"));
+      endSignInReveal();
+      setError({ message: t("couldNotSignIn") });
       // Keep the form visible for a sign-in transport failure; /api/me remains
       // the single authoritative session/access/profile read for the app.
     } finally {
@@ -136,87 +173,61 @@ export default function SignInScreen() {
     }
   }
 
+  const legalLink = (label: string, path: string) => (
+    <PressableFeedback
+      feedback="opacity"
+      accessibilityRole="link"
+      hitSlop={8}
+      onPress={() => void Linking.openURL(`${EVENT_WEBSITE_URL}/${path}`)}
+    >
+      <Text style={{ color: BACKDROP_INK.secondaryLabel, fontSize: type.footnote.fontSize }}>
+        {label}
+      </Text>
+    </PressableFeedback>
+  );
+
   return (
     <AuthScreen
-      anchor="top"
-      scrollable={false}
+      backdrop
+      from="left"
+      toast={
+        error ? (
+          <ErrorToast
+            error={error}
+            onDismiss={dismissError}
+            top={safe.top + space.sm}
+            testID={UI_TEST_IDS.auth.error}
+          />
+        ) : null
+      }
       footer={
-        <View style={{ alignItems: "center", gap: 4 }}>
+        <View style={{ alignItems: "center", gap: space.md }}>
           <Text
             selectable
             style={{
-              color: colors.label,
-              fontSize: type.subhead.fontSize,
-              fontWeight: "600",
-              lineHeight: 20,
-            }}
-          >
-            {t("eventAccessTitle")}
-          </Text>
-          <Text
-            selectable
-            style={{
-              color: colors.secondaryLabel,
-              fontSize: type.compact.fontSize,
-              lineHeight: 20,
+              color: BACKDROP_INK.secondaryLabel,
+              fontSize: type.footnote.fontSize,
               textAlign: "center",
             }}
           >
             {t("eventAccessNotice", { website: EVENT_WEBSITE_DISPLAY })}
           </Text>
-          <View style={{ flexDirection: "row", gap: 12, marginTop: 4 }}>
-            <PressableFeedback
-              feedback="opacity"
-              accessibilityRole="link"
-              onPress={() => void Linking.openURL(`${EVENT_WEBSITE_URL}/terms`)}
-            >
-              <Text
-                style={{
-                  color: colors.secondaryLabel,
-                  fontSize: type.footnote.fontSize,
-                  textDecorationLine: "underline",
-                }}
-              >
-                {t("accountTerms")}
-              </Text>
-            </PressableFeedback>
-            <PressableFeedback
-              feedback="opacity"
-              accessibilityRole="link"
-              onPress={() => void Linking.openURL(`${EVENT_WEBSITE_URL}/privacy`)}
-            >
-              <Text
-                style={{
-                  color: colors.secondaryLabel,
-                  fontSize: type.footnote.fontSize,
-                  textDecorationLine: "underline",
-                }}
-              >
-                {t("accountPrivacyPolicy")}
-              </Text>
-            </PressableFeedback>
+          <View style={{ flexDirection: "row", gap: space.xl }}>
+            {legalLink(t("accountTerms"), "terms")}
+            {legalLink(t("accountPrivacyPolicy"), "privacy")}
           </View>
           <PressableFeedback
             feedback="opacity"
             accessibilityLabel={appVersionLabel}
             hitSlop={10}
             onPress={revealDeveloperMode}
-            style={{ marginTop: 2, padding: 4 }}
           >
-            <Text
-              style={{
-                color: colors.secondaryLabel,
-                fontSize: type.caption.fontSize,
-                lineHeight: 18,
-              }}
-            >
-              {appVersionLabel}
-            </Text>
+            <VersionText color={BACKDROP_INK.tertiaryLabel} fontSize={type.caption.fontSize} />
           </PressableFeedback>
         </View>
       }
     >
-      <AuthHeader align="leading" context={event?.name || "hackOS"} title={t("signInTitle")} />
+      <AuthHeader align="leading" title={event?.name || "hackOS"} />
 
       <View style={{ gap: 16 }}>
         {removalProgress ? (
@@ -238,7 +249,7 @@ export default function SignInScreen() {
               >
                 <Text
                   style={{
-                    color: colors.interactiveText,
+                    color: BACKDROP_INK.label,
                     fontSize: type.footnote.fontSize,
                     textDecorationLine: "underline",
                   }}
@@ -253,7 +264,7 @@ export default function SignInScreen() {
               >
                 <Text
                   style={{
-                    color: colors.secondaryLabel,
+                    color: BACKDROP_INK.secondaryLabel,
                     fontSize: type.footnote.fontSize,
                     textDecorationLine: "underline",
                   }}
@@ -264,13 +275,15 @@ export default function SignInScreen() {
             </View>
           </View>
         ) : null}
-        {error ? <AuthAlert message={error} testID={UI_TEST_IDS.auth.error} /> : null}
-        <View style={{ gap: 14 }}>
+        <AuthFieldGroup rejections={rejections}>
           <AuthField
+            key="email"
+            icon="envelope"
             testID={UI_TEST_IDS.auth.email}
             inputRef={emailRef}
             label={t("emailLabel")}
             error={emailError}
+            invalid={rejected}
             autoCapitalize="none"
             autoComplete="username"
             autoCorrect={false}
@@ -283,6 +296,7 @@ export default function SignInScreen() {
             onChangeText={(value) => {
               emailText.current = value;
               setSignInEmailDraft(value);
+              setRejected(false);
               if (emailError) setEmailError(null);
             }}
             onEndEditing={(event) => {
@@ -292,10 +306,13 @@ export default function SignInScreen() {
             onSubmitEditing={() => passwordRef.current?.focus()}
           />
           <AuthField
+            key="password"
+            icon="lock"
             testID={UI_TEST_IDS.auth.password}
             inputRef={passwordRef}
             label={t("passwordLabel")}
             error={passwordError}
+            invalid={rejected}
             autoCapitalize="none"
             autoComplete="current-password"
             autoCorrect={false}
@@ -308,6 +325,7 @@ export default function SignInScreen() {
             textContentType="password"
             onChangeText={(value) => {
               passwordText.current = value;
+              setRejected(false);
               if (passwordError) setPasswordError(null);
             }}
             onEndEditing={(event) => {
@@ -315,41 +333,22 @@ export default function SignInScreen() {
             }}
             onSubmitEditing={() => void onSubmit()}
           />
-        </View>
-
-        <PressableFeedback
-          feedback="opacity"
-          accessibilityRole="link"
-          onPress={() =>
-            router.push({
-              pathname: "/(auth)/forgot-password",
-              params: { email: emailText.current.trim() },
-            })
-          }
-          style={{
-            alignSelf: "flex-start",
-            justifyContent: "center",
-            minHeight: 44,
-            paddingHorizontal: 4,
-          }}
-        >
-          <Text
-            style={{
-              color: colors.interactiveText,
-              fontSize: type.subhead.fontSize,
-              fontWeight: "600",
-            }}
-          >
-            {t("forgotPassword")}
-          </Text>
-        </PressableFeedback>
-
+        </AuthFieldGroup>
         <AuthButton
           label={t("signInButton")}
           testID={UI_TEST_IDS.auth.submit}
           busy={submitting}
           disabled={submitting}
           onPress={() => void onSubmit()}
+        />
+        <AuthLink
+          label={t("forgotPassword")}
+          onPress={() =>
+            router.push({
+              pathname: "/(auth)/forgot-password",
+              params: { email: emailText.current.trim() },
+            })
+          }
         />
       </View>
     </AuthScreen>

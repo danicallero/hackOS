@@ -25,6 +25,7 @@ const step = (
   deferredUntil: null,
   actions: [],
 });
+const local = { answered: ["notifications" as const], profile: null };
 const journey = (...steps: ResolvedOnboardingStep[]): OnboardingJourney => ({
   eventKey: "default",
   revision: 1,
@@ -48,6 +49,7 @@ describe("journeySteps", () => {
           step("notifications", "pending"),
         ),
         me,
+        { answered: [], profile: null },
       ),
     ).toEqual(["notifications"]);
   });
@@ -61,18 +63,19 @@ describe("journeySteps", () => {
           step("completion", "pending"),
         ),
         me,
+        local,
       ),
     ).toEqual([]);
   });
 
   it("does not ask for dietary data the person can no longer change", () => {
     const locked = { ...me, dietaryLocked: true } as Me;
-    expect(journeySteps(journey(step("dietary", "pending")), locked)).toEqual([]);
+    expect(journeySteps(journey(step("dietary", "pending")), locked, local)).toEqual([]);
   });
 
   it("is empty until the journey and the person are known", () => {
-    expect(journeySteps(null, me)).toEqual([]);
-    expect(journeySteps(journey(step("dietary", "pending")), null)).toEqual([]);
+    expect(journeySteps(null, me, local)).toEqual([]);
+    expect(journeySteps(journey(step("dietary", "pending")), null, local)).toEqual([]);
   });
 });
 
