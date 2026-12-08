@@ -206,6 +206,46 @@ export async function presenceLookup(badgeId: string, actorId: number | null) {
 
 // ── H24: door scan (in/out), optional backdated manual entry ──────────────
 
+// Resolve live scan time after taking the lock. clock_timestamp(), unlike
+// transaction-stable now(), cannot predate a scan whose transaction just
+// released the same lock.
+async function resolveScanTime(client: Queryable, manualAt: Date | undefined): Promise<Date> {
+  const dbNow = await databaseNow(client);
+  const scannedAt = manualAt ?? dbNow;
+  if (manualAt && isImplausiblyFuture(scannedAt, dbNow.getTime())) {
+    throw new BadRequestError("Backdated scan must be in the past");
+  }
+  return scannedAt;
+}
+
+// A real earlier door scan supersedes an accreditation-created future
+// entry, avoiding two consecutive `in` signals for the same person.
+async function supersedeAutomaticEntry(client: Queryable, userId: number, scannedAt: Date) {
+  await client.query(
+    `DELETE FROM time_logs
+      WHERE user_id = $1 AND scanned_at > $2
+        AND event_key = current_edition()
+        AND notes = 'Automatic entry from accreditation'`,
+    [userId, scannedAt],
+  );
+}
+
+function assertSessionAllowsScan(
+  kind: "in" | "out",
+  session: { open: boolean; since?: Date | null },
+  userId: number,
+) {
+  if (kind === "in" && session.open) {
+    throw new ConflictError(
+      "This person already has an open presence session; close it with a manual exit before recording a new entry.",
+      { userId, openSince: session.since?.toISOString() ?? null },
+    );
+  }
+  if (kind === "out" && !session.open) {
+    throw new ConflictError("This person has no open presence session to close.", { userId });
+  }
+}
+
 /**
  * Record a door in/out (H24). `scannedAt` in the past allows a manual
  * backdated entry (e.g. logged after a Wi-Fi outage, or to close a stale
@@ -242,40 +282,12 @@ export async function presenceScan(
     await assertFixtureSubjectScope(client, actorId, userId);
     const pendingRemovalAction = pendingDoorRemoval?.action ?? null;
 
-    // Resolve live scan time after taking the lock. clock_timestamp(), unlike
-    // transaction-stable now(), cannot predate a scan whose transaction just
-    // released the same lock.
-    const dbNow = await databaseNow(client);
-    const scannedAt = input.scannedAt ?? dbNow;
-    if (manual && isImplausiblyFuture(scannedAt, dbNow.getTime())) {
-      throw new BadRequestError("Backdated scan must be in the past");
-    }
+    const scannedAt = await resolveScanTime(client, input.scannedAt);
     if (pendingDoorRemoval) {
       assertPendingExitTimestamp(scannedAt, pendingDoorRemoval.startedAt);
     }
-
-    if (input.kind === "in") {
-      // A real earlier door scan supersedes an accreditation-created future
-      // entry, avoiding two consecutive `in` signals for the same person.
-      await client.query(
-        `DELETE FROM time_logs
-          WHERE user_id = $1 AND scanned_at > $2
-            AND event_key = current_edition()
-            AND notes = 'Automatic entry from accreditation'`,
-        [userId, scannedAt],
-      );
-    }
-
-    const session = await openSessionAsOf(client, userId, scannedAt);
-    if (input.kind === "in" && session.open) {
-      throw new ConflictError(
-        "This person already has an open presence session; close it with a manual exit before recording a new entry.",
-        { userId, openSince: session.since?.toISOString() ?? null },
-      );
-    }
-    if (input.kind === "out" && !session.open) {
-      throw new ConflictError("This person has no open presence session to close.", { userId });
-    }
+    if (input.kind === "in") await supersedeAutomaticEntry(client, userId, scannedAt);
+    assertSessionAllowsScan(input.kind, await openSessionAsOf(client, userId, scannedAt), userId);
 
     const r = await client.query(
       `INSERT INTO time_logs (user_id, kind, scanned_at, scanned_by)
