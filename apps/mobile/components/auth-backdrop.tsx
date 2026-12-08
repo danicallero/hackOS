@@ -13,6 +13,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { backdropStops } from "@/components/activity-hero";
+import { SideBleed } from "@/components/side-bleed";
 import { colors } from "@/theme";
 
 const MARK_WIDTH = 376;
@@ -73,7 +74,7 @@ export function AuthBackdrop({ markSide }: { markSide: "left" | "right" }) {
   }));
 
   return (
-    <>
+    <SideBleed>
       <StatusBar style="light" />
       <View
         pointerEvents="none"
@@ -96,6 +97,6 @@ export function AuthBackdrop({ markSide }: { markSide: "left" | "right" }) {
           tintColor={colors.onBackdrop as string}
         />
       </Animated.View>
-    </>
+    </SideBleed>
   );
 }

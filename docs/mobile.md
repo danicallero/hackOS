@@ -420,6 +420,9 @@ layouts), `theme/layout-participant.ts` (`useParticipantLayout`: centered
 form/list/grid columns) and `lib/pane-width.ts` (list pane share, column
 counts, badge-beside-title rule). Pure functions, so every layout decision is
 unit-tested; screens never branch on a device model.
+Single-column lists and details stay in the readable column (960 dp expanded) and only
+a grid spans an expanded window. A form starts under a leading native title; pages with a
+centered title or none (sheets, onboarding) pass `centered` so the column centers.
 
 ## Foldables and large screens
 
@@ -563,6 +566,8 @@ left app gets the column on its left edge while its safe-area insets stay 0, so 
 (`lib/vertical-bar-edge.ts`) folds a 64 pt column into the insets from that edge. The profile avatar's
 collapse uses the island region as its morph target (it sits in the side column on a foldable
 iPhone, not at the top center). `lib/fold-region.ts` has `useDivisionRegion()` and `AdaptiveFrame` spans both pages of a vertical fold (book pose) and Schedule and Gallery put the list before the crease and the detail after it (`bookCrease()`, `listDetailLayout(..., crease)`). The pose is polled every 400 ms (`POSE_POLL_MS`) because moving the hinge changes neither the window size nor the traits, so the native event alone left the previous pose on screen. A horizontal
+
+Full-bleed backdrops (sign-in, update required, onboarding) draw through `SideBleed`, which runs the wash under the system's side column (a folded Duo's hinge bar) and overshoots so the window clips it; `AdaptiveFrame` and `withSheetFrame` take `fill` so those screens skip the readable-width cap and the wash reaches every edge. The Schedule detail pane's wash and category mark span the whole pane while its text stays in a 760 dp column, and its scrolled title sits on the soft `TopEdgeBlur`. `LiquidDockRow` places labels at their resting position and slides them by transform only.
 fold (laptop or tabletop) is not avoided: the whole display stays available so lists scroll to the real bottom edge. Schedule and Gallery
 show list and detail side by side on expanded windows (840 dp and up). The module is a native dependency: it needs a
 rebuilt development client, and without it every call reports "no region".

@@ -1114,3 +1114,31 @@ height, keep the technique.
 
 ### Validation
 Scroll content under it on iOS and check that no edge or slab is visible.
+
+## [R042] A layout defect fixed on one surface is fixed on every sibling
+
+Status: active
+Scope: module:mobile
+Source: user-correction
+Date: 2026-12-08
+
+### Trigger
+A report about one screen's layout (a backdrop that stops short of a side
+column, an off-centre button label, a hard-edged scroll header) when other
+screens share the same pattern.
+
+### Lesson
+The same defect was reported screen by screen (sign-in, onboarding, update
+required, Schedule detail) because each surface drew its own backdrop, button
+or header. Fixing only the reported one leaves its siblings wrong and invites
+the next report.
+
+### Action
+Before closing the report, grep for every surface that uses the same pattern
+and either fix all of them or move the behaviour into one shared component
+(`SideBleed` for full-bleed backdrops, `LiquidDockRow` for onboarding actions,
+`TopEdgeBlur` for scroll edges), then use that component everywhere.
+
+### Validation
+Open each sibling surface on the iPad and the folded Duo, in both
+orientations, and check the same defect is gone.

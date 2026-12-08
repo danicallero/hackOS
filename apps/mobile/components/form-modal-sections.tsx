@@ -61,7 +61,8 @@ export function FormModalShell({
 
   const nativeSheet = process.env.EXPO_OS === "ios";
   const nativeHeader = nativeSheet && !immersive && isRealLiquidGlassAvailable();
-  const readable = useParticipantLayout("form");
+  // A sheet titles itself in the middle, so its column centers under that title.
+  const readable = useParticipantLayout("form", true);
   const [dragging, setDragging] = useState(false);
   // The whole-screen card runs under the status bar.
   const chromeTop = immersive ? insets.top + 18 : 16;

@@ -90,12 +90,15 @@ const NATIVE_BAR_GROUP_WIDTH = 50;
 export function ScheduleDetailScreen({
   id: idProp,
   embedded = false,
+  columnMaxWidth,
   editSignal = 0,
   onScrollOffset,
   topInset = 0,
 }: {
   id?: string;
   embedded?: boolean;
+  /** Embedded: the content column's width; the page wash still fills the pane. */
+  columnMaxWidth?: number;
   /** Bumped by the host (the side-column pencil) to open the editor. */
   editSignal?: number;
   /** Embedded: reports the scroll offset so the host can fade in its top band. */
@@ -514,7 +517,7 @@ export function ScheduleDetailScreen({
         </Animated.View>
       ) : null}
       <View style={{ backgroundColor: colors.background, flex: 1 }}>
-        {detailItem && !embedded ? <ActivityBackdrop dark={dark} type={detailItem.type} /> : null}
+        {detailItem ? <ActivityBackdrop dark={dark} type={detailItem.type} /> : null}
         <ScrollView
           contentInsetAdjustmentBehavior="never"
           onScroll={(event) => {
@@ -534,147 +537,170 @@ export function ScheduleDetailScreen({
             flexGrow: 1,
             paddingBottom: 40,
             // Embedded in the two-pane layout the pane already bounds the column.
-            ...(embedded ? { paddingHorizontal: CONTENT_PADDING } : readable.content),
+            ...(embedded ? null : readable.content),
             paddingTop: embedded ? topInset + 8 : insets.top + 44,
           }}
           style={{ flex: 1 }}
         >
-          {detailItem && !embedded ? <ActivityHero dark={dark} type={detailItem.type} /> : null}
+          {detailItem ? <ActivityHero dark={dark} type={detailItem.type} /> : null}
+          {/* The wash and its mark belong to the whole pane; only the text is bounded. */}
           <View
-            style={{ paddingBottom: TITLE_PADDING, paddingTop: space.xxl * 2 }}
-            onLayout={(event) => {
-              const { y, height } = event.nativeEvent.layout;
-              setTitleBottom(y + height);
-            }}
+            style={
+              embedded
+                ? {
+                    alignSelf: "flex-start",
+                    maxWidth: columnMaxWidth,
+                    paddingHorizontal: CONTENT_PADDING,
+                    width: "100%",
+                  }
+                : undefined
+            }
           >
-            <View style={{ gap: space.xxs }}>
-              {detailItem?.type ? (
-                <Text style={[noTextShadow, type.subhead, { color: colors.secondaryLabel }]}>
-                  {scheduleTypeLabel(detailItem.type, t)}
-                </Text>
-              ) : null}
-              {embedded ? null : (
-                <Text accessibilityRole="header" style={[type.largeTitle, { color: colors.label }]}>
-                  {shownTitle}
-                </Text>
-              )}
-            </View>
-          </View>
-          <View style={{ gap: 8 }}>
-            <StaleDataBanner updatedAt={staleSince} />
-            {adminError && (editing || !adminItem) && canReadFull ? (
-              <RequestFeedback error={adminError} onRetry={() => void loadAdmin()} />
-            ) : null}
-            {notifications.error ? (
-              <RequestFeedback
-                error={notifications.error}
-                message={t("scheduleReminderError")}
-                onRetry={notifications.retry}
-              />
-            ) : null}
-          </View>
-
-          {!item ? (
-            loading && !data ? (
-              <RequestFeedback loading />
-            ) : error && !data ? (
-              <RequestFeedback error={error} onRetry={() => void load()} />
-            ) : (
-              <EmptyState
-                icon="calendar.badge.exclamationmark"
-                title={t("scheduleDetails")}
-                description={t("scheduleItemUnavailable")}
-              />
-            )
-          ) : (
-            <View style={{ gap: 24 }}>
-              <View>
-                {companyItems.length === 1 ? (
-                  <ProfileRows compact kind="sponsor" items={companyItems} />
+            <View
+              style={{ paddingBottom: TITLE_PADDING, paddingTop: space.xxl * 2 }}
+              onLayout={(event) => {
+                const { y, height } = event.nativeEvent.layout;
+                setTitleBottom(y + height);
+              }}
+            >
+              <View style={{ gap: space.xxs }}>
+                {detailItem?.type ? (
+                  <Text style={[noTextShadow, type.subhead, { color: colors.secondaryLabel }]}>
+                    {scheduleTypeLabel(detailItem.type, t)}
+                  </Text>
                 ) : null}
-                {startsAt && endsAt && date ? (
-                  <View
-                    accessible
-                    accessibilityLabel={[t("scheduleDate"), date, time, status]
-                      .filter(Boolean)
-                      .join(", ")}
-                    style={{ gap: space.xxs, paddingBottom: space.sm }}
+                {embedded ? null : (
+                  <Text
+                    accessibilityRole="header"
+                    style={[type.largeTitle, { color: colors.label }]}
                   >
-                    <Text style={[noTextShadow, type.headline, { color: colors.secondaryLabel }]}>
-                      {date}
-                    </Text>
-                    <View style={{ alignItems: "baseline", flexDirection: "row", gap: space.sm }}>
-                      <Text
-                        selectable
-                        style={[
-                          noTextShadow,
-                          type.title3,
-                          { color: colors.label, fontVariant: ["tabular-nums"], fontWeight: "700" },
-                        ]}
-                      >
-                        {formatEventTime(startsAt, language, clock, eventZone)}
+                    {shownTitle}
+                  </Text>
+                )}
+              </View>
+            </View>
+            <View style={{ gap: 8 }}>
+              <StaleDataBanner updatedAt={staleSince} />
+              {adminError && (editing || !adminItem) && canReadFull ? (
+                <RequestFeedback error={adminError} onRetry={() => void loadAdmin()} />
+              ) : null}
+              {notifications.error ? (
+                <RequestFeedback
+                  error={notifications.error}
+                  message={t("scheduleReminderError")}
+                  onRetry={notifications.retry}
+                />
+              ) : null}
+            </View>
+
+            {!item ? (
+              loading && !data ? (
+                <RequestFeedback loading />
+              ) : error && !data ? (
+                <RequestFeedback error={error} onRetry={() => void load()} />
+              ) : (
+                <EmptyState
+                  icon="calendar.badge.exclamationmark"
+                  title={t("scheduleDetails")}
+                  description={t("scheduleItemUnavailable")}
+                />
+              )
+            ) : (
+              <View style={{ gap: 24 }}>
+                <View>
+                  {companyItems.length === 1 ? (
+                    <ProfileRows compact kind="sponsor" items={companyItems} />
+                  ) : null}
+                  {startsAt && endsAt && date ? (
+                    <View
+                      accessible
+                      accessibilityLabel={[t("scheduleDate"), date, time, status]
+                        .filter(Boolean)
+                        .join(", ")}
+                      style={{ gap: space.xxs, paddingBottom: space.sm }}
+                    >
+                      <Text style={[noTextShadow, type.headline, { color: colors.secondaryLabel }]}>
+                        {date}
                       </Text>
-                      <Text
-                        selectable
-                        style={[
-                          noTextShadow,
-                          type.body,
-                          { color: colors.secondaryLabel, fontVariant: ["tabular-nums"] },
-                        ]}
-                      >
-                        {`– ${formatEventTime(endsAt, language, clock, eventZone)}`}
-                      </Text>
+                      <View style={{ alignItems: "baseline", flexDirection: "row", gap: space.sm }}>
+                        <Text
+                          selectable
+                          style={[
+                            noTextShadow,
+                            type.title3,
+                            {
+                              color: colors.label,
+                              fontVariant: ["tabular-nums"],
+                              fontWeight: "700",
+                            },
+                          ]}
+                        >
+                          {formatEventTime(startsAt, language, clock, eventZone)}
+                        </Text>
+                        <Text
+                          selectable
+                          style={[
+                            noTextShadow,
+                            type.body,
+                            { color: colors.secondaryLabel, fontVariant: ["tabular-nums"] },
+                          ]}
+                        >
+                          {`– ${formatEventTime(endsAt, language, clock, eventZone)}`}
+                        </Text>
+                      </View>
+                      {live ? <ActivityStatus {...live} /> : null}
+                      {zoneHint ? (
+                        <Text
+                          style={[noTextShadow, type.caption, { color: colors.secondaryLabel }]}
+                        >
+                          {zoneHint}
+                        </Text>
+                      ) : null}
                     </View>
-                    {live ? <ActivityStatus {...live} /> : null}
-                    {zoneHint ? (
-                      <Text style={[noTextShadow, type.caption, { color: colors.secondaryLabel }]}>
-                        {zoneHint}
-                      </Text>
-                    ) : null}
+                  ) : null}
+                </View>
+
+                <ActivityActions actions={actions} />
+
+                {item.location ? (
+                  <LocationSection heading={t("scheduleLocation")} location={item.location} />
+                ) : null}
+
+                {detailItem?.description ? (
+                  <View style={{ gap: 10 }}>
+                    <SectionTitle>{t("scheduleDescription")}</SectionTitle>
+                    <MarkdownText>{detailItem.description}</MarkdownText>
+                  </View>
+                ) : null}
+
+                {(detailItem?.speakers ?? []).length > 0 ? (
+                  <View style={{ gap: space.xs }}>
+                    <SectionTitle>{t("scheduleSpeakers")}</SectionTitle>
+                    <ProfileRows
+                      items={(detailItem?.speakers ?? []).map((speaker) => ({
+                        key: String(speaker.userId),
+                        userId: speaker.userId,
+                        name: speaker.name,
+                        firstName: speaker.firstName,
+                        surname: speaker.surname,
+                        uri: speaker.avatarUrl,
+                        subtitle:
+                          speaker.enterprises.map((company) => company.name).join(" · ") || null,
+                        href: `/people/${speaker.userId}`,
+                      }))}
+                    />
+                  </View>
+                ) : null}
+
+                {companyItems.length > 1 ? (
+                  <View style={{ gap: space.xs }}>
+                    <SectionTitle>{t("scheduleCompanies")}</SectionTitle>
+                    <ProfileRows kind="sponsor" items={companyItems} />
                   </View>
                 ) : null}
               </View>
-
-              <ActivityActions actions={actions} />
-
-              {item.location ? (
-                <LocationSection heading={t("scheduleLocation")} location={item.location} />
-              ) : null}
-
-              {detailItem?.description ? (
-                <View style={{ gap: 10 }}>
-                  <SectionTitle>{t("scheduleDescription")}</SectionTitle>
-                  <MarkdownText>{detailItem.description}</MarkdownText>
-                </View>
-              ) : null}
-
-              {(detailItem?.speakers ?? []).length > 0 ? (
-                <View style={{ gap: space.xs }}>
-                  <SectionTitle>{t("scheduleSpeakers")}</SectionTitle>
-                  <ProfileRows
-                    items={(detailItem?.speakers ?? []).map((speaker) => ({
-                      key: String(speaker.userId),
-                      userId: speaker.userId,
-                      name: speaker.name,
-                      firstName: speaker.firstName,
-                      surname: speaker.surname,
-                      uri: speaker.avatarUrl,
-                      subtitle:
-                        speaker.enterprises.map((company) => company.name).join(" · ") || null,
-                      href: `/people/${speaker.userId}`,
-                    }))}
-                  />
-                </View>
-              ) : null}
-
-              {companyItems.length > 1 ? (
-                <View style={{ gap: space.xs }}>
-                  <SectionTitle>{t("scheduleCompanies")}</SectionTitle>
-                  <ProfileRows kind="sponsor" items={companyItems} />
-                </View>
-              ) : null}
-            </View>
-          )}
+            )}
+          </View>
         </ScrollView>
       </View>
 

@@ -27,7 +27,7 @@ import { useParticipantLayout } from "@/theme/layout-participant";
  * Account also opens it to edit the dietary answer.
  */
 export default function ProfileTasksScreen() {
-  const readable = useParticipantLayout("form");
+  const readable = useParticipantLayout("form", true);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { t } = useLocale();

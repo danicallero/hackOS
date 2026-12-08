@@ -29,6 +29,7 @@ import {
   useNativeGesture,
 } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ScrollViewMarker } from "react-native-screens/experimental";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
 import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
@@ -55,7 +56,7 @@ import { ScrollEdgeContainer } from "@/components/scroll-edge-container";
 import { SearchField } from "@/components/searchable-picker";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { SymbolView } from "@/components/symbol";
-import { SystemBlur } from "@/components/system-blur";
+import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { alert } from "@/lib/alert";
 import { ApiError } from "@/lib/api";
 import { isIPadAppOnMac } from "@/lib/apple-platform";
@@ -128,6 +129,25 @@ const FAB_MARGIN = 24;
 // Short clearance above the tab bar: enough to keep the FAB tappable without
 // making it float far up into the schedule content.
 const FAB_BOTTOM_OFFSET = 4;
+
+/** The two-pane list stops at its own solid band, so UIKit's edge blur would only smear the pinned date. */
+function HiddenScrollEdges({
+  hidden,
+  children,
+}: {
+  hidden: boolean;
+  children: NonNullable<ReactNode>;
+}) {
+  if (!hidden || process.env.EXPO_OS !== "ios") return <>{children}</>;
+  return (
+    <ScrollViewMarker
+      style={{ flex: 1 }}
+      scrollEdgeEffects={{ top: "hidden", bottom: "hidden", left: "hidden", right: "hidden" }}
+    >
+      {children}
+    </ScrollViewMarker>
+  );
+}
 
 function ScheduleScrollGestureBoundary({
   enabled,
@@ -629,160 +649,179 @@ export default function ScheduleScreen() {
                 />
               </View>
             ) : null}
-            <ScheduleScrollGestureBoundary
-              enabled={scheduleScrollGuardEnabled}
-              gesture={scheduleScrollGesture}
-            >
-              <HeaderInsetSectionList
-                // A filtered list starts over: kept, its sticky date stays where the old content put it.
-                key={selectedKinds.join()}
-                ref={listRef}
-                sections={sections}
-                keyExtractor={(row) => (row.kind === "now" ? row.id : String(row.id))}
-                contentInsetAdjustmentBehavior={listInsetAdjustment}
-                topInset={insetListForNativeHeader ? nativeHeaderHeight : 0}
-                contentContainerStyle={{
-                  // H45: flexGrow sizes content to the whole scroll view, header inset included,
-                  // so a filled list would scroll its first cards under the title. Only the empty
-                  // states need it, to center.
-                  flexGrow: sections.length === 0 ? 1 : 0,
-                  // UIKit adds the bottom safe area only under automatic adjustment.
-                  paddingBottom:
-                    canManage && !glassAvailable
-                      ? tabBarScrollBottomInset + FAB_BOTTOM_OFFSET + FAB_SIZE + 16
-                      : listInsetAdjustment === "never"
-                        ? tabBarBottomInset
-                        : // Android ignores automatic adjustment, so nothing else clears the bar.
-                          process.env.EXPO_OS === "android"
-                          ? tabBarBottomInset + space.sm
-                          : tabBarScrollBottomInset - space.lg,
-                }}
-                refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-                stickySectionHeadersEnabled
-                onScrollToIndexFailed={(info) => retryScrollToActive(info)}
-                ListHeaderComponent={
-                  <View style={{ gap: 8 }}>
-                    <StaleDataBanner updatedAt={staleSince} />
-                    {notifications.error ? (
-                      <RequestFeedback
-                        error={notifications.error}
-                        message={t("scheduleReminderError")}
-                        onRetry={notifications.retry}
+            <HiddenScrollEdges hidden={twoPane}>
+              <ScheduleScrollGestureBoundary
+                enabled={scheduleScrollGuardEnabled}
+                gesture={scheduleScrollGesture}
+              >
+                <HeaderInsetSectionList
+                  // A filtered list starts over: kept, its sticky date stays where the old content put it.
+                  key={selectedKinds.join()}
+                  ref={listRef}
+                  sections={sections}
+                  keyExtractor={(row) => (row.kind === "now" ? row.id : String(row.id))}
+                  contentInsetAdjustmentBehavior={listInsetAdjustment}
+                  topInset={insetListForNativeHeader ? nativeHeaderHeight : 0}
+                  contentContainerStyle={{
+                    // H45: flexGrow sizes content to the whole scroll view, header inset included,
+                    // so a filled list would scroll its first cards under the title. Only the empty
+                    // states need it, to center.
+                    flexGrow: sections.length === 0 ? 1 : 0,
+                    // UIKit adds the bottom safe area only under automatic adjustment.
+                    paddingBottom:
+                      canManage && !glassAvailable
+                        ? tabBarScrollBottomInset + FAB_BOTTOM_OFFSET + FAB_SIZE + 16
+                        : listInsetAdjustment === "never"
+                          ? tabBarBottomInset
+                          : // Android ignores automatic adjustment, so nothing else clears the bar.
+                            process.env.EXPO_OS === "android"
+                            ? tabBarBottomInset + space.sm
+                            : tabBarScrollBottomInset - space.lg,
+                  }}
+                  refreshControl={
+                    <AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+                  }
+                  stickySectionHeadersEnabled
+                  onScrollToIndexFailed={(info) => retryScrollToActive(info)}
+                  ListHeaderComponent={
+                    <View style={{ gap: 8 }}>
+                      <StaleDataBanner updatedAt={staleSince} />
+                      {notifications.error ? (
+                        <RequestFeedback
+                          error={notifications.error}
+                          message={t("scheduleReminderError")}
+                          onRetry={notifications.retry}
+                        />
+                      ) : null}
+                    </View>
+                  }
+                  ListHeaderComponentStyle={{ paddingHorizontal: listRowPadding, paddingTop: 8 }}
+                  ListEmptyComponent={
+                    loading ? (
+                      <RequestFeedback loading />
+                    ) : error ? (
+                      <RequestFeedback error={error} onRetry={() => void load()} />
+                    ) : items.length > 0 ? (
+                      <NoResultsState
+                        onClear={selectedKinds.length > 0 ? () => setSelectedKinds([]) : undefined}
                       />
-                    ) : null}
-                  </View>
-                }
-                ListHeaderComponentStyle={{ paddingHorizontal: listRowPadding, paddingTop: 8 }}
-                ListEmptyComponent={
-                  loading ? (
-                    <RequestFeedback loading />
-                  ) : error ? (
-                    <RequestFeedback error={error} onRetry={() => void load()} />
-                  ) : items.length > 0 ? (
-                    <NoResultsState
-                      onClear={selectedKinds.length > 0 ? () => setSelectedKinds([]) : undefined}
-                    />
-                  ) : (
-                    <EmptyState
-                      icon="calendar.badge.clock"
-                      title={t("scheduleEmptyTitle")}
-                      description={t("scheduleEmpty")}
-                    />
-                  )
-                }
-                renderSectionHeader={({ section }) => (
-                  <ScrollEdgeContainer
-                    title={section.title}
-                    horizontalInset={listRowPadding}
-                    style={{
-                      backgroundColor:
-                        glassAvailable && !twoPane ? colors.transparent : colors.background,
+                    ) : (
+                      <EmptyState
+                        icon="calendar.badge.clock"
+                        title={t("scheduleEmptyTitle")}
+                        description={t("scheduleEmpty")}
+                      />
+                    )
+                  }
+                  renderSectionHeader={({ section }) => {
+                    const title = (
+                      <Text
+                        selectable
+                        accessibilityRole="header"
+                        style={{
+                          color: colors.secondaryLabel,
+                          fontSize: type.footnote.fontSize,
+                          fontWeight: "600",
+                          paddingHorizontal: listRowPadding,
+                        }}
+                      >
+                        {section.title}
+                      </Text>
+                    );
+                    const headerStyle = {
                       height: SECTION_HEADER_HEIGHT,
                       justifyContent: "center",
-                    }}
-                  >
-                    <Text
-                      selectable
-                      accessibilityRole="header"
-                      style={{
-                        color: colors.secondaryLabel,
-                        fontSize: type.footnote.fontSize,
-                        fontWeight: "600",
-                        paddingHorizontal: listRowPadding,
-                      }}
-                    >
-                      {section.title}
-                    </Text>
-                  </ScrollEdgeContainer>
-                )}
-                renderItem={({ item, index, section }) =>
-                  item.kind === "now" ? (
-                    <View
-                      style={{
-                        alignItems: "center",
-                        flexDirection: "row",
-                        gap: space.sm,
-                        paddingHorizontal: listRowPadding,
-                        paddingBottom: space.sm,
-                      }}
-                    >
-                      <Text
-                        adjustsFontSizeToFit
-                        maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-                        numberOfLines={1}
-                        style={[
-                          type.footnote,
-                          {
-                            color: colors.accent,
-                            fontVariant: ["tabular-nums"],
-                            fontWeight: "700",
-                            textAlign: "right",
-                            width: TIME_WIDTH,
-                          },
-                        ]}
-                      >
-                        {formatTime(now, language)}
-                      </Text>
-                      <View style={{ alignItems: "center", width: TIMELINE_NODE }}>
-                        <View
-                          style={{
-                            backgroundColor: colors.accent,
-                            borderRadius: radius.full,
-                            height: space.row,
-                            width: space.row,
-                          }}
-                        />
+                    } as const;
+                    // Two panes stop the dates at their own solid band; UIKit's edge effect there
+                    // only smears the pinned date.
+                    return twoPane ? (
+                      <View style={{ ...headerStyle, backgroundColor: colors.background }}>
+                        {title}
                       </View>
-                      <View style={{ backgroundColor: colors.accent, flex: 1, height: 2 }} />
-                    </View>
-                  ) : (
-                    <ScheduleSwipeRow
-                      enabled={canManage}
-                      editLabel={t("scheduleEdit")}
-                      deleteLabel={t("scheduleDelete")}
-                      editCaption={t("edit")}
-                      deleteCaption={t("delete")}
-                      onEdit={() => setFormTarget(item)}
-                      onDelete={() => confirmDelete(item)}
-                      scrollGesture={scheduleScrollGuardEnabled ? scheduleScrollGesture : undefined}
-                    >
-                      <ScheduleRow
-                        item={item}
-                        now={now}
-                        language={language}
-                        first={index === 0}
-                        last={index === section.data.length - 1}
-                        reminderOn={
-                          notifications.ready ? notifications.isEntrySubscribed(item) : null
+                    ) : (
+                      <ScrollEdgeContainer
+                        title={section.title}
+                        horizontalInset={listRowPadding}
+                        style={{
+                          ...headerStyle,
+                          backgroundColor: glassAvailable ? colors.transparent : colors.background,
+                        }}
+                      >
+                        {title}
+                      </ScrollEdgeContainer>
+                    );
+                  }}
+                  renderItem={({ item, index, section }) =>
+                    item.kind === "now" ? (
+                      <View
+                        style={{
+                          alignItems: "center",
+                          flexDirection: "row",
+                          gap: space.sm,
+                          paddingHorizontal: listRowPadding,
+                          paddingBottom: space.sm,
+                        }}
+                      >
+                        <Text
+                          adjustsFontSizeToFit
+                          maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
+                          numberOfLines={1}
+                          style={[
+                            type.footnote,
+                            {
+                              color: colors.accent,
+                              fontVariant: ["tabular-nums"],
+                              fontWeight: "700",
+                              textAlign: "right",
+                              width: TIME_WIDTH,
+                            },
+                          ]}
+                        >
+                          {formatTime(now, language)}
+                        </Text>
+                        <View style={{ alignItems: "center", width: TIMELINE_NODE }}>
+                          <View
+                            style={{
+                              backgroundColor: colors.accent,
+                              borderRadius: radius.full,
+                              height: space.row,
+                              width: space.row,
+                            }}
+                          />
+                        </View>
+                        <View style={{ backgroundColor: colors.accent, flex: 1, height: 2 }} />
+                      </View>
+                    ) : (
+                      <ScheduleSwipeRow
+                        enabled={canManage}
+                        editLabel={t("scheduleEdit")}
+                        deleteLabel={t("scheduleDelete")}
+                        editCaption={t("edit")}
+                        deleteCaption={t("delete")}
+                        onEdit={() => setFormTarget(item)}
+                        onDelete={() => confirmDelete(item)}
+                        scrollGesture={
+                          scheduleScrollGuardEnabled ? scheduleScrollGesture : undefined
                         }
-                        reminderBusy={notifications.savingKey === itemCategory(item.id)}
-                        onToggleReminder={() => void notifications.toggleEntry(item)}
-                      />
-                    </ScheduleSwipeRow>
-                  )
-                }
-              />
-            </ScheduleScrollGestureBoundary>
+                      >
+                        <ScheduleRow
+                          item={item}
+                          now={now}
+                          language={language}
+                          first={index === 0}
+                          last={index === section.data.length - 1}
+                          reminderOn={
+                            notifications.ready ? notifications.isEntrySubscribed(item) : null
+                          }
+                          reminderBusy={notifications.savingKey === itemCategory(item.id)}
+                          onToggleReminder={() => void notifications.toggleEntry(item)}
+                        />
+                      </ScheduleSwipeRow>
+                    )
+                  }
+                />
+              </ScheduleScrollGestureBoundary>
+            </HiddenScrollEdges>
           </View>
           {twoPane ? (
             <View
@@ -794,16 +833,10 @@ export default function ScheduleScreen() {
                 paddingLeft: paneLayout.gutter,
               }}
             >
-              <View
-                style={{
-                  alignSelf: "flex-start",
-                  flex: 1,
-                  maxWidth: DETAIL_MAX_WIDTH,
-                  width: "100%",
-                }}
-              >
+              <View style={{ flex: 1 }}>
                 {selectedId !== null && selectedVisible ? (
                   <ScheduleDetailScreen
+                    columnMaxWidth={DETAIL_MAX_WIDTH}
                     editSignal={editSignal}
                     embedded
                     id={String(selectedId)}
@@ -813,13 +846,23 @@ export default function ScheduleScreen() {
                 ) : (
                   <EmptyState icon="calendar" title={t("scheduleDetails")} />
                 )}
-                {/* The detail's own top band: the activity's name, with a backing that fades in as
+                {/* The detail's own top band: the activity's name over the soft edge that fades in as
                   the content scrolls under it. */}
+                <View
+                  pointerEvents="none"
+                  style={{
+                    ...(StyleSheet.absoluteFill as object),
+                    opacity: Math.min(1, Math.max(0, detailOffset / 16)),
+                  }}
+                >
+                  <TopEdgeBlur height={detailBand + space.lg} />
+                </View>
                 <View
                   pointerEvents="none"
                   style={{
                     height: detailBand,
                     left: 0,
+                    maxWidth: DETAIL_MAX_WIDTH,
                     paddingLeft: DETAIL_TITLE_INSET,
                     paddingTop: SCREEN_TITLE_CENTER - SCREEN_TITLE.lineHeight / 2,
                     paddingRight: titleTrailingPadding,
@@ -828,18 +871,6 @@ export default function ScheduleScreen() {
                     top: 0,
                   }}
                 >
-                  <View
-                    style={{
-                      bottom: 0,
-                      left: 0,
-                      opacity: Math.min(1, Math.max(0, detailOffset / 16)),
-                      position: "absolute",
-                      right: 0,
-                      top: 0,
-                    }}
-                  >
-                    <SystemBlur />
-                  </View>
                   <Text
                     accessibilityRole="header"
                     numberOfLines={1}

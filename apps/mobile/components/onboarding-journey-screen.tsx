@@ -41,6 +41,7 @@ import { Section, Separator, ToggleRow } from "@/components/native-ui";
 import { categoryTitle } from "@/components/notification-settings-screen";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RsvpFields } from "@/components/rsvp-fields";
+import { SideBleed } from "@/components/side-bleed";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
@@ -212,15 +213,17 @@ export default function OnboardingJourneyScreen() {
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
       <StatusBar style="light" />
-      <Animated.View
-        key={wash}
-        entering={FadeIn.duration(450)}
-        exiting={FadeOut.delay(450)}
-        pointerEvents="none"
-        style={StyleSheet.absoluteFill}
-      >
-        <ActivityBackdrop dark type={wash} vivid />
-      </Animated.View>
+      <SideBleed>
+        <Animated.View
+          key={wash}
+          entering={FadeIn.duration(450)}
+          exiting={FadeOut.delay(450)}
+          pointerEvents="none"
+          style={StyleSheet.absoluteFill}
+        >
+          <ActivityBackdrop dark type={wash} vivid />
+        </Animated.View>
+      </SideBleed>
       <TopEdgeBlur
         dark
         height={insets.top + space.sm}
@@ -367,7 +370,7 @@ function StepPage({
   toast?: ReactNode;
 }) {
   const page = useContext(PageContext);
-  const readable = useParticipantLayout("form");
+  const readable = useParticipantLayout("form", true);
   const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollView>(null);
   const typing = useKeyboardOpen();
