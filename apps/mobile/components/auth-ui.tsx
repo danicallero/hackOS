@@ -51,6 +51,9 @@ import { colors, radius, space, type } from "@/theme";
  */
 const formColumn = { alignSelf: "center", maxWidth: 440, width: "100%" } as const;
 
+/** Fits the sign-in footer: the account note, the legal links and the version. */
+const FLOW_FOOTER_HEIGHT = 120;
+
 function AuthFooter({ children }: { children?: ReactNode }) {
   if (!children) return null;
   return <View style={{ paddingTop: 24 }}>{children}</View>;
@@ -87,6 +90,7 @@ export function AuthScreen({
 }) {
   const safe = useSafeAreaInsets();
   const extra = useAuthFrameExtra();
+  const { height: windowHeight } = useWindowDimensions();
   if (!scrollable) {
     const fixed = (
       <FixedAuthScreen extra={extra} footer={footer}>
@@ -120,8 +124,22 @@ export function AuthScreen({
       style={{ backgroundColor: backdrop ? colors.transparent : colors.background }}
     >
       <View style={[formColumn, { flexGrow: 1 }]}>
-        <View style={{ flexGrow: 1, gap: 28, justifyContent: "center" }}>{children}</View>
-        <AuthFooter>{footer}</AuthFooter>
+        {backdrop ? (
+          // Hung from the bottom over a footer of one height, so each screen's button and link
+          // land where the previous screen's were.
+          <>
+            <View style={{ flexGrow: 1, gap: 28, justifyContent: "flex-end" }}>{children}</View>
+            <View style={{ height: windowHeight * 0.14 }} />
+            <View style={{ justifyContent: "flex-end", minHeight: FLOW_FOOTER_HEIGHT }}>
+              {footer}
+            </View>
+          </>
+        ) : (
+          <>
+            <View style={{ flexGrow: 1, gap: 28, justifyContent: "center" }}>{children}</View>
+            <AuthFooter>{footer}</AuthFooter>
+          </>
+        )}
       </View>
     </ScrollView>
   );

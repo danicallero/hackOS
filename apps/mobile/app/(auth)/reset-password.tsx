@@ -85,14 +85,13 @@ export default function ResetPasswordScreen() {
           <ErrorToast error={error} onDismiss={dismissError} top={safe.top + space.sm} />
         ) : null
       }
-      footer={<AuthLink label={t("backToSignIn")} onPress={back} />}
     >
       <AuthHeader
         align="leading"
         title={t("setNewPassword")}
         description={t("newPasswordDescription")}
       />
-      <View style={{ gap: 18 }}>
+      <View style={{ gap: 16 }}>
         {invalidLink ? <AuthAlert message={t("resetTokenMissing")} /> : null}
         {!invalidLink ? (
           <>
@@ -164,6 +163,7 @@ export default function ResetPasswordScreen() {
             onPress={() => router.replace("/(auth)/forgot-password")}
           />
         )}
+        <AuthLink label={t("backToSignIn")} onPress={back} />
       </View>
     </AuthScreen>
   );

@@ -73,14 +73,13 @@ export default function ForgotPasswordScreen() {
           <ErrorToast error={error} onDismiss={dismissError} top={safe.top + space.sm} />
         ) : null
       }
-      footer={<AuthLink label={t("backToSignIn")} onPress={back} />}
     >
       <AuthHeader
         align="leading"
         title={t("resetPassword")}
         description={t("resetPasswordDescription")}
       />
-      <View style={{ gap: 18 }}>
+      <View style={{ gap: 16 }}>
         <AuthFieldGroup>
           <AuthField
             key="email"
@@ -110,6 +109,7 @@ export default function ForgotPasswordScreen() {
           disabled={submitting}
           onPress={() => void onSubmit()}
         />
+        <AuthLink label={t("backToSignIn")} onPress={back} />
       </View>
     </AuthScreen>
   );

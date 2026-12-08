@@ -1740,6 +1740,9 @@ architecture: [`mobile.md`](./mobile.md).**
   connection failed; wrong credentials also turn both field symbols red until
   typing. Each rejection shakes the card with an error haptic (no motion under
   Reduce Motion). Password reveal keeps a localized name and a 44-point target.
+- The signed-out forms hang from the bottom over a footer of one height, so the
+  button and the link under it ("Forgot password?", "Back to sign in") stay in
+  place between screens.
 - **Signing in opens the app (H4).** The button spins while the request runs.
   Once accepted the screen crossfades to the bare wash (the button never moves),
   where the app mark is drawn like a circuit while coming closer: the rim and tower as one line, then the inner
