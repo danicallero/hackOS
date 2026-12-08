@@ -856,11 +856,12 @@ function RootLayoutNav({
           <Stack.Screen
             name="form-screen"
             options={{
-              // The screen paints its own backdrop and floating controls, like the detail page.
-              animation: "slide_from_bottom",
+              // A tall card rising over the page, dismissable by swiping down; the screen paints
+              // its own backdrop and floating controls.
               contentStyle: noSidePadding,
+              gestureEnabled: true,
               headerShown: false,
-              presentation: "fullScreenModal",
+              presentation: "modal",
             }}
           />
           <Stack.Screen
