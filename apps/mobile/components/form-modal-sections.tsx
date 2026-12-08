@@ -193,7 +193,7 @@ function CloseButton({ ink, onClose, top }: { ink: Ink; onClose: () => void; top
  * The grabber and a small title over a soft blur. The band takes its own touches, so dragging it
  * pulls the card down however far the form has scrolled.
  */
-function ImmersiveHeader({
+export function ImmersiveHeader({
   ambient,
   ink,
   title,

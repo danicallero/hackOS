@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { Pressable as MockPressable, Text as MockText, View as MockView } from "react-native";
 import type { ScheduleItem } from "@/lib/schedule";
@@ -6,6 +6,8 @@ import type { ScheduleItem } from "@/lib/schedule";
 const mockFetchAdminSchedule = jest.fn();
 const mockLoad = jest.fn();
 const mockData: unknown[] = [];
+const mockBack = jest.fn();
+const mockFocus = new Set<() => void>();
 
 const mockActivity = {
   id: 1,
@@ -27,9 +29,11 @@ jest.mock("@/lib/use-rsvp-attending", () => ({
 }));
 jest.mock("@/components/person-avatar", () => ({ PersonAvatar: () => null }));
 jest.mock("expo-router", () => ({
-  useFocusEffect: () => {},
+  useFocusEffect: (effect: () => void) => {
+    mockFocus.add(effect);
+  },
   useLocalSearchParams: () => ({ id: "1" }),
-  useRouter: () => ({ back: jest.fn(), canGoBack: () => true, replace: jest.fn() }),
+  useRouter: () => ({ back: mockBack, canGoBack: () => true, replace: jest.fn() }),
 }));
 jest.mock("expo-router/stack", () => ({
   __esModule: true,
@@ -65,10 +69,17 @@ jest.mock("@/components/schedule-form-modal", () => ({
   ScheduleFormModal: ({
     scheduleId,
     initialOwners,
+    onDeleted,
   }: {
     scheduleId: number;
     initialOwners: unknown[];
-  }) => <MockText>{`editor:${scheduleId}:owners=${initialOwners.length}`}</MockText>,
+    onDeleted: (id: number) => void;
+  }) => (
+    <MockView>
+      <MockText>{`editor:${scheduleId}:owners=${initialOwners.length}`}</MockText>
+      <MockPressable accessibilityLabel="deleted" onPress={() => onDeleted(scheduleId)} />
+    </MockView>
+  ),
   scheduleItemToForm: () => ({}),
   scheduleItemToTranslations: () => ({}),
 }));
@@ -175,5 +186,18 @@ describe("schedule detail: editing when the staff copy fails to load", () => {
     await fireEvent.press(await screen.findByLabelText("Edit"));
     await waitFor(() => expect(screen.getByText("staff copy unavailable")).toBeTruthy());
     expect(screen.queryByText(/^editor:/)).toBeNull();
+  });
+
+  it("goes back only once the closed editor has left the screen focused (H59)", async () => {
+    mockFetchAdminSchedule.mockResolvedValue([adminCopy]);
+    await renderMobile(<ScheduleDetailScreen />);
+    await fireEvent.press(await screen.findByLabelText("Edit"));
+    await fireEvent.press(await screen.findByLabelText("deleted"));
+    expect(mockBack).not.toHaveBeenCalled();
+
+    await act(async () => {
+      for (const effect of mockFocus) effect();
+    });
+    expect(mockBack).toHaveBeenCalledTimes(1);
   });
 });

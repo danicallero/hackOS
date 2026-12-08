@@ -54,6 +54,7 @@ jest.mock("@/components/form-modal-sections", () => ({
 jest.mock("@/components/schedule-links-fields", () => ({
   CompaniesField: () => null,
   SpeakersField: () => null,
+  chosenCompanies: () => [],
   useCompanies: () => ({ options: [], available: false }),
 }));
 jest.mock("@/lib/i18n", () => ({

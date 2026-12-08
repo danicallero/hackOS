@@ -101,7 +101,7 @@ jest.mock("@/lib/i18n", () => ({
         scheduleDuration: "Duration",
         scheduleFilterAudience: "Audience",
         scheduleLocation: "Location",
-        schedulePublishAtLabel: "Scheduled publish time",
+        schedulePublishAtLabel: "Publish at",
         scheduleRequiresScanLabel: "Requires check-in scan",
         scheduleStaffInformation: "Staff information",
         scheduleStaffAction: "Staff info",
@@ -284,6 +284,6 @@ describe("schedule detail staff fields (H59)", () => {
 
     await fireEvent.press(await screen.findByText("Staff info"));
     expect(screen.getByText("Visible")).toBeTruthy();
-    expect(screen.queryByText("Scheduled publish time")).toBeNull();
+    expect(screen.queryByText("Publish at")).toBeNull();
   });
 });

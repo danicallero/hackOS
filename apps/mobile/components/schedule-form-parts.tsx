@@ -24,6 +24,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type MenuAction, MenuView } from "@/components/app-menu";
 import { SheetModal } from "@/components/app-sheet";
 import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
+import { ImmersiveHeader } from "@/components/form-modal-sections";
 import { GlassView } from "@/components/glass-view";
 import { MarkdownText } from "@/components/markdown-text";
 import { NativeFormSheet } from "@/components/native-form-sheet";
@@ -34,7 +35,6 @@ import {
   SWITCH_IN_ROW_STYLE,
 } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
-import { CardDragArea } from "@/components/rising-card";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
@@ -398,7 +398,7 @@ export function ListScreen({
   return (
     <EditorScreen ambient={ambient} onClose={onClose}>
       <InkContext.Provider value={{ ...BACKDROP_INK, sheetTint: tint }}>
-        <ListScreenBody title={title} onClose={onClose}>
+        <ListScreenBody ambient={ambient} title={title} onClose={onClose}>
           {children}
         </ListScreenBody>
       </InkContext.Provider>
@@ -407,10 +407,12 @@ export function ListScreen({
 }
 
 function ListScreenBody({
+  ambient,
   title,
   onClose,
   children,
 }: {
+  ambient: ReactNode;
   title: string;
   onClose: () => void;
   children: ReactNode;
@@ -418,27 +420,10 @@ function ListScreenBody({
   const ink = useInk();
   const { t } = useLocale();
   const insets = useSafeAreaInsets();
-  const chromeTop = insets.top + space.sm;
+  const chromeTop = insets.top + 18;
   const [dragging, setDragging] = useState(false);
   return (
     <View style={{ flex: 1 }}>
-      <CardDragArea>
-        <View collapsable={false} style={{ height: chromeTop + 44, paddingTop: chromeTop }}>
-          <Text
-            accessibilityRole="header"
-            numberOfLines={1}
-            style={{
-              ...type.headline,
-              color: ink.label,
-              lineHeight: 44,
-              marginHorizontal: 72,
-              textAlign: "center",
-            }}
-          >
-            {title}
-          </Text>
-        </View>
-      </CardDragArea>
       <ScrollView
         automaticallyAdjustKeyboardInsets
         keyboardDismissMode="interactive"
@@ -448,15 +433,16 @@ function ListScreenBody({
           gap: space.xl,
           padding: space.lg,
           paddingBottom: Math.max(space.xxxl, insets.bottom + space.lg),
-          paddingTop: space.xl,
+          paddingTop: chromeTop + 56,
         }}
       >
         <SortableScrollLock.Provider value={setDragging}>{children}</SortableScrollLock.Provider>
       </ScrollView>
+      <ImmersiveHeader ambient={ambient} ink={ink} title={title} top={chromeTop} />
       <FloatingGlassButton
         top={chromeTop}
         side="left"
-        icon="chevron.left"
+        icon="chevron.down"
         colorScheme={ink.scheme}
         tintColor={ink.label}
         accessibilityLabel={t("close")}
@@ -807,16 +793,18 @@ export function DescriptionEditor({
   onClose,
   placeholder,
   menu,
+  ambient,
 }: {
   value: string;
   onChange: (value: string) => void;
   onClose: () => void;
   placeholder: string;
   menu: ReactNode;
+  ambient: ReactNode;
 }) {
   const ink = useInk();
   const insets = useSafeAreaInsets();
-  const chromeTop = insets.top + space.sm;
+  const chromeTop = insets.top + 18;
   const { t } = useLocale();
   const input = useRef<TextInput>(null);
   const current = useRef<Selection>({ start: value.length, end: value.length });
@@ -852,16 +840,7 @@ export function DescriptionEditor({
   );
   return (
     <View style={{ flex: 1, paddingBottom: keyboardOverlap || insets.bottom }}>
-      <CardDragArea>
-        <View collapsable={false} style={{ height: chromeTop + 44, paddingTop: chromeTop }}>
-          <Text
-            accessibilityRole="header"
-            style={{ ...type.headline, color: ink.label, lineHeight: 44, textAlign: "center" }}
-          >
-            {placeholder}
-          </Text>
-        </View>
-      </CardDragArea>
+      <View style={{ height: chromeTop + 56 }} />
       {previewing ? (
         <ScrollView contentContainerStyle={{ padding: space.lg, paddingTop: space.xxl }}>
           <MarkdownText>{value}</MarkdownText>
@@ -910,10 +889,11 @@ export function DescriptionEditor({
           {toolbar}
         </>
       )}
+      <ImmersiveHeader ambient={ambient} ink={ink} title={placeholder} top={chromeTop} />
       <FloatingGlassButton
         top={chromeTop}
         side="left"
-        icon="chevron.left"
+        icon="chevron.down"
         colorScheme={ink.scheme}
         tintColor={ink.label}
         accessibilityLabel={t("close")}
@@ -927,6 +907,7 @@ export function DescriptionEditor({
           position: "absolute",
           right: space.lg,
           top: chromeTop,
+          zIndex: 7,
         }}
       >
         {menu}

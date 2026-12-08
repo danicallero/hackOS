@@ -32,6 +32,7 @@ import {
   EditorScreen,
   GlassSection,
   LanguageMenu,
+  ListScreen,
   MenuOptionRow,
   OptionRow,
   OptionSheet,
@@ -39,6 +40,7 @@ import {
 } from "@/components/schedule-form-parts";
 import {
   CompaniesField,
+  chosenCompanies,
   type SpeakerEntry,
   SpeakersField,
   useCompanies,
@@ -662,6 +664,7 @@ export function ScheduleFormModal({
       {descriptionOpen ? (
         <EditorScreen ambient={ambient} onClose={() => setDescriptionOpen(false)}>
           <DescriptionEditor
+            ambient={ambient}
             menu={languageMenu}
             onChange={setDescription}
             onClose={() => setDescriptionOpen(false)}
@@ -672,20 +675,25 @@ export function ScheduleFormModal({
       ) : null}
 
       {sheet === "people" ? (
-        <OptionSheet tint={sheetTint} icon="mic" title={peopleLabel} onClose={() => setSheet(null)}>
+        <ListScreen
+          ambient={ambient}
+          tint={sheetTint}
+          title={peopleLabel}
+          onClose={() => setSheet(null)}
+        >
           <SpeakersField speakers={speakers} onChange={setSpeakers} />
           <CompaniesField
             companies={companies}
             enterpriseIds={enterpriseIds}
             onChange={setEnterpriseIds}
           />
-        </OptionSheet>
+        </ListScreen>
       ) : null}
 
       {sheet === "staff" ? (
-        <OptionSheet
+        <ListScreen
+          ambient={ambient}
           tint={sheetTint}
-          icon="person.badge.key.fill"
           title={t("scheduleStaffInformation")}
           onClose={() => setSheet(null)}
         >
@@ -734,7 +742,7 @@ export function ScheduleFormModal({
               />
             </FieldRow>
           </GlassSection>
-        </OptionSheet>
+        </ListScreen>
       ) : null}
 
       {sheet === "audience" ? (
@@ -1009,9 +1017,7 @@ export function ScheduleFormModal({
             onPress={() => setSheet("people")}
             value={firstAndMore([
               ...speakers.map((speaker) => speaker.name),
-              ...(companies.options ?? [])
-                .filter((company) => enterpriseIds.includes(company.id))
-                .map((company) => company.name),
+              ...chosenCompanies(companies.options, enterpriseIds).map((company) => company.name),
             ])}
           />
           <Separator inset={space.lg + FIELD_ICON_SLOT} />

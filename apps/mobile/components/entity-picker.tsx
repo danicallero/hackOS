@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
+  LayoutAnimation,
   Pressable,
   ScrollView,
   Text,
@@ -9,7 +10,11 @@ import {
   type ViewStyle,
 } from "react-native";
 import Swipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
-import Animated, { type SharedValue, useAnimatedStyle } from "react-native-reanimated";
+import Animated, {
+  type SharedValue,
+  useAnimatedStyle,
+  useReducedMotion,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { SheetModal } from "@/components/app-sheet";
@@ -97,6 +102,8 @@ function EntityText({ entity }: { entity: PickerEntity }) {
 
 const REMOVE_ACTION_WIDTH = 88;
 
+const ROW_CHANGE = LayoutAnimation.create(260, "easeInEaseOut", "opacity");
+
 /** Only one row stays swiped open, as in UIKit's lists. */
 let openRow: SwipeableMethods | null = null;
 
@@ -181,10 +188,8 @@ function SwipeToRemove({
         <RemoveAction
           translation={translation}
           label={label}
-          onPress={() => {
-            swipeable.current?.close();
-            onRemove();
-          }}
+          // Left open, so the row leaves from where it is instead of springing back first.
+          onPress={onRemove}
         />
       )}
     >
@@ -242,6 +247,17 @@ export function EntityPicker({
   const [sorting, setSorting] = useState(false);
   const sortable = Boolean(onReorder) && items.length > 1;
   const reordering = sortable && sorting;
+  // Adding and removing slide the rows and resize the card instead of snapping.
+  const reducedMotion = useReducedMotion();
+  const keys = items
+    .map((entity) => entity.key)
+    .sort()
+    .join();
+  const shownKeys = useRef(keys);
+  if (shownKeys.current !== keys) {
+    shownKeys.current = keys;
+    if (!reducedMotion) LayoutAnimation.configureNext(ROW_CHANGE);
+  }
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<Error | null>(null);
 
@@ -258,7 +274,7 @@ export function EntityPicker({
     }
   }
 
-  const rowHeight = Math.round(60 * Math.max(1, useWindowDimensions().fontScale));
+  const rowHeight = Math.round(68 * Math.max(1, useWindowDimensions().fontScale));
   const chosenRow = (entity: PickerEntity) => (
     <>
       {entity.kind === "plain" ? null : <EntityAvatar entity={entity} />}
@@ -348,11 +364,22 @@ export function EntityPicker({
                 alignItems: "center",
                 flexDirection: "row",
                 gap: space.md,
-                minHeight: 52,
+                minHeight: rowHeight,
                 paddingHorizontal: space.lg,
               }}
             >
-              <SymbolView accessible={false} name="plus" size={20} tintColor={ink.label} />
+              <View
+                style={{
+                  alignItems: "center",
+                  backgroundColor: ink.glass,
+                  borderRadius: radius.full,
+                  height: AVATAR,
+                  justifyContent: "center",
+                  width: AVATAR,
+                }}
+              >
+                <SymbolView accessible={false} name="plus" size={20} tintColor={ink.label} />
+              </View>
               <Text style={{ color: ink.label, fontSize: type.body.fontSize }}>{addLabel}</Text>
             </PressableFeedback>
           ) : null}

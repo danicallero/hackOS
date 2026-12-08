@@ -93,7 +93,11 @@ export function useCompanies() {
 
 export type Companies = ReturnType<typeof useCompanies>;
 
-/** Companies linked to an activity, chosen from the staff list. */
+/** The linked companies in the activity's order. */
+export const chosenCompanies = (options: CompanyOption[] | null, ids: number[]) =>
+  ids.flatMap((id) => options?.filter((company) => company.id === id) ?? []);
+
+/** Ordered companies linked to an activity, chosen from the staff list. */
 export function CompaniesField({
   companies: { options, available },
   enterpriseIds,
@@ -114,15 +118,14 @@ export function CompaniesField({
       title={t("scheduleCompaniesLabel")}
       addLabel={t("pickerAddCompany")}
       searchPlaceholder={t("scheduleCompaniesLabel")}
-      items={(options ?? [])
-        .filter((company) => enterpriseIds.includes(company.id))
-        .map(companyOption)}
+      items={chosenCompanies(options, enterpriseIds).map(companyOption)}
       source={source}
       onAdd={(entity) => {
         const id = Number(entity.key.slice("company:".length));
         if (!enterpriseIds.includes(id)) onChange([...enterpriseIds, id]);
       }}
       onRemove={(entity) => onChange(enterpriseIds.filter((id) => `company:${id}` !== entity.key))}
+      onReorder={(order) => onChange(order.map((entity) => Number(entity.key.split(":")[1])))}
     />
   );
 }

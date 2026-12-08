@@ -1212,13 +1212,14 @@ they are not device screenshots or proof of native toolbar behavior.
   `components/schedule-links-fields.tsx`; speakers and companies are sent with the item as
   replace-all `speakerUserIds`/`enterpriseIds`). The editor's options are six rows: type,
   audience, publishing (with the Live Activity opt-in), attendance (check-in scan and RSVP),
-  speakers and companies, and staff information (coordinators, contact note, notes). All but
-  type open a sheet, and a picker opens over that sheet. When editing, Delete sits at the
+  speakers and companies, and staff information (coordinators, contact note, notes). Speakers and companies, and
+  staff information, open as full screens like the description; audience, publishing and
+  attendance open sheets. A picker opens over either. When editing, Delete sits at the
   bottom and asks first. Its sheet shell and translation disclosure are shared with the announcement form in
   `components/form-modal-sections.tsx`; every list of accounts, companies and loose names
   (coordinators, speakers, linked companies, announcement recipients) is one `EntityPicker`
   (`components/entity-picker.tsx`): a grouped card of avatar or logo rows, removed by swiping,
-  under a heading with add and, where order matters (speakers), reorder, which swaps in trailing
+  under a heading with add and, where order matters (speakers and companies), reorder, which swaps in trailing
   drag handles until confirmed (`components/sortable-list.tsx`, shared with the Live Activities
   order). An empty card holds the "Add…" row. On iOS adding opens the
   same sheet as the Help desk category and challenge pickers (`SearchablePickerSheet` with `CheckRow`),

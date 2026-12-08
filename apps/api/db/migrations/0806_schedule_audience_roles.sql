@@ -22,3 +22,7 @@ UPDATE public.schedule s
 ALTER TABLE public.schedule
   ADD CONSTRAINT schedule_audiences_valid
   CHECK (array_to_string(audiences, ',') ~ '^(role:[0-9]+(,role:[0-9]+)*)?$');
+
+-- DELTA(H48): staff order an item's companies as they do its speakers; links that
+-- were never ordered share position 0 and keep falling back to the name.
+ALTER TABLE public.schedule_enterprises ADD COLUMN position integer NOT NULL DEFAULT 0;

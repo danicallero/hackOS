@@ -460,7 +460,7 @@
   "scheduleStartsAtLabel": "Inicio",
   "scheduleEndsAtLabel": "Fin",
   "scheduleVisibilityLabel": "Visible",
-  "schedulePublishAtLabel": "Hora de publicación programada",
+  "schedulePublishAtLabel": "Publicar el",
   "yesLabel": "Sí",
   "noLabel": "No",
   "scheduleRequiresScanLabel": "Requiere escaneo de acreditación",

@@ -307,7 +307,7 @@ export async function loadScheduleLinks(
          JOIN enterprises e ON e.id = se.enterprise_id
         WHERE se.schedule_id = ANY($1::int[])
           AND ($2::boolean OR (e.visibility = 'visible' AND NOT ${ENTERPRISE_HAS_SYNTHETIC}))
-        ORDER BY se.schedule_id, e.name, e.id`,
+        ORDER BY se.schedule_id, se.position, e.name, e.id`,
       [ids, isStaff],
     ),
   ]);
@@ -345,7 +345,7 @@ async function currentLinkIds(client: Queryable, scheduleId: number) {
       [scheduleId],
     ),
     client.query<{ enterprise_id: number }>(
-      `SELECT enterprise_id FROM schedule_enterprises WHERE schedule_id = $1 ORDER BY enterprise_id`,
+      `SELECT enterprise_id FROM schedule_enterprises WHERE schedule_id = $1 ORDER BY position, enterprise_id`,
       [scheduleId],
     ),
   ]);
@@ -356,7 +356,7 @@ async function currentLinkIds(client: Queryable, scheduleId: number) {
 }
 
 /**
- * Replace-all write of an item's speakers (order = position) and companies.
+ * Replace-all write of an item's speakers and companies, each in the order given.
  * An omitted list is left alone; an unknown id fails the whole write.
  */
 async function replaceScheduleLinks(
@@ -405,8 +405,9 @@ async function replaceScheduleLinks(
     await client.query(`DELETE FROM schedule_enterprises WHERE schedule_id = $1`, [scheduleId]);
     if (ids.length > 0)
       await client.query(
-        `INSERT INTO schedule_enterprises (schedule_id, enterprise_id)
-         SELECT $1, e FROM unnest($2::int[]) AS e`,
+        `INSERT INTO schedule_enterprises (schedule_id, enterprise_id, position)
+         SELECT $1, t.enterprise_id, t.ord - 1
+           FROM unnest($2::int[]) WITH ORDINALITY AS t(enterprise_id, ord)`,
         [scheduleId, ids],
       );
   }

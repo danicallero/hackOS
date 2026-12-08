@@ -163,6 +163,18 @@ export function ScheduleDetailScreen({
     }, [load, loadIfStale]),
   );
 
+  const deletedId = useRef<number | null>(null);
+  const leaveDeleted = useCallback(() => {
+    const id = deletedId.current;
+    if (id === null) return;
+    deletedId.current = null;
+    setAdminItem(null);
+    setData((current) => current?.filter((candidate) => candidate.id !== id) ?? current);
+    if (!embedded) safeBack(router, "/(tabs)/schedule");
+  }, [embedded, router, setData]);
+  // Going back while the editor's route is still up would only close the editor.
+  useFocusEffect(leaveDeleted);
+
   useEffect(() => {
     void notifications.load();
   }, [notifications.load]);
@@ -218,11 +230,11 @@ export function ScheduleDetailScreen({
     setData((current) => upsertScheduleItem(current, updated));
     setEditing(false);
   }
-  function finishDelete(deletedId: number) {
+  function finishDelete(id: number) {
     setEditing(false);
-    setAdminItem(null);
-    setData((current) => current?.filter((candidate) => candidate.id !== deletedId) ?? current);
-    if (!embedded) safeBack(router, "/(tabs)/schedule");
+    deletedId.current = id;
+    // Android's editor is a modal over this screen; on iOS it is a route still on top of it.
+    if (embedded || process.env.EXPO_OS !== "ios") leaveDeleted();
   }
 
   // The admin endpoint returns the canonical columns too. Resolve its

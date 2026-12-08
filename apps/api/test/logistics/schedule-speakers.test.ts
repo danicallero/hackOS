@@ -137,6 +137,30 @@ describe("schedule speakers and companies", () => {
     expect(rows[0].n).toBe(0);
   });
 
+  it("keeps companies in the order given", async () => {
+    const a = await getApp();
+    const manager = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_MANAGE]);
+    const acme = await enterprise("Acme");
+    const globex = await enterprise("Globex");
+    const created = (
+      await a.inject({
+        method: "POST",
+        url: "/api/schedule",
+        headers: asUser(manager),
+        payload: { title: "Talk", ...window, enterpriseIds: [globex, acme] },
+      })
+    ).json();
+    expect(created.enterprises.map((e: { id: number }) => e.id)).toEqual([globex, acme]);
+
+    const swapped = await a.inject({
+      method: "PATCH",
+      url: `/api/schedule/${created.id}`,
+      headers: asUser(manager),
+      payload: { enterpriseIds: [acme, globex] },
+    });
+    expect(swapped.json().enterprises.map((e: { id: number }) => e.id)).toEqual([acme, globex]);
+  });
+
   it("needs the schedule manage capability", async () => {
     const a = await getApp();
     const reader = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_READ]);
