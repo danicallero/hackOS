@@ -1,20 +1,19 @@
 import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ActivityBackdrop, ActivityHero } from "@/components/activity-hero";
 import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
 import { PersonAvatar } from "@/components/person-avatar";
+import { SideBleed } from "@/components/side-bleed";
 import { SkeletonGroup, SkeletonProfileHeader, SkeletonSection } from "@/components/skeleton";
 import { useColorScheme } from "@/components/useColorScheme";
 import { mascotBackgroundRgb } from "@/lib/mascot-avatar";
 import { personSeed } from "@/lib/profile-seed";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { isPadIdiom } from "@/lib/tabs";
+import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, type } from "@/theme";
-import {
-  profileHeroMargins,
-  SCAN_DETAIL_MAX_WIDTH,
-  SCAN_DETAIL_TOP_GAP,
-} from "@/theme/layout-scan-pane";
+import { profileHeroMargins, SCAN_DETAIL_TOP_GAP } from "@/theme/layout-scan-pane";
 import { useOperatorListColumn } from "@/theme/layout-screens";
 
 export const PROFILE_CONTENT_PADDING = 16;
@@ -39,6 +38,7 @@ export function PersonProfileShell({
 }) {
   const dark = useColorScheme() === "dark";
   const insets = useSafeAreaInsets();
+  const side = useSideInsets();
   const listColumn = useOperatorListColumn();
   const tabBarBottomInset = useRouterTabBarScrollBottomInset();
   const [viewportWidth, setViewportWidth] = useState(profileWidths.viewport);
@@ -47,6 +47,8 @@ export function PersonProfileShell({
   const noPhotoTint = mascotBackgroundRgb(userId);
   const nameColor = useImageHeroForeground(seed?.photoUrl, dark, noPhotoTint);
   const avatarSize = isPadIdiom() ? 144 : 112;
+  const contentSideInsets = embedded ? { left: 0, right: 0 } : side;
+  const contentRightBleed = embedded ? side.right + 48 : 0;
   const paddingTop = embedded
     ? topInset + SCAN_DETAIL_TOP_GAP
     : process.env.EXPO_OS === "ios"
@@ -58,33 +60,40 @@ export function PersonProfileShell({
         profileWidths.viewport = event.nativeEvent.layout.width;
         setViewportWidth(profileWidths.viewport);
       }}
-      style={{ backgroundColor: colors.background, flex: 1 }}
+      style={{ backgroundColor: "transparent", flex: 1 }}
     >
+      <SideBleed edge={embedded ? "right" : "both"} reach={embedded ? "column" : "window"}>
+        <ActivityBackdrop dark={dark} type="activity" vivid />
+      </SideBleed>
       <ScrollView
         contentInsetAdjustmentBehavior={embedded ? "never" : "automatic"}
         contentContainerStyle={{
-          alignSelf: embedded ? "flex-start" : listColumn.alignSelf,
+          alignSelf: embedded ? "stretch" : listColumn.alignSelf,
           gap: 22,
-          maxWidth: embedded ? SCAN_DETAIL_MAX_WIDTH : listColumn.maxWidth,
+          maxWidth: embedded ? undefined : listColumn.maxWidth,
           paddingBottom: Math.max(40, tabBarBottomInset + 16),
-          paddingHorizontal: PROFILE_CONTENT_PADDING,
+          paddingLeft: PROFILE_CONTENT_PADDING + contentSideInsets.left,
+          paddingRight:
+            PROFILE_CONTENT_PADDING + (embedded ? contentRightBleed : contentSideInsets.right),
           width: listColumn.width,
           paddingTop,
         }}
-        style={{ backgroundColor: colors.background, flex: 1 }}
+        style={{
+          backgroundColor: "transparent",
+          flex: 1,
+          marginRight: embedded ? -contentRightBleed : undefined,
+        }}
       >
-        <View
-          onLayout={(event) => {
-            profileWidths.header = event.nativeEvent.layout.width;
-            setHeaderWidth(profileWidths.header);
-          }}
-          style={{ gap: 2 }}
-        >
+        <ActivityHero dark={dark} type="activity" showSymbol={false} />
+        {embedded ? (
           <View
             pointerEvents="none"
             style={{
               height: 0,
-              ...profileHeroMargins(viewportWidth, headerWidth, PROFILE_CONTENT_PADDING, embedded),
+              left: -PROFILE_CONTENT_PADDING,
+              position: "absolute",
+              right: -(PROFILE_CONTENT_PADDING + contentRightBleed),
+              top: 0,
             }}
           >
             <ImageHero
@@ -95,6 +104,38 @@ export function PersonProfileShell({
               testID="person-hero"
             />
           </View>
+        ) : null}
+        <View
+          onLayout={(event) => {
+            profileWidths.header = event.nativeEvent.layout.width;
+            setHeaderWidth(profileWidths.header);
+          }}
+          style={{ gap: 2, zIndex: 1 }}
+        >
+          {!embedded ? (
+            <View
+              pointerEvents="none"
+              style={{
+                height: 0,
+                ...profileHeroMargins(
+                  viewportWidth,
+                  headerWidth,
+                  PROFILE_CONTENT_PADDING,
+                  false,
+                  side,
+                ),
+                zIndex: 1,
+              }}
+            >
+              <ImageHero
+                uri={seed?.photoUrl}
+                dark={dark}
+                fallback={noPhotoTint}
+                transition={0}
+                testID="person-hero"
+              />
+            </View>
+          ) : null}
           <View style={{ alignItems: "center", gap: 14 }}>
             {seed ? (
               <PersonAvatar

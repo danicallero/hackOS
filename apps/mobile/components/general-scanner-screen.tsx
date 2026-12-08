@@ -11,6 +11,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FilterMenu } from "@/components/filter-menu";
 import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
@@ -58,18 +59,14 @@ import type { ScannerPerson } from "@/lib/scanner-types";
 import { screenTitleElement } from "@/lib/screen-header-options";
 import { startLogisticsEventStream, subscribeToServerEvent } from "@/lib/server-events";
 import { useTabReselect } from "@/lib/tab-reselect";
+import { useAnimatedPaneWidth } from "@/lib/use-animated-pane-width";
 import { useScannerSync } from "@/lib/use-scanner";
 import { listDetailLayout } from "@/lib/window-size";
 import { radius, type } from "@/theme";
 import { colors } from "@/theme/colors";
-import {
-  CHROME_MAX_FONT_SIZE_MULTIPLIER,
-  CHROME_MIN_FONT_SCALE,
-  isAccessibilityTextSize,
-} from "@/theme/dynamic-type";
-import { SCAN_DETAIL_MAX_WIDTH, SCAN_DETAIL_TITLE_INSET } from "@/theme/layout-scan-pane";
+import { CHROME_MAX_FONT_SIZE_MULTIPLIER, isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { type StatBlockLayout, useOperatorLayout } from "@/theme/layout-screens";
-import { SCREEN_TITLE, SCREEN_TITLE_CENTER, twoPaneBandHeight } from "@/theme/screen-title";
+import { SCREEN_TITLE, twoPaneBandHeight } from "@/theme/screen-title";
 
 interface ScannerRoleStat {
   role: ScannerPerson["role"];
@@ -95,6 +92,7 @@ export function GeneralScannerScreen() {
   const paneLayout = listDetailLayout(windowWidth, windowHeight, Platform.OS, crease);
   const twoPane = paneLayout.enabled;
   const listWidth = resolveListPaneWidth(windowWidth, paneLayout, crease);
+  const listPaneStyle = useAnimatedPaneWidth(listWidth);
   const detailBand = twoPaneBandHeight(fontScale);
   // Lives above the layout branch (and mirrors the route params) so it survives resize and rotation.
   const [selection, setSelection] = useState<ScanSelection | null>(null);
@@ -295,7 +293,6 @@ export function GeneralScannerScreen() {
   );
 
   const [queueOpen, setQueueOpen] = useState(false);
-  const [detailTitle, setDetailTitle] = useState("");
   const queueHealth = scannerQueueHealth(sync.queue);
   const hasAttention = queueHealth.attention > 0;
   const roleFilter = useScannerRoleFilterMenu({
@@ -344,7 +341,7 @@ export function GeneralScannerScreen() {
           <Stack.Toolbar placement="left">
             {finderCovering ? null : (
               <Stack.Toolbar.View hidesSharedBackground>
-                {screenTitleElement(t("tabScan"))}
+                {screenTitleElement(t("tabScan"), { inPane: false })}
               </Stack.Toolbar.View>
             )}
           </Stack.Toolbar>
@@ -374,13 +371,15 @@ export function GeneralScannerScreen() {
         </View>
       )}
       <View style={{ flex: 1, flexDirection: "row" }}>
-        <View
-          style={{
-            flex: twoPane ? 0 : 1,
-            // The finder slides in from this pane's right edge and must not spill over the detail.
-            overflow: "hidden",
-            width: twoPane ? listWidth : undefined,
-          }}
+        <Animated.View
+          style={[
+            {
+              flex: twoPane ? 0 : 1,
+              // The finder slides in from this pane's right edge and must not spill over the detail.
+              overflow: "hidden",
+            },
+            twoPane ? listPaneStyle : null,
+          ]}
         >
           <PanePeopleStack
             backLabel={t("tabScan")}
@@ -467,53 +466,26 @@ export function GeneralScannerScreen() {
               />
             </View>
           </PanePeopleStack>
-        </View>
+        </Animated.View>
         {twoPane ? (
           <View
             style={{
               borderLeftColor: colors.separator,
               borderLeftWidth: StyleSheet.hairlineWidth,
               flex: 1,
-              paddingLeft: paneLayout.gutter,
+              // The crease stays page colour; the hairline and the detail start after it.
+              marginLeft: paneLayout.gutter,
             }}
           >
             {selection ? (
-              <>
-                <PersonOperationsScreen
-                  key={selectionKey(selection)}
-                  embedded
-                  focusLogId={selection.focusLogId}
-                  focusSource={selection.focusSource}
-                  onTitle={setDetailTitle}
-                  topInset={detailBand}
-                  userId={selection.userId}
-                />
-                {/* The profile's top band: its name on the same line as the scanner title (no blur). */}
-                <View
-                  pointerEvents="none"
-                  style={{
-                    height: detailBand,
-                    left: 0,
-                    maxWidth: SCAN_DETAIL_MAX_WIDTH,
-                    paddingHorizontal: SCAN_DETAIL_TITLE_INSET,
-                    paddingTop: SCREEN_TITLE_CENTER - SCREEN_TITLE.lineHeight / 2,
-                    position: "absolute",
-                    right: 0,
-                    top: 0,
-                  }}
-                >
-                  <Text
-                    accessibilityRole="header"
-                    numberOfLines={1}
-                    maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-                    adjustsFontSizeToFit
-                    minimumFontScale={CHROME_MIN_FONT_SCALE}
-                    style={{ color: colors.label, ...SCREEN_TITLE }}
-                  >
-                    {detailTitle}
-                  </Text>
-                </View>
-              </>
+              <PersonOperationsScreen
+                key={selectionKey(selection)}
+                embedded
+                focusLogId={selection.focusLogId}
+                focusSource={selection.focusSource}
+                topInset={detailBand}
+                userId={selection.userId}
+              />
             ) : (
               <PanePlaceholder
                 body={t("panePlaceholderScanBody")}

@@ -51,6 +51,13 @@ describe("pane header options (H55)", () => {
     });
   });
 
+  it("drops a pane's title a little and leaves a full-window bar's title where it is", () => {
+    const style = (element: { props: unknown }) =>
+      (element.props as { style: { marginTop?: number } }).style;
+    expect(style(screenTitleElement("Scanner")).marginTop).toBe(5);
+    expect(style(screenTitleElement("Scanner", { inPane: false })).marginTop).toBeUndefined();
+  });
+
   it("gives every trailing action its own glass circle, with a gap between", () => {
     const status = queueStatusBarItem({
       health: { attention: 0, saved: 0 },

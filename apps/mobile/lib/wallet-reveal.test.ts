@@ -2,6 +2,7 @@ import {
   accountWalletChrome,
   toolbarWalletRect,
   walletCardFrame,
+  walletCloseControlPlacement,
   walletDragDismisses,
   walletDragScale,
 } from "./wallet-reveal";
@@ -42,6 +43,14 @@ describe("wallet button placement (H28)", () => {
     const place = { screenWidth: 400, safeAreaTop: 50 };
     expect(toolbarWalletRect({ ...place, edge: "left" }).x).toBe(16);
     expect(toolbarWalletRect({ ...place, edge: "right", trailing: 100 }).x).toBe(240);
+  });
+
+  it("centres the overlay close control in either Duo side column", () => {
+    expect(walletCloseControlPlacement({ left: 84, right: 0 }, 44, 16)).toEqual({ left: 20 });
+    expect(walletCloseControlPlacement({ left: 0, right: 84 }, 44, 16)).toEqual({
+      right: 20,
+    });
+    expect(walletCloseControlPlacement({ left: 0, right: 0 }, 44, 16)).toEqual({ left: 16 });
   });
 });
 

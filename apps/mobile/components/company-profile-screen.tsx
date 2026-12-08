@@ -436,14 +436,17 @@ export function CompanyProfileScreen() {
         onScroll={onScroll}
         scrollEventThrottle={16}
         contentInsetAdjustmentBehavior="never"
-        style={{ paddingLeft: side.left, paddingRight: side.right }}
         refreshControl={
           <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
         }
         contentContainerStyle={{
           flexGrow: 1,
           gap: 24,
+          // On the content, not the scroll view: the hero is absolute and so spans the full width,
+          // under the side column, while the rows stay clear of it.
           paddingBottom: Math.max(40, insets.bottom + 24),
+          paddingLeft: side.left,
+          paddingRight: side.right,
           paddingTop: insets.top + 56,
         }}
       >

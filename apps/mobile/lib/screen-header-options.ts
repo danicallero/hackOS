@@ -3,17 +3,21 @@ import { Text } from "react-native";
 import { type PaneBarItem, withBarGaps } from "@/lib/pane-header-items";
 import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
-import { NATIVE_HEADER_MEASUREMENT_FONT_SIZE, SCREEN_TITLE } from "@/theme/screen-title";
+import {
+  NATIVE_HEADER_MEASUREMENT_FONT_SIZE,
+  PANE_BAR_TOP,
+  SCREEN_TITLE,
+} from "@/theme/screen-title";
 
 /**
  * The top-level title of a screen's native bar (Scanner, Activities, Schedule, Contacts): plain
  * text in `SCREEN_TITLE` with no shared glass capsule behind it, so it reads the same wherever it
- * is drawn and switching tabs never makes it jump. The pane stacks and the single-pane Scanner
+ * is drawn and switching tabs never makes it jump. `inPane: false` for a title in a full-window bar. The pane stacks and the single-pane Scanner
  * build their title from this so they cannot diverge.
  */
 export function screenTitleElement(
   title: string,
-  extra: { testID?: string; numberOfLines?: number } = {},
+  { inPane = true, ...extra }: { testID?: string; numberOfLines?: number; inPane?: boolean } = {},
 ): ReactElement {
   return createElement(
     Text,
@@ -21,7 +25,13 @@ export function screenTitleElement(
       ...extra,
       accessibilityRole: "header",
       maxFontSizeMultiplier: CHROME_MAX_FONT_SIZE_MULTIPLIER,
-      style: { color: colors.label, flexShrink: 1, ...SCREEN_TITLE },
+      style: {
+        color: colors.label,
+        flexShrink: 1,
+        // A pane's title sat high against its circles; the bar itself stays flush with the window top.
+        ...(inPane ? { marginTop: PANE_BAR_TOP } : null),
+        ...SCREEN_TITLE,
+      },
     },
     title,
   );

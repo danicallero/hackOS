@@ -12,6 +12,17 @@ export const FLIGHT_CORNER_RADIUS = 52;
 
 export type WalletRect = { x: number; y: number; width: number; height: number };
 
+/** Close control position for the Wallet overlay, centred in a reserved side column when present. */
+export function walletCloseControlPlacement(
+  side: { left: number; right: number },
+  size: number,
+  inset: number,
+): { left: number } | { right: number } {
+  if (side.left > 0) return { left: Math.max(0, (side.left - size) / 2) };
+  if (side.right > 0) return { right: Math.max(0, (side.right - size) / 2) };
+  return { left: inset };
+}
+
 /**
  * Where the wallet buttons sit. `scrollButtonTop` is inside the Account scroll
  * content (its origin is already below the status bar on iOS through the

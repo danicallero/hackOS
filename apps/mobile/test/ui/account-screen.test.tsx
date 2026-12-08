@@ -309,6 +309,7 @@ import AccountScreen from "@/components/account-screen";
 import DeleteAccountScreen from "@/components/delete-account-screen";
 import { ApiError } from "@/lib/api";
 import { forceLocalSignOut, signOut } from "@/lib/auth-client";
+import { SurfaceInsetsContext } from "@/lib/vertical-bar-edge";
 import { renderMobile } from "./render";
 
 describe("account removal UI flow", () => {
@@ -432,6 +433,19 @@ describe("account removal UI flow", () => {
     await user.press(close);
     await waitFor(() => expect(screen.queryByTestId("wallet-screen")).toBeNull());
     expect(screen.getByRole("button", { name: "Wallet" })).toBeTruthy();
+  });
+
+  it("centres the Wallet overlay close control in a left Duo side column", async () => {
+    const user = userEvent.setup();
+    await renderMobile(
+      <SurfaceInsetsContext.Provider value={{ left: 84, right: 0 }}>
+        <AccountScreen />
+      </SurfaceInsetsContext.Provider>,
+    );
+
+    await user.press(screen.getByRole("button", { name: "Wallet" }));
+
+    expect(screen.getByTestId("wallet-close-frame")).toHaveStyle({ left: 20 });
   });
 
   it("keeps the wallet button in the scrolling content, not pinned (H28)", async () => {

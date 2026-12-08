@@ -664,7 +664,6 @@ export function ScheduleFormModal({
       {descriptionOpen ? (
         <EditorScreen ambient={ambient} onClose={() => setDescriptionOpen(false)}>
           <DescriptionEditor
-            ambient={ambient}
             menu={languageMenu}
             onChange={setDescription}
             onClose={() => setDescriptionOpen(false)}

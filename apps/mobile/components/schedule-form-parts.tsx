@@ -24,7 +24,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type MenuAction, MenuView } from "@/components/app-menu";
 import { SheetModal } from "@/components/app-sheet";
 import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
-import { ImmersiveHeader } from "@/components/form-modal-sections";
+import { IMMERSIVE_HEADER_BAND, ImmersiveHeader } from "@/components/form-modal-sections";
 import { GlassView } from "@/components/glass-view";
 import { MarkdownText } from "@/components/markdown-text";
 import { NativeFormSheet } from "@/components/native-form-sheet";
@@ -49,6 +49,7 @@ import {
   toggleList,
   toggleWrap,
 } from "@/lib/markdown-edit";
+import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, radius, space, type } from "@/theme";
 
 type SymbolName = ComponentProps<typeof SymbolView>["name"];
@@ -398,7 +399,7 @@ export function ListScreen({
   return (
     <EditorScreen ambient={ambient} onClose={onClose}>
       <InkContext.Provider value={{ ...BACKDROP_INK, sheetTint: tint }}>
-        <ListScreenBody ambient={ambient} title={title} onClose={onClose}>
+        <ListScreenBody title={title} onClose={onClose}>
           {children}
         </ListScreenBody>
       </InkContext.Provider>
@@ -407,12 +408,10 @@ export function ListScreen({
 }
 
 function ListScreenBody({
-  ambient,
   title,
   onClose,
   children,
 }: {
-  ambient: ReactNode;
   title: string;
   onClose: () => void;
   children: ReactNode;
@@ -420,7 +419,8 @@ function ListScreenBody({
   const ink = useInk();
   const { t } = useLocale();
   const insets = useSafeAreaInsets();
-  const chromeTop = insets.top + 18;
+  const chromeTop = useCardChromeTop();
+  const side = useSideInsets();
   const [dragging, setDragging] = useState(false);
   return (
     <View style={{ flex: 1 }}>
@@ -433,12 +433,14 @@ function ListScreenBody({
           gap: space.xl,
           padding: space.lg,
           paddingBottom: Math.max(space.xxxl, insets.bottom + space.lg),
-          paddingTop: chromeTop + 56,
+          paddingLeft: space.lg + side.left,
+          paddingRight: space.lg + side.right,
+          paddingTop: chromeTop + IMMERSIVE_HEADER_BAND,
         }}
       >
         <SortableScrollLock.Provider value={setDragging}>{children}</SortableScrollLock.Provider>
       </ScrollView>
-      <ImmersiveHeader ambient={ambient} ink={ink} title={title} top={chromeTop} />
+      <ImmersiveHeader ink={ink} title={title} top={chromeTop} />
       <FloatingGlassButton
         top={chromeTop}
         side="left"
@@ -802,18 +804,17 @@ export function DescriptionEditor({
   onClose,
   placeholder,
   menu,
-  ambient,
 }: {
   value: string;
   onChange: (value: string) => void;
   onClose: () => void;
   placeholder: string;
   menu: ReactNode;
-  ambient: ReactNode;
 }) {
   const ink = useInk();
   const insets = useSafeAreaInsets();
-  const chromeTop = insets.top + 18;
+  const chromeTop = useCardChromeTop();
+  const side = useSideInsets();
   const { t } = useLocale();
   const input = useRef<TextInput>(null);
   const current = useRef<Selection>({ start: value.length, end: value.length });
@@ -849,9 +850,16 @@ export function DescriptionEditor({
   );
   return (
     <View style={{ flex: 1, paddingBottom: keyboardOverlap || insets.bottom }}>
-      <View style={{ height: chromeTop + 56 }} />
+      <View style={{ height: chromeTop + IMMERSIVE_HEADER_BAND }} />
       {previewing ? (
-        <ScrollView contentContainerStyle={{ padding: space.lg, paddingTop: space.xxl }}>
+        <ScrollView
+          contentContainerStyle={{
+            padding: space.lg,
+            paddingLeft: space.lg + side.left,
+            paddingRight: space.lg + side.right,
+            paddingTop: space.xxl,
+          }}
+        >
           <MarkdownText>{value}</MarkdownText>
         </ScrollView>
       ) : (
@@ -877,6 +885,8 @@ export function DescriptionEditor({
               fontSize: type.body.fontSize,
               lineHeight: 24,
               padding: space.lg,
+              paddingLeft: space.lg + side.left,
+              paddingRight: space.lg + side.right,
               textAlignVertical: "top",
             }}
           >
@@ -902,7 +912,7 @@ export function DescriptionEditor({
           {toolbar}
         </>
       )}
-      <ImmersiveHeader ambient={ambient} ink={ink} title={placeholder} top={chromeTop} />
+      <ImmersiveHeader ink={ink} title={placeholder} top={chromeTop} />
       <FloatingGlassButton
         top={chromeTop}
         side="left"
@@ -918,7 +928,7 @@ export function DescriptionEditor({
           flexDirection: "row",
           gap: space.sm,
           position: "absolute",
-          right: space.lg,
+          right: space.lg + side.right,
           top: chromeTop,
           zIndex: 7,
         }}

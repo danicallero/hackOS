@@ -3,6 +3,7 @@ import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "
 import Stack from "expo-router/stack";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Platform, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import Animated from "react-native-reanimated";
 import { FilterMenu, type FilterMenuProps } from "@/components/filter-menu";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EntryBackToolbar } from "@/components/header-back-button";
@@ -31,6 +32,7 @@ import {
   type NativeProject,
 } from "@/lib/projects";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
+import { useAnimatedPaneWidth } from "@/lib/use-animated-pane-width";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { listDetailLayout } from "@/lib/window-size";
@@ -162,6 +164,7 @@ export function ProjectGalleryScreen() {
   const paneLayout = listDetailLayout(windowWidth, windowHeight, Platform.OS, crease);
   const twoPane = paneLayout.enabled;
   const listWidth = resolveListPaneWidth(windowWidth, paneLayout, crease);
+  const listPaneStyle = useAnimatedPaneWidth(listWidth);
   const readable = useParticipantLayout("list");
   useLayoutEffect(() => {
     // Android draws its own header (same as Schedule and the People finder) below.
@@ -347,11 +350,8 @@ export function ProjectGalleryScreen() {
         </Stack.Toolbar>
       ) : null}
       <View style={{ flex: 1, flexDirection: "row" }}>
-        <View
-          style={{
-            flex: showDetailPane ? 0 : 1,
-            width: showDetailPane ? listWidth : undefined,
-          }}
+        <Animated.View
+          style={[{ flex: showDetailPane ? 0 : 1 }, showDetailPane ? listPaneStyle : null]}
         >
           <ScrollView
             contentInsetAdjustmentBehavior="automatic"
@@ -408,14 +408,15 @@ export function ProjectGalleryScreen() {
               />
             ) : null}
           </ScrollView>
-        </View>
+        </Animated.View>
         {showDetailPane ? (
           <View
             style={{
               borderLeftColor: colors.separator,
               borderLeftWidth: StyleSheet.hairlineWidth,
               flex: 1,
-              paddingLeft: paneLayout.gutter,
+              // The crease stays page colour; the hairline and the detail start after it.
+              marginLeft: paneLayout.gutter,
             }}
           >
             {selectedId !== null ? (

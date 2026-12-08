@@ -60,6 +60,9 @@ export const ROUTER_TAB_BAR_VERTICAL_WIDTH = ROUTER_TAB_BAR_VERTICAL_CELL + 8;
 const ROUTER_TAB_BAR_VERTICAL_GAP = 8;
 const ROUTER_TAB_BAR_VERTICAL_TOP_RESERVE = 176;
 
+/** The side column shows five destinations before its overflow circle, however tall the window is. */
+const VERTICAL_DIRECT_TABS_MAX = 5;
+
 /**
  * How many direct cells the vertical bar can hold in the height the window has,
  * below the system status indicators, with and without an overflow circle.
@@ -76,11 +79,12 @@ export function routerTabBarVerticalBudget(
     ROUTER_TAB_BAR_VERTICAL_GAP;
   const cells = Math.floor(room / (ROUTER_TAB_BAR_VERTICAL_CELL + 4));
   return {
-    direct: Math.min(routerTabBarDirectTabsForWidth(windowWidth), Math.max(2, cells - 1)),
-    withoutOverflow: Math.min(
-      routerTabBarMaxTabsWithoutOverflowForWidth(windowWidth),
-      Math.max(2, cells),
+    direct: Math.min(
+      routerTabBarDirectTabsForWidth(windowWidth),
+      VERTICAL_DIRECT_TABS_MAX,
+      Math.max(2, cells - 1),
     ),
+    withoutOverflow: Math.min(VERTICAL_DIRECT_TABS_MAX, Math.max(2, cells)),
   };
 }
 

@@ -352,13 +352,17 @@ export function PersonProfileScreen({
         onContentSizeChange={avatarCollapse.onContentSizeChange}
         scrollEventThrottle={16}
         contentInsetAdjustmentBehavior="never"
-        style={{ flex: 1, paddingLeft: side.left, paddingRight: side.right }}
+        style={{ flex: 1 }}
         contentContainerStyle={{
           flexGrow: 1,
           gap: 24,
           // A short profile still scrolls to the collapsed avatar (#935).
           minHeight: shown ? avatarCollapse.contentMinHeight : undefined,
+          // On the content, not the scroll view: the hero is absolute and so spans the full width,
+          // under the side column, while the rows stay clear of it.
           paddingBottom: Math.max(40, tabBarBottomInset + 24),
+          paddingLeft: side.left,
+          paddingRight: side.right,
           paddingTop: insets.top + (usesCustomAndroidHeader ? 64 : 52),
         }}
         refreshControl={
@@ -607,7 +611,7 @@ export function PersonProfileScreen({
             height: 44,
             justifyContent: "center",
             position: "absolute",
-            right: 16,
+            right: 16 + side.right,
             top: insets.top,
             zIndex: 6,
           }}

@@ -34,6 +34,7 @@ jest.mock("@/components/glass-view", () => ({
   isRealLiquidGlassAvailable: () => mockNativeHeader,
 }));
 jest.mock("@/components/form-modal-sections", () => ({
+  IMMERSIVE_HEADER_BAND: 72,
   ImmersiveHeader: ({ title }: { title: string }) =>
     require("react").createElement(require("react-native").Text, null, title),
 }));
@@ -206,6 +207,7 @@ jest.mock("@/lib/github", () => ({
   linkGithubAccount: (selectAccount: boolean) => mockLinkGithubAccount(selectAccount),
 }));
 
+import { IMMERSIVE_HEADER_BAND } from "@/components/form-modal-sections";
 import { NetworkingInvite } from "@/components/networking-invite";
 import NetworkingProfileScreen from "@/components/networking-profile-screen";
 import NetworkingProfileRoute from "../../app/networking-profile";
@@ -590,7 +592,7 @@ describe("Networking profile safe areas and native controls (H55, #935)", () => 
       StyleSheet.flatten(
         screen.getByTestId("networking-profile-scroll").props.contentContainerStyle,
       ).paddingTop,
-    ).toBe(47 + 60);
+    ).toBe(47 + IMMERSIVE_HEADER_BAND);
   });
 
   test("previews the pending card in the scanned profile screen, without saving it", async () => {
@@ -618,7 +620,7 @@ describe("Networking profile safe areas and native controls (H55, #935)", () => 
       mockParams = {};
     }
   });
-  test("wide networking content fills its presentation instead of a leading form column", async () => {
+  test("wide networking content is a centered readable column, not edge to edge", async () => {
     const dimensions = jest
       .spyOn(require("react-native"), "useWindowDimensions")
       .mockReturnValue({ width: 1200, height: 900, scale: 2, fontScale: 1 });
@@ -629,8 +631,8 @@ describe("Networking profile safe areas and native controls (H55, #935)", () => 
         screen.getByTestId("networking-profile-scroll").props.contentContainerStyle,
       );
       expect(content.width).toBe("100%");
-      expect(content.maxWidth).toBeUndefined();
-      expect(content.alignSelf).toBeUndefined();
+      expect(content.maxWidth).toBeLessThan(1200);
+      expect(content.alignSelf).toBe("center");
     } finally {
       dimensions.mockRestore();
     }

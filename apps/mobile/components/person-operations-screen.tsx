@@ -11,6 +11,7 @@ import { Platform, ScrollView, Text, useWindowDimensions, View } from "react-nat
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ActivityBackdrop, ActivityHero } from "@/components/activity-hero";
 import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
 import { BadgeLinkActions } from "@/components/badge-link-actions";
 import { BadgeReplacementDialog } from "@/components/badge-replacement-dialog";
@@ -24,7 +25,9 @@ import { QrCamera } from "@/components/QrCamera";
 import { QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScannerCodeEntry } from "@/components/scanner-code-entry";
+import { SideBleed } from "@/components/side-bleed";
 import { SymbolView } from "@/components/symbol";
+import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useColorScheme } from "@/components/useColorScheme";
 import { alert } from "@/lib/alert";
 import { ApiError } from "@/lib/api";
@@ -49,14 +52,11 @@ import { useNfcSupported } from "@/lib/use-nfc-supported";
 import { usePresenceSummary } from "@/lib/use-presence-summary";
 import { useScannerSync } from "@/lib/use-scanner";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
+import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { radius, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
-import {
-  profileHeroMargins,
-  SCAN_DETAIL_MAX_WIDTH,
-  SCAN_DETAIL_TOP_GAP,
-} from "@/theme/layout-scan-pane";
+import { profileHeroMargins, SCAN_DETAIL_TOP_GAP } from "@/theme/layout-scan-pane";
 import { useOperatorListColumn } from "@/theme/layout-screens";
 
 interface PersonDetails extends ScannerPerson {
@@ -138,12 +138,6 @@ function AccreditationRevealActions({
   );
 }
 
-/** Hands the person's name to the pane host, which draws it in its top band. */
-function TitleReporter({ onTitle, title }: { onTitle?: (title: string) => void; title: string }) {
-  useEffect(() => onTitle?.(title), [onTitle, title]);
-  return null;
-}
-
 type PersonLoadState = "loading" | "ready" | "missing" | "error";
 
 /**
@@ -179,7 +173,6 @@ export function PersonOperationsScreen({
   focusLogId: focusLogIdProp,
   focusSource: focusSourceProp,
   onScrollOffset,
-  onTitle,
   topInset = 0,
   userId: userIdProp,
 }: {
@@ -187,8 +180,6 @@ export function PersonOperationsScreen({
   focusLogId?: string;
   focusSource?: string;
   onScrollOffset?: (offset: number) => void;
-  /** Embedded: the host draws the person's name in its top band, so it gets the name here. */
-  onTitle?: (title: string) => void;
   topInset?: number;
   userId?: number;
 } = {}) {
@@ -209,6 +200,7 @@ export function PersonOperationsScreen({
   const nfcSupported = useNfcSupported();
   const insets = useSafeAreaInsets();
   const tabBarBottomInset = useRouterTabBarScrollBottomInset();
+  const sideInsets = useSideInsets();
   const scrollRef = useRef<ScrollView>(null);
   const scrollViewportRef = useRef<View>(null);
   const scrollOffsetRef = useRef(0);
@@ -221,6 +213,7 @@ export function PersonOperationsScreen({
   const [badgeCodeMethod, setBadgeCodeMethod] = useState<"manual" | "qr" | null>(null);
   const [badgeReplacementVisible, setBadgeReplacementVisible] = useState(false);
   const badgeInputOpen = badgeReaderVisible || badgeCodeMethod !== null || badgeReplacementVisible;
+  const [scrolled, setScrolled] = useState(false);
 
   useLayoutEffect(() => {
     // Embedded, the host screen owns the header options.
@@ -274,6 +267,15 @@ export function PersonOperationsScreen({
     [embedded, focusSignalKey, insets.top, topInset],
   );
   const [person, setPerson] = useState<PersonDetails | null>(null);
+  const fullName = person
+    ? [person.name, person.surname].filter(Boolean).join(" ") ||
+      t("personFallbackName", { id: String(userId) })
+    : t("personFallbackName", { id: String(userId) });
+  useLayoutEffect(() => {
+    // Keep a standalone route's hidden native title as the previous-page label.
+    // Embedded pane profiles leave the Scanner's title and back-label untouched.
+    if (!embedded && person) navigation.setOptions({ title: fullName, headerTitle: "" });
+  }, [embedded, fullName, navigation, person]);
   const [detailsPending, setDetailsPending] = useState(false);
   // The hero spans the viewport while the content keeps its readable column.
   const [viewportWidth, setViewportWidth] = useState(profileWidths.viewport);
@@ -636,6 +638,8 @@ export function PersonOperationsScreen({
     : process.env.EXPO_OS === "ios"
       ? 0
       : insets.top + ANDROID_HEADER_CLEARANCE;
+  const contentSideInsets = embedded ? { left: 0, right: 0 } : sideInsets;
+  const contentRightBleed = embedded ? sideInsets.right + 48 : 0;
 
   if (loadState === "loading" && !person) {
     return <PersonProfileShell userId={userId} embedded={embedded} topInset={topInset} />;
@@ -675,10 +679,6 @@ export function PersonOperationsScreen({
   }
 
   const rolePill = personRolePill(person, t);
-
-  const fullName =
-    [person.name, person.surname].filter(Boolean).join(" ") ||
-    t("personFallbackName", { id: String(userId) });
 
   // Only one door movement is ever valid, so only that button is shown.
   // Whichever door signal is newest wins: the server timeline (manual edits,
@@ -950,31 +950,43 @@ export function PersonOperationsScreen({
       />
       <View
         ref={scrollViewportRef}
+        testID="person-operations-backdrop"
         accessibilityElementsHidden={badgeInputOpen}
         importantForAccessibility={badgeInputOpen ? "no-hide-descendants" : "auto"}
         onLayout={(event) => {
           profileWidths.viewport = event.nativeEvent.layout.width;
           setViewportWidth(profileWidths.viewport);
         }}
-        style={{ backgroundColor: colors.background, flex: 1 }}
+        style={{ backgroundColor: "transparent", flex: 1 }}
       >
+        <SideBleed
+          edge={embedded ? "right" : "both"}
+          reach={embedded ? "column" : "window"}
+          testID="person-operations-side-bleed"
+        >
+          <ActivityBackdrop dark={dark} type="activity" vivid />
+        </SideBleed>
         <ScrollView
+          testID="person-operations-scroll"
           alwaysBounceVertical
           ref={scrollRef}
           {...trueTop.scrollProps}
           contentInsetAdjustmentBehavior={embedded ? "never" : "automatic"}
           contentContainerStyle={{
-            alignSelf: embedded ? "flex-start" : listColumn.alignSelf,
+            alignSelf: embedded ? "stretch" : listColumn.alignSelf,
             gap: 22,
-            maxWidth: embedded ? SCAN_DETAIL_MAX_WIDTH : listColumn.maxWidth,
+            maxWidth: embedded ? undefined : listColumn.maxWidth,
             paddingBottom: Math.max(40, tabBarBottomInset + 16),
-            paddingHorizontal: CONTENT_PADDING,
+            paddingLeft: CONTENT_PADDING + contentSideInsets.left,
+            paddingRight:
+              CONTENT_PADDING + (embedded ? contentRightBleed : contentSideInsets.right),
             width: listColumn.width,
             paddingTop: contentPaddingTop,
           }}
           onScroll={(event) => {
             const y = event.nativeEvent.contentOffset.y;
             scrollOffsetRef.current = y;
+            setScrolled(y > 8);
             onScrollOffset?.(y);
             trueTop.scrollProps.onScroll(event);
             // Before the first drag, offsets are the automatic inset settling: their minimum is the top.
@@ -988,8 +1000,34 @@ export function PersonOperationsScreen({
             heroDraggedRef.current = true;
             trueTop.scrollProps.onScrollBeginDrag?.();
           }}
-          style={{ backgroundColor: colors.background, flex: 1 }}
+          style={{
+            backgroundColor: "transparent",
+            flex: 1,
+            marginRight: embedded ? -contentRightBleed : undefined,
+          }}
         >
+          <ActivityHero dark={dark} type="activity" showSymbol={false} />
+          {embedded ? (
+            <View
+              pointerEvents="none"
+              style={{
+                height: 0,
+                left: -CONTENT_PADDING,
+                position: "absolute",
+                right: -(CONTENT_PADDING + contentRightBleed),
+                top: 0,
+              }}
+            >
+              <ImageHero
+                uri={person?.photoUrl ?? seed?.photoUrl}
+                dark={dark}
+                fallback={noPhotoTint}
+                overscroll={heroOverscroll}
+                transition={0}
+                testID="person-operations-pane-hero"
+              />
+            </View>
+          ) : null}
           {loadState === "error" && loadError ? (
             <RequestFeedback error={loadError} onRetry={() => void load()} />
           ) : null}
@@ -999,27 +1037,36 @@ export function PersonOperationsScreen({
               profileWidths.header = event.nativeEvent.layout.width;
               setHeaderWidth(profileWidths.header);
             }}
-            style={{ gap: 2 }}
+            style={{ gap: 2, zIndex: 1 }}
           >
             {/* Staff match the photo to the person in front of them (#934); the
                 header is the person profile's: blurred photo hero, centered avatar.
                 The hero bleeds past the content column to the viewport edges. */}
-            <View
-              pointerEvents="none"
-              style={{
-                height: 0,
-                ...profileHeroMargins(viewportWidth, headerWidth, CONTENT_PADDING, embedded),
-              }}
-            >
-              <ImageHero
-                uri={person.photoUrl}
-                dark={dark}
-                fallback={noPhotoTint}
-                overscroll={heroOverscroll}
-                transition={0}
-                testID="person-hero"
-              />
-            </View>
+            {!embedded ? (
+              <View
+                pointerEvents="none"
+                style={{
+                  height: 0,
+                  ...profileHeroMargins(
+                    viewportWidth,
+                    headerWidth,
+                    CONTENT_PADDING,
+                    false,
+                    sideInsets,
+                  ),
+                  zIndex: 1,
+                }}
+              >
+                <ImageHero
+                  uri={person.photoUrl}
+                  dark={dark}
+                  fallback={noPhotoTint}
+                  overscroll={heroOverscroll}
+                  transition={0}
+                  testID="person-hero"
+                />
+              </View>
+            ) : null}
             <View style={{ alignItems: "center", gap: 14 }}>
               <PersonAvatar
                 testID="person-avatar"
@@ -1029,23 +1076,19 @@ export function PersonOperationsScreen({
                 size={avatarSize}
               />
               <View style={{ alignItems: "center", gap: 4, paddingHorizontal: 8 }}>
-                {embedded ? (
-                  <TitleReporter title={fullName} onTitle={onTitle} />
-                ) : (
-                  <Text
-                    selectable
-                    accessibilityRole="header"
-                    numberOfLines={accessibilityText ? undefined : 2}
-                    style={{
-                      ...type.title,
-                      color: nameColor ?? colors.label,
-                      fontWeight: "700",
-                      textAlign: "center",
-                    }}
-                  >
-                    {fullName}
-                  </Text>
-                )}
+                <Text
+                  selectable
+                  accessibilityRole="header"
+                  numberOfLines={accessibilityText ? undefined : 2}
+                  style={{
+                    ...type.title,
+                    color: nameColor ?? colors.label,
+                    fontWeight: "700",
+                    textAlign: "center",
+                  }}
+                >
+                  {fullName}
+                </Text>
                 {person.email ? (
                   <Text
                     selectable
@@ -1164,6 +1207,16 @@ export function PersonOperationsScreen({
           {accreditationSection}
         </ScrollView>
       </View>
+
+      {embedded && scrolled && person ? (
+        <SideBleed edge="right" testID="person-operations-header-bleed">
+          <TopEdgeBlur
+            dark={dark}
+            height={topInset}
+            backdrop={<ActivityBackdrop dark={dark} type="activity" vivid />}
+          />
+        </SideBleed>
+      ) : null}
 
       {rolePill && !sideRegion.edge && !embedded ? (
         <View

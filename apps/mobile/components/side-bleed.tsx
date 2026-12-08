@@ -11,8 +11,10 @@ export function SideBleed({
   children,
   reach = "column",
   edge = "both",
+  testID,
 }: {
   children: ReactNode;
+  testID?: string;
   /** `window` for a wash that sits in a width-capped frame and has no mark to keep in place. */
   reach?: "column" | "window";
   /** `right` for a pane that borders other content on its left. */
@@ -25,6 +27,7 @@ export function SideBleed({
   const width = reach === "window" ? windowWidth : 48;
   return (
     <View
+      testID={testID}
       pointerEvents="none"
       style={[
         StyleSheet.absoluteFill,

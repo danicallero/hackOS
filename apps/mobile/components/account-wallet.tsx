@@ -26,6 +26,7 @@ import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { useSideRegion } from "@/lib/side-region";
 import { isPadIdiom } from "@/lib/tabs";
+import { useSideInsets } from "@/lib/vertical-bar-edge";
 import {
   ACCOUNT_WALLET_BUTTON_SIZE,
   accountWalletChrome,
@@ -35,6 +36,7 @@ import {
   WALLET_OPEN_SPRING,
   type WalletRect,
   walletCardFrame,
+  walletCloseControlPlacement,
   walletDragDismisses,
   walletDragScale,
 } from "@/lib/wallet-reveal";
@@ -222,6 +224,8 @@ export function WalletReveal({
   const chromeStyle = useAnimatedStyle(() => ({
     transform: [{ scale: Math.max(0.01, Math.min(1, (progress.value - 0.5) * 2)) }],
   }));
+  const side = useSideInsets();
+  const closePlacement = walletCloseControlPlacement(side, ACCOUNT_WALLET_BUTTON_SIZE, 16);
   const blurProps = useAnimatedProps(() => ({
     intensity: walletCardFrame(progress.value, origin, size).blur,
   }));
@@ -265,7 +269,7 @@ export function WalletReveal({
                 contentStyle,
               ]}
             >
-              <AdaptiveFrame>
+              <AdaptiveFrame background={dark ? "transparent" : undefined}>
                 <View testID="wallet-reveal" style={{ flex: 1 }}>
                   <StatusBar style={dark ? "light" : "auto"} />
                   <WalletScreen
@@ -286,7 +290,11 @@ export function WalletReveal({
         <Animated.View pointerEvents="box-none" style={[fill, pulledStyle]}>
           {/* Outside the fading card: liquid glass does not render under a parent's opacity. */}
           <Animated.View
-            style={[{ left: 16, position: "absolute", top: chrome.buttonTop }, chromeStyle]}
+            testID="wallet-close-frame"
+            style={[
+              { ...closePlacement, position: "absolute", top: chrome.buttonTop },
+              chromeStyle,
+            ]}
           >
             <WalletCircle
               testID="wallet-close"
@@ -299,7 +307,12 @@ export function WalletReveal({
           {dark && me ? (
             <Animated.View
               style={[
-                { maxWidth: "60%", position: "absolute", right: 16, top: chrome.buttonTop },
+                {
+                  maxWidth: "60%",
+                  position: "absolute",
+                  right: 16 + side.right,
+                  top: chrome.buttonTop,
+                },
                 chromeStyle,
               ]}
             >

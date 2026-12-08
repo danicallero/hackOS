@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
-import { useWindowDimensions, View } from "react-native";
+import { type ColorValue, useWindowDimensions, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { isIPadAppOnMac } from "@/lib/apple-platform";
@@ -32,9 +32,12 @@ export function AdaptiveFrame({
   children,
   padSides = true,
   fill = false,
+  background = colors.background,
 }: {
   children: ReactNode;
   padSides?: boolean;
+  /** `transparent` when the caller paints a backdrop behind the frame that must run under the side padding. */
+  background?: ColorValue;
   /** The screens paint their own full-bleed backdrop and center their content themselves. */
   fill?: boolean;
 }) {
@@ -63,7 +66,7 @@ export function AdaptiveFrame({
     <View
       style={{
         alignItems: "center",
-        backgroundColor: colors.background,
+        backgroundColor: background,
         flex: 1,
         paddingLeft: padSides ? insets.left : 0,
         paddingRight: padSides ? insets.right : 0,

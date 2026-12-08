@@ -4,15 +4,18 @@ import { NativeModule, requireOptionalNativeModule } from "expo";
 export type DivisionRegion = { x: number; y: number; width: number; height: number };
 
 type FoldRegionEvents = {
-  onChange: (event: { region: DivisionRegion | null; barEdge?: "left" | "right" | null }) => void;
+  onChange: (event: FoldRegionPose) => void;
+};
+
+export type FoldRegionPose = {
+  region: DivisionRegion | null;
+  barEdge: "left" | "right" | null;
+  occlusion: DivisionRegion | null;
 };
 
 declare class FoldRegionModule extends NativeModule<FoldRegionEvents> {
-  getDivisionRegion(): DivisionRegion | null;
-  /** The edge the system puts its vertical bar on (iOS 27.1), whether or not insets report it. */
-  getVerticalBarEdge(): "left" | "right" | null;
-  /** The Dynamic Island, where the system reports it. */
-  getOcclusionRegion(): DivisionRegion | null;
+  /** Reads on the main queue without blocking JavaScript. */
+  getPose(): Promise<FoldRegionPose>;
 }
 
 /** Missing on Android and on a development client built before the module existed. */

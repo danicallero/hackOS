@@ -7,6 +7,9 @@ import { colors } from "@/theme/colors";
 
 const BLUR_MASK =
   "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.85) 50%, rgba(0,0,0,0) 100%)";
+/** A title sits over this one: the blur holds to most of the band, so text passing under reads as colour. */
+const FIRM_MASK =
+  "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 62%, rgba(0,0,0,0) 100%)";
 /** Solid behind the whole bar: with no blur, anything half shown reads through the title. */
 const OPAQUE_BAR_MASK = "linear-gradient(to bottom, rgba(0,0,0,1) 80%, rgba(0,0,0,0) 100%)";
 
@@ -24,7 +27,13 @@ export function TopEdgeBlur({
   height,
   backdrop,
   dark: forceDark,
+  edge = "top",
+  firm = false,
 }: {
+  /** For a band a title is drawn on: a stronger blur that stays at full strength under the title. */
+  firm?: boolean;
+  /** The screen edge the band hugs; a bottom band fades upwards. */
+  edge?: "top" | "bottom";
   height: number;
   /** The page's own full-screen wash, which Android draws as the band so no rectangle shows. */
   backdrop?: ReactNode;
@@ -43,12 +52,17 @@ export function TopEdgeBlur({
         left: 0,
         position: "absolute",
         right: 0,
-        top: 0,
+        ...(edge === "top" ? { top: 0 } : { bottom: 0 }),
         zIndex: 5,
         // H55: expo-blur only tints on Android, so a near-solid fade keeps scrolled text from
         // reading through the band without drawing a hard edge.
         experimental_backgroundImage:
-          android && !backdrop ? ANDROID_FADE[dark ? "dark" : "light"] : undefined,
+          android && !backdrop
+            ? ANDROID_FADE[dark ? "dark" : "light"].replace(
+                "to bottom",
+                edge === "top" ? "to bottom" : "to top",
+              )
+            : undefined,
       }}
     >
       {android && !backdrop ? null : (
@@ -57,7 +71,12 @@ export function TopEdgeBlur({
           maskElement={
             <View
               style={{
-                experimental_backgroundImage: android ? OPAQUE_BAR_MASK : BLUR_MASK,
+                experimental_backgroundImage: (android
+                  ? OPAQUE_BAR_MASK
+                  : firm
+                    ? FIRM_MASK
+                    : BLUR_MASK
+                ).replace("to bottom", edge === "top" ? "to bottom" : "to top"),
                 flex: 1,
               }}
             />
@@ -68,7 +87,7 @@ export function TopEdgeBlur({
               {backdrop}
             </View>
           ) : (
-            <SystemBlur dark={forceDark} intensity={18} />
+            <SystemBlur dark={forceDark} intensity={firm ? 60 : 18} />
           )}
         </MaskedView>
       )}

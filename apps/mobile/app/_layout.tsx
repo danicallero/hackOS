@@ -797,8 +797,8 @@ function RootLayoutNav({
           />
           <Stack.Screen
             name="schedule/[id]"
-            // The screen draws its own chrome, so the zoom has no native bar to restore.
-            options={{ headerShown: false }}
+            // Like a profile: the wash and mark run under the side column, the screen pads its content.
+            options={profileOptions}
           />
           <Stack.Screen
             name="people/[id]"

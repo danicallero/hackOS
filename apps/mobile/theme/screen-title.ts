@@ -35,3 +35,10 @@ export function twoPaneBandHeight(fontScale: number, lines = 1): number {
  * clear of the divider and the window edge, matching on both sides.
  */
 export const PANE_BAR_INSET = 8;
+
+/**
+ * How far a pane bar's title drops below the bar's own center: it sat a little high against the
+ * circles. Only the title moves, so the stack, its blur and the page wash still reach the window's
+ * top edge. Applied by `screenTitleElement`.
+ */
+export const PANE_BAR_TOP = 5;

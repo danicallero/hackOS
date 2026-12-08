@@ -63,6 +63,7 @@ const ANDROID_SYMBOL_NAMES = {
   "checkmark.seal": "verified",
   "checkmark.seal.fill": "verified",
   "chevron.down": "expand_more",
+  "chevron.backward": "chevron_left",
   "chevron.left": "chevron_left",
   "chevron.left.slash.chevron.right": "code",
   "chevron.right": "chevron_right",
