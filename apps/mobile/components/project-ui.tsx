@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
+import { useInk } from "@/components/form-ink";
 import { GlassView } from "@/components/glass-view";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
@@ -33,6 +34,7 @@ export function NavRow({
   /** A destructive command row (Delete Event in Calendar): red title, no chevron. */
   destructive?: boolean;
 }) {
+  const ink = useInk();
   return (
     <PressableFeedback
       feedback="row"
@@ -66,7 +68,7 @@ export function NavRow({
             numberOfLines={value ? 1 : undefined}
             style={[
               type.body,
-              { color: destructive ? colors.destructive : colors.label },
+              { color: destructive ? colors.destructive : ink.label },
               value ? { flexShrink: 0 } : { flex: 1 },
             ]}
           >
@@ -75,14 +77,14 @@ export function NavRow({
           {value ? (
             <Text
               numberOfLines={1}
-              style={[type.subhead, { color: colors.secondaryLabel, flex: 1, textAlign: "right" }]}
+              style={[type.subhead, { color: ink.secondaryLabel, flex: 1, textAlign: "right" }]}
             >
               {value}
             </Text>
           ) : null}
         </View>
         {lines.map((line) => (
-          <Text key={line} style={[type.compact, { color: colors.secondaryLabel }]}>
+          <Text key={line} style={[type.compact, { color: ink.secondaryLabel }]}>
             {line}
           </Text>
         ))}
@@ -90,7 +92,7 @@ export function NavRow({
       {chevron && !destructive ? (
         <SymbolView
           name="chevron.right"
-          tintColor={colors.tertiaryLabel}
+          tintColor={ink.tertiaryLabel}
           size={12}
           weight="semibold"
           accessible={false}

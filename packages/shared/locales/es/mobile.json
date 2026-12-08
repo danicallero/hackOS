@@ -430,7 +430,7 @@
   "scheduleFilterAll": "Todas",
   "scheduleFilterAudience": "Audiencia",
   "scheduleAudienceEveryone": "Todos",
-  "scheduleRsvpAsk": "Pedir asistencia",
+  "scheduleRsvpAsk": "Pedir RSVP",
   "scheduleRsvpAudience": "Asistencia pedida a",
   "scheduleRsvpRolesRequired": "Elige a quién se le pide asistencia.",
   "scheduleRsvpSaveError": "La actividad se guardó, pero no los ajustes de asistencia.",

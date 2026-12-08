@@ -27,6 +27,7 @@ export function FormModalShell({
   pending,
   placeholder,
   scrollRef,
+  sheetTint,
   title,
   visible,
 }: {
@@ -40,6 +41,7 @@ export function FormModalShell({
   pending: boolean;
   placeholder?: ReactNode;
   scrollRef?: Ref<ScrollView>;
+  sheetTint?: string;
   title: string;
   visible: boolean;
 }) {
@@ -53,7 +55,7 @@ export function FormModalShell({
   // The whole-screen card runs under the status bar.
   const chromeTop = immersive ? insets.top + 18 : 16;
   const pageInk = useInk();
-  const ink = immersive ? BACKDROP_INK : pageInk;
+  const ink = immersive ? { ...BACKDROP_INK, sheetTint } : pageInk;
   const form = (
     <>
       <ScrollView

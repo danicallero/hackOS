@@ -14,6 +14,8 @@ export interface Ink {
   glass: ColorValue;
   /** Set for native controls that take a scheme of their own. */
   scheme?: "dark";
+  /** The wash a sheet opened from this form lays over its glass. */
+  sheetTint?: string;
 }
 
 const PAGE_INK: Ink = {

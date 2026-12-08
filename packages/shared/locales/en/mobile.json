@@ -430,7 +430,7 @@
   "scheduleFilterAll": "All",
   "scheduleFilterAudience": "Audience",
   "scheduleAudienceEveryone": "Everyone",
-  "scheduleRsvpAsk": "Ask for attendance",
+  "scheduleRsvpAsk": "Ask RSVP",
   "scheduleRsvpAudience": "Attendance asked of",
   "scheduleRsvpRolesRequired": "Choose who is asked for attendance.",
   "scheduleRsvpSaveError": "The activity was saved, but the attendance settings were not.",

@@ -6,7 +6,7 @@ import {
 import type { Language } from "@hackos/shared/locale";
 import { roleAudienceId } from "@hackos/shared/schedule-form";
 import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { LayoutAnimation, type ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { type ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { ActivityBackdrop, ActivityHero, activityTint } from "@/components/activity-hero";
 import { CrossFade } from "@/components/cross-fade";
 import { DateTimeField, DateTimeValueRow } from "@/components/date-time-field";
@@ -60,7 +60,9 @@ const LANGUAGES: Language[] = ["es", "gl", "en"];
 type OptionSheetKind = "audience" | "publishing" | "attendance";
 
 /** Width reserved at the leading edge of the Start/End card for the timeline dots. */
-const TIMELINE_RAIL = 28;
+/** The one column every leading icon and timeline mark is centred in, as wide as a row's glyph. */
+const ICON_COLUMN = 20;
+const TIMELINE_RAIL = ICON_COLUMN + space.md;
 
 /** A label with its control at the trailing edge, as Calendar lays out Starts, Ends and Repeat. */
 function InlineRow({ label, children }: { label: string; children: ReactNode }) {
@@ -105,7 +107,13 @@ function TimelineMarker({ kind }: { kind: "start" | "end" }) {
   return (
     <View
       pointerEvents="none"
-      style={{ alignItems: "center", height: 56, left: space.lg, position: "absolute", width: 12 }}
+      style={{
+        alignItems: "center",
+        height: 56,
+        left: space.lg,
+        position: "absolute",
+        width: ICON_COLUMN,
+      }}
     >
       {kind === "start" ? (
         <View style={{ ...tail, bottom: -4, top: center + 9 }} />
@@ -189,7 +197,7 @@ function DateRow({
 }
 
 /** Width of the leading icon column of a form row, so separators start at the text. */
-const FIELD_ICON_SLOT = 28 + space.md;
+const FIELD_ICON_SLOT = ICON_COLUMN + space.md;
 
 /**
  * One labelled row of a grouped form card: a leading symbol, then the field. `stacked` puts the
@@ -222,7 +230,9 @@ function FieldRow({
         paddingVertical: stacked ? space.md : 0,
       }}
     >
-      <View style={{ alignItems: "center", height: 44, justifyContent: "center", width: 28 }}>
+      <View
+        style={{ alignItems: "center", height: 44, justifyContent: "center", width: ICON_COLUMN }}
+      >
         <SymbolView accessible={false} name={icon} size={20} tintColor={colors.accent} />
       </View>
       {stacked ? (
@@ -339,7 +349,6 @@ export function ScheduleFormModal({
 
   /** One wheel at a time, eased open and closed. */
   function toggleDateRow(row: "start" | "end" | "publish") {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setOpenDateRow((current) => (current === row ? null : row));
   }
   const [roles, setRoles] = useState<{ id: number; name: string }[] | null>(null);
@@ -731,6 +740,7 @@ export function ScheduleFormModal({
         pending={pending}
         placeholder={placeholder}
         scrollRef={scrollRef}
+        sheetTint={sheetTint}
         title={scheduleId ? t("scheduleEdit") : t("scheduleAdd")}
       >
         {error ? (

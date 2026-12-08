@@ -319,6 +319,7 @@ export function ChoiceGroup({ children }: { children: ReactNode }) {
 }
 
 const CONFIRM_HEIGHT = 52;
+const GLYPH_SIZE = 56;
 
 /**
  * Luma's option sheet: a round glyph, a bold title, an optional one-line consequence, the
@@ -424,19 +425,18 @@ function OptionSheetBody({
           paddingTop: space.xl,
         }}
       >
-        <GlassView
-          colorScheme={ink.scheme}
-          glassEffectStyle="regular"
+        <View
           style={{
             alignItems: "center",
+            backgroundColor: ink.glass,
             borderRadius: radius.full,
-            height: 56,
+            height: GLYPH_SIZE,
             justifyContent: "center",
-            width: 56,
+            width: GLYPH_SIZE,
           }}
         >
           <SymbolView accessible={false} name={icon} size={26} tintColor={ink.label} />
-        </GlassView>
+        </View>
         <View style={{ gap: space.sm }}>
           <Text accessibilityRole="header" style={{ ...type.title2, color: ink.label }}>
             {title}
@@ -476,7 +476,8 @@ function OptionSheetBody({
           </Text>
         </PressableFeedback>
         <FloatingGlassButton
-          top={space.lg}
+          // Centred on the line of the round glyph opposite.
+          top={space.xl + (GLYPH_SIZE - 44) / 2}
           side="right"
           icon="xmark"
           colorScheme={ink.scheme}

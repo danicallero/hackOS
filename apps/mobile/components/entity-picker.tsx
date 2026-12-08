@@ -11,7 +11,7 @@ import {
   EntityChoices,
   type PickerEntity,
 } from "@/components/entity-choices";
-import { useInk } from "@/components/form-ink";
+import { type Ink, InkContext, useInk } from "@/components/form-ink";
 import { NativeFormSheet } from "@/components/native-form-sheet";
 import { FloatingGlassButton, Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -255,7 +255,7 @@ export function EntityPicker({
             paddingHorizontal: space.lg,
           }}
         >
-          <View style={{ alignItems: "center", width: AVATAR }}>
+          <View style={{ alignItems: "center", width: items.length ? AVATAR : 20 }}>
             <SymbolView
               accessible={false}
               name="plus"
@@ -347,11 +347,24 @@ interface PickerSheetProps {
 
 /**
  * The same sheet as the topic and challenge pickers: on iOS a native sheet route, so the system
- * search sits above the keyboard. Android's editor is itself a modal, so the picker is one too.
+ * search sits above the keyboard. Opened from a form on a painted backdrop it is the glass one.
+ * Android's editor is itself a modal, so the picker is one too.
  */
 function EntityPickerSheet(props: PickerSheetProps) {
+  // The route is drawn outside this tree, so the form's ink travels with its content.
+  const ink: Ink = useInk();
   if (process.env.EXPO_OS === "ios") {
-    return <NativeFormSheet content={<EntityPickerRoute {...props} />} onClose={props.onClose} />;
+    return (
+      <NativeFormSheet
+        content={
+          <InkContext.Provider value={ink}>
+            <EntityPickerRoute {...props} />
+          </InkContext.Provider>
+        }
+        onClose={props.onClose}
+        route={ink.sheetTint ? "/glass-sheet" : "/form-sheet"}
+      />
+    );
   }
   return <EntityPickerModal {...props} />;
 }

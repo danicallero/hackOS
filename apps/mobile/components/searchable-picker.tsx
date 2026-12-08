@@ -12,6 +12,7 @@ import {
 } from "react";
 import { Keyboard, Platform, ScrollView, Text, TextInput, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
+import { useInk } from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderLeading } from "@/components/header-leading";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -89,6 +90,7 @@ export function CheckRow({
   onPress?: () => void;
 }) {
   const inert = locked || disabled;
+  const ink = useInk();
   return (
     <PressableFeedback
       feedback="row"
@@ -110,24 +112,19 @@ export function CheckRow({
     >
       {leading}
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ ...type.body, color: colors.label }}>{label}</Text>
+        <Text style={{ ...type.body, color: ink.label }}>{label}</Text>
         {detail ? (
-          <Text style={{ ...type.compact, color: colors.secondaryLabel }}>{detail}</Text>
+          <Text style={{ ...type.compact, color: ink.secondaryLabel }}>{detail}</Text>
         ) : null}
       </View>
       {busy ? (
         <AppActivityIndicator size="small" />
       ) : locked ? (
-        <SymbolView
-          name="lock.fill"
-          tintColor={colors.tertiaryLabel}
-          size={15}
-          accessible={false}
-        />
+        <SymbolView name="lock.fill" tintColor={ink.tertiaryLabel} size={15} accessible={false} />
       ) : selected ? (
         <SymbolView
           name="checkmark"
-          tintColor={colors.accent}
+          tintColor={ink.scheme ? ink.label : colors.accent}
           size={17}
           weight="semibold"
           accessible={false}
@@ -185,6 +182,7 @@ export function SearchablePickerSheet({
   const router = useRouter();
   const navigation = useNavigation();
   const readable = useParticipantLayout("form");
+  const ink = useInk();
   const glass = isRealLiquidGlassAvailable();
   const scrollRef = useRef<ScrollView>(null);
   const { scrollProps, scrollToTop } = useTrueTopScroll(scrollRef);
@@ -236,6 +234,8 @@ export function SearchablePickerSheet({
       headerShown: true,
       headerLargeTitle: false,
       headerShadowVisible: false,
+      // The bar follows the system appearance, so its title needs the dark wash's ink.
+      ...(ink.sheetTint ? { headerTitleStyle: { color: ink.label as string } } : null),
       headerLeft:
         glass || hideClose
           ? undefined
@@ -308,7 +308,7 @@ export function SearchablePickerSheet({
         contentInsetAdjustmentBehavior="automatic"
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
-        style={{ backgroundColor: colors.background }}
+        style={{ backgroundColor: ink.sheetTint ?? colors.background }}
         contentContainerStyle={{
           gap: 24,
           paddingVertical: 16,
