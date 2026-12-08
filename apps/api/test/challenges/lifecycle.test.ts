@@ -651,3 +651,126 @@ describe("challenge lifecycle (H43-H45)", () => {
     });
   });
 });
+
+describe("challenge patch field rules (H44)", () => {
+  async function patch(userId: number, id: number, payload: Record<string, unknown>) {
+    return (await getApp()).inject({
+      method: "PATCH",
+      url: `/api/challenges/${id}`,
+      headers: asUser(userId),
+      payload,
+    });
+  }
+  const row = async (id: number) =>
+    (await pool.query(`SELECT * FROM challenges WHERE id = $1`, [id])).rows[0];
+
+  it("keeps schedule, visibility and mandatory staff-only for the owner", async () => {
+    const rep = await createUser();
+    const id = await createOwnedChallenge(rep);
+    for (const payload of [
+      { availableFrom: new Date(Date.now() + 3_600_000).toISOString() },
+      { visibility: "visible" },
+      { mandatory: true },
+    ]) {
+      const denied = await patch(rep, id, payload);
+      expect(denied.statusCode, JSON.stringify(payload)).toBe(403);
+    }
+    const unchanged = await row(id);
+    expect(unchanged).toMatchObject({ visibility: "hidden", mandatory: false });
+    expect(unchanged.available_from).toBeNull();
+  });
+
+  it("freezes general fields for the owner once visible but still lets admins edit them", async () => {
+    const rep = await createUser();
+    const admin = await createUserWithCapabilities([CAPABILITIES.CHALLENGES_MANAGE]);
+    const id = await createOwnedChallenge(rep, "visible");
+    expect((await patch(rep, id, { title: "Owner edit" })).statusCode).toBe(403);
+    expect((await patch(rep, id, { targetSeconds: 120 })).statusCode).toBe(200);
+    expect((await row(id)).title).toBe("Owned Challenge");
+    expect((await patch(admin, id, { title: "Admin edit" })).statusCode).toBe(200);
+    expect((await row(id)).title).toBe("Admin edit");
+  });
+
+  it("writes plain fields, prizes, target time and the reveal schedule", async () => {
+    const admin = await createUserWithCapabilities([CAPABILITIES.CHALLENGES_MANAGE]);
+    const id = await createOwnedChallenge(await createUser());
+    const revealAt = new Date(Date.now() + 3_600_000).toISOString();
+    const prizes = [{ name: "Gold" }];
+    const res = await patch(admin, id, {
+      title: "Plain title",
+      description: "Plain description",
+      criteria: "Plain criteria",
+      prizes,
+      targetSeconds: 300,
+      availableFrom: revealAt,
+      mandatory: true,
+      visibility: "hidden",
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const stored = await row(id);
+    expect(stored).toMatchObject({
+      title: "Plain title",
+      description: "Plain description",
+      criteria: "Plain criteria",
+      target_seconds_per_team: 300,
+      mandatory: true,
+      visibility: "hidden",
+    });
+    expect(stored.prizes).toEqual(prizes);
+    expect(stored.available_from.toISOString()).toBe(revealAt);
+
+    const cleared = await patch(admin, id, { prizes: null, availableFrom: null });
+    expect(cleared.statusCode, cleared.body).toBe(200);
+    const after = await row(id);
+    expect(after.prizes).toBeNull();
+    expect(after.available_from).toBeNull();
+  });
+
+  it("derives title, description and criteria from the English translation, keeping the title when it is blank", async () => {
+    const admin = await createUserWithCapabilities([CAPABILITIES.CHALLENGES_MANAGE]);
+    const id = await createOwnedChallenge(await createUser());
+    const i18n = (en: string) => ({ en, es: "es", gl: "gl" });
+    const blank = await patch(admin, id, {
+      titleI18n: i18n("  "),
+      descriptionI18n: i18n("Described"),
+      criteriaI18n: i18n("  "),
+    });
+    expect(blank.statusCode, blank.body).toBe(200);
+    expect(await row(id)).toMatchObject({
+      title: "Owned Challenge",
+      description: "Described",
+      criteria: null,
+      title_i18n: i18n("  "),
+    });
+
+    const cleared = await patch(admin, id, {
+      descriptionI18n: null,
+      criteriaI18n: null,
+    });
+    expect(cleared.statusCode, cleared.body).toBe(200);
+    expect(await row(id)).toMatchObject({
+      title: "Owned Challenge",
+      description: "",
+      criteria: null,
+      description_i18n: null,
+      criteria_i18n: null,
+    });
+  });
+
+  it("records one snapshot and one audit row per edit", async () => {
+    const admin = await createUserWithCapabilities([CAPABILITIES.CHALLENGES_MANAGE]);
+    const id = await createOwnedChallenge(await createUser());
+    expect((await patch(admin, id, { title: "Versioned" })).statusCode).toBe(200);
+    const versions = await pool.query(
+      `SELECT snapshot FROM challenge_versions WHERE challenge_id = $1`,
+      [id],
+    );
+    expect(versions.rows).toHaveLength(1);
+    const audits = await pool.query(
+      `SELECT changed_fields FROM audit_log WHERE entity_type = 'challenge' AND entity_id = $1 AND action = 'updated'`,
+      [String(id)],
+    );
+    expect(audits.rows).toHaveLength(1);
+    expect(audits.rows[0].changed_fields).toEqual(["title"]);
+  });
+});
