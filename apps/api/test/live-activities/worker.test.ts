@@ -83,6 +83,8 @@ async function setActivityToken(deviceRowId: number, token: string) {
 beforeEach(async () => {
   await truncateAll();
   await resetJudgingWindow();
+  const { valkey } = await import("../../src/lib/valkey.js");
+  await valkey.flushdb();
   apns = new StubApns();
   android = new StubAndroid();
 });
@@ -778,7 +780,6 @@ describe("configurable kinds in the worker (#966)", () => {
     const { LIVE_ACTIVITIES_BOUNDARY_MARGIN_MS, LIVE_ACTIVITIES_QUEUE, liveActivityBoundaryJobId } =
       await import("../../src/modules/live-activities/kick.js");
     const queue = getQueue(LIVE_ACTIVITIES_QUEUE);
-    await queue.obliterate({ force: true });
     const attendee = await createUser();
     const { rows } = await db.query<{ id: number; starts_at: Date; ends_at: Date }>(
       `INSERT INTO schedule (title, type, starts_at, ends_at, visibility, audiences,
@@ -832,13 +833,12 @@ describe("configurable kinds in the worker (#966)", () => {
       "../../src/modules/live-activities/kick.js"
     );
     const queue = getQueue(LIVE_ACTIVITIES_QUEUE);
-    await queue.obliterate({ force: true });
     const attendee = await createUser();
-    // 10 min 5 s to the start: the minutes field has two places until it drops below 10 min.
+    // H59: the first tick must still have two-digit minutes even on a busy runner.
     const { rows } = await db.query<{ id: number; starts_at: Date }>(
       `INSERT INTO schedule (title, type, starts_at, ends_at, visibility, audiences,
                              live_activity_audience)
-       VALUES ('Keynote', 'talk', now() + interval '10 minutes 5 seconds', now() + interval '2 hours',
+       VALUES ('Keynote', 'talk', now() + interval '11 minutes', now() + interval '2 hours',
                'shown', '{participant}', true) RETURNING id, starts_at`,
     );
     const startsAt = rows[0]!.starts_at;
