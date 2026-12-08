@@ -157,27 +157,78 @@ function isoDate(value: string | Date | null): string | null {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
-function eventDateTime(event: GoogleEventConfig) {
-  const doorsOpen = isoDate(event.event_starts_at);
+// `end` is only usable when it falls strictly after `start`.
+function eventWindow(event: GoogleEventConfig) {
   const start = isoDate(event.event_starts_at ?? event.hacking_starts_at);
   const end = isoDate(event.event_ends_at ?? event.hacking_ends_at);
-  const startMs = start ? Date.parse(start) : null;
-  const endMs = end ? Date.parse(end) : null;
+  const ordered = start !== null && end !== null && Date.parse(end) > Date.parse(start);
+  return { start, end, ordered };
+}
 
+function eventDateTime(event: GoogleEventConfig) {
+  const doorsOpen = isoDate(event.event_starts_at);
+  const { start, end, ordered } = eventWindow(event);
   return {
     ...(doorsOpen ? { doorsOpen } : {}),
     ...(start ? { start } : {}),
-    ...(start && end && startMs !== null && endMs !== null && endMs > startMs ? { end } : {}),
+    ...(ordered ? { end } : {}),
   };
 }
 
 function validTimeInterval(event: GoogleEventConfig) {
-  const start = isoDate(event.event_starts_at ?? event.hacking_starts_at);
-  const end = isoDate(event.event_ends_at ?? event.hacking_ends_at);
-  const startMs = start ? Date.parse(start) : null;
-  const endMs = end ? Date.parse(end) : null;
-  if (!start || !end || startMs === null || endMs === null || endMs <= startMs) return {};
+  const { start, end, ordered } = eventWindow(event);
+  if (!ordered) return {};
   return { validTimeInterval: { start: { date: start }, end: { date: end } } };
+}
+
+function hasVenueCoordinates(event: GoogleEventConfig) {
+  return (
+    event.venue_latitude !== null &&
+    event.venue_longitude !== null &&
+    Number.isFinite(event.venue_latitude) &&
+    Number.isFinite(event.venue_longitude)
+  );
+}
+
+function configuredIssuerName(options: { issuerName?: unknown }): string {
+  return typeof options.issuerName === "string" ? options.issuerName : ORGANIZATION_NAME;
+}
+
+function cardRows(paths: string[]) {
+  const rows = [];
+  for (let i = 0; i < paths.length; i += 2)
+    rows.push(
+      paths[i + 1]
+        ? { twoItems: { startItem: templateItem(paths[i]!), endItem: templateItem(paths[i + 1]!) } }
+        : { oneItem: { item: templateItem(paths[i]!) } },
+    );
+  // Google rejects a card template with more than three rows. Remaining
+  // visible fields still appear in the details template below.
+  return rows.slice(0, 3);
+}
+
+function detailsItems(
+  event: GoogleEventConfig,
+  dateTime: ReturnType<typeof eventDateTime>,
+  venueName: string | undefined,
+  paths: string[],
+) {
+  return [
+    ...(dateTime.start ? [{ item: templateItem("class.dateTime.start") }] : []),
+    ...(dateTime.end ? [{ item: templateItem("class.dateTime.end") }] : []),
+    ...(venueName ? [{ item: templateItem("class.venue.name") }] : []),
+    ...paths.map((path) => ({ item: templateItem(path) })),
+    ...googleBackModules(event).map((module) => ({
+      item: templateItem(`class.textModulesData['${module.id}']`),
+    })),
+    ...customTextModules(event.settings.googleClassOptions.textModulesData)
+      .filter((module) => typeof module.id === "string" && /^[A-Za-z0-9_-]+$/.test(module.id))
+      .map((module) => ({ item: templateItem(`class.textModulesData['${module.id}']`) })),
+    ...googleLinks(event, "en").map((link) => ({
+      item: templateItem(`object.linksModuleData.uris['${link.id}']`),
+    })),
+    { item: templateItem("object.ticketNumber") },
+  ];
 }
 
 function eventTicketClass(event: GoogleEventConfig) {
@@ -196,12 +247,6 @@ function eventTicketClass(event: GoogleEventConfig) {
     event.settings.artwork.googleWideLogo?.url ?? config.GOOGLE_WALLET_WIDE_LOGO_URL,
     `${eventName} wide logo`,
   );
-  const hasLocation =
-    event.venue_latitude !== null &&
-    event.venue_longitude !== null &&
-    Number.isFinite(event.venue_latitude) &&
-    Number.isFinite(event.venue_longitude);
-
   const visible = resolvePassFieldVisibility(event.pass_field_visibility);
   const paths = [
     ...Object.entries(visible)
@@ -209,32 +254,8 @@ function eventTicketClass(event: GoogleEventConfig) {
       .map(([key]) => `object.textModulesData['${key}']`),
     ...frontModules(event).map((module) => `object.textModulesData['${module.id}']`),
   ];
-  const cardRowTemplateInfos = [];
-  for (let i = 0; i < paths.length; i += 2)
-    cardRowTemplateInfos.push(
-      paths[i + 1]
-        ? { twoItems: { startItem: templateItem(paths[i]!), endItem: templateItem(paths[i + 1]!) } }
-        : { oneItem: { item: templateItem(paths[i]!) } },
-    );
-  // Google rejects a card template with more than three rows. Remaining
-  // visible fields still appear in the details template below.
-  cardRowTemplateInfos.length = Math.min(cardRowTemplateInfos.length, 3);
-  const detailsItemInfos = [
-    ...(dateTime.start ? [{ item: templateItem("class.dateTime.start") }] : []),
-    ...(dateTime.end ? [{ item: templateItem("class.dateTime.end") }] : []),
-    ...(venueName ? [{ item: templateItem("class.venue.name") }] : []),
-    ...paths.map((path) => ({ item: templateItem(path) })),
-    ...googleBackModules(event).map((module) => ({
-      item: templateItem(`class.textModulesData['${module.id}']`),
-    })),
-    ...customTextModules(event.settings.googleClassOptions.textModulesData)
-      .filter((module) => typeof module.id === "string" && /^[A-Za-z0-9_-]+$/.test(module.id))
-      .map((module) => ({ item: templateItem(`class.textModulesData['${module.id}']`) })),
-    ...googleLinks(event, "en").map((link) => ({
-      item: templateItem(`object.linksModuleData.uris['${link.id}']`),
-    })),
-    { item: templateItem("object.ticketNumber") },
-  ];
+  const cardRowTemplateInfos = cardRows(paths);
+  const detailsItemInfos = detailsItems(event, dateTime, venueName, paths);
 
   return {
     id: eventTicketClassId(),
@@ -262,17 +283,13 @@ function eventTicketClass(event: GoogleEventConfig) {
     // Google currently marks this legacy field as deprecated, but it remains
     // part of EventTicketClass and is the only location shape represented by
     // hackOS's existing venue model (name + coordinates).
-    locations: hasLocation
+    locations: hasVenueCoordinates(event)
       ? [{ latitude: event.venue_latitude, longitude: event.venue_longitude }]
       : [],
     ...event.settings.googleClassOptions,
     localizedIssuerName:
       event.settings.googleClassOptions.localizedIssuerName ??
-      localized(
-        typeof event.settings.googleClassOptions.issuerName === "string"
-          ? event.settings.googleClassOptions.issuerName
-          : ORGANIZATION_NAME,
-      ),
+      localized(configuredIssuerName(event.settings.googleClassOptions)),
     textModulesData: mergeTextModules(
       googleBackModules(event),
       event.settings.googleClassOptions.textModulesData,
