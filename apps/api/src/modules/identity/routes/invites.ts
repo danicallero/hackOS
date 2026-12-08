@@ -272,83 +272,73 @@ interface RedeemTarget {
   req: FastifyRequest;
 }
 
-/**
- * Applies a validated invite to `userId`: consumes it, links the sponsor to
- * the enterprise, records link redemptions, grants the pre-assigned roles and
- * audits it (H8/H9/H10/H43). Runs on the caller's transaction so a freshly
- * created account and an existing account get identical entitlements.
- */
-async function redeemInvite(
-  client: Parameters<typeof lockRoleGraph>[0],
-  { invite, enterpriseLink, userLink, kind }: RedeemableInvite,
+type InviteClient = Parameters<typeof lockRoleGraph>[0];
+
+/** H9/H43: a sponsor invite links the account to its enterprise and fires the enterprise rules. */
+async function linkSponsorToEnterprise(
+  client: InviteClient,
+  userId: number,
+  enterpriseId: number,
+): Promise<void> {
+  await client.query(
+    `INSERT INTO sponsors (enterprise_id, user_id)
+     SELECT $1, $2
+     WHERE NOT EXISTS (
+       SELECT 1 FROM sponsors WHERE enterprise_id = $1 AND user_id = $2
+     )`,
+    [enterpriseId, userId],
+  );
+  // H8: the Sponsor role is granted through the generic
+  // role_grant_rules mechanism, not an ad hoc user_roles write. The
+  // enterprise is passed as context so an admin can additionally (or
+  // instead) configure a rule scoped to this one enterprise.
+  await applyRoleGrantRule(client, userId, TRIGGER_EVENTS.SPONSOR_ENTERPRISE_LINKED, null, {
+    enterpriseId,
+  });
+}
+
+/** The two reusable-link tables share one redemption shape (H9, H10, H43). */
+const LINK_TABLES = {
+  enterprise: {
+    redemptions: "enterprise_invite_link_redemptions",
+    links: "enterprise_invite_links",
+  },
+  user: { redemptions: "user_invite_link_redemptions", links: "user_invite_links" },
+} as const;
+
+async function recordLinkRedemption(
+  client: InviteClient,
+  table: (typeof LINK_TABLES)[keyof typeof LINK_TABLES],
+  linkId: number,
   { userId, email, name, req }: RedeemTarget,
-  linkedExistingAccount: boolean,
 ): Promise<void> {
   const userAgent =
     typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"] : null;
-  if (invite) {
-    await client.query(
-      `UPDATE email_verification_tokens SET used_at = now(), user_id = $2 WHERE id = $1`,
-      [invite.id, userId],
-    );
-  }
+  await client.query(
+    `INSERT INTO ${table.redemptions}
+       (link_id, user_id, email, name, redeemed_ip, redeemed_user_agent)
+     VALUES ($1, $2, $3, $4, $5::inet, $6)`,
+    [linkId, userId, email, name, req.ip, userAgent],
+  );
+  await client.query(
+    `UPDATE ${table.links} SET redeemed_count = redeemed_count + 1 WHERE id = $1`,
+    [linkId],
+  );
+}
 
-  const enterpriseId =
-    invite?.enterprise_id ?? enterpriseLink?.enterprise_id ?? userLink?.enterprise_id ?? null;
-  if (kind === "sponsor" && enterpriseId !== null) {
-    // H9/H43: link to the enterprise automatically.
-    await client.query(
-      `INSERT INTO sponsors (enterprise_id, user_id)
-       SELECT $1, $2
-       WHERE NOT EXISTS (
-         SELECT 1 FROM sponsors WHERE enterprise_id = $1 AND user_id = $2
-       )`,
-      [enterpriseId, userId],
-    );
-    // H8: the Sponsor role is granted through the generic
-    // role_grant_rules mechanism, not an ad hoc user_roles write. The
-    // enterprise is passed as context so an admin can additionally (or
-    // instead) configure a rule scoped to this one enterprise.
-    await applyRoleGrantRule(client, userId, TRIGGER_EVENTS.SPONSOR_ENTERPRISE_LINKED, null, {
-      enterpriseId,
-    });
-  }
-
-  if (enterpriseLink) {
-    await client.query(
-      `INSERT INTO enterprise_invite_link_redemptions
-         (link_id, user_id, email, name, redeemed_ip, redeemed_user_agent)
-       VALUES ($1, $2, $3, $4, $5::inet, $6)`,
-      [enterpriseLink.id, userId, email, name, req.ip, userAgent],
-    );
-    await client.query(
-      `UPDATE enterprise_invite_links
-          SET redeemed_count = redeemed_count + 1
-        WHERE id = $1`,
-      [enterpriseLink.id],
-    );
-  }
-  if (userLink) {
-    await client.query(
-      `INSERT INTO user_invite_link_redemptions
-         (link_id, user_id, email, name, redeemed_ip, redeemed_user_agent)
-       VALUES ($1, $2, $3, $4, $5::inet, $6)`,
-      [userLink.id, userId, email, name, req.ip, userAgent],
-    );
-    await client.query(
-      `UPDATE user_invite_links
-          SET redeemed_count = redeemed_count + 1
-        WHERE id = $1`,
-      [userLink.id],
-    );
-  }
-
-  // H8/H10: pre-assigned roles (`role_ids` holds roles.id), assigned in
-  // the active edition at redemption time (user_roles.event_key defaults
-  // to current_edition(); protected roles stay global). Authority was
-  // checked when the invitation was issued. A deleted role is skipped,
-  // implication rules included: deletion revokes deferred grants.
-  for (const roleId of invite?.role_ids ?? userLink?.role_ids ?? []) {
+/**
+ * H8/H10: pre-assigned roles (`role_ids` holds roles.id), assigned in the
+ * active edition at redemption time (user_roles.event_key defaults to
+ * current_edition(); protected roles stay global). Authority was checked when
+ * the invitation was issued. A deleted role is skipped, implication rules
+ * included: deletion revokes deferred grants.
+ */
+async function grantInviteRoles(
+  client: InviteClient,
+  userId: number,
+  roleIds: number[],
+): Promise<void> {
+  for (const roleId of roleIds) {
     const { rowCount: live } = await client.query(
       `SELECT 1 FROM roles WHERE id = $1 AND deleted_at IS NULL`,
       [roleId],
@@ -360,12 +350,54 @@ async function redeemInvite(
        ON CONFLICT (user_id, role_id, event_key) DO NOTHING`,
       [userId, roleId],
     );
-    // A deferred invite assignment is still a role assignment. Apply
-    // the same H8 implication rules as the direct role-management
-    // route so roles granted by an invite can grant their own related
-    // roles in this transaction and audit trail.
+    // A deferred invite assignment is still a role assignment: the same H8
+    // implication rules as the direct role-management route apply.
     await applyRoleAssignmentGrantRules(client, userId, roleId, null);
   }
+}
+
+function acceptedEntity({ invite, enterpriseLink, userLink }: RedeemableInvite): {
+  entityType: string;
+  entityId: number;
+} {
+  if (enterpriseLink) return { entityType: "enterprise_invite_link", entityId: enterpriseLink.id };
+  if (userLink) return { entityType: "user_invite_link", entityId: userLink.id };
+  return { entityType: "invite", entityId: invite?.id ?? 0 };
+}
+
+/**
+ * Applies a validated invite to `userId`: consumes it, links the sponsor to
+ * the enterprise, records link redemptions, grants the pre-assigned roles and
+ * audits it (H8/H9/H10/H43). Runs on the caller's transaction so a freshly
+ * created account and an existing account get identical entitlements.
+ */
+async function redeemInvite(
+  client: InviteClient,
+  redeemable: RedeemableInvite,
+  target: RedeemTarget,
+  linkedExistingAccount: boolean,
+): Promise<void> {
+  const { invite, enterpriseLink, userLink, kind } = redeemable;
+  const { userId } = target;
+  if (invite) {
+    await client.query(
+      `UPDATE email_verification_tokens SET used_at = now(), user_id = $2 WHERE id = $1`,
+      [invite.id, userId],
+    );
+  }
+
+  const enterpriseId =
+    invite?.enterprise_id ?? enterpriseLink?.enterprise_id ?? userLink?.enterprise_id ?? null;
+  if (kind === "sponsor" && enterpriseId !== null) {
+    await linkSponsorToEnterprise(client, userId, enterpriseId);
+  }
+  if (enterpriseLink) {
+    await recordLinkRedemption(client, LINK_TABLES.enterprise, enterpriseLink.id, target);
+  }
+  if (userLink) await recordLinkRedemption(client, LINK_TABLES.user, userLink.id, target);
+
+  const roleIds = invite?.role_ids ?? userLink?.role_ids ?? [];
+  await grantInviteRoles(client, userId, roleIds);
 
   // Every invite kind follows the same role-derived entitlement rule.
   // This runs after both enterprise-triggered and pre-assigned role
@@ -375,19 +407,14 @@ async function redeemInvite(
 
   await audit(client, {
     actorId: userId,
-    entityType: enterpriseLink
-      ? "enterprise_invite_link"
-      : userLink
-        ? "user_invite_link"
-        : "invite",
-    entityId: invite?.id ?? enterpriseLink?.id ?? userLink?.id ?? 0,
+    ...acceptedEntity(redeemable),
     action: "accept",
     source: invite ? "email" : "link",
     after: {
       userId,
       kind,
       enterpriseId,
-      roleIds: invite?.role_ids ?? userLink?.role_ids ?? [],
+      roleIds,
       reusable: Boolean(enterpriseLink || userLink),
       linkedExistingAccount,
     },
