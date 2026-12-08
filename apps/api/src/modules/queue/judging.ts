@@ -90,6 +90,136 @@ export async function getAttemptReview(entryId: number) {
   return rows[0] ?? { attempt_id: entryId, scores: {}, notes: null, status: "draft" };
 }
 
+const joinReviewErrors = (errors: Array<{ key: string; message: string }>) =>
+  errors.map((e) => `${e.key}: ${e.message}`).join("; ");
+
+// Lock the entry row: a submit may complete the presentation, so its status
+// must be stable for the duration of the transaction.
+async function lockReviewEntry(
+  client: Queryable,
+  entryId: number,
+): Promise<{ entryStatus: string; challengeId: number }> {
+  const entryRes = await client.query(
+    `SELECT qe.id, qe.challenge_id, qe.status
+       FROM queue_entries qe
+       JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = false
+       JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = false
+      WHERE qe.id = $1 AND qe.event_key = current_edition()
+      FOR UPDATE OF qe`,
+    [entryId],
+  );
+  if (entryRes.rowCount === 0) throw new NotFoundError("Queue entry not found", { entryId });
+  return { entryStatus: entryRes.rows[0].status, challengeId: entryRes.rows[0].challenge_id };
+}
+
+function assertProvidedScoresValid(
+  scores: Record<string, unknown>,
+  typed: Question[] | null,
+  keys: Set<string> | null,
+): void {
+  if (typed) {
+    // Type/range-check the provided answers (unknown keys, wrong types).
+    const errors = validateAnswers(typed, scores, { requireAll: false });
+    if (errors.length) {
+      throw new BadRequestError(`Invalid answers: ${joinReviewErrors(errors)}`, { errors });
+    }
+    return;
+  }
+  if (!keys) return;
+  for (const k of Object.keys(scores)) {
+    if (!keys.has(k))
+      throw new BadRequestError(`Unknown judging criterion "${k}"`, { criterion: k });
+  }
+}
+
+interface ReviewChanges {
+  changedFields: string[];
+  previous: Record<string, unknown>;
+  next: Record<string, unknown>;
+  newScores: Record<string, unknown>;
+  newNotes: string | null;
+  newStatus: string;
+  justSubmitted: boolean;
+}
+
+function diffReviewPatch(
+  current: { scores?: Record<string, unknown> | null; notes: string | null; status: string },
+  patch: AttemptReviewPatch,
+): ReviewChanges {
+  const currentScores: Record<string, unknown> = current.scores ?? {};
+  const changes: ReviewChanges = {
+    changedFields: [],
+    previous: {},
+    next: {},
+    newScores: currentScores,
+    newNotes: current.notes,
+    newStatus: current.status,
+    justSubmitted: Boolean(patch.submit) && current.status !== "submitted",
+  };
+  const record = (field: string, before: unknown, after: unknown) => {
+    changes.changedFields.push(field);
+    changes.previous[field] = before;
+    changes.next[field] = after;
+  };
+  for (const [k, v] of Object.entries(patch.scores ?? {})) {
+    // JSON-compare so identical multi_choice arrays don't spawn versions.
+    if (JSON.stringify(currentScores[k]) !== JSON.stringify(v)) {
+      record(`scores.${k}`, currentScores[k] ?? null, v);
+    }
+  }
+  if (patch.scores) changes.newScores = { ...currentScores, ...patch.scores };
+  if (patch.notes !== undefined && patch.notes !== current.notes) {
+    record("notes", current.notes, patch.notes);
+    changes.newNotes = patch.notes;
+  }
+  if (changes.justSubmitted) {
+    record("status", current.status, "submitted");
+    changes.newStatus = "submitted";
+  }
+  return changes;
+}
+
+// On submit, every required question must be answered (H44). Validate the
+// MERGED answers, not just this patch, so a submit that carries no new
+// scores still checks what was saved across earlier partial saves.
+function assertSubmittable(typed: Question[] | null, scores: Record<string, unknown>): void {
+  if (!typed) return;
+  const errors = validateAnswers(typed, scores, { requireAll: true });
+  if (errors.length) {
+    throw new BadRequestError(`Cannot submit: ${joinReviewErrors(errors)}`, { errors });
+  }
+}
+
+// H37: submitting the final review closes the presentation. Only a team
+// actually in the room / presenting is completed — submitting a review for
+// a team still in the queue (e.g. a late correction) leaves its status be.
+async function completePresentationOnSubmit(
+  client: Queryable,
+  entryId: number,
+  actorId: number,
+  entryStatus: string,
+): Promise<QueueEntryRow | null> {
+  if (entryStatus !== "presenting" && entryStatus !== "in_room") return null;
+  const done = await client.query(
+    `UPDATE queue_entries
+        SET status = 'completed', completed_at = now(), precalled_at = NULL,
+            ${CLOSE_PRESENTATION_PAUSE_SQL}
+      WHERE id = $1 AND status IN ('presenting', 'in_room')
+      RETURNING *`,
+    [entryId],
+  );
+  if (!done.rowCount) return null;
+  await writeQueueHistory(client, {
+    entryId,
+    actorId,
+    previousStatus: entryStatus,
+    newStatus: "completed",
+    action: "complete",
+    metadata: { viaReviewSubmit: true },
+  });
+  return done.rows[0];
+}
+
 export async function upsertAttemptReview(
   entryId: number,
   actorId: number,
@@ -109,41 +239,13 @@ export async function upsertAttemptReview(
     // evaluation check while the other commits (H46, plan/07 §2).
     if (patch.submit) await lockQueueGroupForEntry(client, entryId);
 
-    // Lock the entry row: a submit may complete the presentation (below), so
-    // its status must be stable for the duration of the transaction.
-    const entryRes = await client.query(
-      `SELECT qe.id, qe.challenge_id, qe.status
-         FROM queue_entries qe
-         JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = false
-         JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = false
-        WHERE qe.id = $1 AND qe.event_key = current_edition()
-        FOR UPDATE OF qe`,
-      [entryId],
-    );
-    if (entryRes.rowCount === 0) throw new NotFoundError("Queue entry not found", { entryId });
-    const entryStatus: string = entryRes.rows[0].status;
-    const challengeId = entryRes.rows[0].challenge_id;
+    const { entryStatus, challengeId } = await lockReviewEntry(client, entryId);
 
     const { typed, keys } =
       patch.scores || patch.submit
         ? await loadCriteria(client, challengeId)
         : { typed: null, keys: null };
-    if (patch.scores) {
-      if (typed) {
-        // Type/range-check the provided answers (unknown keys, wrong types).
-        const errors = validateAnswers(typed, patch.scores, { requireAll: false });
-        if (errors.length)
-          throw new BadRequestError(
-            `Invalid answers: ${errors.map((e) => `${e.key}: ${e.message}`).join("; ")}`,
-            { errors },
-          );
-      } else if (keys) {
-        for (const k of Object.keys(patch.scores)) {
-          if (!keys.has(k))
-            throw new BadRequestError(`Unknown judging criterion "${k}"`, { criterion: k });
-        }
-      }
-    }
+    if (patch.scores) assertProvidedScoresValid(patch.scores, typed, keys);
 
     await client.query(
       `INSERT INTO attempt_review (attempt_id) VALUES ($1) ON CONFLICT (attempt_id) DO NOTHING`,
@@ -154,53 +256,10 @@ export async function upsertAttemptReview(
       [entryId],
     );
     const current = currentRows[0];
-    const currentScores: Record<string, unknown> = current.scores ?? {};
+    const { changedFields, previous, next, newScores, newNotes, newStatus, justSubmitted } =
+      diffReviewPatch(current, patch);
 
-    const changedFields: string[] = [];
-    const previous: Record<string, unknown> = {};
-    const next: Record<string, unknown> = {};
-
-    let newScores = currentScores;
-    if (patch.scores) {
-      for (const [k, v] of Object.entries(patch.scores)) {
-        // JSON-compare so identical multi_choice arrays don't spawn versions.
-        if (JSON.stringify(currentScores[k]) !== JSON.stringify(v)) {
-          changedFields.push(`scores.${k}`);
-          previous[`scores.${k}`] = currentScores[k] ?? null;
-          next[`scores.${k}`] = v;
-        }
-      }
-      newScores = { ...currentScores, ...patch.scores };
-    }
-
-    let newNotes = current.notes;
-    if (patch.notes !== undefined && patch.notes !== current.notes) {
-      changedFields.push("notes");
-      previous.notes = current.notes;
-      next.notes = patch.notes;
-      newNotes = patch.notes;
-    }
-
-    let newStatus = current.status;
-    const justSubmitted = Boolean(patch.submit) && current.status !== "submitted";
-    if (justSubmitted) {
-      changedFields.push("status");
-      previous.status = current.status;
-      next.status = "submitted";
-      newStatus = "submitted";
-    }
-
-    // On submit, every required question must be answered (H44). Validate the
-    // MERGED answers, not just this patch, so a submit that carries no new
-    // scores still checks what was saved across earlier partial saves.
-    if (patch.submit && typed) {
-      const errors = validateAnswers(typed, newScores, { requireAll: true });
-      if (errors.length)
-        throw new BadRequestError(
-          `Cannot submit: ${errors.map((e) => `${e.key}: ${e.message}`).join("; ")}`,
-          { errors },
-        );
-    }
+    if (patch.submit) assertSubmittable(typed, newScores);
 
     if (changedFields.length === 0)
       return { review: current, completedEntry: null, changed: false }; // no-op save
@@ -233,32 +292,9 @@ export async function upsertAttemptReview(
       });
     }
 
-    // H37: submitting the final review closes the presentation. Only a team
-    // actually in the room / presenting is completed — submitting a review for
-    // a team still in the queue (e.g. a late correction) leaves its status be.
-    let completedEntry: QueueEntryRow | null = null;
-    if (justSubmitted && (entryStatus === "presenting" || entryStatus === "in_room")) {
-      const done = await client.query(
-        `UPDATE queue_entries
-            SET status = 'completed', completed_at = now(), precalled_at = NULL,
-                ${CLOSE_PRESENTATION_PAUSE_SQL}
-          WHERE id = $1 AND status IN ('presenting', 'in_room')
-          RETURNING *`,
-        [entryId],
-      );
-      if (done.rowCount) {
-        completedEntry = done.rows[0];
-        await writeQueueHistory(client, {
-          entryId,
-          actorId,
-          previousStatus: entryStatus,
-          newStatus: "completed",
-          action: "complete",
-          metadata: { viaReviewSubmit: true },
-        });
-      }
-    }
-
+    const completedEntry = justSubmitted
+      ? await completePresentationOnSubmit(client, entryId, actorId, entryStatus)
+      : null;
     return { review: updatedRows[0], completedEntry, changed: true };
   });
 
