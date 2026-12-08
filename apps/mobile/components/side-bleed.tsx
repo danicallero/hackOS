@@ -29,9 +29,9 @@ export function SideBleed({
       style={[
         StyleSheet.absoluteFill,
         {
-          left: edge === "right" ? 0 : -(side.left + width),
+          left: edge === "right" || side.left === 0 ? 0 : -(side.left + width),
           overflow: "hidden",
-          right: -(side.right + width),
+          right: side.right === 0 ? 0 : -(side.right + width),
         },
       ]}
     >

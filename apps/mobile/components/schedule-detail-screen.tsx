@@ -535,7 +535,7 @@ export function ScheduleDetailScreen({
           </SideBleed>
         ) : null}
         {detailItem && !embedded ? (
-          <SideBleed reach="window">
+          <SideBleed>
             <ActivityBackdrop dark={dark} type={detailItem.type} />
           </SideBleed>
         ) : null}

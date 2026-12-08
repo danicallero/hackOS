@@ -878,8 +878,6 @@ export default function ScheduleScreen() {
                     accessibilityRole="header"
                     numberOfLines={1}
                     maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-                    adjustsFontSizeToFit
-                    minimumFontScale={CHROME_MIN_FONT_SCALE}
                     style={{ color: colors.label, ...SCREEN_TITLE }}
                   >
                     {selectedTitle ?? ""}
