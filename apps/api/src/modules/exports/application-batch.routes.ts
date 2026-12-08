@@ -313,6 +313,30 @@ function cityText(value: unknown): string {
   return [city, province, country].filter((part) => typeof part === "string" && part).join(", ");
 }
 
+function formatFileAnswer(
+  row: ApplicationExportRow,
+  field: TemplateField,
+  value: unknown,
+  documents: ExportDocumentScope,
+): string {
+  if (typeof value !== "string") return "";
+  const sharedWithoutConsent =
+    documents === "shared" &&
+    (!field.shareable_with_sponsors || !hasSponsorConsent(row, field.key));
+  return sharedWithoutConsent ? "" : fileNameFromKey(value);
+}
+
+function formatLibraryAnswer(
+  field: TemplateField,
+  value: unknown,
+  libraryValues: LibraryValues,
+): string {
+  const id = libraryId(value);
+  if (id === null) return String(value);
+  const names = field.kind === "university" ? libraryValues.universities : libraryValues.degrees;
+  return names.get(id) ?? String(value);
+}
+
 function formatAnswer(
   row: ApplicationExportRow,
   field: TemplateField,
@@ -323,36 +347,26 @@ function formatAnswer(
   const value = row.responses[field.key];
   if (value === null || value === undefined) return "";
 
-  if (field.kind === "file") {
-    if (typeof value !== "string") return "";
-    if (
-      documents === "shared" &&
-      (!field.shareable_with_sponsors || !hasSponsorConsent(row, field.key))
-    ) {
-      return "";
-    }
-    return fileNameFromKey(value);
+  switch (field.kind) {
+    case "file":
+      return formatFileAnswer(row, field, value, documents);
+    case "select":
+    case "multiselect":
+      return optionLabel(field, value, language);
+    case "university":
+    case "degree":
+      return formatLibraryAnswer(field, value, libraryValues);
+    case "city":
+      return cityText(value);
+    case "checkbox":
+      if (typeof value === "boolean") {
+        return value
+          ? { en: "Yes", es: "Sí", gl: "Si" }[language]
+          : { en: "No", es: "No", gl: "Non" }[language];
+      }
+      break;
   }
-  if (field.kind === "select" || field.kind === "multiselect") {
-    return optionLabel(field, value, language);
-  }
-  if (field.kind === "university" || field.kind === "degree") {
-    const id = libraryId(value);
-    if (id === null) return String(value);
-    return (
-      (field.kind === "university"
-        ? libraryValues.universities.get(id)
-        : libraryValues.degrees.get(id)) ?? String(value)
-    );
-  }
-  if (field.kind === "checkbox" && typeof value === "boolean") {
-    return value
-      ? { en: "Yes", es: "Sí", gl: "Si" }[language]
-      : { en: "No", es: "No", gl: "Non" }[language];
-  }
-  if (field.kind === "city") return cityText(value);
-  if (typeof value === "object") return JSON.stringify(value);
-  return value;
+  return typeof value === "object" ? JSON.stringify(value) : value;
 }
 
 async function loadLibraryValues(

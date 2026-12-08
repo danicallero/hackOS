@@ -690,6 +690,90 @@ describe("batch application export (H56)", () => {
     });
   });
 
+  it("formats choice, boolean, unmatched library and consent-gated file answers (H56, H13)", async () => {
+    const staff = await createUserWithCapabilities([CAPABILITIES.EXPORTS_RUN]);
+    const label = (en: string) => ({ en, es: en, gl: en });
+    const applicationId = await createApplication({
+      name: "Formats form",
+      template: [
+        {
+          key: "pick",
+          label: label("Pick"),
+          kind: "select",
+          required: false,
+          options: [{ value: "a", label: { en: "Alpha", es: "Alfa", gl: "Alfa" } }],
+        },
+        {
+          key: "many",
+          label: label("Many"),
+          kind: "multiselect",
+          required: false,
+          options: [
+            { value: "a", label: { en: "Alpha", es: "Alfa", gl: "Alfa" } },
+            { value: "b", label: { en: "Beta", es: "Beta", gl: "Beta" } },
+          ],
+        },
+        { key: "agree", label: label("Agree"), kind: "checkbox", required: false },
+        { key: "uni", label: label("Uni"), kind: "university", required: false },
+        {
+          key: "cv",
+          label: label("CV"),
+          kind: "file",
+          required: false,
+          shareable_with_sponsors: true,
+        },
+        { key: "extra", label: label("Extra"), kind: "file", required: false },
+      ],
+    });
+    const applicant = await createUser({ email: "formats@test.local" });
+    await createResponse(applicant, applicationId, {
+      status: "accepted",
+      responses: {
+        pick: "a",
+        many: ["a", "b", "zzz"],
+        agree: false,
+        uni: "not-a-number",
+        cv: "uploads/1/2/cv/9/cv.pdf",
+        [sponsorShareKey("cv")]: true,
+        extra: "uploads/1/2/extra/9/extra.pdf",
+      },
+    });
+
+    const post = async (documents: "none" | "shared", language: "es" | "gl") => {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/exports/applications.zip",
+        headers: asUser(staff),
+        payload: {
+          statuses: ["accepted"],
+          documents,
+          language,
+          fields: ["pick", "many", "agree", "uni", "cv", "extra"].map((key) => ({
+            source: "answer",
+            application_id: applicationId,
+            key,
+          })),
+        },
+      });
+      expect(res.statusCode).toBe(200);
+      const entries = await readZipEntries(res.rawPayload);
+      return parse(entries["applications.csv"]?.toString() ?? "", {
+        columns: true,
+        bom: true,
+      })[0] as Record<string, string>;
+    };
+
+    expect(await post("none", "gl")).toMatchObject({
+      pick: "Alfa",
+      many: "Alfa, Beta, zzz",
+      agree: "Non",
+      uni: "not-a-number",
+      cv: "cv.pdf",
+      extra: "extra.pdf",
+    });
+    expect(await post("shared", "es")).toMatchObject({ agree: "No", cv: "cv.pdf", extra: "" });
+  });
+
   it("rejects an answer field that does not belong to the selected application", async () => {
     const staff = await createUserWithCapabilities([CAPABILITIES.EXPORTS_RUN]);
     const response = await app.inject({

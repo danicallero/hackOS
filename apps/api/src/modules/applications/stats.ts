@@ -308,25 +308,35 @@ export async function applicationStats(
   return result;
 }
 
+const OVERVIEW_RESULT_KEYS = [
+  "overview",
+  "counts_by_status",
+  "internal_decisions_by_wave",
+  "draft_count",
+  "time_to_confirm_hours",
+];
+
+const PANEL_RESULT_KEYS: Array<[panel: string, keys: string[]]> = [
+  ["overview", OVERVIEW_RESULT_KEYS],
+  ["shirt-sizes", ["shirt_sizes_confirmed"]],
+  ["food-intolerances", ["food_intolerances_confirmed"]],
+];
+
+const TIME_SERIES_PANELS: Record<string, string> = {
+  submissions_by_day: "applications-over-time",
+  confirmations_by_day: "confirmations-over-time",
+  submissions_by_hour_of_day: "applications-by-hour",
+  submissions_by_day_of_week: "applications-by-day-of-week",
+};
+
 function filterStatisticsPanels(result: Record<string, unknown>, allowed: Set<string>): void {
-  if (!allowed.has("overview")) {
-    delete result.overview;
-    delete result.counts_by_status;
-    delete result.internal_decisions_by_wave;
-    delete result.draft_count;
-    delete result.time_to_confirm_hours;
+  for (const [panel, keys] of PANEL_RESULT_KEYS) {
+    if (allowed.has(panel)) continue;
+    for (const key of keys) delete result[key];
   }
-  if (!allowed.has("shirt-sizes")) delete result.shirt_sizes_confirmed;
-  if (!allowed.has("food-intolerances")) delete result.food_intolerances_confirmed;
   const timeSeries = result.time_series as Record<string, unknown> | undefined;
   if (timeSeries) {
-    const timeSeriesPanels: Record<string, string> = {
-      submissions_by_day: "applications-over-time",
-      confirmations_by_day: "confirmations-over-time",
-      submissions_by_hour_of_day: "applications-by-hour",
-      submissions_by_day_of_week: "applications-by-day-of-week",
-    };
-    for (const [seriesKey, panelKey] of Object.entries(timeSeriesPanels)) {
+    for (const [seriesKey, panelKey] of Object.entries(TIME_SERIES_PANELS)) {
       if (!allowed.has(panelKey)) delete timeSeries[seriesKey];
     }
     if (Object.keys(timeSeries).length === 0) delete result.time_series;
@@ -334,10 +344,8 @@ function filterStatisticsPanels(result: Record<string, unknown>, allowed: Set<st
   result.field_distributions = (
     (result.field_distributions as Array<{ field: { key: string } }>) ?? []
   ).filter((panel) => allowed.has(fieldPanelKey(panel.field.key)));
-  if (
-    result.field_histogram &&
-    !allowed.has(fieldPanelKey(String((result.field_histogram as { field?: string }).field)))
-  ) {
+  const histogram = result.field_histogram as { field?: string } | undefined;
+  if (histogram && !allowed.has(fieldPanelKey(String(histogram.field)))) {
     delete result.field_histogram;
   }
 }
