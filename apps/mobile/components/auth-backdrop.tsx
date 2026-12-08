@@ -20,13 +20,13 @@ const MARK_OVERHANG = 100;
 /** One way of the mark's idle drift: slow enough not to pull the eye from the form. */
 const DRIFT_MS = 6000;
 
-/** Sky blue in light mode, dark enough all the way for the white text on it. */
-const SKY = ["rgb(42, 128, 214)", "rgb(37, 108, 196)", "rgb(32, 88, 170)"];
+/** The same blue to violet wash, a few shades lighter and bluer in light mode. */
+const DAY = ["rgb(32, 86, 164)", "rgb(48, 64, 138)", "rgb(48, 48, 112)"];
 
 /** The signed-out wash at the top, at 55 % and at the bottom edge. */
 export function useAuthStops() {
   const dim = useColorScheme() === "dark";
-  return dim ? backdropStops("talk", true) : SKY;
+  return dim ? backdropStops("talk", true) : DAY;
 }
 
 /** The wash, with the app's mark large and faint in a top corner it travels between. */
