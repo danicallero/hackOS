@@ -218,7 +218,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
   r.post(
     "/api/responses/:responseId/decide",
     {
-      preHandler: requireCapability(CAPABILITIES.APPLICATIONS_DECIDE),
+      preHandler: [requireCapability(CAPABILITIES.APPLICATIONS_DECIDE), idempotencyGuard],
       config: capability(CAPABILITIES.APPLICATIONS_DECIDE),
       schema: {
         summary: "Record an internal decision",
@@ -260,7 +260,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
   r.post(
     "/api/responses/:responseId/send-decision",
     {
-      preHandler: requireCapability(CAPABILITIES.APPLICATIONS_DECIDE),
+      preHandler: [requireCapability(CAPABILITIES.APPLICATIONS_DECIDE), idempotencyGuard],
       config: capability(CAPABILITIES.APPLICATIONS_DECIDE),
       schema: {
         summary: "Send a decision to the applicant",
@@ -426,7 +426,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
   r.post(
     "/api/responses/:responseId/revoke-spot",
     {
-      preHandler: requireCapability(CAPABILITIES.APPLICATIONS_DECIDE),
+      preHandler: [requireCapability(CAPABILITIES.APPLICATIONS_DECIDE), idempotencyGuard],
       config: capability(CAPABILITIES.APPLICATIONS_DECIDE),
       schema: {
         summary: "Revoke an accepted or confirmed spot",
@@ -490,7 +490,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
   r.post(
     "/api/responses/:responseId/revert-decision",
     {
-      preHandler: requireCapability(CAPABILITIES.APPLICATIONS_DECIDE),
+      preHandler: [requireCapability(CAPABILITIES.APPLICATIONS_DECIDE), idempotencyGuard],
       config: capability(CAPABILITIES.APPLICATIONS_DECIDE),
       schema: {
         summary: "Revert a decision",
@@ -575,7 +575,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
   r.post(
     "/api/responses/batch/decide",
     {
-      preHandler: requireCapability(CAPABILITIES.APPLICATIONS_DECIDE),
+      preHandler: [requireCapability(CAPABILITIES.APPLICATIONS_DECIDE), idempotencyGuard],
       config: capability(CAPABILITIES.APPLICATIONS_DECIDE),
       schema: {
         summary: "Batch internal decision",
@@ -612,7 +612,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
   r.post(
     "/api/responses/batch/send-decision",
     {
-      preHandler: requireCapability(CAPABILITIES.APPLICATIONS_DECIDE),
+      preHandler: [requireCapability(CAPABILITIES.APPLICATIONS_DECIDE), idempotencyGuard],
       config: capability(CAPABILITIES.APPLICATIONS_DECIDE),
       schema: {
         summary: "Batch send never-sent decisions",
@@ -666,7 +666,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
   r.post(
     "/api/responses/batch/revert-decision",
     {
-      preHandler: requireCapability(CAPABILITIES.APPLICATIONS_DECIDE),
+      preHandler: [requireCapability(CAPABILITIES.APPLICATIONS_DECIDE), idempotencyGuard],
       config: capability(CAPABILITIES.APPLICATIONS_DECIDE),
       schema: {
         summary: "Batch revert decisions",
@@ -704,7 +704,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
   r.post(
     "/api/responses/batch/revoke-spot",
     {
-      preHandler: requireCapability(CAPABILITIES.APPLICATIONS_DECIDE),
+      preHandler: [requireCapability(CAPABILITIES.APPLICATIONS_DECIDE), idempotencyGuard],
       config: capability(CAPABILITIES.APPLICATIONS_DECIDE),
       schema: {
         summary: "Batch revoke spots",

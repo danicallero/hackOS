@@ -133,7 +133,7 @@ export function registerConfirmRoutes(app: FastifyInstance): void {
   r.post(
     "/api/responses/:responseId/confirm",
     {
-      preHandler: requireCapability(CAPABILITIES.APPLICATIONS_CONFIRM_OVERRIDE),
+      preHandler: [requireCapability(CAPABILITIES.APPLICATIONS_CONFIRM_OVERRIDE), idempotencyGuard],
       config: routeAccess({
         kind: "capability",
         capability: CAPABILITIES.APPLICATIONS_CONFIRM_OVERRIDE,
@@ -162,7 +162,7 @@ export function registerConfirmRoutes(app: FastifyInstance): void {
   r.post(
     "/api/responses/:responseId/decline",
     {
-      preHandler: requireCapability(CAPABILITIES.APPLICATIONS_CONFIRM_OVERRIDE),
+      preHandler: [requireCapability(CAPABILITIES.APPLICATIONS_CONFIRM_OVERRIDE), idempotencyGuard],
       config: routeAccess({
         kind: "capability",
         capability: CAPABILITIES.APPLICATIONS_CONFIRM_OVERRIDE,
