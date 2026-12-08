@@ -676,6 +676,15 @@ describe("Networking profile safe areas and native controls (H55, #935)", () => 
       mockNativeHeader = false;
     }
   });
+  test("previews the pending card without saving it", async () => {
+    mockApiFetch.mockResolvedValue({ ...shared, directoryVisible: false });
+    await renderMobile(<NetworkingProfileRoute />);
+    await fireEvent.press(await screen.findByText("networkingPreview"));
+    expect(screen.queryByLabelText("networkingShare")).toBeNull();
+    expect(mockApiFetch.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
+    await fireEvent.press(screen.getByRole("button", { name: "networkingEdit" }));
+    expect(screen.getByLabelText("networkingShare")).toBeTruthy();
+  });
   test("wide networking content fills its presentation instead of a leading form column", async () => {
     const dimensions = jest
       .spyOn(require("react-native"), "useWindowDimensions")

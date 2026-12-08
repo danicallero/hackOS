@@ -914,6 +914,7 @@
   "networkingGithubLinkError": "Non se puido vincular GitHub.",
   "networkingTitle": "Perfil de networking",
   "networkingEdit": "Editar perfil",
+  "networkingPreview": "Ver o que verán",
   "networkingCvUpload": "Subir CV",
   "networkingCvReplace": "Cambiar CV",
   "networkingCvRemove": "Quitar CV",

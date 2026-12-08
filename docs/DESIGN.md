@@ -1769,7 +1769,9 @@ architecture: [`mobile.md`](./mobile.md).**
   symbol drifts like the signed-out mark.
   Rejected answers use `ErrorToast`. Answering "No restrictions"
   removes the food options. It only scrolls when the step does not fit.
-- **The networking profile sheet wears the same wash**: translucent cards, white
+- **The networking profile is a full screen like the activity editor**, on the
+  same wash: a docked button previews the pending card as scanners will see it,
+  translucent cards, white
   text and actions (the accent blue does not read on it) and the drifting
   symbol. Dark appearance applies only while a washed screen is focused
   (`use-dark-appearance.ts`).

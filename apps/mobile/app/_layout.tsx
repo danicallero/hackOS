@@ -57,7 +57,7 @@ import { registerForPushNotifications } from "@/lib/push";
 import { useRouterTabBarInsets } from "@/lib/router-tabs-inset";
 import { useOrientationPolicy } from "@/lib/screen-orientation";
 import { startPersonalEventStream, subscribeToServerEvent } from "@/lib/server-events";
-import { sideRegionForInsets, useSideRegion } from "@/lib/side-region";
+import { sideRegionForInsets } from "@/lib/side-region";
 import { canScanActivities, canUseHelpDesk, isOperator } from "@/lib/tabs";
 import { useUpgradeRequired } from "@/lib/upgrade-required";
 import { useHelperPreparationAccess } from "@/lib/use-helper-preparation-access";
@@ -613,11 +613,6 @@ function RootLayoutNav({
   const colorScheme = useColorScheme();
   const { t } = useLocale();
   const safeInsets = useSideInsets();
-  const sideRegion = useSideRegion();
-  const networkingPresentation =
-    process.env.EXPO_OS === "ios" && sideRegion.edge
-      ? ({ presentation: "fullScreenModal" } as const)
-      : sheetPresentation;
   const { refetch } = useMeContext();
   const showRestoringSession = useDelayedVisibility(!me && loading, 500);
   const canEnterApp = canEnterMobileApp(authenticated, me?.hasEventAccess);
@@ -872,7 +867,7 @@ function RootLayoutNav({
             options={{
               contentStyle: noSidePadding,
               headerShown: process.env.EXPO_OS === "ios" && isRealLiquidGlassAvailable(),
-              ...networkingPresentation,
+              presentation: "fullScreenModal",
             }}
           />
         </Stack.Protected>
