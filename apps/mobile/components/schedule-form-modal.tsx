@@ -15,7 +15,7 @@ import {
   useColorScheme,
   View,
 } from "react-native";
-import { ActivityBackdrop, activityColors } from "@/components/activity-hero";
+import { ActivityBackdrop, ActivityHero } from "@/components/activity-hero";
 import { CrossFade } from "@/components/cross-fade";
 import { DateTimeField, DateTimeValueRow } from "@/components/date-time-field";
 import { EntityPicker, type PickerEntity, personEntity } from "@/components/entity-picker";
@@ -43,7 +43,6 @@ import { eventDayKey } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import {
   type AdminScheduleItem,
-  activityKindSymbol,
   addScheduleOwner,
   fetchScheduleAudienceRoles,
   fetchScheduleOwnerCandidates,
@@ -94,39 +93,6 @@ function InlineRow({ label, children }: { label: string; children: ReactNode }) 
         {children}
       </View>
     </View>
-  );
-}
-
-/** Luma's cover square, drawn from the category: its colours and its mark, eased between kinds. */
-function CategoryCover({ type }: { type: string | null }) {
-  return (
-    <CrossFade
-      render={(kind) => {
-        const [from, to] = activityColors(kind);
-        return (
-          <View
-            accessible={false}
-            style={{
-              alignItems: "center",
-              aspectRatio: 1,
-              borderCurve: "continuous",
-              borderRadius: radius.container,
-              experimental_backgroundImage: `linear-gradient(135deg, ${from} 0%, ${to} 100%)`,
-              justifyContent: "center",
-            }}
-          >
-            <SymbolView
-              accessible={false}
-              name={activityKindSymbol(kind)}
-              size={96}
-              tintColor="rgba(255,255,255,0.92)"
-            />
-          </View>
-        );
-      }}
-      style={{ alignSelf: "center", aspectRatio: 1, width: "62%" }}
-      value={type}
-    />
   );
 }
 
@@ -741,7 +707,14 @@ export function ScheduleFormModal({
     <FormModalShell
       ambient={
         <CrossFade
-          render={(type) => <ActivityBackdrop dark={dark} type={type} />}
+          render={(type) => (
+            <>
+              <ActivityBackdrop dark={dark} type={type} />
+              <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}>
+                <ActivityHero dark={dark} type={type} />
+              </View>
+            </>
+          )}
           style={StyleSheet.absoluteFill}
           value={values.type}
         />
@@ -775,8 +748,6 @@ export function ScheduleFormModal({
           </Text>
         </View>
       ) : null}
-
-      <CategoryCover type={values.type} />
 
       <GlassSection>
         <View style={{ alignItems: "flex-start", flexDirection: "row", paddingRight: space.sm }}>
