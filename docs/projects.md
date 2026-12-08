@@ -101,7 +101,8 @@ visibility on each request.
 Multipart `POST /api/me/projects/:id/uploads?fieldKey=...` sniffs PNG/JPEG/WebP
 or PDF bytes, enforces field type/size limits and writes an idempotent project
 object key. Images receive WebP thumbnails. File answers are objectKey strings;
-the DTO's `files` array provides authorized original/thumbnail URLs.
+the DTO's `files` array provides authorized original/thumbnail URLs. The read
+route's `thumbnail` query accepts only `true` or `false`; `false` serves the original.
 Storage keys alone grant no access. Project deletion removes its storage prefix;
 H54 inventories originals and thumbnails uploaded by the removed subject before
 scrubbing database memberships and consent.

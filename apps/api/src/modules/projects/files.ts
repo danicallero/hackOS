@@ -119,7 +119,13 @@ export function registerProjectFileRoutes(app: FastifyInstance) {
       ...publicRead,
       schema: {
         params,
-        querystring: z.object({ key: z.string(), thumbnail: z.coerce.boolean().default(false) }),
+        querystring: z.object({
+          key: z.string(),
+          thumbnail: z
+            .enum(["true", "false"])
+            .default("false")
+            .transform((v) => v === "true"),
+        }),
         summary: "Read project file",
         description:
           "Authorizes each download through project visibility; copied storage keys confer no access (#1007,#1008).",
