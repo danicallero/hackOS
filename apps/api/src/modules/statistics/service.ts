@@ -347,25 +347,29 @@ function mergeFieldDistributions(snapshots: Snapshot[]): DistributionSnapshot[] 
   return [...distributions.values()];
 }
 
+function submittedCount(counts: Record<string, number>): number {
+  return Object.entries(counts).reduce(
+    (total, [status, count]) => total + (status === "draft" ? 0 : count),
+    0,
+  );
+}
+
 function buildOverview(
   snapshots: Snapshot[],
   counts: Record<string, number>,
 ): Record<string, unknown> {
   const metrics = sumOverviewMetrics(snapshots);
-  const submitted = Object.entries(counts).reduce(
-    (total, [status, count]) => total + (status === "draft" ? 0 : count),
-    0,
-  );
-  const confirmed = Number(metrics.confirmed ?? 0);
-  const sent = Number(metrics.sent ?? 0);
+  const metric = (key: string, fallback = 0) => Number(metrics[key] ?? fallback);
+  const confirmed = metric("confirmed");
+  const sent = metric("sent");
   return {
-    submitted,
+    submitted: submittedCount(counts),
     confirmed,
-    rejected: Number(metrics.rejected ?? counts.rejected ?? 0),
-    declined: Number(metrics.declined ?? counts.declined ?? 0),
-    left_waitlist: Number(metrics.left_waitlist ?? 0),
-    expired_confirmations: Number(metrics.expired_confirmations ?? 0),
-    still_able_to_confirm: Number(metrics.still_able_to_confirm ?? 0),
+    rejected: metric("rejected", counts.rejected),
+    declined: metric("declined", counts.declined),
+    left_waitlist: metric("left_waitlist"),
+    expired_confirmations: metric("expired_confirmations"),
+    still_able_to_confirm: metric("still_able_to_confirm"),
     confirmation_rate: sent > 0 ? confirmed / sent : null,
     average_confirmation_time_hours: weightedAverageConfirmationHours(snapshots),
   };
