@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { StyleSheet, useWindowDimensions } from "react-native";
+import { Platform, StyleSheet, useWindowDimensions } from "react-native";
 import Animated, {
   Easing,
   interpolate,
@@ -12,6 +12,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import { FullWindowOverlay } from "react-native-screens";
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
 import {
   ISO_NODE_RADIUS,
@@ -53,7 +54,10 @@ function hexagon(cx: number, cy: number, width: number) {
 
 export function SignInReveal() {
   const reveal = useSignInReveal();
-  return reveal ? <Cover ready={reveal.ready} /> : null;
+  if (!reveal) return null;
+  const cover = <Cover ready={reveal.ready} />;
+  // Onboarding is a native modal, which iOS would otherwise present over the cover.
+  return Platform.OS === "ios" ? <FullWindowOverlay>{cover}</FullWindowOverlay> : cover;
 }
 
 function Cover({ ready }: { ready: boolean }) {

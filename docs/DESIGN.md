@@ -1750,7 +1750,8 @@ architecture: [`mobile.md`](./mobile.md).**
   (`assets/images/iso-strokes.ts`). It flies past the edges while its hexagon
   opens as a window onto the first screen. The
   screen loads behind the cover, which waits for its data (6 s at most), so there
-  is no loading state after the transition. Reduce Motion crossfades.
+  is no loading state after the transition. The cover sits above modals, so a
+  pending onboarding is what the window opens onto. Reduce Motion crossfades.
 - **The launch screen is that cover at rest**: the white mark, 190 pt wide, on the
   wash's middle colour (`expo-splash-screen` in `app.json`).
 - **Update required** uses the sign-in backdrop, drifting mark included: Emilia
