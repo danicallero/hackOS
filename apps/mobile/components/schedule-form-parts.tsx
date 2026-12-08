@@ -318,6 +318,8 @@ export function ChoiceGroup({ children }: { children: ReactNode }) {
   );
 }
 
+const CONFIRM_HEIGHT = 52;
+
 /**
  * Luma's option sheet: a round glyph, a bold title, an optional one-line consequence, the
  * choices in grouped cards and a full-width Confirm. Choices apply as they are made, so Confirm
@@ -325,15 +327,15 @@ export function ChoiceGroup({ children }: { children: ReactNode }) {
  * creator keeps its place underneath.
  */
 export function OptionSheet({
-  backdrop,
+  tint,
   icon,
   title,
   explanation,
   onClose,
   children,
 }: {
-  /** The category's wash, letting the sheet's glass show through it. */
-  backdrop: ReactNode;
+  /** A translucent wash of the category over the sheet's glass. */
+  tint: string;
   icon: SymbolName;
   title: string;
   explanation?: string;
@@ -342,13 +344,13 @@ export function OptionSheet({
 }) {
   const body = (
     <InkContext.Provider value={BACKDROP_INK}>
-      <View
-        pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { opacity: process.env.EXPO_OS === "ios" ? 0.86 : 1 }]}
+      <OptionSheetBody
+        icon={icon}
+        title={title}
+        explanation={explanation}
+        onClose={onClose}
+        tint={tint}
       >
-        {backdrop}
-      </View>
-      <OptionSheetBody icon={icon} title={title} explanation={explanation} onClose={onClose}>
         {children}
       </OptionSheetBody>
     </InkContext.Provider>
@@ -395,24 +397,30 @@ function OptionSheetBody({
   explanation,
   onClose,
   children,
+  tint,
 }: {
   icon: SymbolName;
   title: string;
   explanation?: string;
   onClose: () => void;
   children: ReactNode;
+  tint: string;
 }) {
   const ink = useInk();
   const { t } = useLocale();
   const insets = useSafeAreaInsets();
+  const confirmBottom = Math.max(space.lg, insets.bottom);
   return (
-    <View style={{ flex: 1 }}>
+    // iOS's form sheet only sizes a scroll view that is its first native child, with at most one
+    // sibling, and draws an empty sheet otherwise: no wrapper, one overlay for what is pinned.
+    <>
       <ScrollView
         keyboardShouldPersistTaps="handled"
+        style={{ backgroundColor: tint, flex: 1 }}
         contentContainerStyle={{
           gap: space.xl,
           padding: space.lg,
-          paddingBottom: space.xl,
+          paddingBottom: confirmBottom + CONFIRM_HEIGHT + space.lg,
           paddingTop: space.xl,
         }}
       >
@@ -439,9 +447,7 @@ function OptionSheetBody({
         </View>
         {children}
       </ScrollView>
-      <View
-        style={{ paddingBottom: Math.max(space.lg, insets.bottom), paddingHorizontal: space.lg }}
-      >
+      <View collapsable={false} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
         <PressableFeedback
           accessibilityLabel={t("confirm")}
           accessibilityRole="button"
@@ -451,8 +457,12 @@ function OptionSheetBody({
             alignItems: "center",
             backgroundColor: colors.onBackdrop,
             borderRadius: radius.full,
+            bottom: confirmBottom,
             justifyContent: "center",
-            minHeight: 52,
+            left: space.lg,
+            minHeight: CONFIRM_HEIGHT,
+            position: "absolute",
+            right: space.lg,
           }}
         >
           <Text
@@ -465,17 +475,17 @@ function OptionSheetBody({
             {t("confirm")}
           </Text>
         </PressableFeedback>
+        <FloatingGlassButton
+          top={space.lg}
+          side="right"
+          icon="xmark"
+          colorScheme={ink.scheme}
+          tintColor={ink.label}
+          accessibilityLabel={t("close")}
+          onPress={onClose}
+        />
       </View>
-      <FloatingGlassButton
-        top={space.lg}
-        side="right"
-        icon="xmark"
-        colorScheme={ink.scheme}
-        tintColor={ink.label}
-        accessibilityLabel={t("close")}
-        onPress={onClose}
-      />
-    </View>
+    </>
   );
 }
 

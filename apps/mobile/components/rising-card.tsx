@@ -3,15 +3,17 @@ import { createContext, type ReactElement, type ReactNode, useContext, useEffect
 import { StyleSheet, useWindowDimensions } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, {
-  Easing,
   interpolate,
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
-  withTiming,
 } from "react-native-reanimated";
+import { rubberBand, shouldDismissCard } from "@/lib/card-dismiss";
 import { colors, radius } from "@/theme";
+
+const SETTLE = { dampingRatio: 0.88, duration: 420 };
+const STRETCH_LIMIT = 80;
 
 const DragContext = createContext<ReturnType<typeof Gesture.Pan> | null>(null);
 
@@ -38,32 +40,47 @@ export function RisingCard({
 }) {
   const { height } = useWindowDimensions();
   const offset = useSharedValue(height);
+  const grabbedAt = useSharedValue(0);
+  const releaseVelocity = useSharedValue(0);
 
   useEffect(() => {
     if (!closing) {
       offset.value = withSpring(0, { dampingRatio: 0.88, duration: 520 });
       return;
     }
-    offset.value = withTiming(
+    // The spring starts at the finger's speed, so a flick carries on without a stall.
+    offset.value = withSpring(
       height,
-      { duration: 260, easing: Easing.in(Easing.cubic) },
+      { dampingRatio: 1, duration: 380, overshootClamping: true, velocity: releaseVelocity.value },
       (finished) => {
         if (finished) runOnJS(onClosed)();
       },
     );
-  }, [closing, height, offset, onClosed]);
+  }, [closing, height, offset, onClosed, releaseVelocity]);
 
   const drag = Gesture.Pan()
-    .activeOffsetY(8)
-    .onUpdate(({ translationY }) => {
-      offset.value = Math.max(0, translationY);
+    .activeOffsetY([-8, 8])
+    .onStart(() => {
+      grabbedAt.value = offset.value;
     })
-    .onEnd(({ translationY, velocityY }) => {
-      if (translationY > 140 || velocityY > 800) runOnJS(onDismiss)();
-      else offset.value = withSpring(0, { dampingRatio: 0.88, duration: 360 });
+    .onUpdate(({ translationY }) => {
+      const next = grabbedAt.value + translationY;
+      offset.value = next < 0 ? -rubberBand(-next, STRETCH_LIMIT) : next;
+    })
+    .onEnd(({ velocityY }) => {
+      if (shouldDismissCard(offset.value, velocityY, height)) {
+        releaseVelocity.value = velocityY;
+        runOnJS(onDismiss)();
+      } else {
+        offset.value = withSpring(0, { ...SETTLE, velocity: velocityY });
+      }
     });
 
-  const card = useAnimatedStyle(() => ({ transform: [{ translateY: offset.value }] }));
+  // Pulled up, the card grows instead of lifting off the bottom edge.
+  const card = useAnimatedStyle(() => ({
+    marginTop: Math.min(0, offset.value),
+    transform: [{ translateY: Math.max(0, offset.value) }],
+  }));
   const scrim = useAnimatedStyle(() => ({
     opacity: interpolate(offset.value, [0, height], [0.25, 0], "clamp"),
   }));

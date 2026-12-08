@@ -62,6 +62,12 @@ export function ActivityBackdrop({
   );
 }
 
+/** The category's hue as a darkening wash, thin enough for a sheet's glass to show through. */
+export function activityTint(type: string | null, opacity: number) {
+  const [a] = MESH[toActivityKind(type) ?? DEFAULT_ACTIVITY_KIND];
+  return mix(a, 0, 0.3).replace("rgb(", "rgba(").replace(")", `, ${opacity})`);
+}
+
 /** The category's two leading hues, for marks drawn on the page. */
 export function activityColors(type: string | null): [string, string] {
   const [a, b] = MESH[toActivityKind(type) ?? DEFAULT_ACTIVITY_KIND];

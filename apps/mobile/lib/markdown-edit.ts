@@ -29,20 +29,26 @@ export function toggleWrap(text: string, { start, end }: Selection, marker: stri
   };
 }
 
-/** Turns the selection into a link whose address is left selected, ready to type over. */
+/**
+ * Turns the selection into a link whose address is left selected, ready to type over; with nothing
+ * selected the cursor waits for the link's text.
+ */
 export function insertLink(text: string, { start, end }: Selection): TextEdit {
   const address = "https://";
   const label = text.slice(start, end);
   const prefix = `${text.slice(0, start)}[${label}](`;
   return {
     text: `${prefix}${address})${text.slice(end)}`,
-    selection: { start: prefix.length, end: prefix.length + address.length },
+    selection:
+      start === end
+        ? { start: start + 1, end: start + 1 }
+        : { start: prefix.length, end: prefix.length + address.length },
   };
 }
 
 /** The lines the selection touches, as [from, to) offsets into the text. */
 function lineRange(text: string, { start, end }: Selection): Selection {
-  const from = text.lastIndexOf("\n", start - 1) + 1;
+  const from = start === 0 ? 0 : text.lastIndexOf("\n", start - 1) + 1;
   const next = text.indexOf("\n", end);
   return { start: from, end: next === -1 ? text.length : next };
 }
@@ -55,10 +61,15 @@ function rewriteLines(
   const range = lineRange(text, selection);
   const lines = text.slice(range.start, range.end).split("\n");
   const next = rewrite(lines).join("\n");
-  return {
-    text: text.slice(0, range.start) + next + text.slice(range.end),
-    selection: { start: range.start, end: range.start + next.length },
-  };
+  const edited = text.slice(0, range.start) + next + text.slice(range.end);
+  if (selection.start !== selection.end) {
+    return { text: edited, selection: { start: range.start, end: range.start + next.length } };
+  }
+  // A bare cursor stays on the same character, and never lands inside the new marker.
+  const contentStart = range.start + next.length - stripMarkers(next).length;
+  const shifted = selection.start + next.length - (range.end - range.start);
+  const caret = Math.max(contentStart, shifted);
+  return { text: edited, selection: { start: caret, end: caret } };
 }
 
 const stripMarkers = (line: string) =>

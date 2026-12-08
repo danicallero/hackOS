@@ -7,7 +7,7 @@ import type { Language } from "@hackos/shared/locale";
 import { roleAudienceId } from "@hackos/shared/schedule-form";
 import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { LayoutAnimation, type ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { ActivityBackdrop, ActivityHero } from "@/components/activity-hero";
+import { ActivityBackdrop, ActivityHero, activityTint } from "@/components/activity-hero";
 import { CrossFade } from "@/components/cross-fade";
 import { DateTimeField, DateTimeValueRow } from "@/components/date-time-field";
 import { EntityPicker, type PickerEntity, personEntity } from "@/components/entity-picker";
@@ -602,7 +602,8 @@ export function ScheduleFormModal({
     />
   );
 
-  const sheetBackdrop = <ActivityBackdrop dark rich type={values.type} />;
+  // Android's modal has no glass behind it, so its wash is solid.
+  const sheetTint = activityTint(values.type, process.env.EXPO_OS === "ios" ? 0.6 : 1);
 
   const sheets = (
     <>
@@ -620,7 +621,7 @@ export function ScheduleFormModal({
 
       {sheet === "audience" ? (
         <OptionSheet
-          backdrop={sheetBackdrop}
+          tint={sheetTint}
           icon="person.2"
           title={t("scheduleFilterAudience")}
           onClose={() => setSheet(null)}
@@ -640,7 +641,7 @@ export function ScheduleFormModal({
 
       {sheet === "publishing" ? (
         <OptionSheet
-          backdrop={sheetBackdrop}
+          tint={sheetTint}
           icon="globe"
           title={t("schedulePublishingLabel")}
           onClose={() => setSheet(null)}
@@ -695,7 +696,7 @@ export function ScheduleFormModal({
 
       {sheet === "attendance" ? (
         <OptionSheet
-          backdrop={sheetBackdrop}
+          tint={sheetTint}
           icon="person.crop.circle.badge.checkmark"
           title={t("scheduleRsvpAsk")}
           onClose={() => setSheet(null)}

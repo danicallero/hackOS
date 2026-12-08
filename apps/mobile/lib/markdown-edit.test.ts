@@ -32,6 +32,32 @@ describe("markdown editing", () => {
     expect(toggleHeading("one\n# two", { start: 5, end: 5 }, 1).text).toBe("one\ntwo");
   });
 
+  it("keeps a bare cursor on its character, without selecting the line", () => {
+    const caret = { start: 7, end: 7 };
+    const listed = toggleList("one\ntwo", caret, false);
+    expect(listed).toEqual({ text: "one\n- two", selection: { start: 9, end: 9 } });
+    const heading = toggleHeading(listed.text, listed.selection, 1);
+    expect(heading).toEqual({ text: "one\n# two", selection: { start: 9, end: 9 } });
+    expect(toggleHeading(heading.text, heading.selection, 1)).toEqual({
+      text: "one\ntwo",
+      selection: caret,
+    });
+  });
+
+  it("puts the cursor after the marker on an empty first line", () => {
+    expect(toggleList("\nb", { start: 0, end: 0 }, false)).toEqual({
+      text: "- \nb",
+      selection: { start: 2, end: 2 },
+    });
+  });
+
+  it("leaves the cursor in the text of an empty link", () => {
+    expect(insertLink("", { start: 0, end: 0 })).toEqual({
+      text: "[](https://)",
+      selection: { start: 1, end: 1 },
+    });
+  });
+
   it("numbers every selected line and removes the list when all are listed", () => {
     const numbered = toggleList("a\nb\nc", { start: 0, end: 5 }, true);
     expect(numbered.text).toBe("1. a\n2. b\n3. c");

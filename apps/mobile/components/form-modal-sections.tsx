@@ -1,13 +1,6 @@
 import { Stack } from "expo-router/stack";
 import { type ReactNode, type Ref, useState } from "react";
-import {
-  ScrollView,
-  type ScrollViewProps,
-  StyleSheet,
-  Text,
-  View,
-  type ViewStyle,
-} from "react-native";
+import { ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
@@ -63,8 +56,7 @@ export function FormModalShell({
   const ink = immersive ? BACKDROP_INK : pageInk;
   const form = (
     <>
-      <PullDownScrollView
-        onPullDown={immersive ? onClose : undefined}
+      <ScrollView
         alwaysBounceVertical
         scrollEnabled={!dragging}
         ref={scrollRef}
@@ -100,7 +92,7 @@ export function FormModalShell({
         <SortableScrollLock.Provider value={setDragging}>
           <InkContext.Provider value={ink}>{placeholder ?? children}</InkContext.Provider>
         </SortableScrollLock.Provider>
-      </PullDownScrollView>
+      </ScrollView>
 
       {nativeHeader ? (
         <>
@@ -162,26 +154,6 @@ export function FormModalShell({
         <AdaptiveFrame>{content}</AdaptiveFrame>
       </GestureHandlerRootView>
     </SheetModal>
-  );
-}
-
-/** Releasing a pull past the top closes the card, as dragging its header does. */
-function PullDownScrollView({
-  onPullDown,
-  ...props
-}: ScrollViewProps & { onPullDown?: () => void; ref?: Ref<ScrollView> }) {
-  const dismiss = useSheetDismiss();
-  return (
-    <ScrollView
-      {...props}
-      onScrollEndDrag={
-        onPullDown
-          ? ({ nativeEvent }) => {
-              if (nativeEvent.contentOffset.y < -90) (dismiss ?? onPullDown)();
-            }
-          : undefined
-      }
-    />
   );
 }
 
