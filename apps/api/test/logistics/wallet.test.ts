@@ -730,17 +730,31 @@ describe("H28 Apple Wallet PassKit", () => {
     expect(changed.rawPayload.subarray(0, 4).toString("hex")).toBe("504b0304");
   });
 
-  it("refuses a badge pass until a badge is assigned (H28)", async () => {
+  it("stops refreshing a badge pass once its holder loses the badge (H28)", async () => {
+    const { PASS_TYPE_IDENTIFIER } = await import("../../src/modules/logistics/wallet-passes.js");
+    const { pool } = await import("../../src/db/pool.js");
     const uid = await createUser();
     const { grantAttendeeRole } = await import("../helpers.js");
     await grantAttendeeRole(uid, "participant");
-    const res = await app.inject({
+    await assignBadge(uid, "BADGE-GONE");
+    const issued = await app.inject({
       method: "GET",
       url: "/api/me/wallet/apple/badge.pkpass",
       headers: asUser(uid),
     });
-    expect(res.statusCode).toBe(400);
-    expect(res.json().error.message).toBe("Badge not assigned");
+    expect(issued.statusCode).toBe(200);
+    const pass = await pool.query(
+      `SELECT serial_number, authentication_token FROM wallet_passes WHERE user_id = $1`,
+      [uid],
+    );
+    await pool.query(`UPDATE users SET badge_id = NULL WHERE id = $1`, [uid]);
+    const refresh = await app.inject({
+      method: "GET",
+      url: `/api/wallet/apple/v1/passes/${PASS_TYPE_IDENTIFIER}/${pass.rows[0].serial_number}`,
+      headers: { authorization: `ApplePass ${pass.rows[0].authentication_token}` },
+    });
+    expect(refresh.statusCode).toBe(400);
+    expect(refresh.json().error.message).toBe("Badge not assigned");
   });
 
   it("omits the ticket header date when the event has no start time (H28)", async () => {
