@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
-import { useWindowDimensions } from "react-native";
+import { useColorScheme, useWindowDimensions } from "react-native";
 import Animated, {
   Easing,
   interpolate,
@@ -24,6 +24,7 @@ const DRIFT_MS = 6000;
 export function AuthBackdrop({ markSide }: { markSide: "left" | "right" }) {
   const { width } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
+  const dim = useColorScheme() === "dark";
   const side = useSharedValue(markSide === "right" ? 1 : 0);
 
   useEffect(() => {
@@ -58,7 +59,7 @@ export function AuthBackdrop({ markSide }: { markSide: "left" | "right" }) {
   return (
     <>
       <StatusBar style="light" />
-      <ActivityBackdrop type="talk" dark rich />
+      <ActivityBackdrop type="talk" dark rich={!dim} />
       <Animated.View
         pointerEvents="none"
         style={[{ left: 0, position: "absolute", top: -30 }, mark]}
@@ -67,7 +68,7 @@ export function AuthBackdrop({ markSide }: { markSide: "left" | "right" }) {
           accessible={false}
           contentFit="contain"
           source={require("@/assets/images/iso.svg")}
-          style={{ height: 330, opacity: 0.09, width: MARK_WIDTH }}
+          style={{ height: 330, opacity: dim ? 0.06 : 0.09, width: MARK_WIDTH }}
           tintColor={colors.onBackdrop as string}
         />
       </Animated.View>

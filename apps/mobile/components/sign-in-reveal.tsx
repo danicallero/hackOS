@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { StyleSheet, useWindowDimensions } from "react-native";
+import { StyleSheet, useColorScheme, useWindowDimensions } from "react-native";
 import Animated, {
   Easing,
   interpolate,
@@ -59,6 +59,7 @@ export function SignInReveal() {
 function Cover({ ready }: { ready: boolean }) {
   const { width, height } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
+  const dim = useColorScheme() === "dark";
   const [held, setHeld] = useState(false);
   const [covered, setCovered] = useState(false);
   const [settled, setSettled] = useState(false);
@@ -135,7 +136,7 @@ function Cover({ ready }: { ready: boolean }) {
   const fade = useAnimatedStyle(() => ({
     opacity: reducedMotion ? appear.value * (1 - open.value) : appear.value,
   }));
-  const [top, middle, bottom] = backdropStops("talk", true, true);
+  const [top, middle, bottom] = backdropStops("talk", true, !dim);
 
   return (
     <Animated.View

@@ -1722,7 +1722,8 @@ architecture: [`mobile.md`](./mobile.md).**
   matching `on…Surface` token; the base tone is for a tinted mark on the
   ordinary page background.
 - Mobile authentication (H4) shares the activity editor's language: the dark
-  category wash (`ActivityBackdrop`, in both appearances) with the app mark large
+  category wash (`ActivityBackdrop`, dark in both appearances and deeper in dark
+  mode, as are the entry cover and the launch screen) with the app mark large
   and faint in a top corner. The wash stays still between the flow's screens:
   only the content slides, and the mark travels from the right corner (sign-in)
   to the left one (recovery). Recovery screens are also left
