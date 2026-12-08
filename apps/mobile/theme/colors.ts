@@ -86,6 +86,12 @@ const SPECS = {
     android: () => schemeHex("#c6c6c8", "#38383a"),
     web: "#d1d1d6",
   },
+  /** Translucent card over a frosted sheet: tints the material instead of covering it. */
+  glassCard: {
+    ios: () => iosDynamic("rgba(120, 120, 128, 0.14)", "rgba(255, 255, 255, 0.14)"),
+    android: () => schemeHex("#ffffff", "#1c1c1e"),
+    web: "#ffffff",
+  },
   /** Pointer hover wash for `row` controls (iPad/Mac pointer, Android mouse). */
   hover: {
     ios: () => Color.ios.quaternarySystemFill,

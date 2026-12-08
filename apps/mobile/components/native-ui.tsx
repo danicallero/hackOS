@@ -1,5 +1,5 @@
 import Stack from "expo-router/stack";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import {
   type ColorValue,
   Platform,
@@ -41,6 +41,15 @@ import { colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
 import { androidHeaderShadow, noTextShadow } from "@/theme/android-header";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, CHROME_MIN_FONT_SCALE } from "@/theme/dynamic-type";
 
+/**
+ * What a grouped card is filled with, and what its swipeable rows are filled with. Frosted sheets
+ * provide a translucent tint for the card and clear rows, so the tint is not applied twice.
+ */
+export const CardSurface = createContext<{ card: ColorValue; row: ColorValue }>({
+  card: colors.surface,
+  row: colors.surface,
+});
+
 export function Section({
   title,
   footer,
@@ -50,6 +59,7 @@ export function Section({
   footer?: string;
   children: ReactNode;
 }) {
+  const { card } = useContext(CardSurface);
   return (
     <View style={{ gap: 8 }}>
       {title ? (
@@ -67,7 +77,7 @@ export function Section({
       ) : null}
       <View
         style={{
-          backgroundColor: colors.surface,
+          backgroundColor: card,
           borderCurve: "continuous",
           borderRadius: radius.container,
           overflow: "hidden",

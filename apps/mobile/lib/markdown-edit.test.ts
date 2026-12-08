@@ -1,0 +1,59 @@
+import { insertLink, styledRuns, toggleHeading, toggleList, toggleWrap } from "@/lib/markdown-edit";
+
+describe("markdown editing", () => {
+  it("wraps a selection and unwraps it again", () => {
+    const bold = toggleWrap("say hello now", { start: 4, end: 9 }, "**");
+    expect(bold.text).toBe("say **hello** now");
+    expect(toggleWrap(bold.text, bold.selection, "**").text).toBe("say hello now");
+  });
+
+  it("opens an empty pair around the cursor", () => {
+    const edit = toggleWrap("ab", { start: 1, end: 1 }, "*");
+    expect(edit).toEqual({ text: "a**b", selection: { start: 2, end: 2 } });
+  });
+
+  it("makes a link and selects its address", () => {
+    const edit = insertLink("see docs", { start: 4, end: 8 });
+    expect(edit.text).toBe("see [docs](https://)");
+    expect(edit.text.slice(edit.selection.start, edit.selection.end)).toBe("https://");
+  });
+
+  it("toggles a heading on the touched line only, replacing another depth", () => {
+    const h1 = toggleHeading("one\ntwo", { start: 5, end: 5 }, 1);
+    expect(h1.text).toBe("one\n# two");
+    expect(toggleHeading(h1.text, h1.selection, 2).text).toBe("one\n## two");
+    expect(toggleHeading("one\n# two", { start: 5, end: 5 }, 1).text).toBe("one\ntwo");
+  });
+
+  it("numbers every selected line and removes the list when all are listed", () => {
+    const numbered = toggleList("a\nb\nc", { start: 0, end: 5 }, true);
+    expect(numbered.text).toBe("1. a\n2. b\n3. c");
+    expect(toggleList(numbered.text, numbered.selection, true).text).toBe("a\nb\nc");
+  });
+
+  it("switches a bulleted line to a numbered one", () => {
+    expect(toggleList("- a", { start: 0, end: 3 }, true).text).toBe("1. a");
+  });
+});
+
+describe("styledRuns", () => {
+  const join = (text: string) =>
+    styledRuns(text)
+      .map((run) => run.text)
+      .join("");
+
+  it("keeps every character, so the cursor stays where it was typed", () => {
+    const text = "# Title\n\nSome **bold** and *it* with [a link](https://x.y)\n- item\n1. one\n";
+    expect(join(text)).toBe(text);
+  });
+
+  it("styles headings, emphasis and links and mutes their markers", () => {
+    expect(styledRuns("## Hi\n**b**")).toEqual([
+      { text: "## ", kind: "marker" },
+      { text: "Hi\n", kind: "h2" },
+      { text: "**", kind: "marker" },
+      { text: "b", kind: "bold" },
+      { text: "**", kind: "marker" },
+    ]);
+  });
+});

@@ -1,0 +1,751 @@
+import type { Language } from "@hackos/shared/locale";
+import {
+  Children,
+  type ComponentProps,
+  isValidElement,
+  type ReactNode,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  InputAccessoryView,
+  Platform,
+  ScrollView,
+  Text,
+  TextInput,
+  type TextStyle,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { type MenuAction, MenuView } from "@/components/app-menu";
+import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { MarkdownText } from "@/components/markdown-text";
+import {
+  AppSwitch,
+  FloatingGlassButton,
+  Separator,
+  SWITCH_IN_ROW_STYLE,
+} from "@/components/native-ui";
+import { PressableFeedback } from "@/components/pressable-feedback";
+import { SymbolView } from "@/components/symbol";
+import { useLocale } from "@/lib/i18n";
+import {
+  insertLink,
+  type RunKind,
+  type Selection,
+  styledRuns,
+  type TextEdit,
+  toggleHeading,
+  toggleList,
+  toggleWrap,
+} from "@/lib/markdown-edit";
+import { colors, radius, space, type } from "@/theme";
+
+type SymbolName = ComponentProps<typeof SymbolView>["name"];
+
+export const FORM_LANGUAGES: Language[] = ["es", "gl", "en"];
+
+/** The short code a language shows next to the translator icon. */
+export const languageCode = (language: Language) => language.toUpperCase();
+
+/** Luma's translucent rounded card, a tint over the frosted sheet rather than glass on glass, with an optional heading above it like the Options group. */
+export function GlassSection({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <View style={{ gap: space.sm }}>
+      {title ? (
+        <Text
+          accessibilityRole="header"
+          style={{
+            ...type.headline,
+            color: colors.secondaryLabel,
+            paddingHorizontal: space.lg,
+          }}
+        >
+          {title}
+        </Text>
+      ) : null}
+      <View
+        style={{
+          backgroundColor: isRealLiquidGlassAvailable() ? colors.glassCard : colors.surface,
+          borderCurve: "continuous",
+          borderRadius: radius.container,
+          overflow: "hidden",
+        }}
+      >
+        {children}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * A row of an options card in Luma's layout: a leading glyph, the name, and the current value at
+ * the trailing edge with a chevron (opens something) or up-down glyph (opens a menu).
+ */
+export function OptionRow({
+  icon,
+  label,
+  value,
+  muted = false,
+  onPress,
+}: {
+  icon: SymbolName;
+  label: string;
+  value?: string;
+  /** Placeholder look, for a row that shows what to fill in until it has a value. */
+  muted?: boolean;
+  onPress?: () => void;
+}) {
+  const content = (
+    <View
+      style={{
+        alignItems: "center",
+        flexDirection: "row",
+        gap: space.md,
+        minHeight: 52,
+        paddingHorizontal: space.lg,
+      }}
+    >
+      <SymbolView accessible={false} name={icon} size={20} tintColor={colors.secondaryLabel} />
+      <Text
+        numberOfLines={1}
+        style={{
+          color: muted ? colors.tertiaryLabel : colors.label,
+          flex: 1,
+          fontSize: type.body.fontSize,
+        }}
+      >
+        {label}
+      </Text>
+      {value ? (
+        <Text
+          numberOfLines={1}
+          style={{
+            color: colors.secondaryLabel,
+            flexShrink: 1,
+            fontSize: type.body.fontSize,
+            maxWidth: "55%",
+            textAlign: "right",
+          }}
+        >
+          {value}
+        </Text>
+      ) : null}
+      <SymbolView
+        accessible={false}
+        name="chevron.right"
+        size={13}
+        tintColor={colors.tertiaryLabel}
+        weight="semibold"
+      />
+    </View>
+  );
+  if (!onPress) return content;
+  return (
+    <PressableFeedback
+      accessibilityLabel={value ? `${label}, ${value}` : label}
+      accessibilityRole="button"
+      feedback="opacity"
+      onPress={onPress}
+    >
+      {content}
+    </PressableFeedback>
+  );
+}
+
+/**
+ * An options row whose value is a dropdown. Only the value is the menu's trigger, so the label
+ * keeps the leading edge and UIKit anchors the menu to the trailing one, as in Settings' rows.
+ */
+export function MenuOptionRow({
+  icon,
+  label,
+  value,
+  actions,
+  onSelect,
+}: {
+  icon: SymbolName;
+  label: string;
+  value: string;
+  actions: MenuAction[];
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <View
+      style={{
+        alignItems: "center",
+        flexDirection: "row",
+        gap: space.md,
+        minHeight: 52,
+        paddingHorizontal: space.lg,
+      }}
+    >
+      <SymbolView accessible={false} name={icon} size={20} tintColor={colors.secondaryLabel} />
+      <Text style={{ color: colors.label, flex: 1, fontSize: type.body.fontSize }}>{label}</Text>
+      <MenuView actions={actions} onPressAction={({ nativeEvent }) => onSelect(nativeEvent.event)}>
+        <View
+          accessibilityLabel={label}
+          accessibilityRole="button"
+          accessibilityValue={{ text: value }}
+          accessible
+          style={{ alignItems: "center", flexDirection: "row", gap: space.sm, minHeight: 44 }}
+        >
+          <Text style={{ color: colors.secondaryLabel, fontSize: type.callout.fontSize }}>
+            {value}
+          </Text>
+          <SymbolView
+            accessible={false}
+            name="chevron.up.chevron.down"
+            size={14}
+            tintColor={colors.secondaryLabel}
+          />
+        </View>
+      </MenuView>
+    </View>
+  );
+}
+
+/** An options row whose trailing control is a switch, like Luma's "Require Approval". */
+export function SwitchRow({
+  icon,
+  label,
+  value,
+  disabled = false,
+  onChange,
+}: {
+  icon: SymbolName;
+  label: string;
+  value: boolean;
+  disabled?: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <View
+      style={{
+        alignItems: "center",
+        flexDirection: "row",
+        gap: space.md,
+        minHeight: 52,
+        paddingHorizontal: space.lg,
+      }}
+    >
+      <SymbolView accessible={false} name={icon} size={20} tintColor={colors.secondaryLabel} />
+      <Text
+        style={{
+          color: disabled ? colors.tertiaryLabel : colors.label,
+          flex: 1,
+          fontSize: type.body.fontSize,
+        }}
+      >
+        {label}
+      </Text>
+      <AppSwitch
+        accessibilityLabel={label}
+        disabled={disabled}
+        onValueChange={onChange}
+        style={SWITCH_IN_ROW_STYLE}
+        value={value}
+      />
+    </View>
+  );
+}
+
+/** A selectable row of a sheet's grouped card: radio when single choice, check when several. */
+export function ChoiceRow({
+  label,
+  selected,
+  multiple = false,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  multiple?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <PressableFeedback
+      accessibilityLabel={label}
+      accessibilityRole={multiple ? "checkbox" : "radio"}
+      accessibilityState={{ checked: selected }}
+      feedback="opacity"
+      onPress={onPress}
+    >
+      <View
+        style={{
+          alignItems: "center",
+          flexDirection: "row",
+          gap: space.md,
+          minHeight: 52,
+          paddingHorizontal: space.lg,
+        }}
+      >
+        <SymbolView
+          accessible={false}
+          name={selected ? "checkmark.circle.fill" : "circle"}
+          size={24}
+          tintColor={selected ? colors.accent : colors.tertiaryLabel}
+        />
+        <Text style={{ color: colors.label, flex: 1, fontSize: type.body.fontSize }}>{label}</Text>
+      </View>
+    </PressableFeedback>
+  );
+}
+
+/** Rows separated like a grouped card; every row but the first gets a hairline above it. */
+export function ChoiceGroup({ children }: { children: ReactNode }) {
+  return (
+    <GlassSection>
+      {Children.toArray(children).map((child, position) => (
+        <View key={isValidElement(child) ? child.key : undefined}>
+          {position === 0 ? null : <Separator inset={space.lg + 24 + space.md} />}
+          {child}
+        </View>
+      ))}
+    </GlassSection>
+  );
+}
+
+/**
+ * Luma's option sheet: a round glyph, a bold title, an optional one-line consequence, the
+ * choices in grouped cards and a full-width Confirm. Choices apply as they are made, so Confirm
+ * and the close button only dismiss. It replaces the form inside the same sheet, so the
+ * sheet keeps its material instead of stacking another one.
+ */
+export function OptionSheet({
+  icon,
+  title,
+  explanation,
+  onClose,
+  children,
+}: {
+  icon: SymbolName;
+  title: string;
+  explanation?: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <OptionSheetBody icon={icon} title={title} explanation={explanation} onClose={onClose}>
+      {children}
+    </OptionSheetBody>
+  );
+}
+
+function OptionSheetBody({
+  icon,
+  title,
+  explanation,
+  onClose,
+  children,
+}: {
+  icon: SymbolName;
+  title: string;
+  explanation?: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const { t } = useLocale();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={{ flex: 1 }}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          gap: space.xl,
+          padding: space.lg,
+          paddingBottom: space.xl,
+          paddingTop: space.xl,
+        }}
+      >
+        <GlassView
+          glassEffectStyle="regular"
+          style={{
+            alignItems: "center",
+            borderRadius: radius.full,
+            height: 56,
+            justifyContent: "center",
+            width: 56,
+          }}
+        >
+          <SymbolView accessible={false} name={icon} size={26} tintColor={colors.label} />
+        </GlassView>
+        <View style={{ gap: space.sm }}>
+          <Text accessibilityRole="header" style={{ ...type.title2, color: colors.label }}>
+            {title}
+          </Text>
+          {explanation ? (
+            <Text style={{ ...type.body, color: colors.secondaryLabel }}>{explanation}</Text>
+          ) : null}
+        </View>
+        {children}
+      </ScrollView>
+      <View
+        style={{ paddingBottom: Math.max(space.lg, insets.bottom), paddingHorizontal: space.lg }}
+      >
+        <PressableFeedback
+          accessibilityLabel={t("confirm")}
+          accessibilityRole="button"
+          feedback="opacity"
+          onPress={onClose}
+          style={{
+            alignItems: "center",
+            backgroundColor: colors.label,
+            borderRadius: radius.full,
+            justifyContent: "center",
+            minHeight: 52,
+          }}
+        >
+          <Text
+            style={{
+              color: colors.background,
+              fontSize: type.headline.fontSize,
+              fontWeight: type.headline.fontWeight,
+            }}
+          >
+            {t("confirm")}
+          </Text>
+        </PressableFeedback>
+      </View>
+      <FloatingGlassButton
+        top={space.lg}
+        side="right"
+        icon="xmark"
+        accessibilityLabel={t("close")}
+        onPress={onClose}
+      />
+    </View>
+  );
+}
+
+/**
+ * Translator dropdown: picks the language the title and description are being written in. The
+ * automatic translation fills the blank languages from what has been written.
+ */
+export function LanguageMenu({
+  current,
+  onSelect,
+  onTranslate,
+  translateLabel,
+  translateEnabled,
+  tag,
+}: {
+  current: Language;
+  onSelect: (language: Language) => void;
+  onTranslate?: () => void;
+  translateLabel: string;
+  translateEnabled: boolean;
+  tag: (language: Language) => string;
+}) {
+  const { t } = useLocale();
+  return (
+    <MenuView
+      actions={[
+        ...FORM_LANGUAGES.map((language) => ({
+          id: language,
+          title: tag(language),
+          state: current === language ? ("on" as const) : ("off" as const),
+        })),
+        ...(onTranslate
+          ? [
+              {
+                id: "translate",
+                title: translateLabel,
+                image: "sparkles" as const,
+                attributes: { disabled: !translateEnabled },
+              },
+            ]
+          : []),
+      ]}
+      onPressAction={({ nativeEvent }) => {
+        if (nativeEvent.event === "translate") onTranslate?.();
+        else onSelect(nativeEvent.event as Language);
+      }}
+    >
+      <View
+        accessibilityLabel={`${t("scheduleWritingLanguage")}, ${tag(current)}`}
+        accessibilityRole="button"
+        style={{ alignItems: "center", flexDirection: "row", gap: space.xs, minHeight: 44 }}
+      >
+        <SymbolView
+          accessible={false}
+          name="translate"
+          size={20}
+          tintColor={colors.secondaryLabel}
+        />
+        <Text style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}>
+          {languageCode(current)}
+        </Text>
+      </View>
+    </MenuView>
+  );
+}
+
+const TOOLBAR_ID = "schedule-description-toolbar";
+
+type FormatAction = "h1" | "h2" | "bold" | "italic" | "link" | "bullets" | "numbers";
+
+function applyFormat(text: string, selection: Selection, action: FormatAction): TextEdit {
+  switch (action) {
+    case "h1":
+      return toggleHeading(text, selection, 1);
+    case "h2":
+      return toggleHeading(text, selection, 2);
+    case "bold":
+      return toggleWrap(text, selection, "**");
+    case "italic":
+      return toggleWrap(text, selection, "*");
+    case "link":
+      return insertLink(text, selection);
+    case "bullets":
+      return toggleList(text, selection, false);
+    case "numbers":
+      return toggleList(text, selection, true);
+  }
+}
+
+/** Markdown formatting above the keyboard: headings, bold, italic, link and lists. */
+function FormatToolbar({
+  onFormat,
+  onDismiss,
+}: {
+  onFormat: (action: FormatAction) => void;
+  onDismiss: () => void;
+}) {
+  const { t } = useLocale();
+  const button = (action: FormatAction, label: string, content: ReactNode) => (
+    <PressableFeedback
+      key={action}
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      feedback="opacity"
+      onPress={() => onFormat(action)}
+      style={{ alignItems: "center", justifyContent: "center", minHeight: 44, minWidth: 40 }}
+    >
+      {content}
+    </PressableFeedback>
+  );
+  const glyph = (text: string, style: object = {}) => (
+    <Text style={{ color: colors.label, fontSize: type.body.fontSize, ...style }}>{text}</Text>
+  );
+  return (
+    <View
+      style={{
+        alignItems: "center",
+        flexDirection: "row",
+        gap: space.sm,
+        paddingHorizontal: space.md,
+        paddingVertical: space.xs,
+      }}
+    >
+      <GlassView
+        glassEffectStyle="regular"
+        style={{
+          alignItems: "center",
+          borderRadius: radius.full,
+          flex: 1,
+          flexDirection: "row",
+          justifyContent: "space-between",
+          paddingHorizontal: space.sm,
+        }}
+      >
+        {button(
+          "h1",
+          t("descriptionFormatHeading1"),
+          glyph("H1", { fontWeight: type.headline.fontWeight }),
+        )}
+        {button(
+          "h2",
+          t("descriptionFormatHeading2"),
+          glyph("H2", { fontWeight: type.headline.fontWeight }),
+        )}
+        {button("bold", t("descriptionFormatBold"), glyph("B", { fontWeight: "700" }))}
+        {button("italic", t("descriptionFormatItalic"), glyph("I", { fontStyle: "italic" }))}
+        {button(
+          "link",
+          t("descriptionFormatLink"),
+          <SymbolView accessible={false} name="link" size={19} tintColor={colors.label} />,
+        )}
+        {button(
+          "bullets",
+          t("descriptionFormatBullets"),
+          <SymbolView accessible={false} name="list.bullet" size={19} tintColor={colors.label} />,
+        )}
+        {button(
+          "numbers",
+          t("descriptionFormatNumbers"),
+          <SymbolView accessible={false} name="list.number" size={19} tintColor={colors.label} />,
+        )}
+      </GlassView>
+      <GlassView
+        glassEffectStyle="regular"
+        isInteractive
+        style={{ alignItems: "center", borderRadius: radius.full, height: 44, width: 44 }}
+      >
+        <PressableFeedback
+          accessibilityLabel={t("descriptionFormatHideKeyboard")}
+          accessibilityRole="button"
+          feedback="opacity"
+          onPress={onDismiss}
+          style={{ alignItems: "center", height: 44, justifyContent: "center", width: 44 }}
+        >
+          <SymbolView
+            accessible={false}
+            name="keyboard.chevron.compact.down"
+            size={19}
+            tintColor={colors.label}
+          />
+        </PressableFeedback>
+      </GlassView>
+    </View>
+  );
+}
+
+const RUN_STYLES: Record<RunKind, TextStyle> = {
+  plain: {},
+  marker: { color: colors.tertiaryLabel },
+  bold: { fontWeight: type.headline.fontWeight },
+  italic: { fontStyle: "italic" },
+  link: { color: colors.accent, textDecorationLine: "underline" },
+  h1: { ...type.title, fontWeight: type.headline.fontWeight },
+  h2: { ...type.title2, fontWeight: type.headline.fontWeight },
+  h3: { ...type.headline },
+};
+
+/**
+ * The description's editor, filling the sheet. The text is styled as it will read, with only the
+ * Markdown markers muted, so what is typed or pasted is already shown formatted; the eye switches
+ * to the finished rendering.
+ */
+export function DescriptionEditor({
+  value,
+  onChange,
+  onClose,
+  placeholder,
+  menu,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  onClose: () => void;
+  placeholder: string;
+  menu: ReactNode;
+}) {
+  const { t } = useLocale();
+  const input = useRef<TextInput>(null);
+  const current = useRef<Selection>({ start: value.length, end: value.length });
+  // A formatting action moves the cursor; the prop is only set until the input reports it back.
+  const [forced, setForced] = useState<Selection | undefined>();
+  const [previewing, setPreviewing] = useState(false);
+  const runs = useMemo(() => styledRuns(value), [value]);
+  const toolbar = (
+    <FormatToolbar
+      onDismiss={() => input.current?.blur()}
+      onFormat={(action) => {
+        const edit = applyFormat(value, current.current, action);
+        onChange(edit.text);
+        current.current = edit.selection;
+        setForced(edit.selection);
+      }}
+    />
+  );
+  const iosAccessory = Platform.OS === "ios";
+  return (
+    <View style={{ flex: 1 }}>
+      <Text
+        accessibilityRole="header"
+        style={{
+          ...type.headline,
+          color: colors.label,
+          paddingTop: space.lg + 11,
+          textAlign: "center",
+        }}
+      >
+        {placeholder}
+      </Text>
+      {previewing ? (
+        <ScrollView contentContainerStyle={{ padding: space.lg, paddingTop: space.xxl }}>
+          <MarkdownText>{value}</MarkdownText>
+        </ScrollView>
+      ) : (
+        <>
+          <TextInput
+            ref={input}
+            accessibilityLabel={placeholder}
+            autoFocus
+            inputAccessoryViewID={iosAccessory ? TOOLBAR_ID : undefined}
+            multiline
+            onChangeText={onChange}
+            onSelectionChange={(event) => {
+              current.current = event.nativeEvent.selection;
+              setForced(undefined);
+            }}
+            placeholder={placeholder}
+            placeholderTextColor={colors.tertiaryLabel}
+            selection={forced}
+            style={{
+              color: colors.label,
+              flex: 1,
+              fontSize: type.body.fontSize,
+              lineHeight: 24,
+              padding: space.lg,
+              textAlignVertical: "top",
+            }}
+          >
+            {runs.map((run, position) => (
+              // Runs only ever change as a whole, and joined they are the typed text.
+              // biome-ignore lint/suspicious/noArrayIndexKey: runs have no identity beyond their position
+              <Text key={position} style={RUN_STYLES[run.kind]}>
+                {run.text}
+              </Text>
+            ))}
+          </TextInput>
+          {iosAccessory ? (
+            <InputAccessoryView nativeID={TOOLBAR_ID}>{toolbar}</InputAccessoryView>
+          ) : (
+            toolbar
+          )}
+        </>
+      )}
+      <FloatingGlassButton
+        top={space.lg}
+        side="left"
+        icon="chevron.left"
+        accessibilityLabel={t("close")}
+        onPress={onClose}
+      />
+      <View
+        style={{
+          alignItems: "center",
+          flexDirection: "row",
+          gap: space.sm,
+          position: "absolute",
+          right: space.lg,
+          top: space.lg,
+        }}
+      >
+        {menu}
+        <GlassView
+          glassEffectStyle="regular"
+          isInteractive
+          style={{ alignItems: "center", borderRadius: radius.full, height: 44, width: 44 }}
+        >
+          <PressableFeedback
+            accessibilityLabel={previewing ? t("descriptionEdit") : t("descriptionPreview")}
+            accessibilityRole="button"
+            accessibilityState={{ selected: previewing }}
+            feedback="opacity"
+            onPress={() => setPreviewing((current) => !current)}
+            style={{ alignItems: "center", height: 44, justifyContent: "center", width: 44 }}
+          >
+            <SymbolView
+              accessible={false}
+              name={previewing ? "pencil" : "eye"}
+              size={19}
+              tintColor={colors.label}
+            />
+          </PressableFeedback>
+        </GlassView>
+      </View>
+    </View>
+  );
+}

@@ -10,14 +10,22 @@ jest.mock("@/lib/auth-client", () => ({ authClient: {} }));
 jest.mock("@/lib/api", () => ({ ApiError: class ApiError extends Error {}, apiFetch: jest.fn() }));
 jest.mock("@/lib/alert", () => ({ alert: (...args: unknown[]) => mockAlert(...args) }));
 jest.mock("@/components/app-menu", () => ({ MenuView: () => null }));
-jest.mock("@/components/date-time-field", () => ({ DateTimeField: () => null }));
+jest.mock("@/components/date-time-field", () => ({
+  DateTimeField: () => null,
+  DateTimeValueRow: () => null,
+}));
+jest.mock("@/components/glass-view", () => ({
+  isRealLiquidGlassAvailable: () => false,
+  GlassView: ({ children }: { children: ReactNode }) => <MockView>{children}</MockView>,
+}));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/components/pressable-feedback", () => ({ PressableFeedback: () => null }));
 jest.mock("@/components/app-activity-indicator", () => ({ AppActivityIndicator: () => null }));
 jest.mock("@/components/native-ui", () => ({
+  AppSwitch: () => null,
+  FloatingGlassButton: () => null,
   Section: ({ children }: { children: ReactNode }) => <MockView>{children}</MockView>,
   Separator: () => null,
-  ToggleRow: () => null,
 }));
 jest.mock("@/components/form-modal-sections", () => ({
   FormModalShell: ({ children, onSave }: { children: ReactNode; onSave: () => void }) => (

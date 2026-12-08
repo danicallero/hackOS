@@ -56,6 +56,8 @@ const ANDROID_SYMBOL_NAMES = {
   "chart.bar.xaxis": "bar_chart",
   "camera.fill": "camera_alt",
   "character.book.closed": "translate",
+  translate: "translate",
+  "keyboard.chevron.compact.down": "keyboard_hide",
   checkmark: "check",
   "checkmark.circle.fill": "check_circle",
   "checkmark.seal": "verified",

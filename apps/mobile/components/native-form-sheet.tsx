@@ -11,7 +11,8 @@ import {
 
 type FormSheet = { content: ReactNode; onClose: () => void };
 /** `glass-sheet` is the frosted, resizable one, for reading over the page that opened it. */
-type SheetRoute = "/form-sheet" | "/glass-sheet";
+/** `glass-form` is the same material at full height, for editors. */
+type SheetRoute = "/form-sheet" | "/glass-sheet" | "/glass-form";
 const sheets = new Map<string, FormSheet>();
 const listeners = new Set<() => void>();
 

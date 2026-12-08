@@ -14,6 +14,8 @@ import {
 } from "@hackos/shared/schedule-form";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
+import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
+import { TranslateIcon } from "@phosphor-icons/react/dist/csr/Translate";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -32,6 +34,13 @@ import {
 } from "@/components/onboarding/catering-settings";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -254,7 +263,7 @@ export function ScheduleFormModal({
   const [translations, setTranslations] = useState<ScheduleTranslations>(initialTranslations ?? {});
   const [translateAvailable, setTranslateAvailable] = useState(false);
   const [translating, setTranslating] = useState(false);
-  const [translationsOpen, setTranslationsOpen] = useState(false);
+  const [writingLanguage, setWritingLanguage] = useState<Language>(accountLanguage);
   const previousInitialRef = useRef({
     scheduleId,
     initial,
@@ -268,7 +277,7 @@ export function ScheduleFormModal({
       // Switching records resets the editor to that record's server snapshot.
       setValues(initial);
       setAdvancedOpen(hasSecondaryContent(initial));
-      setTranslationsOpen(false);
+      setWritingLanguage(accountLanguage);
       setScheduledPublish(Boolean(initial.publishAt));
       setPendingOwners([]);
       setRsvpEnabled(false);
@@ -292,7 +301,7 @@ export function ScheduleFormModal({
       initial,
       translations: nextTranslations,
     };
-  }, [initial, initialTranslations, scheduleId]);
+  }, [initial, initialTranslations, scheduleId, accountLanguage]);
 
   useEffect(() => {
     let cancelled = false;
@@ -331,6 +340,25 @@ export function ScheduleFormModal({
       setTranslating(false);
     }
   }
+
+  const writingOwn = writingLanguage === accountLanguage;
+  const titleValue = writingOwn ? values.title : (translations[writingLanguage]?.title ?? "");
+  const descriptionValue = writingOwn
+    ? (values.description ?? "")
+    : (translations[writingLanguage]?.description ?? "");
+  function writeField(field: "title" | "description", value: string) {
+    if (writingOwn) setValues((v) => ({ ...v, [field]: value }));
+    else setTranslationField(writingLanguage, field, value);
+  }
+  const filledLanguages = new Set<Language>(
+    LANGUAGES.filter((language) =>
+      language === accountLanguage
+        ? Boolean(values.title.trim() || values.description?.trim())
+        : Boolean(
+            translations[language]?.title?.trim() || translations[language]?.description?.trim(),
+          ),
+    ),
+  );
 
   function setTranslationField(language: Language, field: "title" | "description", value: string) {
     setTranslations((prev) => ({
@@ -403,17 +431,26 @@ export function ScheduleFormModal({
     >
       <div className="space-y-6">
         <div className="space-y-5">
-          <Field
-            id="schedule-title"
-            label={`${t("titleLabel")} · ${languageTag(accountLanguage, t)}`}
-          >
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="schedule-title">{t("titleLabel")}</Label>
+              <LanguageMenu
+                writing={writingLanguage}
+                onWriting={setWritingLanguage}
+                filled={filledLanguages}
+                canTranslate={translateAvailable && blankTargetLanguages.length > 0}
+                translating={translating}
+                onTranslate={() => void autoTranslate()}
+              />
+            </div>
             <Input
               id="schedule-title"
-              value={values.title}
-              onChange={(e) => setValues((v) => ({ ...v, title: e.target.value }))}
+              value={titleValue}
+              onChange={(e) => writeField("title", e.target.value)}
               placeholder={t("openingCeremonyPlaceholder")}
+              className="h-auto border-0 bg-transparent px-0 py-1 text-2xl font-semibold shadow-none focus-visible:ring-0 md:text-2xl"
             />
-          </Field>
+          </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <Field id="schedule-starts" label={t("colStarts")} className="min-w-0">
@@ -463,17 +500,25 @@ export function ScheduleFormModal({
             </Field>
           </div>
 
-          <Field
-            id="schedule-description"
-            label={`${t("descriptionLabel")} · ${languageTag(accountLanguage, t)}`}
-          >
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="schedule-description">{t("descriptionLabel")}</Label>
+              <LanguageMenu
+                writing={writingLanguage}
+                onWriting={setWritingLanguage}
+                filled={filledLanguages}
+                canTranslate={translateAvailable && blankTargetLanguages.length > 0}
+                translating={translating}
+                onTranslate={() => void autoTranslate()}
+              />
+            </div>
             <Textarea
               id="schedule-description"
-              value={values.description ?? ""}
-              onChange={(e) => setValues((v) => ({ ...v, description: e.target.value }))}
+              value={descriptionValue}
+              onChange={(e) => writeField("description", e.target.value)}
               placeholder={t("visibleInPublicAgenda")}
             />
-          </Field>
+          </div>
         </div>
 
         <div className="space-y-5 border-t pt-5">
@@ -616,70 +661,6 @@ export function ScheduleFormModal({
                 </>
               )}
             </section>
-            <div className="border-t pt-5">
-              <Collapsible open={translationsOpen} onOpenChange={setTranslationsOpen}>
-                <div className="flex w-full items-center justify-between gap-3 rounded-lg border px-4 py-3">
-                  <CollapsibleTrigger asChild>
-                    <button
-                      type="button"
-                      className="button-interaction flex min-h-(--target-min) items-center gap-2 text-sm font-medium"
-                    >
-                      <CaretDownIcon
-                        aria-hidden="true"
-                        className={cn(
-                          "size-4 transition-transform",
-                          translationsOpen && "rotate-180",
-                        )}
-                      />
-                      {t("translationsAndSettings")}
-                    </button>
-                  </CollapsibleTrigger>
-                  {translateAvailable ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={translating || blankTargetLanguages.length === 0}
-                      onClick={() => void autoTranslate()}
-                      loading={translating}
-                    >
-                      {t("translateAutomatically")}
-                    </Button>
-                  ) : null}
-                </div>
-                <CollapsibleContent className="rounded-b-lg border border-t-0 px-4 pt-3 pb-4">
-                  <div className="grid gap-4 md:grid-cols-2">
-                    {targetLanguages.map((language) => (
-                      <div key={language} className="grid gap-3">
-                        <Field
-                          id={`schedule-title-${language}`}
-                          label={`${t("titleLabel")} · ${languageTag(language, t)}`}
-                        >
-                          <Input
-                            id={`schedule-title-${language}`}
-                            value={translations[language]?.title ?? ""}
-                            onChange={(e) => setTranslationField(language, "title", e.target.value)}
-                          />
-                        </Field>
-                        <Field
-                          id={`schedule-description-${language}`}
-                          label={`${t("descriptionLabel")} · ${languageTag(language, t)}`}
-                        >
-                          <Textarea
-                            id={`schedule-description-${language}`}
-                            rows={3}
-                            value={translations[language]?.description ?? ""}
-                            onChange={(e) =>
-                              setTranslationField(language, "description", e.target.value)
-                            }
-                          />
-                        </Field>
-                      </div>
-                    ))}
-                  </div>
-                </CollapsibleContent>
-              </Collapsible>
-            </div>
             <div className="space-y-5 border-t pt-5">
               <Field id="schedule-notes" label={t("internalNotesLabel")}>
                 <Textarea
@@ -707,6 +688,69 @@ export function ScheduleFormModal({
         </Collapsible>
       </div>
     </SidePanelEditor>
+  );
+}
+
+function LanguageMenu({
+  writing,
+  onWriting,
+  filled,
+  canTranslate,
+  translating,
+  onTranslate,
+}: {
+  writing: Language;
+  onWriting: (language: Language) => void;
+  filled: ReadonlySet<Language>;
+  canTranslate: boolean;
+  translating: boolean;
+  onTranslate: () => void;
+}) {
+  const { t } = useLocale();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-label={t("scheduleWritingLanguage")}
+          className="text-muted-foreground gap-1.5"
+        >
+          <TranslateIcon aria-hidden="true" className="size-4" />
+          <span className="text-xs uppercase">{writing}</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {LANGUAGES.map((language) => (
+          <DropdownMenuItem key={language} onSelect={() => onWriting(language)}>
+            <span className="flex-1">{languageTag(language, t)}</span>
+            {filled.has(language) ? (
+              <span
+                role="img"
+                aria-label={t("scheduleLanguageFilled")}
+                className="bg-primary size-1.5 rounded-full"
+              />
+            ) : null}
+            {language === writing ? <CheckIcon aria-hidden="true" className="size-4" /> : null}
+          </DropdownMenuItem>
+        ))}
+        {canTranslate || translating ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              disabled={translating || !canTranslate}
+              onSelect={(event) => {
+                event.preventDefault();
+                onTranslate();
+              }}
+            >
+              {t("translateAutomatically")}
+            </DropdownMenuItem>
+          </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

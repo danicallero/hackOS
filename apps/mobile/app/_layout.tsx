@@ -854,6 +854,20 @@ function RootLayoutNav({
             }}
           />
           <Stack.Screen
+            name="glass-form"
+            options={{
+              // Same transparent glass as `glass-sheet`, but a creator needs the room from the start.
+              contentStyle: [
+                noSidePadding,
+                isRealLiquidGlassAvailable() ? { backgroundColor: "transparent" } : null,
+              ],
+              headerShown: false,
+              presentation: "formSheet",
+              sheetAllowedDetents: [0.95],
+              sheetGrabberVisible: true,
+            }}
+          />
+          <Stack.Screen
             name="networking-profile"
             options={{
               contentStyle: noSidePadding,

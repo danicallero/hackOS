@@ -364,3 +364,77 @@ function WheelSheet({
     </Modal>
   );
 }
+
+/**
+ * A start or end row: the label, then one tappable value ("Tue, 8 Dec at 14:00") whose wheels open
+ * under the row, so the other cards stay put. `timeOnly` shortens the text to the clock, for an end
+ * on the start's own day; the wheels still change the day.
+ */
+export function DateTimeValueRow({
+  label,
+  value,
+  onChange,
+  minimumDate,
+  timeOnly = false,
+  leadingInset,
+  open,
+  onToggle,
+}: {
+  label: string;
+  value: Date;
+  onChange: (date: Date) => void;
+  minimumDate?: Date;
+  timeOnly?: boolean;
+  leadingInset: number;
+  /** Owned by the form, so opening one row closes the other. */
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const timeZone = useEventTimeZone();
+  const { language } = useLocale();
+  const text = timeOnly
+    ? formatEventTime(value, language, { hour: "2-digit", minute: "2-digit" }, timeZone)
+    : formatEventTime(
+        value,
+        language,
+        { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" },
+        timeZone,
+      );
+  return (
+    <View>
+      <PressableFeedback
+        accessibilityLabel={`${label}, ${text}`}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        feedback="opacity"
+        onPress={onToggle}
+        style={{
+          alignItems: "center",
+          flexDirection: "row",
+          gap: space.md,
+          justifyContent: "space-between",
+          minHeight: 56,
+          paddingLeft: leadingInset,
+          paddingRight: space.lg,
+        }}
+      >
+        <Text
+          numberOfLines={1}
+          style={{ color: colors.secondaryLabel, flexShrink: 1, fontSize: type.body.fontSize }}
+        >
+          {label}
+        </Text>
+        <Text style={{ color: colors.label, fontSize: type.body.fontSize }}>{text}</Text>
+      </PressableFeedback>
+      {open ? (
+        <DateTimePicker
+          display="spinner"
+          minimumDate={minimumDate ? toPickerDate(minimumDate, timeZone) : undefined}
+          mode="datetime"
+          onValueChange={(_, date) => date && onChange(fromPickerDate(date, timeZone))}
+          value={toPickerDate(value, timeZone)}
+        />
+      ) : null}
+    </View>
+  );
+}

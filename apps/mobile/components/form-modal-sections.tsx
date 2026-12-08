@@ -7,7 +7,7 @@ import { AdaptiveFrame } from "@/components/adaptive-frame";
 import { SheetModal } from "@/components/app-sheet";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { NativeFormSheet } from "@/components/native-form-sheet";
-import { FloatingGlassButton } from "@/components/native-ui";
+import { CardSurface, FloatingGlassButton } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
@@ -17,8 +17,10 @@ import { useParticipantLayout } from "@/theme/layout-participant";
 
 export function FormModalShell({
   children,
+  frosted = false,
   onClose,
   onSave,
+  overlay,
   pending,
   placeholder,
   scrollRef,
@@ -26,8 +28,12 @@ export function FormModalShell({
   visible,
 }: {
   children: ReactNode;
+  /** Presents on the frosted, transparent sheet with floating controls instead of a native bar. */
+  frosted?: boolean;
   onClose: () => void;
   onSave: () => void;
+  /** Replaces the form inside the same sheet; the form keeps its state underneath. */
+  overlay?: ReactNode;
   pending: boolean;
   placeholder?: ReactNode;
   scrollRef?: Ref<ScrollView>;
@@ -38,10 +44,14 @@ export function FormModalShell({
   const insets = useSafeAreaInsets();
 
   const nativeSheet = process.env.EXPO_OS === "ios";
-  const nativeHeader = nativeSheet && isRealLiquidGlassAvailable();
+  const nativeHeader = nativeSheet && !frosted && isRealLiquidGlassAvailable();
   const readable = useParticipantLayout("form");
   const [dragging, setDragging] = useState(false);
-  const content = (
+  const translucent = frosted && isRealLiquidGlassAvailable();
+  const cardSurface = translucent
+    ? { card: colors.glassCard, row: "transparent" }
+    : { card: colors.surface, row: colors.surface };
+  const form = (
     <>
       <ScrollView
         alwaysBounceVertical
@@ -77,7 +87,7 @@ export function FormModalShell({
           </View>
         )}
         <SortableScrollLock.Provider value={setDragging}>
-          {placeholder ?? children}
+          <CardSurface.Provider value={cardSurface}>{placeholder ?? children}</CardSurface.Provider>
         </SortableScrollLock.Provider>
       </ScrollView>
 
@@ -120,7 +130,26 @@ export function FormModalShell({
     </>
   );
 
-  if (nativeSheet) return visible ? <NativeFormSheet content={content} onClose={onClose} /> : null;
+  const content = (
+    <>
+      <View style={{ display: overlay ? "none" : "flex", flex: 1 }}>{form}</View>
+      {overlay ? (
+        <View style={{ backgroundColor: translucent ? undefined : colors.background, flex: 1 }}>
+          {overlay}
+        </View>
+      ) : null}
+    </>
+  );
+
+  if (nativeSheet) {
+    return visible ? (
+      <NativeFormSheet
+        content={content}
+        onClose={onClose}
+        route={frosted ? "/glass-form" : "/form-sheet"}
+      />
+    ) : null;
+  }
   return (
     <SheetModal animationType="slide" onRequestClose={onClose} visible={visible}>
       <GestureHandlerRootView style={{ flex: 1 }}>
@@ -140,10 +169,7 @@ export function FormModalTranslationsDisclosure({
   translateButtonStyle,
   translateDisabled,
   translating,
-  alwaysOpen = false,
 }: {
-  /** Shown as a plain heading with its content already visible, for use inside another disclosure. */
-  alwaysOpen?: boolean;
   children: ReactNode;
   expanded: boolean;
   onToggle: () => void;
@@ -163,8 +189,7 @@ export function FormModalTranslationsDisclosure({
           feedback="opacity"
           accessibilityRole="button"
           accessibilityLabel={t("translationsAndSettings")}
-          accessibilityState={{ expanded: alwaysOpen || expanded }}
-          disabled={alwaysOpen}
+          accessibilityState={{ expanded }}
           hitSlop={8}
           onPress={onToggle}
           style={{
@@ -175,15 +200,13 @@ export function FormModalTranslationsDisclosure({
             paddingVertical: 8,
           }}
         >
-          {alwaysOpen ? null : (
-            <SymbolView
-              name="chevron.right"
-              tintColor={colors.secondaryLabel}
-              size={13}
-              weight="semibold"
-              style={{ transform: [{ rotate: expanded ? "90deg" : "0deg" }] }}
-            />
-          )}
+          <SymbolView
+            name="chevron.right"
+            tintColor={colors.secondaryLabel}
+            size={13}
+            weight="semibold"
+            style={{ transform: [{ rotate: expanded ? "90deg" : "0deg" }] }}
+          />
           <Text
             style={{
               color: colors.secondaryLabel,
@@ -191,7 +214,7 @@ export function FormModalTranslationsDisclosure({
               fontWeight: "600",
             }}
           >
-            {alwaysOpen ? t("scheduleTranslationsLabel") : t("translationsAndSettings")}
+            {t("translationsAndSettings")}
           </Text>
         </PressableFeedback>
         {translateAvailable ? (
@@ -230,7 +253,7 @@ export function FormModalTranslationsDisclosure({
           </PressableFeedback>
         ) : null}
       </View>
-      {alwaysOpen || expanded ? children : null}
+      {expanded ? children : null}
     </View>
   );
 }

@@ -2,7 +2,7 @@ import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PublicScheduleItem, ScheduleInput } from "@/lib/logistics";
+import { logisticsApi, type PublicScheduleItem, type ScheduleInput } from "@/lib/logistics";
 import type { RsvpKind } from "@/lib/rsvp";
 import {
   cleanScheduleForm,
@@ -197,6 +197,30 @@ describe("ScheduleFormModal Live Activity audience switch", () => {
 
     expect(title?.value).toBe("Local title");
     expect(location?.value).toBe("Main hall");
+  });
+});
+
+describe("ScheduleFormModal writing language", () => {
+  it("writes the title in the chosen language and saves it as a translation", async () => {
+    const user = userEvent.setup();
+    await render(base);
+    const menu = document.querySelector<HTMLButtonElement>(
+      'button[aria-label="scheduleWritingLanguage"]',
+    );
+    await act(async () => user.click(menu as HTMLButtonElement));
+    const galician = [...document.querySelectorAll('[role="menuitem"]')].find((item) =>
+      item.textContent?.includes("galicianTag"),
+    );
+    await act(async () => user.click(galician as HTMLElement));
+    const title = document.querySelector<HTMLInputElement>("#schedule-title");
+    expect(title?.value).toBe("");
+    await act(async () => user.type(title as HTMLInputElement, "Obradoiro"));
+    const save = [...document.querySelectorAll("button")].find((b) => b.textContent === "save");
+    await act(async () => user.click(save as HTMLButtonElement));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ title: "Workshop" }), []);
+    expect(logisticsApi.saveScheduleTranslations).toHaveBeenCalledWith(1, {
+      gl: { title: "Obradoiro" },
+    });
   });
 });
 

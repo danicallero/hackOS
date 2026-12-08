@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { ScrollView, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
 import Swipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -12,7 +12,7 @@ import {
   type PickerEntity,
 } from "@/components/entity-choices";
 import { NativeFormSheet } from "@/components/native-form-sheet";
-import { FloatingGlassButton, Section, Separator } from "@/components/native-ui";
+import { CardSurface, FloatingGlassButton, Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SearchablePickerSheet, SearchField } from "@/components/searchable-picker";
@@ -107,6 +107,7 @@ function SwipeToRemove({
   children: ReactNode;
 }) {
   const swipeable = useRef<SwipeableMethods>(null);
+  const { row } = useContext(CardSurface);
   return (
     <Swipeable
       ref={swipeable}
@@ -147,7 +148,7 @@ function SwipeToRemove({
         style={[
           {
             alignItems: "center",
-            backgroundColor: colors.surface,
+            backgroundColor: row,
             flexDirection: "row",
             gap: space.md,
           },

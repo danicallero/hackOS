@@ -6,21 +6,30 @@ import {
 import type { Language } from "@hackos/shared/locale";
 import { roleAudienceId } from "@hackos/shared/schedule-form";
 import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { type ScrollView, Text, TextInput, View } from "react-native";
-import { MenuView } from "@/components/app-menu";
-import { DateTimeField } from "@/components/date-time-field";
+import { LayoutAnimation, type ScrollView, Text, TextInput, View } from "react-native";
+import { DateTimeField, DateTimeValueRow } from "@/components/date-time-field";
 import { EntityPicker, type PickerEntity, personEntity } from "@/components/entity-picker";
-import { FormModalShell, FormModalTranslationsDisclosure } from "@/components/form-modal-sections";
-import { Section, Separator, ToggleRow } from "@/components/native-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { FormModalShell } from "@/components/form-modal-sections";
+import { Separator } from "@/components/native-ui";
+import {
+  ChoiceGroup,
+  ChoiceRow,
+  DescriptionEditor,
+  GlassSection,
+  LanguageMenu,
+  MenuOptionRow,
+  OptionRow,
+  OptionSheet,
+  SwitchRow,
+} from "@/components/schedule-form-parts";
 import {
   CompaniesField,
   type SpeakerEntry,
   SpeakersField,
 } from "@/components/schedule-links-fields";
-import { ScheduleRolePicker } from "@/components/schedule-role-picker";
 import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
+import { eventDayKey } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import {
   type AdminScheduleItem,
@@ -44,6 +53,11 @@ import { colors, radius, space, type } from "@/theme";
 
 const LANGUAGES: Language[] = ["es", "gl", "en"];
 
+type OptionSheetKind = "audience" | "publishing" | "attendance";
+
+/** Width reserved at the leading edge of the Start/End card for the timeline dots. */
+const TIMELINE_RAIL = 28;
+
 /** A label with its control at the trailing edge, as Calendar lays out Starts, Ends and Repeat. */
 function InlineRow({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -53,15 +67,117 @@ function InlineRow({ label, children }: { label: string; children: ReactNode }) 
         flexDirection: "row",
         gap: space.md,
         minHeight: 56,
-        paddingHorizontal: space.lg,
+        paddingLeft: space.lg + TIMELINE_RAIL,
+        paddingRight: space.lg,
       }}
     >
-      <Text style={{ color: colors.label, fontSize: type.callout.fontSize }}>{label}</Text>
+      <Text
+        numberOfLines={1}
+        style={{ color: colors.secondaryLabel, flexShrink: 1, fontSize: type.body.fontSize }}
+      >
+        {label}
+      </Text>
       <View
         style={{ alignItems: "center", flex: 1, flexDirection: "row", justifyContent: "flex-end" }}
       >
         {children}
       </View>
+    </View>
+  );
+}
+
+/** The timeline mark in a Start/End row's rail: a filled dot with a dotted tail, then a ring. */
+function TimelineMarker({ kind }: { kind: "start" | "end" }) {
+  const center = 28;
+  const tail = {
+    borderColor: colors.tertiaryLabel,
+    borderLeftWidth: 1.5,
+    borderStyle: "dotted",
+    position: "absolute",
+    width: 0,
+  } as const;
+  return (
+    <View
+      pointerEvents="none"
+      style={{ alignItems: "center", height: 56, left: space.lg, position: "absolute", width: 12 }}
+    >
+      {kind === "start" ? (
+        <View style={{ ...tail, bottom: -4, top: center + 9 }} />
+      ) : (
+        <View style={{ ...tail, height: center - 9, top: -4 }} />
+      )}
+      <View
+        style={
+          kind === "start"
+            ? {
+                backgroundColor: colors.tertiaryLabel,
+                borderRadius: radius.full,
+                height: 10,
+                marginTop: center - 5,
+                width: 10,
+              }
+            : {
+                borderColor: colors.tertiaryLabel,
+                borderRadius: radius.full,
+                borderWidth: 1.5,
+                height: 10,
+                marginTop: center - 5,
+                width: 10,
+              }
+        }
+      />
+    </View>
+  );
+}
+
+/** A Start/End row: Luma's single value with wheels under it on iOS, the date and time chips on Android. */
+function DateRow({
+  label,
+  value,
+  marker,
+  minimumDate,
+  timeOnly = false,
+  open,
+  onToggle,
+  onChange,
+}: {
+  label: string;
+  open: boolean;
+  onToggle: () => void;
+  value: Date;
+  marker?: "start" | "end";
+  minimumDate?: Date;
+  timeOnly?: boolean;
+  onChange: (date: Date) => void;
+}) {
+  const row =
+    process.env.EXPO_OS === "ios" ? (
+      <DateTimeValueRow
+        label={label}
+        leadingInset={space.lg + (marker ? TIMELINE_RAIL : 0)}
+        minimumDate={minimumDate}
+        onChange={onChange}
+        onToggle={onToggle}
+        open={open}
+        timeOnly={timeOnly}
+        value={value}
+      />
+    ) : (
+      <InlineRow label={label}>
+        <DateTimeField
+          dateAccessibilityLabel={label}
+          minimumDate={minimumDate}
+          onChange={onChange}
+          timeAccessibilityLabel={label}
+          value={value}
+        />
+      </InlineRow>
+    );
+  if (!marker) return row;
+  return (
+    <View>
+      {row}
+      <TimelineMarker kind={marker} />
     </View>
   );
 }
@@ -198,14 +314,6 @@ export function ScheduleFormModal({
   const { t, language: accountLanguage } = useLocale();
   const [values, setValues] = useState<ScheduleInput>(initial ?? emptyForm());
   const [owners, setOwners] = useState<ScheduleOwner[]>(initialOwners ?? []);
-  const [moreOpen, setMoreOpen] = useState(
-    Boolean(
-      initial?.notes ||
-        initial?.contactNote ||
-        initialSpeakers?.length ||
-        initialEnterpriseIds?.length,
-    ),
-  );
   const [speakers, setSpeakers] = useState<SpeakerEntry[]>(initialSpeakers ?? []);
   const [enterpriseIds, setEnterpriseIds] = useState<number[]>(initialEnterpriseIds ?? []);
   const [scheduledPublish, setScheduledPublish] = useState(Boolean(initial?.publishAt));
@@ -217,7 +325,16 @@ export function ScheduleFormModal({
   const [translations, setTranslations] = useState<ScheduleTranslations>(initialTranslations ?? {});
   const [translateAvailable, setTranslateAvailable] = useState(false);
   const [translating, setTranslating] = useState(false);
-  const [translationsOpen, setTranslationsOpen] = useState(false);
+  const [editLanguage, setEditLanguage] = useState<Language>(accountLanguage);
+  const [sheet, setSheet] = useState<OptionSheetKind | null>(null);
+  const [descriptionOpen, setDescriptionOpen] = useState(false);
+  const [openDateRow, setOpenDateRow] = useState<"start" | "end" | "publish" | null>(null);
+
+  /** One wheel at a time, eased open and closed. */
+  function toggleDateRow(row: "start" | "end" | "publish") {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setOpenDateRow((current) => (current === row ? null : row));
+  }
   const [roles, setRoles] = useState<{ id: number; name: string }[] | null>(null);
   const [rsvpEnabled, setRsvpEnabled] = useState(false);
   const [rsvpRoleIds, setRsvpRoleIds] = useState<number[]>([]);
@@ -247,23 +364,17 @@ export function ScheduleFormModal({
     setValues(start.initial ?? emptyForm());
     setOwners(start.initialOwners ?? []);
     setSpeakers(start.initialSpeakers ?? []);
-    setMoreOpen(
-      Boolean(
-        start.initial?.notes ||
-          start.initial?.contactNote ||
-          start.initialSpeakers?.length ||
-          start.initialEnterpriseIds?.length,
-      ),
-    );
     setEnterpriseIds(start.initialEnterpriseIds ?? []);
     setScheduledPublish(Boolean(start.initial?.publishAt));
     setRsvpEnabled(false);
     setRsvpRoleIds([]);
     setRsvpStored(null);
     setTranslations(start.initialTranslations ?? {});
-    setTranslationsOpen(false);
+    setEditLanguage(accountLanguage);
+    setSheet(null);
+    setDescriptionOpen(false);
     setError(null);
-  }, [ready]);
+  }, [ready, accountLanguage]);
 
   useEffect(() => {
     if (!ready) return;
@@ -332,6 +443,52 @@ export function ScheduleFormModal({
       setTranslating(false);
     }
   }
+
+  // The primary value lives on the item; every other language in the staged translations.
+  const editingPrimary = editLanguage === accountLanguage;
+  const titleValue = editingPrimary ? values.title : (translations[editLanguage]?.title ?? "");
+  const descriptionValue = editingPrimary
+    ? (values.description ?? "")
+    : (translations[editLanguage]?.description ?? "");
+
+  function setTitle(title: string) {
+    if (editingPrimary) setValues((current) => ({ ...current, title }));
+    else
+      setTranslations((current) => ({
+        ...current,
+        [editLanguage]: { ...current[editLanguage], title },
+      }));
+  }
+
+  function setDescription(description: string) {
+    if (editingPrimary) setValues((current) => ({ ...current, description: description || null }));
+    else
+      setTranslations((current) => ({
+        ...current,
+        [editLanguage]: { ...current[editLanguage], description },
+      }));
+  }
+
+  const publishingState =
+    values.visibility === "shown" ? "shown" : scheduledPublish ? "scheduled" : "draft";
+  const publishingLabel = {
+    draft: t("scheduleDraftBadge"),
+    scheduled: t("scheduleVisibilityScheduled"),
+    shown: t("scheduleVisibilityShown"),
+  }[publishingState];
+  const roleNames = (ids: number[]) =>
+    ids.flatMap((id) => roles?.find((role) => role.id === id)?.name ?? []).join(", ");
+  const audienceIds = (values.audiences ?? []).flatMap((tag) => roleAudienceId(tag) ?? []);
+  const languageMenu = (
+    <LanguageMenu
+      current={editLanguage}
+      onSelect={setEditLanguage}
+      onTranslate={translateAvailable ? () => void autoTranslate() : undefined}
+      tag={(language) => languageTag(language, t)}
+      translateEnabled={!translating && blankTargetLanguages.length > 0}
+      translateLabel={t("translateAutomatically")}
+    />
+  );
 
   /** Moving the start carries the end along, so the duration is kept. */
   function changeStart(date: Date) {
@@ -423,8 +580,122 @@ export function ScheduleFormModal({
     }
   }
 
+  const overlay =
+    descriptionOpen || sheet ? (
+      <>
+        {descriptionOpen ? (
+          <DescriptionEditor
+            menu={languageMenu}
+            onChange={setDescription}
+            onClose={() => setDescriptionOpen(false)}
+            placeholder={t("scheduleDescriptionLabel")}
+            value={descriptionValue}
+          />
+        ) : null}
+
+        {sheet === "audience" ? (
+          <OptionSheet
+            icon="person.2"
+            title={t("scheduleFilterAudience")}
+            onClose={() => setSheet(null)}
+          >
+            <RoleChoices
+              roles={roles}
+              selectedIds={audienceIds}
+              onChange={(ids) =>
+                setValues((current) => ({
+                  ...current,
+                  audiences: ids.map((id) => `role:${id}` as const),
+                }))
+              }
+            />
+          </OptionSheet>
+        ) : null}
+
+        {sheet === "publishing" ? (
+          <OptionSheet
+            icon="globe"
+            title={t("schedulePublishingLabel")}
+            onClose={() => setSheet(null)}
+          >
+            <ChoiceGroup>
+              {[
+                <ChoiceRow
+                  key="draft"
+                  label={t("scheduleDraftBadge")}
+                  selected={publishingState === "draft"}
+                  onPress={() => {
+                    setScheduledPublish(false);
+                    setValues((current) => ({ ...current, visibility: "hidden" }));
+                  }}
+                />,
+                <ChoiceRow
+                  key="scheduled"
+                  label={t("scheduleVisibilityScheduled")}
+                  selected={publishingState === "scheduled"}
+                  onPress={() => {
+                    setScheduledPublish(true);
+                    setValues((current) => ({
+                      ...current,
+                      visibility: "hidden",
+                      publishAt:
+                        current.publishAt ?? new Date(Date.now() + 3_600_000).toISOString(),
+                    }));
+                  }}
+                />,
+                <ChoiceRow
+                  key="shown"
+                  label={t("scheduleVisibilityShown")}
+                  selected={publishingState === "shown"}
+                  onPress={() => setValues((current) => ({ ...current, visibility: "shown" }))}
+                />,
+              ]}
+            </ChoiceGroup>
+            {publishingState === "scheduled" ? (
+              <GlassSection>
+                <DateRow
+                  label={t("schedulePublishAtLabel")}
+                  onToggle={() => toggleDateRow("publish")}
+                  open={openDateRow === "publish"}
+                  onChange={(date) =>
+                    setValues((current) => ({ ...current, publishAt: date.toISOString() }))
+                  }
+                  value={values.publishAt ? new Date(values.publishAt) : new Date()}
+                />
+              </GlassSection>
+            ) : null}
+          </OptionSheet>
+        ) : null}
+
+        {sheet === "attendance" ? (
+          <OptionSheet
+            icon="person.crop.circle.badge.checkmark"
+            title={t("scheduleRsvpAsk")}
+            onClose={() => setSheet(null)}
+          >
+            <GlassSection>
+              <SwitchRow
+                icon="person.crop.circle.badge.checkmark"
+                label={t("scheduleRsvpAsk")}
+                onChange={(enabled) => {
+                  setRsvpEnabled(enabled);
+                  if (!enabled) setRsvpRoleIds([]);
+                }}
+                value={rsvpEnabled}
+              />
+            </GlassSection>
+            {rsvpEnabled ? (
+              <RoleChoices roles={roles} selectedIds={rsvpRoleIds} onChange={setRsvpRoleIds} />
+            ) : null}
+          </OptionSheet>
+        ) : null}
+      </>
+    ) : null;
+
   return (
     <FormModalShell
+      frosted
+      overlay={overlay}
       visible={visible}
       onClose={onClose}
       onSave={() => void save()}
@@ -453,103 +724,53 @@ export function ScheduleFormModal({
         </View>
       ) : null}
 
-      <Section title={languageTag(accountLanguage, t)}>
-        <TextInput
-          accessibilityLabel={t("scheduleTitleLabel")}
-          onChangeText={(title) => setValues((current) => ({ ...current, title }))}
-          placeholder={t("scheduleTitleLabel")}
-          placeholderTextColor={colors.tertiaryLabel}
-          returnKeyType="next"
-          style={{
-            color: colors.label,
-            fontSize: type.title3.fontSize,
-            fontWeight: "600",
-            paddingHorizontal: space.lg,
-            paddingVertical: space.lg,
-          }}
-          value={values.title}
-        />
-      </Section>
-
-      <Section>
-        <TextInput
-          accessibilityLabel={t("scheduleDescriptionLabel")}
-          multiline
-          onChangeText={(description) =>
-            setValues((current) => ({ ...current, description: description || null }))
-          }
-          placeholder={t("scheduleDescriptionLabel")}
-          placeholderTextColor={colors.tertiaryLabel}
-          style={{
-            color: colors.label,
-            fontSize: type.callout.fontSize,
-            lineHeight: 22,
-            minHeight: 96,
-            padding: space.lg,
-            textAlignVertical: "top",
-          }}
-          value={values.description ?? ""}
-        />
-      </Section>
-
-      <Section>
-        <InlineRow label={t("scheduleStartsAtLabel")}>
-          <DateTimeField
-            dateAccessibilityLabel={t("scheduleStartsAtLabel")}
-            timeAccessibilityLabel={t("scheduleStartsAtLabel")}
-            value={new Date(values.startsAt)}
-            onChange={changeStart}
+      <GlassSection>
+        <View style={{ alignItems: "flex-start", flexDirection: "row", paddingRight: space.sm }}>
+          <TextInput
+            accessibilityLabel={t("scheduleTitleLabel")}
+            multiline
+            onChangeText={setTitle}
+            scrollEnabled={false}
+            placeholder={t("scheduleTitleLabel")}
+            placeholderTextColor={colors.tertiaryLabel}
+            style={{
+              color: colors.label,
+              flex: 1,
+              fontSize: type.title.fontSize,
+              fontWeight: "700",
+              lineHeight: type.title.lineHeight,
+              minHeight: 64,
+              padding: space.lg,
+            }}
+            value={titleValue}
           />
-        </InlineRow>
-        <Separator inset={space.lg} />
-        <InlineRow label={t("scheduleEndsAtLabel")}>
-          <DateTimeField
-            dateAccessibilityLabel={t("scheduleEndsAtLabel")}
-            timeAccessibilityLabel={t("scheduleEndsAtLabel")}
-            minimumDate={new Date(values.startsAt)}
-            value={new Date(values.endsAt)}
-            onChange={(date) =>
-              setValues((current) => ({ ...current, endsAt: date.toISOString() }))
-            }
-          />
-        </InlineRow>
-        <Separator inset={space.lg} />
-        <InlineRow label={t("scheduleTypeLabel")}>
-          <MenuView
-            actions={ACTIVITY_KINDS.map((kind) => ({
-              id: kind,
-              title: scheduleTypeLabel(kind, t),
-              state: values.type === kind ? ("on" as const) : ("off" as const),
-            }))}
-            onPressAction={({ nativeEvent }) =>
-              setValues((current) => {
-                const type = nativeEvent.event as ActivityKind;
-                return {
-                  ...current,
-                  type,
-                  requiresScan: isMealActivityKind(type) || current.requiresScan,
-                };
-              })
-            }
-          >
-            <View
-              style={{ alignItems: "center", flexDirection: "row", gap: space.sm, minHeight: 44 }}
-            >
-              <Text style={{ color: colors.secondaryLabel, fontSize: type.callout.fontSize }}>
-                {scheduleTypeLabel(values.type, t)}
-              </Text>
-              <SymbolView
-                accessible={false}
-                name="chevron.up.chevron.down"
-                tintColor={colors.secondaryLabel}
-                size={14}
-              />
-            </View>
-          </MenuView>
-        </InlineRow>
-      </Section>
+          {languageMenu}
+        </View>
+      </GlassSection>
 
-      <Section>
+      <GlassSection>
+        <DateRow
+          label={t("scheduleStartsAtLabel")}
+          marker="start"
+          onToggle={() => toggleDateRow("start")}
+          open={openDateRow === "start"}
+          onChange={changeStart}
+          value={new Date(values.startsAt)}
+        />
+        <Separator inset={space.lg + TIMELINE_RAIL} />
+        <DateRow
+          label={t("scheduleEndsAtLabel")}
+          marker="end"
+          onToggle={() => toggleDateRow("end")}
+          open={openDateRow === "end"}
+          minimumDate={new Date(values.startsAt)}
+          onChange={(date) => setValues((current) => ({ ...current, endsAt: date.toISOString() }))}
+          timeOnly={eventDayKey(values.startsAt) === eventDayKey(values.endsAt)}
+          value={new Date(values.endsAt)}
+        />
+      </GlassSection>
+
+      <GlassSection>
         <FieldRow icon="location" label={t("scheduleLocationLabel")}>
           <TextInput
             accessibilityLabel={t("scheduleLocationLabel")}
@@ -558,231 +779,164 @@ export function ScheduleFormModal({
             }
             placeholder={t("scheduleLocationLabel")}
             placeholderTextColor={colors.tertiaryLabel}
-            style={{ color: colors.label, flex: 1, fontSize: type.callout.fontSize, minHeight: 44 }}
+            style={{ color: colors.label, flex: 1, fontSize: type.body.fontSize, minHeight: 44 }}
             value={values.location ?? ""}
           />
         </FieldRow>
-      </Section>
+      </GlassSection>
 
-      <ScheduleRolePicker
-        title={t("scheduleFilterAudience")}
-        roles={roles}
-        selectedIds={(values.audiences ?? []).flatMap((tag) => roleAudienceId(tag) ?? [])}
-        onChange={(ids) =>
-          setValues((current) => ({
-            ...current,
-            audiences: ids.map((id) => `role:${id}` as const),
-          }))
-        }
-        emptyLabel={t("scheduleAudienceEveryone")}
-      />
+      <GlassSection>
+        <OptionRow
+          icon="note.text"
+          label={t("scheduleDescriptionLabel")}
+          muted={!descriptionValue}
+          onPress={() => setDescriptionOpen(true)}
+          value={descriptionValue.split("\n")[0] || undefined}
+        />
+      </GlassSection>
 
-      <Section title={t("schedulePublishingLabel")}>
-        <ToggleRow
-          label={t("scheduleVisibilityLabel")}
-          value={values.visibility === "shown"}
-          onChange={(shown) =>
-            setValues((current) => ({
-              ...current,
-              visibility: shown ? "shown" : "hidden",
-            }))
+      <GlassSection title={t("scheduleOptionsHeading")}>
+        <MenuOptionRow
+          actions={ACTIVITY_KINDS.map((kind) => ({
+            id: kind,
+            title: scheduleTypeLabel(kind, t),
+            state: values.type === kind ? ("on" as const) : ("off" as const),
+          }))}
+          icon="sparkles"
+          label={t("scheduleTypeLabel")}
+          onSelect={(id) =>
+            setValues((current) => {
+              const type = id as ActivityKind;
+              return {
+                ...current,
+                type,
+                requiresScan: isMealActivityKind(type) || current.requiresScan,
+              };
+            })
           }
+          value={scheduleTypeLabel(values.type, t)}
         />
-        {values.visibility === "shown" ? null : (
-          <>
-            <Separator inset={space.lg} />
-            <ToggleRow
-              label={t("schedulePublishAtLabel")}
-              value={scheduledPublish}
-              onChange={setScheduledPublish}
-            />
-            {scheduledPublish ? (
-              <View style={{ padding: space.lg, paddingTop: 0 }}>
-                <DateTimeField
-                  dateAccessibilityLabel={t("schedulePublishAtLabel")}
-                  timeAccessibilityLabel={t("schedulePublishAtLabel")}
-                  value={values.publishAt ? new Date(values.publishAt) : new Date()}
-                  onChange={(date) =>
-                    setValues((current) => ({ ...current, publishAt: date.toISOString() }))
-                  }
-                />
-              </View>
-            ) : null}
-          </>
-        )}
-        <Separator inset={space.lg} />
-        <ToggleRow
-          label={t("scheduleRequiresScanLabel")}
-          value={isMealActivityKind(values.type) || values.requiresScan}
+        <Separator inset={space.lg + FIELD_ICON_SLOT} />
+        <OptionRow
+          icon="person.2"
+          label={t("scheduleFilterAudience")}
+          onPress={() => setSheet("audience")}
+          value={roleNames(audienceIds) || t("scheduleAudienceEveryone")}
+        />
+        <Separator inset={space.lg + FIELD_ICON_SLOT} />
+        <OptionRow
+          icon="globe"
+          label={t("schedulePublishingLabel")}
+          onPress={() => setSheet("publishing")}
+          value={publishingLabel}
+        />
+        <Separator inset={space.lg + FIELD_ICON_SLOT} />
+        <SwitchRow
           disabled={isMealActivityKind(values.type)}
+          icon="qrcode.viewfinder"
+          label={t("scheduleRequiresScanLabel")}
           onChange={(requiresScan) => setValues((current) => ({ ...current, requiresScan }))}
+          value={isMealActivityKind(values.type) || values.requiresScan}
         />
-        <Separator inset={space.lg} />
-        <ToggleRow
+        <Separator inset={space.lg + FIELD_ICON_SLOT} />
+        <SwitchRow
+          icon="bell.badge"
           label={t("scheduleLiveActivityLabel")}
-          value={values.liveActivityAudience === true}
           onChange={(liveActivityAudience) =>
             setValues((current) => ({ ...current, liveActivityAudience }))
           }
+          value={values.liveActivityAudience === true}
         />
-        <Separator inset={space.lg} />
-        <ToggleRow
+        <Separator inset={space.lg + FIELD_ICON_SLOT} />
+        <OptionRow
+          icon="person.crop.circle.badge.checkmark"
           label={t("scheduleRsvpAsk")}
-          value={rsvpEnabled}
-          onChange={(enabled) => {
-            setRsvpEnabled(enabled);
-            if (!enabled) setRsvpRoleIds([]);
-          }}
+          onPress={() => setSheet("attendance")}
+          value={rsvpEnabled ? roleNames(rsvpRoleIds) : undefined}
         />
-      </Section>
+      </GlassSection>
 
-      {rsvpEnabled ? (
-        <ScheduleRolePicker
-          title={t("scheduleRsvpAudience")}
-          roles={roles}
-          selectedIds={rsvpRoleIds}
-          onChange={setRsvpRoleIds}
-        />
-      ) : null}
+      <SpeakersField speakers={speakers} onChange={setSpeakers} />
 
-      <PressableFeedback
-        feedback="opacity"
-        accessibilityRole="button"
-        accessibilityState={{ expanded: moreOpen }}
-        onPress={() => setMoreOpen((open) => !open)}
-        style={{
-          alignItems: "center",
-          alignSelf: "flex-start",
-          flexDirection: "row",
-          gap: space.sm,
-          minHeight: 44,
-          paddingHorizontal: space.lg,
-        }}
-      >
-        <SymbolView
-          accessible={false}
-          name="chevron.right"
-          size={13}
-          tintColor={colors.accent}
-          weight="semibold"
-          style={{ transform: [{ rotate: moreOpen ? "90deg" : "0deg" }] }}
-        />
-        <Text style={{ color: colors.accent, fontSize: type.callout.fontSize }}>
-          {t("scheduleMoreOptions")}
-        </Text>
-      </PressableFeedback>
+      <CompaniesField enterpriseIds={enterpriseIds} onChange={setEnterpriseIds} />
 
-      {moreOpen ? (
-        <View style={{ gap: 22 }}>
-          <FormModalTranslationsDisclosure
-            alwaysOpen
-            expanded={translationsOpen}
-            onToggle={() => setTranslationsOpen((open) => !open)}
-            onTranslate={() => void autoTranslate()}
-            translateAccessibilityState={{
-              busy: translating,
-              disabled: blankTargetLanguages.length === 0,
+      <OwnersField owners={owners} onChange={setOwners} scheduleId={scheduleId} />
+
+      <GlassSection title={t("scheduleStaffInformation")}>
+        <FieldRow
+          icon="person.crop.circle.badge.questionmark"
+          label={t("scheduleContactNoteLabel")}
+        >
+          <TextInput
+            accessibilityLabel={t("scheduleContactNoteLabel")}
+            onChangeText={(contactNote) =>
+              setValues((current) => ({ ...current, contactNote: contactNote || null }))
+            }
+            placeholder={t("scheduleContactNoteLabel")}
+            placeholderTextColor={colors.tertiaryLabel}
+            style={{
+              color: colors.label,
+              flex: 1,
+              fontSize: type.body.fontSize,
+              minHeight: 44,
             }}
-            translateAvailable={translateAvailable}
-            translateButtonStyle={{ paddingHorizontal: 16, paddingVertical: 10 }}
-            translateDisabled={translating || blankTargetLanguages.length === 0}
-            translating={translating}
-          >
-            {targetLanguages.map((language) => (
-              <View key={language} style={{ gap: 8 }}>
-                <Section title={`${t("scheduleTitleLabel")} · ${languageTag(language, t)}`}>
-                  <TextInput
-                    accessibilityLabel={t("scheduleTitleLabel")}
-                    onChangeText={(title) =>
-                      setTranslations((current) => ({
-                        ...current,
-                        [language]: { ...current[language], title },
-                      }))
-                    }
-                    placeholderTextColor={colors.tertiaryLabel}
-                    style={{ color: colors.label, fontSize: type.callout.fontSize, padding: 16 }}
-                    value={translations[language]?.title ?? ""}
-                  />
-                </Section>
-                <Section title={`${t("scheduleDescriptionLabel")} · ${languageTag(language, t)}`}>
-                  <TextInput
-                    accessibilityLabel={t("scheduleDescriptionLabel")}
-                    multiline
-                    onChangeText={(description) =>
-                      setTranslations((current) => ({
-                        ...current,
-                        [language]: { ...current[language], description },
-                      }))
-                    }
-                    placeholderTextColor={colors.tertiaryLabel}
-                    style={{
-                      color: colors.label,
-                      fontSize: type.callout.fontSize,
-                      lineHeight: 22,
-                      minHeight: 70,
-                      padding: 16,
-                      textAlignVertical: "top",
-                    }}
-                    value={translations[language]?.description ?? ""}
-                  />
-                </Section>
-              </View>
-            ))}
-          </FormModalTranslationsDisclosure>
-
-          <SpeakersField speakers={speakers} onChange={setSpeakers} />
-
-          <CompaniesField enterpriseIds={enterpriseIds} onChange={setEnterpriseIds} />
-
-          <OwnersField owners={owners} onChange={setOwners} scheduleId={scheduleId} />
-
-          <Section title={t("scheduleStaffInformation")}>
-            <FieldRow
-              icon="person.crop.circle.badge.questionmark"
-              label={t("scheduleContactNoteLabel")}
-            >
-              <TextInput
-                accessibilityLabel={t("scheduleContactNoteLabel")}
-                onChangeText={(contactNote) =>
-                  setValues((current) => ({ ...current, contactNote: contactNote || null }))
-                }
-                placeholder={t("scheduleContactNoteLabel")}
-                placeholderTextColor={colors.tertiaryLabel}
-                style={{
-                  color: colors.label,
-                  flex: 1,
-                  fontSize: type.callout.fontSize,
-                  minHeight: 44,
-                }}
-                value={values.contactNote ?? ""}
-              />
-            </FieldRow>
-            <Separator inset={space.lg + FIELD_ICON_SLOT} />
-            <FieldRow icon="note.text" label={t("scheduleNotesLabel")} top>
-              <TextInput
-                accessibilityLabel={t("scheduleNotesLabel")}
-                multiline
-                onChangeText={(notes) =>
-                  setValues((current) => ({ ...current, notes: notes || null }))
-                }
-                placeholder={t("scheduleNotesLabel")}
-                placeholderTextColor={colors.tertiaryLabel}
-                style={{
-                  color: colors.label,
-                  flex: 1,
-                  fontSize: type.callout.fontSize,
-                  lineHeight: 22,
-                  minHeight: 80,
-                  paddingTop: space.md,
-                  textAlignVertical: "top",
-                }}
-                value={values.notes ?? ""}
-              />
-            </FieldRow>
-          </Section>
-        </View>
-      ) : null}
+            value={values.contactNote ?? ""}
+          />
+        </FieldRow>
+        <Separator inset={space.lg + FIELD_ICON_SLOT} />
+        <FieldRow icon="note.text" label={t("scheduleNotesLabel")} top>
+          <TextInput
+            accessibilityLabel={t("scheduleNotesLabel")}
+            multiline
+            onChangeText={(notes) => setValues((current) => ({ ...current, notes: notes || null }))}
+            placeholder={t("scheduleNotesLabel")}
+            placeholderTextColor={colors.tertiaryLabel}
+            style={{
+              color: colors.label,
+              flex: 1,
+              fontSize: type.body.fontSize,
+              lineHeight: 22,
+              minHeight: 80,
+              paddingTop: space.md,
+              textAlignVertical: "top",
+            }}
+            value={values.notes ?? ""}
+          />
+        </FieldRow>
+      </GlassSection>
     </FormModalShell>
+  );
+}
+
+/** Every publicly visible role as a checkable row; `roles` is null while they load. */
+function RoleChoices({
+  roles,
+  selectedIds,
+  onChange,
+}: {
+  roles: { id: number; name: string }[] | null;
+  selectedIds: number[];
+  onChange: (ids: number[]) => void;
+}) {
+  if (!roles || roles.length === 0) return null;
+  return (
+    <ChoiceGroup>
+      {roles.map((role) => (
+        <ChoiceRow
+          key={role.id}
+          label={role.name}
+          multiple
+          selected={selectedIds.includes(role.id)}
+          onPress={() =>
+            onChange(
+              selectedIds.includes(role.id)
+                ? selectedIds.filter((id) => id !== role.id)
+                : [...selectedIds, role.id],
+            )
+          }
+        />
+      ))}
+    </ChoiceGroup>
   );
 }
 

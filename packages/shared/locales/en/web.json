@@ -1074,6 +1074,8 @@
   "announcementPlacementEmbedded": "Embedded",
   "announcementPlacementFullscreen": "Full screen",
   "announcementTranslationsRequired": "Complete the title and message in at least one language.",
+  "scheduleWritingLanguage": "Writing language",
+  "scheduleLanguageFilled": "Has content",
   "translateAutomatically": "Translate automatically",
   "translatingInProgress": "Translating…",
   "couldNotTranslate": "Could not translate automatically. You can still fill these in by hand.",
