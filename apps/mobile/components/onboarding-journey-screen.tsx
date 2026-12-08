@@ -44,7 +44,6 @@ import { RsvpFields } from "@/components/rsvp-fields";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
-import { useDarkAppearance } from "@/components/use-dark-appearance";
 import { ApiError, apiFetch } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -175,7 +174,6 @@ export default function OnboardingJourneyScreen() {
     }
   }, [me, load]);
 
-  useDarkAppearance();
   const step = queue && index >= 0 ? queue[index] : null;
   const data = useStepData(queue, step);
   const [forward, setForward] = useState(true);

@@ -70,6 +70,7 @@ function KindMenu({
   onRemove: () => void;
 }) {
   const { t } = useLocale();
+  const ink = useInk();
   return (
     <MenuView
       shouldOpenOnLongPress={false}
@@ -85,7 +86,7 @@ function KindMenu({
                 id: kind,
                 title: label(kind),
                 assetImage: socialGlyphAsset(kind),
-                glyph: <SocialGlyph kind={kind} size={20} color={colors.label as string} />,
+                glyph: <SocialGlyph kind={kind} size={20} color={ink.label as string} />,
                 state: kind === link.kind ? "on" : "off",
                 attributes: { disabled },
               }),
@@ -96,7 +97,7 @@ function KindMenu({
                     id: LINK_GITHUB,
                     title: "GitHub",
                     assetImage: socialGlyphAsset("github"),
-                    glyph: <SocialGlyph kind="github" size={20} color={colors.label as string} />,
+                    glyph: <SocialGlyph kind="github" size={20} color={ink.label as string} />,
                     attributes: { disabled },
                   },
                 ]
@@ -134,16 +135,17 @@ function KindMenu({
 
 /** A network name with the up/down chevron that marks a menu trigger. */
 function KindLabel({ text }: { text: string }) {
+  const ink = useInk();
   return (
     <View style={{ alignItems: "center", flexDirection: "row", gap: 3, width: KIND_WIDTH }}>
-      <Text numberOfLines={1} style={{ ...type.body, color: colors.label, flexShrink: 1 }}>
+      <Text numberOfLines={1} style={{ ...type.body, color: ink.label, flexShrink: 1 }}>
         {text}
       </Text>
       <SymbolView
         accessible={false}
         name="chevron.up.chevron.down"
         size={11}
-        tintColor={colors.tertiaryLabel}
+        tintColor={ink.tertiaryLabel}
         weight="semibold"
       />
     </View>
@@ -248,7 +250,7 @@ function GithubRow({
         numberOfLines={1}
         style={{
           ...type.body,
-          color: colors.label,
+          color: ink.label,
           flex: 1,
           opacity: github.shown ? 1 : 0.4,
         }}
@@ -277,6 +279,7 @@ export function SocialLinksEditor({
   onChange: (links: NetworkingDraft["socials"]) => void;
 }) {
   const { t } = useLocale();
+  const ink = useInk();
   // Only a row the person just added takes focus, never rows loaded from the profile.
   const addedRef = useRef(false);
   const label = (kind: SocialKind) =>
@@ -338,10 +341,11 @@ export function SocialLinksEditor({
                 autoCorrect={false}
                 numberOfLines={1}
                 placeholder={prefix ? t("networkingLinkHandle") : "https://"}
-                placeholderTextColor={colors.tertiaryLabel}
+                keyboardAppearance={ink.scheme}
+                placeholderTextColor={ink.tertiaryLabel}
                 style={{
                   ...type.body,
-                  color: colors.label,
+                  color: ink.label,
                   flex: 1,
                   minHeight: MIN_TARGET,
                   padding: 0,
@@ -374,7 +378,7 @@ export function SocialLinksEditor({
             <View style={{ alignItems: "center", width: SOCIAL_TILE_SIZE }}>
               <SymbolView name="plus.circle.fill" size={24} tintColor={colors.success} />
             </View>
-            <Text style={{ ...type.body, color: colors.label }}>{t("networkingLinkAdd")}</Text>
+            <Text style={{ ...type.body, color: ink.label }}>{t("networkingLinkAdd")}</Text>
           </PressableFeedback>
         </>
       ) : null}

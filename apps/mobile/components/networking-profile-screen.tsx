@@ -25,7 +25,6 @@ import { ProfilePhotoMenu } from "@/components/profile-photo-menu";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SocialLinksEditor } from "@/components/social-links-editor";
 import { SymbolView } from "@/components/symbol";
-import { useDarkAppearance } from "@/components/use-dark-appearance";
 import { alert } from "@/lib/alert";
 import type { DirectoryEntry } from "@/lib/directory";
 import { fetchGithubAccount, type GithubAccount, linkGithubAccount } from "@/lib/github";
@@ -82,7 +81,6 @@ function asError(cause: unknown): Error {
 export default function NetworkingProfileScreen() {
   // The preview is read in the reader's own appearance.
   const [previewing, setPreviewing] = useState(false);
-  useDarkAppearance(!previewing);
   // From onboarding the person came to share: one button instead of a switch and a save.
   const fromOnboarding = useLocalSearchParams<{ from?: string }>().from === "onboarding";
   const router = useRouter();

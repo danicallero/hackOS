@@ -156,7 +156,15 @@ export const SWITCH_IN_ROW_STYLE: ViewStyle = { alignSelf: "center" };
  * switch (`IosSwitch`) instead of Material's. Use this instead of react-native's Switch.
  */
 export function AppSwitch(props: SwitchProps) {
-  if (Platform.OS !== "android") return <Switch {...props} />;
+  const ink = useInk();
+  // UIKit draws the off track from the system appearance, which a dark wash must not change.
+  if (Platform.OS !== "android") {
+    return ink.scheme === "dark" ? (
+      <Switch ios_backgroundColor={colors.onBackdropCard} {...props} />
+    ) : (
+      <Switch {...props} />
+    );
+  }
   return <IosSwitch {...props} />;
 }
 

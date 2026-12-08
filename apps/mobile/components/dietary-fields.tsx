@@ -1,10 +1,11 @@
 import type { Dispatch, SetStateAction } from "react";
 import { TextInput, View } from "react-native";
+import { useInk } from "@/components/form-ink";
 import { Section, Separator, ToggleRow } from "@/components/native-ui";
 import { useLocale } from "@/lib/i18n";
 import { type DietaryDraft, setNoRestrictions, toggleIntolerance } from "@/lib/profile-tasks";
 import type { Intolerance } from "@/lib/use-food-intolerances";
-import { colors, type } from "@/theme";
+import { type } from "@/theme";
 
 /** H7: the dietary answer editor shared by the profile-tasks sheet and the onboarding journey. */
 export function DietaryFields({
@@ -17,6 +18,7 @@ export function DietaryFields({
   intolerances: Intolerance[];
 }) {
   const { t, language } = useLocale();
+  const ink = useInk();
   return (
     <>
       <Section>
@@ -49,9 +51,10 @@ export function DietaryFields({
             multiline
             onChangeText={(notes) => setDietary((current) => current && { ...current, notes })}
             placeholder={t("accountDietaryNotes")}
-            placeholderTextColor={colors.tertiaryLabel}
+            keyboardAppearance={ink.scheme}
+            placeholderTextColor={ink.tertiaryLabel}
             style={{
-              color: colors.label,
+              color: ink.label,
               fontSize: type.callout.fontSize,
               lineHeight: 22,
               minHeight: 90,

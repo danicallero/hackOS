@@ -146,6 +146,7 @@ export function NoteRow({
   hint: string;
   onPress: () => void;
 }) {
+  const ink = useInk();
   return (
     <PressableFeedback
       feedback="row"
@@ -161,7 +162,7 @@ export function NoteRow({
     >
       <Text
         selectable
-        style={{ color: colors.label, fontSize: type.callout.fontSize, lineHeight: 22 }}
+        style={{ color: ink.label, fontSize: type.callout.fontSize, lineHeight: 22 }}
       >
         {note}
       </Text>
@@ -209,7 +210,7 @@ export function DetailRow({
       )}
       <View style={{ flex: 1, gap: 2, opacity: dimmed ? 0.4 : 1 }}>
         {label ? (
-          <Text style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}>
+          <Text style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}>
             {label}
           </Text>
         ) : null}
@@ -217,7 +218,7 @@ export function DetailRow({
           <Text
             selectable={!onPress}
             style={{
-              color: onPress ? colors.interactiveText : colors.label,
+              color: onPress && ink.scheme !== "dark" ? colors.interactiveText : ink.label,
               fontSize: type.callout.fontSize,
               lineHeight: 22,
             }}
@@ -232,7 +233,7 @@ export function DetailRow({
           accessible={false}
           name="arrow.up.right"
           size={13}
-          tintColor={colors.tertiaryLabel}
+          tintColor={ink.tertiaryLabel}
         />
       ) : null}
     </>

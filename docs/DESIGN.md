@@ -1774,8 +1774,9 @@ architecture: [`mobile.md`](./mobile.md).**
   a glass card and turning it on confirms it); its "Preview" button opens the pending card in the same screen a scan opens,
   translucent cards, white
   text and actions (the accent blue does not read on it) and the drifting
-  symbol. Dark appearance applies only while a washed screen is focused
-  (`use-dark-appearance.ts`).
+  symbol. The system appearance is never overridden: a washed screen paints
+  itself through `InkContext` (`BACKDROP_INK`), and native controls that take
+  a scheme (keyboard, switch track) read `ink.scheme`.
 - Password recovery follows the same composition and error handling. Session restoration uses a neutral surface for the first 500 ms and
   only presents a progress announcement when the operation is genuinely slow,
   preventing transient content and VoiceOver noise during normal launches.
