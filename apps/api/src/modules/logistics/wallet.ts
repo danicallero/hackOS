@@ -97,6 +97,63 @@ async function requirePassBySerial(
   return rows[0];
 }
 
+const IMAGE_SLOT_BY_BASENAME: Record<string, "appleIcon" | "appleLogo" | "appleStrip"> = {
+  icon: "appleIcon",
+  logo: "appleLogo",
+  strip: "appleStrip",
+};
+
+const imageScale = (name: string) => (name.includes("@3x") ? 3 : name.includes("@2x") ? 2 : 1);
+
+// Optional artwork slots that have no bundled fallback: only shipped when uploaded.
+const OPTIONAL_IMAGE_SLOTS = [
+  ["appleBackground", "background"],
+  ["appleThumbnail", "thumbnail"],
+  ["appleFooter", "footer"],
+] as const;
+
+async function passImages(settings: Awaited<ReturnType<typeof readWalletSettings>>) {
+  const images = await Promise.all(
+    PASS_IMAGE_FILES.map(async (name) => {
+      const base = name.split("@")[0]!.split(".")[0]!;
+      const artwork = settings.artwork[IMAGE_SLOT_BY_BASENAME[base]!];
+      return {
+        name,
+        data: artwork
+          ? await readWalletArtwork(artwork.id, imageScale(name))
+          : await readFile(join(ASSETS_DIR, name)),
+      };
+    }),
+  );
+  for (const [slot, file] of OPTIONAL_IMAGE_SLOTS) {
+    const asset = settings.artwork[slot];
+    if (!asset) continue;
+    for (const scale of [1, 2, 3])
+      images.push({
+        name: `${file}${scale === 1 ? "" : `@${scale}x`}.png`,
+        data: await readWalletArtwork(asset.id, scale),
+      });
+  }
+  return images;
+}
+
+async function resolveApplePass(
+  userId: number | null,
+  purpose: Purpose | null,
+  lookup?: { passTypeIdentifier: string; serialNumber: string; authorization?: string },
+): Promise<PassRow> {
+  if (lookup) {
+    // A pending account's already-voided pass must remain fetchable long
+    // enough for Wallet to receive the revocation update. It cannot be used
+    // to register a new device or obtain a fresh pass.
+    return requirePassBySerial(lookup.serialNumber, lookup.authorization, true);
+  }
+  if (userId == null || purpose == null) throw new UnauthorizedError();
+  const pass = await ensurePassRecord(userId, purpose, "apple");
+  if (pass.status === "voided") throw new BadRequestError("Pass has been voided");
+  return pass;
+}
+
 export async function buildApplePass(
   userId: number | null,
   purpose: Purpose | null,
@@ -110,47 +167,10 @@ export async function buildApplePass(
   if (lookup && lookup.passTypeIdentifier !== PASS_TYPE_IDENTIFIER) {
     throw new NotFoundError("Pass type not recognized");
   }
-  let pass: PassRow;
-  if (lookup) {
-    // A pending account's already-voided pass must remain fetchable long
-    // enough for Wallet to receive the revocation update. It cannot be used
-    // to register a new device or obtain a fresh pass.
-    pass = await requirePassBySerial(lookup.serialNumber, lookup.authorization, true);
-  } else {
-    if (userId == null || purpose == null) throw new UnauthorizedError();
-    pass = await ensurePassRecord(userId, purpose, "apple");
-  }
-  if (pass.status === "voided" && !lookup) throw new BadRequestError("Pass has been voided");
+  const pass = await resolveApplePass(userId, purpose, lookup);
 
   const passJson = JSON.stringify(await passPayload(pass));
-  const settings = await readWalletSettings();
-  const images = await Promise.all(
-    PASS_IMAGE_FILES.map(async (name) => {
-      const base = name.split("@")[0]!.split(".")[0];
-      const slot = base === "icon" ? "appleIcon" : base === "logo" ? "appleLogo" : "appleStrip";
-      const scale = name.includes("@3x") ? 3 : name.includes("@2x") ? 2 : 1;
-      const artwork = settings.artwork[slot];
-      return {
-        name,
-        data: artwork
-          ? await readWalletArtwork(artwork.id, scale)
-          : await readFile(join(ASSETS_DIR, name)),
-      };
-    }),
-  );
-  for (const [slot, file] of [
-    ["appleBackground", "background"],
-    ["appleThumbnail", "thumbnail"],
-    ["appleFooter", "footer"],
-  ] as const) {
-    const asset = settings.artwork[slot];
-    if (asset)
-      for (const scale of [1, 2, 3])
-        images.push({
-          name: `${file}${scale === 1 ? "" : `@${scale}x`}.png`,
-          data: await readWalletArtwork(asset.id, scale),
-        });
-  }
+  const images = await passImages(await readWalletSettings());
   const manifest: Record<string, string> = {
     "pass.json": createHash("sha1").update(passJson).digest("hex"),
   };
