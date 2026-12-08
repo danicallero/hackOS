@@ -1,6 +1,6 @@
 import { StatusBar } from "expo-status-bar";
 import { createContext, type ReactElement, type ReactNode, useContext, useEffect } from "react";
-import { StyleSheet, useWindowDimensions, View } from "react-native";
+import { StyleSheet, useWindowDimensions } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, {
   interpolate,
@@ -10,7 +10,6 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 import { rubberBand, shouldDismissCard } from "@/lib/card-dismiss";
-import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, radius } from "@/theme";
 
 const SETTLE = { dampingRatio: 0.88, duration: 420 };
@@ -40,7 +39,6 @@ export function RisingCard({
   onDismiss: () => void;
 }) {
   const { height } = useWindowDimensions();
-  const side = useSideInsets();
   const offset = useSharedValue(height);
   const grabbedAt = useSharedValue(0);
   const releaseVelocity = useSharedValue(0);
@@ -107,10 +105,7 @@ export function RisingCard({
             card,
           ]}
         >
-          {/* Content clears the system's side column on a folded Duo. */}
-          <View style={{ flex: 1, paddingLeft: side.left, paddingRight: side.right }}>
-            {children}
-          </View>
+          {children}
         </Animated.View>
       </DragContext.Provider>
     </GestureHandlerRootView>

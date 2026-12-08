@@ -97,6 +97,7 @@ import { useNavigationOnce } from "@/lib/use-navigation-once";
 import { itemCategory, useScheduleNotifications } from "@/lib/use-schedule-notifications";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { useUnreadNotificationCount } from "@/lib/use-unread-notifications";
+import { useVerticalBarEdge } from "@/lib/vertical-bar-edge";
 import { listDetailLayout, maxContentWidth } from "@/lib/window-size";
 import { colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, CHROME_MIN_FONT_SCALE } from "@/theme/dynamic-type";
@@ -237,6 +238,8 @@ export default function ScheduleScreen() {
   const { width: windowWidth, height: windowHeight, fontScale } = useWindowDimensions();
   const detailBand = twoPaneBandHeight(fontScale);
   const crease = useBookCrease();
+  // The vertical bar stacks the toolbar into the system's side column, where the pencil (the detail's Edit action) would touch its tabs.
+  const barEdge = useVerticalBarEdge();
   const paneLayout = listDetailLayout(windowWidth, windowHeight, Platform.OS, crease);
   const twoPane = paneLayout.enabled;
   const insetListForNativeHeader = glassAvailable && !twoPane && !inlineMacSearch;
@@ -917,7 +920,7 @@ export default function ScheduleScreen() {
               onPress={() => setFormTarget("create")}
             />
           ) : null}
-          {canManage && twoPane && selectedVisible ? (
+          {canManage && twoPane && selectedVisible && barEdge === null ? (
             <Stack.Toolbar.Button
               icon="pencil"
               accessibilityLabel={t("scheduleEdit")}

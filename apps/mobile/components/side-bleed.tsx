@@ -1,23 +1,31 @@
 import type { ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
-
-/** The reported side column can be narrower than the strip the system leaves bare (a fold in landscape), so the wash overshoots and the window clips it. */
-const OVERSCAN = 160;
 
 /**
  * H4: a full-screen backdrop that runs under the system's side column (a folded Duo's hinge bar)
  * while the content stays clear of it. Every backdrop surface goes through here, so none shows a
  * bare strip.
  */
-export function SideBleed({ children }: { children: ReactNode }) {
+export function SideBleed({
+  children,
+  reach = "column",
+}: {
+  children: ReactNode;
+  /** `window` for a wash that sits in a width-capped frame and has no mark to keep in place. */
+  reach?: "column" | "window";
+}) {
   const side = useSideInsets();
+  // The reported column can be narrower than the strip the system leaves bare, so the wash
+  // overshoots a little and the screen clips it.
+  const { width: windowWidth } = useWindowDimensions();
+  const width = reach === "window" ? windowWidth : 48;
   return (
     <View
       pointerEvents="none"
       style={[
         StyleSheet.absoluteFill,
-        { left: -(side.left + OVERSCAN), overflow: "hidden", right: -(side.right + OVERSCAN) },
+        { left: -(side.left + width), overflow: "hidden", right: -(side.right + width) },
       ]}
     >
       {children}

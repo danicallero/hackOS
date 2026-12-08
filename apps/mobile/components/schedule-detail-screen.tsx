@@ -518,8 +518,9 @@ export function ScheduleDetailScreen({
         </Animated.View>
       ) : null}
       <View style={{ backgroundColor: colors.background, flex: 1 }}>
-        {detailItem ? (
-          <SideBleed>
+        {detailItem && embedded ? <ActivityBackdrop dark={dark} type={detailItem.type} /> : null}
+        {detailItem && !embedded ? (
+          <SideBleed reach="window">
             <ActivityBackdrop dark={dark} type={detailItem.type} />
           </SideBleed>
         ) : null}
