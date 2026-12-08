@@ -751,12 +751,14 @@ function NetworkingStep({ onDone }: { onDone: () => void }) {
   const router = useRouter();
   const decide = useDecide("networking", onDone);
   const opened = useRef(false);
+  const [returned, setReturned] = useState(false);
   // Back from the editor: a shared profile is the opt-in.
   useFocusEffect(
     useCallback(() => {
       if (!opened.current) return;
       void fetchNetworkingProfile().then((profile) => {
         if (profile.directoryVisible) void decide.answer("complete");
+        else setReturned(true);
       });
     }, [decide.answer]),
   );
@@ -802,6 +804,16 @@ function NetworkingStep({ onDone }: { onDone: () => void }) {
               ),
           }}
           links={[
+            // Back from the editor without sharing: the step must not trap the person.
+            ...(returned
+              ? [
+                  {
+                    label: t("onboardingSkip"),
+                    disabled: decide.busy,
+                    onPress: () => void decide.answer("skip"),
+                  },
+                ]
+              : []),
             {
               label: t("onboardingLater"),
               disabled: decide.busy,
