@@ -32,6 +32,18 @@ export async function ensureDatabase(name: string): Promise<void> {
   });
 }
 
+/** H53: schema resets avoid forcing a cluster-wide checkpoint. */
+export async function resetScratchDatabase(name: string): Promise<void> {
+  await ensureDatabase(name);
+  const client = new pg.Client({ connectionString: databaseUrl(name) });
+  await client.connect();
+  try {
+    await client.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
+  } finally {
+    await client.end();
+  }
+}
+
 export async function dropDatabase(name: string): Promise<void> {
   const quoted = quoteDatabase(name);
   await withAdmin((admin) => admin.query(`DROP DATABASE IF EXISTS ${quoted} WITH (FORCE)`));

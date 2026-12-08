@@ -1,18 +1,21 @@
-import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { migrate, migrationChecksum, validateMigrationFilenames } from "../scripts/migrate.js";
 import { renderSchemaDbml } from "../scripts/schema-dbml.js";
-import { databaseUrl, dropDatabase, ensureDatabase } from "./test-database.js";
+import { databaseUrl, resetScratchDatabase } from "./test-database.js";
+import { TEST_DATABASE_URL } from "./test-env.js";
 
-const databaseName = `hackos_migrations_${process.pid}_${randomUUID().replaceAll("-", "")}`;
+// H53: reusing the database avoids a cluster-wide checkpoint between test runs.
+const databaseName = `${decodeURIComponent(new URL(TEST_DATABASE_URL).pathname.slice(1))}_migrations`;
 const scratchUrl = databaseUrl(databaseName);
 
-beforeAll(() => ensureDatabase(databaseName));
-afterAll(() => dropDatabase(databaseName));
+async function migrateFreshDatabase(): Promise<void> {
+  await resetScratchDatabase(databaseName);
+  await migrate(scratchUrl);
+}
 
 async function withClient<T>(fn: (client: pg.Client) => Promise<T>): Promise<T> {
   const client = new pg.Client({ connectionString: scratchUrl });
@@ -34,6 +37,7 @@ describe("consolidated migration baseline (H1-H59)", () => {
     expect(names[0]).toBe("0001_hackos_baseline.sql");
     validateMigrationFilenames(names);
 
+    await resetScratchDatabase(databaseName);
     const results = await Promise.all([migrate(scratchUrl), migrate(scratchUrl)]);
     expect(results.filter((result) => result.length > 0)).toEqual([names]);
     const ledger = await withClient((client) =>
@@ -43,6 +47,7 @@ describe("consolidated migration baseline (H1-H59)", () => {
   });
 
   it("matches the checked-in ERD and retains the required relational boundaries", async () => {
+    await migrateFreshDatabase();
     const [dbml, committed, contract] = await Promise.all([
       renderSchemaDbml(scratchUrl),
       readFile(join(dirname(fileURLToPath(import.meta.url)), "..", "db", "schema.dbml"), "utf8"),
@@ -90,6 +95,7 @@ describe("consolidated migration baseline (H1-H59)", () => {
   });
 
   it("is a no-op after the first apply and protects its ledger checksum", async () => {
+    await migrateFreshDatabase();
     await expect(migrate(scratchUrl)).resolves.toEqual([]);
     const original = await withClient((client) =>
       client.query<{ checksum: string }>("SELECT checksum FROM _migrations WHERE name = $1", [
@@ -114,6 +120,7 @@ describe("consolidated migration baseline (H1-H59)", () => {
   });
 
   it("lets an older image start after a newer release applied extra migrations", async () => {
+    await migrateFreshDatabase();
     await withClient((client) =>
       client.query("INSERT INTO _migrations (name, checksum) VALUES ($1, $2)", [
         "9999_from_a_newer_release.sql",
