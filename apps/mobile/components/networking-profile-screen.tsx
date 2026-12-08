@@ -676,6 +676,7 @@ export default function NetworkingProfileScreen() {
           top={insets.top}
           side="left"
           icon="xmark"
+          tintColor={colors.onBackdrop}
           accessibilityLabel={t("cancel")}
           disabled={saving}
           onPress={() => router.back()}
