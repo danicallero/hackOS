@@ -2,7 +2,7 @@ import "./env.js";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { createUser } from "../helpers.js";
-import { clearMailpit, getMailpitMessage, waitForMailpit } from "./mailpit-helpers.js";
+import { getMailpitMessage, mailpitRecipient, waitForMailpit } from "./mailpit-helpers.js";
 import { resetNotificationsState } from "./notif-helpers.js";
 
 /**
@@ -14,7 +14,6 @@ import { resetNotificationsState } from "./notif-helpers.js";
 
 beforeEach(async () => {
   await resetNotificationsState();
-  await clearMailpit();
 });
 
 afterAll(async () => {
@@ -214,7 +213,8 @@ describe("schedule reminders (H51, issue #80)", () => {
       [`Desayuno ${crypto.randomUUID()}`, startsAt, "Planta 1"],
     );
     const scheduleId = rows[0].id;
-    const userId = await createUser({ email: `reminder-${scheduleId}@test.local` });
+    const recipient = mailpitRecipient();
+    const userId = await createUser({ email: recipient });
     await optIn(userId, scheduleId);
     await setReminderChannels(userId, ["email"]);
 
@@ -224,9 +224,9 @@ describe("schedule reminders (H51, issue #80)", () => {
     const drain = await drainOutboxOnce();
     expect(drain.sent).toBe(1);
 
-    const messages = await waitForMailpit(1);
-    expect(messages[0]!.To[0]!.Address).toBe(`reminder-${scheduleId}@test.local`);
-    const detail = await getMailpitMessage(messages[0]!.ID);
+    const message = await waitForMailpit(recipient);
+    expect(message.To[0]!.Address).toBe(recipient);
+    const detail = await getMailpitMessage(message.ID);
     expect(detail.Text).toContain("Planta 1");
     expect(detail.Text).not.toMatch(/\d{4}-\d{2}-\d{2}T/); // no raw ISO instant leaking into the copy
   });

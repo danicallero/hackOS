@@ -27,7 +27,10 @@ export async function syncFieldLibraries(
     const keys = removed.map((row) => row.field_key);
     if (project)
       await db.query(
-        `UPDATE repos SET responses=responses-$1::text[],draft_revision=draft_revision+1 WHERE responses ?| $1::text[]`,
+        `UPDATE repos
+            SET responses=responses-$1::text[],draft_revision=draft_revision+1
+          WHERE responses ?| $1::text[]
+            AND event_key IN (SELECT event_key FROM editions WHERE status <> 'closed')`,
         [keys],
       );
     else
@@ -77,7 +80,10 @@ export async function replaceLibraryAnswers(
   const expression = `jsonb_set(responses, ARRAY[$1::text], COALESCE((SELECT jsonb_agg(DISTINCT CASE WHEN value=$2 THEN to_jsonb($3::text) ELSE to_jsonb(value) END) FROM jsonb_array_elements_text(responses->$1) value WHERE value<>$2 OR $3::text IS NOT NULL),'[]'::jsonb))`;
   if (library.project)
     await db.query(
-      `UPDATE repos SET responses=${expression},draft_revision=draft_revision+1 WHERE jsonb_typeof(responses->$1)='array' AND responses->$1 ? $2 AND is_test_account=$4`,
+      `UPDATE repos
+          SET responses=${expression},draft_revision=draft_revision+1
+        WHERE jsonb_typeof(responses->$1)='array' AND responses->$1 ? $2 AND is_test_account=$4
+          AND event_key IN (SELECT event_key FROM editions WHERE status <> 'closed')`,
       [...parameters, library.fixture],
     );
   else

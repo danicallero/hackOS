@@ -5,10 +5,10 @@ import { drainOutboxOnce } from "../../src/modules/notifications/dispatcher.js";
 import { notify } from "../../src/modules/notifications/service.js";
 import { createUser } from "../helpers.js";
 import {
-  clearMailpit,
   getMailpitMessage,
   listMailpitMessages,
   MAILPIT_BASE,
+  mailpitRecipient,
   waitForMailpit,
 } from "./mailpit-helpers.js";
 import {
@@ -25,7 +25,6 @@ import {
 
 beforeEach(async () => {
   await resetNotificationsState();
-  await clearMailpit();
 });
 
 afterAll(async () => {
@@ -38,7 +37,8 @@ afterAll(async () => {
 
 describe("SMTP via Mailpit (default dev provider)", () => {
   it("delivers a real branded email end-to-end through the dispatcher (H52)", async () => {
-    const userId = await createUser({ email: "ada@test.local", name: "Ada" });
+    const recipient = mailpitRecipient();
+    const userId = await createUser({ email: recipient, name: "Ada" });
     const [id] = await notify(pool, {
       userId,
       category: "queue",
@@ -53,11 +53,11 @@ describe("SMTP via Mailpit (default dev provider)", () => {
     expect(result.sent).toBe(1);
     expect((await getOutboxRow(id as number)).status).toBe("sent");
 
-    const messages = await waitForMailpit(1);
-    expect(messages[0]!.Subject).toBe("Your team was called");
-    expect(messages[0]!.To[0]!.Address).toBe("ada@test.local");
+    const message = await waitForMailpit(recipient);
+    expect(message.Subject).toBe("Your team was called");
+    expect(message.To[0]!.Address).toBe(recipient);
 
-    const detail = await getMailpitMessage(messages[0]!.ID);
+    const detail = await getMailpitMessage(message.ID);
     expect(detail.Text).toContain("Sala 3");
     expect(detail.Text).toContain("Rocket");
     expect(detail.HTML).toContain("hackOS"); // branded wrapper
@@ -72,7 +72,8 @@ describe("SMTP via Mailpit (default dev provider)", () => {
   });
 
   it("selects the template language from users.language (gl), not the payload (i18n)", async () => {
-    const userId = await createUser({ email: "breo@test.local" });
+    const recipient = mailpitRecipient();
+    const userId = await createUser({ email: recipient });
     await setUserLanguage(userId, "gl");
     await enqueueOutbox(
       userId,
@@ -82,21 +83,22 @@ describe("SMTP via Mailpit (default dev provider)", () => {
     );
 
     await drainOutboxOnce();
-    const messages = await waitForMailpit(1);
-    expect(messages[0]!.Subject).toBe("Chamaron ao teu equipo");
-    const detail = await getMailpitMessage(messages[0]!.ID);
+    const message = await waitForMailpit(recipient);
+    expect(message.Subject).toBe("Chamaron ao teu equipo");
+    const detail = await getMailpitMessage(message.ID);
     expect(detail.HTML).toContain('<html lang="gl">');
     expect(detail.HTML).toContain("Esta é unha mensaxe automática.");
   });
 
   it("falls back to English for an unsupported language", async () => {
-    const userId = await createUser({ email: "remi@test.local" });
+    const recipient = mailpitRecipient();
+    const userId = await createUser({ email: recipient });
     await setUserLanguage(userId, "fr");
     await enqueueOutbox(userId, "email", { template: "auth.reset", vars: { name: "Remi" } });
 
     await drainOutboxOnce();
-    const messages = await waitForMailpit(1);
-    expect(messages[0]!.Subject).toBe("Reset your hackOS password");
+    const message = await waitForMailpit(recipient);
+    expect(message.Subject).toBe("Reset your hackOS password");
   });
 
   it.each([
@@ -104,7 +106,8 @@ describe("SMTP via Mailpit (default dev provider)", () => {
     ["gl", "Lamentablemente", "Agardamos verte en próximas edicións"],
     ["en", "Unfortunately", "We hope to see you at a future edition"],
   ])("delivers a considerate rejection in %s without internal status keys (H14/H52)", async (language, outcome, closing) => {
-    const userId = await createUser({ email: "applicant@test.local" });
+    const recipient = mailpitRecipient();
+    const userId = await createUser({ email: recipient });
     await setUserLanguage(userId, language);
     await enqueueOutbox(
       userId,
@@ -122,8 +125,8 @@ describe("SMTP via Mailpit (default dev provider)", () => {
       "application",
     );
     await drainOutboxOnce();
-    const messages = await waitForMailpit(1);
-    const detail = await getMailpitMessage(messages[0]!.ID);
+    const message = await waitForMailpit(recipient);
+    const detail = await getMailpitMessage(message.ID);
     expect(detail.Text).toContain(outcome);
     expect(detail.Text).toContain(closing);
     expect(detail.Text).toContain("HackUDC 2027");
@@ -131,7 +134,7 @@ describe("SMTP via Mailpit (default dev provider)", () => {
     expect(detail.Text).not.toContain("rejected");
     expect(detail.Text).not.toContain("{{");
     expect(detail.HTML).not.toContain("/applications/confirm");
-    expect(messages[0]!.Subject).not.toContain("rejected");
+    expect(message.Subject).not.toContain("rejected");
   });
 
   it.each([
@@ -141,13 +144,13 @@ describe("SMTP via Mailpit (default dev provider)", () => {
   ])("delivers account setup with sender, event and singular/plural roles in %s (H10/H52)", async (language, subject, singular, plural) => {
     const userId = await createUser({ email: "organizer@test.local" });
     for (const roleNames of [["Mentor"], ["Mentor", "Judge"]]) {
-      await clearMailpit();
+      const recipient = mailpitRecipient();
       await enqueueOutbox(
         userId,
         "email",
         {
           template: "auth.invite",
-          recipient: "new-person@test.local",
+          recipient,
           language,
           vars: {
             inviterName: "Ada <Lovelace>",
@@ -160,10 +163,10 @@ describe("SMTP via Mailpit (default dev provider)", () => {
         "auth",
       );
       expect((await drainOutboxOnce()).sent).toBe(1);
-      const messages = await waitForMailpit(1);
-      expect(messages[0]!.Subject).toBe(subject);
-      expect(messages[0]!.To[0]!.Address).toBe("new-person@test.local");
-      const detail = await getMailpitMessage(messages[0]!.ID);
+      const message = await waitForMailpit(recipient);
+      expect(message.Subject).toBe(subject);
+      expect(message.To[0]!.Address).toBe(recipient);
+      const detail = await getMailpitMessage(message.ID);
       expect(detail.Text).toContain("Ada <Lovelace>");
       expect(detail.HTML).toContain("Ada &lt;Lovelace&gt;");
       expect(detail.Text).toContain("HackUDC 2027");
@@ -183,13 +186,15 @@ describe("SMTP via Mailpit (default dev provider)", () => {
         { template: "auth.invite", vars: { claimUrl: "https://os.example.org/claim-account" } },
         language,
       );
+      expect(message.text).toContain("https://os.example.org/claim-account");
       expect(message.text).not.toContain("{{");
       expect(message.text).not.toContain("undefined");
     }
   });
 
   it("unknown template falls back to generic rendering of the payload", async () => {
-    const userId = await createUser({ email: "gen@test.local" });
+    const recipient = mailpitRecipient();
+    const userId = await createUser({ email: recipient });
     await enqueueOutbox(userId, "email", {
       template: "totally.unknown",
       subject: "Custom subject",
@@ -197,15 +202,16 @@ describe("SMTP via Mailpit (default dev provider)", () => {
     });
 
     await drainOutboxOnce();
-    const messages = await waitForMailpit(1);
-    expect(messages[0]!.Subject).toBe("Custom subject");
-    const detail = await getMailpitMessage(messages[0]!.ID);
+    const message = await waitForMailpit(recipient);
+    expect(message.Subject).toBe("Custom subject");
+    const detail = await getMailpitMessage(message.ID);
     expect(detail.Text).toContain("Custom body text");
   });
 
   it("payload.recipient and payload.language override the user row (H6/H10 flows)", async () => {
     // user row says English + their primary address; payload overrides both,
     // for invitations sent before the recipient has selected a language.
+    const recipient = mailpitRecipient();
     const userId = await createUser({ email: "primary@test.local" });
     await setUserLanguage(userId, "en");
     await enqueueOutbox(
@@ -214,17 +220,17 @@ describe("SMTP via Mailpit (default dev provider)", () => {
       {
         template: "auth.verify",
         language: "es",
-        recipient: "secondary@test.local",
+        recipient,
         vars: { name: "Ana", verifyUrl: "http://verify" },
       },
       "auth",
     );
 
     await drainOutboxOnce();
-    const messages = await waitForMailpit(1);
-    expect(messages[0]!.To[0]!.Address).toBe("secondary@test.local");
-    expect(messages[0]!.Subject).toBe("Confirma tu correo para hackOS"); // es, not en
-    const detail = await getMailpitMessage(messages[0]!.ID);
+    const message = await waitForMailpit(recipient);
+    expect(message.To[0]!.Address).toBe(recipient);
+    expect(message.Subject).toBe("Confirma tu correo para hackOS"); // es, not en
+    const detail = await getMailpitMessage(message.ID);
     expect(detail.Text).toContain("http://verify");
   });
 });
@@ -232,7 +238,8 @@ describe("SMTP via Mailpit (default dev provider)", () => {
 describe("event reminder email (H28,H45,H52)", () => {
   it("delivers an embedded ticket image and the official Wallet artwork through SMTP", async () => {
     const { assignRole, createRole } = await import("../helpers.js");
-    const userId = await createUser({ email: "reminder@test.local", name: "Ada" });
+    const recipient = mailpitRecipient();
+    const userId = await createUser({ email: recipient, name: "Ada" });
     await setUserLanguage(userId, "es");
     await assignRole(userId, await createRole([], { eventAccess: true }));
     await pool.query(
@@ -246,20 +253,19 @@ describe("event reminder email (H28,H45,H52)", () => {
     );
     expect((await drainOutboxOnce()).sent).toBe(1);
     expect((await getOutboxRow(id)).status).toBe("sent");
-    const messages = await waitForMailpit(1);
-    const firstMessage = messages[0];
-    if (!firstMessage) throw new Error("Expected the event reminder in Mailpit");
-    const message = await getMailpitMessage(firstMessage.ID);
-    expect(message.Text).toContain("18:00 CET");
-    expect(message.HTML).toContain('src="cid:event-ticket@hackos"');
-    expect(message.HTML).toContain("apple-wallet-badge-es.png");
-    expect(message.HTML).toContain("google-wallet-button-es.png");
-    const raw = await (await fetch(`${MAILPIT_BASE}/api/v1/message/${firstMessage.ID}/raw`)).text();
+    const message = await waitForMailpit(recipient);
+    const detail = await getMailpitMessage(message.ID);
+    expect(detail.Text).toContain("18:00 CET");
+    expect(detail.HTML).toContain('src="cid:event-ticket@hackos"');
+    expect(detail.HTML).toContain("apple-wallet-badge-es.png");
+    expect(detail.HTML).toContain("google-wallet-button-es.png");
+    const raw = await (await fetch(`${MAILPIT_BASE}/api/v1/message/${message.ID}/raw`)).text();
     expect(raw).toContain("Content-ID: <event-ticket@hackos>");
     expect(raw).toContain("Content-Type: image/png");
   });
   it("supersedes a queued reminder after event access is revoked", async () => {
-    const userId = await createUser();
+    const recipient = mailpitRecipient();
+    const userId = await createUser({ email: recipient });
     const id = await enqueueOutbox(
       userId,
       "email",
@@ -268,13 +274,14 @@ describe("event reminder email (H28,H45,H52)", () => {
     );
     expect((await drainOutboxOnce()).superseded).toBe(1);
     expect((await getOutboxRow(id)).status).toBe("superseded");
-    expect(await listMailpitMessages()).toEqual([]);
+    expect(await listMailpitMessages(recipient)).toEqual([]);
   });
 });
 
 describe("unrenderable rows (H52)", () => {
   it("parks an unknown template without subject or body instead of sending it empty", async () => {
-    const userId = await createUser({ email: "typo@test.local" });
+    const recipient = mailpitRecipient();
+    const userId = await createUser({ email: recipient });
     const id = await enqueueOutbox(userId, "email", { template: "queue.caled", vars: {} });
 
     await drainOutboxOnce();
@@ -283,6 +290,6 @@ describe("unrenderable rows (H52)", () => {
       status: "failed",
       last_error: "Unknown notification template: queue.caled",
     });
-    expect(await listMailpitMessages()).toHaveLength(0);
+    expect(await listMailpitMessages(recipient)).toHaveLength(0);
   });
 });
