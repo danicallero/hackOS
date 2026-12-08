@@ -38,6 +38,7 @@ import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { type HapticIntent, haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
+import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { CONTROL_INSET, colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
 import { androidHeaderShadow, noTextShadow } from "@/theme/android-header";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, CHROME_MIN_FONT_SCALE } from "@/theme/dynamic-type";
@@ -1047,6 +1048,7 @@ export function FloatingGlassButton({
   disabled?: boolean;
   onPress: () => void;
 }) {
+  const inset = useSideInsets();
   return (
     <GlassView
       colorScheme={colorScheme}
@@ -1059,7 +1061,9 @@ export function FloatingGlassButton({
         top,
         width: 44,
         zIndex: 200,
-        ...(side === "left" ? { left: CONTROL_INSET } : { right: CONTROL_INSET }),
+        ...(side === "left"
+          ? { left: CONTROL_INSET + inset.left }
+          : { right: CONTROL_INSET + inset.right }),
       }}
     >
       <Pressable

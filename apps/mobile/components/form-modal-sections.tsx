@@ -23,6 +23,7 @@ import { SortableScrollLock } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useLocale } from "@/lib/i18n";
+import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, radius, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
@@ -209,6 +210,7 @@ export function ImmersiveHeader({
   grabber?: boolean;
 }) {
   const window = useWindowDimensions();
+  const side = useSideInsets();
   const band = top + 72;
   return (
     <>
@@ -260,10 +262,10 @@ export function ImmersiveHeader({
             style={{
               ...type.headline,
               color: ink.label,
-              left: 72,
+              left: 72 + side.left,
               lineHeight: 44,
               position: "absolute",
-              right: 72,
+              right: 72 + side.right,
               textAlign: "center",
               top,
             }}
