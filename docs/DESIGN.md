@@ -1740,9 +1740,11 @@ architecture: [`mobile.md`](./mobile.md).**
   typing. Each rejection shakes the card with an error haptic (no motion under
   Reduce Motion). Password reveal keeps a localized name and a 44-point target.
 - **Signing in opens the app (H4).** The button spins while the request runs.
-  Once accepted it gathers into the middle, where the app mark (`iso.svg`) draws
-  itself outline by outline while coming closer and then fills in. It flies past
-  the edges while its hexagon opens as a window onto the first screen. The
+  Once accepted it gathers into the middle, where the app mark is drawn like a
+  circuit while coming closer: the rim and tower as one line, then the inner
+  tracks from the outside in, both sides at once, each ending in its node
+  (`assets/images/iso-strokes.ts`). It flies past the edges while its hexagon
+  opens as a window onto the first screen. The
   screen loads behind the cover, which waits for its data (6 s at most), so there
   is no loading state after the transition. Reduce Motion crossfades.
 - **Onboarding is not a card to dismiss.** It takes the full screen, with no

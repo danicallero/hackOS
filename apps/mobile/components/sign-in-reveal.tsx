@@ -13,24 +13,30 @@ import Animated, {
   withDelay,
   withTiming,
 } from "react-native-reanimated";
-import Svg, { Defs, LinearGradient, Path, Stop } from "react-native-svg";
-import { ISO_PATHS, ISO_VIEWBOX } from "@/assets/images/iso-paths";
+import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
+import {
+  ISO_NODE_RADIUS,
+  ISO_TRACK_WIDTH,
+  ISO_TRACKS,
+  ISO_VIEWBOX,
+  type IsoTrack,
+} from "@/assets/images/iso-strokes";
 import { backdropStops } from "@/components/activity-hero";
 import { haptic } from "@/lib/haptics";
 import { endSignInReveal, type RevealOrigin, useSignInReveal } from "@/lib/sign-in-reveal";
 import { colors, radius } from "@/theme";
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 /** The mark's width once drawn, and the size it is rendered at so zooming stays crisp. */
 const MARK = 190;
 const MARK_RENDER = MARK * 3;
 const MARK_HEIGHT = (MARK_RENDER * ISO_VIEWBOX.height) / ISO_VIEWBOX.width;
 const MORPH_MS = 320;
-const TRACE_MS = 1150;
-const FILL_MS = 320;
+const DRAW_MS = Math.max(...ISO_TRACKS.map((track) => track.delay + track.duration));
 /** Long enough to see the mark complete, even when the data is already there. */
-const HOLD_MS = 1650;
+const HOLD_MS = MORPH_MS + DRAW_MS + 200;
 const OPEN_MS = 760;
 /** A slow connection shows the screen's own loading state instead of trapping the person here. */
 const MAX_WAIT_MS = 6000;
@@ -57,7 +63,6 @@ function Cover({ origin, ready }: { origin: RevealOrigin; ready: boolean }) {
   const appear = useSharedValue(0);
   const morph = useSharedValue(0);
   const trace = useSharedValue(0);
-  const fill = useSharedValue(0);
   const open = useSharedValue(0);
   const opening = held && (ready || expired);
   const cx = width / 2;
@@ -70,10 +75,9 @@ function Cover({ origin, ready }: { origin: RevealOrigin; ready: boolean }) {
     morph.value = withTiming(1, { duration: MORPH_MS, easing: Easing.inOut(Easing.cubic) });
     trace.value = withDelay(
       MORPH_MS - 100,
-      withTiming(1, { duration: TRACE_MS, easing: Easing.inOut(Easing.cubic) }),
+      withTiming(1, { duration: DRAW_MS, easing: Easing.linear }),
     );
-    fill.value = withDelay(MORPH_MS + TRACE_MS - 220, withTiming(1, { duration: FILL_MS }));
-    const check = setTimeout(() => void haptic("success"), MORPH_MS + TRACE_MS);
+    const check = setTimeout(() => void haptic("success"), MORPH_MS + DRAW_MS - 100);
     const hold = setTimeout(() => setHeld(true), HOLD_MS);
     const cap = setTimeout(() => setExpired(true), MAX_WAIT_MS);
     return () => {
@@ -81,7 +85,7 @@ function Cover({ origin, ready }: { origin: RevealOrigin; ready: boolean }) {
       clearTimeout(hold);
       clearTimeout(cap);
     };
-  }, [appear, fill, morph, trace]);
+  }, [appear, morph, trace]);
 
   useEffect(() => {
     if (!opening) return;
@@ -162,9 +166,10 @@ function Cover({ origin, ready }: { origin: RevealOrigin; ready: boolean }) {
           width={MARK_RENDER}
           height={MARK_HEIGHT}
           viewBox={`0 0 ${ISO_VIEWBOX.width} ${ISO_VIEWBOX.height}`}
+          style={{ overflow: "visible" }}
         >
-          {ISO_PATHS.map((path) => (
-            <Trace key={path.d} {...path} trace={trace} fill={fill} />
+          {ISO_TRACKS.map((track) => (
+            <Track key={track.d} track={track} clock={trace} />
           ))}
         </Svg>
       </Animated.View>
@@ -172,32 +177,42 @@ function Cover({ origin, ready }: { origin: RevealOrigin; ready: boolean }) {
   );
 }
 
-/** One shape of the mark: its outline runs first, then it fills in. */
-function Trace({
-  d,
-  length,
-  trace,
-  fill,
-}: {
-  d: string;
-  length: number;
-  trace: SharedValue<number>;
-  fill: SharedValue<number>;
-}) {
-  const props = useAnimatedProps(() => ({
-    fillOpacity: fill.value,
-    strokeDashoffset: length * (1 - trace.value),
-    strokeOpacity: trace.value > 0 ? 1 : 0,
+/** One track of the circuit: its line runs out, and a node pops where it arrives. */
+function Track({ track, clock }: { track: IsoTrack; clock: SharedValue<number> }) {
+  const { d, length, delay, duration, startNode, endNode } = track;
+  const progress = useDerivedValue(() => {
+    const t = Math.min(1, Math.max(0, (clock.value * DRAW_MS - delay) / duration));
+    return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+  });
+  const line = useAnimatedProps(() => ({
+    strokeDashoffset: length * (1 - progress.value),
+    strokeOpacity: progress.value > 0 ? 1 : 0,
   }));
+  const start = useAnimatedProps(() => ({
+    r: ISO_NODE_RADIUS * Math.min(1, progress.value * 8),
+  }));
+  const end = useAnimatedProps(() => ({
+    r: ISO_NODE_RADIUS * Math.max(0, (progress.value - 0.85) / 0.15),
+  }));
+  const white = colors.onBackdrop as string;
   return (
-    <AnimatedPath
-      animatedProps={props}
-      d={d}
-      fill={colors.onBackdrop as string}
-      stroke={colors.onBackdrop as string}
-      strokeDasharray={[length, length]}
-      strokeLinecap="round"
-      strokeWidth={2.5}
-    />
+    <>
+      <AnimatedPath
+        animatedProps={line}
+        d={d}
+        fill="none"
+        stroke={white}
+        strokeDasharray={[length, length]}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={ISO_TRACK_WIDTH}
+      />
+      {startNode ? (
+        <AnimatedCircle animatedProps={start} cx={startNode.x} cy={startNode.y} fill={white} />
+      ) : null}
+      {endNode ? (
+        <AnimatedCircle animatedProps={end} cx={endNode.x} cy={endNode.y} fill={white} />
+      ) : null}
+    </>
   );
 }
