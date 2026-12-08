@@ -730,6 +730,39 @@ describe("H28 Apple Wallet PassKit", () => {
     expect(changed.rawPayload.subarray(0, 4).toString("hex")).toBe("504b0304");
   });
 
+  it("refuses a badge pass until a badge is assigned (H28)", async () => {
+    const uid = await createUser();
+    const { grantAttendeeRole } = await import("../helpers.js");
+    await grantAttendeeRole(uid, "participant");
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/me/wallet/apple/badge.pkpass",
+      headers: asUser(uid),
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.message).toBe("Badge not assigned");
+  });
+
+  it("omits the ticket header date when the event has no start time (H28)", async () => {
+    const { pool } = await import("../../src/db/pool.js");
+    const uid = await createUser();
+    await pool.query(
+      `INSERT INTO event_config (id, name, event_starts_at, hacking_starts_at)
+       VALUES (1, 'hackUDC', NULL, NULL)
+       ON CONFLICT (id) DO UPDATE SET event_starts_at = NULL, hacking_starts_at = NULL`,
+    );
+    await issueTicket(uid, "ticket-no-date");
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/me/wallet/apple/ticket.pkpass",
+      headers: asUser(uid),
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const pass = JSON.parse(readStoredZipEntries(res.rawPayload)["pass.json"]!.toString());
+    expect(pass.eventTicket).not.toHaveProperty("headerFields");
+    expect(pass).not.toHaveProperty("relevantDate");
+  });
+
   it("issues a fresh active badge pass after badge rotation voids the old serial", async () => {
     const staff = await createUserWithCapabilities([CAPABILITIES.ACCREDIT_SCAN]);
     const uid = await createUser();

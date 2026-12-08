@@ -116,6 +116,62 @@ async function requirePassBySerial(
   return rows[0];
 }
 
+async function assertPassIssuable(
+  pass: PassRow,
+  holder: { token: string | null; badge_id: string | null },
+): Promise<void> {
+  if (pass.purpose === "ticket") {
+    if (!holder.token || !(await hasEventAccess(pool, pass.user_id)))
+      throw new NotFoundError("Ticket not issued");
+    return;
+  }
+  if (pass.purpose === "badge") {
+    if (!(await hasEventAccess(pool, pass.user_id))) throw new NotFoundError("Badge not issued");
+    if (!holder.badge_id) throw new BadRequestError("Badge not assigned");
+  }
+}
+
+/**
+ * Top corner of the pass, left-aligned within its field. Tickets: doors-open
+ * time + date ("6 feb 2026", month abbreviated in the holder's language).
+ * Badges are not date-bound, so they say BADGE (the admin-customizable
+ * badgeValue caption, uppercased) instead of a date.
+ */
+function passHeaderFields(
+  purpose: string,
+  startsAt: Date | null,
+  badgeValue: string,
+  locale: string,
+  timezone: string,
+) {
+  if (purpose === "badge") {
+    return [
+      { key: "badge", value: badgeValue.toUpperCase(), textAlignment: "PKTextAlignmentLeft" },
+    ];
+  }
+  if (!startsAt) return [];
+  // Composed by hand ("20 feb, 2026") instead of toLocaleDateString: es/gl
+  // locale styles insert prepositions ("6 de feb. de 2026") that overflow the
+  // header field; only the month abbreviation itself is localized.
+  const day = startsAt.toLocaleString(locale, { day: "numeric", timeZone: timezone });
+  const month = startsAt
+    .toLocaleString(locale, { month: "short", timeZone: timezone })
+    .replace(/\./g, "");
+  const year = startsAt.toLocaleString(locale, { year: "numeric", timeZone: timezone });
+  return [
+    {
+      key: "when",
+      label: startsAt.toLocaleTimeString(locale, {
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: timezone,
+      }),
+      value: `${day} ${month}, ${year}`,
+      textAlignment: "PKTextAlignmentLeft",
+    },
+  ];
+}
+
 async function passPayload(pass: PassRow) {
   const { rows } = await pool.query(
     `SELECT u.name, u.surname, u.email, u.badge_id, u.language, un.name AS university, t.token
@@ -131,14 +187,7 @@ async function passPayload(pass: PassRow) {
   const u = rows[0];
   if (!u) throw new NotFoundError("User not found");
   const revoked = pass.status === "voided";
-  if (!revoked && pass.purpose === "ticket" && !u.token)
-    throw new NotFoundError("Ticket not issued");
-  if (!revoked && pass.purpose === "ticket" && !(await hasEventAccess(pool, pass.user_id)))
-    throw new NotFoundError("Ticket not issued");
-  if (!revoked && pass.purpose === "badge" && !(await hasEventAccess(pool, pass.user_id)))
-    throw new NotFoundError("Badge not issued");
-  if (!revoked && pass.purpose === "badge" && !u.badge_id)
-    throw new BadRequestError("Badge not assigned");
+  if (!revoked) await assertPassIssuable(pass, u);
 
   const { rows: eventRows } = await pool.query(
     `SELECT name, tagline, timezone, event_starts_at, event_ends_at, hacking_starts_at,
@@ -285,45 +334,14 @@ async function passPayload(pass: PassRow) {
     },
   ];
 
-  // Top corner of the pass, left-aligned within its field. Tickets: doors-open
-  // time + date ("6 feb 2026" — month abbreviated in the holder's language).
-  // Badges are not date-bound, so they say BADGE (the admin-customizable
-  // badgeValue caption, uppercased) instead of a date.
   const locale = revoked ? "en-GB" : (PASS_LOCALES[u.language] ?? "en-GB");
-  // Composed by hand ("20 feb, 2026") instead of toLocaleDateString: es/gl
-  // locale styles insert prepositions ("6 de feb. de 2026") that overflow the
-  // header field — only the month abbreviation itself is localized.
-  const headerDate = (d: Date) => {
-    const day = d.toLocaleString(locale, { day: "numeric", timeZone: timezone });
-    const month = d
-      .toLocaleString(locale, { month: "short", timeZone: timezone })
-      .replace(/\./g, "");
-    const year = d.toLocaleString(locale, { year: "numeric", timeZone: timezone });
-    return `${day} ${month}, ${year}`;
-  };
-  const headerFields =
-    pass.purpose === "badge"
-      ? [
-          {
-            key: "badge",
-            value: labels.badgeValue.toUpperCase(),
-            textAlignment: "PKTextAlignmentLeft",
-          },
-        ]
-      : startsAt
-        ? [
-            {
-              key: "when",
-              label: startsAt.toLocaleTimeString(locale, {
-                hour: "2-digit",
-                minute: "2-digit",
-                timeZone: timezone,
-              }),
-              value: headerDate(startsAt),
-              textAlignment: "PKTextAlignmentLeft",
-            },
-          ]
-        : [];
+  const headerFields = passHeaderFields(
+    pass.purpose,
+    startsAt,
+    labels.badgeValue,
+    locale,
+    timezone,
+  );
 
   const payload = {
     formatVersion: 1,
