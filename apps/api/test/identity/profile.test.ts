@@ -381,6 +381,64 @@ describe("GET /api/users/:id/responses (H7)", () => {
   });
 });
 
+describe("GET /api/users/:id/responses staff actions (H13)", () => {
+  it("offers the same actions and granted role as the application response detail for every status", async () => {
+    const app = await getApp();
+    const staff = await createUserWithCapabilities([
+      CAPABILITIES.USERS_READ,
+      CAPABILITIES.APPLICATIONS_REVIEW,
+    ]);
+    const subject = await createUser({ emailVerified: true });
+    const { createApplication, createResponse } = await import("../applications/fixtures.js");
+    const statuses = [
+      "draft",
+      "review",
+      "waitlist",
+      "waitlist_internal",
+      "accepted_internal",
+      "rejected_internal",
+      "accepted",
+      "rejected",
+      "confirmed",
+      "declined",
+      "expired",
+    ];
+    const ids = new Map<string, number>();
+    for (const status of statuses) {
+      const applicationId = await createApplication({ name: `Form ${status}` });
+      ids.set(status, await createResponse(subject, applicationId, { status }));
+    }
+    const history = await app.inject({
+      method: "GET",
+      url: `/api/users/${subject}/responses`,
+      headers: asUser(staff),
+    });
+    expect(history.statusCode).toBe(200);
+    const profileRows = new Map<
+      number,
+      { availableActions: string[]; applicationGrantedRoleName: string | null }
+    >(history.json().responses.map((row: { id: number }) => [row.id, row]));
+    for (const status of statuses) {
+      const detail = await app.inject({
+        method: "GET",
+        url: `/api/responses/${ids.get(status)}`,
+        headers: asUser(staff),
+      });
+      expect(detail.statusCode).toBe(200);
+      const profileRow = profileRows.get(ids.get(status) as number);
+      expect(profileRow?.availableActions, status).toEqual(detail.json().available_actions);
+      expect(profileRow?.applicationGrantedRoleName, status).toBe(
+        detail.json().application.granted_role_name,
+      );
+    }
+    expect(profileRows.get(ids.get("waitlist") as number)?.availableActions).toEqual([
+      "staff-notes",
+      "decide",
+      "revert-decision",
+    ]);
+  });
+});
+
 describe("self-service account removal (H54)", () => {
   it("requires and consumes a one-time PIN for verified-primary-email self-removal", async () => {
     const a = await getApp();

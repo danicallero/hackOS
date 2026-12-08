@@ -21,6 +21,8 @@ import { idempotencyGuard, replayCompletedIdempotency } from "../../../lib/idemp
 import { likeTokens, matchesAllTokens } from "../../../lib/like.js";
 import { photoUrl } from "../../../lib/profile-files.js";
 import { routeAccessConfig as routeAccess } from "../../../lib/route-policy.js";
+import { grantedRoleNameSql } from "../../applications/granted-role.js";
+import { computeAvailableActions } from "../../applications/response-details.js";
 import { getEventTimezone } from "../../event/service.js";
 import { languageSchema } from "../../logistics/schemas.js";
 import { reconcileTicketAccess } from "../../logistics/tickets.js";
@@ -1524,12 +1526,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
 
       const { rows: responseRows } = await pool.query(
         `SELECT r.*, u.notes AS staff_notes, a.name AS app_name,
-                (SELECT ro.name
-                   FROM application_grants_roles agr
-                   JOIN roles ro ON ro.id = agr.role_id AND ro.deleted_at IS NULL
-                  WHERE agr.application_id = a.id
-                  ORDER BY ro.position DESC
-                  LIMIT 1) AS app_granted_role_name,
+                ${grantedRoleNameSql("a", "app_granted_role_name")},
                 COALESCE(
                   jsonb_agg(
                     jsonb_build_object(
@@ -1576,36 +1573,4 @@ export function registerProfileRoutes(app: FastifyInstance): void {
       return { responses };
     },
   );
-}
-
-// Compute available staff actions for a response based on its status.
-// Duplicated from applications/service.ts to avoid cross-module import of a
-// pure function. Only USERS_READ-visible; the action names align with the
-// admin panel's button rendering logic.
-function computeAvailableActions(status: string): string[] {
-  const actions: string[] = ["staff-notes"];
-  switch (status) {
-    case "review":
-      actions.push("my-review");
-      break;
-    case "accepted_internal":
-    case "rejected_internal":
-    case "waitlist_internal":
-      actions.push("decide", "revert-decision", "send-decision");
-      break;
-    case "accepted":
-      actions.push("resend-decision", "revert-decision", "confirm-link", "decline-override");
-      break;
-    case "rejected":
-      actions.push("re-accept", "resend-decision", "revert-decision");
-      break;
-    case "confirmed":
-      actions.push("decline-override");
-      break;
-    case "declined":
-    case "expired":
-      actions.push("re-accept");
-      break;
-  }
-  return actions;
 }
