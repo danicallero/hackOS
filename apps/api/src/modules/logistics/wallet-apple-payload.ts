@@ -116,18 +116,10 @@ async function loadEvent(settings: WalletSettings): Promise<PassEvent> {
   const venueName: string | null = event.venue_name ?? null;
   const venueLatitude: number | null = event.venue_latitude ?? null;
   const venueLongitude: number | null = event.venue_longitude ?? null;
-  // The time printed on the pass is when attendees can arrive (doors open,
-  // event_starts_at) — NOT hacking_starts_at, which is the countdown clock.
-  // Falls back to the hacking start so passes issued before event_starts_at
-  // is configured still carry a date.
-  const startsAtRaw = event.event_starts_at ?? event.hacking_starts_at;
   return {
     name: event.name || ORGANIZATION_NAME,
     timezone: event.timezone || "UTC",
-    startsAt: startsAtRaw ? new Date(startsAtRaw) : null,
-    // When the event ends (multi-day aware, distinct from hacking_ends_at):
-    // becomes the pass's expirationDate so Wallet stops surfacing it afterwards.
-    endsAt: event.event_ends_at ? new Date(event.event_ends_at) : null,
+    ...eventTimes(event),
     venueName,
     venueLatitude,
     venueLongitude,
@@ -138,6 +130,20 @@ async function loadEvent(settings: WalletSettings): Promise<PassEvent> {
     directionsUrl: settings.showDirections
       ? venueDirections(venueLatitude, venueLongitude, venueName, "apple")
       : null,
+  };
+}
+
+// The time printed on the pass is when attendees can arrive (doors open,
+// event_starts_at) — NOT hacking_starts_at, which is the countdown clock.
+// Falls back to the hacking start so passes issued before event_starts_at
+// is configured still carry a date. The end (multi-day aware, distinct from
+// hacking_ends_at) becomes the pass's expirationDate so Wallet stops
+// surfacing it afterwards.
+function eventTimes(event: Record<string, string | null | undefined>) {
+  const startsAtRaw = event.event_starts_at ?? event.hacking_starts_at;
+  return {
+    startsAt: startsAtRaw ? new Date(startsAtRaw) : null,
+    endsAt: event.event_ends_at ? new Date(event.event_ends_at) : null,
   };
 }
 

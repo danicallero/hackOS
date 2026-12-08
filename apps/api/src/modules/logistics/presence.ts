@@ -433,6 +433,12 @@ const HELP_CHECKPOINTS_SQL = `
    WHERE status = 'resolved' AND resolved_at IS NOT NULL AND claimed_by IS NOT NULL
      AND event_key = current_edition()`;
 
+const TEST_ACCOUNT_FILTERS = {
+  real: " AND u.is_test_account = false",
+  synthetic: " AND u.is_test_account = true",
+  all: "",
+} as const;
+
 /**
  * Load raw presence signals (door in/out + activity scans) grouped per user.
  * Passing a single userId or a userIds array scopes the query accordingly;
@@ -443,33 +449,20 @@ async function loadEvents(
   options: { accountScope?: "real" | "synthetic" | "all" } = {},
 ): Promise<Map<number, PresenceEvent[]>> {
   const scoped = userIds != null;
-  const testAccountFilter =
-    options.accountScope === "real"
-      ? " AND u.is_test_account = false"
-      : options.accountScope === "synthetic"
-        ? " AND u.is_test_account = true"
-        : "";
+  const testAccountFilter = TEST_ACCOUNT_FILTERS[options.accountScope ?? "all"];
   const idCondition = Array.isArray(userIds) ? "= ANY($1)" : "= $1";
-  const timeFilter = scoped
-    ? `WHERE tl.user_id ${idCondition}
-         AND EXISTS (SELECT 1 FROM users u WHERE u.id = tl.user_id
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL${testAccountFilter})`
-    : `WHERE tl.user_id IS NOT NULL
-         AND EXISTS (SELECT 1 FROM users u WHERE u.id = tl.user_id
+  const activeUserExists = (alias: string) =>
+    `EXISTS (SELECT 1 FROM users u WHERE u.id = ${alias}.user_id
           AND u.account_state = 'active' AND u.anonymized_at IS NULL${testAccountFilter})`;
-  const activityFilter = scoped
-    ? `WHERE al.user_id ${idCondition}
-         AND EXISTS (SELECT 1 FROM users u WHERE u.id = al.user_id
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL${testAccountFilter})`
-    : `WHERE al.user_id IS NOT NULL
-         AND EXISTS (SELECT 1 FROM users u WHERE u.id = al.user_id
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL${testAccountFilter})`;
-  const helpFilter = scoped
-    ? `WHERE hc.user_id ${idCondition}
-         AND EXISTS (SELECT 1 FROM users u WHERE u.id = hc.user_id
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL${testAccountFilter})`
-    : `WHERE EXISTS (SELECT 1 FROM users u WHERE u.id = hc.user_id
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL${testAccountFilter})`;
+  // Help checkpoints are already non-null per user by construction.
+  const signalFilter = (alias: string, nullGuard = true) => {
+    if (scoped) return `WHERE ${alias}.user_id ${idCondition} AND ${activeUserExists(alias)}`;
+    const guard = nullGuard ? `${alias}.user_id IS NOT NULL AND ` : "";
+    return `WHERE ${guard}${activeUserExists(alias)}`;
+  };
+  const timeFilter = signalFilter("tl");
+  const activityFilter = signalFilter("al");
+  const helpFilter = signalFilter("hc", false);
   const params = scoped ? [userIds] : [];
   const { rows } = await pool.query(
     `SELECT tl.user_id, extract(epoch from tl.scanned_at) * 1000 AS t, tl.kind,
