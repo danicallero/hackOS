@@ -74,99 +74,103 @@ export const DEFAULT_SUSPICIOUS_GAP_MS = 12 * 60 * 60_000; // 12h
 
 const KIND_ORDER: Record<PresenceEventKind, number> = { in: 0, activity: 1, help: 1, out: 2 };
 
+interface WindowScan {
+  windows: CertaintyWindow[];
+  active: CertaintyWindow | null;
+  prevKind: PresenceEventKind | null;
+  gap: number;
+  cutoff: number;
+}
+
+const activityNameOf = (event: PresenceEvent) =>
+  event.kind === "activity" ? (event.activityName ?? null) : null;
+
+function secureWindow(window: CertaintyWindow, event: PresenceEvent) {
+  window.securedUntil = event.t;
+  window.closedBy = event.kind;
+  window.closedByActivity = activityNameOf(event);
+  window.status = "secured";
+}
+
+function openWindow(scan: WindowScan, event: PresenceEvent, openedBy: CertaintyWindow["openedBy"]) {
+  const next: CertaintyWindow = {
+    start: event.t,
+    deadline: event.t + scan.gap,
+    securedUntil: null,
+    status: event.t + scan.gap < scan.cutoff ? "invalid" : "provisional",
+    openedBy,
+    openedByActivity: activityNameOf(event),
+    closedBy: null,
+    closedByActivity: null,
+    conflict: false,
+  };
+  scan.windows.push(next);
+  scan.active = next;
+}
+
+function applyExit(scan: WindowScan, event: PresenceEvent) {
+  if (scan.active) secureWindow(scan.active, event);
+  scan.active = null;
+  scan.prevKind = "out";
+}
+
+// A checkpoint without a live window proves nothing: it is skipped entirely.
+// Otherwise it renews like an activity but keeps the last door/activity kind.
+function applyCheckpoint(scan: WindowScan, event: PresenceEvent) {
+  if (!scan.active) return;
+  secureWindow(scan.active, event);
+  openWindow(scan, event, "help");
+}
+
+function applyEntry(scan: WindowScan, event: PresenceEvent) {
+  if (event.kind === "in" && scan.prevKind === "in") {
+    // Illegal in→in: the previous entry's window can't be trusted — the
+    // person was outside just before this scan. Zero credit until staff
+    // insert the missing exit/activity between the two entries.
+    const previous = scan.windows[scan.windows.length - 1];
+    if (previous) {
+      previous.status = "invalid";
+      previous.conflict = true;
+    }
+    scan.active = null;
+  } else if (scan.active) {
+    secureWindow(scan.active, event);
+  }
+  openWindow(scan, event, event.kind as "in" | "activity");
+  scan.prevKind = event.kind;
+}
+
 /** Explain the rolling certainty policy one window at a time for admin UI. */
 export function buildCertaintyWindows(
   events: PresenceEvent[],
   cutoff: number,
   opts: PresenceOptions = {},
 ): CertaintyWindow[] {
-  const gap = opts.suspiciousGapMs ?? DEFAULT_SUSPICIOUS_GAP_MS;
   const sorted = events
     .filter((event) => event.t <= cutoff)
     .sort((a, b) => a.t - b.t || KIND_ORDER[a.kind] - KIND_ORDER[b.kind]);
-  const windows: CertaintyWindow[] = [];
-  let active: CertaintyWindow | null = null;
-  let prevKind: PresenceEventKind | null = null;
+  const scan: WindowScan = {
+    windows: [],
+    active: null,
+    prevKind: null,
+    gap: opts.suspiciousGapMs ?? DEFAULT_SUSPICIOUS_GAP_MS,
+    cutoff,
+  };
 
   for (const event of sorted) {
-    if (active && event.t > active.deadline) {
-      active.status = "invalid";
-      active = null;
+    if (scan.active && event.t > scan.active.deadline) {
+      scan.active.status = "invalid";
+      scan.active = null;
     }
-
-    if (event.kind === "out") {
-      if (active && event.t <= active.deadline) {
-        active.securedUntil = event.t;
-        active.closedBy = "out";
-        active.closedByActivity = null;
-        active.status = "secured";
-      }
-      active = null;
-      prevKind = "out";
-      continue;
-    }
-
-    if (event.kind === "help") {
-      // A checkpoint without a live window proves nothing: skip it entirely.
-      if (!active || event.t > active.deadline) continue;
-      active.securedUntil = event.t;
-      active.closedBy = "help";
-      active.closedByActivity = null;
-      active.status = "secured";
-      // Renew like an activity, but keep the last door/activity kind.
-      const renewed: CertaintyWindow = {
-        start: event.t,
-        deadline: event.t + gap,
-        securedUntil: null,
-        status: event.t + gap < cutoff ? "invalid" : "provisional",
-        openedBy: "help",
-        openedByActivity: null,
-        closedBy: null,
-        closedByActivity: null,
-        conflict: false,
-      };
-      windows.push(renewed);
-      active = renewed;
-      continue;
-    }
-
-    if (event.kind === "in" && prevKind === "in") {
-      // Illegal in→in: the previous entry's window can't be trusted — the
-      // person was outside just before this scan. Zero credit until staff
-      // insert the missing exit/activity between the two entries.
-      const previous = windows[windows.length - 1];
-      if (previous) {
-        previous.status = "invalid";
-        previous.conflict = true;
-      }
-      active = null;
-    } else if (active && event.t <= active.deadline) {
-      active.securedUntil = event.t;
-      active.closedBy = event.kind;
-      active.closedByActivity = event.kind === "activity" ? (event.activityName ?? null) : null;
-      active.status = "secured";
-    }
-
-    const next: CertaintyWindow = {
-      start: event.t,
-      deadline: event.t + gap,
-      securedUntil: null,
-      status: event.t + gap < cutoff ? "invalid" : "provisional",
-      openedBy: event.kind,
-      openedByActivity: event.kind === "activity" ? (event.activityName ?? null) : null,
-      closedBy: null,
-      closedByActivity: null,
-      conflict: false,
-    };
-    windows.push(next);
-    active = next;
-    prevKind = event.kind;
+    if (event.kind === "out") applyExit(scan, event);
+    else if (event.kind === "help") applyCheckpoint(scan, event);
+    else applyEntry(scan, event);
   }
 
-  if (active && active.securedUntil == null) {
+  const { active } = scan;
+  if (active && active.securedUntil == null)
     active.status = active.deadline < cutoff ? "invalid" : "provisional";
-  }
-  return windows;
+  return scan.windows;
 }
 
 /**
