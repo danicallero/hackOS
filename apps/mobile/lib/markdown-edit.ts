@@ -154,6 +154,18 @@ export function styledRuns(text: string): Run[] {
   });
 }
 
+/** The first line with words in it, without its Markdown markers. */
+export function plainPreview(text: string): string | undefined {
+  const plain = styledRuns(text)
+    .filter((run) => run.kind !== "marker")
+    .map((run) => run.text)
+    .join("");
+  return plain
+    .split("\n")
+    .find((line) => line.trim())
+    ?.trim();
+}
+
 /**
  * Enter on a list line starts the next item (the next number for a numbered list); Enter on an
  * empty item ends the list. `selection` is where the cursor was before the keystroke; returns

@@ -104,6 +104,24 @@ function Block({ token }: { token: Token }) {
   }
 }
 
+function Link({ href, children }: { href: string; children: ReactNode }) {
+  const ink = useInk();
+  return (
+    <Text
+      accessibilityRole="link"
+      onPress={() => void Linking.openURL(href)}
+      style={
+        // The accent has no contrast on a form's coloured backdrop.
+        ink.scheme
+          ? { color: ink.label, textDecorationLine: "underline" }
+          : { color: colors.primaryAction }
+      }
+    >
+      {children}
+    </Text>
+  );
+}
+
 function inline(tokens: Token[]): ReactNode[] {
   return tokens.map((token, index) => {
     const children =
@@ -129,15 +147,10 @@ function inline(tokens: Token[]): ReactNode[] {
         const { href } = token as Tokens.Link;
         if (!OPENABLE_LINK.test(href)) return children;
         return (
-          <Text
-            // biome-ignore lint/suspicious/noArrayIndexKey: parsed tokens have no identity and never reorder
-            key={index}
-            accessibilityRole="link"
-            onPress={() => void Linking.openURL(href)}
-            style={{ color: colors.primaryAction }}
-          >
+          // biome-ignore lint/suspicious/noArrayIndexKey: parsed tokens have no identity and never reorder
+          <Link key={index} href={href}>
             {children}
-          </Text>
+          </Link>
         );
       }
       default:

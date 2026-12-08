@@ -1,6 +1,7 @@
 import {
   continueList,
   insertLink,
+  plainPreview,
   styledRuns,
   toggleHeading,
   toggleList,
@@ -109,5 +110,12 @@ describe("continueList", () => {
 
   it("leaves other lines alone", () => {
     expect(press("plain", 5)).toBeNull();
+  });
+});
+
+describe("plainPreview (H48)", () => {
+  it("drops the markers of the first line with words", () => {
+    expect(plainPreview("\n## [google](https://google.com) **now**\nmore")).toBe("google now");
+    expect(plainPreview("")).toBeUndefined();
   });
 });

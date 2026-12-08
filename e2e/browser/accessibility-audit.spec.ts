@@ -24,7 +24,7 @@ const activity = {
   endsAt: "2099-10-13T11:00:00Z",
   visibility: "shown",
   publishAt: null,
-  audiences: ["participant"],
+  audiences: [],
   primaryLanguage: "en",
   titleI18n: {},
   descriptionI18n: {},

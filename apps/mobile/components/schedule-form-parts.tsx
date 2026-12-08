@@ -121,7 +121,7 @@ export function OptionRow({
         numberOfLines={1}
         style={{
           color: muted ? ink.tertiaryLabel : ink.label,
-          flex: 1,
+          flexGrow: 1,
           fontSize: type.body.fontSize,
         }}
       >
@@ -719,8 +719,23 @@ export function DescriptionEditor({
   const { t } = useLocale();
   const input = useRef<TextInput>(null);
   const current = useRef<Selection>({ start: value.length, end: value.length });
-  // A formatting action moves the cursor; the prop is only set until the input reports it back.
-  const [forced, setForced] = useState<Selection | undefined>();
+  const pending = useRef<Selection | null>(null);
+  function moveCursor(selection: Selection) {
+    current.current = selection;
+    pending.current = selection;
+  }
+  // iOS keeps the cursor's distance from the end when it swaps the styled text in, so a cursor
+  // placed before the new text arrives lands inside a word: place it a frame after.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the text changes
+  useEffect(() => {
+    const next = pending.current;
+    if (!next) return;
+    const frame = requestAnimationFrame(() => {
+      pending.current = null;
+      input.current?.setSelection(next.start, next.end);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
   const [previewing, setPreviewing] = useState(false);
   const runs = useMemo(() => styledRuns(value), [value]);
   const keyboardOverlap = useKeyboardOverlap();
@@ -729,9 +744,8 @@ export function DescriptionEditor({
       onDismiss={() => input.current?.blur()}
       onFormat={(action) => {
         const edit = applyFormat(value, current.current, action);
+        moveCursor(edit.selection);
         onChange(edit.text);
-        current.current = edit.selection;
-        setForced(edit.selection);
       }}
     />
   );
@@ -760,19 +774,14 @@ export function DescriptionEditor({
             multiline
             onChangeText={(next) => {
               const edit = continueList(value, next, current.current);
+              if (edit) moveCursor(edit.selection);
               onChange(edit ? edit.text : next);
-              if (edit) {
-                current.current = edit.selection;
-                setForced(edit.selection);
-              }
             }}
             onSelectionChange={(event) => {
               current.current = event.nativeEvent.selection;
-              setForced(undefined);
             }}
             placeholder={placeholder}
             placeholderTextColor={ink.tertiaryLabel}
-            selection={forced}
             style={{
               color: ink.label,
               flex: 1,
@@ -790,6 +799,7 @@ export function DescriptionEditor({
                 style={[
                   RUN_STYLES[run.kind],
                   run.kind === "marker" ? { color: ink.tertiaryLabel } : null,
+                  run.kind === "link" && ink.scheme ? { color: ink.label } : null,
                 ]}
               >
                 {run.text}

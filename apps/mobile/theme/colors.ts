@@ -198,6 +198,8 @@ const SPECS = {
     android: () => schemeHex("#d70015", "#ff453a"),
     web: "#d70015",
   },
+  /** A solid red that carries white text, over any backdrop. */
+  destructiveFill: { ios: () => "#d70015", android: () => "#d70015", web: "#d70015" },
   destructiveSurface: {
     ios: () => iosDynamic("#fff0f0", "#3a1114"),
     android: () => schemeHex("#fff0f0", "#3a1114"),

@@ -5,12 +5,21 @@ import {
 } from "@hackos/shared/activity-kinds";
 import type { Language } from "@hackos/shared/locale";
 import { roleAudienceId } from "@hackos/shared/schedule-form";
-import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { type ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  type ComponentProps,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { StyleSheet, Text, TextInput, View } from "react-native";
 import { ActivityBackdrop, ActivityHero, activityTint } from "@/components/activity-hero";
 import { CrossFade } from "@/components/cross-fade";
 import { DateTimeField, DateTimeValueRow } from "@/components/date-time-field";
 import { EntityPicker, type PickerEntity, personEntity } from "@/components/entity-picker";
+import { ErrorToast, type FormError } from "@/components/error-toast";
 import { BACKDROP_INK, useInk } from "@/components/form-ink";
 import { FormModalShell } from "@/components/form-modal-sections";
 import { Separator } from "@/components/native-ui";
@@ -35,6 +44,7 @@ import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import { eventDayKey } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
+import { plainPreview } from "@/lib/markdown-edit";
 import {
   type AdminScheduleItem,
   addScheduleOwner,
@@ -53,7 +63,7 @@ import {
   translateScheduleContent,
 } from "@/lib/schedule";
 import { prepareScheduleSubmission, scheduleSaveError } from "@/lib/schedule-save";
-import { colors, radius, space, type } from "@/theme";
+import { radius, space, type } from "@/theme";
 
 const LANGUAGES: Language[] = ["es", "gl", "en"];
 
@@ -335,8 +345,8 @@ export function ScheduleFormModal({
   const [enterpriseIds, setEnterpriseIds] = useState<number[]>(initialEnterpriseIds ?? []);
   const [scheduledPublish, setScheduledPublish] = useState(Boolean(initial?.publishAt));
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const scrollRef = useRef<ScrollView>(null);
+  const [error, setError] = useState<FormError | null>(null);
+  const dismissError = useCallback(() => setError(null), []);
   // H50 extension: staged locally so translations can be filled in before
   // the item even exists — persisted right after create/update below.
   const [translations, setTranslations] = useState<ScheduleTranslations>(initialTranslations ?? {});
@@ -519,10 +529,7 @@ export function ScheduleFormModal({
   }
 
   function showError(message: string) {
-    setError(message);
-    // The form is long: bring the message into view instead of leaving it
-    // below the fold.
-    scrollRef.current?.scrollTo({ y: 0, animated: true });
+    setError({ message });
   }
 
   async function save() {
@@ -734,35 +741,17 @@ export function ScheduleFormModal({
       <FormModalShell
         ambient={ambient}
         immersive
+        notice={(top) =>
+          error ? <ErrorToast error={error} onDismiss={dismissError} top={top} /> : null
+        }
         visible={visible}
         onClose={onClose}
         onSave={() => void save()}
         pending={pending}
         placeholder={placeholder}
-        scrollRef={scrollRef}
         sheetTint={sheetTint}
         title={scheduleId ? t("scheduleEdit") : t("scheduleAdd")}
       >
-        {error ? (
-          <View
-            accessibilityLiveRegion="assertive"
-            accessibilityRole="alert"
-            style={{
-              backgroundColor: colors.destructiveSurface,
-              borderCurve: "continuous",
-              borderRadius: radius.control,
-              padding: 14,
-            }}
-          >
-            <Text
-              selectable
-              style={{ color: colors.onDestructiveSurface, fontSize: type.subhead.fontSize }}
-            >
-              {error}
-            </Text>
-          </View>
-        ) : null}
-
         <GlassSection>
           <View style={{ alignItems: "flex-start", flexDirection: "row", paddingRight: space.sm }}>
             <TextInput
@@ -837,7 +826,7 @@ export function ScheduleFormModal({
             label={t("scheduleDescriptionLabel")}
             muted={!descriptionValue}
             onPress={() => setDescriptionOpen(true)}
-            value={descriptionValue.split("\n")[0] || undefined}
+            value={plainPreview(descriptionValue)}
           />
         </GlassSection>
 
