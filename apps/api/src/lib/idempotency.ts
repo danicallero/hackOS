@@ -95,6 +95,24 @@ declare module "fastify" {
   }
 }
 
+async function reclaimStaleInFlight(
+  key: string,
+  scope: string,
+  createdAt: string | Date,
+): Promise<boolean> {
+  const ageMs = Date.now() - new Date(createdAt).getTime();
+  if (ageMs <= STALE_IN_FLIGHT_MS) return false;
+  // Re-checking the age in the UPDATE gives concurrent reclaims one winner.
+  const reclaimed = await pool.query(
+    `UPDATE idempotency_keys SET created_at = now()
+     WHERE key = $1 AND scope = $2 AND response_status IS NULL
+       AND created_at < now() - make_interval(secs => $3)
+     RETURNING key`,
+    [key, scope, STALE_IN_FLIGHT_MS / 1000],
+  );
+  return reclaimed.rowCount === 1;
+}
+
 /**
  * Replays a completed response for a repeated `Idempotency-Key`. The header is
  * optional (scripted callers run one-shot); web and mobile always send one, and
@@ -135,20 +153,9 @@ export async function idempotencyGuard(req: FastifyRequest, reply: FastifyReply)
     });
   }
   if (row.response_status === null) {
-    const ageMs = Date.now() - new Date(row.created_at).getTime();
-    if (ageMs > STALE_IN_FLIGHT_MS) {
-      // Re-checking the age in the UPDATE gives concurrent reclaims one winner.
-      const reclaimed = await pool.query(
-        `UPDATE idempotency_keys SET created_at = now()
-         WHERE key = $1 AND scope = $2 AND response_status IS NULL
-           AND created_at < now() - make_interval(secs => $3)
-         RETURNING key`,
-        [key, scope, STALE_IN_FLIGHT_MS / 1000],
-      );
-      if (reclaimed.rowCount === 1) {
-        req.idempotency = { key, scope, hash, replayed: false };
-        return;
-      }
+    if (await reclaimStaleInFlight(key, scope, row.created_at)) {
+      req.idempotency = { key, scope, hash, replayed: false };
+      return;
     }
     reply.header("retry-after", "1");
     throw new ConflictError("Duplicate request still in flight; retry shortly", {
