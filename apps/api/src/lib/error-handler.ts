@@ -1,9 +1,29 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { POOL_CONNECT_TIMEOUT_MESSAGE } from "../db/pool.js";
 import { dbTimeoutsTotal, isTimeoutError } from "./db-errors.js";
 import { editionClosedFromDatabase } from "./edition.js";
 import { AppError, ServiceUnavailableError } from "./errors.js";
 import { errorsCaptured } from "./logging.js";
+
+function setRetryAfter(err: AppError, reply: FastifyReply): void {
+  const retryable = err.statusCode === 429 || err.statusCode === 503;
+  if (retryable && "retryAfterSeconds" in err && err.retryAfterSeconds) {
+    reply.header("retry-after", String(err.retryAfterSeconds));
+  }
+}
+
+function messageOf(err: unknown): string {
+  return (err as { message?: string }).message ?? "Invalid request";
+}
+
+// Fastify's own request rejections (empty or malformed JSON body, unsupported
+// media type, oversized payload) are the client's fault, never a 500.
+function fastifyClientErrorStatus(err: unknown): number | null {
+  const status = (err as { statusCode?: unknown } | null)?.statusCode;
+  const code = (err as { code?: unknown } | null)?.code;
+  const isClientError = typeof status === "number" && status >= 400 && status < 500;
+  return isClientError && typeof code === "string" && code.startsWith("FST_ERR_") ? status : null;
+}
 
 /** Map AppError, validation and unexpected failures to the `{ error: { code, message } }` envelope. */
 export function registerErrorHandler(app: FastifyInstance): void {
@@ -17,42 +37,19 @@ export function registerErrorHandler(app: FastifyInstance): void {
       err = new ServiceUnavailableError("The API is busy. Try again shortly.", undefined, 2);
     }
     if (err instanceof AppError) {
-      if (
-        (err.statusCode === 429 || err.statusCode === 503) &&
-        "retryAfterSeconds" in err &&
-        err.retryAfterSeconds
-      ) {
-        reply.header("retry-after", String(err.retryAfterSeconds));
-      }
+      setRetryAfter(err, reply);
       return reply.code(err.statusCode).send({
         error: { code: err.code, message: err.message, details: err.details ?? undefined },
       });
     }
     if (typeof err === "object" && err !== null && "validation" in err) {
-      return reply.code(400).send({
-        error: {
-          code: "validation",
-          message: (err as { message?: string }).message ?? "Invalid request",
-        },
-      });
+      return reply.code(400).send({ error: { code: "validation", message: messageOf(err) } });
     }
-    // Fastify's own request rejections (empty or malformed JSON body, unsupported
-    // media type, oversized payload) are the client's fault, never a 500.
-    const status = (err as { statusCode?: unknown } | null)?.statusCode;
-    const code = (err as { code?: unknown } | null)?.code;
-    if (
-      typeof status === "number" &&
-      status >= 400 &&
-      status < 500 &&
-      typeof code === "string" &&
-      code.startsWith("FST_ERR_")
-    ) {
-      return reply.code(status).send({
-        error: {
-          code: "bad_request",
-          message: (err as { message?: string }).message ?? "Invalid request",
-        },
-      });
+    const clientStatus = fastifyClientErrorStatus(err);
+    if (clientStatus !== null) {
+      return reply
+        .code(clientStatus)
+        .send({ error: { code: "bad_request", message: messageOf(err) } });
     }
     if (isTimeoutError(err)) dbTimeoutsTotal.inc();
     errorsCaptured.inc({ source: "http" });

@@ -125,6 +125,32 @@ export function registerAdmissionHooks(app: FastifyInstance): void {
   // sees a disconnect whichever hook is awaiting at the time (#1367).
   app.addHook("onRequestAbort", async (req) => abandon(req));
 
+  const trackInFlight = (req: FastifyRequest, reply: FastifyReply, state: AdmissionState) => {
+    state.startedAt = process.hrtime.bigint();
+    httpRequestsInFlight.inc();
+    reply.raw.once("close", () => {
+      if (reply.raw.writableFinished) return;
+      abandon(req);
+    });
+  };
+
+  const attachReviewFixtureContext = async (req: FastifyRequest) => {
+    if (
+      req.userId == null ||
+      !config.REVIEW_FIXTURE_PASSWORD ||
+      !config.REVIEW_FIXTURE_DELETION_PIN
+    ) {
+      return;
+    }
+    try {
+      req.reviewFixtureContext = await findReviewFixtureByUserId(pool, req.userId);
+    } catch {
+      // Reviewer diagnostics must never turn an otherwise valid request into
+      // a failure when the optional lookup is unavailable.
+      req.reviewFixtureContext = null;
+    }
+  };
+
   app.addHook("onRequest", async (req, reply) => {
     const state = stateOf(req);
     const requestPath = pathOf(req.url);
@@ -143,14 +169,7 @@ export function registerAdmissionHooks(app: FastifyInstance): void {
       reply.hijack();
       return;
     }
-    if (!isSseRequest(req.url)) {
-      state.startedAt = process.hrtime.bigint();
-      httpRequestsInFlight.inc();
-      reply.raw.once("close", () => {
-        if (reply.raw.writableFinished) return;
-        abandon(req);
-      });
-    }
+    if (!isSseRequest(req.url)) trackInFlight(req, reply, state);
     // A long-lived SSE socket must never hold an admission slot for its whole
     // lifetime. The connection budget/backpressure contract remains entirely
     // owned by sse.ts (#540).
@@ -172,20 +191,7 @@ export function registerAdmissionHooks(app: FastifyInstance): void {
     }
     state.lease = lease;
     leaseRequests.set(lease, req);
-    if (
-      req.userId != null &&
-      !isSessionProbe &&
-      config.REVIEW_FIXTURE_PASSWORD &&
-      config.REVIEW_FIXTURE_DELETION_PIN
-    ) {
-      try {
-        req.reviewFixtureContext = await findReviewFixtureByUserId(pool, req.userId);
-      } catch {
-        // Reviewer diagnostics must never turn an otherwise valid request into
-        // a failure when the optional lookup is unavailable.
-        req.reviewFixtureContext = null;
-      }
-    }
+    if (!isSessionProbe) await attachReviewFixtureContext(req);
   });
 
   const releaseRequestAdmission = (req: FastifyRequest) => {
