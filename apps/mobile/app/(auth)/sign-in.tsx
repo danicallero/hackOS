@@ -221,7 +221,6 @@ export default function SignInScreen() {
             accessibilityLabel={appVersionLabel}
             hitSlop={10}
             onPress={revealDeveloperMode}
-            style={{ alignSelf: "stretch" }}
           >
             <VersionText color={BACKDROP_INK.tertiaryLabel} fontSize={type.caption.fontSize} />
           </PressableFeedback>
