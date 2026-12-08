@@ -1,4 +1,11 @@
-import { insertLink, styledRuns, toggleHeading, toggleList, toggleWrap } from "@/lib/markdown-edit";
+import {
+  continueList,
+  insertLink,
+  styledRuns,
+  toggleHeading,
+  toggleList,
+  toggleWrap,
+} from "@/lib/markdown-edit";
 
 describe("markdown editing", () => {
   it("wraps a selection and unwraps it again", () => {
@@ -55,5 +62,26 @@ describe("styledRuns", () => {
       { text: "b", kind: "bold" },
       { text: "**", kind: "marker" },
     ]);
+  });
+});
+
+describe("continueList", () => {
+  const press = (text: string, at: number) =>
+    continueList(text, `${text.slice(0, at)}\n${text.slice(at)}`, { start: at, end: at });
+
+  it("starts the next bullet", () => {
+    expect(press("- one", 5)).toEqual({ text: "- one\n- ", selection: { start: 8, end: 8 } });
+  });
+
+  it("starts the next number", () => {
+    expect(press("1. one\n2. two", 13)?.text).toBe("1. one\n2. two\n3. ");
+  });
+
+  it("ends the list on an empty item", () => {
+    expect(press("- one\n- ", 8)).toEqual({ text: "- one\n", selection: { start: 6, end: 6 } });
+  });
+
+  it("leaves other lines alone", () => {
+    expect(press("plain", 5)).toBeNull();
   });
 });

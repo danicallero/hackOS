@@ -6,7 +6,15 @@ import {
 import type { Language } from "@hackos/shared/locale";
 import { roleAudienceId } from "@hackos/shared/schedule-form";
 import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { LayoutAnimation, type ScrollView, Text, TextInput, View } from "react-native";
+import {
+  LayoutAnimation,
+  type ScrollView,
+  Text,
+  TextInput,
+  useColorScheme,
+  View,
+} from "react-native";
+import { ActivityBackdrop, activityColors } from "@/components/activity-hero";
 import { DateTimeField, DateTimeValueRow } from "@/components/date-time-field";
 import { EntityPicker, type PickerEntity, personEntity } from "@/components/entity-picker";
 import { FormModalShell } from "@/components/form-modal-sections";
@@ -33,6 +41,7 @@ import { eventDayKey } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import {
   type AdminScheduleItem,
+  activityKindSymbol,
   addScheduleOwner,
   fetchScheduleAudienceRoles,
   fetchScheduleOwnerCandidates,
@@ -82,6 +91,33 @@ function InlineRow({ label, children }: { label: string; children: ReactNode }) 
       >
         {children}
       </View>
+    </View>
+  );
+}
+
+/** Luma's cover square, drawn from the category: its colours and its mark. */
+function CategoryCover({ type }: { type: string | null }) {
+  const [from, to] = activityColors(type);
+  return (
+    <View
+      accessible={false}
+      style={{
+        alignItems: "center",
+        alignSelf: "center",
+        aspectRatio: 1,
+        borderCurve: "continuous",
+        borderRadius: radius.container,
+        experimental_backgroundImage: `linear-gradient(135deg, ${from} 0%, ${to} 100%)`,
+        justifyContent: "center",
+        width: "62%",
+      }}
+    >
+      <SymbolView
+        accessible={false}
+        name={activityKindSymbol(type)}
+        size={96}
+        tintColor="rgba(255,255,255,0.92)"
+      />
     </View>
   );
 }
@@ -327,6 +363,7 @@ export function ScheduleFormModal({
   const [translating, setTranslating] = useState(false);
   const [editLanguage, setEditLanguage] = useState<Language>(accountLanguage);
   const [sheet, setSheet] = useState<OptionSheetKind | null>(null);
+  const dark = useColorScheme() === "dark";
   const [descriptionOpen, setDescriptionOpen] = useState(false);
   const [openDateRow, setOpenDateRow] = useState<"start" | "end" | "publish" | null>(null);
 
@@ -694,6 +731,7 @@ export function ScheduleFormModal({
 
   return (
     <FormModalShell
+      ambient={<ActivityBackdrop dark={dark} type={values.type} />}
       frosted
       overlay={overlay}
       visible={visible}
@@ -723,6 +761,8 @@ export function ScheduleFormModal({
           </Text>
         </View>
       ) : null}
+
+      <CategoryCover type={values.type} />
 
       <GlassSection>
         <View style={{ alignItems: "flex-start", flexDirection: "row", paddingRight: space.sm }}>

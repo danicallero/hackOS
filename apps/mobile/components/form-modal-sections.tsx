@@ -16,6 +16,7 @@ import { colors, radius, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 export function FormModalShell({
+  ambient,
   children,
   frosted = false,
   onClose,
@@ -27,6 +28,8 @@ export function FormModalShell({
   title,
   visible,
 }: {
+  /** Painted behind the whole sheet, form and overlay alike. */
+  ambient?: ReactNode;
   children: ReactNode;
   /** Presents on the frosted, transparent sheet with floating controls instead of a native bar. */
   frosted?: boolean;
@@ -132,6 +135,7 @@ export function FormModalShell({
 
   const content = (
     <>
+      {ambient}
       <View style={{ display: overlay ? "none" : "flex", flex: 1 }}>{form}</View>
       {overlay ? (
         <View style={{ backgroundColor: translucent ? undefined : colors.background, flex: 1 }}>

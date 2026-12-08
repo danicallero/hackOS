@@ -142,3 +142,32 @@ export function styledRuns(text: string): Run[] {
     return inlineRuns(line, "plain");
   });
 }
+
+/**
+ * Enter on a list line starts the next item (the next number for a numbered list); Enter on an
+ * empty item ends the list. `selection` is where the cursor was before the keystroke; returns
+ * null when the change is anything but a single newline typed there.
+ */
+export function continueList(
+  previous: string,
+  next: string,
+  { start, end }: Selection,
+): TextEdit | null {
+  if (start !== end || next.length !== previous.length + 1 || next[start] !== "\n") return null;
+  if (next.slice(0, start) !== previous.slice(0, start)) return null;
+  const lineStart = previous.lastIndexOf("\n", start - 1) + 1;
+  const line = previous.slice(lineStart, start);
+  const item = line.match(/^(\s*)(?:([-*])|(\d+)\.)\s+(.*)$/);
+  if (!item) return null;
+  const after = previous.slice(start);
+  if (item[4] === "") {
+    return {
+      text: previous.slice(0, lineStart) + after,
+      selection: { start: lineStart, end: lineStart },
+    };
+  }
+  const marker = item[2] ? `${item[1]}${item[2]} ` : `${item[1]}${Number(item[3]) + 1}. `;
+  const inserted = `${previous.slice(0, start)}\n${marker}${after}`;
+  const caret = start + 1 + marker.length;
+  return { text: inserted, selection: { start: caret, end: caret } };
+}

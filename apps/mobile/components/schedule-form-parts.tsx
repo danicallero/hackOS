@@ -31,6 +31,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
 import {
+  continueList,
   insertLink,
   type RunKind,
   type Selection,
@@ -674,7 +675,14 @@ export function DescriptionEditor({
             autoFocus
             inputAccessoryViewID={iosAccessory ? TOOLBAR_ID : undefined}
             multiline
-            onChangeText={onChange}
+            onChangeText={(next) => {
+              const edit = continueList(value, next, current.current);
+              onChange(edit ? edit.text : next);
+              if (edit) {
+                current.current = edit.selection;
+                setForced(edit.selection);
+              }
+            }}
             onSelectionChange={(event) => {
               current.current = event.nativeEvent.selection;
               setForced(undefined);
