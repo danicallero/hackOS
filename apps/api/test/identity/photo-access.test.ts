@@ -78,6 +78,17 @@ describe("account photo access", () => {
     const syntheticStaff = await createUserWithCapabilities([CAPABILITIES.USERS_READ]);
     await pool.query("UPDATE users SET is_test_account = true WHERE id = $1", [syntheticStaff]);
 
+    // The speaker grant would let any attendee through; the fixture boundary still wins for staff.
+    const schedule = await pool.query(
+      `INSERT INTO schedule (title, starts_at, ends_at, visibility, audiences)
+       VALUES ('Talk', now() + interval '1 hour', now() + interval '2 hours', 'shown', '{participant}')
+       RETURNING id`,
+    );
+    await pool.query(`INSERT INTO schedule_speakers (schedule_id, user_id) VALUES ($1, $2)`, [
+      schedule.rows[0].id,
+      real,
+    ]);
+
     expect(await photoStatus(real, staff)).toBe(200);
     expect(await photoStatus(fixture, staff)).toBe(404);
     expect(await photoStatus(real, syntheticStaff)).toBe(404);
