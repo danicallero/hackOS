@@ -396,6 +396,49 @@ export async function prepareTeamPreCalls(
   };
 }
 
+async function lookupInvalidationGroupId(
+  client: Queryable,
+  challengeId: number,
+  requestedGroupId: number | undefined,
+): Promise<number | null> {
+  try {
+    const { rows: groupRows } = await client.query<{ queue_group_id: number }>(
+      `SELECT queue_group_id
+         FROM queue_group_challenges
+        WHERE challenge_id = $1`,
+      [challengeId],
+    );
+    if (groupRows[0]) return groupRows[0].queue_group_id;
+    if (requestedGroupId == null) return null;
+    const { rows: requestedRows } = await client.query<{ queue_group_id: number }>(
+      `SELECT queue_group_id
+         FROM queue_group_challenges
+        WHERE queue_group_id = $1
+        LIMIT 1`,
+      [requestedGroupId],
+    );
+    return requestedRows[0]?.queue_group_id ?? null;
+  } catch (err) {
+    // Participant refresh is best effort. If the post-commit lookup is
+    // unavailable, retain the old challenge-scoped debounce key instead of
+    // turning a completed queue transition into a request failure.
+    console.error(`[queue] unable to resolve invalidation group for challenge ${challengeId}`, err);
+    return null;
+  }
+}
+
+function invalidationJobData(
+  challengeId: number,
+  queueGroupId: number | null,
+  topologyChallengeIds: number[],
+) {
+  return {
+    challengeId,
+    ...(queueGroupId == null ? {} : { queueGroupId }),
+    ...(topologyChallengeIds.length > 1 ? { challengeIds: topologyChallengeIds } : {}),
+  };
+}
+
 /**
  * Signal only the participants whose own H38 read model can have changed.
  * The event intentionally carries just the challenge id; clients refetch the
@@ -411,31 +454,7 @@ export async function notifyChallengeQueueChanged(
   // Activity; the debounced kick runs the worker without waiting 20 s.
   await requestLiveActivitySync();
   const queue = getQueue(QUEUE_PARTICIPANT_INVALIDATIONS);
-  let queueGroupId: number | null = null;
-  try {
-    const { rows: groupRows } = await client.query<{ queue_group_id: number }>(
-      `SELECT queue_group_id
-         FROM queue_group_challenges
-        WHERE challenge_id = $1`,
-      [challengeId],
-    );
-    queueGroupId = groupRows[0]?.queue_group_id ?? null;
-    if (queueGroupId == null && requestedGroupId != null) {
-      const { rows: requestedRows } = await client.query<{ queue_group_id: number }>(
-        `SELECT queue_group_id
-           FROM queue_group_challenges
-          WHERE queue_group_id = $1
-          LIMIT 1`,
-        [requestedGroupId],
-      );
-      queueGroupId = requestedRows[0]?.queue_group_id ?? null;
-    }
-  } catch (err) {
-    // Participant refresh is best effort. If the post-commit lookup is
-    // unavailable, retain the old challenge-scoped debounce key instead of
-    // turning a completed queue transition into a request failure.
-    console.error(`[queue] unable to resolve invalidation group for challenge ${challengeId}`, err);
-  }
+  const queueGroupId = await lookupInvalidationGroupId(client, challengeId, requestedGroupId);
   const jobId = queueGroupId == null ? `challenge-${challengeId}` : `group-${queueGroupId}`;
   const topologyChallengeIds =
     requestedGroupId == null
@@ -450,11 +469,7 @@ export async function notifyChallengeQueueChanged(
     const existing = locallyCoalesced || Boolean(await queue.getJob(jobId));
     await queue.add(
       "challenge-changed",
-      {
-        challengeId,
-        ...(queueGroupId == null ? {} : { queueGroupId }),
-        ...(topologyChallengeIds.length > 1 ? { challengeIds: topologyChallengeIds } : {}),
-      },
+      invalidationJobData(challengeId, queueGroupId, topologyChallengeIds),
       {
         // H38 (#544): one delayed job per queue group is the debounce window.
         // Repeated transitions during a burst reuse this job instead of making

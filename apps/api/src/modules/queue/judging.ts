@@ -142,6 +142,16 @@ interface ReviewChanges {
   justSubmitted: boolean;
 }
 
+// JSON-compare so identical multi_choice arrays don't spawn versions.
+function changedScores(
+  currentScores: Record<string, unknown>,
+  patchScores: Record<string, unknown> | undefined,
+): Array<[string, unknown]> {
+  return Object.entries(patchScores ?? {}).filter(
+    ([k, v]) => JSON.stringify(currentScores[k]) !== JSON.stringify(v),
+  );
+}
+
 function diffReviewPatch(
   current: { scores?: Record<string, unknown> | null; notes: string | null; status: string },
   patch: AttemptReviewPatch,
@@ -161,11 +171,8 @@ function diffReviewPatch(
     changes.previous[field] = before;
     changes.next[field] = after;
   };
-  for (const [k, v] of Object.entries(patch.scores ?? {})) {
-    // JSON-compare so identical multi_choice arrays don't spawn versions.
-    if (JSON.stringify(currentScores[k]) !== JSON.stringify(v)) {
-      record(`scores.${k}`, currentScores[k] ?? null, v);
-    }
+  for (const [k, v] of changedScores(currentScores, patch.scores)) {
+    record(`scores.${k}`, currentScores[k] ?? null, v);
   }
   if (patch.scores) changes.newScores = { ...currentScores, ...patch.scores };
   if (patch.notes !== undefined && patch.notes !== current.notes) {
@@ -220,6 +227,42 @@ async function completePresentationOnSubmit(
   return done.rows[0];
 }
 
+async function persistReviewChange(
+  client: Queryable,
+  v: {
+    entryId: number;
+    actorId: number;
+    changes: Pick<
+      ReviewChanges,
+      "changedFields" | "previous" | "next" | "newScores" | "newNotes" | "newStatus"
+    >;
+    submit: boolean;
+    audit: boolean;
+  },
+) {
+  const { changedFields, previous, next, newScores, newNotes, newStatus } = v.changes;
+  const { rows: updatedRows } = await client.query(
+    `UPDATE attempt_review SET scores = $1, notes = $2, status = $3 WHERE attempt_id = $4 RETURNING *`,
+    [JSON.stringify(newScores), newNotes, newStatus, v.entryId],
+  );
+  await client.query(
+    `INSERT INTO attempt_review_versions (attempt_id, author_id, changed_fields, previous, new)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [v.entryId, v.actorId, changedFields, JSON.stringify(previous), JSON.stringify(next)],
+  );
+  if (v.audit) {
+    await audit(client, {
+      actorId: v.actorId,
+      entityType: "attempt_review",
+      entityId: v.entryId,
+      action: v.submit ? "review.submit" : "review.update",
+      before: previous,
+      after: next,
+    });
+  }
+  return updatedRows[0];
+}
+
 export async function upsertAttemptReview(
   entryId: number,
   actorId: number,
@@ -270,32 +313,18 @@ export async function upsertAttemptReview(
       if (patch.releaseLeases) await releaseReviewFieldLeases(client, entryId, actorId, textFields);
     }
 
-    const { rows: updatedRows } = await client.query(
-      `UPDATE attempt_review SET scores = $1, notes = $2, status = $3 WHERE attempt_id = $4 RETURNING *`,
-      [JSON.stringify(newScores), newNotes, newStatus, entryId],
-    );
-
-    await client.query(
-      `INSERT INTO attempt_review_versions (attempt_id, author_id, changed_fields, previous, new)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [entryId, actorId, changedFields, JSON.stringify(previous), JSON.stringify(next)],
-    );
-
-    if (opts.audit) {
-      await audit(client, {
-        actorId,
-        entityType: "attempt_review",
-        entityId: entryId,
-        action: patch.submit ? "review.submit" : "review.update",
-        before: previous,
-        after: next,
-      });
-    }
+    const review = await persistReviewChange(client, {
+      entryId,
+      actorId,
+      changes: { changedFields, previous, next, newScores, newNotes, newStatus },
+      submit: Boolean(patch.submit),
+      audit: Boolean(opts.audit),
+    });
 
     const completedEntry = justSubmitted
       ? await completePresentationOnSubmit(client, entryId, actorId, entryStatus)
       : null;
-    return { review: updatedRows[0], completedEntry, changed: true };
+    return { review, completedEntry, changed: true };
   });
 
   // Post-commit realtime echoes run off the response path (autosave and

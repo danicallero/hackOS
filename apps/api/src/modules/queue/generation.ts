@@ -229,6 +229,52 @@ export async function enqueueChallenge(
   return { inserted: result.inserted.map((i) => i.entry.id), alreadyQueued: result.alreadyQueued };
 }
 
+type ChallengeGenerationTally = {
+  challengeId: number;
+  inserted: number;
+  revived: number;
+  alreadyQueued: number;
+};
+
+/** repo id -> the group's challenges it is eligible for, in challenge order. */
+async function collectRepoCandidates(
+  client: pg.PoolClient,
+  challengeIds: number[],
+  fixtureMarker: boolean,
+): Promise<Map<number, number[]>> {
+  const candidates = new Map<number, number[]>();
+  for (const challengeId of challengeIds) {
+    const repoIds = await challengeProjectIds(client, challengeId, fixtureMarker);
+    for (const repoId of repoIds) {
+      const forRepo = candidates.get(repoId) ?? [];
+      forRepo.push(challengeId);
+      candidates.set(repoId, forRepo);
+    }
+  }
+  return candidates;
+}
+
+function tallyChallengeOutcomes(
+  challengeId: number,
+  candidates: Map<number, number[]>,
+  outcomes: Map<string, QueueGenerationOutcome | null>,
+  changed: QueueEntryRow[],
+): ChallengeGenerationTally {
+  const tally = { challengeId, inserted: 0, revived: 0, alreadyQueued: 0 };
+  for (const [repoId, repoChallengeIds] of candidates) {
+    if (!repoChallengeIds.includes(challengeId)) continue;
+    const outcome = outcomes.get(`${challengeId}:${repoId}`);
+    if (!outcome) {
+      tally.alreadyQueued += 1;
+      continue;
+    }
+    changed.push(outcome.entry);
+    if (outcome.revived) tally.revived += 1;
+    else tally.inserted += 1;
+  }
+  return tally;
+}
+
 /**
  * Generate one queue from its member challenges. Repeated calls only append
  * newly eligible projects (and entries previously cleared by this queue's own
@@ -275,29 +321,17 @@ export async function enqueueQueueGroup(
         LIMIT 1`,
       [queueGroupId],
     );
-    const candidates = new Map<number, number[]>();
-    for (const challenge of challenges as Array<{ id: number }>) {
-      const challengeId = Number(challenge.id);
-      const repoIds = await challengeProjectIds(client, challengeId, fixtureMarker);
-      for (const repoId of repoIds) {
-        const challengeIds = candidates.get(repoId) ?? [];
-        challengeIds.push(challengeId);
-        candidates.set(repoId, challengeIds);
-      }
-    }
+    const candidates = await collectRepoCandidates(
+      client,
+      (challenges as Array<{ id: number }>).map((c) => Number(c.id)),
+      fixtureMarker,
+    );
     const repoIds = [...candidates.keys()];
     const orderedRepoIds =
       existingEntries.rowCount === 0
         ? orderInitialQueueRepos(repoIds, await presentationTimingPreferences(client, repoIds))
         : repoIds;
 
-    const changed: QueueEntryRow[] = [];
-    const perChallenge: Array<{
-      challengeId: number;
-      inserted: number;
-      revived: number;
-      alreadyQueued: number;
-    }> = [];
     const outcomes = new Map<string, QueueGenerationOutcome | null>();
     for (const repoId of orderedRepoIds) {
       for (const challengeId of candidates.get(repoId) ?? []) {
@@ -307,24 +341,10 @@ export async function enqueueQueueGroup(
         );
       }
     }
-    for (const challenge of challenges as Array<{ id: number }>) {
-      const challengeId = Number(challenge.id);
-      let inserted = 0;
-      let revived = 0;
-      let alreadyQueued = 0;
-      for (const repoId of candidates.keys()) {
-        if (!(candidates.get(repoId) ?? []).includes(challengeId)) continue;
-        const outcome = outcomes.get(`${challengeId}:${repoId}`);
-        if (!outcome) {
-          alreadyQueued += 1;
-          continue;
-        }
-        changed.push(outcome.entry);
-        if (outcome.revived) revived += 1;
-        else inserted += 1;
-      }
-      perChallenge.push({ challengeId, inserted, revived, alreadyQueued });
-    }
+    const changed: QueueEntryRow[] = [];
+    const perChallenge = (challenges as Array<{ id: number }>).map((challenge) =>
+      tallyChallengeOutcomes(Number(challenge.id), candidates, outcomes, changed),
+    );
     return { changed, perChallenge };
   });
 
