@@ -1,5 +1,6 @@
+import type { ReactNode } from "react";
 import { Text, View } from "react-native";
-import Animated, { FadeInDown, FadeOut } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInDown, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useColorScheme } from "@/components/useColorScheme";
@@ -16,18 +17,40 @@ const WASH = {
  * content passes under it, and, once the large name has gone, the name beside the back button,
  * placed and animated as on the activity page.
  */
-export function FloatingTitle({ title, end }: { title: string | null; end: number }) {
+export function FloatingTitle({
+  title,
+  end,
+  backdrop,
+}: {
+  title: string | null;
+  end: number;
+  backdrop: ReactNode;
+}) {
   const insets = useSafeAreaInsets();
   const dark = useColorScheme() === "dark";
   const height = insets.top + 44 + space.xxl;
   return (
     <>
-      <TopEdgeBlur height={height} />
+      {/* Android's band is opaque, so it waits for the name to have left the page. */}
+      {process.env.EXPO_OS !== "android" ? (
+        <TopEdgeBlur height={height} />
+      ) : title ? (
+        <Animated.View
+          entering={FadeIn.duration(motion.duration.slow)}
+          exiting={FadeOut.duration(motion.duration.base)}
+          pointerEvents="none"
+          style={{ height, left: 0, position: "absolute", right: 0, top: 0, zIndex: 5 }}
+        >
+          <TopEdgeBlur height={height} backdrop={backdrop} />
+        </Animated.View>
+      ) : null}
       {title ? (
         <>
+          {/* Android's band is already the page's wash; iOS needs one over its blur. */}
           <View
             pointerEvents="none"
             style={{
+              display: process.env.EXPO_OS === "android" ? "none" : "flex",
               experimental_backgroundImage: dark ? WASH.dark : WASH.light,
               height,
               left: 0,
