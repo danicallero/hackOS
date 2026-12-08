@@ -159,6 +159,7 @@ const ANDROID_SYMBOL_NAMES = {
   "star.fill": "star",
   "ticket.fill": "confirmation_number",
   trash: "delete",
+  tv: "tv",
   "trash.fill": "delete",
   tray: "inbox",
   trophy: "emoji_events",

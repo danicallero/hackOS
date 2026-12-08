@@ -54,6 +54,17 @@ import { useScreenGutter } from "@/theme/layout";
 
 const AVATAR_SIZE = 112;
 
+/** What sharing publishes: the one-to-one networking it is for, first. */
+const NOTICE = [
+  {
+    icon: "qrcode.viewfinder",
+    title: "networkingNoticeScanTitle",
+    body: "networkingNoticeScanBody",
+  },
+  { icon: "tv", title: "networkingNoticeScreensTitle", body: "networkingNoticeScreensBody" },
+  { icon: "eye.slash", title: "networkingNoticeOffTitle", body: "networkingNoticeOffBody" },
+] as const;
+
 interface Failure {
   message: MessageKey;
   cause: Error;
@@ -637,7 +648,7 @@ export default function NetworkingProfileScreen() {
             style={{
               borderCurve: "continuous",
               borderRadius: radius.pass,
-              gap: space.md,
+              gap: space.lg,
               marginBottom: Math.max(space.lg, insets.bottom),
               marginHorizontal: space.sm,
               padding: space.xl,
@@ -646,9 +657,29 @@ export default function NetworkingProfileScreen() {
             <Text style={{ ...type.headline, color: colors.onBackdrop }}>
               {t("networkingShare")}
             </Text>
-            <Text selectable style={{ ...type.callout, color: colors.onBackdrop }}>
-              {t("networkingAudience")}
-            </Text>
+            {NOTICE.map((point) => (
+              <View key={point.title} style={{ flexDirection: "row", gap: space.md }}>
+                <View style={{ alignItems: "center", paddingTop: 1, width: 28 }}>
+                  <SymbolView
+                    accessible={false}
+                    name={point.icon}
+                    size={21}
+                    tintColor={colors.onBackdrop}
+                  />
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text
+                    selectable
+                    style={{ ...type.callout, color: colors.onBackdrop, fontWeight: "700" }}
+                  >
+                    {t(point.title)}
+                  </Text>
+                  <Text selectable style={{ ...type.subhead, color: colors.onBackdropSecondary }}>
+                    {t(point.body)}
+                  </Text>
+                </View>
+              </View>
+            ))}
             <PressableFeedback
               accessibilityRole="button"
               feedback="opacity"
