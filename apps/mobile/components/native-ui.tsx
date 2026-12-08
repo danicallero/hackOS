@@ -160,7 +160,7 @@ export function AppSwitch(props: SwitchProps) {
   // UIKit draws the off track from the system appearance, which a dark wash must not change.
   if (Platform.OS !== "android") {
     return ink.scheme === "dark" ? (
-      <Switch ios_backgroundColor={colors.onBackdropCard} {...props} />
+      <Switch ios_backgroundColor="rgba(255, 255, 255, 0.32)" {...props} />
     ) : (
       <Switch {...props} />
     );
@@ -193,18 +193,19 @@ export function ToggleRow({
   accessibilityLabel?: string;
   onPress?: () => void;
 }) {
+  const ink = useInk();
   const text = (
     <View style={{ flex: 1, gap: 2, justifyContent: "center", paddingVertical: 10 }}>
       <Text
         style={{
-          color: disabled ? colors.tertiaryLabel : colors.label,
+          color: disabled ? ink.tertiaryLabel : ink.label,
           fontSize: type.body.fontSize,
         }}
       >
         {label}
       </Text>
       {detail ? (
-        <Text style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}>
+        <Text style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}>
           {detail}
         </Text>
       ) : null}
@@ -230,7 +231,7 @@ export function ToggleRow({
           {text}
           <SymbolView
             name="chevron.right"
-            tintColor={colors.tertiaryLabel}
+            tintColor={ink.tertiaryLabel}
             size={12}
             weight="semibold"
             accessible={false}
@@ -244,7 +245,7 @@ export function ToggleRow({
         <View
           style={{
             alignSelf: "stretch",
-            backgroundColor: colors.separator,
+            backgroundColor: ink.separator,
             marginVertical: 12,
             width: 0.5,
           }}
