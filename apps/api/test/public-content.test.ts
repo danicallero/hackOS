@@ -138,14 +138,17 @@ describe("public content catalog (H48, H49)", () => {
 
     const challenges = await server.inject({ method: "GET", url: "/api/public/challenges" });
     expect(challenges.statusCode).toBe(200);
-    expect(challenges.json().items).toHaveLength(3);
-    expect(
-      challenges
-        .json()
-        .items.map((c: { title: Record<string, string> }) => c.title.en)
-        .sort(),
-    ).toEqual(["AI Prize", "Cloud Prize", "Future Prize"]);
-    expect(challenges.json().items[0].enterprise.name).toBeTruthy();
+    const challengeSponsors = challenges
+      .json()
+      .items.map((challenge: { title: Record<string, string>; enterprise: { name: string } }) => [
+        challenge.title.en,
+        challenge.enterprise.name,
+      ]);
+    expect(challengeSponsors.sort()).toEqual([
+      ["AI Prize", "Acme"],
+      ["Cloud Prize", "Beta"],
+      ["Future Prize", "Acme"],
+    ]);
 
     const sponsors = await server.inject({ method: "GET", url: "/api/public/sponsors" });
     expect(sponsors.statusCode).toBe(200);
