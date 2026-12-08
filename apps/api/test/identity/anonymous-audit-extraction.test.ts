@@ -143,6 +143,9 @@ describe("extractAnonymousAuditFields", () => {
         anonymous_audit_dimension: c.dimension ?? null,
       })),
       { key: "not_retained", kind: "text", label: { en: "x" }, retention_mode: "none" },
+      null,
+      "stray",
+      { kind: "text", label: { en: "no key" }, retention_mode: "anonymous_audit" },
     ];
     const { rows: apps } = await pool.query(
       `INSERT INTO applications (name, template) VALUES ('Extraction', $1::jsonb) RETURNING id`,

@@ -195,6 +195,19 @@ async function sanitizeAnonymousAuditValue(
   return null;
 }
 
+/** The snapshot's fields an administrator explicitly opted into anonymous audit retention. */
+function retainedTemplateFields(template: unknown): TemplateField[] {
+  if (!Array.isArray(template)) return [];
+  return template.filter(
+    (candidate): candidate is TemplateField =>
+      candidate != null &&
+      typeof candidate === "object" &&
+      typeof candidate.key === "string" &&
+      candidate.key !== "" &&
+      candidate.retention_mode === "anonymous_audit",
+  );
+}
+
 /**
  * Copy only explicitly retained fields from the immutable form snapshot tied
  * to each submitted response. Missing answers are skipped; no current mutable
@@ -235,14 +248,8 @@ export async function extractAnonymousAuditFields(
   const asOf = new Date();
   const retained: AnonymousAuditField[] = [];
   for (const row of rows) {
-    const fields = Array.isArray(row.template) ? row.template : [];
-    for (const candidate of fields) {
-      if (!candidate || typeof candidate !== "object") continue;
-      const field = candidate as TemplateField;
-      const key = typeof field.key === "string" ? field.key : "";
-      if (!key) continue;
-      if (field.retention_mode !== "anonymous_audit") continue;
-      const value = firstResponseValue(row.responses ?? {}, key);
+    for (const field of retainedTemplateFields(row.template)) {
+      const value = firstResponseValue(row.responses ?? {}, field.key);
       if (value === undefined || value === null) continue;
       const sanitized = await sanitizeAnonymousAuditValue(
         client,
@@ -256,7 +263,7 @@ export async function extractAnonymousAuditFields(
       retained.push({
         applicationId: row.application_id,
         applicationFormVersion: row.form_version,
-        fieldKey: key,
+        fieldKey: field.key,
         dimension:
           typeof field.anonymous_audit_dimension === "string"
             ? field.anonymous_audit_dimension
