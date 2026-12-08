@@ -369,6 +369,12 @@ function personalModules(content: GooglePassContent, purpose: Purpose) {
     ...frontModules(content.event),
   ];
 }
+function detailImageModules(settings: WalletSettings) {
+  const detail = settings.artwork.googleDetail;
+  return detail
+    ? [{ id: "detail_image", mainImage: walletImage(detail.url, "Event details") }]
+    : [];
+}
 function eventTicketObject(
   objectId: string,
   pass: { serial_number: string },
@@ -390,17 +396,7 @@ function eventTicketObject(
     barcode: { type: "QR_CODE", value: content.barcode },
     validTimeInterval: validTimeInterval(content.event).validTimeInterval ?? null,
     appLinkData: googleAppLink(content.event.settings),
-    imageModulesData: content.event.settings.artwork.googleDetail
-      ? [
-          {
-            id: "detail_image",
-            mainImage: walletImage(
-              content.event.settings.artwork.googleDetail.url,
-              "Event details",
-            ),
-          },
-        ]
-      : [],
+    imageModulesData: detailImageModules(content.event.settings),
     ...content.event.settings.googleObjectOptions,
     textModulesData: mergeTextModules(
       personalModules(content, "ticket"),
@@ -430,17 +426,7 @@ function genericObject(objectId: string, purpose: Purpose, content: GooglePassCo
       ) ?? null,
     barcode: { type: "QR_CODE", value: content.barcode },
     appLinkData: googleAppLink(content.event.settings),
-    imageModulesData: content.event.settings.artwork.googleDetail
-      ? [
-          {
-            id: "detail_image",
-            mainImage: walletImage(
-              content.event.settings.artwork.googleDetail.url,
-              "Event details",
-            ),
-          },
-        ]
-      : [],
+    imageModulesData: detailImageModules(content.event.settings),
     ...content.event.settings.googleObjectOptions,
     textModulesData: mergeTextModules(
       personalModules(content, purpose),
