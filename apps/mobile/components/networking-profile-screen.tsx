@@ -11,7 +11,13 @@ import { ImmersiveHeader } from "@/components/form-modal-sections";
 import { GlassView } from "@/components/glass-view";
 import { HelperProfileSection } from "@/components/help-desk/helper-profile-section";
 import { HelperCompany, RoleBadge } from "@/components/help-desk/rows";
-import { AppSwitch, FloatingGlassButton, Section, Separator } from "@/components/native-ui";
+import {
+  AppSwitch,
+  FloatingGlassButton,
+  Section,
+  Separator,
+  SWITCH_IN_ROW_STYLE,
+} from "@/components/native-ui";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PersonProfileScreen } from "@/components/person-profile-screen";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -608,6 +614,7 @@ export default function NetworkingProfileScreen() {
                 value={Boolean(shared)}
                 disabled={saving || togglingShare}
                 onValueChange={askShare}
+                style={SWITCH_IN_ROW_STYLE}
               />
             </GlassView>
           </View>
@@ -646,9 +653,16 @@ export default function NetworkingProfileScreen() {
               accessibilityRole="button"
               feedback="opacity"
               onPress={() => setExplaining(false)}
-              style={{ alignItems: "center", justifyContent: "center", minHeight: 44 }}
+              style={{
+                alignItems: "center",
+                backgroundColor: colors.onBackdrop,
+                borderRadius: radius.full,
+                height: 50,
+                justifyContent: "center",
+                marginTop: space.sm,
+              }}
             >
-              <Text style={{ ...type.callout, color: colors.onBackdrop, fontWeight: "700" }}>
+              <Text style={{ ...type.callout, color: colors.onBackdropInverse, fontWeight: "700" }}>
                 {t("close")}
               </Text>
             </PressableFeedback>

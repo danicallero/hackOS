@@ -106,6 +106,7 @@ jest.mock("@/components/native-ui", () => {
     ReactLib.createElement(Native.View, null, children);
   return {
     AppSwitch: (props: object) => ReactLib.createElement(Native.Switch, props),
+    SWITCH_IN_ROW_STYLE: {},
     ActionButton: ({ label, onPress }: { label: string; onPress: () => void }) =>
       ReactLib.createElement(
         Native.Pressable,
