@@ -34,53 +34,59 @@ const helpdeskRefreshCapabilities = [
   CAPABILITIES.HELPDESK_COVERAGE,
 ] as const;
 
-export async function requireScopedRefreshAccess(
-  userId: number | null,
-  topic: z.infer<typeof scopedRefreshTopic>,
+type Capability = (typeof CAPABILITIES)[keyof typeof CAPABILITIES];
+type RefreshTopic = z.infer<typeof scopedRefreshTopic>;
+
+async function requireCapability(
   context: AuthorizationContext,
+  capability: Capability,
 ): Promise<void> {
-  if (userId == null) throw new UnauthorizedError();
-  if (topic === SSE_TOPICS.AUDIT) {
-    if (!(await userHasCapability(context, CAPABILITIES.AUDIT_READ))) {
-      throw new ForbiddenError(`Missing capability: ${CAPABILITIES.AUDIT_READ}`, {
-        capability: CAPABILITIES.AUDIT_READ,
-      });
-    }
-    return;
+  if (await userHasCapability(context, capability)) return;
+  throw new ForbiddenError(`Missing capability: ${capability}`, { capability });
+}
+
+async function requireAnyCapability(
+  context: AuthorizationContext,
+  capabilities: readonly Capability[],
+  message: string,
+): Promise<void> {
+  for (const capability of capabilities) {
+    if (await userHasCapability(context, capability)) return;
   }
-  if (topic === SSE_TOPICS.TV) {
-    if (!(await userHasCapability(context, CAPABILITIES.TV_CONTROL))) {
-      throw new ForbiddenError(`Missing capability: ${CAPABILITIES.TV_CONTROL}`, {
-        capability: CAPABILITIES.TV_CONTROL,
-      });
-    }
-    return;
-  }
-  if (topic === SSE_TOPICS.DIRECTORY) {
-    // The signal is payload-free. Every event attendee owns a public profile
-    // preview and a diary of saved profiles (#934, #935), so event access is
-    // what subscribing requires.
+  throw new ForbiddenError(message, { capabilities });
+}
+
+type TopicGuard = (userId: number, context: AuthorizationContext) => Promise<void>;
+
+const TOPIC_GUARDS: Partial<Record<RefreshTopic, TopicGuard>> = {
+  [SSE_TOPICS.AUDIT]: (_userId, context) => requireCapability(context, CAPABILITIES.AUDIT_READ),
+  [SSE_TOPICS.TV]: (_userId, context) => requireCapability(context, CAPABILITIES.TV_CONTROL),
+  // The signal is payload-free. Every event attendee owns a public profile
+  // preview and a diary of saved profiles (#934, #935), so event access is
+  // what subscribing requires.
+  [SSE_TOPICS.DIRECTORY]: async (userId) => {
     if (!(await hasEventAccess(pool, userId))) {
       throw new ForbiddenError("Public profiles are only available to event attendees");
     }
-    return;
-  }
-  if (topic === SSE_TOPICS.HELPDESK) {
-    // Payload-free; any help desk role may refresh its helper, inbox or
-    // coverage view (H61-H67). Accepted mentors without the capability yet
-    // refetch their own profile on focus instead.
-    for (const capability of helpdeskRefreshCapabilities) {
-      if (await userHasCapability(context, capability)) return;
-    }
-    throw new ForbiddenError("Missing help desk capability", {
-      capabilities: helpdeskRefreshCapabilities,
-    });
-  }
-  if (topic !== SSE_TOPICS.LOGISTICS) return;
-  for (const capability of logisticsRefreshCapabilities) {
-    if (await userHasCapability(context, capability)) return;
-  }
-  throw new ForbiddenError("Missing logistics read capability", {
-    capabilities: logisticsRefreshCapabilities,
-  });
+  },
+  // Payload-free; any help desk role may refresh its helper, inbox or
+  // coverage view (H61-H67). Accepted mentors without the capability yet
+  // refetch their own profile on focus instead.
+  [SSE_TOPICS.HELPDESK]: (_userId, context) =>
+    requireAnyCapability(context, helpdeskRefreshCapabilities, "Missing help desk capability"),
+  [SSE_TOPICS.LOGISTICS]: (_userId, context) =>
+    requireAnyCapability(
+      context,
+      logisticsRefreshCapabilities,
+      "Missing logistics read capability",
+    ),
+};
+
+export async function requireScopedRefreshAccess(
+  userId: number | null,
+  topic: RefreshTopic,
+  context: AuthorizationContext,
+): Promise<void> {
+  if (userId == null) throw new UnauthorizedError();
+  await TOPIC_GUARDS[topic]?.(userId, context);
 }

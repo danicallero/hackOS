@@ -291,6 +291,15 @@ export async function removalDeadlineExpired(
   return Boolean(rows[0]?.expired);
 }
 
+async function isAwaitingVenueExit(
+  client: Queryable,
+  userId: number,
+  expiresAt: Date,
+): Promise<boolean> {
+  const venue = await removalVenueState(client, userId);
+  return venue.requiresExit && !(await removalDeadlineExpired(client, expiresAt));
+}
+
 /** Read the minimal recovery state available to a signed-in pending account. */
 export async function getPendingAccountRemovalStatus(
   client: Queryable,
@@ -310,20 +319,18 @@ export async function getPendingAccountRemovalStatus(
   const user = rows[0];
   if (!user) throw new NotFoundError("User not found", { userId });
   if (user.account_state === "active") return { status: "active" };
-  if (user.removal_action === "anonymize" && user.removal_requires_exit) {
-    const venue = await removalVenueState(client, userId);
-    if (
-      venue.requiresExit &&
-      user.removal_expires_at &&
-      !(await removalDeadlineExpired(client, user.removal_expires_at))
-    ) {
-      return {
-        status: "pending_exit",
-        action: "anonymize",
-        expiresAt: user.removal_expires_at.toISOString(),
-        canCancel: true,
-      };
-    }
+  if (
+    user.removal_action === "anonymize" &&
+    user.removal_requires_exit &&
+    user.removal_expires_at &&
+    (await isAwaitingVenueExit(client, userId, user.removal_expires_at))
+  ) {
+    return {
+      status: "pending_exit",
+      action: "anonymize",
+      expiresAt: user.removal_expires_at.toISOString(),
+      canCancel: true,
+    };
   }
   return {
     status: "processing",
@@ -331,6 +338,32 @@ export async function getPendingAccountRemovalStatus(
     expiresAt: user.removal_expires_at?.toISOString() ?? null,
     canCancel: false,
   };
+}
+
+function assertCancellableRemoval(user: UserRemovalRow): void {
+  if (
+    user.account_state !== "removal_pending" ||
+    user.removal_action !== "anonymize" ||
+    !user.removal_requires_exit
+  ) {
+    throw new ConflictError("This account-removal request can no longer be canceled.", {
+      code: "removal_not_cancellable",
+    });
+  }
+}
+
+async function cancellationRaceLost(
+  client: pg.PoolClient,
+  expiresAt: Date,
+): Promise<ConflictError> {
+  if (await removalDeadlineExpired(client, expiresAt)) {
+    return new ConflictError("The account-removal recovery window has expired.", {
+      code: "removal_expired",
+    });
+  }
+  return new ConflictError("This account-removal request can no longer be canceled.", {
+    code: "removal_not_cancellable",
+  });
 }
 
 /**
@@ -344,15 +377,7 @@ export async function cancelPendingAccountRemoval(
   actorId: number,
 ): Promise<{ status: "cancelled" }> {
   const user = await loadUserForRemoval(client, userId);
-  if (
-    user.account_state !== "removal_pending" ||
-    user.removal_action !== "anonymize" ||
-    !user.removal_requires_exit
-  ) {
-    throw new ConflictError("This account-removal request can no longer be canceled.", {
-      code: "removal_not_cancellable",
-    });
-  }
+  assertCancellableRemoval(user);
   // Admin-originated pending requests have no self-service idempotency marker.
   // There is intentionally no target-facing admin-cancel endpoint, so do not
   // let the target turn an administrator's irreversible request into a
@@ -397,14 +422,7 @@ export async function cancelPendingAccountRemoval(
     [userId, user.removal_idempotency_key],
   );
   if (restored.rowCount !== 1) {
-    if (await removalDeadlineExpired(client, user.removal_expires_at)) {
-      throw new ConflictError("The account-removal recovery window has expired.", {
-        code: "removal_expired",
-      });
-    }
-    throw new ConflictError("This account-removal request can no longer be canceled.", {
-      code: "removal_not_cancellable",
-    });
+    throw await cancellationRaceLost(client, user.removal_expires_at);
   }
   if (user.removal_idempotency_key) {
     await client.query(

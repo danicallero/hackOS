@@ -17,7 +17,12 @@ import { finalizeAccountRemoval } from "./finalization.js";
 
 import { enqueueRemovalRetry, prepareAccountRemoval } from "./preparation.js";
 
-import type { AccountRemovalResult, RunAccountRemovalOptions } from "./types.js";
+import type {
+  AccountRemovalAction,
+  AccountRemovalResult,
+  RemovalPreparation,
+  RunAccountRemovalOptions,
+} from "./types.js";
 
 /**
  * Re-check the live door state after private-object cleanup. A participant
@@ -71,6 +76,32 @@ export async function runAccountRemoval(
     // won the user-row lock makes the old retry a harmless no-op.
     return { status: "processing", accessRevoked: true };
   }
+  const exitPending = await clearExternalArtifacts(options, preparation);
+  if (exitPending) return exitPending;
+  const liveState = await removalLiveState(preparation.targetId);
+  if (liveState.gone) {
+    // A concurrent exit completion may have finalized the same removal after
+    // this request released its preparation lock. The other transaction has
+    // already produced the only valid identity-free result; do not turn that
+    // successful race into a spurious 404/5xx for this retry.
+    return completedResult(preparation.action);
+  }
+  if (liveState.requiresExit) {
+    return { status: "pending_exit", pendingExit: true, accessRevoked: true };
+  }
+  return finalizeRemovalTransaction(options, preparation);
+}
+
+function completedResult(action: AccountRemovalAction): AccountRemovalResult {
+  return action === "anonymize"
+    ? { status: "completed", anonymized: true }
+    : { status: "completed", deleted: true };
+}
+
+async function clearExternalArtifacts(
+  options: RunAccountRemovalOptions,
+  preparation: RemovalPreparation,
+): Promise<AccountRemovalResult | null> {
   try {
     if (!options.skipWalletProviderInvalidation) {
       await invalidateWalletProviders(preparation);
@@ -79,25 +110,19 @@ export async function runAccountRemoval(
       return { status: "pending_exit", pendingExit: true, accessRevoked: true };
     }
     await deleteStorageArtifacts(preparation);
+    return null;
   } catch (error) {
     if (options.scheduleRetry !== false && error instanceof ServiceUnavailableError) {
       await enqueueRemovalRetry(options, preparation.action, preparation.walletPassIds);
     }
     throw error;
   }
-  const liveState = await removalLiveState(preparation.targetId);
-  if (liveState.gone) {
-    // A concurrent exit completion may have finalized the same removal after
-    // this request released its preparation lock. The other transaction has
-    // already produced the only valid identity-free result; do not turn that
-    // successful race into a spurious 404/5xx for this retry.
-    return preparation.action === "anonymize"
-      ? { status: "completed", anonymized: true }
-      : { status: "completed", deleted: true };
-  }
-  if (liveState.requiresExit) {
-    return { status: "pending_exit", pendingExit: true, accessRevoked: true };
-  }
+}
+
+async function finalizeRemovalTransaction(
+  options: RunAccountRemovalOptions,
+  preparation: RemovalPreparation,
+): Promise<AccountRemovalResult> {
   const deletedQueueEntries: DeletedQueueEntryNotification[] = [];
   try {
     const result = await withTransaction((client) =>
@@ -114,20 +139,19 @@ export async function runAccountRemoval(
       // The same pending removal may have won the finalization race after the
       // live-state check above. The users row is intentionally gone, so the
       // only safe response is the already-completed identity-free outcome.
-      return preparation.action === "anonymize"
-        ? { status: "completed", anonymized: true }
-        : { status: "completed", deleted: true };
+      return completedResult(preparation.action);
     }
     // Storage cleanup succeeded, but a transient DB/worker failure can still
     // roll back the final transaction. Keep the account inaccessible and make
     // completion retriable; a known business conflict is returned to the
     // caller for reconciliation instead of creating an unbounded retry loop.
-    if (
-      options.scheduleRetry !== false &&
-      (!(error instanceof ConflictError) || options.source === "presence_exit_completion")
-    ) {
+    if (options.scheduleRetry !== false && isRetriableFinalizeFailure(error, options)) {
       await enqueueRemovalRetry(options, preparation.action, preparation.walletPassIds);
     }
     throw error;
   }
+}
+
+function isRetriableFinalizeFailure(error: unknown, options: RunAccountRemovalOptions): boolean {
+  return !(error instanceof ConflictError) || options.source === "presence_exit_completion";
 }
