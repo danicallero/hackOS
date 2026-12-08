@@ -307,16 +307,21 @@ export function ChoiceRow({
   );
 }
 
-/** Rows separated like a grouped card; every row but the first gets a hairline above it. */
+/** Rows of a card; every one but the first gets a hairline above it, or all when `follows`. */
+export function ChoiceRows({ children, follows }: { children: ReactNode; follows?: boolean }) {
+  return Children.toArray(children).map((child, position) => (
+    <View key={isValidElement(child) ? child.key : undefined}>
+      {position === 0 && !follows ? null : <Separator inset={space.lg + 24 + space.md} />}
+      {child}
+    </View>
+  ));
+}
+
+/** Choice rows as a grouped card of their own. */
 export function ChoiceGroup({ children }: { children: ReactNode }) {
   return (
     <GlassSection>
-      {Children.toArray(children).map((child, position) => (
-        <View key={isValidElement(child) ? child.key : undefined}>
-          {position === 0 ? null : <Separator inset={space.lg + 24 + space.md} />}
-          {child}
-        </View>
-      ))}
+      <ChoiceRows>{children}</ChoiceRows>
     </GlassSection>
   );
 }

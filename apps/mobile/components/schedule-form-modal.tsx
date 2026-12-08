@@ -27,6 +27,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import {
   ChoiceGroup,
   ChoiceRow,
+  ChoiceRows,
   DescriptionEditor,
   EditorScreen,
   GlassSection,
@@ -743,16 +744,18 @@ export function ScheduleFormModal({
           title={t("scheduleFilterAudience")}
           onClose={() => setSheet(null)}
         >
-          <RoleChoices
-            roles={roles}
-            selectedIds={audienceIds}
-            onChange={(ids) =>
-              setValues((current) => ({
-                ...current,
-                audiences: ids.map((id) => `role:${id}` as const),
-              }))
-            }
-          />
+          <GlassSection>
+            <RoleChoices
+              roles={roles}
+              selectedIds={audienceIds}
+              onChange={(ids) =>
+                setValues((current) => ({
+                  ...current,
+                  audiences: ids.map((id) => `role:${id}` as const),
+                }))
+              }
+            />
+          </GlassSection>
         </OptionSheet>
       ) : null}
 
@@ -787,6 +790,18 @@ export function ScheduleFormModal({
                   }));
                 }}
               />,
+              publishingState === "scheduled" ? (
+                <DateRow
+                  key="publishAt"
+                  label={t("schedulePublishAtLabel")}
+                  onToggle={() => toggleDateRow("publish")}
+                  open={openDateRow === "publish"}
+                  onChange={(date) =>
+                    setValues((current) => ({ ...current, publishAt: date.toISOString() }))
+                  }
+                  value={values.publishAt ? new Date(values.publishAt) : new Date()}
+                />
+              ) : null,
               <ChoiceRow
                 key="shown"
                 label={t("scheduleVisibilityShown")}
@@ -795,19 +810,6 @@ export function ScheduleFormModal({
               />,
             ]}
           </ChoiceGroup>
-          {publishingState === "scheduled" ? (
-            <GlassSection>
-              <DateRow
-                label={t("schedulePublishAtLabel")}
-                onToggle={() => toggleDateRow("publish")}
-                open={openDateRow === "publish"}
-                onChange={(date) =>
-                  setValues((current) => ({ ...current, publishAt: date.toISOString() }))
-                }
-                value={values.publishAt ? new Date(values.publishAt) : new Date()}
-              />
-            </GlassSection>
-          ) : null}
           <GlassSection>
             <SwitchRow
               icon="bell.badge"
@@ -847,10 +849,15 @@ export function ScheduleFormModal({
               }}
               value={rsvpEnabled}
             />
+            {rsvpEnabled ? (
+              <RoleChoices
+                follows
+                roles={roles}
+                selectedIds={rsvpRoleIds}
+                onChange={setRsvpRoleIds}
+              />
+            ) : null}
           </GlassSection>
-          {rsvpEnabled ? (
-            <RoleChoices roles={roles} selectedIds={rsvpRoleIds} onChange={setRsvpRoleIds} />
-          ) : null}
         </OptionSheet>
       ) : null}
     </>
@@ -1051,14 +1058,17 @@ function RoleChoices({
   roles,
   selectedIds,
   onChange,
+  follows,
 }: {
+  /** The rows continue a card, under the control that revealed them. */
+  follows?: boolean;
   roles: { id: number; name: string }[] | null;
   selectedIds: number[];
   onChange: (ids: number[]) => void;
 }) {
   if (!roles || roles.length === 0) return null;
   return (
-    <ChoiceGroup>
+    <ChoiceRows follows={follows}>
       {roles.map((role) => (
         <ChoiceRow
           key={role.id}
@@ -1074,7 +1084,7 @@ function RoleChoices({
           }
         />
       ))}
-    </ChoiceGroup>
+    </ChoiceRows>
   );
 }
 
