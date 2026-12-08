@@ -36,10 +36,10 @@ import {
   WALLET_OPEN_SPRING,
   type WalletRect,
   walletCardFrame,
-  walletCloseControlPlacement,
   walletDragDismisses,
   walletDragScale,
 } from "@/lib/wallet-reveal";
+import FoldRegion from "@/modules/fold-region";
 import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import { radius, type } from "@/theme/tokens";
@@ -57,15 +57,24 @@ export function useAccountWallet() {
   const [open, setOpen] = useState(false);
   const [origin, setOrigin] = useState<WalletRect | null>(null);
   const anchor = useRef<View>(null);
+  const { t } = useLocale();
+  const label = t("tabWallet");
 
   const show = useCallback(() => {
     void haptic("light");
     setOrigin(null);
-    anchor.current?.measureInWindow((x, y, width, height) => {
-      if (width && height) setOrigin({ x, y, width, height });
-    });
+    if (anchor.current) {
+      anchor.current.measureInWindow((x, y, width, height) => {
+        if (width && height) setOrigin({ x, y, width, height });
+      });
+    } else {
+      // A native toolbar item cannot be measured from React.
+      void FoldRegion?.barItemFrame?.(label)
+        .then((frame) => frame && setOrigin(frame))
+        .catch(() => undefined);
+    }
     setOpen(true);
-  }, []);
+  }, [label]);
   const close = useCallback(() => {
     void haptic("light");
     setOpen(false);
@@ -169,14 +178,19 @@ export function WalletReveal({
   const place =
     toolbar ??
     (accountToolbar ? { edge: isPadIdiom() ? ("right" as const) : ("left" as const) } : null);
+  const side = useSideInsets();
   const origin =
     wallet.origin ??
     toolbarWalletRect({
       screenWidth: screen.width,
       safeAreaTop: insets.top,
+      side,
       edge: place?.edge ?? "left",
       trailing: place && "trailing" in place ? place.trailing : 0,
     });
+  // The native item's frame includes its padding, so the close control centres on it.
+  const closeLeft = origin.x + (origin.width - ACCOUNT_WALLET_BUTTON_SIZE) / 2;
+  const closeTop = origin.y + (origin.height - ACCOUNT_WALLET_BUTTON_SIZE) / 2;
   const size = { width: screen.width, height: screen.height };
 
   // Only on the stage: the ordinary wallet page scrolls and pulls to refresh.
@@ -224,8 +238,6 @@ export function WalletReveal({
   const chromeStyle = useAnimatedStyle(() => ({
     transform: [{ scale: Math.max(0.01, Math.min(1, (progress.value - 0.5) * 2)) }],
   }));
-  const side = useSideInsets();
-  const closePlacement = walletCloseControlPlacement(side, ACCOUNT_WALLET_BUTTON_SIZE, 16);
   const blurProps = useAnimatedProps(() => ({
     intensity: walletCardFrame(progress.value, origin, size).blur,
   }));
@@ -291,10 +303,7 @@ export function WalletReveal({
           {/* Outside the fading card: liquid glass does not render under a parent's opacity. */}
           <Animated.View
             testID="wallet-close-frame"
-            style={[
-              { ...closePlacement, position: "absolute", top: chrome.buttonTop },
-              chromeStyle,
-            ]}
+            style={[{ left: closeLeft, position: "absolute", top: closeTop }, chromeStyle]}
           >
             <WalletCircle
               testID="wallet-close"
@@ -311,7 +320,8 @@ export function WalletReveal({
                   maxWidth: "60%",
                   position: "absolute",
                   right: 16 + side.right,
-                  top: chrome.buttonTop,
+                  // On one line with the close control, wherever the open button stood.
+                  top: side.left > 0 || side.right > 0 ? chrome.buttonTop : closeTop,
                 },
                 chromeStyle,
               ]}

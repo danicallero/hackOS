@@ -16,6 +16,8 @@ export type FoldRegionPose = {
 declare class FoldRegionModule extends NativeModule<FoldRegionEvents> {
   /** Reads on the main queue without blocking JavaScript. */
   getPose(): Promise<FoldRegionPose>;
+  /** The window frame of the native navigation-bar item with this accessibility label, if on screen. */
+  barItemFrame(label: string): Promise<DivisionRegion | null>;
 }
 
 /** Missing on Android and on a development client built before the module existed. */

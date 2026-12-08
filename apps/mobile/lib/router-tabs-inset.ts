@@ -58,7 +58,7 @@ export const ROUTER_TAB_BAR_VERTICAL_CELL = 44;
 /** The vertical bar and its overflow circle: the cell plus a 4 pt rim on each side. */
 export const ROUTER_TAB_BAR_VERTICAL_WIDTH = ROUTER_TAB_BAR_VERTICAL_CELL + 8;
 const ROUTER_TAB_BAR_VERTICAL_GAP = 8;
-const ROUTER_TAB_BAR_VERTICAL_TOP_RESERVE = 176;
+export const ROUTER_TAB_BAR_VERTICAL_TOP_RESERVE = 176;
 
 /** The side column shows five destinations before its overflow circle, however tall the window is. */
 const VERTICAL_DIRECT_TABS_MAX = 5;

@@ -1,3 +1,5 @@
+import { ROUTER_TAB_BAR_VERTICAL_TOP_RESERVE } from "@/lib/router-tabs-inset";
+
 /** Gap between the safe-area top and the floating wallet button (H28). */
 export const ACCOUNT_WALLET_BUTTON_GAP = 8;
 /** Diameter of the floating wallet button, the same as a native back button. */
@@ -12,16 +14,11 @@ export const FLIGHT_CORNER_RADIUS = 52;
 
 export type WalletRect = { x: number; y: number; width: number; height: number };
 
-/** Close control position for the Wallet overlay, centred in a reserved side column when present. */
-export function walletCloseControlPlacement(
-  side: { left: number; right: number },
-  size: number,
-  inset: number,
-): { left: number } | { right: number } {
-  if (side.left > 0) return { left: Math.max(0, (side.left - size) / 2) };
-  if (side.right > 0) return { right: Math.max(0, (side.right - size) / 2) };
-  return { left: inset };
-}
+/**
+ * The system centres its camera and status indicators about 6 pt closer to the display's edge than
+ * the middle of the safe-area inset, so a control centred on the inset sits off their axis.
+ */
+const SIDE_COLUMN_AXIS_SHIFT = 6;
 
 /**
  * Where the wallet buttons sit. `scrollButtonTop` is inside the Account scroll
@@ -48,14 +45,28 @@ export function toolbarWalletRect({
   screenWidth,
   safeAreaTop,
   edge,
+  side,
   trailing = 0,
 }: {
   screenWidth: number;
   safeAreaTop: number;
   edge: "left" | "right";
+  /** The system's reserved column: the item then sits in it, below the camera and indicators. */
+  side?: { left: number; right: number };
   trailing?: number;
 }): WalletRect {
   const size = ACCOUNT_WALLET_BUTTON_SIZE;
+  if (side && (side.left > 0 || side.right > 0)) {
+    return {
+      x:
+        side.right > 0
+          ? screenWidth - (side.right - size) / 2 - SIDE_COLUMN_AXIS_SHIFT - size
+          : (side.left - size) / 2 - SIDE_COLUMN_AXIS_SHIFT,
+      y: ROUTER_TAB_BAR_VERTICAL_TOP_RESERVE,
+      width: size,
+      height: size,
+    };
+  }
   return {
     x: edge === "left" ? 16 : screenWidth - 16 - trailing - size,
     y: safeAreaTop - 1,

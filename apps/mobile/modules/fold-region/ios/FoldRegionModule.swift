@@ -18,6 +18,10 @@ public class FoldRegionModule: Module {
       promise.resolve(Self.pose())
     }.runOnQueue(.main)
 
+    AsyncFunction("barItemFrame") { (label: String, promise: Promise) in
+      promise.resolve(Self.barItemFrame(label: label))
+    }.runOnQueue(.main)
+
     OnStartObserving {
       self.startObserving()
     }
@@ -58,6 +62,37 @@ public class FoldRegionModule: Module {
       self.observer = nil
     }
     if Thread.isMainThread { stop() } else { DispatchQueue.main.async(execute: stop) }
+  }
+
+  /// The window frame of a native navigation-bar item, found by its accessibility label: React
+  /// cannot measure a toolbar item, and the card of the wallet grows from, and returns to, it.
+  private static func barItemFrame(label: String) -> [String: Double]? {
+    guard let window = keyWindow() else { return nil }
+    func inNavigationBar(_ view: UIView) -> Bool {
+      var ancestor: UIView? = view
+      while let current = ancestor {
+        let name = String(describing: type(of: current))
+        if current is UINavigationBar || name.contains("NavigationBar") || name.contains("ButtonBar") {
+          return true
+        }
+        ancestor = current.superview
+      }
+      return false
+    }
+    func search(_ view: UIView) -> UIView? {
+      if view.accessibilityLabel == label, !view.isHidden, inNavigationBar(view),
+        view.bounds.width > 0
+      {
+        return view
+      }
+      for child in view.subviews {
+        if let found = search(child) { return found }
+      }
+      return nil
+    }
+    guard let item = search(window) else { return nil }
+    let frame = item.convert(item.bounds, to: nil)
+    return ["x": frame.minX, "y": frame.minY, "width": frame.width, "height": frame.height]
   }
 
   private func sendPose() {

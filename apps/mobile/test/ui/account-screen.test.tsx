@@ -435,7 +435,7 @@ describe("account removal UI flow", () => {
     expect(screen.getByRole("button", { name: "Wallet" })).toBeTruthy();
   });
 
-  it("centres the Wallet overlay close control in a left Duo side column", async () => {
+  it("puts the Wallet overlay close control where the open item sits in a left Duo side column", async () => {
     const user = userEvent.setup();
     await renderMobile(
       <SurfaceInsetsContext.Provider value={{ left: 84, right: 0 }}>
@@ -445,7 +445,7 @@ describe("account removal UI flow", () => {
 
     await user.press(screen.getByRole("button", { name: "Wallet" }));
 
-    expect(screen.getByTestId("wallet-close-frame")).toHaveStyle({ left: 20 });
+    expect(screen.getByTestId("wallet-close-frame")).toHaveStyle({ left: 14 });
   });
 
   it("keeps the wallet button in the scrolling content, not pinned (H28)", async () => {
