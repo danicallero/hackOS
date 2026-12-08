@@ -1,5 +1,6 @@
 import { ACTIVITY_KINDS } from "@hackos/shared/activity-kinds";
 import { ATTENDANCE_KINDS } from "@hackos/shared/onboarding";
+import { LEGACY_SCHEDULE_AUDIENCES } from "@hackos/shared/schedule-form";
 import { z } from "zod";
 import { PERSON_FIELDS } from "./people.js";
 
@@ -315,7 +316,11 @@ export const scheduleIdParam = z.object({ id: z.coerce.number().int().positive()
  * at least one named publicly visible role (`role:<id>`, checked against the
  * roles on write).
  */
-export const scheduleAudience = z.string().regex(/^role:[1-9][0-9]{0,8}$/);
+export const scheduleAudience = z.union([
+  z.string().regex(/^role:[1-9][0-9]{0,8}$/),
+  // Installed apps still send these; `toRoleAudiences` stores them as roles.
+  z.enum(LEGACY_SCHEDULE_AUDIENCES),
+]);
 
 /** A speaker on a schedule item, with every company they belong to that is visible to the caller. */
 export const scheduleSpeakerSchema = z.object({

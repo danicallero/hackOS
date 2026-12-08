@@ -17,6 +17,7 @@ import { idempotencyGuard } from "../../lib/idempotency.js";
 import { routeAccessOption as access } from "../../lib/route-policy.js";
 import { sharedCache } from "../../lib/shared-cache.js";
 import { putObject } from "../../lib/storage.js";
+import { serveLegacyAudiences } from "../logistics/legacy-audiences.js";
 import { callerScheduleAudiences } from "../logistics/schedule.js";
 import {
   enterpriseAccessFor,
@@ -211,6 +212,7 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
   r.get(
     "/api/enterprises/:id/profile",
     {
+      preSerialization: serveLegacyAudiences,
       ...access({ kind: "authenticated" }),
       preHandler: requireAuth,
       schema: {

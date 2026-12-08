@@ -861,7 +861,12 @@ export default function ScheduleScreen() {
       ) : null}
       {glassAvailable ? (
         <Stack.Toolbar placement="right">
-          <Stack.Toolbar.Button icon={bellIcon} accessibilityLabel={bellLabel} onPress={openAlerts}>
+          <Stack.Toolbar.Button
+            icon={bellIcon}
+            separateBackground
+            accessibilityLabel={bellLabel}
+            onPress={openAlerts}
+          >
             {unreadCount > 0 ? (
               <Stack.Toolbar.Badge>
                 {unreadCount > 99 ? "99+" : String(unreadCount)}

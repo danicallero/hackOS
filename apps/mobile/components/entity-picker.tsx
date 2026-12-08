@@ -251,7 +251,7 @@ export function EntityPicker({
   const reducedMotion = useReducedMotion();
   const keys = items
     .map((entity) => entity.key)
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .join();
   const shownKeys = useRef(keys);
   if (shownKeys.current !== keys) {

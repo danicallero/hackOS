@@ -390,7 +390,7 @@ export function ScheduleDetailScreen({
       return [
         {
           ...base,
-          icon: "qrcode.viewfinder",
+          icon: "wave.3.right",
           label: t("scheduleScannerAction"),
           onPress: () =>
             router.push({ pathname: "/activities/[id]", params: { id: String(scanActivityId) } }),
@@ -858,7 +858,7 @@ function DetailCard({ title, children }: { title: string; children: ReactNode })
   );
 }
 
-/** Luma-style place block: a heading over a hairline, the place's name large, the rest of the address quiet. */
+/** The place block: a heading over a hairline, the place's name large, the rest of the address quiet. */
 function LocationSection({ heading, location }: { heading: string; location: string }) {
   const [name, ...rest] = location.split(",");
   const address = rest.join(",").trim();

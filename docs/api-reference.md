@@ -515,6 +515,11 @@ table uses. A linked sponsor rep instead only sees *live* items explicitly
 tagged `sponsor`, with owners/contactNote but never the (staff-internal)
 notes/visibility. One feed, not three parallel endpoints.
 
+Apps installed before role audiences are still served (`logistics/legacy-audiences.ts`): they
+may send `participant` (stored as everyone), `sponsor` or `mentor` (the seeded roles), and a
+mobile request without the `X-HackOS-Role-Audiences` header reads an empty list as
+`participant` and those two roles under their old names.
+
 **Speakers and companies (H44, H48; no dedicated story).** `schedule_speakers`
 (ordered by `position`, users) and `schedule_enterprises` (companies, no speaker
 needed) hang off an item (migration `0709`). Every schedule item shape —

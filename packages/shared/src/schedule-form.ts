@@ -1,5 +1,14 @@
 import type { Language } from "./locale.js";
 /** A publicly visible role as `role:<id>`; an item without audience is for everyone (H59). */
+/**
+ * Sent by clients that read `audiences` as role tags with empty meaning everyone (H59).
+ * Installed apps without it are answered in the earlier fixed audiences.
+ */
+export const ROLE_AUDIENCES_HEADER = "x-hackos-role-audiences";
+/** The fixed audiences apps released before role audiences read and send. */
+export const LEGACY_SCHEDULE_AUDIENCES = ["participant", "sponsor", "mentor"] as const;
+export type LegacyScheduleAudience = (typeof LEGACY_SCHEDULE_AUDIENCES)[number];
+
 export type ScheduleAudience = `role:${number}`;
 export const roleAudienceId = (audience: string): number | null =>
   /^role:[1-9][0-9]*$/.test(audience) ? Number(audience.slice(5)) : null;

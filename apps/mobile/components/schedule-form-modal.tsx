@@ -164,7 +164,7 @@ function TimelineMarker({ kind }: { kind: "start" | "end" }) {
   );
 }
 
-/** A Start/End row: Luma's single value with wheels under it on iOS, the date and time chips on Android. */
+/** A Start/End row: a single value with wheels under it on iOS, the date and time chips on Android. */
 function DateRow({
   label,
   value,
@@ -841,7 +841,7 @@ export function ScheduleFormModal({
           <GlassSection>
             <SwitchRow
               disabled={isMealActivityKind(values.type)}
-              icon="qrcode.viewfinder"
+              icon="wave.3.right"
               label={t("scheduleRequiresScanLabel")}
               onChange={(requiresScan) => setValues((current) => ({ ...current, requiresScan }))}
               value={isMealActivityKind(values.type) || values.requiresScan}

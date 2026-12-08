@@ -102,7 +102,7 @@ export interface Run {
   kind: RunKind;
 }
 
-const INLINE = /\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|\[([^\]\n]*)\]\(([^)\n]*)\)/g;
+const INLINE = /\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|\[([^[\]\n]*)\]\(([^[)\n]*)\)/g;
 const LIST_MARKER = /^\s*(?:[-*]|\d+\.)\s+/;
 
 function inlineRuns(text: string, base: RunKind): Run[] {
@@ -133,7 +133,7 @@ function inlineRuns(text: string, base: RunKind): Run[] {
  * the cursor where the person typed it.
  */
 export function styledRuns(text: string): Run[] {
-  return (text.match(/[^\n]*\n|[^\n]+/g) ?? []).flatMap((line): Run[] => {
+  return text.split(/(?<=\n)/).flatMap((line): Run[] => {
     const heading = line.match(/^(#{1,6})\s+/);
     if (heading) {
       const level = heading[1]?.length ?? 1;
@@ -180,10 +180,10 @@ export function continueList(
   if (next.slice(0, start) !== previous.slice(0, start)) return null;
   const lineStart = previous.lastIndexOf("\n", start - 1) + 1;
   const line = previous.slice(lineStart, start);
-  const item = line.match(/^(\s*)(?:([-*])|(\d+)\.)\s+(.*)$/);
+  const item = line.match(/^(\s*)(?:([-*])|(\d+)\.)\s/);
   if (!item) return null;
   const after = previous.slice(start);
-  if (item[4] === "") {
+  if (line.slice(item[0].length).trim() === "") {
     return {
       text: previous.slice(0, lineStart) + after,
       selection: { start: lineStart, end: lineStart },

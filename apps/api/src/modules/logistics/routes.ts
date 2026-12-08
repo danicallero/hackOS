@@ -36,6 +36,7 @@ import {
 import { logisticsTopicForFixture } from "./active-broadcast.js";
 import { activityScan } from "./activities.js";
 import { buildGoogleSaveUrl } from "./google-wallet.js";
+import { serveLegacyAudiences, toRoleAudiences } from "./legacy-audiences.js";
 import { exportMealPlanCsv, mealPlanSummaries } from "./meal-plans.js";
 import { enqueueMealScanBatch } from "./offline-meals.js";
 import { listPeople, searchPeople } from "./people.js";
@@ -273,6 +274,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
   typed.get(
     "/api/public/activities",
     {
+      preSerialization: serveLegacyAudiences,
       ...routeAccess(access.publicContent),
       schema: {
         summary: "Published schedule, audience-aware",
@@ -835,6 +837,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
   typed.get(
     "/api/schedule",
     {
+      preSerialization: serveLegacyAudiences,
       ...routeAccess(access.scheduleRead),
       preHandler: scheduleRead,
       schema: {
@@ -870,6 +873,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
   typed.post(
     "/api/schedule",
     {
+      preSerialization: serveLegacyAudiences,
       ...routeAccess(access.scheduleManage),
       preHandler: scheduleManage,
       schema: {
@@ -896,7 +900,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
           endsAt: req.body.endsAt,
           visibility: req.body.visibility,
           publishAt: req.body.publishAt ?? null,
-          audiences: req.body.audiences,
+          audiences: await toRoleAudiences(req.body.audiences),
           contactNote: req.body.contactNote ?? null,
           notes: req.body.notes ?? null,
           liveActivityAudience: req.body.liveActivityAudience,
@@ -911,6 +915,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
   typed.patch(
     "/api/schedule/:id",
     {
+      preSerialization: serveLegacyAudiences,
       ...routeAccess(access.scheduleManage),
       preHandler: scheduleManage,
       schema: {
@@ -935,7 +940,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         endsAt: req.body.endsAt,
         visibility: req.body.visibility,
         publishAt: req.body.publishAt,
-        audiences: req.body.audiences,
+        audiences: await toRoleAudiences(req.body.audiences),
         contactNote: req.body.contactNote,
         notes: req.body.notes,
         liveActivityAudience: req.body.liveActivityAudience,
@@ -981,6 +986,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
   typed.put(
     "/api/schedule/:id/translations",
     {
+      preSerialization: serveLegacyAudiences,
       ...routeAccess(access.scheduleManage),
       preHandler: scheduleManage,
       schema: {

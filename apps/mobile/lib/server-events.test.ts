@@ -109,6 +109,7 @@ describe("multiplexed native events (#892)", () => {
           cookie: "session=restored",
           "X-HackOS-Build": "42",
           "X-HackOS-Platform": "ios",
+          "x-hackos-role-audiences": "1",
         },
       }),
     );

@@ -58,7 +58,7 @@ export const FORM_LANGUAGES: Language[] = ["es", "gl", "en"];
 /** The short code a language shows next to the translator icon. */
 export const languageCode = (language: Language) => language.toUpperCase();
 
-/** Luma's translucent rounded card, flat over the category backdrop, with an optional heading above it like the Options group. */
+/** A translucent rounded card, flat over the category backdrop, with an optional heading above it like the Options group. */
 export function GlassSection({ title, children }: { title?: string; children: ReactNode }) {
   const ink = useInk();
   return (
@@ -90,7 +90,7 @@ export function GlassSection({ title, children }: { title?: string; children: Re
 }
 
 /**
- * A row of an options card in Luma's layout: a leading glyph, the name, and the current value at
+ * A row of an options card laid out as a leading glyph, the name, and the current value at
  * the trailing edge with a chevron (opens something) or up-down glyph (opens a menu).
  */
 export function OptionRow({
@@ -218,7 +218,7 @@ export function MenuOptionRow({
   );
 }
 
-/** An options row whose trailing control is a switch, like Luma's "Require Approval". */
+/** An options row whose trailing control is a switch. */
 export function SwitchRow({
   icon,
   label,
@@ -330,7 +330,7 @@ const CONFIRM_HEIGHT = 52;
 const GLYPH_SIZE = 56;
 
 /**
- * Luma's option sheet: a round glyph, a bold title, an optional one-line consequence, the
+ * An option sheet: a round glyph, a bold title, an optional one-line consequence, the
  * choices in grouped cards and a full-width Confirm. Choices apply as they are made, so Confirm
  * and the close button only dismiss. It is its own glass sheet over the creator, so the
  * creator keeps its place underneath.
