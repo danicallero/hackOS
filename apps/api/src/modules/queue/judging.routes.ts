@@ -1,5 +1,5 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { SSE_TOPICS } from "@hackos/shared/events";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { pool } from "../../db/pool.js";
@@ -7,8 +7,9 @@ import { getRequestAuthorizationContext, requireCapability } from "../../lib/cap
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { contentDisposition } from "../../lib/http-headers.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
-import { broadcast, subscribe } from "../../lib/sse.js";
+import { subscribe } from "../../lib/sse.js";
 import { actor } from "./actor.js";
+import { broadcastReviewChanged } from "./broadcast.js";
 import {
   requireChallengeExport,
   requireChallengeJudgeOrCapability,
@@ -181,13 +182,7 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
         actor(req.userId),
         req.body.field,
       );
-      await broadcast(
-        `${SSE_TOPICS.QUEUE_REVIEW_PREFIX}${req.params.entryId}`,
-        EVENTS.QUEUE_REVIEW_CHANGED,
-        {
-          entryId: req.params.entryId,
-        },
-      );
+      await broadcastReviewChanged(req.params.entryId);
       return lease;
     },
   );
@@ -218,13 +213,7 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
         req.body.field,
       );
       if (released) {
-        await broadcast(
-          `${SSE_TOPICS.QUEUE_REVIEW_PREFIX}${req.params.entryId}`,
-          EVENTS.QUEUE_REVIEW_CHANGED,
-          {
-            entryId: req.params.entryId,
-          },
-        );
+        await broadcastReviewChanged(req.params.entryId);
       }
       return released;
     },
@@ -296,13 +285,7 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
       const session = await leaveJudgingSession(req.params.entryId, judgeId);
       const released = await releaseReviewFieldLeases(pool, req.params.entryId, judgeId);
       if (released.length && !session) {
-        await broadcast(
-          `${SSE_TOPICS.QUEUE_REVIEW_PREFIX}${req.params.entryId}`,
-          EVENTS.QUEUE_REVIEW_CHANGED,
-          {
-            entryId: req.params.entryId,
-          },
-        );
+        await broadcastReviewChanged(req.params.entryId);
       }
       return session;
     },

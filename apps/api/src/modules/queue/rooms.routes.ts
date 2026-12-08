@@ -1,6 +1,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS } from "@hackos/shared/events";
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
@@ -10,14 +10,14 @@ import {
   requireCapability,
   userHasCapability,
 } from "../../lib/capabilities.js";
-import { ConflictError, NotFoundError } from "../../lib/errors.js";
+import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.js";
 import {
   assertFixtureQueueScope,
   assertFixtureRoomEnterpriseScope,
 } from "../../lib/fixture-queue-scope.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { requestLiveActivitySync } from "../live-activities/kick.js";
-import { actor } from "./actor.js";
+import { actor, auditRequest } from "./actor.js";
 import {
   broadcastQueueEvent,
   broadcastQueueEventWithMarker,
@@ -43,14 +43,6 @@ import {
   updateRoomBody,
 } from "./schemas.js";
 import { enqueueChallenge, pauseRoom, resumeRoom } from "./service.js";
-
-function auditRequest(req: FastifyRequest) {
-  return {
-    ip: req.ip,
-    userAgent:
-      typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"] : undefined,
-  };
-}
 
 type QueueTopologySnapshot = {
   queueGroupIds: number[];
@@ -125,6 +117,14 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
         await client.query(`INSERT INTO room_queue_state (room_id, is_paused) VALUES ($1, true)`, [
           rows[0].id,
         ]);
+        await audit(client, {
+          actorId: actor(req.userId),
+          entityType: "room",
+          entityId: rows[0].id,
+          action: "create",
+          after: { name: rows[0].name, location: rows[0].location },
+          ...auditRequest(req),
+        });
         return rows[0];
       });
       reply.code(201);
@@ -253,6 +253,15 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
             req.params.roomId,
           ],
         );
+        await audit(client, {
+          actorId: userId,
+          entityType: "room",
+          entityId: req.params.roomId,
+          action: "update",
+          before: { name: existing.name, location: existing.location, status: existing.status },
+          after: { name: rows[0].name, location: rows[0].location, status: rows[0].status },
+          ...auditRequest(req),
+        });
         return rows[0];
       });
     },
@@ -765,6 +774,15 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
         const existing = (
           await client.query(`SELECT * FROM queue_settings WHERE id = 1 FOR UPDATE`)
         ).rows[0];
+        const windowStart =
+          req.body.scheduleStartAt === undefined
+            ? existing.schedule_start_at
+            : req.body.scheduleStartAt;
+        const windowEnd =
+          req.body.scheduleEndAt === undefined ? existing.schedule_end_at : req.body.scheduleEndAt;
+        if (windowStart && windowEnd && windowEnd <= windowStart) {
+          throw new BadRequestError("The judging window must end after it starts");
+        }
         const { rows } = await client.query(
           `UPDATE queue_settings
               SET handoff_buffer_minutes = $1, schedule_start_at = $2, schedule_end_at = $3,
@@ -774,12 +792,8 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
             RETURNING *`,
           [
             req.body.handoffBufferMinutes ?? existing.handoff_buffer_minutes,
-            req.body.scheduleStartAt === undefined
-              ? existing.schedule_start_at
-              : req.body.scheduleStartAt,
-            req.body.scheduleEndAt === undefined
-              ? existing.schedule_end_at
-              : req.body.scheduleEndAt,
+            windowStart,
+            windowEnd,
             req.body.preCallNotificationEtaMinutes ?? existing.pre_call_notification_eta_minutes,
             req.body.requeuePromptDefault ?? existing.requeue_prompt_default,
             req.body.calledTooLongThresholdMinutes ?? existing.called_too_long_threshold_minutes,
