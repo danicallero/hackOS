@@ -1,5 +1,5 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
-import { Alert, Platform, StyleSheet } from "react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { Alert, StyleSheet } from "react-native";
 
 const mockApiFetch = jest.fn();
 const mockPush = jest.fn();
@@ -31,6 +31,10 @@ let mockNativeHeader = false;
 jest.mock("@/components/glass-view", () => ({
   GlassView: ({ children }: { children?: unknown }) => children,
   isRealLiquidGlassAvailable: () => mockNativeHeader,
+}));
+jest.mock("@/components/form-modal-sections", () => ({
+  ImmersiveHeader: ({ title }: { title: string }) =>
+    require("react").createElement(require("react-native").Text, null, title),
 }));
 jest.mock("@/components/person-profile-screen", () => ({
   PersonProfileScreen: ({ preview }: { preview: { person: { headline: string | null } } }) =>
@@ -321,7 +325,13 @@ describe("NetworkingProfileScreen", () => {
     expect(JSON.parse(init.body)).toMatchObject({ directoryVisible: false, headline: "Robots" });
     await waitFor(() => expect(screen.getByLabelText("networkingShare").props.value).toBe(false));
 
+    const ask = jest.spyOn(Alert, "alert").mockImplementation(() => {});
     await fireEvent(screen.getByLabelText("networkingShare"), "valueChange", true);
+    const buttons = ask.mock.calls[0][2] as { text: string; onPress?: () => void }[];
+    await act(async () =>
+      buttons.find((button) => button.text === "networkingShareAction")?.onPress?.(),
+    );
+    ask.mockRestore();
     await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(3));
     await waitFor(() => expect(screen.getByLabelText("networkingShare").props.value).toBe(false));
   });
@@ -613,81 +623,18 @@ describe("Networking profile safe areas and native controls (H55, #935)", () => 
     await renderMobile(<NetworkingProfileRoute />, { insets: { top: 47 } });
     expect(screen.getByTestId("networking-sheet-frame")).toBeTruthy();
     const edit = await screen.findByRole("button", { name: "networkingEdit" });
-    expect(StyleSheet.flatten(edit.props.style).top).toBe(63);
+    expect(StyleSheet.flatten(edit.props.style).top).toBe(47);
     expect(
       StyleSheet.flatten(
         screen.getByTestId("networking-profile-scroll").props.contentContainerStyle,
       ).paddingTop,
-    ).toBe(63);
+    ).toBe(47 + 60);
   });
 
-  test("Liquid Glass uses native toolbar actions instead of floating sheet controls", async () => {
-    const previousOs = process.env.EXPO_OS;
-    process.env.EXPO_OS = "ios";
-    mockNativeHeader = true;
-    try {
-      mockApiFetch.mockResolvedValue(shared);
-      await renderMobile(<NetworkingProfileRoute />);
-      await screen.findByRole("button", { name: "networkingEdit" });
-      expect(mockHeaderOptions).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          headerLargeTitle: false,
-          headerTransparent: true,
-          headerBlurEffect: "none",
-          scrollEdgeEffects: { top: "hidden" },
-        }),
-      );
-      expect(screen.queryByTestId("networking-sheet-frame")).toBeNull();
-      expect(screen.getByTestId("native-toolbar-left")).toBeTruthy();
-      expect(screen.getByTestId("native-toolbar-right")).toBeTruthy();
-      expect(screen.getByRole("button", { name: "networkingEdit" }).props.style).toBeUndefined();
-      expect(screen.queryByText("networkingTitle")).toBeNull();
-      expect(
-        screen.getByTestId("networking-profile-scroll").props.contentInsetAdjustmentBehavior,
-      ).toBe("automatic");
-      await fireEvent.press(screen.getByRole("button", { name: "networkingEdit" }));
-      expect(screen.getByRole("button", { name: "save" })).toBeTruthy();
-      await fireEvent.press(screen.getByRole("button", { name: "cancel" }));
-      expect(screen.getByRole("button", { name: "networkingEdit" })).toBeTruthy();
-    } finally {
-      if (previousOs === undefined) delete process.env.EXPO_OS;
-      else process.env.EXPO_OS = previousOs;
-      mockNativeHeader = false;
-    }
-  });
-  test("iPad sheet keeps a compact title and does not inherit the window side column", async () => {
-    const previousOs = process.env.EXPO_OS;
-    const padDescriptor = Object.getOwnPropertyDescriptor(Platform, "isPad");
-    process.env.EXPO_OS = "ios";
-    Object.defineProperty(Platform, "isPad", { configurable: true, value: true });
-    mockNativeHeader = true;
-    try {
-      mockApiFetch.mockResolvedValue(shared);
-      await renderMobile(<NetworkingProfileRoute />, { insets: { left: 200 } });
-      await screen.findByRole("button", { name: "networkingEdit" });
-      expect(mockHeaderOptions).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          headerLargeTitle: false,
-          headerTransparent: true,
-          headerBlurEffect: "none",
-          scrollEdgeEffects: { top: "hidden" },
-        }),
-      );
-      expect(
-        StyleSheet.flatten(screen.getByTestId("networking-profile-scroll").props.style).paddingLeft,
-      ).toBeUndefined();
-    } finally {
-      if (previousOs === undefined) delete process.env.EXPO_OS;
-      else process.env.EXPO_OS = previousOs;
-      if (padDescriptor) Object.defineProperty(Platform, "isPad", padDescriptor);
-      else Reflect.deleteProperty(Platform, "isPad");
-      mockNativeHeader = false;
-    }
-  });
   test("previews the pending card in the scanned profile screen, without saving it", async () => {
     mockApiFetch.mockResolvedValue({ ...shared, directoryVisible: false });
     await renderMobile(<NetworkingProfileRoute />);
-    await fireEvent.press(await screen.findByText("networkingPreview"));
+    await fireEvent.press(await screen.findByRole("button", { name: "networkingPreview" }));
     expect(await screen.findByTestId("scanned-profile")).toBeTruthy();
     expect(mockApiFetch.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
   });

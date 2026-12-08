@@ -198,11 +198,14 @@ export function ImmersiveHeader({
   ink,
   title,
   top,
+  grabber = true,
 }: {
   ambient: ReactNode;
   ink: Ink;
   title: string;
   top: number;
+  /** False on a full screen that cannot be pulled down. */
+  grabber?: boolean;
 }) {
   const window = useWindowDimensions();
   const band = top + 72;
@@ -237,17 +240,19 @@ export function ImmersiveHeader({
           collapsable={false}
           style={{ height: top + 44, left: 0, position: "absolute", right: 0, top: 0, zIndex: 6 }}
         >
-          <View
-            style={{
-              alignSelf: "center",
-              backgroundColor: ink.tertiaryLabel,
-              borderRadius: radius.full,
-              height: 5,
-              position: "absolute",
-              top: top - 12,
-              width: 40,
-            }}
-          />
+          {grabber ? (
+            <View
+              style={{
+                alignSelf: "center",
+                backgroundColor: ink.tertiaryLabel,
+                borderRadius: radius.full,
+                height: 5,
+                position: "absolute",
+                top: top - 12,
+                width: 40,
+              }}
+            />
+          ) : null}
           <Text
             accessibilityRole="header"
             numberOfLines={1}

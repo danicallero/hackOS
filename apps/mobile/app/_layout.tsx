@@ -866,7 +866,7 @@ function RootLayoutNav({
             name="networking-profile"
             options={{
               contentStyle: noSidePadding,
-              headerShown: process.env.EXPO_OS === "ios" && isRealLiquidGlassAvailable(),
+              headerShown: false,
               presentation: "fullScreenModal",
             }}
           />

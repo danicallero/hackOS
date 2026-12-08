@@ -1,5 +1,4 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import Stack from "expo-router/stack";
 import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -8,7 +7,8 @@ import { ActivityBackdrop } from "@/components/activity-hero";
 import { useCvViewer } from "@/components/cv-viewer";
 import { DriftingSymbol } from "@/components/drifting-symbol";
 import { BACKDROP_INK, InkContext, PAGE_INK } from "@/components/form-ink";
-import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { ImmersiveHeader } from "@/components/form-modal-sections";
+import { GlassView } from "@/components/glass-view";
 import { HelperProfileSection } from "@/components/help-desk/helper-profile-section";
 import { HelperCompany, RoleBadge } from "@/components/help-desk/rows";
 import { FloatingGlassButton, Section, Separator, ToggleRow } from "@/components/native-ui";
@@ -21,7 +21,6 @@ import { ProfilePhotoMenu } from "@/components/profile-photo-menu";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SocialLinksEditor } from "@/components/social-links-editor";
 import { SymbolView } from "@/components/symbol";
-import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useDarkAppearance } from "@/components/use-dark-appearance";
 import { alert } from "@/lib/alert";
 import type { DirectoryEntry } from "@/lib/directory";
@@ -44,8 +43,6 @@ import {
   saveNetworkingProfile,
 } from "@/lib/networking-profile";
 import { cvErrorKey, deleteCv, pickCv, uploadCv } from "@/lib/profile-cv";
-import { isPadIdiom } from "@/lib/tabs";
-import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, radius, space, type } from "@/theme";
 import { useScreenGutter } from "@/theme/layout";
 
@@ -75,8 +72,6 @@ export default function NetworkingProfileScreen() {
   useDarkAppearance(!previewing);
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const sideInsets = useSideInsets();
-  const padIdiom = isPadIdiom();
   const { t } = useLocale();
   const gutter = useScreenGutter();
   const { me } = useMeContext();
@@ -102,8 +97,6 @@ export default function NetworkingProfileScreen() {
     projects: [],
     challenges: [],
   });
-  const nativeHeader = process.env.EXPO_OS === "ios" && isRealLiquidGlassAvailable();
-  const topInset = nativeHeader ? 0 : insets.top;
 
   const apply = useCallback((next: NetworkingProfile) => {
     if (next.preview.projects.length > 0) {
@@ -492,6 +485,17 @@ export default function NetworkingProfileScreen() {
 
   const shared = editing ? draft?.directoryVisible : stored?.directoryVisible;
 
+  /** Turning sharing on is consent, so what it publishes is read first. */
+  function askShare(directoryVisible: boolean) {
+    const apply = () =>
+      editing ? update({ directoryVisible }) : void toggleShare(directoryVisible);
+    if (!directoryVisible) return apply();
+    alert(t("networkingShare"), t("networkingAudience"), [
+      { text: t("cancel"), style: "cancel" },
+      { text: t("networkingShareAction"), onPress: apply },
+    ]);
+  }
+
   return (
     <InkContext.Provider value={BACKDROP_INK}>
       <View style={{ backgroundColor: colors.background, flex: 1 }}>
@@ -503,12 +507,9 @@ export default function NetworkingProfileScreen() {
           testID="networking-profile-scroll"
           style={{
             flex: 1,
-            ...(nativeHeader && !padIdiom
-              ? { paddingLeft: sideInsets.left, paddingRight: sideInsets.right }
-              : {}),
           }}
           alwaysBounceVertical
-          contentInsetAdjustmentBehavior={nativeHeader ? "automatic" : "never"}
+          contentInsetAdjustmentBehavior="never"
           automaticallyAdjustKeyboardInsets
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
@@ -516,41 +517,14 @@ export default function NetworkingProfileScreen() {
             paddingVertical: 16,
             width: "100%",
             paddingHorizontal: gutter,
-            // Room to scroll the last field clear of the floating preview button.
-            paddingBottom: Math.max(32, insets.bottom + 16) + 64,
-            paddingTop: 16 + topInset,
+            // Room to scroll the last field clear of the floating share panel.
+            paddingBottom: Math.max(32, insets.bottom + 16) + 96,
+            paddingTop: insets.top + 60,
           }}
         >
-          <DriftingSymbol name="person.2" top={topInset} />
-          {nativeHeader ? null : (
-            <View style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: 60 }}>
-              <Text
-                accessibilityRole="header"
-                selectable
-                style={{
-                  color: colors.label,
-                  fontSize: type.title3.fontSize,
-                  fontWeight: "700",
-                  textAlign: "center",
-                }}
-              >
-                {t("networkingTitle")}
-              </Text>
-            </View>
-          )}
-
+          <DriftingSymbol name="person.2" top={insets.top} />
           {profile && draft && stored ? (
             <>
-              <Section footer={t("networkingAudience")}>
-                <ToggleRow
-                  label={t("networkingShare")}
-                  value={Boolean(shared)}
-                  disabled={saving || togglingShare}
-                  onChange={(directoryVisible) =>
-                    editing ? update({ directoryVisible }) : void toggleShare(directoryVisible)
-                  }
-                />
-              </Section>
               <View style={{ gap: 24 }}>{renderCard(profile, editing ? draft : stored)}</View>
               {/* H61: helpers extend this same profile; their help desk settings follow it. */}
               <HelperProfileSection onProfileChange={setHelperProfile} />
@@ -567,10 +541,12 @@ export default function NetworkingProfileScreen() {
             />
           ) : null}
         </ScrollView>
-        <TopEdgeBlur
-          dark
-          height={insets.top + 64}
-          backdrop={<ActivityBackdrop dark type="workshop" vivid />}
+        <ImmersiveHeader
+          ambient={<ActivityBackdrop dark type="workshop" vivid />}
+          grabber={false}
+          ink={BACKDROP_INK}
+          title={t("networkingTitle")}
+          top={insets.top}
         />
         {profile && draft && stored ? (
           <View
@@ -578,11 +554,26 @@ export default function NetworkingProfileScreen() {
             style={{
               alignItems: "center",
               bottom: Math.max(space.lg, insets.bottom),
-              left: 0,
+              flexDirection: "row",
+              gap: space.sm,
+              left: space.lg,
               position: "absolute",
-              right: 0,
+              right: space.lg,
             }}
           >
+            <GlassView
+              colorScheme="dark"
+              glassEffectStyle="regular"
+              style={{ borderRadius: radius.pass, flex: 1 }}
+            >
+              <ToggleRow
+                label={t("networkingShare")}
+                detail={t("networkingShareSummary")}
+                value={Boolean(shared)}
+                disabled={saving || togglingShare}
+                onChange={askShare}
+              />
+            </GlassView>
             <GlassView
               colorScheme="dark"
               glassEffectStyle="regular"
@@ -590,28 +581,14 @@ export default function NetworkingProfileScreen() {
               style={{ borderRadius: radius.full, overflow: "hidden" }}
             >
               <PressableFeedback
+                accessibilityLabel={t("networkingPreview")}
                 accessibilityRole="button"
                 feedback="opacity"
                 haptic="light"
                 onPress={() => setPreviewing(true)}
-                style={{
-                  alignItems: "center",
-                  flexDirection: "row",
-                  gap: space.sm,
-                  height: 50,
-                  paddingHorizontal: space.xl,
-                }}
+                style={{ alignItems: "center", height: 56, justifyContent: "center", width: 56 }}
               >
-                <SymbolView accessible={false} name="eye" size={17} tintColor={colors.onBackdrop} />
-                <Text
-                  style={{
-                    color: colors.onBackdrop,
-                    fontSize: type.callout.fontSize,
-                    fontWeight: "600",
-                  }}
-                >
-                  {t("networkingPreview")}
-                </Text>
+                <SymbolView accessible={false} name="eye" size={21} tintColor={colors.onBackdrop} />
               </PressableFeedback>
             </GlassView>
           </View>
@@ -633,73 +610,36 @@ export default function NetworkingProfileScreen() {
             ) : null}
           </InkContext.Provider>
         </Modal>
-        {nativeHeader ? (
-          <>
-            <Stack.Screen
-              options={{
-                headerBackVisible: false,
-                headerLargeTitle: false,
-                headerTransparent: true,
-                headerStyle: { backgroundColor: "transparent" },
-                headerBlurEffect: "none",
-                scrollEdgeEffects: { top: "hidden" },
-                headerShadowVisible: false,
-                headerTitleStyle: { color: colors.onBackdrop as string },
-                title: t("networkingTitle"),
-              }}
-            />
-            <Stack.Toolbar placement="left">
-              <Stack.Toolbar.Button
-                icon="xmark"
-                accessibilityLabel={editing ? t("cancel") : t("back")}
-                disabled={saving}
-                onPress={() => (editing ? stopEditing() : router.back())}
-              />
-            </Stack.Toolbar>
-            <Stack.Toolbar placement="right">
-              <Stack.Toolbar.Button
-                icon={editing ? "checkmark" : "pencil"}
-                accessibilityLabel={editing ? t("save") : t("networkingEdit")}
-                disabled={editing ? saving || !dirty || cvBusy !== null : !stored || togglingShare}
-                onPress={() => (editing ? void save() : startEditing())}
-              />
-            </Stack.Toolbar>
-          </>
-        ) : null}
         {cv.viewer}
 
-        {nativeHeader ? null : (
-          <>
-            <FloatingGlassButton
-              top={16 + topInset}
-              side="left"
-              icon="xmark"
-              accessibilityLabel={editing ? t("cancel") : t("back")}
-              disabled={saving}
-              onPress={() => (editing ? stopEditing() : router.back())}
-            />
-            {editing ? (
-              <FloatingGlassButton
-                top={16 + topInset}
-                side="right"
-                icon="checkmark"
-                tintColor={colors.accent}
-                accessibilityLabel={t("save")}
-                accessibilityState={{ busy: saving }}
-                disabled={saving || !dirty || cvBusy !== null}
-                onPress={() => void save()}
-              />
-            ) : (
-              <FloatingGlassButton
-                top={16 + topInset}
-                side="right"
-                icon="pencil"
-                accessibilityLabel={t("networkingEdit")}
-                disabled={!stored || togglingShare}
-                onPress={startEditing}
-              />
-            )}
-          </>
+        <FloatingGlassButton
+          top={insets.top}
+          side="left"
+          icon="xmark"
+          accessibilityLabel={editing ? t("cancel") : t("back")}
+          disabled={saving}
+          onPress={() => (editing ? stopEditing() : router.back())}
+        />
+        {editing ? (
+          <FloatingGlassButton
+            top={insets.top}
+            side="right"
+            icon="checkmark"
+            tintColor={colors.accent}
+            accessibilityLabel={t("save")}
+            accessibilityState={{ busy: saving }}
+            disabled={saving || !dirty || cvBusy !== null}
+            onPress={() => void save()}
+          />
+        ) : (
+          <FloatingGlassButton
+            top={insets.top}
+            side="right"
+            icon="pencil"
+            accessibilityLabel={t("networkingEdit")}
+            disabled={!stored || togglingShare}
+            onPress={startEditing}
+          />
         )}
       </View>
     </InkContext.Provider>

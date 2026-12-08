@@ -196,9 +196,17 @@ export function DetailRow({
   /** Grayed, for data the owner has chosen not to share. */
   dimmed?: boolean;
 }) {
+  const ink = useInk();
   const content = (
     <>
-      {leading ?? <SymbolView accessible={false} name={icon} size={20} tintColor={colors.accent} />}
+      {leading ?? (
+        <SymbolView
+          accessible={false}
+          name={icon}
+          size={20}
+          tintColor={ink.scheme === "dark" ? ink.label : colors.accent}
+        />
+      )}
       <View style={{ flex: 1, gap: 2, opacity: dimmed ? 0.4 : 1 }}>
         {label ? (
           <Text style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}>
