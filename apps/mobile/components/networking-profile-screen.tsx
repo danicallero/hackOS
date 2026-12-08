@@ -655,14 +655,14 @@ export default function NetworkingProfileScreen() {
               onPress={() => setExplaining(false)}
               style={{
                 alignItems: "center",
-                backgroundColor: colors.onBackdrop,
+                backgroundColor: colors.onBackdropCard,
                 borderRadius: radius.full,
                 height: 50,
                 justifyContent: "center",
                 marginTop: space.sm,
               }}
             >
-              <Text style={{ ...type.callout, color: colors.onBackdropInverse, fontWeight: "700" }}>
+              <Text style={{ ...type.callout, color: colors.onBackdrop, fontWeight: "700" }}>
                 {t("close")}
               </Text>
             </PressableFeedback>
