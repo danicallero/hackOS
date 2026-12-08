@@ -218,6 +218,13 @@ export function ScheduleDetailScreen({
     setData((current) => upsertScheduleItem(current, updated));
     setEditing(false);
   }
+  function finishDelete(deletedId: number) {
+    setEditing(false);
+    setAdminItem(null);
+    setData((current) => current?.filter((candidate) => candidate.id !== deletedId) ?? current);
+    if (!embedded) safeBack(router, "/(tabs)/schedule");
+  }
+
   // The admin endpoint returns the canonical columns too. Resolve its
   // translated fields before using it for the staff detail view (H50).
   const detailItem = adminItem
@@ -765,6 +772,7 @@ export function ScheduleDetailScreen({
           initialSpeakers={adminItem.speakers?.map(({ userId, name }) => ({ userId, name }))}
           initialEnterpriseIds={adminItem.enterprises?.map((company) => company.id)}
           onSaved={finishEditSave}
+          onDeleted={finishDelete}
           onSubmit={saveEdit}
         />
       ) : null}

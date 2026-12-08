@@ -23,6 +23,7 @@ import { ErrorToast, type FormError } from "@/components/error-toast";
 import { BACKDROP_INK, useInk } from "@/components/form-ink";
 import { FormModalShell } from "@/components/form-modal-sections";
 import { Separator } from "@/components/native-ui";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import {
   ChoiceGroup,
   ChoiceRow,
@@ -48,6 +49,7 @@ import { plainPreview } from "@/lib/markdown-edit";
 import {
   type AdminScheduleItem,
   addScheduleOwner,
+  deleteScheduleItem,
   fetchScheduleAudienceRoles,
   fetchScheduleOwnerCandidates,
   fetchScheduleRsvp,
@@ -63,7 +65,7 @@ import {
   translateScheduleContent,
 } from "@/lib/schedule";
 import { prepareScheduleSubmission, scheduleSaveError } from "@/lib/schedule-save";
-import { radius, space, type } from "@/theme";
+import { colors, radius, space, type } from "@/theme";
 
 const LANGUAGES: Language[] = ["es", "gl", "en"];
 
@@ -314,6 +316,7 @@ export function ScheduleFormModal({
   initialEnterpriseIds,
   onSubmit,
   onSaved,
+  onDeleted,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -337,6 +340,8 @@ export function ScheduleFormModal({
   ) => Promise<AdminScheduleItem>;
   /** Called after the item and its translations have both been persisted. */
   onSaved?: (item: AdminScheduleItem) => void | Promise<void>;
+  /** Editing only: offers deleting the entry, and is told once it is gone. */
+  onDeleted?: (id: number) => void;
 }) {
   const { t, language: accountLanguage } = useLocale();
   const [values, setValues] = useState<ScheduleInput>(initial ?? emptyForm());
@@ -530,6 +535,26 @@ export function ScheduleFormModal({
 
   function showError(message: string) {
     setError({ message });
+  }
+
+  async function remove(id: number) {
+    setPending(true);
+    setError(null);
+    try {
+      await deleteScheduleItem(id);
+      onDeleted?.(id);
+    } catch {
+      showError(t("scheduleDeleteError"));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function confirmDelete(id: number) {
+    alert(t("scheduleDeleteConfirmTitle"), t("scheduleDeleteConfirmMessage"), [
+      { text: t("cancel"), style: "cancel" },
+      { text: t("scheduleDelete"), style: "destructive", onPress: () => void remove(id) },
+    ]);
   }
 
   async function save() {
@@ -941,6 +966,27 @@ export function ScheduleFormModal({
             />
           </FieldRow>
         </GlassSection>
+
+        {scheduleId && onDeleted ? (
+          <PressableFeedback
+            accessibilityRole="button"
+            accessibilityState={{ disabled: pending }}
+            disabled={pending}
+            feedback="opacity"
+            onPress={() => confirmDelete(scheduleId)}
+            style={{
+              alignItems: "center",
+              backgroundColor: colors.destructiveFill,
+              borderRadius: radius.full,
+              justifyContent: "center",
+              minHeight: 52,
+            }}
+          >
+            <Text style={{ ...type.headline, color: colors.onBackdrop }}>
+              {t("scheduleDelete")}
+            </Text>
+          </PressableFeedback>
+        ) : null}
       </FormModalShell>
       {sheets}
     </>

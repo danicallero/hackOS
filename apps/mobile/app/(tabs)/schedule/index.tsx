@@ -492,6 +492,11 @@ export default function ScheduleScreen() {
     setFormTarget(null);
   }
 
+  function finishFormDelete(id: number) {
+    setData((current) => current?.filter((item) => item.id !== id) ?? current);
+    setFormTarget(null);
+  }
+
   const scheduleFilter = useScheduleFilterMenu({
     kinds,
     selectedKinds,
@@ -910,6 +915,7 @@ export default function ScheduleScreen() {
         <AdminScheduleFormLoader
           target={formTarget}
           onClose={() => setFormTarget(null)}
+          onDeleted={finishFormDelete}
           onSaved={finishFormSave}
           onSubmit={submitForm}
         />
@@ -928,6 +934,7 @@ function AdminScheduleFormLoader({
   onClose,
   onSubmit,
   onSaved,
+  onDeleted,
 }: {
   target: "create" | ScheduleItem | null;
   onClose: () => void;
@@ -936,6 +943,7 @@ function AdminScheduleFormLoader({
     pendingOwners: ({ userId: number } | { freeTextName: string })[],
   ) => Promise<AdminScheduleItem>;
   onSaved: (item: AdminScheduleItem) => void | Promise<void>;
+  onDeleted: (id: number) => void;
 }) {
   const { language } = useLocale();
   const targetId = target && target !== "create" ? target.id : null;
@@ -989,6 +997,7 @@ function AdminScheduleFormLoader({
           />
         )
       }
+      onDeleted={onDeleted}
       onSaved={onSaved}
       onSubmit={onSubmit}
     />
