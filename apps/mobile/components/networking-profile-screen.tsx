@@ -611,14 +611,23 @@ export default function NetworkingProfileScreen() {
                 </PressableFeedback>
               </View>
               <PressableFeedback
-                accessibilityLabel={t("networkingPreview")}
                 accessibilityRole="button"
                 feedback="opacity"
                 haptic="light"
+                hitSlop={6}
                 onPress={() => setPreviewing(true)}
-                style={{ alignItems: "center", height: 44, justifyContent: "center", width: 44 }}
+                style={{
+                  alignItems: "center",
+                  backgroundColor: colors.onBackdropCard,
+                  borderRadius: radius.full,
+                  height: 34,
+                  justifyContent: "center",
+                  paddingHorizontal: space.md,
+                }}
               >
-                <SymbolView accessible={false} name="eye" size={21} tintColor={colors.onBackdrop} />
+                <Text style={{ ...type.footnote, color: colors.onBackdrop, fontWeight: "700" }}>
+                  {t("networkingPreview")}
+                </Text>
               </PressableFeedback>
               <AppSwitch
                 accessibilityLabel={t("networkingShare")}
