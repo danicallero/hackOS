@@ -3,13 +3,11 @@ import { useParams, useSearchParams } from "next/navigation";
 import { BackLink } from "@/components/common/back-link";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageLayout } from "@/components/common/page-layout";
-import { SectionCard } from "@/components/common/section-card";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { isNotFoundError } from "@/lib/api";
 import type { DirectoryEntry } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
 import { PersonProfile } from "../../../people/[userId]/person-detail";
-import { AvailabilityTimeline } from "../../availability-timeline";
 import type { HelperDetail } from "../../model";
 import { requestListSource } from "../../navigation";
 import { HelpdeskError, HelpdeskLoading, useHelpdesk } from "../../shared";
@@ -63,20 +61,11 @@ export default function HelperPage() {
         helpTopics: helper.profile.helpTopics?.length ? helper.profile.helpTopics : helper.topics,
       }}
       context={back}
+      helper={helper}
       visibleRole={helper.visibleRoleName}
       present={helper.present}
     >
       {resource.stale ? <StaleDataNotice onRetry={resource.refetch} /> : null}
-      {helper.challenges.length ? (
-        <SectionCard variant="plain" title={t("challenges")}>
-          <p className="text-sm">{helper.challenges.map((item) => item.name).join(", ")}</p>
-        </SectionCard>
-      ) : null}
-      {helper.availability.length ? (
-        <SectionCard variant="plain" title={t("helpDeskSchedule")}>
-          <AvailabilityTimeline intervals={helper.availability} readOnly />
-        </SectionCard>
-      ) : null}
     </PersonProfile>
   );
 }

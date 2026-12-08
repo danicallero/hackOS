@@ -91,7 +91,7 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
           <p className="line-clamp-2 min-h-[2lh] min-w-0 text-sm text-muted-foreground">
             {challenges.slice(0, 2).map((challenge, index) => (
               <span key={challenge.id}>
-                {index > 0 && " · "}
+                {index > 0 && ", "}
                 <Link
                   href={`/challenge/${challenge.id}`}
                   className="hover:underline focus-visible:outline-2 focus-visible:outline-ring"
@@ -140,7 +140,7 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
           className="max-w-full"
         >
           <span className="wrap-anywhere">
-            {winner.challengeTitle} · {t("rankLabel", { rank: winner.rank })}
+            {winner.challengeTitle}, {t("rankLabel", { rank: winner.rank })}
           </span>
         </StatusBadge>
       ))}

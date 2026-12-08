@@ -2,14 +2,13 @@ import { ArrowRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowRight";
 import { TrophyIcon } from "@phosphor-icons/react/dist/ssr/Trophy";
 import Link from "next/link";
 import { StatusBadge } from "@/components/common/status-badge";
-import { UserAvatar } from "@/components/common/user-avatar";
 import type { NativeProject } from "@/lib/native-projects";
-import { projectAssetUrl } from "@/lib/project-assets";
 import type { Language } from "@/lib/types";
 import { PresentationStatus } from "./presentation-status";
 import { ProjectAnswers } from "./project-answers";
 import { ProjectAsideBlock } from "./project-aside-block";
 import { ProjectDescriptionLinks } from "./project-description-links";
+import { ProjectTeam } from "./project-team";
 
 /** H18/H20/H21: one reading presentation for gallery, team and staff inspection. */
 export function ProjectOverview({
@@ -24,6 +23,7 @@ export function ProjectOverview({
   language: Language;
   labels: {
     team: string;
+    challenge: string;
     challenges: string;
     details: string;
     pending: string;
@@ -47,7 +47,7 @@ export function ProjectOverview({
             tone="success"
             icon={<TrophyIcon aria-hidden="true" />}
           >
-            {winner.challengeTitle} · {labels.rank.replace("{rank}", String(winner.rank))}
+            {winner.challengeTitle}, {labels.rank.replace("{rank}", String(winner.rank))}
           </StatusBadge>
         ))}
         <ProjectAnswers
@@ -63,32 +63,17 @@ export function ProjectOverview({
             {project.members.length === 0 && (
               <p className="text-sm text-muted-foreground">{labels.noMembers}</p>
             )}
-            <ul className="divide-y divide-border/60">
-              {project.members
-                .filter((member) => member.status !== "declined" && member.name)
-                .map((member) => (
-                  <li key={member.userId} className="flex items-center gap-3 py-3">
-                    {
-                      <UserAvatar
-                        userId={member.userId}
-                        name={`${member.name ?? ""} ${member.surname ?? ""}`.trim()}
-                        image={member.photoUrl ? projectAssetUrl(member.photoUrl) : null}
-                        className="size-10"
-                        decorative
-                      />
-                    }
-                    <span className="min-w-0 flex-1 wrap-anywhere">
-                      {`${member.name ?? ""} ${member.surname ?? ""}`.trim()}
-                    </span>
-                    {member.status === "invited" && (
-                      <span className="text-sm text-muted-foreground">{labels.pending}</span>
-                    )}
-                  </li>
-                ))}
-            </ul>
+            <ProjectTeam
+              members={project.members.filter(
+                (member) => member.status !== "declined" && member.name,
+              )}
+              pendingLabel={labels.pending}
+            />
           </ProjectAsideBlock>
         )}
-        <ProjectAsideBlock title={labels.challenges}>
+        <ProjectAsideBlock
+          title={project.challenges.length === 1 ? labels.challenge : labels.challenges}
+        >
           {project.challenges.length === 0 && (
             <p className="text-sm text-muted-foreground">{labels.noChallenges}</p>
           )}

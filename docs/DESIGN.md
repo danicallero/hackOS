@@ -1568,6 +1568,11 @@ architecture: [`mobile.md`](./mobile.md).**
     The timeline and its cards belong to the agenda only.
   - Long lists show three entries and open the rest in a glass sheet.
   - Controls float on glass; the title joins them once it scrolls away.
+  - Web mirrors them with `components/common/page-section.tsx` (`PageSection`,
+    `RowList`, `PageRow`, `LimitedSection`), `ChallengeRow` and
+    `ActivitySection`; round controls use `ROUND_ACTION`. Below `sm` the
+    timetable is the same clock, category timeline and card
+    (`schedule-agenda-row.tsx`); wider screens keep the hour grid.
 - **iOS blur is one soft edge (H55).** Wherever content scrolls under floating
   controls or a title the app draws itself (detail screens, part-height sheets),
   use `TopEdgeBlur` (`components/top-edge-blur.tsx`): a light blur that fades out

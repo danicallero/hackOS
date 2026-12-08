@@ -4660,5 +4660,15 @@
   "inviteLinkAddsRoles": "Grants the role {roles}",
   "orSeparator": "or",
   "inviteForOtherEmail": "This invitation is only for {email}.",
-  "signOutAndSignIn": "Sign out and sign in with that email"
+  "signOutAndSignIn": "Sign out and sign in with that email",
+  "challenge": "Challenge",
+  "talk": "Talk",
+  "activity": "Activity",
+  "listSeeAll": "See all",
+  "profileMoreCount": "+{count} more",
+  "scheduleStartsInLabel": "Starts in",
+  "scheduleEndsInLabel": "ends in",
+  "scheduleAddToCalendar": "Add to calendar",
+  "diaryCompanyVisitBooth": "Visit their booth to collect it",
+  "helpScheduleEmpty": "Not filled in yet"
 }

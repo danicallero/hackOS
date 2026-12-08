@@ -4660,5 +4660,15 @@
   "inviteLinkAddsRoles": "Outórgache o rol {roles}",
   "orSeparator": "ou",
   "inviteForOtherEmail": "Esta invitación é só para {email}.",
-  "signOutAndSignIn": "Pechar sesión e iniciar con ese correo"
+  "signOutAndSignIn": "Pechar sesión e iniciar con ese correo",
+  "challenge": "Reto",
+  "talk": "Charla",
+  "activity": "Actividade",
+  "listSeeAll": "Ver todas",
+  "profileMoreCount": "+{count} máis",
+  "scheduleStartsInLabel": "Comeza en",
+  "scheduleEndsInLabel": "remata en",
+  "scheduleAddToCalendar": "Engadir ao calendario",
+  "diaryCompanyVisitBooth": "Visita o seu stand para conseguila",
+  "helpScheduleEmpty": "Aínda sen cubrir"
 }

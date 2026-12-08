@@ -594,12 +594,9 @@ export function DirectoryCard({ entry }: { entry: DirectoryEntry }) {
           </p>
         ))}
         {entry.challenges.length > 0 && (
-          <ul aria-label={t("challenges")} className="flex flex-wrap gap-1.5 pt-1">
+          <ul aria-label={t("challenges")} className="text-sm">
             {entry.challenges.map((challenge) => (
-              <li
-                key={challenge.id}
-                className="rounded-control border border-border/60 px-2 py-0.5 text-xs wrap-anywhere"
-              >
+              <li key={challenge.id} className="wrap-anywhere">
                 {challenge.name}
               </li>
             ))}
@@ -609,7 +606,7 @@ export function DirectoryCard({ entry }: { entry: DirectoryEntry }) {
           <p className="text-muted-foreground text-sm wrap-anywhere">{entry.locationNote}</p>
         )}
         {entry.helpTopics?.length ? (
-          <p className="pt-1 text-sm">{entry.helpTopics.map((topic) => topic.name).join(" · ")}</p>
+          <p className="pt-1 text-sm">{entry.helpTopics.map((topic) => topic.name).join(", ")}</p>
         ) : null}
         {entry.bio && <p className="pt-1 text-sm whitespace-pre-line wrap-anywhere">{entry.bio}</p>}
         {(entry.socials ?? []).length > 0 && <SocialLinks links={entry.socials} className="pt-1" />}
