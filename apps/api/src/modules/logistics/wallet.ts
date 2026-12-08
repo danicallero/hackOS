@@ -165,7 +165,8 @@ async function loadPassImages(artwork: WalletArtwork) {
 function manifestFor(files: { name: string; data: string | Buffer }[]): string {
   return JSON.stringify(
     Object.fromEntries(
-      files.map((file) => [file.name, createHash("sha1").update(file.data).digest("hex")]),
+      // Apple's PKPass format mandates SHA-1 manifest digests.
+      files.map((file) => [file.name, createHash("sha1").update(file.data).digest("hex")]), // NOSONAR
     ),
   );
 }

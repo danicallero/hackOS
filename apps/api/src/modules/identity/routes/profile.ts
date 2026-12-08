@@ -332,7 +332,7 @@ async function hasAcceptedApplication(db: Queryable, userId: number): Promise<bo
 function changesDietary(patch: Record<string, unknown>, current: UserRow): boolean {
   const intolerances = patch.foodIntolerances as number[] | undefined;
   if (intolerances !== undefined) {
-    const sorted = (list: number[]) => JSON.stringify([...list].sort());
+    const sorted = (list: number[]) => JSON.stringify([...list].sort((a, b) => a - b));
     if (sorted(intolerances) !== sorted(current.food_intolerances ?? [])) return true;
   }
   return (

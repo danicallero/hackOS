@@ -211,15 +211,17 @@ export async function loadLiveActivityContext(
   };
   // Multi-edition: nothing is live once the edition is closed, so the app gets
   // nothing and the worker ends what is open.
-  if (users.size === 0 || (await isScopedEditionClosed(db))) return ctx;
+  if (users.size > 0 && !(await isScopedEditionClosed(db))) await loadSections(ctx, db);
+  return ctx;
+}
 
+async function loadSections(ctx: LiveActivityContext, db: Queryable): Promise<void> {
   const shared = sharedReads(db);
   await loadQueueSection(ctx, db);
   await loadScannerSection(ctx, db, shared);
   await loadAttendeeSection(ctx, db);
   await loadDeadlineSection(ctx, db);
   await loadAccreditationSection(ctx, db, shared);
-  return ctx;
 }
 
 type SharedReads = {

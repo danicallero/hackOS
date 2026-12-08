@@ -209,7 +209,7 @@ function backFields(ctx: PassContext) {
   return [
     { key: "event", label: labels.event, value: event.name },
     ...(event.venueName ? [{ key: "venue", label: labels.location, value: event.venueName }] : []),
-    ...event.backFields.map(customBackField),
+    ...event.backFields.map((field, i) => customBackField(field, i)),
     { key: "org", label: labels.organizedBy, value: ORGANIZATION_NAME },
     ...(directionsUrl
       ? [

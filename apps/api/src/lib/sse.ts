@@ -453,7 +453,10 @@ function registerLocalSubscriber(reply: FastifyReply, topics: readonly string[])
     localSubscribers.set(topic, conns);
     conns.add(reply);
   }
-  subscriberLanes.set(reply, topics.map(laneForSseTopic).sort()[0] ?? "P1");
+  subscriberLanes.set(
+    reply,
+    topics.map(laneForSseTopic).sort((a, b) => a.localeCompare(b))[0] ?? "P1",
+  );
 }
 
 async function attachSubscriptions(

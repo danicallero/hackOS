@@ -36,7 +36,9 @@ async function shareLockUsers(client: Queryable, userIds: number[]) {
 // inbox row. Removal takes the same user row lock, so a stale device
 // cannot create a new identifying batch item after closure begins.
 async function lockBadgeOwners(client: Queryable, actorId: number, scans: { badgeId: string }[]) {
-  const badgeIds = [...new Set(scans.map((scan) => scan.badgeId))].sort();
+  const badgeIds = [...new Set(scans.map((scan) => scan.badgeId))].sort((a, b) =>
+    a.localeCompare(b),
+  );
   const resolved = await resolveByBadges(client, badgeIds);
   const userIds = [...resolved.values()].filter((v): v is number => typeof v === "number");
   const locked = await shareLockUsers(client, userIds);
