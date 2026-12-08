@@ -798,7 +798,11 @@ export function registerApplicationBatchExportRoutes(app: FastifyInstance): void
         applicationIds,
         responseIds,
       );
-      const csvRows = await buildRows(rows, fields, body.language, body.documents);
+      // food_intolerances concatenates the free-text note, which is personal data.
+      const exportRows = body.exclude_personal_data
+        ? rows.map((row) => ({ ...row, food_intolerance_notes: null }))
+        : rows;
+      const csvRows = await buildRows(exportRows, fields, body.language, body.documents);
       const headers = fields.map((field) => field.header);
 
       const documents =

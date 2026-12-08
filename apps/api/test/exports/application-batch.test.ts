@@ -578,6 +578,30 @@ describe("batch application export (H56)", () => {
     expect(Object.keys(entries).join()).not.toContain("someone@test.local");
   });
 
+  it("leaves intolerance notes out of an export without personal data (H54, H56)", async () => {
+    const staff = await createUserWithCapabilities([CAPABILITIES.EXPORTS_RUN]);
+    const applicationId = await createApplication({ name: "Dietary form" });
+    const applicant = await createUser();
+    await pool.query(`UPDATE users SET food_intolerance_notes = 'private note' WHERE id = $1`, [
+      applicant,
+    ]);
+    await createResponse(applicant, applicationId, { status: "accepted" });
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/exports/applications.zip",
+      headers: asUser(staff),
+      payload: {
+        statuses: ["accepted"],
+        fields: [{ source: "profile", key: "food_intolerances" }],
+        exclude_personal_data: true,
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    const entries = await readZipEntries(res.rawPayload);
+    expect(entries["applications.csv"]?.toString()).not.toContain("private note");
+  });
+
   it("rejects an answer field that does not belong to the selected application", async () => {
     const staff = await createUserWithCapabilities([CAPABILITIES.EXPORTS_RUN]);
     const response = await app.inject({

@@ -86,6 +86,7 @@ async function validateActivityIds(activityIds: number[]): Promise<number[]> {
     `SELECT a.id
        FROM activities a
       WHERE a.id = ANY($1::int[])
+        AND a.event_key = current_edition()
         AND ${scannableActivitySql("a", 2)}`,
     [uniqueIds, scannableCategoriesParam()],
   );
