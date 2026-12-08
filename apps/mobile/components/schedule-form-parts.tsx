@@ -889,6 +889,10 @@ export function DescriptionEditor({
                   RUN_STYLES[run.kind],
                   run.kind === "marker" ? { color: ink.tertiaryLabel } : null,
                   run.kind === "link" && ink.scheme ? { color: ink.label } : null,
+                  // iOS takes a line's height from its first character: the heading's "#".
+                  run.kind === "marker"
+                    ? { lineHeight: RUN_STYLES[runs[position + 1]?.kind ?? "plain"].lineHeight }
+                    : null,
                 ]}
               >
                 {run.text}

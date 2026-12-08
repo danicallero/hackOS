@@ -1,15 +1,35 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Pressable as MockPressable, View as MockView } from "react-native";
 import type { AdminScheduleItem } from "@/lib/schedule";
 
 const mockAlert = jest.fn();
 const mockSaveTranslations = jest.fn();
+const mockDelete = jest.fn();
 
 jest.mock("@/lib/auth-client", () => ({ authClient: {} }));
 jest.mock("@/lib/api", () => ({ ApiError: class ApiError extends Error {}, apiFetch: jest.fn() }));
 jest.mock("@/lib/alert", () => ({ alert: (...args: unknown[]) => mockAlert(...args) }));
-jest.mock("@/components/app-menu", () => ({ MenuView: () => null }));
+jest.mock("@/components/app-menu", () => ({
+  MenuView: ({
+    actions,
+    onPressAction,
+    children,
+  }: {
+    actions: { id: string }[];
+    onPressAction: (event: { nativeEvent: { event: string } }) => void;
+    children: ReactNode;
+  }) =>
+    actions.some((action) => action.id === "gl") ? (
+      <MockView>
+        <MockPressable
+          accessibilityLabel="pick-gl"
+          onPress={() => onPressAction({ nativeEvent: { event: "gl" } })}
+        />
+        {children}
+      </MockView>
+    ) : null,
+}));
 jest.mock("@/components/date-time-field", () => ({
   DateTimeField: () => null,
   DateTimeValueRow: () => null,
@@ -18,7 +38,13 @@ jest.mock("@/components/glass-view", () => ({
   GlassView: ({ children }: { children: ReactNode }) => <MockView>{children}</MockView>,
 }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
-jest.mock("@/components/pressable-feedback", () => ({ PressableFeedback: () => null }));
+jest.mock("@/components/pressable-feedback", () => ({
+  PressableFeedback: ({ children, onPress }: { children: ReactNode; onPress: () => void }) => (
+    <MockPressable accessibilityRole="button" onPress={onPress}>
+      {children}
+    </MockPressable>
+  ),
+}));
 jest.mock("@/components/app-activity-indicator", () => ({ AppActivityIndicator: () => null }));
 jest.mock("@/components/native-ui", () => ({
   AppSwitch: () => null,
@@ -56,6 +82,8 @@ jest.mock("@/lib/schedule", () => ({
   ...jest.requireActual("@/lib/schedule"),
   fetchScheduleTranslateAvailability: jest.fn().mockResolvedValue(false),
   saveScheduleTranslations: (...args: unknown[]) => mockSaveTranslations(...args),
+  deleteScheduleItem: (...args: unknown[]) => mockDelete(...args),
+  fetchScheduleRsvp: jest.fn().mockResolvedValue(null),
 }));
 
 import { ScheduleFormModal } from "@/components/schedule-form-modal";
@@ -79,26 +107,32 @@ const baseForm = {
   notes: null,
 } as never;
 
-describe("schedule form: new entry saved, translations failed", () => {
-  beforeEach(() => {
-    mockAlert.mockClear();
-    mockSaveTranslations.mockReset();
-  });
+function renderForm(props: Partial<ComponentProps<typeof ScheduleFormModal>> = {}) {
+  return renderMobile(
+    <ScheduleFormModal
+      visible
+      onClose={jest.fn()}
+      initial={baseForm}
+      onSubmit={jest.fn().mockResolvedValue(saved)}
+      onSaved={jest.fn()}
+      {...props}
+    />,
+  );
+}
 
+const spanish = { es: { title: "Apertura", description: null } };
+
+beforeEach(() => {
+  mockAlert.mockClear();
+  mockSaveTranslations.mockReset();
+});
+
+describe("schedule form: new entry saved, translations failed", () => {
   it("closes on the saved entry and says the translations are missing, so a retry cannot create it twice", async () => {
     mockSaveTranslations.mockRejectedValue(new Error("translations down"));
     const onSubmit = jest.fn().mockResolvedValue(saved);
     const onSaved = jest.fn();
-    await renderMobile(
-      <ScheduleFormModal
-        visible
-        onClose={jest.fn()}
-        initial={baseForm}
-        initialTranslations={{ es: { title: "Apertura", description: null } }}
-        onSubmit={onSubmit}
-        onSaved={onSaved}
-      />,
-    );
+    await renderForm({ initialTranslations: spanish, onSubmit, onSaved });
     await fireEvent.press(screen.getByLabelText("save-form"));
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(saved));
@@ -112,19 +146,42 @@ describe("schedule form: new entry saved, translations failed", () => {
     const withTranslations = { ...saved, titleI18n: { es: "Apertura" } } as AdminScheduleItem;
     mockSaveTranslations.mockResolvedValue(withTranslations);
     const onSaved = jest.fn();
-    await renderMobile(
-      <ScheduleFormModal
-        visible
-        onClose={jest.fn()}
-        initial={baseForm}
-        initialTranslations={{ es: { title: "Apertura", description: null } }}
-        onSubmit={jest.fn().mockResolvedValue(saved)}
-        onSaved={onSaved}
-      />,
-    );
+    await renderForm({ initialTranslations: spanish, onSaved });
     await fireEvent.press(screen.getByLabelText("save-form"));
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(withTranslations));
     expect(mockAlert).not.toHaveBeenCalled();
+  });
+});
+
+describe("schedule form: writing language", () => {
+  it("keeps the title typed under another language as that translation, not the item's title", async () => {
+    mockSaveTranslations.mockResolvedValue(saved);
+    const onSubmit = jest.fn().mockResolvedValue(saved);
+    await renderForm({ onSubmit });
+    expect(screen.getByDisplayValue("Opening")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("pick-gl"));
+    expect(screen.queryByDisplayValue("Opening")).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText("Title"), "Apertura");
+    await fireEvent.press(screen.getByLabelText("save-form"));
+
+    await waitFor(() => expect(mockSaveTranslations).toHaveBeenCalled());
+    expect(onSubmit.mock.calls[0][0].title).toBe("Opening");
+    expect(mockSaveTranslations.mock.calls[0][1]).toEqual({ gl: { title: "Apertura" } });
+  });
+});
+
+describe("schedule form: delete (H59)", () => {
+  it("deletes the entry only after the confirmation", async () => {
+    mockDelete.mockResolvedValue(undefined);
+    const onDeleted = jest.fn();
+    await renderForm({ scheduleId: 7, onDeleted });
+    await fireEvent.press(screen.getByText("scheduleDelete"));
+    expect(mockDelete).not.toHaveBeenCalled();
+
+    const buttons = mockAlert.mock.calls[0]?.[2] as { style?: string; onPress?: () => void }[];
+    buttons.find((button) => button.style === "destructive")?.onPress?.();
+    await waitFor(() => expect(onDeleted).toHaveBeenCalledWith(7));
+    expect(mockDelete).toHaveBeenCalledWith(7);
   });
 });
