@@ -78,3 +78,36 @@ describe("decision mutations are idempotent", () => {
     expect(second.json()).toEqual(first.json());
   });
 });
+
+describe("revert-decision capacity (H14)", () => {
+  it("refuses to flip a rejection to accepted when the form is full, then allows it once a place frees", async () => {
+    const app = await getApp();
+    const decider = await createUserWithCapabilities([CAPABILITIES.APPLICATIONS_DECIDE]);
+    const applicationId = await createApplication({ capacity: 1 });
+    const holder = await createUser({ emailVerified: true });
+    const rejected = await createUser({ emailVerified: true });
+    const holderResponse = await createResponse(holder, applicationId, {
+      status: "accepted_internal",
+    });
+    const rejectedResponse = await createResponse(rejected, applicationId, {
+      status: "rejected_internal",
+    });
+    const revert = () =>
+      app.inject({
+        method: "POST",
+        url: `/api/responses/${rejectedResponse}/revert-decision`,
+        headers: asUser(decider),
+        payload: { decision: "accepted" },
+      });
+
+    const full = await revert();
+    expect(full.statusCode).toBe(409);
+    expect((await getResponse(rejectedResponse)).status).toBe("rejected_internal");
+
+    await pool.query(`UPDATE application_responses SET status = 'review' WHERE id = $1`, [
+      holderResponse,
+    ]);
+    expect((await revert()).statusCode).toBe(200);
+    expect((await getResponse(rejectedResponse)).status).toBe("accepted_internal");
+  });
+});
