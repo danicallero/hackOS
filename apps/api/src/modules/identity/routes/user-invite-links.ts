@@ -123,14 +123,18 @@ function toRedemption(item: Record<string, unknown>) {
   };
 }
 
-function toResponse(row: Record<string, unknown>): UserInviteLinkResponse {
-  const link = {
+function linkFacts(row: Record<string, unknown>) {
+  return {
     kind: row.kind as UserInviteLinkKind,
     revoked_at: (row.revoked_at as Date | null) ?? null,
     expires_at: (row.expires_at as Date | null) ?? null,
     max_redeems: (row.max_redeems as number | null) ?? null,
     redeemed_count: Number(row.redeemed_count),
   };
+}
+
+function toResponse(row: Record<string, unknown>): UserInviteLinkResponse {
+  const link = linkFacts(row);
   const redemptions = Array.isArray(row.redemptions) ? row.redemptions : [];
   return {
     id: Number(row.id),

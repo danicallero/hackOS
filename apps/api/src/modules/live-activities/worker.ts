@@ -584,17 +584,16 @@ async function forgetDeviceToken(device: DeviceRow): Promise<void> {
   }
 }
 
-async function startSession(
-  ctx: SendContext,
+function startToken(ctx: SendContext, device: DeviceRow): string | null {
+  if (device.platform === "ios") return ctx.apns ? device.push_to_start_token : null;
+  return device.expo_push_token;
+}
+
+async function claimStart(
   device: DeviceRow,
   want: Desired,
-  previous: SessionRow | undefined,
-): Promise<void> {
-  const token = device.platform === "ios" ? device.push_to_start_token : device.expo_push_token;
-  if (!token || (device.platform === "ios" && !ctx.apns)) return;
-  // The app in the foreground starts it itself; a push now would duplicate it.
-  if (ctx.foreground.has(device.id)) return;
-  const hash = liveStateHash(want.props);
+  hash: string,
+): Promise<{ sessionId: number; inserted: boolean } | null> {
   // Idempotent claim: only the tick whose INSERT (or restart of a session
   // the server finished, or one dismissed in another phase) succeeds may
   // send the start.
@@ -614,9 +613,23 @@ async function startSession(
      RETURNING id, (xmax = 0) AS inserted`,
     [device.id, want.kind, want.subject, hash, JSON.stringify(want.props), want.props.phase],
   );
-  const sessionId = rows[0]?.id;
-  if (sessionId === undefined) return;
-  const inserted = rows[0]?.inserted === true;
+  const row = rows[0];
+  return row ? { sessionId: row.id, inserted: row.inserted === true } : null;
+}
+
+async function startSession(
+  ctx: SendContext,
+  device: DeviceRow,
+  want: Desired,
+  previous: SessionRow | undefined,
+): Promise<void> {
+  const token = startToken(ctx, device);
+  // The app in the foreground starts it itself; a push now would duplicate it.
+  if (!token || ctx.foreground.has(device.id)) return;
+  const hash = liveStateHash(want.props);
+  const claim = await claimStart(device, want, hash);
+  if (!claim) return;
+  const { sessionId, inserted } = claim;
 
   const result = await send(ctx, device, {
     event: "start",
@@ -678,19 +691,12 @@ async function updateSession(
 ): Promise<void> {
   const hash = liveStateHash(want.props);
   if (session.state_hash === hash && !refreshDue(ctx, session, want)) return;
-  const token = device.platform === "ios" ? session.activity_push_token : device.expo_push_token;
-  // iOS can't be updated until the app reports the activity's own token.
-  if (!token || (device.platform === "ios" && !ctx.apns)) return;
+  const token = updateToken(ctx, device, session);
+  if (!token) return;
 
   const previousPhase = session.props?.phase ?? null;
-  const phaseChanged = previousPhase !== want.props.phase;
-  const moved = rescheduled(session.props, want.props);
-  const urgent =
-    URGENT_KINDS.has(want.kind) ||
-    phaseChanged ||
-    moved ||
-    precisionChanged(session.props, want.props);
-  if (!(await claimUpdate(session, want, hash, urgent))) return;
+  const change = classifyChange(session, want, previousPhase);
+  if (!(await claimUpdate(session, want, hash, change.urgent))) return;
 
   const alerting = updateAlert(want.props, previousPhase);
   const result = await send(ctx, device, {
@@ -700,8 +706,38 @@ async function updateSession(
     props: want.props,
     token,
     alert: alerting ? alertFor(want.props, ctx.timezone) : undefined,
-    priority: alerting || phaseChanged || moved ? 10 : 5,
+    priority: alerting || change.immediate ? 10 : 5,
   });
+  await settleUpdate(ctx, device, session, hash, result);
+}
+
+/** Null while the update cannot be addressed yet. */
+function updateToken(ctx: SendContext, device: DeviceRow, session: SessionRow): string | null {
+  if (device.platform === "ios") {
+    // iOS can't be updated until the app reports the activity's own token.
+    return ctx.apns ? session.activity_push_token : null;
+  }
+  return device.expo_push_token;
+}
+
+function classifyChange(session: SessionRow, want: Desired, previousPhase: string | null) {
+  const phaseChanged = previousPhase !== want.props.phase;
+  const moved = rescheduled(session.props, want.props);
+  const urgent =
+    URGENT_KINDS.has(want.kind) ||
+    phaseChanged ||
+    moved ||
+    precisionChanged(session.props, want.props);
+  return { urgent, immediate: phaseChanged || moved };
+}
+
+async function settleUpdate(
+  ctx: SendContext,
+  device: DeviceRow,
+  session: SessionRow,
+  claimedHash: string,
+  result: SendResult,
+): Promise<void> {
   if (result === "ok") {
     ctx.summary.updated += 1;
     return;
@@ -711,7 +747,7 @@ async function updateSession(
     return;
   }
   if (result === "error") ctx.summary.failed += 1;
-  await restoreSentState(session, hash);
+  await restoreSentState(session, claimedHash);
 }
 
 function refreshDue(ctx: SendContext, session: SessionRow, want: Desired): boolean {

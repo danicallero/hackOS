@@ -710,6 +710,27 @@ async function lockRegisteredUsers(
   return rows;
 }
 
+function assertStableLoginAvailable(
+  fixtureKey: string,
+  stable: StableUser | undefined,
+  registryByUserId: Map<number, string>,
+): void {
+  if (!stable) return;
+  if (!stable.is_test_account) {
+    throw new ConflictError("A real account owns a reserved review fixture login.", {
+      code: "review_fixture_email_reserved",
+      email: stable.email,
+    });
+  }
+  const stableOwner = registryByUserId.get(stable.id);
+  if (stableOwner && stableOwner !== fixtureKey) {
+    throw new ConflictError("Review fixture registry has conflicting login ownership.", {
+      code: "review_fixture_registry_conflict",
+      fixtureKey,
+    });
+  }
+}
+
 async function resolveExistingFixtures(client: PoolClient, registry: FixtureRegistryRow[]) {
   const stableUsers = await lockStableUsers(client);
   const registeredUsers = await lockRegisteredUsers(client, registry);
@@ -725,22 +746,9 @@ async function resolveExistingFixtures(client: PoolClient, registry: FixtureRegi
   const existingByFixture = new Map<string, FixtureAccount>();
   const staleStableUsers: StableUser[] = [];
   for (const fixture of FIXTURE_DEFINITIONS) {
-    const registered = registryByKey.get(fixture.key);
     const stable = stableByEmail.get(fixtureEmail(fixture.key).toLowerCase());
-    if (stable && !stable.is_test_account) {
-      throw new ConflictError("A real account owns a reserved review fixture login.", {
-        code: "review_fixture_email_reserved",
-        email: stable.email,
-      });
-    }
-    const stableOwner = stable ? registryByUserId.get(stable.id) : undefined;
-    if (stableOwner && stableOwner !== fixture.key) {
-      throw new ConflictError("Review fixture registry has conflicting login ownership.", {
-        code: "review_fixture_registry_conflict",
-        fixtureKey: fixture.key,
-      });
-    }
-    const registeredId = registered?.user_id ?? null;
+    assertStableLoginAvailable(fixture.key, stable, registryByUserId);
+    const registeredId = registryByKey.get(fixture.key)?.user_id ?? null;
     if (registeredId !== null) {
       const registeredUser = registeredById.get(registeredId);
       if (!registeredUser) {
