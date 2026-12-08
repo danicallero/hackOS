@@ -104,6 +104,24 @@ export async function saveNativeForm(actorId: number, form: ProjectForm) {
     return rows[0];
   });
 }
+async function lockDraftForSave(db: Queryable, userId: number, id: number, staff: boolean) {
+  if (!staff) return nativeEditable(db, userId, id);
+  const { rows } = await db.query(`SELECT * FROM repos WHERE id=$1 FOR UPDATE`, [id]);
+  if (!rows[0]) throw new NotFoundError("Project not found");
+  await assertRepoEditionWritable(db, id);
+  await assertQueueRepoScope(db, userId, id);
+  return rows[0];
+}
+
+function descriptionAnswer(
+  template: Parameters<typeof projectDescriptionField>[0],
+  responses: Record<string, unknown>,
+): string | null {
+  const field = projectDescriptionField(template);
+  const answer = field ? responses[field.key] : undefined;
+  return typeof answer === "string" ? answer.trim() : null;
+}
+
 export async function saveNativeDraft(
   userId: number,
   id: number,
@@ -112,26 +130,19 @@ export async function saveNativeDraft(
   staff = false,
 ) {
   return withTransaction(async (db) => {
-    const before = staff
-      ? (await db.query(`SELECT * FROM repos WHERE id=$1 FOR UPDATE`, [id])).rows[0]
-      : await nativeEditable(db, userId, id);
-    if (!before) throw new NotFoundError("Project not found");
-    if (staff) await assertRepoEditionWritable(db, id);
-    if (staff) await assertQueueRepoScope(db, userId, id);
+    const before = await lockDraftForSave(db, userId, id, staff);
     if (before.draft_revision !== revision)
       throw new ConflictError("A newer project draft exists", { revision: before.draft_revision });
     // H16: the description field's answer is the project's description everywhere.
     const form = await nativeForm(db);
     const draftTemplate = form?.template ?? [];
     await validateLibraryAnswers(db, draftTemplate, responses, userId);
-    const descriptionField = projectDescriptionField(draftTemplate);
-    const description = descriptionField ? responses[descriptionField.key] : undefined;
     const { rows } = await db.query(
       `UPDATE repos SET responses=$2,draft_revision=draft_revision+1,description=COALESCE($3,description) WHERE id=$1 RETURNING responses,draft_revision AS revision`,
       [
         id,
         JSON.stringify(canonicalCityAnswers(responses)),
-        typeof description === "string" ? description.trim() : null,
+        descriptionAnswer(draftTemplate, responses),
       ],
     );
     if (staff && before.submission_status === "submitted")
@@ -194,65 +205,82 @@ export async function createNativeDraft(
     return { id };
   });
 }
+async function assertGithubLinked(db: Queryable, id: number, githubUrl: string | null) {
+  const github = await db.query(
+    `SELECT (SELECT project_github_required FROM event_config WHERE id=1) AS required,
+            (EXISTS (SELECT 1 FROM github_repo_links WHERE repo_id=$1) OR COALESCE(trim($2),'')<>'') AS linked`,
+    [id, githubUrl],
+  );
+  if (github.rows[0].required && !github.rows[0].linked)
+    throw new BadRequestError("A GitHub repository is required to submit", {
+      code: ERROR_REASONS.PROJECT_GITHUB_REQUIRED,
+    });
+}
+
+async function assertTeamSizeAllowed(db: Queryable, id: number, exception: boolean) {
+  const { rows } = await db.query(
+    `SELECT count(*)::int AS count,(SELECT project_max_team_size FROM event_config WHERE id=1) AS maximum FROM submissions WHERE repo_id=$1 AND status='active'`,
+    [id],
+  );
+  if (rows[0].maximum && rows[0].count > rows[0].maximum && !exception)
+    throw new BadRequestError("Project exceeds maximum team size");
+}
+
+/** Every file a file or photo answer points at must have been uploaded to this project for that field. */
+async function assertAnsweredFilesOwned(
+  db: Queryable,
+  id: number,
+  template: { key: string; kind: string }[],
+  responses: Record<string, unknown>,
+) {
+  const expectedKeys = new Map<string, Set<string>>();
+  for (const field of template) {
+    if (field.kind !== "file" && field.kind !== "images") continue;
+    const keys = responseFileKeys(responses[field.key]);
+    if (keys.length) expectedKeys.set(field.key, new Set(keys));
+  }
+  if (expectedKeys.size === 0) return;
+  const pairs = [...expectedKeys].flatMap(([fieldKey, keys]) =>
+    [...keys].map((objectKey) => ({ fieldKey, objectKey })),
+  );
+  const owned = await db.query(
+    `SELECT p.field_key, count(DISTINCT pf.object_key)::int AS count
+       FROM unnest($2::text[], $3::text[]) AS p(field_key, object_key)
+       JOIN project_files pf
+         ON pf.repo_id=$1 AND pf.field_key=p.field_key AND pf.object_key=p.object_key
+      GROUP BY p.field_key`,
+    [id, pairs.map((pair) => pair.fieldKey), pairs.map((pair) => pair.objectKey)],
+  );
+  const ownedCounts = new Map<string, number>(
+    owned.rows.map((row: { field_key: string; count: number }) => [row.field_key, row.count]),
+  );
+  for (const [fieldKey, keys] of expectedKeys)
+    if ((ownedCounts.get(fieldKey) ?? 0) !== keys.size)
+      throw new BadRequestError("File does not belong to this project");
+}
+
+function assertVideoLinksValid(
+  template: { key: string; project_video?: boolean }[],
+  responses: Record<string, string>,
+) {
+  for (const field of template)
+    if (field.project_video && responses[field.key] && !youtubeEmbedUrl(responses[field.key]))
+      throw new BadRequestError("Invalid YouTube video URL");
+}
+
 export async function submitNativeProject(userId: number, id: number) {
   return withTransaction(async (db) => {
     const project = await nativeEditable(db, userId, id, { allowSubmitted: true });
-    if (
-      !(project.submitted_at && project.submission_status === "draft") &&
-      !(await projectPhase(db)).submitting
-    )
+    const reopened = project.submitted_at && project.submission_status === "draft";
+    if (!reopened && !(await projectPhase(db)).submitting)
       throw new ForbiddenError("Project submissions are closed");
     const form = await nativeForm(db);
     validateResponses(form.template, project.responses);
     await validateLibraryAnswers(db, form.template, project.responses, userId);
-    const github = await db.query(
-      `SELECT (SELECT project_github_required FROM event_config WHERE id=1) AS required,
-              (EXISTS (SELECT 1 FROM github_repo_links WHERE repo_id=$1) OR COALESCE(trim($2),'')<>'') AS linked`,
-      [id, project.github_url],
-    );
-    if (github.rows[0].required && !github.rows[0].linked)
-      throw new BadRequestError("A GitHub repository is required to submit", {
-        code: ERROR_REASONS.PROJECT_GITHUB_REQUIRED,
-      });
-    for (const field of form.template) {
-      if (
-        field.project_video &&
-        project.responses[field.key] &&
-        !youtubeEmbedUrl(project.responses[field.key])
-      )
-        throw new BadRequestError("Invalid YouTube video URL");
-    }
-    const { rows } = await db.query(
-      `SELECT count(*)::int AS count,(SELECT project_max_team_size FROM event_config WHERE id=1) AS maximum FROM submissions WHERE repo_id=$1 AND status='active'`,
-      [id],
-    );
-    if (rows[0].maximum && rows[0].count > rows[0].maximum && !project.team_size_exception)
-      throw new BadRequestError("Project exceeds maximum team size");
-    const expectedKeys = new Map<string, Set<string>>();
-    for (const field of form.template) {
-      if (field.kind !== "file" && field.kind !== "images") continue;
-      const keys = responseFileKeys(project.responses[field.key]);
-      if (keys.length) expectedKeys.set(field.key, new Set(keys));
-    }
-    if (expectedKeys.size > 0) {
-      const pairs = [...expectedKeys].flatMap(([fieldKey, keys]) =>
-        [...keys].map((objectKey) => ({ fieldKey, objectKey })),
-      );
-      const owned = await db.query(
-        `SELECT p.field_key, count(DISTINCT pf.object_key)::int AS count
-           FROM unnest($2::text[], $3::text[]) AS p(field_key, object_key)
-           JOIN project_files pf
-             ON pf.repo_id=$1 AND pf.field_key=p.field_key AND pf.object_key=p.object_key
-          GROUP BY p.field_key`,
-        [id, pairs.map((pair) => pair.fieldKey), pairs.map((pair) => pair.objectKey)],
-      );
-      const ownedCounts = new Map<string, number>(
-        owned.rows.map((row: { field_key: string; count: number }) => [row.field_key, row.count]),
-      );
-      for (const [fieldKey, keys] of expectedKeys)
-        if ((ownedCounts.get(fieldKey) ?? 0) !== keys.size)
-          throw new BadRequestError("File does not belong to this project");
-    }
+    await assertGithubLinked(db, id, project.github_url);
+    assertVideoLinksValid(form.template, project.responses);
+    await assertTeamSizeAllowed(db, id, project.team_size_exception);
+    await assertAnsweredFilesOwned(db, id, form.template, project.responses);
     await db.query(
       `UPDATE repos SET submission_status='submitted',submitted_at=now(),submitted_via='native',locked_at=now(),lock_reason='native_submission' WHERE id=$1`,
       [id],
