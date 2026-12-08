@@ -57,7 +57,7 @@ const AVATAR_SIZE = 112;
 /** What sharing publishes: the one-to-one networking it is for, first. */
 const NOTICE = [
   {
-    icon: "qrcode.viewfinder",
+    icon: "wave.3.right",
     title: "networkingNoticeScanTitle",
     body: "networkingNoticeScanBody",
   },
