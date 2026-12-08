@@ -8,6 +8,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SignInReveal } from "@/components/sign-in-reveal";
 import "react-native-reanimated";
 
 import { AdaptiveFrame } from "@/components/adaptive-frame";
@@ -103,6 +104,7 @@ export default function RootLayout() {
       <LocaleProvider>
         <ApiModeProvider>
           <RootLayoutSession />
+          <SignInReveal />
           <AlertHost />
         </ApiModeProvider>
       </LocaleProvider>

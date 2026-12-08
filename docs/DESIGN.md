@@ -1721,22 +1721,29 @@ architecture: [`mobile.md`](./mobile.md).**
   module-scope `StyleSheet.create`. Text or icons on a tinted `…Surface` use the
   matching `on…Surface` token; the base tone is for a tinted mark on the
   ordinary page background.
-- Mobile authentication (H4) is one centered column: the app mark, the event,
-  the title, one card whose rows are the fields (`AuthFieldGroup`), a capsule
-  primary button with "Forgot password?" under it, and the account note at the
-  bottom. A whole row focuses its field, and focus only recolors the label, so
-  nothing shifts. Fields are uncontrolled (AutoFill and suggested passwords own
-  the text). Sign-in pairs `username`/`current-password` for the keychain; the
-  form scrolls so the keyboard never covers the button. Submit stays enabled,
-  missing values are reported in their row and the first one is focused, and a
-  refusal says whether credentials, verification or the connection failed.
-  Password reveal keeps a localized name and a 44-point target. Filled primary
-  actions and text links use the dedicated high-contrast mobile semantic pairs.
+- Mobile authentication (H4) shares the activity editor's language: the dark
+  category wash (`ActivityBackdrop`, in both appearances) with the app mark large
+  and faint in its corner, the event name as a leading title, one translucent
+  card whose rows are the fields (leading symbol, placeholder as the name), a
+  white capsule button, "Forgot password?" under it, and the account note at the
+  bottom. A whole row focuses its field and nothing shifts with focus or typing.
+  Fields are uncontrolled (AutoFill and suggested passwords own the text).
+  Sign-in pairs `username`/`current-password` for the keychain; the form scrolls
+  so the keyboard never covers the button. Submit stays enabled. Missing values
+  are reported in their row and the first one is focused. A refusal shows the
+  editor's `ErrorToast`, saying whether credentials, verification or the
+  connection failed; wrong credentials also turn both field symbols red until
+  typing. Each rejection shakes the card with an error haptic (no motion under
+  Reduce Motion). Password reveal keeps a localized name and a 44-point target.
+- **Signing in opens the app (H4).** The button spins while the request runs.
+  Once accepted it folds into a circle, becomes the mark's hexagon with a check,
+  and that hexagon opens as a hole onto the first screen, with one ripple. The
+  screen loads behind the cover, which waits for its data (6 s at most), so there
+  is no loading state after the transition. Reduce Motion crossfades.
 - **Onboarding is not a card to dismiss.** It takes the full screen, with no
   swipe, close button or Android back; only its own actions ("Later" included)
   leave it.
-- Password recovery follows the same task-first composition and inline error
-  pattern. Session restoration uses a neutral surface for the first 500 ms and
+- Password recovery follows the same composition and error handling. Session restoration uses a neutral surface for the first 500 ms and
   only presents a progress announcement when the operation is genuinely slow,
   preventing transient content and VoiceOver noise during normal launches.
 - A successfully authenticated account without role-derived mobile/event
@@ -1768,7 +1775,7 @@ architecture: [`mobile.md`](./mobile.md).**
 - **Delete** is quiet red text at the end of the form, with a native
   confirmation. After deleting, the screen of what was deleted closes too.
 - **A rejected save** shows `ErrorToast`: it drops in under the header buttons,
-  never over them, is announced, can be tapped away and leaves after 5 s. The
+  never over them, is announced, can be tapped or swiped up away and leaves after 5 s. The
   form keeps what was typed. Reduce Motion skips the entrance.
 - **Markdown** keeps space above a heading that follows text, in the editor too,
   and links over a dark backdrop are underlined in the label color.

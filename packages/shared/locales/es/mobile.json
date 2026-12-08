@@ -2,7 +2,6 @@
   "signInTitle": "Iniciar sesión",
   "signInSubtitle": "Todo lo que necesitas durante el evento.",
   "eventCompanionSubtitle": "Tu aplicación de apoyo durante el evento.",
-  "eventAccessTitle": "¿Aún no tienes acceso?",
   "eventAccessNotice": "Crea tu cuenta o revisa tu solicitud en {website}.",
   "mobileAccessDeniedTitle": "Sin acceso a la app del evento",
   "mobileAccessDenied": "Esta cuenta todavía no está habilitada para la app del evento. Revisa tu solicitud o tu cuenta en {website}.",

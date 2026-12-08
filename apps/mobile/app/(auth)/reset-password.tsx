@@ -1,18 +1,20 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useRef, useState } from "react";
-import { Text, type TextInput, View } from "react-native";
+import { useCallback, useRef, useState } from "react";
+import { type TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   AuthAlert,
   AuthButton,
   AuthField,
   AuthFieldGroup,
   AuthHeader,
+  AuthLink,
   AuthScreen,
 } from "@/components/auth-ui";
-import { PressableFeedback } from "@/components/pressable-feedback";
+import { ErrorToast, type FormError } from "@/components/error-toast";
 import { authClient } from "@/lib/auth-client";
 import { useLocale } from "@/lib/i18n";
-import { colors, type } from "@/theme";
+import { space } from "@/theme";
 
 export default function ResetPasswordScreen() {
   const router = useRouter();
@@ -27,7 +29,9 @@ export default function ResetPasswordScreen() {
   const confirm = useRef("");
   const [submitting, setSubmitting] = useState(false);
   const [updated, setUpdated] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<FormError | null>(null);
+  const dismissError = useCallback(() => setError(null), []);
+  const safe = useSafeAreaInsets();
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
 
@@ -48,10 +52,10 @@ export default function ResetPasswordScreen() {
     setError(null);
     try {
       const result = await authClient.resetPassword({ newPassword: password.current, token });
-      if (result.error) setError(t("resetLinkInvalid"));
+      if (result.error) setError({ message: t("resetLinkInvalid") });
       else setUpdated(true);
     } catch {
-      setError(t("resetLinkInvalid"));
+      setError({ message: t("resetLinkInvalid") });
     } finally {
       setSubmitting(false);
     }
@@ -59,10 +63,9 @@ export default function ResetPasswordScreen() {
 
   if (updated) {
     return (
-      <AuthScreen scrollable={false}>
+      <AuthScreen backdrop scrollable={false}>
         <AuthHeader
           align="leading"
-          context="hackOS"
           title={t("passwordUpdatedTitle")}
           description={t("passwordUpdated")}
         />
@@ -73,39 +76,29 @@ export default function ResetPasswordScreen() {
 
   return (
     <AuthScreen
+      backdrop
+      toast={
+        error ? (
+          <ErrorToast error={error} onDismiss={dismissError} top={safe.top + space.sm} />
+        ) : null
+      }
       footer={
-        <PressableFeedback
-          feedback="opacity"
-          accessibilityRole="link"
-          onPress={() => router.replace("/(auth)/sign-in")}
-          style={{ alignItems: "center", justifyContent: "center", minHeight: 44 }}
-        >
-          <Text
-            style={{
-              color: colors.interactiveText,
-              fontSize: type.subhead.fontSize,
-              fontWeight: "600",
-            }}
-          >
-            {t("backToSignIn")}
-          </Text>
-        </PressableFeedback>
+        <AuthLink label={t("backToSignIn")} onPress={() => router.replace("/(auth)/sign-in")} />
       }
     >
       <AuthHeader
         align="leading"
-        context="hackOS"
         title={t("setNewPassword")}
         description={t("newPasswordDescription")}
       />
       <View style={{ gap: 18 }}>
         {invalidLink ? <AuthAlert message={t("resetTokenMissing")} /> : null}
-        {error ? <AuthAlert message={error} /> : null}
         {!invalidLink ? (
           <>
             <AuthFieldGroup>
               <AuthField
                 key="password"
+                icon="lock"
                 inputRef={passwordRef}
                 label={t("newPassword")}
                 error={passwordError}
@@ -131,6 +124,7 @@ export default function ResetPasswordScreen() {
               />
               <AuthField
                 key="confirm"
+                icon="lock"
                 inputRef={confirmRef}
                 label={t("confirmPassword")}
                 error={confirmError}

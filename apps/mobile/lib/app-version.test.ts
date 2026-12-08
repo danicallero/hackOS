@@ -21,7 +21,7 @@ function versionLabel(commit: unknown, configuredVersion?: string) {
 }
 
 it("shows the short build commit next to the configured app version", () => {
-  expect(versionLabel("abcdef1234567890", "1.0.4")).toBe("v1.0.4 · abcdef1");
+  expect(versionLabel("abcdef1234567890", "1.0.4")).toBe("v1.0.4, abcdef1");
 });
 
 it("falls back to the native version when config or build metadata is unavailable", () => {

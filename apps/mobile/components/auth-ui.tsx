@@ -1,14 +1,17 @@
 import { Image } from "expo-image";
+import { StatusBar } from "expo-status-bar";
 import {
   Children,
   type ReactElement,
   type ReactNode,
   type RefObject,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import {
+  Animated,
   Keyboard,
   Pressable,
   ScrollView,
@@ -19,11 +22,15 @@ import {
   TouchableWithoutFeedback,
   View,
 } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { ActivityBackdrop } from "@/components/activity-hero";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
+import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { useAuthFrameExtra } from "@/lib/auth-frame";
+import { haptic } from "@/lib/haptics";
 import { colors, radius, space, type } from "@/theme";
 
 /**
@@ -49,25 +56,33 @@ export function AuthScreen({
   children,
   footer,
   scrollable = true,
+  backdrop = false,
+  toast,
 }: {
   children: ReactNode;
   footer?: ReactNode;
   scrollable?: boolean;
+  /** H4: the signed-out flow sits on the same dark wash as the activity editor. */
+  backdrop?: boolean;
+  /** Floats over a backdrop screen, outside what scrolls. */
+  toast?: ReactNode;
 }) {
   const safe = useSafeAreaInsets();
   const extra = useAuthFrameExtra();
   if (!scrollable) {
-    return (
+    const fixed = (
       <FixedAuthScreen extra={extra} footer={footer}>
         {children}
       </FixedAuthScreen>
     );
+    return backdrop ? <AuthBackdrop>{fixed}</AuthBackdrop> : fixed;
   }
   // The stack already pads the side column; "automatic" would inset the scroll content by the
   // horizontal safe area a second time (a foldable's column pushed the form far off-center), so
   // only the vertical safe area is added here.
-  return (
+  const form = (
     <ScrollView
+      alwaysBounceVertical={false}
       automaticallyAdjustKeyboardInsets
       contentInsetAdjustmentBehavior="never"
       contentContainerStyle={{
@@ -78,13 +93,49 @@ export function AuthScreen({
       }}
       keyboardDismissMode="interactive"
       keyboardShouldPersistTaps="handled"
-      style={{ backgroundColor: colors.background }}
+      style={{ backgroundColor: backdrop ? colors.transparent : colors.background }}
     >
       <View style={[formColumn, { flexGrow: 1 }]}>
-        <View style={{ flexGrow: 1, gap: 24 }}>{children}</View>
+        <View style={{ flexGrow: 1, gap: 28, justifyContent: "center" }}>{children}</View>
         <AuthFooter>{footer}</AuthFooter>
       </View>
     </ScrollView>
+  );
+  return backdrop ? (
+    <AuthBackdrop>
+      {form}
+      {toast}
+    </AuthBackdrop>
+  ) : (
+    form
+  );
+}
+
+/** The wash, with the app's mark large and faint in its corner. */
+function AuthBackdrop({ children }: { children: ReactNode }) {
+  return (
+    <InkContext.Provider value={BACKDROP_INK}>
+      <View style={{ flex: 1, overflow: "hidden" }}>
+        <StatusBar style="light" />
+        <ActivityBackdrop type="talk" dark rich />
+        <Image
+          accessible={false}
+          contentFit="contain"
+          source={require("@/assets/images/iso.svg")}
+          style={{
+            height: 330,
+            opacity: 0.09,
+            position: "absolute",
+            right: -100,
+            top: -30,
+            transform: [{ rotate: "-14deg" }],
+            width: 376,
+          }}
+          tintColor={colors.onBackdrop as string}
+        />
+        {children}
+      </View>
+    </InkContext.Provider>
   );
 }
 
@@ -101,8 +152,12 @@ function FixedAuthScreen({
   footer?: ReactNode;
   extra: { left: number; right: number };
 }) {
+  const ink = useInk();
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={{ backgroundColor: colors.background, flex: 1 }}>
+    <SafeAreaView
+      edges={["top", "bottom"]}
+      style={{ backgroundColor: ink.scheme ? colors.transparent : colors.background, flex: 1 }}
+    >
       <TouchableWithoutFeedback accessible={false} onPress={Keyboard.dismiss}>
         <View style={{ flex: 1, paddingBottom: 16, paddingTop: 24, ...authGutters(extra) }}>
           <View style={[formColumn, { flex: 1 }]}>
@@ -120,29 +175,18 @@ export function AuthHeader({
   description,
   context,
   icon,
-  mark = false,
   align = "center",
 }: {
   title: string;
   description?: string;
   context?: string;
   icon?: SymbolViewProps["name"];
-  /** The app's mark above the title. */
-  mark?: boolean;
   align?: "center" | "leading";
 }) {
+  const ink = useInk();
   const leading = align === "leading";
   return (
     <View style={{ alignItems: leading ? "flex-start" : "center", gap: 14 }}>
-      {mark ? (
-        <Image
-          accessible={false}
-          contentFit="contain"
-          source={require("@/assets/images/iso.svg")}
-          style={{ height: 72, marginBottom: 4, width: 82 }}
-          tintColor={colors.label as string}
-        />
-      ) : null}
       {icon ? (
         <View
           style={{
@@ -163,7 +207,7 @@ export function AuthHeader({
           <Text
             selectable
             style={{
-              color: colors.interactiveText,
+              color: ink.scheme ? ink.secondaryLabel : colors.interactiveText,
               fontSize: type.subhead.fontSize,
               fontWeight: "600",
               textAlign: leading ? "left" : "center",
@@ -176,7 +220,7 @@ export function AuthHeader({
           selectable
           accessibilityRole="header"
           style={{
-            color: colors.label,
+            color: ink.label,
             fontSize: leading ? type.largeTitle.fontSize : type.title.fontSize,
             fontWeight: "700",
             textAlign: leading ? "left" : "center",
@@ -188,7 +232,7 @@ export function AuthHeader({
           <Text
             selectable
             style={{
-              color: colors.secondaryLabel,
+              color: ink.secondaryLabel,
               fontSize: type.callout.fontSize,
               textAlign: leading ? "left" : "center",
             }}
@@ -202,53 +246,86 @@ export function AuthHeader({
 }
 
 /** The card the fields of one form share, ruled between rows. */
-export function AuthFieldGroup({ children }: { children: ReactNode }) {
+function useRejectionShake(rejections: number) {
+  const reducedMotion = useReducedMotion();
+  const [offset] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (!rejections) return;
+    void haptic("error");
+    if (reducedMotion) return;
+    Animated.sequence(
+      [-14, 12, -9, 6, -3, 0].map((toValue) =>
+        Animated.timing(offset, { duration: 55, toValue, useNativeDriver: true }),
+      ),
+    ).start();
+  }, [rejections, offset, reducedMotion]);
+  return offset;
+}
+
+const FIELD_TEXT_INSET = space.lg + 22 + space.md;
+
+export function AuthFieldGroup({
+  children,
+  rejections = 0,
+}: {
+  children: ReactNode;
+  /** Each new rejection shakes the card, like a wrong passcode. */
+  rejections?: number;
+}) {
+  const offset = useRejectionShake(rejections);
+  const ink = useInk();
   return (
-    <View
+    <Animated.View
       style={{
-        backgroundColor: colors.surface,
+        transform: [{ translateX: offset }],
+        backgroundColor: ink.card,
         borderCurve: "continuous",
         borderRadius: radius.container,
         overflow: "hidden",
       }}
     >
       {Children.toArray(children).map((child, index) => (
-        <View
-          key={(child as ReactElement).key}
-          style={
-            index > 0
-              ? { borderTopColor: colors.separator, borderTopWidth: StyleSheet.hairlineWidth }
-              : null
-          }
-        >
+        <View key={(child as ReactElement).key}>
+          {index > 0 ? (
+            <View
+              style={{
+                backgroundColor: ink.separator,
+                height: StyleSheet.hairlineWidth,
+                marginLeft: FIELD_TEXT_INSET,
+              }}
+            />
+          ) : null}
           {child}
         </View>
       ))}
-    </View>
+    </Animated.View>
   );
 }
 
 export function AuthField({
   label,
+  icon,
   inputRef,
   error,
+  invalid = false,
   showPasswordLabel,
   hidePasswordLabel,
   style,
-  onBlur,
-  onFocus,
   secureTextEntry,
   onChangeText,
   onEndEditing,
   ...props
 }: TextInputProps & {
   label: string;
+  icon: SymbolViewProps["name"];
   inputRef?: RefObject<TextInput | null>;
   error?: string | null;
+  /** Rejected by the server, which does not say which field was wrong. */
+  invalid?: boolean;
   showPasswordLabel?: string;
   hidePasswordLabel?: string;
 }) {
-  const [focused, setFocused] = useState(false);
+  const ink = useInk();
   const [passwordVisible, setPasswordVisible] = useState(false);
   const canRevealPassword = Boolean(secureTextEntry && showPasswordLabel && hidePasswordLabel);
   const fallbackRef = useRef<TextInput>(null);
@@ -264,52 +341,42 @@ export function AuthField({
     nativeRef.current?.setNativeProps({ text: typedText.current });
   }, [passwordVisible, nativeRef]);
 
-  const labelColor = error
-    ? colors.destructive
-    : focused
-      ? colors.interactiveText
-      : colors.secondaryLabel;
+  const errorColor = ink.scheme ? colors.onBackdropDestructive : colors.destructive;
 
   return (
-    // The whole row takes the tap; focus only recolors the label, so nothing ever shifts.
+    // The whole row takes the tap, and nothing in it moves with focus or typing.
     <Pressable
       accessible={false}
       onPress={() => nativeRef.current?.focus()}
-      style={{ flexDirection: "row", minHeight: 68, paddingLeft: space.lg }}
+      style={{ flexDirection: "row", minHeight: 56, paddingLeft: space.lg }}
     >
-      <View style={{ flex: 1, paddingTop: space.md }}>
-        <Text
-          accessibilityElementsHidden
-          importantForAccessibility="no"
-          style={{ color: labelColor, fontSize: type.footnote.fontSize, fontWeight: "600" }}
-        >
-          {label}
-        </Text>
+      <View style={{ justifyContent: "center", height: 56, marginRight: space.md, width: 22 }}>
+        <SymbolView
+          accessible={false}
+          name={icon}
+          size={19}
+          tintColor={error || invalid ? errorColor : ink.secondaryLabel}
+        />
+      </View>
+      <View style={{ flex: 1 }}>
         <TextInput
           ref={nativeRef}
           accessibilityLabel={label}
           accessibilityHint={error ?? undefined}
-          aria-invalid={Boolean(error)}
-          placeholderTextColor={colors.secondaryLabel}
-          selectionColor={colors.accent}
+          aria-invalid={Boolean(error) || invalid}
+          keyboardAppearance={ink.scheme}
+          placeholder={label}
+          placeholderTextColor={ink.tertiaryLabel}
+          selectionColor={ink.scheme ? ink.label : colors.accent}
           secureTextEntry={secureTextEntry && !passwordVisible}
           style={[
             {
-              color: colors.label,
+              color: ink.label,
               fontSize: type.body.fontSize,
-              minHeight: 40,
-              paddingVertical: space.sm,
+              minHeight: 56,
             },
             style,
           ]}
-          onBlur={(event) => {
-            setFocused(false);
-            onBlur?.(event);
-          }}
-          onFocus={(event) => {
-            setFocused(true);
-            onFocus?.(event);
-          }}
           onChangeText={(value) => {
             typedText.current = value;
             onChangeText?.(value);
@@ -325,7 +392,7 @@ export function AuthField({
             selectable
             accessibilityRole="alert"
             style={{
-              color: colors.destructive,
+              color: errorColor,
               fontSize: type.footnote.fontSize,
               paddingBottom: space.md,
             }}
@@ -351,7 +418,7 @@ export function AuthField({
             accessible={false}
             name={passwordVisible ? "eye.slash" : "eye"}
             size={20}
-            tintColor={colors.interactiveText}
+            tintColor={ink.secondaryLabel}
             weight="medium"
           />
         </Pressable>
@@ -361,12 +428,13 @@ export function AuthField({
 }
 
 export function AuthAlert({ message, testID }: { message: string; testID?: string }) {
+  const ink = useInk();
   return (
     <View
       accessibilityRole="alert"
       testID={testID}
       style={{
-        backgroundColor: colors.destructiveSurface,
+        backgroundColor: ink.scheme ? ink.card : colors.destructiveSurface,
         borderCurve: "continuous",
         borderRadius: radius.container,
         padding: 12,
@@ -374,7 +442,11 @@ export function AuthAlert({ message, testID }: { message: string; testID?: strin
     >
       <Text
         selectable
-        style={{ color: colors.onDestructiveSurface, fontSize: type.compact.fontSize }}
+        style={{
+          color: ink.scheme ? colors.onBackdropDestructive : colors.onDestructiveSurface,
+          fontSize: type.compact.fontSize,
+          textAlign: "center",
+        }}
       >
         {message}
       </Text>
@@ -395,6 +467,9 @@ export function AuthButton({
   busy?: boolean;
   testID?: string;
 }) {
+  const inverted = Boolean(useInk().scheme);
+  const background = inverted ? colors.onBackdrop : colors.primaryAction;
+  const foreground = inverted ? colors.onBackdropInverse : colors.primaryActionText;
   return (
     <PressableFeedback
       accessibilityLabel={label}
@@ -407,7 +482,7 @@ export function AuthButton({
       testID={testID}
       style={{
         alignItems: "center",
-        backgroundColor: colors.primaryAction,
+        backgroundColor: background,
         borderCurve: "continuous",
         borderRadius: radius.full,
         flexDirection: "row",
@@ -417,8 +492,37 @@ export function AuthButton({
         paddingHorizontal: space.lg,
       }}
     >
-      {busy ? <AppActivityIndicator color={colors.primaryActionText} /> : null}
-      <Text style={[type.body, { color: colors.primaryActionText, fontWeight: "700" }]}>
+      {busy ? <AppActivityIndicator color={foreground} /> : null}
+      <Text style={[type.body, { color: foreground, fontWeight: "700" }]}>{label}</Text>
+    </PressableFeedback>
+  );
+}
+
+/** A quiet text action of the signed-out flow. */
+export function AuthLink({
+  label,
+  onPress,
+  role = "link",
+}: {
+  label: string;
+  onPress: () => void;
+  role?: "link" | "button";
+}) {
+  const ink = useInk();
+  return (
+    <PressableFeedback
+      accessibilityRole={role}
+      feedback="opacity"
+      onPress={onPress}
+      style={{ alignSelf: "center", justifyContent: "center", minHeight: 44, paddingHorizontal: 4 }}
+    >
+      <Text
+        style={{
+          color: ink.scheme ? ink.secondaryLabel : colors.interactiveText,
+          fontSize: type.subhead.fontSize,
+          fontWeight: "600",
+        }}
+      >
         {label}
       </Text>
     </PressableFeedback>

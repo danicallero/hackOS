@@ -6,7 +6,7 @@ import {
 import MaskedView from "@react-native-masked-view/masked-view";
 import { type ColorValue, DynamicColorIOS, Platform, StyleSheet, View } from "react-native";
 import { SymbolView } from "@/components/symbol";
-import { activityKindSymbol } from "@/lib/schedule";
+import { activityKindSymbol } from "@/lib/activity-kind-symbol";
 
 type Mesh = readonly [string, string, string];
 
@@ -35,6 +35,14 @@ function mix(rgb: string, base: number, amount: number) {
   return `rgb(${channels.join(", ")})`;
 }
 
+/** The wash's colours at the top, at 55 % and at the bottom edge. */
+export function backdropStops(type: string | null, dark: boolean, rich = false) {
+  const [a, , c] = MESH[toActivityKind(type) ?? DEFAULT_ACTIVITY_KIND];
+  const base = dark ? 0 : 255;
+  const strengths = dark ? (rich ? [0.52, 0.44, 0.36] : [0.34, 0.24, 0.14]) : [0.3, 0.26, 0.18];
+  return [mix(a, base, strengths[0]), mix(c, base, strengths[1]), mix(c, base, strengths[2])];
+}
+
 /** H45: the whole page takes the category's colour, so its surfaces stand out from it. */
 export function ActivityBackdrop({
   type,
@@ -46,16 +54,14 @@ export function ActivityBackdrop({
   /** Keeps the hue to the bottom edge, for a dark surface that is all card and no photo. */
   rich?: boolean;
 }) {
-  const [a, , c] = MESH[toActivityKind(type) ?? DEFAULT_ACTIVITY_KIND];
-  const base = dark ? 0 : 255;
-  const strengths = dark ? (rich ? [0.52, 0.44, 0.36] : [0.34, 0.24, 0.14]) : [0.3, 0.26, 0.18];
+  const [top, middle, bottom] = backdropStops(type, dark, rich);
   return (
     <View
       pointerEvents="none"
       style={[
         StyleSheet.absoluteFill,
         {
-          experimental_backgroundImage: `linear-gradient(to bottom, ${mix(a, base, strengths[0])} 0%, ${mix(c, base, strengths[1])} 55%, ${mix(c, base, strengths[2])} 100%)`,
+          experimental_backgroundImage: `linear-gradient(to bottom, ${top} 0%, ${middle} 55%, ${bottom} 100%)`,
         },
       ]}
     />

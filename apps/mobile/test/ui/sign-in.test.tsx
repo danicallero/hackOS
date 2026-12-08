@@ -53,7 +53,6 @@ jest.mock("@/lib/i18n", () => ({
         emailLabel: "Email",
         emailPlaceholder: "name@example.com",
         emailRequired: "Enter your email.",
-        eventAccessTitle: "Need access?",
         eventAccessNotice: "Event access",
         eventCompanionSubtitle: "Event companion",
         forgotPassword: "Forgot password?",
@@ -188,7 +187,7 @@ describe("native sign-in UI contract", () => {
     // Native fields own their text: a controlled value would let a re-render erase AutoFill.
     expect(email.props.value).toBeUndefined();
     expect(password.props.value).toBeUndefined();
-    expect(email).not.toHaveProp("placeholder");
+    expect(email).toHaveProp("placeholder", "Email");
 
     await user.press(screen.getByRole("button", { name: "Show password" }));
 

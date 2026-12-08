@@ -117,6 +117,7 @@ const ANDROID_SYMBOL_NAMES = {
   "list.bullet": "list",
   "list.bullet.rectangle": "list_alt",
   "list.bullet.rectangle.fill": "list_alt",
+  lock: "lock",
   "lock.fill": "lock",
   magnifyingglass: "search",
   gamecontroller: "sports_esports",

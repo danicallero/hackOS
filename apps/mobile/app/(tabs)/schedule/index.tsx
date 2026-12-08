@@ -87,6 +87,7 @@ import {
   upsertScheduleItem,
 } from "@/lib/schedule";
 import { fixedScrollHeaderOptions, screenTitleElement } from "@/lib/screen-header-options";
+import { markFirstScreenReady } from "@/lib/sign-in-reveal";
 import { canManageSchedule } from "@/lib/tabs";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useCachedApi } from "@/lib/use-cached-api";
@@ -192,6 +193,9 @@ export default function ScheduleScreen() {
     [data, language],
   );
   const notifications = useScheduleNotifications(items);
+  useEffect(() => {
+    if (!loading) markFirstScreenReady();
+  }, [loading]);
 
   const [selectedKinds, setSelectedKinds] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
