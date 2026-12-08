@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { TemplateField } from "@hackos/shared/forms";
 import type { Queryable } from "../../db/pool.js";
-import { BadRequestError, ConflictError } from "../../lib/errors.js";
+import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.js";
 
 /** H11/H16: called inside the form's save transaction, after locking its owner. */
 export async function syncFieldLibraries(
@@ -102,6 +102,31 @@ export async function replaceLibraryAnswers(
     );
 }
 
+const answersLibrary = (field: TemplateField, responses: Record<string, unknown>) =>
+  field.kind === "library" && Boolean(field.library_id) && responses[field.key] != null;
+
+/** One lookup for every library instead of two per field. */
+async function readLibraryCatalogs(db: Queryable, libraryIds: string[], userId: number) {
+  const existing = new Set<string>();
+  const namesByLibrary = new Map<string, Set<string>>();
+  if (libraryIds.length === 0) return { existing, namesByLibrary };
+  const { rows: libraries } = await db.query(
+    `SELECT id FROM form_libraries WHERE id=ANY($1::uuid[])`,
+    [libraryIds],
+  );
+  for (const row of libraries) existing.add(row.id as string);
+  const { rows: valueRows } = await db.query(
+    `SELECT library_id, name FROM form_library_values WHERE library_id=ANY($1::uuid[]) AND is_test_account=(SELECT is_test_account FROM users WHERE id=$2)`,
+    [libraryIds, userId],
+  );
+  for (const row of valueRows) {
+    const names = namesByLibrary.get(row.library_id as string) ?? new Set<string>();
+    names.add(row.name as string);
+    namesByLibrary.set(row.library_id as string, names);
+  }
+  return { existing, namesByLibrary };
+}
+
 /** H11/H16: accepting answers never creates catalog entries implicitly. */
 export async function validateLibraryAnswers(
   db: Queryable,
@@ -109,44 +134,92 @@ export async function validateLibraryAnswers(
   responses: Record<string, unknown>,
   userId: number,
 ) {
-  const libraryIds = [
-    ...new Set(
-      fields.flatMap((field) =>
-        field.kind === "library" && field.library_id && responses[field.key] != null
-          ? [field.library_id]
-          : [],
-      ),
-    ),
-  ];
-  // One lookup for every library instead of two per field.
-  const existing = new Set<string>();
-  const namesByLibrary = new Map<string, Set<string>>();
-  if (libraryIds.length) {
-    const { rows: libraries } = await db.query(
-      `SELECT id FROM form_libraries WHERE id=ANY($1::uuid[])`,
-      [libraryIds],
-    );
-    for (const row of libraries) existing.add(row.id as string);
-    const { rows: valueRows } = await db.query(
-      `SELECT library_id, name FROM form_library_values WHERE library_id=ANY($1::uuid[]) AND is_test_account=(SELECT is_test_account FROM users WHERE id=$2)`,
-      [libraryIds, userId],
-    );
-    for (const row of valueRows) {
-      const names = namesByLibrary.get(row.library_id as string) ?? new Set<string>();
-      names.add(row.name as string);
-      namesByLibrary.set(row.library_id as string, names);
-    }
-  }
-  for (const field of fields) {
-    if (field.kind !== "library" || !field.library_id || responses[field.key] == null) continue;
+  const answered = fields.filter((field) => answersLibrary(field, responses));
+  const libraryIds = [...new Set(answered.map((field) => field.library_id as string))];
+  const { existing, namesByLibrary } = await readLibraryCatalogs(db, libraryIds, userId);
+  for (const field of answered) {
     const answers = responses[field.key];
     if (!Array.isArray(answers) || answers.some((value) => typeof value !== "string"))
       throw new BadRequestError("Invalid library answer");
-    if (!existing.has(field.library_id)) continue; // Historical form versions retain answers after their catalog is retired.
-    const names = namesByLibrary.get(field.library_id);
+    const libraryId = field.library_id as string;
+    if (!existing.has(libraryId)) continue; // Historical form versions retain answers after their catalog is retired.
+    const names = namesByLibrary.get(libraryId);
     if (answers.some((value) => !names?.has(value)))
       throw new ConflictError("Library values have changed; reload the form");
   }
+}
+
+type LibraryRef = Parameters<typeof replaceLibraryAnswers>[1];
+type LibraryValueRow = { id: number; name: string };
+export interface LibraryCuration {
+  renames: { id: number; name: string }[];
+  deleteIds: number[];
+  merge?: { sourceIds: number[]; targetId: number };
+}
+
+const valueById = (rows: LibraryValueRow[], id: number) => rows.find((row) => row.id === id);
+
+async function renameLibraryValue(
+  db: Queryable,
+  library: LibraryRef,
+  rows: LibraryValueRow[],
+  item: { id: number; name: string },
+) {
+  const lowered = item.name.toLocaleLowerCase();
+  if (rows.some((other) => other.id !== item.id && other.name.toLocaleLowerCase() === lowered))
+    throw new BadRequestError(
+      "Merge duplicate library values instead of renaming them to the same name",
+    );
+  const existing = valueById(rows, item.id) as LibraryValueRow;
+  await replaceLibraryAnswers(db, library, existing.name, item.name);
+  await db.query(`UPDATE form_library_values SET name=$2 WHERE id=$1`, [item.id, item.name]);
+  existing.name = item.name;
+}
+
+async function mergeLibraryValues(
+  db: Queryable,
+  library: LibraryRef,
+  rows: LibraryValueRow[],
+  merge: { sourceIds: number[]; targetId: number },
+  deleting: Set<number>,
+) {
+  if (merge.sourceIds.includes(merge.targetId) || deleting.has(merge.targetId))
+    throw new BadRequestError("Choose a retained value for merging");
+  const target = valueById(rows, merge.targetId) as LibraryValueRow;
+  for (const id of merge.sourceIds) {
+    await replaceLibraryAnswers(
+      db,
+      library,
+      (valueById(rows, id) as LibraryValueRow).name,
+      target.name,
+    );
+    deleting.add(id);
+  }
+}
+
+/** H11/H16: renames, merges and deletions of one catalog's values; returns the rows as they were. */
+export async function curateLibraryValues(
+  db: Queryable,
+  library: LibraryRef,
+  rows: LibraryValueRow[],
+  request: LibraryCuration,
+): Promise<LibraryValueRow[]> {
+  const ids = [
+    ...request.renames.map((item) => item.id),
+    ...request.deleteIds,
+    ...(request.merge ? [request.merge.targetId, ...request.merge.sourceIds] : []),
+  ];
+  if (ids.some((id) => !valueById(rows, id))) throw new NotFoundError("Library value not found");
+  const before = structuredClone(rows.filter((row) => ids.includes(row.id)));
+  for (const item of request.renames) await renameLibraryValue(db, library, rows, item);
+  const deleting = new Set(request.deleteIds);
+  if (request.merge) await mergeLibraryValues(db, library, rows, request.merge, deleting);
+  for (const id of request.deleteIds) {
+    await replaceLibraryAnswers(db, library, (valueById(rows, id) as LibraryValueRow).name, null);
+  }
+  if (deleting.size)
+    await db.query(`DELETE FROM form_library_values WHERE id=ANY($1::int[])`, [[...deleting]]);
+  return before;
 }
 
 /** H11: retiring a required catalog must not strand a draft on an unanswerable question. */

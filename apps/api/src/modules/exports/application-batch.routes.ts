@@ -2,7 +2,7 @@ import type { Readable } from "node:stream";
 import { sponsorShareKey } from "@hackos/shared/applications";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { ZipArchive } from "archiver";
-import type { FastifyInstance } from "fastify";
+import type { FastifyBaseLogger, FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { pool } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
@@ -337,6 +337,40 @@ function formatLibraryAnswer(
   return names.get(id) ?? String(value);
 }
 
+interface AnswerContext {
+  row: ApplicationExportRow;
+  field: TemplateField;
+  value: unknown;
+  language: ExportLanguage;
+  documents: ExportDocumentScope;
+  libraryValues: LibraryValues;
+}
+
+const plainAnswer = (value: unknown): unknown =>
+  typeof value === "object" ? JSON.stringify(value) : value;
+
+const CHECKBOX_LABELS: Record<ExportLanguage, { yes: string; no: string }> = {
+  en: { yes: "Yes", no: "No" },
+  es: { yes: "Sí", no: "No" },
+  gl: { yes: "Si", no: "Non" },
+};
+
+const optionAnswer = (c: AnswerContext) => optionLabel(c.field, c.value, c.language);
+const libraryAnswer = (c: AnswerContext) => formatLibraryAnswer(c.field, c.value, c.libraryValues);
+
+const ANSWER_FORMATTERS: Partial<Record<TemplateField["kind"], (c: AnswerContext) => unknown>> = {
+  file: (c) => formatFileAnswer(c.row, c.field, c.value, c.documents),
+  select: optionAnswer,
+  multiselect: optionAnswer,
+  university: libraryAnswer,
+  degree: libraryAnswer,
+  city: (c) => cityText(c.value),
+  checkbox: (c) =>
+    typeof c.value === "boolean"
+      ? CHECKBOX_LABELS[c.language][c.value ? "yes" : "no"]
+      : plainAnswer(c.value),
+};
+
 function formatAnswer(
   row: ApplicationExportRow,
   field: TemplateField,
@@ -346,27 +380,10 @@ function formatAnswer(
 ): unknown {
   const value = row.responses[field.key];
   if (value === null || value === undefined) return "";
-
-  switch (field.kind) {
-    case "file":
-      return formatFileAnswer(row, field, value, documents);
-    case "select":
-    case "multiselect":
-      return optionLabel(field, value, language);
-    case "university":
-    case "degree":
-      return formatLibraryAnswer(field, value, libraryValues);
-    case "city":
-      return cityText(value);
-    case "checkbox":
-      if (typeof value === "boolean") {
-        return value
-          ? { en: "Yes", es: "Sí", gl: "Si" }[language]
-          : { en: "No", es: "No", gl: "Non" }[language];
-      }
-      break;
-  }
-  return typeof value === "object" ? JSON.stringify(value) : value;
+  const format = ANSWER_FORMATTERS[field.kind];
+  return format
+    ? format({ row, field, value, language, documents, libraryValues })
+    : plainAnswer(value);
 }
 
 async function loadLibraryValues(
@@ -409,6 +426,113 @@ async function loadLibraryValues(
   };
 }
 
+type FormSnapshot = { version: number; fields: TemplateField[] };
+type RenameEvent = {
+  entity_id: string;
+  version: string;
+  changes: Array<{ from: string; to: string }>;
+};
+
+async function readFormHistory(ids: number[]) {
+  const [{ rows: versions }, { rows: renames }] = await Promise.all([
+    pool.query<{ application_id: number; version: number; template: unknown }>(
+      `SELECT application_id, version, template
+         FROM application_form_versions
+        WHERE application_id = ANY($1::integer[])
+        ORDER BY application_id, version DESC`,
+      [ids],
+    ),
+    pool.query<RenameEvent>(
+      `SELECT entity_id, "after" ->> 'formVersion' AS version,
+              "after" -> 'fieldRenames' AS changes
+         FROM audit_log
+        WHERE entity_type = 'application' AND action = 'updated'
+          AND entity_id = ANY($1::text[])
+          AND jsonb_typeof("after" -> 'fieldRenames') = 'array'
+        ORDER BY id DESC`,
+      [ids.map(String)],
+    ),
+  ]);
+  return { versions, renames };
+}
+
+/** Historical versions contribute fields the current template no longer has. */
+function indexFormSnapshots(
+  byId: Map<number, ApplicationDefinition>,
+  versions: Array<{ application_id: number; version: number; template: unknown }>,
+): Map<number, FormSnapshot[]> {
+  const snapshots = new Map<number, FormSnapshot[]>();
+  for (const version of versions) {
+    const definition = byId.get(version.application_id);
+    if (!definition) continue;
+    const fields = asTemplate(version.template);
+    const history = snapshots.get(definition.id) ?? [];
+    history.push({ version: version.version, fields });
+    snapshots.set(definition.id, history);
+    for (const field of fields) {
+      if (!definition.fields.has(field.key)) definition.fields.set(field.key, field);
+    }
+  }
+  return snapshots;
+}
+
+/** A reused key can represent a different question, so such a rename keeps both columns. */
+function keyWasReused(
+  history: FormSnapshot[],
+  oldField: TemplateField,
+  newField: TemplateField,
+  version: number,
+): boolean {
+  return history.some((snapshot) =>
+    snapshot.fields.some(
+      ({ key }) =>
+        (key === oldField.key && snapshot.version >= version) ||
+        (key === newField.key && snapshot.version < version),
+    ),
+  );
+}
+
+function resolveRename(
+  event: RenameEvent,
+  change: { from: string; to: string } | undefined,
+  removed: TemplateField[],
+  added: TemplateField[],
+): { oldField?: TemplateField; newField?: TemplateField } {
+  // H56: older audits redacted the pair. A single recorded rename can
+  // still be resolved when the snapshots have exactly one removed and added key.
+  const canResolveRedacted =
+    event.changes.length === 1 &&
+    removed.length === 1 &&
+    added.length === 1 &&
+    change?.from === "[private]" &&
+    change?.to === "[private]";
+  return canResolveRedacted
+    ? { oldField: removed[0], newField: added[0] }
+    : {
+        oldField: removed.find(({ key }) => key === change?.from),
+        newField: added.find(({ key }) => key === change?.to),
+      };
+}
+
+function applyRenameEvent(
+  definition: ApplicationDefinition,
+  history: FormSnapshot[],
+  event: RenameEvent,
+): void {
+  const version = Number(event.version);
+  const before = history.find((snapshot) => snapshot.version === version - 1)?.fields;
+  const after = history.find((snapshot) => snapshot.version === version)?.fields;
+  if (!before || !after) return;
+  const removed = before.filter((old) => !after.some(({ key }) => key === old.key));
+  const added = after.filter((next) => !before.some(({ key }) => key === next.key));
+  for (const change of event.changes) {
+    const { oldField, newField } = resolveRename(event, change, removed, added);
+    if (!oldField || !newField || oldField.kind !== newField.kind) continue;
+    if (keyWasReused(history, oldField, newField, version)) continue;
+    definition.aliases.set(oldField.key, definition.aliases.get(newField.key) ?? newField.key);
+  }
+}
+
 async function loadApplicationDefinitions(
   applicationIds?: number[],
 ): Promise<ApplicationDefinition[]> {
@@ -427,82 +551,12 @@ async function loadApplicationDefinitions(
   }));
   const byId = new Map(definitions.map((definition) => [definition.id, definition]));
 
-  const ids = definitions.map(({ id }) => id);
-  const [{ rows: versions }, { rows: renames }] = await Promise.all([
-    pool.query<{ application_id: number; version: number; template: unknown }>(
-      `SELECT application_id, version, template
-         FROM application_form_versions
-        WHERE application_id = ANY($1::integer[])
-        ORDER BY application_id, version DESC`,
-      [ids],
-    ),
-    pool.query<{
-      entity_id: string;
-      version: string;
-      changes: Array<{ from: string; to: string }>;
-    }>(
-      `SELECT entity_id, "after" ->> 'formVersion' AS version,
-              "after" -> 'fieldRenames' AS changes
-         FROM audit_log
-        WHERE entity_type = 'application' AND action = 'updated'
-          AND entity_id = ANY($1::text[])
-          AND jsonb_typeof("after" -> 'fieldRenames') = 'array'
-        ORDER BY id DESC`,
-      [ids.map(String)],
-    ),
-  ]);
-  const snapshots = new Map<number, Array<{ version: number; fields: TemplateField[] }>>();
-  for (const version of versions) {
-    const definition = byId.get(version.application_id);
-    if (!definition) continue;
-    const fields = asTemplate(version.template);
-    const history = snapshots.get(definition.id) ?? [];
-    history.push({ version: version.version, fields });
-    snapshots.set(definition.id, history);
-    for (const field of fields) {
-      if (!definition.fields.has(field.key)) definition.fields.set(field.key, field);
-    }
-  }
-
+  const { versions, renames } = await readFormHistory(definitions.map(({ id }) => id));
+  const snapshots = indexFormSnapshots(byId, versions);
   for (const event of renames) {
     const definition = byId.get(Number(event.entity_id));
     const history = snapshots.get(Number(event.entity_id));
-    if (!definition || !history) continue;
-    const version = Number(event.version);
-    const before = history.find((snapshot) => snapshot.version === version - 1)?.fields;
-    const after = history.find((snapshot) => snapshot.version === version)?.fields;
-    if (!before || !after) continue;
-
-    const removed = before.filter((old) => !after.some(({ key }) => key === old.key));
-    const added = after.filter((next) => !before.some(({ key }) => key === next.key));
-    for (const change of event.changes) {
-      // H56: older audits redacted the pair. A single recorded rename can
-      // still be resolved when the snapshots have exactly one removed and added key.
-      const canResolveRedacted =
-        event.changes.length === 1 &&
-        removed.length === 1 &&
-        added.length === 1 &&
-        change?.from === "[private]" &&
-        change?.to === "[private]";
-      const oldField = canResolveRedacted
-        ? removed[0]
-        : removed.find(({ key }) => key === change?.from);
-      const newField = canResolveRedacted ? added[0] : added.find(({ key }) => key === change?.to);
-      if (!oldField || !newField || oldField.kind !== newField.kind) continue;
-      // A reused key can represent a different question. Keep both columns then.
-      if (
-        history.some((snapshot) =>
-          snapshot.fields.some(
-            ({ key }) =>
-              (key === oldField.key && snapshot.version >= version) ||
-              (key === newField.key && snapshot.version < version),
-          ),
-        )
-      )
-        continue;
-      const canonical = definition.aliases.get(newField.key) ?? newField.key;
-      definition.aliases.set(oldField.key, canonical);
-    }
+    if (definition && history) applyRenameEvent(definition, history, event);
   }
   return definitions;
 }
@@ -518,6 +572,61 @@ function catalogField(field: TemplateField): CatalogField {
   };
 }
 
+function normalizeStaticField(
+  requested: ApplicationExportField,
+  catalog: StaticFieldDefinition[],
+  source: "Profile" | "Metadata",
+): NormalizedField {
+  if (requested.application_id !== undefined) {
+    throw new BadRequestError(`${source} fields cannot include an application_id`);
+  }
+  const definition = catalog.find((field) => field.key === requested.key);
+  if (!definition) {
+    throw new BadRequestError(`Unknown ${source.toLowerCase()} field '${requested.key}'`);
+  }
+  return { ...requested, label: definition.label, header: requested.key };
+}
+
+function normalizeAnswerField(
+  requested: ApplicationExportField,
+  applicationById: Map<number, ApplicationDefinition>,
+): NormalizedField {
+  if (requested.application_id === undefined) {
+    throw new BadRequestError("Answer fields require an application_id");
+  }
+  const application = applicationById.get(requested.application_id);
+  const definition = application?.fields.get(requested.key);
+  if (!application || !definition) {
+    throw new BadRequestError(
+      `Unknown answer field '${requested.key}' for application ${requested.application_id}`,
+    );
+  }
+  return {
+    ...requested,
+    applicationId: application.id,
+    applicationName: application.name,
+    label: definition.label,
+    definition,
+    previousKeys: [...application.aliases]
+      .filter(([, canonical]) => canonical === requested.key)
+      .map(([previous]) => previous),
+    header: requested.key,
+  };
+}
+
+function normalizeRequestedField(
+  requested: ApplicationExportField,
+  applicationById: Map<number, ApplicationDefinition>,
+): NormalizedField {
+  if (requested.source === "profile") {
+    return normalizeStaticField(requested, PROFILE_FIELDS, "Profile");
+  }
+  if (requested.source === "metadata") {
+    return normalizeStaticField(requested, METADATA_FIELDS, "Metadata");
+  }
+  return normalizeAnswerField(requested, applicationById);
+}
+
 function normalizeFields(
   requestedFields: ApplicationExportField[],
   applications: ApplicationDefinition[],
@@ -529,54 +638,7 @@ function normalizeFields(
     const identifier = `${requested.source}:${requested.application_id ?? ""}:${requested.key}`;
     if (seen.has(identifier)) throw new BadRequestError("Export fields cannot be duplicated");
     seen.add(identifier);
-
-    if (requested.source === "profile") {
-      if (requested.application_id !== undefined) {
-        throw new BadRequestError("Profile fields cannot include an application_id");
-      }
-      const definition = PROFILE_FIELDS.find((field) => field.key === requested.key);
-      if (!definition) throw new BadRequestError(`Unknown profile field '${requested.key}'`);
-      return {
-        ...requested,
-        label: definition.label,
-        header: requested.key,
-      };
-    }
-
-    if (requested.source === "metadata") {
-      if (requested.application_id !== undefined) {
-        throw new BadRequestError("Metadata fields cannot include an application_id");
-      }
-      const definition = METADATA_FIELDS.find((field) => field.key === requested.key);
-      if (!definition) throw new BadRequestError(`Unknown metadata field '${requested.key}'`);
-      return {
-        ...requested,
-        label: definition.label,
-        header: requested.key,
-      };
-    }
-
-    if (requested.application_id === undefined) {
-      throw new BadRequestError("Answer fields require an application_id");
-    }
-    const application = applicationById.get(requested.application_id);
-    const definition = application?.fields.get(requested.key);
-    if (!application || !definition) {
-      throw new BadRequestError(
-        `Unknown answer field '${requested.key}' for application ${requested.application_id}`,
-      );
-    }
-    return {
-      ...requested,
-      applicationId: application.id,
-      applicationName: application.name,
-      label: definition.label,
-      definition,
-      previousKeys: [...application.aliases]
-        .filter(([, canonical]) => canonical === requested.key)
-        .map(([previous]) => previous),
-      header: requested.key,
-    };
+    return normalizeRequestedField(requested, applicationById);
   });
 
   const counts = new Map<string, number>();
@@ -664,6 +726,36 @@ async function buildRows(
   );
 }
 
+function documentCandidate(
+  row: ApplicationExportRow,
+  field: TemplateField,
+  fileKey: string,
+  anonymous: boolean,
+): DocumentCandidate {
+  const originalName = safeSegment(fileNameFromKey(fileKey));
+  // Uploaded file names often carry the applicant's name, so they are dropped too.
+  const extension = originalName.includes(".") ? `.${originalName.split(".").pop()}` : "";
+  const archivePath = anonymous
+    ? `documents/application-${row.application_id}/${row.response_id}/` +
+      `${safeSegment(field.key)}${safeSegment(extension)}`
+    : `documents/application-${row.application_id}/` +
+      `${row.response_id}-${safeSegment(row.email)}/` +
+      `${safeSegment(field.key)}-${originalName}`;
+  return {
+    fileKey,
+    responseId: row.response_id,
+    userId: row.user_id,
+    email: row.email,
+    applicationId: row.application_id,
+    fieldKey: field.key,
+    archivePath,
+  };
+}
+
+function sharedWithConsent(row: ApplicationExportRow, field: TemplateField): boolean {
+  return Boolean(field.shareable_with_sponsors) && hasSponsorConsent(row, field.key);
+}
+
 function documentsForRows(
   rows: ApplicationExportRow[],
   scope: Exclude<ExportDocumentScope, "none">,
@@ -673,35 +765,81 @@ function documentsForRows(
   for (const row of rows) {
     for (const field of responseTemplate(row)) {
       if (field.kind !== "file") continue;
-      if (
-        scope === "shared" &&
-        (!field.shareable_with_sponsors || !hasSponsorConsent(row, field.key))
-      ) {
-        continue;
-      }
+      if (scope === "shared" && !sharedWithConsent(row, field)) continue;
       const fileKey = row.responses[field.key];
       if (typeof fileKey !== "string" || fileKey.length === 0) continue;
-      const originalName = safeSegment(fileNameFromKey(fileKey));
-      // Uploaded file names often carry the applicant's name, so they are dropped too.
-      const extension = originalName.includes(".") ? `.${originalName.split(".").pop()}` : "";
-      const archivePath = anonymous
-        ? `documents/application-${row.application_id}/${row.response_id}/` +
-          `${safeSegment(field.key)}${safeSegment(extension)}`
-        : `documents/application-${row.application_id}/` +
-          `${row.response_id}-${safeSegment(row.email)}/` +
-          `${safeSegment(field.key)}-${originalName}`;
-      candidates.push({
-        fileKey,
-        responseId: row.response_id,
-        userId: row.user_id,
-        email: row.email,
-        applicationId: row.application_id,
-        fieldKey: field.key,
-        archivePath,
-      });
+      candidates.push(documentCandidate(row, field, fileKey, anonymous));
     }
   }
   return candidates;
+}
+
+function validateExportRequest(body: ApplicationExportRequest) {
+  const uniqueStatuses = [...new Set(body.statuses)];
+  if (uniqueStatuses.length !== body.statuses.length) {
+    throw new BadRequestError("Export statuses cannot be duplicated");
+  }
+  // Keep this check close to the route so a future schema change cannot
+  // silently widen the SQL enum cast below.
+  if (uniqueStatuses.some((status) => !APPLICATION_EXPORT_STATUSES.includes(status))) {
+    throw new BadRequestError("Unknown application response status");
+  }
+  const applicationIds = body.application_ids && [...new Set(body.application_ids)];
+  if (applicationIds && applicationIds.length !== body.application_ids?.length) {
+    throw new BadRequestError("Application selections cannot be duplicated");
+  }
+  const responseIds = body.response_ids && [...new Set(body.response_ids)];
+  if (body.exclude_personal_data) assertNoPersonalDataFields(body.fields);
+  return { uniqueStatuses, applicationIds, responseIds };
+}
+
+function assertNoPersonalDataFields(fields: ApplicationExportField[]): void {
+  const personal = fields.find((field) => PERSONAL_DATA_FIELDS.has(`${field.source}:${field.key}`));
+  if (personal) {
+    throw new BadRequestError(
+      `Field '${personal.key}' holds personal data and cannot be exported without personal data`,
+    );
+  }
+}
+
+async function partitionReadableDocuments(documents: DocumentCandidate[]) {
+  const readableDocuments: DocumentCandidate[] = [];
+  const failures: ExportFailure[] = [];
+  for (const document of documents) {
+    if (await objectExists(document.fileKey)) {
+      readableDocuments.push(document);
+    } else {
+      failures.push({
+        responseId: document.responseId,
+        userId: document.userId,
+        email: document.email,
+        applicationId: document.applicationId,
+        fieldKey: document.fieldKey,
+      });
+    }
+  }
+  return { readableDocuments, failures };
+}
+
+async function appendDocuments(
+  archive: ZipArchive,
+  documents: DocumentCandidate[],
+  log: FastifyBaseLogger,
+): Promise<void> {
+  for (const document of documents) {
+    try {
+      const object = await getObject(document.fileKey);
+      if (object.Body)
+        // Uploads are already compressed formats (PDF, images): storing them
+        // skips a pointless level-9 deflate that dominates large exports.
+        archive.append(object.Body as Readable, { name: document.archivePath, store: true });
+    } catch (error) {
+      log.warn(
+        { error, fileKey: document.fileKey, responseId: document.responseId },
+        "application-batch-export: skipped a file that could not be read",
+      );
+    }
+  }
 }
 
 /** H56: configurable multi-application export. The response CSV is selected
@@ -757,31 +895,7 @@ export function registerApplicationBatchExportRoutes(app: FastifyInstance): void
     },
     async (req, reply) => {
       const body = req.body as ApplicationExportRequest;
-      const uniqueStatuses = [...new Set(body.statuses)];
-      if (uniqueStatuses.length !== body.statuses.length) {
-        throw new BadRequestError("Export statuses cannot be duplicated");
-      }
-      // Keep this check close to the route so a future schema change cannot
-      // silently widen the SQL enum cast below.
-      if (uniqueStatuses.some((status) => !APPLICATION_EXPORT_STATUSES.includes(status))) {
-        throw new BadRequestError("Unknown application response status");
-      }
-      const applicationIds = body.application_ids && [...new Set(body.application_ids)];
-      if (applicationIds && applicationIds.length !== body.application_ids?.length) {
-        throw new BadRequestError("Application selections cannot be duplicated");
-      }
-
-      const responseIds = body.response_ids && [...new Set(body.response_ids)];
-      if (body.exclude_personal_data) {
-        const personal = body.fields.find((field) =>
-          PERSONAL_DATA_FIELDS.has(`${field.source}:${field.key}`),
-        );
-        if (personal) {
-          throw new BadRequestError(
-            `Field '${personal.key}' holds personal data and cannot be exported without personal data`,
-          );
-        }
-      }
+      const { uniqueStatuses, applicationIds, responseIds } = validateExportRequest(body);
 
       const applications = await loadApplicationDefinitions(applicationIds);
       const fields = normalizeFields(body.fields, applications);
@@ -802,21 +916,7 @@ export function registerApplicationBatchExportRoutes(app: FastifyInstance): void
         body.documents === "none"
           ? []
           : documentsForRows(rows, body.documents, body.exclude_personal_data);
-      const readableDocuments: DocumentCandidate[] = [];
-      const failures: ExportFailure[] = [];
-      for (const document of documents) {
-        if (await objectExists(document.fileKey)) {
-          readableDocuments.push(document);
-        } else {
-          failures.push({
-            responseId: document.responseId,
-            userId: document.userId,
-            email: document.email,
-            applicationId: document.applicationId,
-            fieldKey: document.fieldKey,
-          });
-        }
-      }
+      const { readableDocuments, failures } = await partitionReadableDocuments(documents);
 
       await auditMany(
         pool,
@@ -863,20 +963,7 @@ export function registerApplicationBatchExportRoutes(app: FastifyInstance): void
       const sent = reply.send(archive);
       try {
         archive.append(toCsv(headers, csvRows), { name: "applications.csv" });
-        for (const document of readableDocuments) {
-          try {
-            const object = await getObject(document.fileKey);
-            if (object.Body)
-              // Uploads are already compressed formats (PDF, images): storing them
-              // skips a pointless level-9 deflate that dominates large exports.
-              archive.append(object.Body as Readable, { name: document.archivePath, store: true });
-          } catch (error) {
-            req.log.warn(
-              { error, fileKey: document.fileKey, responseId: document.responseId },
-              "application-batch-export: skipped a file that could not be read",
-            );
-          }
-        }
+        await appendDocuments(archive, readableDocuments, req.log);
         await archive.finalize();
       } catch (error) {
         req.log.error({ error }, "application-batch-export: failed to finalize the zip");

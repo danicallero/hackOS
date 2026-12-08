@@ -102,17 +102,18 @@ export function statisticsPanelKeys(
   ]);
 }
 
-export async function applicationStats(
-  applicationId: number,
-  field?: string,
-  allowedPanels?: Set<string>,
-  participantFilter: StatisticsParticipantFilter = "submitted",
-  logisticsFilter: StatisticsParticipantFilter = "confirmed",
-): Promise<Record<string, unknown>> {
-  const app = await requireApplication(pool, applicationId);
-  // H8: the retired static `type` is replaced by the name of the form's
-  // highest-position granted role — derived from grants_role_ids so it can
-  // never drift from what the form actually grants.
+const INTERNAL_DECISION_STATUSES = new Set([
+  "accepted_internal",
+  "rejected_internal",
+  "waitlist_internal",
+]);
+
+type StatsRow = Record<string, unknown> | undefined;
+
+// H8: the retired static `type` is replaced by the name of the form's
+// highest-position granted role — derived from grants_role_ids so it can
+// never drift from what the form actually grants.
+async function readGrantedRoleName(applicationId: number): Promise<string | null> {
   const { rows: grantedRoleRows } = await pool.query(
     `SELECT r.name AS granted_role_name
        FROM application_grants_roles agr
@@ -122,8 +123,10 @@ export async function applicationStats(
       LIMIT 1`,
     [applicationId],
   );
-  const grantedRoleName = (grantedRoleRows[0]?.granted_role_name as string | undefined) ?? null;
+  return (grantedRoleRows[0]?.granted_role_name as string | undefined) ?? null;
+}
 
+async function readStatusBreakdown(applicationId: number) {
   const statusCounts = await pool.query<{ status: string; wave: number | null; n: number }>(
     `SELECT r.status,
             CASE WHEN r.status IN ('accepted_internal', 'rejected_internal', 'waitlist_internal')
@@ -139,26 +142,31 @@ export async function applicationStats(
   const internalDecisionsByWave: InternalDecisionWaveCount[] = [];
   for (const { status, wave, n } of statusCounts.rows) {
     byStatus[status] = (byStatus[status] ?? 0) + n;
-    if (
-      wave !== null &&
-      (status === "accepted_internal" ||
-        status === "rejected_internal" ||
-        status === "waitlist_internal")
-    ) {
-      internalDecisionsByWave.push({ wave, status, count: n });
+    if (wave !== null && INTERNAL_DECISION_STATUSES.has(status)) {
+      internalDecisionsByWave.push({
+        wave,
+        status: status as InternalDecisionWaveCount["status"],
+        count: n,
+      });
     }
   }
+  return { byStatus, internalDecisionsByWave };
+}
 
+async function readDraftCount(applicationId: number): Promise<number> {
   const draftCount = await pool.query(
     `SELECT count(*)::int AS n FROM application_responses r
      JOIN users u ON u.id = r.user_id AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
      WHERE r.application_id = $1 AND r.status = 'draft'`,
     [applicationId],
   );
+  return Number(draftCount.rows[0]?.n ?? 0);
+}
 
-  // Funnel among sent decisions (H27): sent, still-in-window, expired,
-  // declined, confirmed. Rejection is an application outcome, not a new
-  // confirmation status, so it is counted from the existing `rejected` state.
+// Funnel among sent decisions (H27): sent, still-in-window, expired,
+// declined, confirmed. Rejection is an application outcome, not a new
+// confirmation status, so it is counted from the existing `rejected` state.
+async function readFunnel(applicationId: number): Promise<StatsRow> {
   const funnel = await pool.query(
     `SELECT
        count(*) FILTER (WHERE r.decision_sent_at IS NOT NULL AND r.status IN ('accepted','confirmed','declined','expired') AND NOT (${LEFT_WAITLIST}))::int AS sent,
@@ -173,8 +181,11 @@ export async function applicationStats(
      WHERE r.application_id = $1`,
     [applicationId],
   );
+  return funnel.rows[0];
+}
 
-  // Time series of submissions and confirmations (anonymized applicants excluded).
+// Time series of submissions and confirmations (anonymized applicants excluded).
+async function readTimeSeries(applicationId: number) {
   const submissionsByDay = await pool.query(
     `SELECT to_char(date_trunc('day', r.submitted_at), 'YYYY-MM-DD') AS bucket, count(*)::int AS n
      FROM application_responses r
@@ -207,8 +218,16 @@ export async function applicationStats(
      GROUP BY dow ORDER BY dow`,
     [applicationId],
   );
+  return {
+    submissions_by_day: submissionsByDay.rows,
+    confirmations_by_day: confirmationsByDay.rows,
+    submissions_by_hour_of_day: submissionsByHour.rows,
+    submissions_by_day_of_week: submissionsByDow.rows,
+  };
+}
 
-  // Hours from decision_sent_at to confirmed_at: avg + median.
+// Hours from decision_sent_at to confirmed_at: avg + median.
+async function readTimeToConfirm(applicationId: number): Promise<StatsRow> {
   const timeToConfirm = await pool.query(
     `SELECT
        count(*)::int AS sample_count,
@@ -221,9 +240,15 @@ export async function applicationStats(
        AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false`,
     [applicationId],
   );
+  return timeToConfirm.rows[0];
+}
 
-  // Legacy direct callers retain confirmed-only logistics statistics. The
-  // application-scope query can explicitly select all submitted applicants.
+// Legacy direct callers retain confirmed-only logistics statistics. The
+// application-scope query can explicitly select all submitted applicants.
+async function readLogisticsCounts(
+  applicationId: number,
+  logisticsFilter: StatisticsParticipantFilter,
+) {
   const shirtSizes = await pool.query(
     `SELECT u.shirt_size AS value, count(*)::int AS n
      FROM application_responses r JOIN users u ON u.id = r.user_id
@@ -244,6 +269,54 @@ export async function applicationStats(
      GROUP BY fi.id, fi.label ORDER BY n DESC`,
     [applicationId],
   );
+  return { shirtSizes: shirtSizes.rows, intolerances: intolerances.rows };
+}
+
+function overviewOf(byStatus: Counts, funnel: StatsRow, timeToConfirm: StatsRow) {
+  const count = (key: string) => Number(funnel?.[key] ?? 0);
+  const sent = count("sent");
+  const confirmed = count("confirmed");
+  const submitted = Object.entries(byStatus).reduce(
+    (total, [status, n]) => total + (status === "draft" ? 0 : n),
+    0,
+  );
+  return {
+    submitted,
+    sent,
+    confirmed,
+    rejected: Number(funnel?.rejected ?? byStatus.rejected ?? 0),
+    declined: count("declined"),
+    left_waitlist: count("left_waitlist"),
+    expired_confirmations: count("expired"),
+    still_able_to_confirm: count("still_in_window"),
+    confirmation_rate: sent > 0 ? confirmed / sent : null,
+    average_confirmation_time_hours: toNum(timeToConfirm?.avg_hours),
+  };
+}
+
+function timeToConfirmSummary(timeToConfirm: StatsRow) {
+  return {
+    avg: toNum(timeToConfirm?.avg_hours),
+    median: toNum(timeToConfirm?.median_hours),
+    count: Number(timeToConfirm?.sample_count ?? 0),
+  };
+}
+
+export async function applicationStats(
+  applicationId: number,
+  field?: string,
+  allowedPanels?: Set<string>,
+  participantFilter: StatisticsParticipantFilter = "submitted",
+  logisticsFilter: StatisticsParticipantFilter = "confirmed",
+): Promise<Record<string, unknown>> {
+  const app = await requireApplication(pool, applicationId);
+  const grantedRoleName = await readGrantedRoleName(applicationId);
+  const { byStatus, internalDecisionsByWave } = await readStatusBreakdown(applicationId);
+  const draftCount = await readDraftCount(applicationId);
+  const funnel = await readFunnel(applicationId);
+  const timeSeries = await readTimeSeries(applicationId);
+  const timeToConfirm = await readTimeToConfirm(applicationId);
+  const logistics = await readLogisticsCounts(applicationId, logisticsFilter);
 
   const result: Record<string, unknown> = {
     application: {
@@ -254,38 +327,12 @@ export async function applicationStats(
     },
     counts_by_status: byStatus,
     internal_decisions_by_wave: internalDecisionsByWave,
-    draft_count: Number(draftCount.rows[0]?.n ?? 0),
-    overview: {
-      submitted: Object.entries(byStatus).reduce(
-        (total, [status, count]) => total + (status === "draft" ? 0 : count),
-        0,
-      ),
-      sent: Number(funnel.rows[0]?.sent ?? 0),
-      confirmed: Number(funnel.rows[0]?.confirmed ?? 0),
-      rejected: Number(funnel.rows[0]?.rejected ?? byStatus.rejected ?? 0),
-      declined: Number(funnel.rows[0]?.declined ?? 0),
-      left_waitlist: Number(funnel.rows[0]?.left_waitlist ?? 0),
-      expired_confirmations: Number(funnel.rows[0]?.expired ?? 0),
-      still_able_to_confirm: Number(funnel.rows[0]?.still_in_window ?? 0),
-      confirmation_rate:
-        Number(funnel.rows[0]?.sent ?? 0) > 0
-          ? Number(funnel.rows[0]?.confirmed ?? 0) / Number(funnel.rows[0]?.sent ?? 0)
-          : null,
-      average_confirmation_time_hours: toNum(timeToConfirm.rows[0]?.avg_hours),
-    },
-    time_series: {
-      submissions_by_day: submissionsByDay.rows,
-      confirmations_by_day: confirmationsByDay.rows,
-      submissions_by_hour_of_day: submissionsByHour.rows,
-      submissions_by_day_of_week: submissionsByDow.rows,
-    },
-    time_to_confirm_hours: {
-      avg: toNum(timeToConfirm.rows[0]?.avg_hours),
-      median: toNum(timeToConfirm.rows[0]?.median_hours),
-      count: Number(timeToConfirm.rows[0]?.sample_count ?? 0),
-    },
-    shirt_sizes_confirmed: shirtSizes.rows,
-    food_intolerances_confirmed: intolerances.rows,
+    draft_count: draftCount,
+    overview: overviewOf(byStatus, funnel, timeToConfirm),
+    time_series: timeSeries,
+    time_to_confirm_hours: timeToConfirmSummary(timeToConfirm),
+    shirt_sizes_confirmed: logistics.shirtSizes,
+    food_intolerances_confirmed: logistics.intolerances,
   };
 
   if (field && (!allowedPanels || allowedPanels.has(fieldPanelKey(field)))) {
