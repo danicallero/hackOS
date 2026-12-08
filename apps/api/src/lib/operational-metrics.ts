@@ -34,60 +34,31 @@ function infoValue(info: string, key: string): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
+const PG_UNIT_BYTES: Record<string, number> = {
+  "8kb": 8 * 1024,
+  kb: 1024,
+  mb: 1024 ** 2,
+  gb: 1024 ** 3,
+};
+
 function pgMemoryBytes(setting: string, unit: string | null): number {
   const value = Number(setting);
   if (!Number.isFinite(value)) return 0;
-  switch ((unit ?? "").toLowerCase()) {
-    case "8kb":
-      return value * 8 * 1024;
-    case "mb":
-      return value * 1024 ** 2;
-    case "gb":
-      return value * 1024 ** 3;
-    case "kb":
-      return value * 1024;
-    default:
-      return value;
-  }
+  return value * (PG_UNIT_BYTES[(unit ?? "").toLowerCase()] ?? 1);
 }
 
-async function refreshPostgresMetrics(): Promise<void> {
-  const [outbox, connections, settings, database] = await Promise.all([
-    pool.query<{
-      channel: string;
-      status: string;
-      count: string;
-      oldest_queued_seconds: number | null;
-      overdue_seconds: number | null;
-    }>(
-      `SELECT channel, status, count(*)::text AS count,
-              EXTRACT(EPOCH FROM (now() - min(created_at))) AS oldest_queued_seconds,
-              EXTRACT(EPOCH FROM (now() - min(next_attempt_at))) AS overdue_seconds
-         FROM notification_outbox
-        GROUP BY channel, status`,
-    ),
-    pool.query<{ state: string | null; count: string }>(
-      `SELECT COALESCE(state, 'unknown') AS state, count(*)::text AS count
-         FROM pg_stat_activity
-        WHERE datname = current_database()
-        GROUP BY state`,
-    ),
-    pool.query<{ name: string; setting: string; unit: string | null }>(
-      `SELECT name, setting, unit
-         FROM pg_settings
-        WHERE name IN ('max_connections', 'shared_buffers', 'effective_cache_size')`,
-    ),
-    pool.query<{ database: string; size: string }>(
-      `SELECT current_database() AS database,
-              pg_database_size(current_database())::text AS size`,
-    ),
-  ]);
+type OutboxRow = {
+  channel: string;
+  status: string;
+  count: string;
+  oldest_queued_seconds: number | null;
+  overdue_seconds: number | null;
+};
 
+function applyOutboxMetrics(rows: OutboxRow[]): void {
   notificationOutboxRows.reset();
   notificationOutboxOldestQueuedSeconds.reset();
   notificationOutboxOverdueSeconds.reset();
-  postgresConnections.reset();
-  postgresDatabaseSizeBytes.reset();
   for (const channel of ["email", "push", "in_app"]) {
     for (const status of ["queued", "sent", "failed", "superseded"]) {
       notificationOutboxRows.set({ channel, status }, 0);
@@ -95,7 +66,7 @@ async function refreshPostgresMetrics(): Promise<void> {
     notificationOutboxOldestQueuedSeconds.set({ channel }, 0);
     notificationOutboxOverdueSeconds.set({ channel }, 0);
   }
-  for (const row of outbox.rows) {
+  for (const row of rows) {
     notificationOutboxRows.set({ channel: row.channel, status: row.status }, Number(row.count));
     if (row.status === "queued" && row.oldest_queued_seconds !== null) {
       notificationOutboxOldestQueuedSeconds.set(
@@ -108,18 +79,54 @@ async function refreshPostgresMetrics(): Promise<void> {
       );
     }
   }
+}
+
+type PgSettingRow = { name: string; setting: string; unit: string | null };
+
+const PG_SETTING_GAUGES: Record<string, (row: PgSettingRow) => void> = {
+  max_connections: (row) => postgresMaxConnections.set(Number(row.setting)),
+  shared_buffers: (row) => postgresSharedBuffersBytes.set(pgMemoryBytes(row.setting, row.unit)),
+  effective_cache_size: (row) =>
+    postgresEffectiveCacheSizeBytes.set(pgMemoryBytes(row.setting, row.unit)),
+};
+
+function applySettingMetrics(rows: PgSettingRow[]): void {
+  for (const row of rows) PG_SETTING_GAUGES[row.name]?.(row);
+}
+
+async function refreshPostgresMetrics(): Promise<void> {
+  const [outbox, connections, settings, database] = await Promise.all([
+    pool.query<OutboxRow>(
+      `SELECT channel, status, count(*)::text AS count,
+              EXTRACT(EPOCH FROM (now() - min(created_at))) AS oldest_queued_seconds,
+              EXTRACT(EPOCH FROM (now() - min(next_attempt_at))) AS overdue_seconds
+         FROM notification_outbox
+        GROUP BY channel, status`,
+    ),
+    pool.query<{ state: string | null; count: string }>(
+      `SELECT COALESCE(state, 'unknown') AS state, count(*)::text AS count
+         FROM pg_stat_activity
+        WHERE datname = current_database()
+        GROUP BY state`,
+    ),
+    pool.query<PgSettingRow>(
+      `SELECT name, setting, unit
+         FROM pg_settings
+        WHERE name IN ('max_connections', 'shared_buffers', 'effective_cache_size')`,
+    ),
+    pool.query<{ database: string; size: string }>(
+      `SELECT current_database() AS database,
+              pg_database_size(current_database())::text AS size`,
+    ),
+  ]);
+
+  applyOutboxMetrics(outbox.rows);
+  postgresConnections.reset();
+  postgresDatabaseSizeBytes.reset();
   for (const row of connections.rows) {
     postgresConnections.set({ state: row.state ?? "unknown" }, Number(row.count));
   }
-  for (const row of settings.rows) {
-    if (row.name === "max_connections") postgresMaxConnections.set(Number(row.setting));
-    if (row.name === "shared_buffers") {
-      postgresSharedBuffersBytes.set(pgMemoryBytes(row.setting, row.unit));
-    }
-    if (row.name === "effective_cache_size") {
-      postgresEffectiveCacheSizeBytes.set(pgMemoryBytes(row.setting, row.unit));
-    }
-  }
+  applySettingMetrics(settings.rows);
   const db = database.rows[0];
   if (db) postgresDatabaseSizeBytes.set({ database: db.database }, Number(db.size));
 }
@@ -175,29 +182,32 @@ async function refreshQueueMetrics(): Promise<void> {
   }
 }
 
-async function refreshCgroupMetrics(): Promise<void> {
-  const read = async (path: string): Promise<string | null> => {
-    try {
-      return (await readFile(path, "utf8")).trim();
-    } catch {
-      return null;
-    }
-  };
-  for (const resource of ["memory", "swap"] as const) {
-    const prefix = resource === "swap" ? "memory.swap" : "memory";
-    const current = await read(`/sys/fs/cgroup/${prefix}.current`);
-    const limit = await read(`/sys/fs/cgroup/${prefix}.max`);
-    if (current && /^\d+$/.test(current)) {
-      containerMemoryCurrentBytes.set({ resource }, Number(current));
-    }
-    if (limit === "max") {
-      containerMemoryLimitBytes.set({ resource }, 0);
-      containerMemoryUnlimited.set({ resource }, 1);
-    } else if (limit && /^\d+$/.test(limit)) {
-      containerMemoryLimitBytes.set({ resource }, Number(limit));
-      containerMemoryUnlimited.set({ resource }, 0);
-    }
+async function readCgroupFile(path: string): Promise<string | null> {
+  try {
+    return (await readFile(path, "utf8")).trim();
+  } catch {
+    return null;
   }
+}
+
+async function refreshCgroupResource(resource: "memory" | "swap"): Promise<void> {
+  const prefix = resource === "swap" ? "memory.swap" : "memory";
+  const current = await readCgroupFile(`/sys/fs/cgroup/${prefix}.current`);
+  const limit = await readCgroupFile(`/sys/fs/cgroup/${prefix}.max`);
+  if (current && /^\d+$/.test(current)) {
+    containerMemoryCurrentBytes.set({ resource }, Number(current));
+  }
+  if (limit === "max") {
+    containerMemoryLimitBytes.set({ resource }, 0);
+    containerMemoryUnlimited.set({ resource }, 1);
+  } else if (limit && /^\d+$/.test(limit)) {
+    containerMemoryLimitBytes.set({ resource }, Number(limit));
+    containerMemoryUnlimited.set({ resource }, 0);
+  }
+}
+
+async function refreshCgroupMetrics(): Promise<void> {
+  for (const resource of ["memory", "swap"] as const) await refreshCgroupResource(resource);
 }
 
 /**
