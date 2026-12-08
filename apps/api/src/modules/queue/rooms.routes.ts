@@ -125,6 +125,14 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
         await client.query(`INSERT INTO room_queue_state (room_id, is_paused) VALUES ($1, true)`, [
           rows[0].id,
         ]);
+        await audit(client, {
+          actorId: actor(req.userId),
+          entityType: "room",
+          entityId: rows[0].id,
+          action: "create",
+          after: { name: rows[0].name, location: rows[0].location },
+          ...auditRequest(req),
+        });
         return rows[0];
       });
       reply.code(201);
@@ -253,6 +261,15 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
             req.params.roomId,
           ],
         );
+        await audit(client, {
+          actorId: userId,
+          entityType: "room",
+          entityId: req.params.roomId,
+          action: "update",
+          before: { name: existing.name, location: existing.location, status: existing.status },
+          after: { name: rows[0].name, location: rows[0].location, status: rows[0].status },
+          ...auditRequest(req),
+        });
         return rows[0];
       });
     },
