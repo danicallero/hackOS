@@ -1,3 +1,4 @@
+import type { PoolClient } from "pg";
 import { config } from "../../config.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { afterCommit } from "../../lib/after-commit.js";
@@ -134,6 +135,40 @@ type PreCallClaim = {
   eta_minutes: number;
 };
 
+/** Minutes-ahead threshold, or null while the judging window is closed. */
+async function openWindowPreCallThreshold(client: PoolClient): Promise<number | null> {
+  const { rows } = await client.query(
+    `SELECT pre_call_notification_eta_minutes,
+            (schedule_start_at IS NULL OR schedule_start_at <= now())
+            AND (schedule_end_at IS NULL OR schedule_end_at > now()) AS window_open
+       FROM queue_settings WHERE id = 1 FOR SHARE`,
+  );
+  const settings = rows[0] as
+    | { pre_call_notification_eta_minutes: number; window_open: boolean }
+    | undefined;
+  if (!settings?.window_open) return null;
+  return Number(settings.pre_call_notification_eta_minutes ?? 10);
+}
+
+// Lock every currently serving room state before checking the gate so
+// pauseRoom cannot commit between this read and the claim. The group lock
+// already keeps setQueueGroupRooms from changing the serving set.
+async function lockServingRoomsAnyRunning(
+  client: PoolClient,
+  queueGroupId: number,
+): Promise<boolean> {
+  const { rows: servingRooms } = await client.query<{ room_id: number; is_paused: boolean }>(
+    `SELECT rqs.room_id, rqs.is_paused
+       FROM room_queue_groups rqg
+       JOIN room_queue_state rqs ON rqs.room_id = rqg.room_id
+      WHERE rqg.queue_group_id = $1
+      ORDER BY rqs.room_id
+      FOR UPDATE OF rqs`,
+    [queueGroupId],
+  );
+  return servingRooms.some((room) => room.is_paused === false);
+}
+
 /**
  * H38: claim every due logical team's pre-call cycle in ONE queue group, in a
  * single lock-holding transaction (previously one transaction per team).
@@ -159,36 +194,15 @@ async function claimPreCallsForGroup(queueGroupId: number): Promise<PreCallClaim
     );
     if (groupRows.length === 0) return [];
 
-    const { rows: settingsRows } = await client.query(
-      `SELECT pre_call_notification_eta_minutes,
-              (schedule_start_at IS NULL OR schedule_start_at <= now())
-              AND (schedule_end_at IS NULL OR schedule_end_at > now()) AS window_open
-         FROM queue_settings WHERE id = 1 FOR SHARE`,
-    );
-    const settings = settingsRows[0] as
-      | { pre_call_notification_eta_minutes: number; window_open: boolean }
-      | undefined;
-    if (!settings?.window_open) return [];
-    const threshold = Number(settings.pre_call_notification_eta_minutes ?? 10);
+    const threshold = await openWindowPreCallThreshold(client);
+    if (threshold === null) return [];
 
     // Resolve the complete graph after the group lock. A mixed or markerless
     // graph must never fall back to the real notification path.
     const groupMarker = await queueFixtureMarker(client, "queueGroup", queueGroupId);
     if (groupMarker === null) return [];
 
-    // Lock every currently serving room state before checking the gate so
-    // pauseRoom cannot commit between this read and the claim. The group lock
-    // already keeps setQueueGroupRooms from changing the serving set.
-    const { rows: servingRooms } = await client.query<{ room_id: number; is_paused: boolean }>(
-      `SELECT rqs.room_id, rqs.is_paused
-         FROM room_queue_groups rqg
-         JOIN room_queue_state rqs ON rqs.room_id = rqg.room_id
-        WHERE rqg.queue_group_id = $1
-        ORDER BY rqs.room_id
-        FOR UPDATE OF rqs`,
-      [queueGroupId],
-    );
-    if (!servingRooms.some((room) => room.is_paused === false)) return [];
+    if (!(await lockServingRoomsAnyRunning(client, queueGroupId))) return [];
 
     // Lock every entry in the group (id order, matching queue ordering and
     // call_next) so a concurrent call/requeue cannot change the line between
