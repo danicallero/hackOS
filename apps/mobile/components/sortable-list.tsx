@@ -39,12 +39,13 @@ export interface SortableHandleText {
   moveDown: string;
 }
 
-/** Width of the leading drag handle, for callers' separator insets. */
+/** Width of the drag handle, for callers' separator insets. */
 export const SORTABLE_HANDLE_WIDTH = 44;
 
 /**
- * Rows reordered by dragging their leading handle, away from the side a thumb scrolls with, (or with the VoiceOver move actions). Every
- * row has the same `height`, so a drag maps to a slot by division.
+ * Rows reordered by dragging their handle (or with the VoiceOver move actions). The handle leads
+ * the row, away from the side a thumb scrolls with, unless the row places it itself. Every row has
+ * the same `height`, so a drag maps to a slot by division.
  */
 export function SortableList<K extends string>({
   keys,
@@ -55,12 +56,15 @@ export function SortableList<K extends string>({
   separatorInset,
   separateFirst = false,
   rowStyle,
+  handleInContent = false,
 }: {
   keys: readonly K[];
   height: number;
   onReorder: (order: K[]) => void;
-  /** The row's content, laid out after the handle. */
-  renderRow: (key: K) => ReactNode;
+  /** The row's content, laid out after the handle; with `handleInContent` it places `handle`. */
+  renderRow: (key: K, handle: ReactNode) => ReactNode;
+  /** For rows that slide as a whole, handle included. */
+  handleInContent?: boolean;
   handleText: (key: K, index: number) => SortableHandleText;
   separatorInset: number;
   /** The list follows another row, so the first one has a separator too. */
@@ -99,11 +103,12 @@ export function SortableList<K extends string>({
           separatorInset={separatorInset}
           separateFirst={separateFirst}
           rowStyle={rowStyle}
+          handleInContent={handleInContent}
           onMove={(delta) => onReorder(moveKey(keys, key, delta))}
           onDragStart={() => lockScroll(true)}
           onDrop={drop}
         >
-          {renderRow(key)}
+          {(handle) => renderRow(key, handle)}
         </SortableRow>
       ))}
     </View>
@@ -121,6 +126,7 @@ function SortableRow({
   separatorInset,
   separateFirst,
   rowStyle,
+  handleInContent,
   onMove,
   onDragStart,
   onDrop,
@@ -137,10 +143,11 @@ function SortableRow({
   separatorInset: number;
   separateFirst: boolean;
   rowStyle?: ViewStyle;
+  handleInContent: boolean;
   onMove: (delta: number) => void;
   onDragStart: () => void;
   onDrop: (slots: Slots) => void;
-  children: ReactNode;
+  children: (handle: ReactNode) => ReactNode;
 }) {
   const reducedMotion = useReducedMotion();
   const ink = useInk();
@@ -207,6 +214,34 @@ function SortableRow({
     if (event.nativeEvent.actionName === "moveDown") onMove(1);
   }
 
+  const handle = (
+    <GestureDetector gesture={pan}>
+      <View
+        accessible
+        accessibilityLabel={text.label}
+        accessibilityValue={{ text: text.position }}
+        accessibilityActions={[
+          ...(index > 0 ? [{ name: "moveUp", label: text.moveUp }] : []),
+          ...(index < count - 1 ? [{ name: "moveDown", label: text.moveDown }] : []),
+        ]}
+        onAccessibilityAction={onAccessibilityAction}
+        style={{
+          alignItems: "center",
+          alignSelf: "stretch",
+          justifyContent: "center",
+          width: SORTABLE_HANDLE_WIDTH,
+        }}
+      >
+        <SymbolView
+          name="line.3.horizontal"
+          tintColor={ink.tertiaryLabel}
+          size={18}
+          accessible={false}
+        />
+      </View>
+    </GestureDetector>
+  );
+
   return (
     <Animated.View
       style={[
@@ -243,32 +278,14 @@ function SortableRow({
         ]}
       />
       <View style={[{ alignItems: "center", flex: 1, flexDirection: "row" }, rowStyle]}>
-        <GestureDetector gesture={pan}>
-          <View
-            accessible
-            accessibilityLabel={text.label}
-            accessibilityValue={{ text: text.position }}
-            accessibilityActions={[
-              ...(index > 0 ? [{ name: "moveUp", label: text.moveUp }] : []),
-              ...(index < count - 1 ? [{ name: "moveDown", label: text.moveDown }] : []),
-            ]}
-            onAccessibilityAction={onAccessibilityAction}
-            style={{
-              alignItems: "center",
-              alignSelf: "stretch",
-              justifyContent: "center",
-              width: SORTABLE_HANDLE_WIDTH,
-            }}
-          >
-            <SymbolView
-              name="line.3.horizontal"
-              tintColor={ink.tertiaryLabel}
-              size={18}
-              accessible={false}
-            />
-          </View>
-        </GestureDetector>
-        {children}
+        {handleInContent ? (
+          children(handle)
+        ) : (
+          <>
+            {handle}
+            {children(null)}
+          </>
+        )}
       </View>
     </Animated.View>
   );

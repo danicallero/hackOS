@@ -9,12 +9,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import Swipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
-import Animated, {
-  runOnJS,
-  type SharedValue,
-  useAnimatedReaction,
-  useAnimatedStyle,
-} from "react-native-reanimated";
+import Animated, { type SharedValue, useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { SheetModal } from "@/components/app-sheet";
@@ -30,9 +25,8 @@ import { FloatingGlassButton, Section, Separator } from "@/components/native-ui"
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SearchablePickerSheet, SearchField } from "@/components/searchable-picker";
-import { SORTABLE_HANDLE_WIDTH, SortableList } from "@/components/sortable-list";
+import { SortableList } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
-import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { colors, space, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
@@ -101,35 +95,24 @@ function EntityText({ entity }: { entity: PickerEntity }) {
 }
 
 const REMOVE_ACTION_WIDTH = 88;
-/** Past this, letting go removes the row without a second tap. */
-const FULL_SWIPE = REMOVE_ACTION_WIDTH * 1.8;
+
+/** Only one row stays swiped open, as in UIKit's lists. */
+let openRow: SwipeableMethods | null = null;
 
 /**
- * As in Mail: the red grows with the swipe, so it only ever fills what the row has uncovered, and
- * a row without a fill never shows it through its text.
+ * The red grows with the swipe, so it only ever fills what the row has uncovered, and a row
+ * without a fill never shows it through its text.
  */
 function RemoveAction({
   translation,
   label,
-  onArm,
   onPress,
 }: {
   translation: SharedValue<number>;
   label: string;
-  /** The swipe crossed the point where releasing removes, in either direction. */
-  onArm: (armed: boolean) => void;
   onPress: () => void;
 }) {
-  useAnimatedReaction(
-    () => -translation.value > FULL_SWIPE,
-    (armed, before) => {
-      if (before !== null && armed !== before) runOnJS(onArm)(armed);
-    },
-  );
   const revealed = useAnimatedStyle(() => ({ width: Math.max(0, -translation.value) }));
-  const glyph = useAnimatedStyle(() => ({
-    opacity: Math.min(1, Math.max(0, (-translation.value - 24) / 40)),
-  }));
   return (
     <View style={{ width: REMOVE_ACTION_WIDTH }}>
       <Animated.View
@@ -151,23 +134,19 @@ function RemoveAction({
           onPress={onPress}
           style={{ alignItems: "center", flex: 1, justifyContent: "center" }}
         >
-          <Animated.View style={glyph}>
-            <SymbolView
-              accessible={false}
-              name="trash.fill"
-              size={22}
-              tintColor={colors.accentText}
-            />
-          </Animated.View>
+          <SymbolView
+            accessible={false}
+            name="trash.fill"
+            size={22}
+            tintColor={colors.accentText}
+          />
         </Pressable>
       </Animated.View>
     </View>
   );
 }
 
-/**
- * Swiping a chosen row left uncovers its remove button, as in Mail; a full swipe removes it at once.
- */
+/** Swiping a chosen row left uncovers its remove button. */
 function SwipeToRemove({
   name,
   label,
@@ -175,6 +154,7 @@ function SwipeToRemove({
   onRemove,
   contentStyle,
   fill,
+  trailing,
   children,
 }: {
   name: string;
@@ -182,57 +162,50 @@ function SwipeToRemove({
   disabled: boolean;
   onRemove: () => void;
   contentStyle?: ViewStyle;
-  /** Inside a sortable row the swipe area takes the space after the handle. */
+  /** Inside a sortable row the swipe area takes the whole row. */
   fill?: boolean;
+  /** Slides with the row but keeps its own accessibility, outside the row's element. */
+  trailing?: ReactNode;
   children: ReactNode;
 }) {
   const swipeable = useRef<SwipeableMethods>(null);
-  const armed = useRef(false);
   const { row } = useInk();
-  const remove = () => {
-    armed.current = false;
-    swipeable.current?.close();
-    onRemove();
-  };
   return (
     <Swipeable
       ref={swipeable}
       enabled={!disabled}
       containerStyle={fill ? { alignSelf: "stretch", flex: 1 } : { width: "100%" }}
       friction={1}
-      overshootFriction={1}
+      overshootRight={false}
       rightThreshold={REMOVE_ACTION_WIDTH / 2}
-      onSwipeableWillOpen={() => {
-        if (armed.current) remove();
+      onSwipeableOpenStartDrag={() => {
+        if (openRow !== swipeable.current) openRow?.close();
+        openRow = swipeable.current;
       }}
       renderRightActions={(_, translation) => (
         <RemoveAction
           translation={translation}
           label={label}
-          onArm={(next) => {
-            armed.current = next;
-            if (next) void haptic("selection");
+          onPress={() => {
+            swipeable.current?.close();
+            onRemove();
           }}
-          onPress={remove}
         />
       )}
     >
       <View
-        accessible
-        accessibilityLabel={name}
-        accessibilityActions={[{ name: "delete", label }]}
-        onAccessibilityAction={() => onRemove()}
-        style={[
-          {
-            alignItems: "center",
-            backgroundColor: row,
-            flexDirection: "row",
-            gap: space.md,
-          },
-          contentStyle,
-        ]}
+        style={[{ alignItems: "center", backgroundColor: row, flexDirection: "row" }, contentStyle]}
       >
-        {children}
+        <View
+          accessible
+          accessibilityLabel={name}
+          accessibilityActions={[{ name: "delete", label }]}
+          onAccessibilityAction={() => onRemove()}
+          style={{ alignItems: "center", flex: 1, flexDirection: "row", gap: space.md }}
+        >
+          {children}
+        </View>
+        {trailing}
       </View>
     </Swipeable>
   );
@@ -301,11 +274,17 @@ export function EntityPicker({
       ) : null}
     </>
   );
-  const removable = (entity: PickerEntity, content: ReactNode, style?: ViewStyle, fill = false) => (
+  const removable = (
+    entity: PickerEntity,
+    content: ReactNode,
+    style?: ViewStyle,
+    handle?: ReactNode,
+  ) => (
     <SwipeToRemove
       name={entity.name}
       contentStyle={style}
-      fill={fill}
+      fill={Boolean(handle)}
+      trailing={handle}
       label={`${t("pickerRemove")}: ${entity.name}`}
       disabled={pending !== null || entity.locked === true}
       onRemove={() => void run(`remove:${entity.key}`, () => onRemove(entity))}
@@ -330,7 +309,7 @@ export function EntityPicker({
             paddingHorizontal: space.lg,
           }}
         >
-          <View style={{ alignItems: "center", width: items.length && !onReorder ? AVATAR : 20 }}>
+          <View style={{ alignItems: "center", width: items.length ? AVATAR : 20 }}>
             <SymbolView
               accessible={false}
               name="plus"
@@ -345,9 +324,9 @@ export function EntityPicker({
           <SortableList
             keys={items.map((entity) => entity.key)}
             height={rowHeight}
-            separatorInset={SORTABLE_HANDLE_WIDTH + AVATAR + space.md}
+            separatorInset={space.lg + AVATAR + space.md}
             separateFirst
-            rowStyle={{ gap: space.md, paddingRight: space.xs }}
+            handleInContent
             onReorder={(order) =>
               onReorder(order.flatMap((key) => items.filter((entity) => entity.key === key)))
             }
@@ -357,10 +336,15 @@ export function EntityPicker({
               moveUp: t("scheduleMoveUp"),
               moveDown: t("scheduleMoveDown"),
             })}
-            renderRow={(key) => {
+            renderRow={(key, handle) => {
               const entity = items.find((candidate) => candidate.key === key);
               return entity
-                ? removable(entity, chosenRow(entity), { flex: 1, minHeight: rowHeight }, true)
+                ? removable(
+                    entity,
+                    chosenRow(entity),
+                    { flex: 1, minHeight: rowHeight, paddingLeft: space.lg },
+                    handle,
+                  )
                 : null;
             }}
           />
