@@ -212,6 +212,31 @@ function resolveTrigger(
   return { triggerEvent, sourceRoleId };
 }
 
+/** A PATCH field that is absent keeps the stored value; an explicit null clears it. */
+function patched<P extends object, K extends keyof P>(
+  patch: P,
+  key: K,
+  current: NonNullable<P[K]> | null,
+): NonNullable<P[K]> | null {
+  return key in patch ? (patch[key] ?? null) : current;
+}
+
+/**
+ * Setting either trigger field to a non-null value clears the other — see
+ * resolveTrigger's doc comment for the mutual-exclusivity rule (H8).
+ */
+function mergeTriggerPatch(
+  patch: { triggerEvent?: string | null; sourceRoleId?: number | null },
+  current: { triggerEvent: string | null; sourceRoleId: number | null },
+  enterpriseId: number | null,
+): { triggerEvent: string | null; sourceRoleId: number | null } {
+  let triggerEvent = patched(patch, "triggerEvent", current.triggerEvent);
+  let sourceRoleId = patched(patch, "sourceRoleId", current.sourceRoleId);
+  if (patch.triggerEvent != null) sourceRoleId = null;
+  if (patch.sourceRoleId != null) triggerEvent = null;
+  return resolveTrigger(triggerEvent, sourceRoleId, enterpriseId);
+}
+
 /**
  * The same authority pair role assignment and `applications.grants_role_ids`
  * use, applied to the role a rule would grant/revoke — independent of and in
@@ -361,21 +386,10 @@ export function registerRoleGrantRuleRoutes(app: FastifyInstance): void {
         await assertActorCanConfigureRule(client, actorId, before.roleId);
         const roleId = req.body.roleId ?? before.roleId;
         if (roleId !== before.roleId) await assertActorCanConfigureRule(client, actorId, roleId);
-        const enterpriseIdProvided = "enterpriseId" in req.body;
-        const enterpriseId = enterpriseIdProvided
-          ? (req.body.enterpriseId ?? null)
-          : before.enterpriseId;
+        const enterpriseId = patched(req.body, "enterpriseId", before.enterpriseId);
         await assertEnterpriseExists(client, enterpriseId);
 
-        // Setting either trigger field to a non-null value clears the other
-        // — see resolveTrigger's doc comment for the mutual-exclusivity rule.
-        let triggerEvent =
-          "triggerEvent" in req.body ? (req.body.triggerEvent ?? null) : before.triggerEvent;
-        let sourceRoleId =
-          "sourceRoleId" in req.body ? (req.body.sourceRoleId ?? null) : before.sourceRoleId;
-        if ("triggerEvent" in req.body && req.body.triggerEvent != null) sourceRoleId = null;
-        if ("sourceRoleId" in req.body && req.body.sourceRoleId != null) triggerEvent = null;
-        ({ triggerEvent, sourceRoleId } = resolveTrigger(triggerEvent, sourceRoleId, enterpriseId));
+        const { triggerEvent, sourceRoleId } = mergeTriggerPatch(req.body, before, enterpriseId);
         if (sourceRoleId !== null) {
           await assertValidSourceRole(client, sourceRoleId, roleId, ruleId);
         }
