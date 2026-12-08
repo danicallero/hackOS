@@ -262,6 +262,38 @@ async function ensureRelay(): Promise<void> {
   await relayStarting;
 }
 
+function parseEnvelope(message: string): SseEnvelope | null {
+  const dataLine = message.split("\n").find((line) => line.startsWith("data: "));
+  if (!dataLine) return null;
+  try {
+    return JSON.parse(dataLine.slice(6)) as SseEnvelope;
+  } catch {
+    return null;
+  }
+}
+
+function deliverMultiplexed(
+  reply: FastifyReply,
+  state: Multiplexed,
+  topic: string,
+  message: string,
+): void {
+  const envelope = parseEnvelope(message);
+  if (!envelope) return;
+  for (const subscription of state.subscriptions) {
+    if (subscription.topic !== topic) continue;
+    const frame = `data: ${JSON.stringify({ ...envelope, topic: subscription.scope })}\n\n`;
+    state.bytes += Buffer.byteLength(frame);
+    if (state.bytes > REALTIME_LIMITS.MAX_BUFFER_BYTES) {
+      state.disconnectReason = "buffer_limit";
+      reply.raw.destroy();
+      break;
+    }
+    state.pending.push(frame);
+  }
+  void flushAuthorized(reply, state);
+}
+
 // Install the relay once. ioredis automatically restores subscriptions after
 // reconnect; if the initial PSUBSCRIBE fails, ensureRelay() remains retryable.
 valkeySub.on("pmessage", (_pattern, channel, message) => {
@@ -271,30 +303,8 @@ valkeySub.on("pmessage", (_pattern, channel, message) => {
   if (!conns?.size) return;
   for (const reply of conns) {
     const state = multiplexed.get(reply);
-    if (!state) {
-      writeChunk(reply, message);
-      continue;
-    }
-    const dataLine = message.split("\n").find((line) => line.startsWith("data: "));
-    if (!dataLine) continue;
-    let envelope: SseEnvelope;
-    try {
-      envelope = JSON.parse(dataLine.slice(6)) as SseEnvelope;
-    } catch {
-      continue;
-    }
-    for (const subscription of state.subscriptions) {
-      if (subscription.topic !== topic) continue;
-      const frame = `data: ${JSON.stringify({ ...envelope, topic: subscription.scope })}\n\n`;
-      state.bytes += Buffer.byteLength(frame);
-      if (state.bytes > REALTIME_LIMITS.MAX_BUFFER_BYTES) {
-        state.disconnectReason = "buffer_limit";
-        reply.raw.destroy();
-        break;
-      }
-      state.pending.push(frame);
-    }
-    void flushAuthorized(reply, state);
+    if (state) deliverMultiplexed(reply, state, topic, message);
+    else writeChunk(reply, message);
   }
 });
 
@@ -407,6 +417,45 @@ export async function subscribeMany(
   return attachSubscriptions(subscriptions, req, reply, authorize);
 }
 
+function assertConnectionBudget(topics: readonly string[], clientCount: number): void {
+  if (globalConnCount >= config.SSE_MAX_CONNECTIONS_GLOBAL) {
+    sseRejectionsTotal.inc({ scope: "global" });
+    throw new TooManyRequestsError("SSE connection budget exhausted");
+  }
+  for (const topic of topics) {
+    if ((localSubscribers.get(topic)?.size ?? 0) >= config.SSE_MAX_CONNECTIONS_PER_TOPIC) {
+      sseRejectionsTotal.inc({ scope: "topic" });
+      throw new TooManyRequestsError(`SSE connection budget exhausted for topic ${topic}`);
+    }
+  }
+  if (clientCount >= config.SSE_MAX_CONNECTIONS_PER_CLIENT) {
+    sseRejectionsTotal.inc({ scope: "client" });
+    throw new TooManyRequestsError("SSE connection budget exhausted for this client");
+  }
+}
+
+/** Clears the slow-client drain timer a closing reply no longer needs. */
+function consumeDisconnectReason(reply: FastifyReply, state: Multiplexed | undefined): string {
+  const timer = draining.get(reply);
+  if (timer) {
+    clearTimeout(timer);
+    draining.delete(reply);
+    return "slow_client";
+  }
+  if (missedEvents.has(reply)) return "missed_events";
+  if (closedForShutdown.has(reply)) return "shutdown";
+  return state?.disconnectReason ?? "normal";
+}
+
+function registerLocalSubscriber(reply: FastifyReply, topics: readonly string[]): void {
+  for (const topic of topics) {
+    const conns = localSubscribers.get(topic) ?? new Set<FastifyReply>();
+    localSubscribers.set(topic, conns);
+    conns.add(reply);
+  }
+  subscriberLanes.set(reply, topics.map(laneForSseTopic).sort()[0] ?? "P1");
+}
+
 async function attachSubscriptions(
   subscriptions: readonly SseSubscription[],
   req: FastifyRequest,
@@ -422,21 +471,9 @@ async function attachSubscriptions(
     return;
   }
   const topics = [...new Set(subscriptions.map((subscription) => subscription.topic))];
-  if (globalConnCount >= config.SSE_MAX_CONNECTIONS_GLOBAL) {
-    sseRejectionsTotal.inc({ scope: "global" });
-    throw new TooManyRequestsError("SSE connection budget exhausted");
-  }
-  for (const topic of topics)
-    if ((localSubscribers.get(topic)?.size ?? 0) >= config.SSE_MAX_CONNECTIONS_PER_TOPIC) {
-      sseRejectionsTotal.inc({ scope: "topic" });
-      throw new TooManyRequestsError(`SSE connection budget exhausted for topic ${topic}`);
-    }
   const clientKey = clientKeyFor(req);
   const clientCount = clientConnCounts.get(clientKey) ?? 0;
-  if (clientCount >= config.SSE_MAX_CONNECTIONS_PER_CLIENT) {
-    sseRejectionsTotal.inc({ scope: "client" });
-    throw new TooManyRequestsError("SSE connection budget exhausted for this client");
-  }
+  assertConnectionBudget(topics, clientCount);
 
   // `@fastify/cors` stores its headers on Fastify's reply object.  Writing
   // straight to `reply.raw` bypasses Fastify's normal response serialization,
@@ -452,16 +489,7 @@ async function attachSubscriptions(
   });
   writeChunk(reply, authorize ? `: connected\n\n` : `: connected topic=${topics[0]}\n\n`);
 
-  for (const topic of topics) {
-    let conns = localSubscribers.get(topic);
-    if (!conns) {
-      conns = new Set();
-      localSubscribers.set(topic, conns);
-    }
-    conns.add(reply);
-  }
-  const lane = topics.map(laneForSseTopic).sort()[0] ?? "P1";
-  subscriberLanes.set(reply, lane);
+  registerLocalSubscriber(reply, topics);
   const state: Multiplexed | undefined = authorize
     ? {
         subscriptions,
@@ -483,18 +511,7 @@ async function attachSubscriptions(
 
   reply.raw.once("close", () => {
     clearInterval(heartbeat);
-    const timer = draining.get(reply);
-    if (timer) {
-      clearTimeout(timer);
-      draining.delete(reply);
-      sseDisconnectsTotal.inc({ reason: "slow_client" });
-    } else if (missedEvents.has(reply)) {
-      sseDisconnectsTotal.inc({ reason: "missed_events" });
-    } else if (closedForShutdown.has(reply)) {
-      sseDisconnectsTotal.inc({ reason: "shutdown" });
-    } else {
-      sseDisconnectsTotal.inc({ reason: state?.disconnectReason ?? "normal" });
-    }
+    sseDisconnectsTotal.inc({ reason: consumeDisconnectReason(reply, state) });
     if (state) {
       state.closed = true;
       state.pending.length = 0;

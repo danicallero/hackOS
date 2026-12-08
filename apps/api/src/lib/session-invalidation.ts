@@ -9,10 +9,86 @@ const positiveId = (value: unknown): number | null => {
   return Number.isInteger(id) && id > 0 && id <= 2147483647 ? id : null;
 };
 
+interface TargetContext {
+  path: string;
+  body: Record<string, unknown>;
+  userId: number | null | undefined;
+  add: (value: unknown) => void;
+  query: (sql: string, values?: unknown[]) => Promise<void>;
+}
+
+const SELF_EXCLUDED = /\/(push-tokens|live-activities|notifications|ui-prefs)(?:$|\/)/;
+const PROFILE_PATH =
+  /^\/api\/users\/([1-9]\d*)(?:$|\/(attendee-role|primary-email|anonymize|removal)(?:$|\/))/;
+
+async function addSelf({ path, userId, add }: TargetContext): Promise<void> {
+  if (/^\/api\/me(?:$|\/)/.test(path) && !SELF_EXCLUDED.test(path)) add(userId);
+}
+
+async function addProfileTarget({ path, add }: TargetContext): Promise<void> {
+  const profile = PROFILE_PATH.exec(path);
+  if (profile) add(profile[1]);
+}
+
+async function addRepoSubmitters({ path, query }: TargetContext): Promise<void> {
+  const repo =
+    /^\/api\/(?:repos|me\/projects)\/([1-9]\d*)(?:$|\/)/.exec(path) ??
+    /^\/api\/me\/projects\/invites\/([1-9]\d*)(?:$|\/)/.exec(path);
+  if (repo) await query(`SELECT user_id FROM submissions WHERE repo_id = $1`, [repo[1]]);
+}
+
+async function addNamedMembers({ path, body, add }: TargetContext): Promise<void> {
+  if (path !== "/api/repos" && !/^\/api\/repos\/\d+\/members$/.test(path)) return;
+  add(body.userId);
+  if (Array.isArray(body.memberUserIds)) for (const id of body.memberUserIds) add(id);
+}
+
+async function addResponseOwners({ path, body, query }: TargetContext): Promise<void> {
+  const response = /^\/api\/responses\/([1-9]\d*)(?:$|\/)/.exec(path);
+  if (response) {
+    await query("SELECT user_id FROM application_responses WHERE id = $1", [response[1]]);
+  }
+  if (path.startsWith("/api/responses/batch/") && Array.isArray(body.response_ids)) {
+    const responseIds = body.response_ids.map(positiveId).filter((id) => id !== null);
+    await query("SELECT DISTINCT user_id FROM application_responses WHERE id = ANY($1::int[])", [
+      responseIds,
+    ]);
+  }
+}
+
+async function addApplicationOwners({ path, query }: TargetContext): Promise<void> {
+  const application = /^\/api\/applications\/([1-9]\d*)(?:$|\/)/.exec(path);
+  if (!application) return;
+  await query("SELECT DISTINCT user_id FROM application_responses WHERE application_id = $1", [
+    application[1],
+  ]);
+}
+
+async function addStatisticsRoleHolders({ path, body, query }: TargetContext): Promise<void> {
+  if (!path.startsWith("/api/statistics/access")) return;
+  const roleId = positiveId(body.role_id) ?? positiveId(path.split("/")[4]);
+  if (roleId) await query("SELECT user_id FROM user_roles WHERE role_id = $1", [roleId]);
+}
+
+async function addEventAccessHolders({ path, query }: TargetContext): Promise<void> {
+  if (path === "/api/event" || path === "/api/event/config") {
+    await query("SELECT user_id FROM user_event_access");
+  }
+}
+
+const TARGET_COLLECTORS = [
+  addSelf,
+  addProfileTarget,
+  addRepoSubmitters,
+  addNamedMembers,
+  addResponseOwners,
+  addApplicationOwners,
+  addStatisticsRoleHolders,
+  addEventAccessHolders,
+];
+
 /** Account facts outside role/enterprise services: snapshot both sides of removals (#892). */
 async function targets(req: FastifyRequest): Promise<number[]> {
-  const path = pathOf(req.url);
-  const body = (req.body ?? {}) as Record<string, unknown>;
   const ids = new Set<number>();
   const add = (value: unknown) => {
     const id = positiveId(value);
@@ -22,50 +98,14 @@ async function targets(req: FastifyRequest): Promise<number[]> {
     const { rows } = await pool.query<{ user_id: number }>(sql, values);
     for (const row of rows) add(row.user_id);
   };
-  if (
-    /^\/api\/me(?:$|\/)/.test(path) &&
-    !/\/(push-tokens|live-activities|notifications|ui-prefs)(?:$|\/)/.test(path)
-  )
-    add(req.userId);
-  const profile =
-    /^\/api\/users\/([1-9]\d*)(?:$|\/(attendee-role|primary-email|anonymize|removal)(?:$|\/))/.exec(
-      path,
-    );
-  if (profile) add(profile[1]);
-
-  const repo =
-    /^\/api\/(?:repos|me\/projects)\/([1-9]\d*)(?:$|\/)/.exec(path) ??
-    /^\/api\/me\/projects\/invites\/([1-9]\d*)(?:$|\/)/.exec(path);
-  if (repo) {
-    await query(`SELECT user_id FROM submissions WHERE repo_id = $1`, [repo[1]]);
-  }
-  if (path === "/api/repos" || /^\/api\/repos\/\d+\/members$/.test(path)) {
-    add(body.userId);
-    if (Array.isArray(body.memberUserIds)) for (const id of body.memberUserIds) add(id);
-  }
-
-  const response = /^\/api\/responses\/([1-9]\d*)(?:$|\/)/.exec(path);
-  if (response)
-    await query("SELECT user_id FROM application_responses WHERE id = $1", [response[1]]);
-  if (path.startsWith("/api/responses/batch/") && Array.isArray(body.response_ids)) {
-    const responseIds = body.response_ids.map(positiveId).filter((id) => id !== null);
-    await query("SELECT DISTINCT user_id FROM application_responses WHERE id = ANY($1::int[])", [
-      responseIds,
-    ]);
-  }
-  const application = /^\/api\/applications\/([1-9]\d*)(?:$|\/)/.exec(path);
-  if (application)
-    await query("SELECT DISTINCT user_id FROM application_responses WHERE application_id = $1", [
-      application[1],
-    ]);
-
-  if (path.startsWith("/api/statistics/access")) {
-    const roleId = positiveId(body.role_id) ?? positiveId(path.split("/")[4]);
-    if (roleId) await query("SELECT user_id FROM user_roles WHERE role_id = $1", [roleId]);
-  }
-  if (path === "/api/event" || path === "/api/event/config") {
-    await query("SELECT user_id FROM user_event_access");
-  }
+  const context: TargetContext = {
+    path: pathOf(req.url),
+    body: (req.body ?? {}) as Record<string, unknown>,
+    userId: req.userId,
+    add,
+    query,
+  };
+  for (const collect of TARGET_COLLECTORS) await collect(context);
   return [...ids];
 }
 

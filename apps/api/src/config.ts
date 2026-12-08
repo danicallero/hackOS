@@ -452,58 +452,68 @@ const envSchema = z.object({
   LIBRETRANSLATE_API_KEY: z.string().optional(),
 });
 
+type EnvValues = z.infer<typeof envSchema>;
+type EnvIssue = { message: string; path?: string[] };
+
+function allOrNone(values: unknown[]): boolean {
+  return !values.some(Boolean) || values.every(Boolean);
+}
+
+// The default secret is public in this repository: booting production
+// with it (or a weak one) would let anyone forge signed values (#537).
+function authSecretIssues(v: EnvValues): EnvIssue[] {
+  const problem =
+    v.NODE_ENV === "production" ? unsafeProductionAuthSecret(v.BETTER_AUTH_SECRET) : null;
+  if (!problem) return [];
+  return [
+    {
+      path: ["BETTER_AUTH_SECRET"],
+      message: `BETTER_AUTH_SECRET ${problem}; set a random value of at least ${MIN_PRODUCTION_AUTH_SECRET_LENGTH} characters, e.g. openssl rand -base64 32 (#537)`,
+    },
+  ];
+}
+
+// A half-set platform is almost always a deploy mistake (typo'd var
+// name, one secret missing from the store) — catch it at boot, in every
+// env, without requiring the platform to be configured at all.
+function walletIssues(v: EnvValues): EnvIssue[] {
+  const issues: EnvIssue[] = [];
+  const apple = [v.APPLE_PASS_CERTIFICATE_PEM, v.APPLE_PASS_KEY_PEM, v.APPLE_WWDR_CERTIFICATE_PEM];
+  if (!allOrNone(apple)) {
+    issues.push({
+      message:
+        "APPLE_PASS_CERTIFICATE_PEM, APPLE_PASS_KEY_PEM and APPLE_WWDR_CERTIFICATE_PEM must be set together (H28)",
+    });
+  }
+  const google = [
+    v.GOOGLE_WALLET_ISSUER_ID,
+    v.GOOGLE_WALLET_SERVICE_ACCOUNT_EMAIL,
+    v.GOOGLE_WALLET_PRIVATE_KEY_PEM,
+  ];
+  if (!allOrNone(google)) {
+    issues.push({
+      message:
+        "GOOGLE_WALLET_ISSUER_ID, GOOGLE_WALLET_SERVICE_ACCOUNT_EMAIL and GOOGLE_WALLET_PRIVATE_KEY_PEM must be set together (H28)",
+    });
+  }
+  return issues;
+}
+
+function apnsIssues(v: EnvValues): EnvIssue[] {
+  const issues: EnvIssue[] = [];
+  if (Boolean(v.APNS_KEY_ID) !== Boolean(v.APNS_AUTH_KEY_P8)) {
+    issues.push({ message: "APNS_KEY_ID and APNS_AUTH_KEY_P8 must be set together (#966)" });
+  }
+  if (v.APNS_KEY_ID && !v.APPLE_TEAM_IDENTIFIER) {
+    issues.push({ message: "APNS_KEY_ID requires APPLE_TEAM_IDENTIFIER (#966)" });
+  }
+  return issues;
+}
+
 const parsed = envSchema
   .superRefine((v, ctx) => {
-    // The default secret is public in this repository: booting production
-    // with it (or a weak one) would let anyone forge signed values (#537).
-    if (v.NODE_ENV === "production") {
-      const problem = unsafeProductionAuthSecret(v.BETTER_AUTH_SECRET);
-      if (problem) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["BETTER_AUTH_SECRET"],
-          message: `BETTER_AUTH_SECRET ${problem}; set a random value of at least ${MIN_PRODUCTION_AUTH_SECRET_LENGTH} characters, e.g. openssl rand -base64 32 (#537)`,
-        });
-      }
-    }
-    // A half-set platform is almost always a deploy mistake (typo'd var
-    // name, one secret missing from the store) — catch it at boot, in every
-    // env, without requiring the platform to be configured at all.
-    const apple = [
-      v.APPLE_PASS_CERTIFICATE_PEM,
-      v.APPLE_PASS_KEY_PEM,
-      v.APPLE_WWDR_CERTIFICATE_PEM,
-    ];
-    if (apple.some(Boolean) && !apple.every(Boolean)) {
-      ctx.addIssue({
-        code: "custom",
-        message:
-          "APPLE_PASS_CERTIFICATE_PEM, APPLE_PASS_KEY_PEM and APPLE_WWDR_CERTIFICATE_PEM must be set together (H28)",
-      });
-    }
-    const google = [
-      v.GOOGLE_WALLET_ISSUER_ID,
-      v.GOOGLE_WALLET_SERVICE_ACCOUNT_EMAIL,
-      v.GOOGLE_WALLET_PRIVATE_KEY_PEM,
-    ];
-    if (google.some(Boolean) && !google.every(Boolean)) {
-      ctx.addIssue({
-        code: "custom",
-        message:
-          "GOOGLE_WALLET_ISSUER_ID, GOOGLE_WALLET_SERVICE_ACCOUNT_EMAIL and GOOGLE_WALLET_PRIVATE_KEY_PEM must be set together (H28)",
-      });
-    }
-    if (Boolean(v.APNS_KEY_ID) !== Boolean(v.APNS_AUTH_KEY_P8)) {
-      ctx.addIssue({
-        code: "custom",
-        message: "APNS_KEY_ID and APNS_AUTH_KEY_P8 must be set together (#966)",
-      });
-    }
-    if (v.APNS_KEY_ID && !v.APPLE_TEAM_IDENTIFIER) {
-      ctx.addIssue({
-        code: "custom",
-        message: "APNS_KEY_ID requires APPLE_TEAM_IDENTIFIER (#966)",
-      });
+    for (const issue of [...authSecretIssues(v), ...walletIssues(v), ...apnsIssues(v)]) {
+      ctx.addIssue({ code: "custom", ...issue });
     }
   })
   .parse(process.env);

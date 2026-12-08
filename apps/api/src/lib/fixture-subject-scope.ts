@@ -33,6 +33,21 @@ export function scannerSubjectScope(fixtureOnly: boolean): string {
     : " AND u.is_test_account = false";
 }
 
+function subjectScopeError(
+  actorIsTest: boolean | undefined,
+  subjectIsTest: boolean | undefined,
+): ForbiddenError | NotFoundError | null {
+  if (actorIsTest === undefined || subjectIsTest === undefined) {
+    return new NotFoundError("User not found");
+  }
+  if (actorIsTest && !subjectIsTest) {
+    return new ForbiddenError("Review fixture operators may only act on test accounts", {
+      code: "review_fixture_scope",
+    });
+  }
+  return !actorIsTest && subjectIsTest ? new NotFoundError("User not found") : null;
+}
+
 /**
  * Enforce the synthetic-operator boundary for a subject-targeted operation.
  * Ordinary event operators cannot discover synthetic subjects through a stale
@@ -55,15 +70,8 @@ export async function assertFixtureSubjectScope(
     [actorId, subjectUserId],
   );
   const row = rows[0];
-  if (!row) throw new NotFoundError("User not found");
-  if (row?.actor_is_test_account && !row.subject_is_test_account) {
-    throw new ForbiddenError("Review fixture operators may only act on test accounts", {
-      code: "review_fixture_scope",
-    });
-  }
-  if (row && !row.actor_is_test_account && row.subject_is_test_account) {
-    throw new NotFoundError("User not found");
-  }
+  const error = subjectScopeError(row?.actor_is_test_account, row?.subject_is_test_account);
+  if (error) throw error;
 }
 
 /**
@@ -90,19 +98,8 @@ export async function fixtureSubjectScopeErrors(
   const actorIsTest = actor.rows[0]?.is_test_account;
   const subjectIsTest = new Map(subjects.rows.map((r) => [r.id, r.is_test_account]));
   for (const id of subjectUserIds) {
-    const isTest = subjectIsTest.get(id);
-    if (actorIsTest === undefined || isTest === undefined) {
-      out.set(id, new NotFoundError("User not found"));
-    } else if (actorIsTest && !isTest) {
-      out.set(
-        id,
-        new ForbiddenError("Review fixture operators may only act on test accounts", {
-          code: "review_fixture_scope",
-        }),
-      );
-    } else if (!actorIsTest && isTest) {
-      out.set(id, new NotFoundError("User not found"));
-    }
+    const error = subjectScopeError(actorIsTest, subjectIsTest.get(id));
+    if (error) out.set(id, error);
   }
   return out;
 }

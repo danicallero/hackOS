@@ -9,6 +9,80 @@ declare module "fastify" {
   }
 }
 
+type DomainRule = readonly [matches: (path: string) => boolean, topic: string | null];
+
+const underPath =
+  (...prefixes: string[]) =>
+  (path: string) =>
+    prefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+const matchingPath = (pattern: RegExp) => (path: string) => pattern.test(path);
+
+/**
+ * Ordered: the first matching rule wins, and a `null` topic means the
+ * mutation wakes no shared read model.
+ */
+const DOMAIN_RULES: readonly DomainRule[] = [
+  // H60 private winner edits never invalidate other sponsors or public readers.
+  [matchingPath(/^\/api\/challenges\/[^/]+\/winners(?:\/|$)/), null],
+  // Application forms and responses share one read-model domain (H11-H15).
+  [
+    underPath("/api/applications", "/api/responses", "/api/me/applications", "/api/me/responses"),
+    SSE_TOPICS.APPLICATIONS,
+  ],
+  // project and queue membership edits are project read-model writes
+  // even when the URL is nested under a challenge (H16-H21).
+  [
+    (path) =>
+      underPath("/api/projects", "/api/repos", "/api/me/projects")(path) ||
+      /^\/api\/challenges\/[^/]+\/repos(?:\/|$)/.test(path),
+    SSE_TOPICS.PROJECTS,
+  ],
+  // Public-profile writes, including staff moderation, only change the
+  // public profile cards (#934).
+  [
+    (path) =>
+      underPath("/api/me/public-profile")(path) ||
+      /^\/api\/users\/[^/]+\/public-profile(?:\/cv)?$/.test(path),
+    SSE_TOPICS.DIRECTORY,
+  ],
+  // Sponsor-owned enterprises and challenges have their own authenticated
+  // workspace topic; public-facing writes are mirrored separately.
+  [
+    underPath("/api/enterprises", "/api/challenges", "/api/invites/enterprise-links"),
+    SSE_TOPICS.SPONSORS,
+  ],
+  // These catalogs are maintained by logistics staff and consumed by the
+  // application/profile/scanner read models (H7, H12, H22-H27).
+  [
+    underPath("/api/universities", "/api/public/universities/propose", "/api/food-intolerances"),
+    SSE_TOPICS.LOGISTICS,
+  ],
+  // H61-H67: help desk writes, including the helper profile under /api/me
+  // (matched before the identity fallback), refresh helper, inbox and
+  // coverage views. Per-request changes also go to each party's user topic.
+  [underPath("/api/helpdesk", "/api/me/helper-profile"), SSE_TOPICS.HELPDESK],
+  // The event diary is private to its owner and wakes no shared read model;
+  // without this, `/api/me` below would refresh every identity view (#935).
+  [underPath("/api/me/diary"), null],
+  // Device-token registration changes delivery plumbing only. It does not
+  // change any identity read model, so invalidating `identity` here makes a
+  // mobile profile refresh register the same token again and forms a request
+  // loop (#732). Keep the generic audit broadcast, but never wake clients.
+  [underPath("/api/me/push-tokens"), null],
+  // Same for the Live Activity device/session registry (#966).
+  [underPath("/api/me/live-activities"), null],
+  // Identity mutations affect users, invitations, and the capability graph
+  // (H7-H10). Application-specific /api/me paths were handled above.
+  [
+    underPath("/api/me", "/api/users", "/api/permissions", "/api/invites", "/api/profile"),
+    SSE_TOPICS.IDENTITY,
+  ],
+  // Event configuration is public content even though only staff can edit it
+  // (H42, H47-H49). Announcements and schedule services own their richer
+  // events, so they are intentionally not mapped through this fallback.
+  [underPath("/api/event"), SSE_TOPICS.CONTENT],
+];
+
 /**
  * Map mutation routes to the narrow read-model topic they can affect.
  * Payload-free refresh signals keep unrelated browser surfaces asleep while
@@ -16,100 +90,7 @@ declare module "fastify" {
  */
 export function mutationDomainForPath(url: string): string | null {
   const path = pathOf(url);
-  const matches = (prefix: string): boolean => path === prefix || path.startsWith(`${prefix}/`);
-
-  // H60 private winner edits never invalidate other sponsors or public readers.
-  if (/^\/api\/challenges\/[^/]+\/winners(?:\/|$)/.test(path)) return null;
-
-  // Application forms and responses share one read-model domain (H11-H15).
-  if (
-    matches("/api/applications") ||
-    matches("/api/responses") ||
-    matches("/api/me/applications") ||
-    matches("/api/me/responses")
-  ) {
-    return SSE_TOPICS.APPLICATIONS;
-  }
-
-  // project and queue membership edits are project read-model writes
-  // even when the URL is nested under a challenge (H16-H21).
-  if (
-    matches("/api/projects") ||
-    matches("/api/repos") ||
-    matches("/api/me/projects") ||
-    /^\/api\/challenges\/[^/]+\/repos(?:\/|$)/.test(path)
-  ) {
-    return SSE_TOPICS.PROJECTS;
-  }
-
-  // Public-profile writes, including staff moderation, only change the
-  // public profile cards (#934).
-  if (
-    matches("/api/me/public-profile") ||
-    /^\/api\/users\/[^/]+\/public-profile(?:\/cv)?$/.test(path)
-  ) {
-    return SSE_TOPICS.DIRECTORY;
-  }
-
-  // Sponsor-owned enterprises and challenges have their own authenticated
-  // workspace topic; public-facing writes are mirrored separately below.
-  if (
-    matches("/api/enterprises") ||
-    matches("/api/challenges") ||
-    matches("/api/invites/enterprise-links")
-  ) {
-    return SSE_TOPICS.SPONSORS;
-  }
-
-  // These catalogs are maintained by logistics staff and consumed by the
-  // application/profile/scanner read models (H7, H12, H22-H27).
-  if (
-    matches("/api/universities") ||
-    matches("/api/public/universities/propose") ||
-    matches("/api/food-intolerances")
-  ) {
-    return SSE_TOPICS.LOGISTICS;
-  }
-
-  // H61-H67: help desk writes, including the helper profile under /api/me
-  // (matched before the identity fallback), refresh helper, inbox and
-  // coverage views. Per-request changes also go to each party's user topic.
-  if (matches("/api/helpdesk") || matches("/api/me/helper-profile")) {
-    return SSE_TOPICS.HELPDESK;
-  }
-
-  // The event diary is private to its owner and wakes no shared read model;
-  // without this, `/api/me` below would refresh every identity view (#935).
-  if (matches("/api/me/diary")) return null;
-
-  // Device-token registration changes delivery plumbing only. It does not
-  // change any identity read model, so invalidating `identity` here makes a
-  // mobile profile refresh register the same token again and forms a request
-  // loop (#732). Keep the generic audit broadcast, but never wake clients.
-  if (matches("/api/me/push-tokens")) return null;
-  // Same for the Live Activity device/session registry (#966).
-  if (matches("/api/me/live-activities")) return null;
-
-  // Identity mutations affect users, invitations, and the capability graph
-  // (H7-H10). Application-specific /api/me paths were handled above.
-  if (
-    matches("/api/me") ||
-    matches("/api/users") ||
-    matches("/api/permissions") ||
-    matches("/api/invites") ||
-    matches("/api/profile")
-  ) {
-    return SSE_TOPICS.IDENTITY;
-  }
-
-  // Event configuration is public content even though only staff can edit it
-  // (H42, H47-H49). Announcements and schedule services own their richer
-  // events, so they are intentionally not mapped through this fallback.
-  if (matches("/api/event")) {
-    return SSE_TOPICS.CONTENT;
-  }
-
-  return null;
+  return DOMAIN_RULES.find(([matches]) => matches(path))?.[1] ?? null;
 }
 
 /**
