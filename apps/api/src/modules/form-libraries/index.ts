@@ -5,10 +5,10 @@ import { z } from "zod";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { requireAuth, requireCapability } from "../../lib/capabilities.js";
-import { BadRequestError, NotFoundError } from "../../lib/errors.js";
+import { NotFoundError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { routeAccessOption } from "../../lib/route-policy.js";
-import { replaceLibraryAnswers } from "./service.js";
+import { curateLibraryValues } from "./service.js";
 
 const params = z.object({ id: z.uuid() });
 const name = z
@@ -121,62 +121,7 @@ export function registerFormLibrariesModule(app: FastifyInstance) {
             `SELECT id,name FROM form_library_values WHERE library_id=$1 AND is_test_account=(SELECT is_test_account FROM users WHERE id=$2) FOR UPDATE`,
             [q.params.id, q.userId],
           );
-          const ids = [
-            ...q.body.renames.map((item) => item.id),
-            ...q.body.deleteIds,
-            ...(q.body.merge ? [q.body.merge.targetId, ...q.body.merge.sourceIds] : []),
-          ];
-          if (ids.some((id) => !values.rows.some((item) => item.id === id)))
-            throw new NotFoundError("Library value not found");
-          const before = structuredClone(values.rows.filter((row) => ids.includes(row.id)));
-          for (const item of q.body.renames) {
-            if (
-              values.rows.some(
-                (other) =>
-                  other.id !== item.id &&
-                  other.name.toLocaleLowerCase() === item.name.toLocaleLowerCase(),
-              )
-            )
-              throw new BadRequestError(
-                "Merge duplicate library values instead of renaming them to the same name",
-              );
-            const existing = values.rows.find((row) => row.id === item.id)!;
-            await replaceLibraryAnswers(db, library, existing.name, item.name);
-            await db.query(`UPDATE form_library_values SET name=$2 WHERE id=$1`, [
-              item.id,
-              item.name,
-            ]);
-            existing.name = item.name;
-          }
-          const deleting = new Set(q.body.deleteIds);
-          if (q.body.merge) {
-            if (
-              q.body.merge.sourceIds.includes(q.body.merge.targetId) ||
-              deleting.has(q.body.merge.targetId)
-            )
-              throw new BadRequestError("Choose a retained value for merging");
-            const target = values.rows.find((row) => row.id === q.body.merge!.targetId)!;
-            for (const id of q.body.merge.sourceIds) {
-              await replaceLibraryAnswers(
-                db,
-                library,
-                values.rows.find((row) => row.id === id)!.name,
-                target.name,
-              );
-              deleting.add(id);
-            }
-          }
-          for (const id of q.body.deleteIds)
-            await replaceLibraryAnswers(
-              db,
-              library,
-              values.rows.find((row) => row.id === id)!.name,
-              null,
-            );
-          if (deleting.size)
-            await db.query(`DELETE FROM form_library_values WHERE id=ANY($1::int[])`, [
-              [...deleting],
-            ]);
+          const before = await curateLibraryValues(db, library, values.rows, q.body);
           await audit(db, {
             actorId: q.userId,
             entityType: "form_library",
