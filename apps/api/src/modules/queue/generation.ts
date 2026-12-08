@@ -229,6 +229,65 @@ export async function enqueueChallenge(
   return { inserted: result.inserted.map((i) => i.entry.id), alreadyQueued: result.alreadyQueued };
 }
 
+/** Locks the group (serializing generation and clearing) and returns its fixture marker. */
+async function lockQueueGroup(
+  client: pg.PoolClient,
+  actorId: number,
+  queueGroupId: number,
+): Promise<boolean> {
+  const group = await client.query(`SELECT id FROM queue_groups WHERE id = $1 FOR UPDATE`, [
+    queueGroupId,
+  ]);
+  if (group.rowCount === 0) {
+    throw new NotFoundError("Queue group not found", { queueGroupId });
+  }
+  return assertQueueGroupScope(client, actorId, queueGroupId);
+}
+
+/** Every project eligible for the group's challenges, with the challenges it applies to. */
+async function collectCandidates(
+  client: pg.PoolClient,
+  challenges: Array<{ id: number }>,
+  fixtureMarker: boolean,
+): Promise<Map<number, number[]>> {
+  const candidates = new Map<number, number[]>();
+  for (const challenge of challenges) {
+    const challengeId = Number(challenge.id);
+    for (const repoId of await challengeProjectIds(client, challengeId, fixtureMarker)) {
+      candidates.set(repoId, [...(candidates.get(repoId) ?? []), challengeId]);
+    }
+  }
+  return candidates;
+}
+
+/** Per-challenge counts of inserted, revived and already-queued projects, plus the rows that changed. */
+function tallyOutcomes(
+  challenges: Array<{ id: number }>,
+  candidates: Map<number, number[]>,
+  outcomes: Map<string, QueueGenerationOutcome | null>,
+) {
+  const changed: QueueEntryRow[] = [];
+  const perChallenge = challenges.map((challenge) => {
+    const challengeId = Number(challenge.id);
+    let inserted = 0;
+    let revived = 0;
+    let alreadyQueued = 0;
+    for (const [repoId, applied] of candidates) {
+      if (!applied.includes(challengeId)) continue;
+      const outcome = outcomes.get(`${challengeId}:${repoId}`);
+      if (!outcome) {
+        alreadyQueued += 1;
+        continue;
+      }
+      changed.push(outcome.entry);
+      if (outcome.revived) revived += 1;
+      else inserted += 1;
+    }
+    return { challengeId, inserted, revived, alreadyQueued };
+  });
+  return { changed, perChallenge };
+}
+
 /**
  * Generate one queue from its member challenges. Repeated calls only append
  * newly eligible projects (and entries previously cleared by this queue's own
@@ -250,13 +309,7 @@ export async function enqueueQueueGroup(
 }> {
   let scopedMarker: boolean | null = null;
   const result = await withTransaction(async (client) => {
-    const group = await client.query(`SELECT id FROM queue_groups WHERE id = $1 FOR UPDATE`, [
-      queueGroupId,
-    ]);
-    if (group.rowCount === 0) {
-      throw new NotFoundError("Queue group not found", { queueGroupId });
-    }
-    const fixtureMarker = await assertQueueGroupScope(client, actorId, queueGroupId);
+    const fixtureMarker = await lockQueueGroup(client, actorId, queueGroupId);
     scopedMarker = fixtureMarker;
     const { rows: challenges } = await client.query(
       `SELECT c.id FROM queue_group_challenges qgc
@@ -275,29 +328,13 @@ export async function enqueueQueueGroup(
         LIMIT 1`,
       [queueGroupId],
     );
-    const candidates = new Map<number, number[]>();
-    for (const challenge of challenges as Array<{ id: number }>) {
-      const challengeId = Number(challenge.id);
-      const repoIds = await challengeProjectIds(client, challengeId, fixtureMarker);
-      for (const repoId of repoIds) {
-        const challengeIds = candidates.get(repoId) ?? [];
-        challengeIds.push(challengeId);
-        candidates.set(repoId, challengeIds);
-      }
-    }
+    const candidates = await collectCandidates(client, challenges, fixtureMarker);
     const repoIds = [...candidates.keys()];
     const orderedRepoIds =
       existingEntries.rowCount === 0
         ? orderInitialQueueRepos(repoIds, await presentationTimingPreferences(client, repoIds))
         : repoIds;
 
-    const changed: QueueEntryRow[] = [];
-    const perChallenge: Array<{
-      challengeId: number;
-      inserted: number;
-      revived: number;
-      alreadyQueued: number;
-    }> = [];
     const outcomes = new Map<string, QueueGenerationOutcome | null>();
     for (const repoId of orderedRepoIds) {
       for (const challengeId of candidates.get(repoId) ?? []) {
@@ -307,24 +344,7 @@ export async function enqueueQueueGroup(
         );
       }
     }
-    for (const challenge of challenges as Array<{ id: number }>) {
-      const challengeId = Number(challenge.id);
-      let inserted = 0;
-      let revived = 0;
-      let alreadyQueued = 0;
-      for (const repoId of candidates.keys()) {
-        if (!(candidates.get(repoId) ?? []).includes(challengeId)) continue;
-        const outcome = outcomes.get(`${challengeId}:${repoId}`);
-        if (!outcome) {
-          alreadyQueued += 1;
-          continue;
-        }
-        changed.push(outcome.entry);
-        if (outcome.revived) revived += 1;
-        else inserted += 1;
-      }
-      perChallenge.push({ challengeId, inserted, revived, alreadyQueued });
-    }
+    const { changed, perChallenge } = tallyOutcomes(challenges, candidates, outcomes);
     return { changed, perChallenge };
   });
 
@@ -344,13 +364,7 @@ export async function clearQueueGroup(
 ): Promise<{ cleared: number }> {
   let scopedMarker: boolean | null = null;
   const result = await withTransaction(async (client) => {
-    const group = await client.query(`SELECT id FROM queue_groups WHERE id = $1 FOR UPDATE`, [
-      queueGroupId,
-    ]);
-    if (group.rowCount === 0) {
-      throw new NotFoundError("Queue group not found", { queueGroupId });
-    }
-    const fixtureMarker = await assertQueueGroupScope(client, actorId, queueGroupId);
+    const fixtureMarker = await lockQueueGroup(client, actorId, queueGroupId);
     scopedMarker = fixtureMarker;
     const { rows: challenges } = await client.query(
       `SELECT challenge_id FROM queue_group_challenges WHERE queue_group_id = $1 ORDER BY challenge_id`,
