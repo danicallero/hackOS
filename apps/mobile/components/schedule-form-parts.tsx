@@ -4,18 +4,19 @@ import {
   type ComponentProps,
   isValidElement,
   type ReactNode,
+  useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 import {
-  InputAccessoryView,
-  Platform,
+  Keyboard,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   type TextStyle,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -549,7 +550,18 @@ export function LanguageMenu({
   );
 }
 
-const TOOLBAR_ID = "schedule-description-toolbar";
+/** The height the keyboard covers; iOS does not resize a full-screen card for it. */
+function useKeyboardOverlap() {
+  const { height } = useWindowDimensions();
+  const [top, setTop] = useState(() => Keyboard.metrics()?.screenY);
+  useEffect(() => {
+    const change = Keyboard.addListener("keyboardWillChangeFrame", (event) =>
+      setTop(event.endCoordinates.screenY),
+    );
+    return () => change.remove();
+  }, []);
+  return top === undefined ? 0 : Math.max(0, height - top);
+}
 
 type FormatAction = "h1" | "h2" | "bold" | "italic" | "link" | "bullets" | "numbers";
 
@@ -711,6 +723,7 @@ export function DescriptionEditor({
   const [forced, setForced] = useState<Selection | undefined>();
   const [previewing, setPreviewing] = useState(false);
   const runs = useMemo(() => styledRuns(value), [value]);
+  const keyboardOverlap = useKeyboardOverlap();
   const toolbar = (
     <FormatToolbar
       onDismiss={() => input.current?.blur()}
@@ -722,9 +735,8 @@ export function DescriptionEditor({
       }}
     />
   );
-  const iosAccessory = Platform.OS === "ios";
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, paddingBottom: keyboardOverlap || insets.bottom }}>
       <CardDragArea>
         <View collapsable={false} style={{ height: chromeTop + 44, paddingTop: chromeTop }}>
           <Text
@@ -745,7 +757,6 @@ export function DescriptionEditor({
             ref={input}
             accessibilityLabel={placeholder}
             autoFocus
-            inputAccessoryViewID={iosAccessory ? TOOLBAR_ID : undefined}
             multiline
             onChangeText={(next) => {
               const edit = continueList(value, next, current.current);
@@ -785,11 +796,7 @@ export function DescriptionEditor({
               </Text>
             ))}
           </TextInput>
-          {iosAccessory ? (
-            <InputAccessoryView nativeID={TOOLBAR_ID}>{toolbar}</InputAccessoryView>
-          ) : (
-            toolbar
-          )}
+          {toolbar}
         </>
       )}
       <FloatingGlassButton

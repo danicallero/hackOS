@@ -233,7 +233,7 @@ function FieldRow({
       <View
         style={{ alignItems: "center", height: 44, justifyContent: "center", width: ICON_COLUMN }}
       >
-        <SymbolView accessible={false} name={icon} size={20} tintColor={colors.accent} />
+        <SymbolView accessible={false} name={icon} size={20} tintColor={ink.secondaryLabel} />
       </View>
       {stacked ? (
         <View style={{ flex: 1, gap: space.sm }}>
@@ -824,7 +824,7 @@ export function ScheduleFormModal({
                 color: BACKDROP_INK.label,
                 flex: 1,
                 fontSize: type.body.fontSize,
-                minHeight: 44,
+                paddingVertical: space.md,
               }}
               value={values.location ?? ""}
             />
