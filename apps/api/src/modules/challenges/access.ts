@@ -67,6 +67,16 @@ export async function isChallengeAdmin(context: AuthorizationContext): Promise<b
   );
 }
 
+async function requireActiveChallengeUser(userId: number | null): Promise<number> {
+  if (userId == null) throw new UnauthorizedError();
+  const { rowCount } = await pool.query(
+    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
+    [userId],
+  );
+  if (!rowCount) throw new UnauthorizedError("This account is closed or being removed");
+  return userId;
+}
+
 /**
  * H44/H8: editing a challenge (description, prizes, judging panel) is allowed
  * for org admins (QUEUE_ADMIN or SPONSORS_MANAGE) and for sponsor reps of the
@@ -79,13 +89,7 @@ export async function assertCanEditChallenge(
   context: AuthorizationContext,
   challengeId: number,
 ): Promise<ChallengeAccess> {
-  const userId = context.userId;
-  if (userId == null) throw new UnauthorizedError();
-  const { rowCount: activeCount } = await pool.query(
-    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
-    [userId],
-  );
-  if (!activeCount) throw new UnauthorizedError("This account is closed or being removed");
+  const userId = await requireActiveChallengeUser(context.userId);
   const fixtureMarker = await isSyntheticOperator(pool, userId);
   await ensureExists(challengeId, fixtureMarker);
 
@@ -103,13 +107,7 @@ async function assertCanViewPanel(
   context: AuthorizationContext,
   challengeId: number,
 ): Promise<void> {
-  const userId = context.userId;
-  if (userId == null) throw new UnauthorizedError();
-  const { rowCount: activeCount } = await pool.query(
-    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
-    [userId],
-  );
-  if (!activeCount) throw new UnauthorizedError("This account is closed or being removed");
+  const userId = await requireActiveChallengeUser(context.userId);
   const fixtureMarker = await isSyntheticOperator(pool, userId);
   await ensureExists(challengeId, fixtureMarker);
   if (await isChallengeAdmin(context)) return;
@@ -119,7 +117,6 @@ async function assertCanViewPanel(
   ) {
     return;
   }
-  if (await ownsChallenge(userId, challengeId)) return;
   const assigned = await pool.query(
     `SELECT 1
        FROM challenges c
@@ -186,12 +183,7 @@ export function requireChallengeAccess(locator: ContextualResourceLocator): preH
 
 /** Directory access is limited to global admins, a sponsor relationship, or an assigned judge. */
 export const requireChallengeListAccess: preHandlerHookHandler = async (request) => {
-  if (request.userId == null) throw new UnauthorizedError();
-  const { rowCount: activeCount } = await pool.query(
-    `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
-    [request.userId],
-  );
-  if (!activeCount) throw new UnauthorizedError("This account is closed or being removed");
+  const userId = await requireActiveChallengeUser(request.userId);
   if (await isChallengeAdmin(getRequestAuthorizationContext(request))) return;
   const relationship = await pool.query(
     `SELECT 1 FROM sponsors s JOIN enterprises e ON e.id = s.enterprise_id
@@ -200,7 +192,7 @@ export const requireChallengeListAccess: preHandlerHookHandler = async (request)
      SELECT 1 FROM enterprise_judges ej JOIN enterprises e ON e.id = ej.enterprise_id
       WHERE ej.user_id = $1 AND e.event_key = current_edition()
      LIMIT 1`,
-    [request.userId],
+    [userId],
   );
   if (!relationship.rowCount) throw new ForbiddenError("Not allowed to list challenges");
 };

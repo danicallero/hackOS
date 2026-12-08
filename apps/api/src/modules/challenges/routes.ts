@@ -176,7 +176,7 @@ export function registerChallengeRoutes(app: FastifyInstance): void {
         body: updateChallengeBody,
         summary: "Update a challenge",
         description:
-          "Partially updates challenge content, prizes, judging configuration, timing and visibility. Organization admins with sponsors:manage, queue:admin, challenges:manage, or the admin wildcard may update any editable field; a sponsor representative may edit only their own challenge, public content is locked after reveal, and only staff may set mandatory, visibility or the scheduled reveal. Judging panel criteria remain locked after the first submitted evaluation or completed queue entry in the challenge's queue group. Every successful edit is versioned and audited (H8, H44, H45, H53).",
+          "Partially updates challenge content, prizes, judging configuration, timing and visibility. A null waiting-area cap restores the default of two for the challenge and its serving rooms. Organization admins with sponsors:manage, queue:admin, challenges:manage, or the admin wildcard may update any editable field; a sponsor representative may edit only their own challenge, public content is locked after reveal, and only staff may set mandatory, visibility or the scheduled reveal. Judging panel criteria remain locked after the first submitted evaluation or completed queue entry in the challenge's queue group. Every successful edit is versioned and audited (H8, H44, H45, H53).",
       },
     },
     async (req) => {

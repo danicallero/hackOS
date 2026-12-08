@@ -51,6 +51,8 @@ function snapshotOf(row: Record<string, unknown>) {
   };
 }
 
+const DEFAULT_WAITING_AREA_CAP = 2;
+
 const EDITABLE_COLUMNS = `id, title, title_i18n, description, description_i18n, criteria,
   criteria_i18n, prizes, judging_panel_criteria, target_seconds_per_team,
   max_in_waiting_area, mandatory, visibility, available_from, created_at, updated_at`;
@@ -317,7 +319,7 @@ export async function createChallenge(input: CreateChallengeBody, actorId: numbe
           ? null
           : JSON.stringify(input.judgingPanelCriteria),
         input.targetSeconds ?? null,
-        input.maxInWaitingArea ?? 2,
+        input.maxInWaitingArea ?? DEFAULT_WAITING_AREA_CAP,
         input.mandatory ?? false,
         input.availableFrom ?? null,
         fixtureMarker,
@@ -588,7 +590,9 @@ export async function updateChallenge(
     if (patch.judgingPanelCriteria !== undefined)
       put("judging_panel_criteria", JSON.stringify(patch.judgingPanelCriteria), "::jsonb");
     if (patch.targetSeconds !== undefined) put("target_seconds_per_team", patch.targetSeconds);
-    if (patch.maxInWaitingArea !== undefined) put("max_in_waiting_area", patch.maxInWaitingArea);
+    const waitingAreaCap =
+      patch.maxInWaitingArea === null ? DEFAULT_WAITING_AREA_CAP : patch.maxInWaitingArea;
+    if (waitingAreaCap !== undefined) put("max_in_waiting_area", waitingAreaCap);
     if (patch.mandatory !== undefined) put("mandatory", patch.mandatory);
     if (patch.visibility !== undefined) put("visibility", patch.visibility);
     if (patch.availableFrom !== undefined) put("available_from", patch.availableFrom ?? null);
@@ -600,7 +604,7 @@ export async function updateChallenge(
     );
     const after = updatedRows[0];
 
-    if (patch.maxInWaitingArea !== undefined) {
+    if (waitingAreaCap !== undefined) {
       await client.query(
         // H46: every room serving this challenge — reached through the
         // queue_group the challenge feeds, so a shared group's rooms are all
@@ -611,7 +615,7 @@ export async function updateChallenge(
            JOIN queue_group_challenges qgc ON qgc.queue_group_id = rqg.queue_group_id
           WHERE rqg.room_id = rqs.room_id
             AND qgc.challenge_id = $1`,
-        [challengeId, patch.maxInWaitingArea],
+        [challengeId, waitingAreaCap],
       );
     }
 

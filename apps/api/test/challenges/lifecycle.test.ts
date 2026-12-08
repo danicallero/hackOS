@@ -3,6 +3,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { beforeEach, describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
+import { groupOf } from "./fixtures.js";
 
 /** H43-H45: admin-created challenge templates, sponsor ownership, public reveal. */
 
@@ -283,6 +284,49 @@ describe("challenge lifecycle (H43-H45)", () => {
         })
       ).statusCode,
     ).toBe(200);
+  });
+
+  it("resets a cleared waiting-area cap to the default for the challenge and its rooms (H44, H46)", async () => {
+    const server = await getApp();
+    const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
+    const challengeId = await createOwnedChallenge(await createUser());
+    const room = await pool.query("INSERT INTO rooms (name) VALUES ('Judging room') RETURNING id");
+    const roomId = room.rows[0].id;
+    const groupId = await groupOf(challengeId);
+    await pool.query(
+      "INSERT INTO room_enterprises (room_id, enterprise_id) SELECT $1, enterprise_id FROM queue_groups WHERE id = $2",
+      [roomId, groupId],
+    );
+    await pool.query("INSERT INTO room_queue_groups (room_id, queue_group_id) VALUES ($1, $2)", [
+      roomId,
+      groupId,
+    ]);
+    await pool.query("INSERT INTO room_queue_state (room_id) VALUES ($1) ON CONFLICT DO NOTHING", [
+      roomId,
+    ]);
+    const roomCap = async () =>
+      (
+        await pool.query("SELECT max_in_waiting_area FROM room_queue_state WHERE room_id = $1", [
+          roomId,
+        ])
+      ).rows[0].max_in_waiting_area;
+
+    const patch = (maxInWaitingArea: number | null) =>
+      server.inject({
+        method: "PATCH",
+        url: `/api/challenges/${challengeId}`,
+        headers: asUser(admin),
+        payload: { maxInWaitingArea },
+      });
+
+    const paused = await patch(0);
+    expect(paused.statusCode, paused.body).toBe(200);
+    expect(paused.json().max_in_waiting_area).toBe(0);
+    expect(await roomCap()).toBe(0);
+    const cleared = await patch(null);
+    expect(cleared.statusCode, cleared.body).toBe(200);
+    expect(cleared.json().max_in_waiting_area).toBe(2);
+    expect(await roomCap()).toBe(2);
   });
 
   it("persists and clears challenge reveal time through the main update route", async () => {
