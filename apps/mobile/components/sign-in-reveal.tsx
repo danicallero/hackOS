@@ -10,7 +10,6 @@ import Animated, {
   useDerivedValue,
   useReducedMotion,
   useSharedValue,
-  withDelay,
   withTiming,
 } from "react-native-reanimated";
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
@@ -29,14 +28,16 @@ import { colors, radius } from "@/theme";
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
-/** The mark's width once drawn, and the size it is rendered at so zooming stays crisp. */
+/** The mark is rasterised at its resting size: every drawn frame repaints it on the UI thread. */
 const MARK = 190;
-const MARK_RENDER = MARK * 3;
-const MARK_HEIGHT = (MARK_RENDER * ISO_VIEWBOX.height) / ISO_VIEWBOX.width;
+const MARK_HEIGHT = (MARK * ISO_VIEWBOX.height) / ISO_VIEWBOX.width;
 const MORPH_MS = 320;
 const DRAW_MS = Math.max(...ISO_TRACKS.map((track) => track.delay + track.duration));
-/** Long enough to see the mark complete, even when the data is already there. */
-const HOLD_MS = MORPH_MS + DRAW_MS + 200;
+/**
+ * Mounting the app blocks the UI thread, so the drawing waits for the first screen, this long at
+ * most.
+ */
+const SETTLE_MS = 900;
 const OPEN_MS = 760;
 /** A slow connection shows the screen's own loading state instead of trapping the person here. */
 const MAX_WAIT_MS = 6000;
@@ -59,6 +60,8 @@ function Cover({ origin, ready }: { origin: RevealOrigin; ready: boolean }) {
   const { width, height } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
   const [held, setHeld] = useState(false);
+  const [morphed, setMorphed] = useState(false);
+  const [settled, setSettled] = useState(false);
   const [expired, setExpired] = useState(false);
   const appear = useSharedValue(0);
   const morph = useSharedValue(0);
@@ -70,22 +73,32 @@ function Cover({ origin, ready }: { origin: RevealOrigin; ready: boolean }) {
   // Wide enough for the hexagon's slanted sides to clear the corners.
   const cover = Math.hypot(width, height) * 1.8;
 
+  const drawing = morphed && (ready || settled);
+
   useEffect(() => {
     appear.value = withTiming(1, { duration: 260 });
     morph.value = withTiming(1, { duration: MORPH_MS, easing: Easing.inOut(Easing.cubic) });
-    trace.value = withDelay(
-      MORPH_MS - 100,
-      withTiming(1, { duration: DRAW_MS, easing: Easing.linear }),
-    );
-    const check = setTimeout(() => void haptic("success"), MORPH_MS + DRAW_MS - 100);
-    const hold = setTimeout(() => setHeld(true), HOLD_MS);
+    const gathered = setTimeout(() => setMorphed(true), MORPH_MS - 100);
+    const settle = setTimeout(() => setSettled(true), SETTLE_MS);
     const cap = setTimeout(() => setExpired(true), MAX_WAIT_MS);
+    return () => {
+      clearTimeout(gathered);
+      clearTimeout(settle);
+      clearTimeout(cap);
+    };
+  }, [appear, morph]);
+
+  useEffect(() => {
+    if (!drawing) return;
+    trace.value = withTiming(1, { duration: DRAW_MS, easing: Easing.linear });
+    const check = setTimeout(() => void haptic("success"), DRAW_MS);
+    // Long enough to see the mark complete.
+    const hold = setTimeout(() => setHeld(true), DRAW_MS + 200);
     return () => {
       clearTimeout(check);
       clearTimeout(hold);
-      clearTimeout(cap);
     };
-  }, [appear, morph, trace]);
+  }, [drawing, trace]);
 
   useEffect(() => {
     if (!opening) return;
@@ -108,12 +121,18 @@ function Cover({ origin, ready }: { origin: RevealOrigin; ready: boolean }) {
     d: `M0 0H${width}V${height}H0Z${
       reducedMotion || open.value === 0
         ? ""
-        : hexagon(cx, cy, size.value * interpolate(open.value, [0, 0.35], [0, 1], "clamp"))
+        : // Read from `open` alone, so the full-screen layer is not repainted while drawing.
+          hexagon(
+            cx,
+            cy,
+            (MARK + open.value * (cover - MARK)) *
+              interpolate(open.value, [0, 0.35], [0, 1], "clamp"),
+          )
     }`,
   }));
   const mark = useAnimatedStyle(() => ({
     opacity: interpolate(open.value, [0, 0.55], [1, 0], "clamp"),
-    transform: [{ scale: size.value / MARK_RENDER }],
+    transform: [{ scale: size.value / MARK }],
   }));
   const fade = useAnimatedStyle(() => ({
     opacity: reducedMotion ? appear.value * (1 - open.value) : appear.value,
@@ -154,16 +173,16 @@ function Cover({ origin, ready }: { origin: RevealOrigin; ready: boolean }) {
         style={[
           {
             height: MARK_HEIGHT,
-            left: cx - MARK_RENDER / 2,
+            left: cx - MARK / 2,
             position: "absolute",
             top: cy - MARK_HEIGHT / 2,
-            width: MARK_RENDER,
+            width: MARK,
           },
           mark,
         ]}
       >
         <Svg
-          width={MARK_RENDER}
+          width={MARK}
           height={MARK_HEIGHT}
           viewBox={`0 0 ${ISO_VIEWBOX.width} ${ISO_VIEWBOX.height}`}
           style={{ overflow: "visible" }}
