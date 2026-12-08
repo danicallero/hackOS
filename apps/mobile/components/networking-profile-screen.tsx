@@ -510,15 +510,7 @@ export default function NetworkingProfileScreen() {
                 }
               />
             </Section>
-            {/* Not shared yet: the card is a preview of what scanners will get. */}
-            <View
-              style={{
-                gap: 24,
-                opacity: shared ? 1 : 0.5,
-              }}
-            >
-              {renderCard(profile, editing ? draft : stored)}
-            </View>
+            <View style={{ gap: 24 }}>{renderCard(profile, editing ? draft : stored)}</View>
             {/* H61: helpers extend this same profile; their help desk settings follow it. */}
             <HelperProfileSection onProfileChange={setHelperProfile} />
           </>

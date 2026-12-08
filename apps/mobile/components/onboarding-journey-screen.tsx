@@ -157,11 +157,14 @@ export default function OnboardingJourneyScreen() {
     }
   }, [me, load]);
 
-  // The editor's surfaces are dark in both appearances, native controls included.
-  useEffect(() => {
-    Appearance.setColorScheme("dark");
-    return () => Appearance.setColorScheme("unspecified");
-  }, []);
+  // Native controls on the wash must be dark, but only here: the appearance is app wide, so a
+  // sheet opened from a step gets the person's own back.
+  useFocusEffect(
+    useCallback(() => {
+      Appearance.setColorScheme("dark");
+      return () => Appearance.setColorScheme("unspecified");
+    }, []),
+  );
   const step = queue && index >= 0 ? queue[index] : null;
 
   function next() {
@@ -320,7 +323,11 @@ function StepPage({
         <Text
           accessibilityRole="header"
           selectable
-          style={{ color: colors.label, fontSize: type.largeTitle.fontSize, fontWeight: "700" }}
+          style={{
+            color: colors.onBackdrop,
+            fontSize: type.largeTitle.fontSize,
+            fontWeight: "700",
+          }}
         >
           {page.title}
         </Text>
@@ -349,7 +356,7 @@ function Progress({ count, index }: { count: number; index: number }) {
       accessibilityLabel={t("onboardingStepOf", { n: String(index + 1), total: String(count) })}
       style={{ gap: space.sm }}
     >
-      <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
+      <Text style={{ ...type.footnote, color: BACKDROP_INK.secondaryLabel }}>
         {t("onboardingStepOf", { n: String(index + 1), total: String(count) })}
       </Text>
       <View style={{ flexDirection: "row", gap: space.sm }}>
@@ -389,7 +396,7 @@ function Intro({
         />
       }
     >
-      <Text style={{ ...type.callout, color: colors.secondaryLabel }}>
+      <Text style={{ ...type.callout, color: BACKDROP_INK.secondaryLabel }}>
         {t("onboardingIntroSub")}
       </Text>
       <Points>
@@ -413,16 +420,19 @@ function PointRow({
   return (
     <View style={{ flexDirection: "row", gap: space.lg }}>
       <View style={{ alignItems: "center", paddingTop: 2, width: 30 }}>
-        <SymbolView name={icon} tintColor={colors.label} size={24} />
+        <SymbolView name={icon} tintColor={colors.onBackdrop} size={24} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text
           selectable
-          style={{ color: colors.label, fontSize: type.body.fontSize, fontWeight: "600" }}
+          style={{ color: colors.onBackdrop, fontSize: type.body.fontSize, fontWeight: "600" }}
         >
           {title}
         </Text>
-        <Text selectable style={{ color: colors.secondaryLabel, fontSize: type.subhead.fontSize }}>
+        <Text
+          selectable
+          style={{ color: BACKDROP_INK.secondaryLabel, fontSize: type.subhead.fontSize }}
+        >
           {body}
         </Text>
       </View>
@@ -619,7 +629,7 @@ function NetworkingStep({ onDone }: { onDone: () => void }) {
         { icon: "hand.raised", title: "publicProfileWhy3Title", body: "publicProfileWhy3Body" },
       ]}
       note={
-        <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
+        <Text style={{ ...type.footnote, color: BACKDROP_INK.secondaryLabel }}>
           {t("publicProfileExplainScreensBody")}
         </Text>
       }
