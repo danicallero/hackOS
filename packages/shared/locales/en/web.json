@@ -1390,6 +1390,8 @@
   "declinedThisPlaceTitle": "You declined this place",
   "declinedThisPlaceDesc": "If this was a mistake, contact the organizers.",
   "confirmationExpiredTitle": "Your confirmation window expired",
+  "confirmationDeclinedTitle": "You declined your spot",
+  "confirmationDeclinedDesc": "You declined your spot and it may have been offered to someone else. Contact staff if you would still like to attend.",
   "confirmationExpiredDesc": "Your spot has expired and may have been offered to someone else. If you’d still like to attend, ask the organizers if any spots are available.",
   "yourAnswers": "Your answers",
   "yourSubmittedAnswers": "Your submitted answers",
