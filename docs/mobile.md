@@ -47,10 +47,9 @@ the hosting window's safe area; the React Native row owns their spacing.
 
 **Sheet grabber.** Every sheet that can be pulled down shows the iOS drag handle. Router sheets use `sheetPresentation` (`lib/navigation.ts`): a one-detent iOS `formSheet` with `sheetGrabberVisible`, kept as tall as the former page sheet; an opaque `headerStyle` would paint over the grabber, so sheet headers stay transparent. `SheetModal` (`components/app-sheet.tsx`) draws the same `SheetGrabber` (36 x 5 pt, tertiary label) on iOS and Android. Full-screen and zoom-presented pages have none.
 
-Activity scanners keep their tab available. Standalone scanner directories and
+Activity scanning opens from a scannable Schedule item; its RFID indicator and scannable filter are available to activity scanners. Standalone scanner directories and
 person details are root-stack screens, so Back reveals the previous screen
-and its existing tab bar. Selecting Activities in the scanner returns to the
-activities list. Uncached reads use section skeletons, with profile-shaped
+and its existing tab bar. Uncached reads use section skeletons, with profile-shaped
 placeholders for people. Inline operations keep their compact progress cues.
 The scanner and diary people lists accept one tap per visit and play selection
 feedback. Activity details draw their large title in the content (a native large title moved the header and back circle while the card was dragged back), with a compact title in the bar once it scrolls under. A scanner person route renders only `PersonProfileShell` (hero, avatar, name and email from the list, skeleton sections) on its first frame, so the push starts on the tap; the full screen mounts on the next frame. The scanner directory uses an iOS native underlay while a row is held. The highlight clears on release or cancellation. Profile fields
@@ -246,7 +245,7 @@ below.
 
 ## Navigation & tabs
 
-Every tab route stays registered for every account, so each hidden tab stack checks its own capability: Scanner requires an accreditation, presence or activity scan capability (including the wildcard), Activities `activity:scan`, Queue operations `queue:operate`/`queue:admin`, and Help desk any help desk capability. Unauthorized entry redirects to Schedule before mounting the stack, including gesture navigation and deep links (H8, H22, H55). The `(tabs)` layout sets `initialRouteName: "schedule"`: a tab-level back (the dock swipe, `safeBack` at a tab root, Android back) returns to the tab router's first route, and Expo Router otherwise orders routes by name length, which put the hidden `scan` route first.
+Every tab route stays registered for every account, so each hidden tab stack checks its own capability: Scanner requires an accreditation, presence or activity scan capability (including the wildcard), Queue operations `queue:operate`/`queue:admin`, and Help desk any help desk capability. Unauthorized entry redirects to Schedule before mounting the stack, including gesture navigation and deep links (H8, H22, H55). The `(tabs)` layout sets `initialRouteName: "schedule"`: a tab-level back (the dock swipe, `safeBack` at a tab root, Android back) returns to the tab router's first route, and Expo Router otherwise orders routes by name length, which put the hidden `scan` route first.
 
 The reusable component contract is documented in
 [`docs/router-tabs.md`](./router-tabs.md). This section documents only the
@@ -272,7 +271,7 @@ distributed to other Expo Router apps without importing hackOS code.
   name. For
   `ACCREDIT_SCAN`/`PRESENCE_SCAN`/`ACTIVITY_SCAN` (or the
   admin `*` wildcard) holders, the daily tools take the bar — Schedule,
-  Scanner, Activities (for `ACTIVITY_SCAN`) — and Queue,
+  Scanner — and Queue,
   Diary, Account, and any secondary operations join them directly while five
   fit, moving to Others only beyond that. Wallet is not a tab: a
   back-button-sized glass circle at the top-left of Account's scrolling content
@@ -2251,12 +2250,11 @@ The scanner pane's root bar carries the activity name and the queue status as a
 native button item (`lib/pane-header-items.ts`; the queue sheet is hosted by
 `ScannerQueueStatus triggerless`). "View people" pushes the Scanner's
 `PeopleDirectoryScreen` (`nativeHeader`, `requireBadge`) over it with an icon-only
-back item; a pick is scanned as if read. Pressing the selected Activities tab
-again clears the selection (`lib/tab-reselect.ts`). Android and web keep the
+back item; a pick is scanned as if read. Android and web keep the
 in-page bands and `PeopleFinderPane`.
 
 `components/activities-screen.tsx` (`app/(tabs)/activities/index.tsx`) — the
-operator's list of scannable activities, read straight from the local
+legacy deep-linkable list of scannable activities, read straight from the local
 `scanner_activities` cache. On iOS 26+ its native header follows Schedule: a
 compact left-aligned title, a native `Stack.Toolbar.Menu` kind filter, and
 Apple's integrated Liquid Glass search button. On iOS <26 and Android,

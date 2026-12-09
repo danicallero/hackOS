@@ -48,12 +48,6 @@ describe("visibleTabs (H55)", () => {
   it("the admin wildcard unlocks scan like every other capability", () => {
     expect(visibleTabs([CAPABILITIES.ADMIN_ALL])).toContain("scan");
   });
-
-  it("only exposes activities to activity scanners and admins", () => {
-    expect(visibleTabs([CAPABILITIES.ACCREDIT_SCAN])).not.toContain("activities");
-    expect(visibleTabs([CAPABILITIES.ACTIVITY_SCAN])).toContain("activities");
-    expect(visibleTabs([CAPABILITIES.ADMIN_ALL])).toContain("activities");
-  });
 });
 
 describe("primaryTabs (H55; the custom bar keeps five direct tabs when they fit)", () => {
@@ -65,7 +59,7 @@ describe("primaryTabs (H55; the custom bar keeps five direct tabs when they fit)
   it("replaces queue with operational tools for staff", () => {
     expect(primaryTabs([CAPABILITIES.ACCREDIT_SCAN])).toEqual(["schedule", "scan"]);
     expect(primaryTabs([CAPABILITIES.PRESENCE_SCAN])).toContain("scan");
-    expect(primaryTabs([CAPABILITIES.ACTIVITY_SCAN])).toEqual(["schedule", "scan", "activities"]);
+    expect(primaryTabs([CAPABILITIES.ACTIVITY_SCAN])).toEqual(["schedule", "scan"]);
   });
 
   it("always puts scan in the primary bar for operators", () => {
@@ -100,7 +94,7 @@ describe("overflowTabs / shouldUseOverflowMenu", () => {
   it("uses Others for operators only when the set exceeds five", () => {
     expect(overflowTabs([CAPABILITIES.ACCREDIT_SCAN])).toEqual(["queue", "diary", "account"]);
     expect(shouldUseOverflowMenu([CAPABILITIES.ACCREDIT_SCAN])).toBe(false);
-    expect(shouldUseOverflowMenu([CAPABILITIES.ACTIVITY_SCAN])).toBe(true);
+    expect(shouldUseOverflowMenu([CAPABILITIES.ACTIVITY_SCAN])).toBe(false);
     expect(shouldUseOverflowMenu([CAPABILITIES.ACTIVITY_SCAN, CAPABILITIES.QUEUE_OPERATE])).toBe(
       true,
     );

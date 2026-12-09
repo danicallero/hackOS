@@ -437,6 +437,7 @@
   "scheduleRsvpAudience": "Asistencia pedida a",
   "scheduleRsvpRolesRequired": "Elige a quién se le pide asistencia.",
   "scheduleRsvpSaveError": "La actividad se guardó, pero no los ajustes de asistencia.",
+  "scheduleFilterScannable": "Escaneables",
   "scheduleFilterKind": "Tipo",
   "scheduleFilterClear": "Borrar filtros",
   "scheduleSearch": "Buscar",

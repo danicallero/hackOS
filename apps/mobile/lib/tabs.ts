@@ -109,11 +109,7 @@ export function primaryTabs(
     return ["schedule", ...(canSeeMyQueue(capabilities, context) ? (["queue"] as const) : [])];
   }
 
-  return [
-    "schedule",
-    "scan",
-    ...(canScanActivities(capabilities) ? (["activities"] as const) : []),
-  ];
+  return ["schedule", "scan"];
 }
 
 /** Tabs represented inside the Others selector rather than the main bar. */

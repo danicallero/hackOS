@@ -173,7 +173,7 @@ export function ActivityScannerScreen({
     [activityId, localActivity, syncState.serverSnapshot],
   );
   const goBack = () =>
-    cameraVisible ? setCameraVisible(false) : safeBack(router, "/(tabs)/activities");
+    cameraVisible ? setCameraVisible(false) : safeBack(router, "/(tabs)/schedule");
   const activityName = activity ? resolveActivityText(activity, language) : t("scannerActivity");
 
   useEffect(() => {
@@ -773,7 +773,7 @@ export function ActivityScannerScreen({
       </View>
       {embedded && !nativePane ? (
         <PeopleFinderPane
-          backLabel={t("tabActivities")}
+          backLabel={t("tabSchedule")}
           onClose={() => setPeopleOpen(false)}
           onSelect={(person) => {
             // The same path as the People picker route: the chosen badge is scanned as if read.

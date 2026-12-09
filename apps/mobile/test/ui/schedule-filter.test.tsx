@@ -39,6 +39,9 @@ const props = {
   kinds: ["meal", "other"],
   selectedKinds: ["meal"],
   onToggleKind,
+  scannableOnly: false,
+  showScannable: true,
+  onToggleScannable: jest.fn(),
   onClear,
 };
 beforeEach(() => jest.clearAllMocks());
@@ -56,4 +59,10 @@ it("preserves each kind selection and clears it", async () => {
 it("omits reset when no filters are selected", async () => {
   await renderMobile(<ScheduleFilterButton {...props} selectedKinds={[]} />);
   expect(screen.queryByLabelText("clear")).toBeNull();
+});
+
+it("toggles the scannable filter", async () => {
+  await renderMobile(<ScheduleFilterButton {...props} />);
+  await fireEvent.press(screen.getByLabelText("scannable"));
+  expect(props.onToggleScannable).toHaveBeenCalledTimes(1);
 });

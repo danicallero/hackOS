@@ -67,6 +67,7 @@ import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { alert } from "@/lib/alert";
 import { ApiError } from "@/lib/api";
 import { isIPadAppOnMac } from "@/lib/apple-platform";
+import { deviceUses24Hour } from "@/lib/clock-options";
 import { eventDayKey, formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { useBookCrease } from "@/lib/fold-region";
 import { haptic } from "@/lib/haptics";
@@ -97,7 +98,7 @@ import {
 } from "@/lib/schedule";
 import { fixedScrollHeaderOptions, screenTitleElement } from "@/lib/screen-header-options";
 import { markFirstScreenReady } from "@/lib/sign-in-reveal";
-import { canManageSchedule } from "@/lib/tabs";
+import { canManageSchedule, canScanActivities } from "@/lib/tabs";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useAnimatedPaneWidth } from "@/lib/use-animated-pane-width";
 import { useCachedApi } from "@/lib/use-cached-api";
@@ -243,6 +244,8 @@ export default function ScheduleScreen() {
   }, [loading]);
 
   const [selectedKinds, setSelectedKinds] = useState<string[]>([]);
+  const [scannableOnly, setScannableOnly] = useState(false);
+  const canScan = canScanActivities(me?.capabilities ?? []);
   const [searchQuery, setSearchQuery] = useState("");
   const [legacySearchOpen, setLegacySearchOpen] = useState(false);
   const unreadCount = useUnreadNotificationCount();
@@ -267,7 +270,9 @@ export default function ScheduleScreen() {
   const paneLayout = listDetailLayout(windowWidth, windowHeight, Platform.OS, crease);
   const twoPane = paneLayout.enabled;
   const compactTimeline = !twoPane && windowSizeClass(windowWidth) === "compact";
-  const timeWidth = TIME_WIDTH * Math.min(fontScale, CHROME_MAX_FONT_SIZE_MULTIPLIER);
+  const timeWidth =
+    (deviceUses24Hour() === true ? 54 : TIME_WIDTH) *
+    Math.min(fontScale, CHROME_MAX_FONT_SIZE_MULTIPLIER);
   // iOS two-pane: each column is its own native stack with its own bar; the route's header is hidden.
   const nativePane = twoPane && glassAvailable && NATIVE_PANE_STACK && !inlineMacSearch;
   // The pane's own bar reports its height from inside the pane, which is where sticky dates pin.
@@ -350,9 +355,10 @@ export default function ScheduleScreen() {
       items.filter(
         (item) =>
           (selectedKinds.length === 0 || (item.type && selectedKinds.includes(item.type))) &&
+          (!scannableOnly || Boolean(item.requiresScan && item.activityId)) &&
           (normalizedQuery === "" || scheduleItemMatchesQuery(item, normalizedQuery)),
       ),
-    [items, selectedKinds, normalizedQuery],
+    [items, selectedKinds, normalizedQuery, scannableOnly],
   );
 
   const eventZone = useEventTimeZone();
@@ -561,7 +567,13 @@ export default function ScheduleScreen() {
     kinds,
     selectedKinds,
     onToggleKind: toggleKind,
-    onClear: () => setSelectedKinds([]),
+    scannableOnly,
+    showScannable: canScan,
+    onToggleScannable: () => setScannableOnly((value) => !value),
+    onClear: () => {
+      setSelectedKinds([]);
+      setScannableOnly(false);
+    },
   });
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -785,7 +797,7 @@ export default function ScheduleScreen() {
                 >
                   <HeaderInsetSectionList
                     // A filtered list starts over: kept, its sticky date stays where the old content put it.
-                    key={selectedKinds.join()}
+                    key={`${selectedKinds.join()}:${scannableOnly}`}
                     ref={listRef}
                     sections={sections}
                     keyExtractor={(row) => (row.kind === "now" ? row.id : String(row.id))}
@@ -834,7 +846,12 @@ export default function ScheduleScreen() {
                       ) : items.length > 0 ? (
                         <NoResultsState
                           onClear={
-                            selectedKinds.length > 0 ? () => setSelectedKinds([]) : undefined
+                            selectedKinds.length > 0 || scannableOnly
+                              ? () => {
+                                  setSelectedKinds([]);
+                                  setScannableOnly(false);
+                                }
+                              : undefined
                           }
                         />
                       ) : (
@@ -887,7 +904,8 @@ export default function ScheduleScreen() {
                             alignItems: "center",
                             flexDirection: "row",
                             gap: compactTimeline ? space.xxs : space.sm,
-                            paddingHorizontal: listRowPadding,
+                            paddingLeft: space.sm,
+                            paddingRight: listRowPadding,
                             paddingBottom: space.sm,
                           }}
                         >
@@ -1237,6 +1255,7 @@ function ScheduleRow({
   onToggleReminder: () => void;
 }) {
   const { t } = useLocale();
+  const { me } = useMeContext();
   const selection = useContext(ScheduleSelectionContext);
   const beginNavigation = useNavigationOnce();
   const { width: windowWidth, fontScale } = useWindowDimensions();
@@ -1244,7 +1263,8 @@ function ScheduleRow({
   const rowPadding = scheduleRowPadding(paneWidth);
   const badgeInline = badgeFitsBesideTitle(
     paneWidth -
-      2 * rowPadding -
+      rowPadding -
+      space.sm -
       ROW_CHROME_WIDTH +
       TIME_WIDTH -
       timeWidth +
@@ -1272,6 +1292,9 @@ function ScheduleRow({
     reminderOn === null
       ? null
       : t(reminderOn ? "scheduleReminderOn" : "scheduleReminderOff", { name: item.title });
+  const scannable = Boolean(
+    canScanActivities(me?.capabilities ?? []) && item.requiresScan && item.activityId,
+  );
   const badge =
     item.visibility === "hidden" ? (
       <StatusPill tone="warning">{t("scheduleDraftBadge")}</StatusPill>
@@ -1324,35 +1347,54 @@ function ScheduleRow({
           </Text>
         ) : null}
       </View>
-      {reminderOn !== null ? (
-        <PressableFeedback
-          feedback="opacity"
-          accessibilityLabel={reminderLabel ?? undefined}
-          accessibilityRole="button"
-          accessibilityState={{ selected: reminderOn, busy: reminderBusy }}
-          onPress={(event: GestureResponderEvent) => {
-            event.stopPropagation();
-            onToggleReminder();
-          }}
-          hitSlop={space.sm}
-          style={{
-            alignItems: "flex-end",
-            height: BELL_SIZE - space.md,
-            width: BELL_SIZE - space.md,
-          }}
-        >
-          <SymbolView
-            name={reminderOn ? "bell.fill" : "bell"}
-            tintColor={reminderOn ? colors.accent : colors.tertiaryLabel}
-            size={19}
-          />
-        </PressableFeedback>
+      {reminderOn !== null || scannable ? (
+        <View style={{ alignItems: "flex-end", gap: space.sm }}>
+          {reminderOn !== null ? (
+            <PressableFeedback
+              feedback="opacity"
+              accessibilityLabel={reminderLabel ?? undefined}
+              accessibilityRole="button"
+              accessibilityState={{ selected: reminderOn, busy: reminderBusy }}
+              onPress={(event: GestureResponderEvent) => {
+                event.stopPropagation();
+                onToggleReminder();
+              }}
+              hitSlop={space.sm}
+              style={{
+                alignItems: "flex-end",
+                height: BELL_SIZE - space.md,
+                width: BELL_SIZE - space.md,
+              }}
+            >
+              <SymbolView
+                name={reminderOn ? "bell.fill" : "bell"}
+                tintColor={reminderOn ? colors.accent : colors.tertiaryLabel}
+                size={19}
+              />
+            </PressableFeedback>
+          ) : null}
+          {scannable ? (
+            <SymbolView
+              name="wave.3.right"
+              tintColor={colors.tertiaryLabel}
+              size={19}
+              accessible={false}
+            />
+          ) : null}
+        </View>
       ) : null}
     </View>
   );
 
   const press = {
-    accessibilityLabel: [item.title, time, end, item.location, reminderLabel]
+    accessibilityLabel: [
+      item.title,
+      time,
+      end,
+      item.location,
+      reminderLabel,
+      scannable ? t("scheduleFilterScannable") : null,
+    ]
       .filter(Boolean)
       .join(", "),
     accessibilityRole: "button" as const,
@@ -1365,7 +1407,8 @@ function ScheduleRow({
       style={{
         flexDirection: "row",
         gap: compact ? space.xxs : space.sm,
-        paddingHorizontal: rowPadding,
+        paddingLeft: space.sm,
+        paddingRight: rowPadding,
       }}
     >
       <View

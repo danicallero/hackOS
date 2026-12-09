@@ -232,8 +232,8 @@ hidden destinations stay routable:
   selection follows the pathname to Account.
 - **Operator** (any of `accredit:scan`, `presence:scan`, `activity:scan`, or
   the admin wildcard): the daily shift tools take the bar — schedule,
-  **Scanner** (NFC waves icon, with explicit camera fallback), Activities (`activity:scan` holders only) —
-  scanning must never sit behind an ellipsis. In the vertical side column
+  **Scanner** (NFC waves icon, with explicit camera fallback) —
+  scanning must never sit behind an ellipsis. Activity scanners open individual scanners from Schedule, where scannable items have an RFID indicator and filter. Schedule remains selected while an activity scanner is open; selecting it returns to the schedule. In the vertical side column
   (foldable) the bar holds at most five direct destinations before its
   overflow circle, however tall the window is. The separate
   **"Others" overflow selector** (only when more than five destinations)

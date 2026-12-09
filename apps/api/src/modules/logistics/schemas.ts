@@ -341,6 +341,8 @@ export const scheduleEnterpriseSchema = z.object({
 
 /** The audience-aware schedule item (public feed and company profile). */
 export const publicActivitySchema = z.object({
+  requiresScan: z.boolean(),
+  activityId: z.number().int().nullable(),
   id: z.number().int(),
   title: z.string(),
   description: z.string().nullable(),

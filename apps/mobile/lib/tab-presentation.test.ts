@@ -2,7 +2,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { tabPresentation } from "./tab-presentation";
 
 describe("responsive overflow destinations (H55)", () => {
-  const caps = [CAPABILITIES.ACTIVITY_SCAN];
+  const caps = [CAPABILITIES.ACTIVITY_SCAN, CAPABILITIES.HELPDESK_REQUEST];
   it("removes the hub when the sidebar fits every destination", () => {
     const result = tabPresentation(caps, { hasQueueItems: true }, 6, 6);
     expect(result.overflow).toEqual([]);

@@ -249,6 +249,12 @@ describe("OpaqueRouterTabs — Android system bars", () => {
     jest.clearAllMocks();
   });
 
+  it("keeps Schedule selected while scanning an activity", async () => {
+    mockUsePathname.mockReturnValue("/(tabs)/activities/42");
+    await renderTabs();
+    expect(screen.getByTestId("opaque-tab-schedule").props.accessibilityState.selected).toBe(true);
+  });
+
   it("uses automatic system bars on scanner and activity routes", async () => {
     const rendered = await renderTabs();
     expect(screen.getByTestId("scanner-status-bar").props.style).toBe("auto");
