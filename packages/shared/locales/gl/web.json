@@ -4662,5 +4662,7 @@
   "inviteLinkAddsRoles": "Outórgache o rol {roles}",
   "orSeparator": "ou",
   "inviteForOtherEmail": "Esta invitación é só para {email}.",
-  "signOutAndSignIn": "Pechar sesión e iniciar con ese correo"
+  "signOutAndSignIn": "Pechar sesión e iniciar con ese correo",
+  "appStoreNotice": "Descarga ou actualiza a app de hackOS.",
+  "openAppStore": "Abrir App Store"
 }

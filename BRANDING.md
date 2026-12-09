@@ -17,6 +17,7 @@ event's deployment must replace them with its own before going live.
 | Hexagon mark and wordmark | `apps/web/public/icons/brand-mark.svg`, `apps/web/src/components/common/brand.tsx`, mobile splash/icon assets |
 | Auth and error illustration | `apps/web/src/lib/brand-artwork.ts`, `apps/web/public/brand`, `apps/web/public/errors` |
 | Cookie notice, onboarding and share-card art | `apps/web/public/ursula-cookie.png`, `apps/web/public/onboarding` |
+| App Store offer on the landing page (iOS visitors) | `apps/web/src/lib/env.ts` (`NEXT_PUBLIC_IOS_APP_STORE_ID`, empty turns it off) |
 | Mascot avatars | `packages/shared/src/mascot-avatars.ts`, `packages/shared/assets/avatars` |
 | Store identity: bundle/package `com.hackudc.os`, App Store ID | `apps/mobile/app.json`, `apps/mobile/eas.json` (`ascAppId`), `apps/mobile/lib/env.ts` (override `EXPO_PUBLIC_IOS_APP_STORE_ID`) |
 | Wallet pass, certificate and email art | `apps/api/assets`, `apps/api/src/modules/notifications/templates.ts` |
