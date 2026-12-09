@@ -2275,7 +2275,6 @@
   "auditAllActions": "Ver todas as accións",
   "auditValuePrivate": "Valor privado omitido",
   "auditStepCompleted": "Completado",
-  "auditStepSkipped": "Omitido",
   "auditStepDeferred": "Máis tarde",
   "auditStepDeclined": "Rexeitado",
   "auditEventCallNext": "Seguinte equipo chamado",

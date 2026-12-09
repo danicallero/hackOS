@@ -87,7 +87,7 @@ and current open/closed state remain unchanged; those transitions stay separate.
 An onboarding walkthrough is one `onboarding_step_state` entry per person and
 edition (`userId:eventKey`): its before/after list every decided step, and
 changed fields name the steps decided. The detail page lists one row per step
-that changed (step name, then its status before and after, "Later" for deferred).
+that changed (step name, then its status before and after, "Later" for deferred, "Declined" for both skipped and declined).
 
 Side effects of an audited action get no row of their own: the short-lived
 Wallet view credential minted by an email-link confirmation is covered by the

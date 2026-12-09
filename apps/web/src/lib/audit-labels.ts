@@ -175,7 +175,7 @@ export function getAuditValueLabel(
   if (field.startsWith("steps.") && typeof value === "string") {
     const labels: Record<string, Parameters<Translate>[0]> = {
       completed: "auditStepCompleted",
-      skipped: "auditStepSkipped",
+      skipped: "auditStepDeclined",
       deferred: "auditStepDeferred",
       declined: "auditStepDeclined",
     };
