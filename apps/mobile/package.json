@@ -6,7 +6,8 @@
   "expo": {
     "install": {
       "exclude": [
-        "react-native-gesture-handler"
+        "react-native-gesture-handler",
+        "react-native-screens"
       ]
     },
     "autolinking": {
@@ -72,7 +73,7 @@
     "react-native-nfc-manager": "^3.17.2",
     "react-native-reanimated": "4.5.1",
     "react-native-safe-area-context": "~5.7.0",
-    "react-native-screens": "4.26.2",
+    "react-native-screens": "4.31.0",
     "react-native-svg": "~15.15.4",
     "react-native-wallet-manager": "2.1.0",
     "react-native-web": "~0.21.0",
