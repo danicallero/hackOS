@@ -1146,7 +1146,9 @@ they are not device screenshots or proof of native toolbar behavior.
   detail, with the same zoom transition as profiles. The timeline
   (`components/schedule-timeline.tsx`) draws one line per day with a node per
   entry, coloured by category, and the cards carry title, kind, location and
-  linked companies (no speakers, no pictures). The list rests below the
+  linked companies (no speakers, no pictures). On compact single-pane screens,
+  small colored dots replace the rail icons and its gaps narrow to give the
+  cards more horizontal room while keeping the times separate. The list rests below the
   transparent header through `components/header-inset-section-list.tsx` (a list resting at its top follows the inset when the pane bar's height arrives late, so the first pinned date sits above the first card). The
   reminder bell sits absolutely positioned in the card's top-right corner
   (`hitSlop` — a 44pt touch box stretched the row and pulled the bell off the
