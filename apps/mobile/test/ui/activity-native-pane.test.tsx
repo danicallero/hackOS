@@ -237,7 +237,7 @@ describe("embedded activity scanner as a native stack (H22, H26, H55)", () => {
   });
 });
 
-it("keeps the standalone native title and gives a cold deep link a working Activities fallback", async () => {
+it("keeps the standalone native title and gives a cold deep link a working Schedule fallback", async () => {
   await renderMobile(<ActivityScannerScreen />);
   expect(mockScreenOptions).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -248,6 +248,6 @@ it("keeps the standalone native title and gives a cold deep link a working Activ
   );
   expect(await screen.findByRole("button", { name: "back" })).toBeTruthy();
   await fireEvent.press(screen.getByRole("button", { name: "back" }));
-  expect(mockReplace).toHaveBeenCalledWith("/(tabs)/activities");
+  expect(mockReplace).toHaveBeenCalledWith("/(tabs)/schedule");
   expect(mockBack).not.toHaveBeenCalled();
 });

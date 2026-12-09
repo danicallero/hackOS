@@ -18,6 +18,8 @@ import type { ScheduleAudience } from "@hackos/shared/schedule-form";
 
 export interface ScheduleItem {
   id: number;
+  requiresScan?: boolean;
+  activityId?: number | null;
   title: string;
   description: string | null;
   location: string | null;

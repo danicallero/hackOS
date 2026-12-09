@@ -374,7 +374,7 @@ export function PeopleDirectoryScreen({
                 pathname.includes("/others/")
                   ? "/(tabs)/others/account"
                   : pathname.includes("/activities/")
-                    ? "/(tabs)/activities"
+                    ? "/(tabs)/schedule"
                     : "/(tabs)/scan",
               )
             }

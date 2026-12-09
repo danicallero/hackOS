@@ -363,8 +363,8 @@ export function ScheduleDetailScreen({
   const live = detailItem ? scheduleLiveStatus(detailItem, now, t) : null;
   const status = live ? `${live.label} ${live.time}` : null;
   const scanActivityId =
-    adminItem?.requiresScan && canScanActivities(me?.capabilities ?? [])
-      ? adminItem.activityId
+    detailItem?.requiresScan && canScanActivities(me?.capabilities ?? [])
+      ? detailItem.activityId
       : null;
   const hasStaffSheet = Boolean(staffItem || detailItem?.contactNote || detailItem?.owners?.length);
   const staffSheetTitle = t(staffItem ? "scheduleStaffInformation" : "scheduleOwnersLabel");

@@ -1233,6 +1233,8 @@ export function audienceReaches(
 }
 
 export interface AudienceScheduleItem {
+  requiresScan: boolean;
+  activityId: number | null;
   id: number;
   title: string;
   description: string | null;
@@ -1284,6 +1286,8 @@ function projectForCaller(
     caller.audiences.has(`role:${sponsorRoleId}`);
   const base = {
     ...sharedFields(row),
+    requiresScan: Boolean(row.requires_scan),
+    activityId: row.activity_id == null ? null : Number(row.activity_id),
     // Non-sensitive categorization metadata lets a sponsor rep's client
     // pick out "sponsor-relevant" items from the general feed (H59), while
     // non-staff callers only receive tags from their own accessible set.
@@ -1332,7 +1336,8 @@ export async function listScheduleForAudiences(
   // draft's own audience checkboxes shouldn't force staff to publish it just
   // to preview it on the run-of-show).
   const { rows } = await pool.query(
-    `SELECT id, title, description, location, type, starts_at, ends_at, publish_at,
+    `SELECT id, title, description, location, type, starts_at, ends_at, publish_at, requires_scan,
+            (SELECT min(a.id) FROM activities a WHERE a.schedule_id = schedule.id AND a.requires_scan) AS activity_id,
             audiences, contact_note, notes, visibility, primary_language, title_i18n, description_i18n
        FROM schedule
       WHERE event_key = current_edition()

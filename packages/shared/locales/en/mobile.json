@@ -437,6 +437,7 @@
   "scheduleRsvpAudience": "Attendance asked of",
   "scheduleRsvpRolesRequired": "Choose who is asked for attendance.",
   "scheduleRsvpSaveError": "The activity was saved, but the attendance settings were not.",
+  "scheduleFilterScannable": "Scannable",
   "scheduleFilterKind": "Type",
   "scheduleFilterClear": "Clear filters",
   "scheduleSearch": "Search",
