@@ -548,7 +548,7 @@ or a fold posture, only on the window the app has right now (`lib/window-size.ts
   finder pane beside the scanner keeps it.
 - **Closing a search.** The iOS 26 close button dismisses the search controller and
   empties the field without a cancel or text-change event, so lists stayed filtered.
-  `patches/react-native-screens@4.26.2.patch` reports the empty text when editing ends;
+  `patches/react-native-screens@4.31.0.patch` reports the empty text when editing ends;
   keep it when upgrading until upstream does.
 - **System behavior kept.** `MainActivity` already declares
   `configChanges="...|screenSize|screenLayout|smallestScreenSize|orientation"`, so
