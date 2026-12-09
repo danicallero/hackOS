@@ -760,6 +760,16 @@ describe("confirm / decline (H15)", () => {
     const { userId, responseId } = await toAcceptedSent(appId);
     const token = await latestConfirmationToken(userId);
 
+    const check = (id?: number) =>
+      a.inject({
+        method: "POST",
+        url: "/api/applications/confirm/status",
+        ...(id == null ? {} : { headers: asUser(id) }),
+        payload: { token },
+      });
+    expect((await check()).statusCode).toBe(401);
+    expect((await check(userId)).json()).toEqual({ status: "other" });
+
     const anonymous = await a.inject({
       method: "POST",
       url: "/api/applications/confirm",
@@ -783,6 +793,8 @@ describe("confirm / decline (H15)", () => {
       payload: { token },
     });
     expect(first.statusCode).toBe(200);
+    expect((await check(userId)).json()).toEqual({ status: "confirmed" });
+    expect((await check(decider)).json()).toEqual({ status: "other" });
     expect(first.json().status).toBe("confirmed");
     expect(first.json().already_confirmed).toBe(false);
     expect(first.json().ticket_token.length).toBeGreaterThan(20);
@@ -813,6 +825,15 @@ describe("confirm / decline (H15)", () => {
     });
     expect(used.statusCode).toBe(409);
     expect(used.json().error.details.code).toBe("confirmation_used");
+
+    await pool.query("UPDATE application_responses SET status = 'declined' WHERE id = $1", [
+      responseId,
+    ]);
+    expect((await check(userId)).json()).toEqual({ status: "declined" });
+    await pool.query("UPDATE application_responses SET status = 'expired' WHERE id = $1", [
+      responseId,
+    ]);
+    expect((await check(userId)).json()).toEqual({ status: "expired" });
   });
 
   it("hands the email-link confirm a scoped wallet credential, not a session (issue #369)", async () => {

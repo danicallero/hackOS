@@ -1390,6 +1390,8 @@
   "declinedThisPlaceTitle": "Rexeitaches esta praza",
   "declinedThisPlaceDesc": "Se foi un erro, contacta cos organizadores.",
   "confirmationExpiredTitle": "A túa ventá de confirmación caducou",
+  "confirmationDeclinedTitle": "Renunciaches á túa praza",
+  "confirmationDeclinedDesc": "Xa renunciaches á túa praza e pode estar asignada a outra persoa. Se queres asistir, contacta co staff.",
   "confirmationExpiredDesc": "A túa praza caducou e pode estar xa asignada a outra persoa. Se aínda queres vir, pregúntalle á organización se queda algunha praza libre.",
   "yourAnswers": "As túas respostas",
   "yourSubmittedAnswers": "As túas respostas enviadas",

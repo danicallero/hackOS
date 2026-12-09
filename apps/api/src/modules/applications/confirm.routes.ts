@@ -1,6 +1,7 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { pool } from "../../db/pool.js";
 import { requireAuth, requireCapability } from "../../lib/capabilities.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
@@ -28,6 +29,38 @@ import {
  */
 export function registerConfirmRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
+
+  r.post(
+    "/api/applications/confirm/status",
+    {
+      preHandler: requireAuth,
+      config: routeAccess({ kind: "authenticated" }),
+      schema: {
+        body: confirmTokenSchema,
+        summary: "Check a confirmation link",
+        description:
+          "Checks the authenticated owner's confirmation link and application status (H15). Does not change the application or issue credentials.",
+      },
+    },
+    async (req) => {
+      const { rows } = await pool.query(
+        `SELECT CASE
+           WHEN r.status = 'confirmed' AND t.used_at IS NOT NULL THEN 'confirmed'
+           WHEN r.status = 'declined' THEN 'declined'
+           WHEN r.status = 'expired' OR (r.status = 'accepted' AND t.expires_at <= now()) THEN 'expired'
+           ELSE 'other' END AS status
+         FROM email_verification_tokens t
+         JOIN application_responses r ON r.confirmation_token_id = t.id AND r.user_id = t.user_id
+         JOIN users u ON u.id = r.user_id
+         WHERE t.token = $1 AND t.type = 'spot_confirmation'
+           AND r.user_id = $2
+           AND lower(t.email) = lower(u.email) AND u.account_state = 'active'
+           AND u.anonymized_at IS NULL`,
+        [req.body.token, req.userId],
+      );
+      return { status: rows[0]?.status ?? "other" };
+    },
+  );
 
   // ── authenticated owner via email link ───────────────────────────────────────────────────
   r.post(

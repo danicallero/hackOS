@@ -1390,6 +1390,8 @@
   "declinedThisPlaceTitle": "Has rechazado esta plaza",
   "declinedThisPlaceDesc": "Si ha sido un error, contacta con los organizadores.",
   "confirmationExpiredTitle": "Tu ventana de confirmación ha caducado",
+  "confirmationDeclinedTitle": "Renunciaste a tu plaza",
+  "confirmationDeclinedDesc": "Ya renunciaste a tu plaza y puede haberse asignado a otra persona. Si quieres asistir, contacta con el staff.",
   "confirmationExpiredDesc": "Tu plaza ha caducado y puede haberse asignado a otra persona. Si aún quieres venir, pregunta a la organización si queda alguna plaza libre.",
   "yourAnswers": "Tus respuestas",
   "yourSubmittedAnswers": "Tus respuestas enviadas",
