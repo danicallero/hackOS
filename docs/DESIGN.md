@@ -2010,11 +2010,13 @@ sponsor/programme/statistics/settings workspaces (#192–#195), and the
 copy/localization sweep (#196). The audit narrative and per-issue sequencing
 live in those GitHub issues; the durable rules all live here.
 
-Schedule categories use dedicated `--schedule-*` tokens, never operational status
+Web schedule categories use dedicated `--schedule-*` tokens, never operational status
 colors: activity slate, meals green, workshops purple, talks blue, ceremonies gold,
 deadlines orange and other neutral gray. Category identity is stable across dates,
 filters, grid/agenda, light/dark themes, and never depends on audience or list order.
 Event metadata retains the category label; filter options repeat its color marker.
+On the compact mobile schedule, each timeline dot uses the leading color of its
+activity detail gradient; the card stays neutral and names the category.
 
 Authenticated personal sections use labeled rounded navigation buttons for sibling
 routes (Home and Projects). Within a destination, use the existing rectangular

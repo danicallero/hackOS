@@ -4,6 +4,7 @@ import {
   toActivityKind,
 } from "@hackos/shared/activity-kinds";
 import { useWindowDimensions, View } from "react-native";
+import { activityColors } from "@/components/activity-hero";
 import { SymbolView } from "@/components/symbol";
 import { activityKindSymbol } from "@/lib/schedule";
 import { colors, radius, space, type as typography } from "@/theme";
@@ -88,14 +89,12 @@ export function TimelineRail({
       <View
         style={{
           alignItems: "center",
-          backgroundColor: live
-            ? colors.accent
-            : past
-              ? compact
-                ? colors.tertiaryLabel
-                : colors.surface
-              : compact
-                ? tone.foreground
+          backgroundColor: compact
+            ? activityColors(type)[0]
+            : live
+              ? colors.accent
+              : past
+                ? colors.surface
                 : tone.surface,
           borderRadius: radius.full,
           height: nodeSize,
