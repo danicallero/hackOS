@@ -85,7 +85,7 @@ Opening-window edits group only while event-access policy, configured state
 and current open/closed state remain unchanged; those transitions stay separate.
 `last_edited_at` records updates; legacy missing edit times stay missing.
 An onboarding walkthrough is one `onboarding_step_state` entry per person and
-edition (`userId:eventKey`): its before/after list every decided step, and
+edition (`userId:eventKey`), however many days it spans (no merge window): its before/after list every decided step, and
 changed fields name the steps decided. The detail page lists one row per step
 that changed (step name, then its status before and after, "Later" for deferred, "Declined" for both skipped and declined).
 

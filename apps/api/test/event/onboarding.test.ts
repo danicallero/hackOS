@@ -223,6 +223,29 @@ describe("HackUDC 2027 onboarding", () => {
     expect(rows[0].changed_fields).toEqual(["welcome"]);
   });
 
+  it("keeps one audit entry for a walkthrough resumed days later (H53)", async () => {
+    const app = await getApp();
+    const userId = await attendee();
+    const put = (step: string, action: string) =>
+      app.inject({
+        method: "PUT",
+        url: `/api/me/onboarding/${step}`,
+        headers: asUser(userId),
+        payload: { action },
+      });
+    expect((await put("welcome", "skip")).statusCode).toBe(200);
+    await pool.query(
+      "UPDATE audit_log SET created_at = now() - interval '3 days', last_edited_at = now() - interval '3 days' WHERE action='onboarding.step_decided'",
+    );
+    expect((await put("share", "complete")).statusCode).toBe(200);
+    const { rows } = await pool.query(
+      "SELECT before, after, changed_fields FROM audit_log WHERE action='onboarding.step_decided'",
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].before).toEqual({ steps: [] });
+    expect(rows[0].changed_fields.sort()).toEqual(["share", "welcome"]);
+  });
+
   it("keeps participant precedence in the adopted edition and records a repeated role grant in a new edition", async () => {
     const app = await getApp();
     const participant = await attendee();

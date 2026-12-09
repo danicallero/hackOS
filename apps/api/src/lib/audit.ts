@@ -28,6 +28,9 @@ const BOUNDED_EDIT_ACTIONS: readonly string[] = [
   "onboarding.step_decided",
 ];
 
+// H53: a walkthrough spans days (Later, returning logins) and stays one entry per person and edition.
+const UNWINDOWED_EDIT_ACTIONS: readonly string[] = ["onboarding.step_decided"];
+
 /** An explicit `null` marks an intentionally identity-free event; only `undefined` falls back. */
 function explicitOrContext(explicit: string | null | undefined, fromContext?: string | null) {
   return explicit !== undefined ? explicit : (fromContext ?? null);
@@ -66,8 +69,9 @@ async function mergeIntoRecentEdit(
        WHERE id = (SELECT id FROM audit_log
          WHERE entity_type = $1 AND entity_id = $2 AND actor_id IS NOT DISTINCT FROM $3::int
            AND action = $4 AND source = $7
-           AND created_at > now() - interval '30 minutes'
-           AND COALESCE(last_edited_at, created_at) > now() - interval '2 minutes'
+           AND ($4::text = ANY ($8::text[]) OR (
+             created_at > now() - interval '30 minutes'
+             AND COALESCE(last_edited_at, created_at) > now() - interval '2 minutes'))
          ORDER BY id DESC LIMIT 1)
          AND (entity_type <> 'helpdesk_schedule' OR changed_fields = ARRAY['windows']::text[])
        RETURNING id`,
@@ -79,6 +83,7 @@ async function mergeIntoRecentEdit(
       minimizedJson(entry.after, entry.entityType),
       entry.changedFields ?? changedAuditFields(entry.before, entry.after),
       actor.source,
+      UNWINDOWED_EDIT_ACTIONS,
     ],
   );
   return Boolean(merged.rowCount);
