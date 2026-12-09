@@ -267,6 +267,7 @@ export default function ScheduleScreen() {
   const paneLayout = listDetailLayout(windowWidth, windowHeight, Platform.OS, crease);
   const twoPane = paneLayout.enabled;
   const compactTimeline = !twoPane && windowSizeClass(windowWidth) === "compact";
+  const timeWidth = TIME_WIDTH * Math.min(fontScale, CHROME_MAX_FONT_SIZE_MULTIPLIER);
   // iOS two-pane: each column is its own native stack with its own bar; the route's header is hidden.
   const nativePane = twoPane && glassAvailable && NATIVE_PANE_STACK && !inlineMacSearch;
   // The pane's own bar reports its height from inside the pane, which is where sticky dates pin.
@@ -891,7 +892,6 @@ export default function ScheduleScreen() {
                           }}
                         >
                           <Text
-                            adjustsFontSizeToFit
                             maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
                             numberOfLines={1}
                             style={[
@@ -901,7 +901,7 @@ export default function ScheduleScreen() {
                                 fontVariant: ["tabular-nums"],
                                 fontWeight: "700",
                                 textAlign: "right",
-                                width: TIME_WIDTH,
+                                width: timeWidth,
                               },
                             ]}
                           >
@@ -940,6 +940,7 @@ export default function ScheduleScreen() {
                           <ScheduleRow
                             item={item}
                             compact={compactTimeline}
+                            timeWidth={timeWidth}
                             now={now}
                             language={language}
                             first={index === 0}
@@ -1215,6 +1216,7 @@ function scheduleRowPadding(paneWidth: number): number {
 function ScheduleRow({
   item,
   compact,
+  timeWidth,
   now,
   language,
   first,
@@ -1225,6 +1227,7 @@ function ScheduleRow({
 }: {
   item: ScheduleItem;
   compact: boolean;
+  timeWidth: number;
   now: number;
   language: string;
   first: boolean;
@@ -1243,6 +1246,8 @@ function ScheduleRow({
     paneWidth -
       2 * rowPadding -
       ROW_CHROME_WIDTH +
+      TIME_WIDTH -
+      timeWidth +
       (compact
         ? TIMELINE_NODE - COMPACT_TIMELINE_NODE + 2 * (space.sm - space.xxs) + space.lg - space.md
         : 0),
@@ -1366,10 +1371,9 @@ function ScheduleRow({
       <View
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
-        style={{ alignItems: "flex-end", paddingTop: TIMELINE_NODE_TOP, width: TIME_WIDTH }}
+        style={{ alignItems: "flex-end", paddingTop: TIMELINE_NODE_TOP, width: timeWidth }}
       >
         <Text
-          adjustsFontSizeToFit
           maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
           numberOfLines={1}
           style={[
@@ -1385,7 +1389,6 @@ function ScheduleRow({
           {time}
         </Text>
         <Text
-          adjustsFontSizeToFit
           maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
           numberOfLines={1}
           style={[type.caption, { color: colors.secondaryLabel, fontVariant: ["tabular-nums"] }]}

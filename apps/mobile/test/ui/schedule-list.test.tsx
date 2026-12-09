@@ -85,6 +85,7 @@ jest.mock("@/theme/colors", () => ({
 
 import ScheduleScreen from "@/app/(tabs)/schedule";
 import { apiFetch } from "@/lib/api";
+import { formatEventTime } from "@/lib/event-time";
 import { renderMobile } from "./render";
 
 const LONG_DESCRIPTION =
@@ -140,6 +141,16 @@ beforeEach(() => {
 });
 
 describe("schedule list (#374)", () => {
+  it("keeps repeated start times readable", async () => {
+    mockApi([], [items[0], { ...items[1], startsAt: items[0].startsAt }]);
+    await renderMobile(<ScheduleScreen />);
+    await screen.findByText("Check-in");
+    const time = formatEventTime(items[0].startsAt, "en", { hour: "2-digit", minute: "2-digit" });
+    const labels = screen.getAllByText(time, { includeHiddenElements: true });
+    expect(labels).toHaveLength(2);
+    for (const label of labels) expect(label.props.adjustsFontSizeToFit).not.toBe(true);
+  });
+
   it("leaves the description to the detail view", async () => {
     await renderMobile(<ScheduleScreen />);
 
