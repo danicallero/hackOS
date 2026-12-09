@@ -1,8 +1,8 @@
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { BackHandler, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { FloatingGlassButton, Section, Separator, ToggleRow } from "@/components/native-ui";
+import { ActionButton, Section, Separator, ToggleRow } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
@@ -16,7 +16,7 @@ import {
   onboardingEmailLocked,
 } from "@/lib/notification-onboarding";
 import { useNotificationPreferences } from "@/lib/use-notification-preferences";
-import { colors, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 /**
@@ -26,7 +26,7 @@ import { useParticipantLayout } from "@/theme/layout-participant";
  * email is how they reach the person, so the sheet shows it on.
  */
 export default function NotificationOnboardingScreen() {
-  const readable = useParticipantLayout("form");
+  const readable = useParticipantLayout("form", true);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { t } = useLocale();
@@ -42,6 +42,12 @@ export default function NotificationOnboardingScreen() {
   useEffect(() => {
     if (meId !== undefined) markNotificationOnboardingHandled(meId);
   }, [meId]);
+
+  // Android's back would dismiss what the swipe cannot.
+  useEffect(() => {
+    const back = BackHandler.addEventListener("hardwareBackPress", () => true);
+    return () => back.remove();
+  }, []);
 
   useEffect(() => {
     if (prefs && draft === null) setDraft(onboardingEmailDraft(prefs));
@@ -106,6 +112,7 @@ export default function NotificationOnboardingScreen() {
           />
         ) : (
           <Section
+            title={t("emailLabel")}
             footer={
               prefs.hasPushDevice === false
                 ? t("notificationOnboardingNoApp")
@@ -116,7 +123,7 @@ export default function NotificationOnboardingScreen() {
               <View key={category}>
                 {index > 0 ? <Separator /> : null}
                 <ToggleRow
-                  label={`${labels[category]} · ${t("emailLabel")}`}
+                  label={labels[category]}
                   value={draft[category] === true}
                   disabled={saving || onboardingEmailLocked(prefs, category)}
                   onChange={(on) =>
@@ -128,30 +135,19 @@ export default function NotificationOnboardingScreen() {
           </Section>
         )}
 
-        {saving ? <RequestFeedback loading compact /> : null}
-        {saveError ? (
-          <RequestFeedback error={saveError} onRetry={() => void save()} retrying={saving} />
-        ) : null}
-      </ScrollView>
+        {saveError ? <RequestFeedback error={saveError} onRetry={() => void save()} /> : null}
 
-      <FloatingGlassButton
-        top={16 + topInset}
-        side="left"
-        icon="xmark"
-        accessibilityLabel={t("profileTasksLater")}
-        disabled={saving}
-        onPress={() => router.back()}
-      />
-      <FloatingGlassButton
-        top={16 + topInset}
-        side="right"
-        icon="checkmark"
-        tintColor={colors.accent}
-        accessibilityLabel={t("save")}
-        accessibilityState={{ busy: saving }}
-        disabled={saving || !draft}
-        onPress={() => void save()}
-      />
+        <View style={{ gap: space.sm }}>
+          <ActionButton
+            label={t("save")}
+            variant="filled"
+            busy={saving}
+            disabled={!draft}
+            onPress={() => void save()}
+          />
+          <ActionButton label={t("onboardingLater")} disabled={saving} onPress={router.back} />
+        </View>
+      </ScrollView>
     </View>
   );
 }

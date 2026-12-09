@@ -1093,3 +1093,77 @@ layers outside the visual effect view's ancestry.
 ### Validation
 Record the transition on Liquid Glass iOS and inspect the controls at rest
 and in motion against a backdrop that makes refraction visible.
+
+## [R041] Tune a liked blur, never replace it
+
+Status: active
+Scope: module:mobile
+Source: user-correction
+Date: 2026-12-07
+
+### Trigger
+Content shows badly under a floating title or controls on iOS.
+
+### Lesson
+The wanted edge is the soft fading `TopEdgeBlur`. A solid band, a native bar's
+hard-edged material or a clipped fixed header were each rejected.
+
+### Action
+Follow `docs/DESIGN.md` §12 "iOS blur is one soft edge": adjust the blur's
+height, keep the technique.
+
+### Validation
+Scroll content under it on iOS and check that no edge or slab is visible.
+
+## [R042] A layout defect fixed on one surface is fixed on every sibling
+
+Status: active
+Scope: module:mobile
+Source: user-correction
+Date: 2026-12-08
+
+### Trigger
+A report about one screen's layout (a backdrop that stops short of a side
+column, an off-centre button label, a hard-edged scroll header) when other
+screens share the same pattern.
+
+### Lesson
+The same defect was reported screen by screen (sign-in, onboarding, update
+required, Schedule detail) because each surface drew its own backdrop, button
+or header. Fixing only the reported one leaves its siblings wrong and invites
+the next report.
+
+### Action
+Before closing the report, grep for every surface that uses the same pattern
+and either fix all of them or move the behaviour into one shared component
+(`SideBleed` for full-bleed backdrops, `LiquidDockRow` for onboarding actions,
+`TopEdgeBlur` for scroll edges), then use that component everywhere.
+
+### Validation
+Open each sibling surface on the iPad and the folded Duo, in both
+orientations, and check the same defect is gone.
+
+## [R043] Keep swipe rows opaque over their actions
+
+Status: active
+Scope: module:mobile
+Source: user-correction
+Date: 2026-12-09
+
+### Trigger
+A swipeable row sits inside a translucent card.
+
+### Mistake
+A transparent row exposed the action buttons through its text; fading the actions made both unreadable during the gesture.
+
+### Lesson
+The moving row must hide the actions beneath it while the uncovered actions retain their contrast.
+
+### Action
+Give the moving row an opaque, theme-appropriate surface and keep the revealed actions fully legible.
+
+### Validation
+Inspect the closed, partially swiped and fully open row in light and dark appearances, including long values.
+
+### Exceptions
+None.

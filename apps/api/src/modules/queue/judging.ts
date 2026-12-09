@@ -1,12 +1,11 @@
-import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { EVENTS } from "@hackos/shared/events";
 import { type Question, validateAnswers } from "@hackos/shared/questions";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { afterCommit } from "../../lib/after-commit.js";
 import { audit } from "../../lib/audit.js";
 import { BadRequestError, NotFoundError } from "../../lib/errors.js";
 import { likeContains } from "../../lib/like.js";
-import { broadcast } from "../../lib/sse.js";
-import { broadcastQueueEventWithMarker } from "./broadcast.js";
+import { broadcastQueueEventWithMarker, broadcastReviewChanged } from "./broadcast.js";
 import { resolveChallengePanel } from "./criteria-merge.js";
 import { lockQueueGroupForEntry } from "./evaluation-lock.js";
 import { assertQueueChallengeReadScope } from "./fixture-scope.js";
@@ -90,6 +89,181 @@ export async function getAttemptReview(entryId: number) {
   return rows[0] ?? { attempt_id: entryId, scores: {}, notes: null, status: "draft" };
 }
 
+function assertScoresAllowed(
+  typed: Question[] | null,
+  keys: Set<string> | null,
+  scores: Record<string, unknown>,
+): void {
+  if (typed) {
+    // Type/range-check the provided answers (unknown keys, wrong types).
+    const errors = validateAnswers(typed, scores, { requireAll: false });
+    if (errors.length)
+      throw new BadRequestError(
+        `Invalid answers: ${errors.map((e) => `${e.key}: ${e.message}`).join("; ")}`,
+        { errors },
+      );
+  } else if (keys) {
+    for (const k of Object.keys(scores)) {
+      if (!keys.has(k))
+        throw new BadRequestError(`Unknown judging criterion "${k}"`, { criterion: k });
+    }
+  }
+}
+
+/**
+ * On submit, every required question must be answered (H44). Validate the
+ * MERGED answers, not just this patch, so a submit that carries no new
+ * scores still checks what was saved across earlier partial saves.
+ */
+function assertSubmittable(typed: Question[], scores: Record<string, unknown>): void {
+  const errors = validateAnswers(typed, scores, { requireAll: true });
+  if (errors.length)
+    throw new BadRequestError(
+      `Cannot submit: ${errors.map((e) => `${e.key}: ${e.message}`).join("; ")}`,
+      { errors },
+    );
+}
+
+/** What a patch changes against the stored review, with the before/after of each field. */
+function diffReview(
+  current: { scores: Record<string, unknown> | null; notes: string | null; status: string },
+  patch: AttemptReviewPatch,
+) {
+  const currentScores: Record<string, unknown> = current.scores ?? {};
+  const changedFields: string[] = [];
+  const previous: Record<string, unknown> = {};
+  const next: Record<string, unknown> = {};
+
+  let newScores = currentScores;
+  if (patch.scores) {
+    for (const [k, v] of Object.entries(patch.scores)) {
+      // JSON-compare so identical multi_choice arrays don't spawn versions.
+      if (JSON.stringify(currentScores[k]) !== JSON.stringify(v)) {
+        changedFields.push(`scores.${k}`);
+        previous[`scores.${k}`] = currentScores[k] ?? null;
+        next[`scores.${k}`] = v;
+      }
+    }
+    newScores = { ...currentScores, ...patch.scores };
+  }
+
+  let newNotes = current.notes;
+  if (patch.notes !== undefined && patch.notes !== current.notes) {
+    changedFields.push("notes");
+    previous.notes = current.notes;
+    next.notes = patch.notes;
+    newNotes = patch.notes;
+  }
+
+  let newStatus = current.status;
+  const justSubmitted = Boolean(patch.submit) && current.status !== "submitted";
+  if (justSubmitted) {
+    changedFields.push("status");
+    previous.status = current.status;
+    next.status = "submitted";
+    newStatus = "submitted";
+  }
+  return { changedFields, previous, next, newScores, newNotes, newStatus, justSubmitted };
+}
+
+/**
+ * H37: submitting the final review closes the presentation. Only a team
+ * actually in the room / presenting is completed — submitting a review for
+ * a team still in the queue (e.g. a late correction) leaves its status be.
+ */
+async function completeOnSubmit(
+  client: Queryable,
+  entryId: number,
+  actorId: number,
+  entryStatus: string,
+): Promise<QueueEntryRow | null> {
+  if (entryStatus !== "presenting" && entryStatus !== "in_room") return null;
+  const done = await client.query(
+    `UPDATE queue_entries
+        SET status = 'completed', completed_at = now(), precalled_at = NULL,
+            ${CLOSE_PRESENTATION_PAUSE_SQL}
+      WHERE id = $1 AND status IN ('presenting', 'in_room')
+      RETURNING *`,
+    [entryId],
+  );
+  if (!done.rowCount) return null;
+  await writeQueueHistory(client, {
+    entryId,
+    actorId,
+    previousStatus: entryStatus,
+    newStatus: "completed",
+    action: "complete",
+    metadata: { viaReviewSubmit: true },
+  });
+  return done.rows[0];
+}
+
+// Lock the entry row: a submit may complete the presentation, so its status
+// must be stable for the duration of the transaction.
+async function lockReviewableEntry(client: Queryable, entryId: number) {
+  const { rows } = await client.query(
+    `SELECT qe.id, qe.challenge_id, qe.status
+       FROM queue_entries qe
+       JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = false
+       JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = false
+      WHERE qe.id = $1 AND qe.event_key = current_edition()
+      FOR UPDATE OF qe`,
+    [entryId],
+  );
+  if (!rows[0]) throw new NotFoundError("Queue entry not found", { entryId });
+  return { status: rows[0].status as string, challengeId: rows[0].challenge_id };
+}
+
+async function lockAttemptReview(client: Queryable, entryId: number) {
+  await client.query(
+    `INSERT INTO attempt_review (attempt_id) VALUES ($1) ON CONFLICT (attempt_id) DO NOTHING`,
+    [entryId],
+  );
+  const { rows } = await client.query(
+    `SELECT * FROM attempt_review WHERE attempt_id = $1 FOR UPDATE`,
+    [entryId],
+  );
+  return rows[0];
+}
+
+async function loadPatchCriteria(
+  client: Parameters<typeof loadCriteria>[0],
+  challengeId: Parameters<typeof loadCriteria>[1],
+  patch: AttemptReviewPatch,
+) {
+  if (!patch.scores && !patch.submit) return null;
+  const { typed, keys } = await loadCriteria(client, challengeId);
+  if (patch.scores) assertScoresAllowed(typed, keys, patch.scores);
+  return typed;
+}
+
+async function enforceTextLeases(
+  client: Queryable,
+  entryId: number,
+  actorId: number,
+  { fields, release }: { fields: string[]; release: boolean | undefined },
+) {
+  await assertTextFieldLeases(client, entryId, actorId, fields);
+  if (release) await releaseReviewFieldLeases(client, entryId, actorId, fields);
+}
+
+async function auditReviewCorrection(
+  client: Queryable,
+  actorId: number,
+  entryId: number,
+  patch: AttemptReviewPatch,
+  { previous, next }: { previous: unknown; next: unknown },
+) {
+  await audit(client, {
+    actorId,
+    entityType: "attempt_review",
+    entityId: entryId,
+    action: patch.submit ? "review.submit" : "review.update",
+    before: previous,
+    after: next,
+  });
+}
+
 export async function upsertAttemptReview(
   entryId: number,
   actorId: number,
@@ -109,106 +283,23 @@ export async function upsertAttemptReview(
     // evaluation check while the other commits (H46, plan/07 §2).
     if (patch.submit) await lockQueueGroupForEntry(client, entryId);
 
-    // Lock the entry row: a submit may complete the presentation (below), so
-    // its status must be stable for the duration of the transaction.
-    const entryRes = await client.query(
-      `SELECT qe.id, qe.challenge_id, qe.status
-         FROM queue_entries qe
-         JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = false
-         JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = false
-        WHERE qe.id = $1 AND qe.event_key = current_edition()
-        FOR UPDATE OF qe`,
-      [entryId],
-    );
-    if (entryRes.rowCount === 0) throw new NotFoundError("Queue entry not found", { entryId });
-    const entryStatus: string = entryRes.rows[0].status;
-    const challengeId = entryRes.rows[0].challenge_id;
+    const { status: entryStatus, challengeId } = await lockReviewableEntry(client, entryId);
 
-    const { typed, keys } =
-      patch.scores || patch.submit
-        ? await loadCriteria(client, challengeId)
-        : { typed: null, keys: null };
-    if (patch.scores) {
-      if (typed) {
-        // Type/range-check the provided answers (unknown keys, wrong types).
-        const errors = validateAnswers(typed, patch.scores, { requireAll: false });
-        if (errors.length)
-          throw new BadRequestError(
-            `Invalid answers: ${errors.map((e) => `${e.key}: ${e.message}`).join("; ")}`,
-            { errors },
-          );
-      } else if (keys) {
-        for (const k of Object.keys(patch.scores)) {
-          if (!keys.has(k))
-            throw new BadRequestError(`Unknown judging criterion "${k}"`, { criterion: k });
-        }
-      }
-    }
+    const typed = await loadPatchCriteria(client, challengeId, patch);
 
-    await client.query(
-      `INSERT INTO attempt_review (attempt_id) VALUES ($1) ON CONFLICT (attempt_id) DO NOTHING`,
-      [entryId],
-    );
-    const { rows: currentRows } = await client.query(
-      `SELECT * FROM attempt_review WHERE attempt_id = $1 FOR UPDATE`,
-      [entryId],
-    );
-    const current = currentRows[0];
-    const currentScores: Record<string, unknown> = current.scores ?? {};
-
-    const changedFields: string[] = [];
-    const previous: Record<string, unknown> = {};
-    const next: Record<string, unknown> = {};
-
-    let newScores = currentScores;
-    if (patch.scores) {
-      for (const [k, v] of Object.entries(patch.scores)) {
-        // JSON-compare so identical multi_choice arrays don't spawn versions.
-        if (JSON.stringify(currentScores[k]) !== JSON.stringify(v)) {
-          changedFields.push(`scores.${k}`);
-          previous[`scores.${k}`] = currentScores[k] ?? null;
-          next[`scores.${k}`] = v;
-        }
-      }
-      newScores = { ...currentScores, ...patch.scores };
-    }
-
-    let newNotes = current.notes;
-    if (patch.notes !== undefined && patch.notes !== current.notes) {
-      changedFields.push("notes");
-      previous.notes = current.notes;
-      next.notes = patch.notes;
-      newNotes = patch.notes;
-    }
-
-    let newStatus = current.status;
-    const justSubmitted = Boolean(patch.submit) && current.status !== "submitted";
-    if (justSubmitted) {
-      changedFields.push("status");
-      previous.status = current.status;
-      next.status = "submitted";
-      newStatus = "submitted";
-    }
-
-    // On submit, every required question must be answered (H44). Validate the
-    // MERGED answers, not just this patch, so a submit that carries no new
-    // scores still checks what was saved across earlier partial saves.
-    if (patch.submit && typed) {
-      const errors = validateAnswers(typed, newScores, { requireAll: true });
-      if (errors.length)
-        throw new BadRequestError(
-          `Cannot submit: ${errors.map((e) => `${e.key}: ${e.message}`).join("; ")}`,
-          { errors },
-        );
-    }
+    const current = await lockAttemptReview(client, entryId);
+    const { changedFields, previous, next, newScores, newNotes, newStatus, justSubmitted } =
+      diffReview(current, patch);
+    if (patch.submit && typed) assertSubmittable(typed, newScores);
 
     if (changedFields.length === 0)
       return { review: current, completedEntry: null, changed: false }; // no-op save
 
     if (opts.enforceFieldLeases) {
-      const textFields = changedFields.filter((field) => textReviewFields(typed).has(field));
-      await assertTextFieldLeases(client, entryId, actorId, textFields);
-      if (patch.releaseLeases) await releaseReviewFieldLeases(client, entryId, actorId, textFields);
+      await enforceTextLeases(client, entryId, actorId, {
+        fields: changedFields.filter((field) => textReviewFields(typed).has(field)),
+        release: patch.releaseLeases,
+      });
     }
 
     const { rows: updatedRows } = await client.query(
@@ -223,41 +314,15 @@ export async function upsertAttemptReview(
     );
 
     if (opts.audit) {
-      await audit(client, {
-        actorId,
-        entityType: "attempt_review",
-        entityId: entryId,
-        action: patch.submit ? "review.submit" : "review.update",
-        before: previous,
-        after: next,
-      });
+      await auditReviewCorrection(client, actorId, entryId, patch, { previous, next });
     }
 
     // H37: submitting the final review closes the presentation. Only a team
     // actually in the room / presenting is completed — submitting a review for
     // a team still in the queue (e.g. a late correction) leaves its status be.
-    let completedEntry: QueueEntryRow | null = null;
-    if (justSubmitted && (entryStatus === "presenting" || entryStatus === "in_room")) {
-      const done = await client.query(
-        `UPDATE queue_entries
-            SET status = 'completed', completed_at = now(), precalled_at = NULL,
-                ${CLOSE_PRESENTATION_PAUSE_SQL}
-          WHERE id = $1 AND status IN ('presenting', 'in_room')
-          RETURNING *`,
-        [entryId],
-      );
-      if (done.rowCount) {
-        completedEntry = done.rows[0];
-        await writeQueueHistory(client, {
-          entryId,
-          actorId,
-          previousStatus: entryStatus,
-          newStatus: "completed",
-          action: "complete",
-          metadata: { viaReviewSubmit: true },
-        });
-      }
-    }
+    const completedEntry = justSubmitted
+      ? await completeOnSubmit(client, entryId, actorId, entryStatus)
+      : null;
 
     return { review: updatedRows[0], completedEntry, changed: true };
   });
@@ -265,11 +330,7 @@ export async function upsertAttemptReview(
   // Post-commit realtime echoes run off the response path (autosave and
   // submit must not wait on Valkey/BullMQ round trips).
   if (changed) {
-    await afterCommit(`review ${entryId} broadcast`, () =>
-      broadcast(`${SSE_TOPICS.QUEUE_REVIEW_PREFIX}${entryId}`, EVENTS.QUEUE_REVIEW_CHANGED, {
-        entryId,
-      }),
-    );
+    await afterCommit(`review ${entryId} broadcast`, () => broadcastReviewChanged(entryId));
   }
   // One queue transition -> one broadcast (plan/07 invariant 5). The judging
   // panel's live query drops the completed team from the room on this event.
@@ -306,6 +367,13 @@ export async function listAttemptReviewVersions(entryId: number) {
 // ── judging_session presence (H36) ──────────────────────────────────────────
 
 export async function joinJudgingSession(entryId: number, judgeId: number, roomId?: number) {
+  if (roomId !== undefined) {
+    const room = await pool.query(
+      `SELECT 1 FROM rooms WHERE id = $1 AND event_key = current_edition()`,
+      [roomId],
+    );
+    if (room.rowCount === 0) throw new NotFoundError("Room not found", { roomId });
+  }
   const { rows } = await pool.query(
     `INSERT INTO judging_session (judge_id, queue_entry_id, room_id)
      VALUES ($1, $2, $3)
@@ -314,11 +382,7 @@ export async function joinJudgingSession(entryId: number, judgeId: number, roomI
     [judgeId, entryId, roomId ?? null],
   );
   if (rows.length > 0) {
-    await afterCommit(`session ${entryId} join broadcast`, () =>
-      broadcast(`${SSE_TOPICS.QUEUE_REVIEW_PREFIX}${entryId}`, EVENTS.QUEUE_REVIEW_CHANGED, {
-        entryId,
-      }),
-    );
+    await afterCommit(`session ${entryId} join broadcast`, () => broadcastReviewChanged(entryId));
     return rows[0];
   }
   const existing = await pool.query(
@@ -336,11 +400,7 @@ export async function leaveJudgingSession(entryId: number, judgeId: number) {
     [judgeId, entryId],
   );
   if (rows[0]) {
-    await afterCommit(`session ${entryId} leave broadcast`, () =>
-      broadcast(`${SSE_TOPICS.QUEUE_REVIEW_PREFIX}${entryId}`, EVENTS.QUEUE_REVIEW_CHANGED, {
-        entryId,
-      }),
-    );
+    await afterCommit(`session ${entryId} leave broadcast`, () => broadcastReviewChanged(entryId));
   }
   return rows[0] ?? null;
 }

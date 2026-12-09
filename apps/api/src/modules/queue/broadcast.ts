@@ -1,4 +1,4 @@
-import { SSE_TOPICS, type SseEnvelope } from "@hackos/shared/events";
+import { EVENTS, SSE_TOPICS, type SseEnvelope } from "@hackos/shared/events";
 import type { Queryable } from "../../db/pool.js";
 import { AppError } from "../../lib/errors.js";
 import {
@@ -26,35 +26,42 @@ export async function queueFixtureMarker(
   resource: QueueBroadcastResource,
   resourceId: number,
 ): Promise<boolean | null> {
-  if (resource === "challenge") {
-    const { rows } = await db.query<{ is_test_account: boolean }>(
-      `SELECT is_test_account FROM challenges WHERE id = $1`,
-      [resourceId],
-    );
-    return rows[0] ? rows[0].is_test_account === true : null;
+  switch (resource) {
+    case "challenge":
+      return challengeFixtureMarker(db, resourceId);
+    case "entry":
+      return entryFixtureMarker(db, resourceId);
+    case "queueGroup":
+      return queueGroupMarkerFailClosed(db, resourceId);
+    default:
+      return roomMarkerFromScope(await inspectFixtureRoomScope(db, resourceId));
   }
+}
 
-  if (resource === "entry") {
-    const row = (await fetchEntryMarkerRows(db, [resourceId])).get(resourceId);
-    const marker = entryMarkerPrecheck(row);
-    if (marker === null || !row) return null;
-    if ((await groupMarkerOrNull(db, Number(row.queue_group_id))) !== marker) return null;
-    if (row.assigned_room_id != null) {
-      const roomMarker = await queueFixtureMarker(db, "room", Number(row.assigned_room_id));
-      if (roomMarker !== marker) return null;
-    }
-    return marker;
+async function challengeFixtureMarker(db: Queryable, challengeId: number) {
+  const { rows } = await db.query<{ is_test_account: boolean }>(
+    `SELECT is_test_account FROM challenges WHERE id = $1`,
+    [challengeId],
+  );
+  return rows[0] ? rows[0].is_test_account === true : null;
+}
+
+async function entryFixtureMarker(db: Queryable, entryId: number): Promise<boolean | null> {
+  const row = (await fetchEntryMarkerRows(db, [entryId])).get(entryId);
+  const marker = entryMarkerPrecheck(row);
+  if (marker === null || !row) return null;
+  if ((await groupMarkerOrNull(db, Number(row.queue_group_id))) !== marker) return null;
+  if (row.assigned_room_id == null) return marker;
+  const roomMarker = await queueFixtureMarker(db, "room", Number(row.assigned_room_id));
+  return roomMarker === marker ? marker : null;
+}
+
+async function queueGroupMarkerFailClosed(db: Queryable, queueGroupId: number) {
+  try {
+    return await queueGroupFixtureMarker(db, queueGroupId);
+  } catch (err) {
+    return failClosed(err, "queue group");
   }
-
-  if (resource === "queueGroup") {
-    try {
-      return await queueGroupFixtureMarker(db, resourceId);
-    } catch (err) {
-      return failClosed(err, "queue group");
-    }
-  }
-
-  return roomMarkerFromScope(await inspectFixtureRoomScope(db, resourceId));
 }
 
 type EntryMarkerRow = {
@@ -116,6 +123,15 @@ async function groupMarkerOrNull(db: Queryable, queueGroupId: number): Promise<b
   }
 }
 
+async function resolveGroupMarkers(db: Queryable, rows: EntryMarkerRow[]) {
+  const groupMarkers = new Map<number, boolean | null>();
+  for (const row of rows) {
+    const groupId = Number(row.queue_group_id);
+    if (!groupMarkers.has(groupId)) groupMarkers.set(groupId, await groupMarkerOrNull(db, groupId));
+  }
+  return groupMarkers;
+}
+
 /**
  * Set-based `queueFixtureMarker(db, "entry", id)` with identical fail-closed
  * semantics: one query for the entries, one marker resolution per distinct
@@ -137,11 +153,10 @@ export async function queueEntryFixtureMarkers(
     else pending.set(id, { row, marker });
   }
 
-  const groupMarkers = new Map<number, boolean | null>();
-  for (const { row } of pending.values()) {
-    const groupId = Number(row.queue_group_id);
-    if (!groupMarkers.has(groupId)) groupMarkers.set(groupId, await groupMarkerOrNull(db, groupId));
-  }
+  const groupMarkers = await resolveGroupMarkers(
+    db,
+    [...pending.values()].map(({ row }) => row),
+  );
   const grouped = new Map<number, { row: EntryMarkerRow; marker: boolean }>();
   for (const [id, item] of pending) {
     if (groupMarkers.get(Number(item.row.queue_group_id)) !== item.marker) result.set(id, null);
@@ -228,4 +243,11 @@ export async function broadcastQueueEventWithMarker<T>(
 ): Promise<SseEnvelope<T> | null> {
   if (marker === null) return null;
   return broadcast(queueTopicForFixture(marker), type, data);
+}
+
+/** Tell every judge watching an entry's evaluation that it changed. */
+export function broadcastReviewChanged(entryId: number) {
+  return broadcast(`${SSE_TOPICS.QUEUE_REVIEW_PREFIX}${entryId}`, EVENTS.QUEUE_REVIEW_CHANGED, {
+    entryId,
+  });
 }

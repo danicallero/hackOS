@@ -1,5 +1,4 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
 
 const mockPush = jest.fn();
 const mockSetOptions = jest.fn();
@@ -13,6 +12,8 @@ jest.mock("@/components/glass-view", () => ({
 
 jest.mock("@/lib/use-unread-notifications", () => ({ useUnreadNotificationCount: () => 0 }));
 jest.mock("expo-router", () => ({
+  useScrollToTop: () => {},
+  Link: require("./mock-link").makeLink((href: unknown) => mockPush(href)),
   // Focus is always on in these tests, so run the effect on mount.
   useFocusEffect: (callback: () => undefined | (() => void)) => {
     const { useEffect } = jest.requireActual("react");
@@ -23,10 +24,12 @@ jest.mock("expo-router", () => ({
     isFocused: () => true,
     setOptions: mockSetOptions,
   }),
-  useRouter: () => ({ push: mockPush }),
+  useLocalSearchParams: () => ({}),
+  useRouter: () => ({ push: mockPush, setParams: jest.fn() }),
 }));
 jest.mock("expo-router/stack", () => {
   const Toolbar = Object.assign(({ children }: { children?: unknown }) => children ?? null, {
+    Spacer: () => null,
     Button: ({
       accessibilityLabel,
       onPress,
@@ -63,8 +66,6 @@ jest.mock("@/lib/i18n", () => ({
       ({
         scheduleReminderOn: "Reminder on",
         scheduleReminderOff: "Reminder off",
-        scheduleMentorOnlyBadge: "Mentors only",
-        scheduleSponsorOnlyBadge: "Sponsors only",
         typeMeal: "Meal",
         typeOther: "Other",
       })[key] ?? key,
@@ -84,6 +85,7 @@ jest.mock("@/theme/colors", () => ({
 
 import ScheduleScreen from "@/app/(tabs)/schedule";
 import { apiFetch } from "@/lib/api";
+import { formatEventTime } from "@/lib/event-time";
 import { renderMobile } from "./render";
 
 const LONG_DESCRIPTION =
@@ -139,65 +141,31 @@ beforeEach(() => {
 });
 
 describe("schedule list (#374)", () => {
-  it("clamps a long description instead of expanding in place", async () => {
+  it("keeps repeated start times readable", async () => {
+    mockApi([], [items[0], { ...items[1], startsAt: items[0].startsAt }]);
     await renderMobile(<ScheduleScreen />);
-
-    await screen.findByText(LONG_DESCRIPTION);
-    expect(screen.getByText(LONG_DESCRIPTION).props.numberOfLines).toBe(2);
-    // There's no in-list expand affordance anymore — the whole card opens the detail view.
-    expect(screen.queryByLabelText("Show more")).toBeNull();
+    await screen.findByText("Check-in");
+    const time = formatEventTime(items[0].startsAt, "en", { hour: "2-digit", minute: "2-digit" });
+    const labels = screen.getAllByText(time, { includeHiddenElements: true });
+    expect(labels).toHaveLength(2);
+    for (const label of labels) expect(label.props.adjustsFontSizeToFit).not.toBe(true);
   });
 
-  it("keeps the type label centered in its metadata row", async () => {
-    await renderMobile(<ScheduleScreen />);
-
-    const pill = await screen.findByText("Meal");
-    const style = StyleSheet.flatten(pill.props.style);
-    expect(style.alignSelf).toBe("center");
-  });
-
-  it("leaves a short description unclamped", async () => {
+  it("leaves the description to the detail view", async () => {
     await renderMobile(<ScheduleScreen />);
 
     await screen.findByText("Check-in");
-    expect(screen.getByText("Mesa 1").props.numberOfLines).toBeUndefined();
+    expect(screen.queryByText(LONG_DESCRIPTION)).toBeNull();
+    expect(screen.queryByText("Mesa 1")).toBeNull();
   });
 
-  it("keeps a midnight meridiem on one line in the timeline gutter", async () => {
-    const midnightItems = [
-      {
-        ...items[0],
-        startsAt: "2026-07-04T00:00:00",
-        endsAt: "2026-07-04T01:00:00",
-      },
-    ];
-    mockApi([], midnightItems);
-
+  it("does not stretch a filled list past its content (H45)", async () => {
     await renderMobile(<ScheduleScreen />);
+    await screen.findByText("Check-in");
 
-    const midnight = await screen.findByText("12:00 AM", { includeHiddenElements: true });
-    expect(midnight.props.numberOfLines).toBe(1);
-  });
-
-  it("marks activities restricted to sponsors or mentors", async () => {
-    const restrictedItems = [
-      { ...items[0], audiences: ["sponsor"], id: 3, title: "Sponsor reception" },
-      { ...items[1], audiences: ["mentor"], id: 4, title: "Mentor briefing" },
-    ];
-    (apiFetch as jest.Mock).mockImplementation(
-      (path: string, _init?: { method?: string; body?: string }) => {
-        if (path === "/api/public/activities") return Promise.resolve({ items: restrictedItems });
-        if (path === "/api/me/notification-preferences") {
-          return Promise.resolve({ ...emptyPreferences, overrides: [] });
-        }
-        return Promise.resolve({});
-      },
-    );
-
-    await renderMobile(<ScheduleScreen />);
-
-    expect(await screen.findByText("Sponsors only")).toBeTruthy();
-    expect(screen.getByText("Mentors only")).toBeTruthy();
+    const [list] =
+      screen.root?.queryAll((node) => node.props.contentContainerStyle !== undefined) ?? [];
+    expect(list.props.contentContainerStyle).toMatchObject({ flexGrow: 0 });
   });
 
   it("toggles the reminder straight from the list without opening the detail view", async () => {

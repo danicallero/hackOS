@@ -1,6 +1,5 @@
-import { activityKind, toActivityKind } from "@hackos/shared/activity-kinds";
 import type { Language } from "@hackos/shared/locale";
-import type { SymbolViewProps } from "@/components/symbol";
+import { activityKindSymbol } from "@/lib/activity-kind-symbol";
 import { apiFetch } from "./api";
 import type { CompanyRef, ScheduleSpeaker } from "./company";
 import type { useLocale } from "./i18n";
@@ -13,12 +12,14 @@ export const SCHEDULE_POLL_MS = 60_000;
 /** A schedule read younger than this is reused when a screen regains focus while the stream is up. */
 export const SCHEDULE_FRESH_MS = 60_000;
 
-/** `sponsor`/`participant`/`mentor` (H59) — empty on an item means staff-only, never stored literally. */
-export type ScheduleAudience = "sponsor" | "participant" | "mentor";
-export const SCHEDULE_AUDIENCES: ScheduleAudience[] = ["sponsor", "participant", "mentor"];
+export type { ScheduleAudience } from "@hackos/shared/schedule-form";
+
+import type { ScheduleAudience } from "@hackos/shared/schedule-form";
 
 export interface ScheduleItem {
   id: number;
+  requiresScan?: boolean;
+  activityId?: number | null;
   title: string;
   description: string | null;
   location: string | null;
@@ -45,6 +46,8 @@ export interface ScheduleItem {
 /** Complete management record, present on `GET /api/schedule`. */
 export interface AdminScheduleItem extends ScheduleItem {
   requiresScan: boolean;
+  /** H25: the item's activity; only the staff list sends it. */
+  activityId?: number | null;
   visibility: "shown" | "hidden";
   publishAt: string | null;
   contactNote: string | null;
@@ -141,7 +144,12 @@ export async function fetchAdminSchedule(): Promise<AdminScheduleItem[]> {
   return response.items;
 }
 
-export async function createScheduleItem(body: ScheduleInput): Promise<AdminScheduleItem> {
+/** Creating an item can also start asking attendance of some roles (same call as the web form). */
+export type ScheduleCreateInput = ScheduleInput & {
+  rsvp?: { enabled: boolean; kinds: string[]; roleIds: number[] };
+};
+
+export async function createScheduleItem(body: ScheduleCreateInput): Promise<AdminScheduleItem> {
   return apiFetch<AdminScheduleItem>("/api/schedule", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -174,6 +182,46 @@ export async function fetchScheduleOwnerCandidates(
   return response.users;
 }
 
+/** The publicly visible roles an item can be addressed to (staff only). */
+export async function fetchScheduleAudienceRoles(): Promise<{ id: number; name: string }[]> {
+  return apiFetch<{ id: number; name: string }[]>("/api/schedule/audience-roles");
+}
+
+/** Who is asked for attendance at an item (`/api/schedule/:id/rsvp`); only the fields the form edits. */
+export interface ScheduleRsvpSettings {
+  enabled: boolean;
+  kinds: string[];
+  roleIds: number[];
+  nameI18n: Record<string, string> | null;
+  descriptionI18n: Record<string, string> | null;
+  rsvpDate: string | null;
+  closesAt: string | null;
+}
+
+export async function fetchScheduleRsvp(scheduleId: number): Promise<ScheduleRsvpSettings> {
+  return apiFetch<ScheduleRsvpSettings>(`/api/schedule/${scheduleId}/rsvp`);
+}
+
+export async function saveScheduleRsvp(
+  scheduleId: number,
+  current: ScheduleRsvpSettings,
+  next: { enabled: boolean; roleIds: number[] },
+): Promise<void> {
+  await apiFetch(`/api/schedule/${scheduleId}/rsvp`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      enabled: next.enabled,
+      kinds: current.kinds,
+      roleIds: next.roleIds,
+      nameI18n: current.nameI18n,
+      descriptionI18n: current.descriptionI18n,
+      rsvpDate: current.rsvpDate,
+      closesAt: current.closesAt,
+    }),
+  });
+}
+
 export async function addScheduleOwner(
   scheduleId: number,
   input: { userId: number } | { freeTextName: string },
@@ -191,21 +239,6 @@ export async function removeScheduleOwner(scheduleId: number, ownerId: number): 
 
 export { scheduleTypeLabel } from "@hackos/shared/display-labels";
 
-/**
- * SF Symbol for a schedule item's category (Android aliases live in
- * components/symbol.tsx, where the registry's symbols are mandatory at
- * compile time). Categories this build doesn't know — older rows, retired
- * kinds — get `fallback`. The cast is unavoidable: expo-symbols' name union
- * isn't referenceable from the shared package.
- */
-export function activityKindSymbol(
-  category: string | null | undefined,
-  fallback: SymbolViewProps["name"] = "sparkles",
-): SymbolViewProps["name"] {
-  const kind = toActivityKind(category);
-  return kind ? (activityKind(kind).symbol as SymbolViewProps["name"]) : fallback;
-}
-
 /** `1 h 30 min` / `45 min` — the wall-clock length of a schedule item. */
 export function scheduleDurationLabel(
   item: Pick<ScheduleItem, "startsAt" | "endsAt">,
@@ -220,7 +253,37 @@ export function scheduleDurationLabel(
     : t("scheduleDurationHours", { hours: String(hours) });
 }
 
+/** H45: where an activity stands against the clock; nothing once over or more than a day away. */
+export function scheduleLiveStatus(
+  item: Pick<ScheduleItem, "startsAt" | "endsAt">,
+  now: number,
+  t: Translate,
+): { label: string; time: string; live: boolean } | null {
+  const start = Date.parse(item.startsAt);
+  const end = Date.parse(item.endsAt);
+  // Rounded up: a countdown with seconds left reads "1 min", never "0 min".
+  const span = (from: number, to: number) =>
+    scheduleDurationLabel(
+      {
+        startsAt: new Date(from).toISOString(),
+        endsAt: new Date(from + Math.ceil((to - from) / 60_000) * 60_000).toISOString(),
+      },
+      t,
+    );
+  if (now >= end) return null;
+  if (now >= start)
+    return {
+      label: t("scheduleLiveLabel"),
+      time: `${t("scheduleEndsInLabel")} ${span(now, end)}`,
+      live: true,
+    };
+  if (start - now > 24 * 60 * 60_000) return null;
+  return { label: t("scheduleStartsInLabel"), time: span(now, start), live: false };
+}
+
 /** Collapses runs of 2+ blank lines down to one, so author-added gaps don't render as dead space. */
 export function collapseBlankLines(text: string): string {
   return text.replace(/\n{3,}/g, "\n\n");
 }
+
+export { activityKindSymbol };

@@ -49,7 +49,7 @@ import { emitTabReselect } from "@/lib/tab-reselect";
 import { useTabShortcuts } from "@/lib/tab-shortcuts";
 import type { TabKey } from "@/lib/tabs";
 import { colors } from "@/theme/colors";
-import { MIN_TARGET, radius, type } from "@/theme/tokens";
+import { MIN_TARGET, radius, space, type } from "@/theme/tokens";
 
 type TabLabelKey =
   | "tabAccount"
@@ -143,6 +143,11 @@ const REGISTERED_TAB_ROUTES: RouterTabRoute[] = [
   { href: "/(tabs)/activities", name: "activities" },
   { href: "/(tabs)/others/account", name: "others" },
 ];
+
+function isSchedulePath(pathname: string): boolean {
+  const path = pathname.replace(/\/\([^/]+\)/g, "");
+  return path === "/schedule" || path.startsWith("/schedule/") || path.startsWith("/activities/");
+}
 
 /** Account owns its subpages but not the queue/diary/operations pseudo-tabs that share `/others`. */
 function isAccountPath(pathname: string): boolean {
@@ -332,7 +337,7 @@ export function OpaqueRouterTabs({ capabilities, hasQueueItems, account }: Opaqu
           accessible={false}
         />
       ),
-      isActive: key === "account" ? isAccountPath : undefined,
+      isActive: key === "account" ? isAccountPath : key === "schedule" ? isSchedulePath : undefined,
       label: t(definition.labelKey),
       name: definition.triggerName,
       system: { selectedSymbol: selectedIcon ?? icon, symbol: icon },
@@ -395,10 +400,12 @@ export function OpaqueRouterTabs({ capabilities, hasQueueItems, account }: Opaqu
             // resume the last coverage/profile page from another tab.
             if (wasSelected) reselectHelpDesk(router, true);
             else router.replace(TAB_DEFINITIONS["help-desk"].href);
+          } else if (
+            tab.name === "schedule" &&
+            pathname.replace(/\/\([^/]+\)/g, "").startsWith("/activities/")
+          ) {
+            router.navigate(TAB_DEFINITIONS.schedule.href);
           } else if (wasSelected) {
-            if (tab.name === TAB_DEFINITIONS.activities.triggerName && router.canDismiss()) {
-              router.dismissAll();
-            }
             emitTabReselect(tab.name);
           }
         }}
@@ -740,7 +747,7 @@ function AndroidOverflowMenu({
                   borderColor:
                     colorScheme === "dark" ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.08)",
                   borderCurve: "continuous",
-                  borderRadius: radius.container,
+                  borderRadius: radius.control + space.hair,
                   borderWidth: 0.5,
                   elevation: 12,
                   overflow: "hidden",

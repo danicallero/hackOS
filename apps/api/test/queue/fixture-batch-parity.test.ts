@@ -41,37 +41,14 @@ describe("batch fixture helpers match their per-item counterparts", () => {
     await truncateAll();
   });
 
-  it("finishes sibling graph reads before rejecting a mixed queue group (H53)", async () => {
-    let finishEnterprise!: () => void;
-    let finishRooms!: () => void;
-    const enterprise = new Promise<{ rows: never[] }>((resolve) => {
-      finishEnterprise = () => resolve({ rows: [] });
+  it("rejects a mixed queue group on its marker read alone, leaving no sibling query running (H53)", async () => {
+    const query = vi.fn().mockResolvedValueOnce({
+      rows: [{ has_synthetic: true, has_real: true, has_entry_marker_mismatch: false }],
     });
-    const rooms = new Promise<{ rows: never[] }>((resolve) => {
-      finishRooms = () => resolve({ rows: [] });
-    });
-    const query = vi
-      .fn()
-      .mockResolvedValueOnce({ rows: [{ has_synthetic: true, has_real: true }] })
-      .mockReturnValueOnce(enterprise)
-      .mockReturnValueOnce(rooms);
-    let finished = false;
-    const result = queueGroupFixtureMarker({ query } as unknown as Queryable, 1).then(
-      () => {
-        finished = true;
-        return null;
-      },
-      (error: unknown) => {
-        finished = true;
-        return error;
-      },
-    );
-    await new Promise<void>((resolve) => setImmediate(resolve));
-    const finishedBeforeReads = finished;
-    finishEnterprise();
-    finishRooms();
-    expect(await result).toMatchObject({ statusCode: 409 });
-    expect(finishedBeforeReads).toBe(false);
+    await expect(
+      queueGroupFixtureMarker({ query } as unknown as Queryable, 1),
+    ).rejects.toMatchObject({ statusCode: 409 });
+    expect(query).toHaveBeenCalledTimes(1);
   });
 
   it("queueEntryFixtureMarkers equals queueFixtureMarker for real, synthetic, mismatched and missing entries", async () => {

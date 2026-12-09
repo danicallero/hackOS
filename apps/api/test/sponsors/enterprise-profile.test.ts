@@ -2,7 +2,13 @@ import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
-import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
+import {
+  asUser,
+  createRole,
+  createUser,
+  createUserWithCapabilities,
+  useTestApp,
+} from "../helpers.js";
 
 /** H44/H45/H48/H59: a company's page and the schedule items tied to it. */
 
@@ -37,7 +43,7 @@ async function item(
     `INSERT INTO schedule (title, starts_at, ends_at, visibility, audiences)
      VALUES ($1, now() + make_interval(hours => $2), now() + make_interval(hours => $2 + 1), $3, $4::text[])
      RETURNING id`,
-    [title, opts.hours ?? 1, opts.visibility ?? "shown", opts.audiences ?? ["participant"]],
+    [title, opts.hours ?? 1, opts.visibility ?? "shown", opts.audiences ?? []],
   );
   return rows[0].id;
 }
@@ -138,10 +144,11 @@ describe("GET /api/enterprises/:id/profile", () => {
     const acme = await enterprise("Acme");
     const rep = await member(acme);
     const staffOnly = await item("Staff only", { audiences: [], visibility: "hidden" });
-    const mentorsOnly = await item("Mentors", { audiences: ["mentor"] });
+    const otherRole = await createRole([], { name: "Photographers" });
+    const roleOnly = await item("Photographers", { audiences: [`role:${otherRole}`] });
     const draft = await item("Draft", { visibility: "hidden" });
     const live = await item("Live");
-    for (const id of [staffOnly, mentorsOnly, draft, live]) {
+    for (const id of [staffOnly, roleOnly, draft, live]) {
       await pool.query(
         `INSERT INTO schedule_enterprises (schedule_id, enterprise_id) VALUES ($1,$2)`,
         [id, acme],

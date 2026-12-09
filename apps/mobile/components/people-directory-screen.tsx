@@ -374,7 +374,7 @@ export function PeopleDirectoryScreen({
                 pathname.includes("/others/")
                   ? "/(tabs)/others/account"
                   : pathname.includes("/activities/")
-                    ? "/(tabs)/activities"
+                    ? "/(tabs)/schedule"
                     : "/(tabs)/scan",
               )
             }
@@ -451,7 +451,6 @@ export function PeopleDirectoryScreen({
                 error={loadError}
                 message={t("requestError")}
                 onRetry={() => void onRefresh()}
-                retrying={loading || refreshing || sync.syncing}
               />
             ) : null}
             {syncError && isSyncConflict(syncError) ? (
@@ -459,7 +458,6 @@ export function PeopleDirectoryScreen({
                 error={new Error(syncError.message)}
                 message={t("scannerSyncRejected")}
                 onRetry={() => void sync.sync()}
-                retrying={sync.syncing}
               />
             ) : null}
             {syncError && !isSyncConflict(syncError) ? (
@@ -476,7 +474,6 @@ export function PeopleDirectoryScreen({
             error={loadError ?? new Error(syncError?.message)}
             message={t("requestError")}
             onRetry={() => void onRefresh()}
-            retrying={loading || refreshing || sync.syncing}
           />
         ) : (
           <EmptyState

@@ -1,8 +1,8 @@
 import "./env.js";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
-import { createUser } from "../helpers.js";
-import { clearMailpit, getMailpitMessage, waitForMailpit } from "./mailpit-helpers.js";
+import { createRole, createUser } from "../helpers.js";
+import { getMailpitMessage, mailpitRecipient, waitForMailpit } from "./mailpit-helpers.js";
 import { resetNotificationsState } from "./notif-helpers.js";
 
 /**
@@ -14,7 +14,6 @@ import { resetNotificationsState } from "./notif-helpers.js";
 
 beforeEach(async () => {
   await resetNotificationsState();
-  await clearMailpit();
 });
 
 afterAll(async () => {
@@ -30,7 +29,7 @@ async function createScheduleItem(startsAt: Date, type: string | null = null): P
     // A shown item needs at least one audience — schedule_visibility_requires_audience
     // a reminder is something a participant opted into, so that's the tag.
     `INSERT INTO schedule (title, starts_at, ends_at, visibility, type, audiences)
-     VALUES ($1, $2::timestamptz, $2::timestamptz + interval '1 hour', 'shown', $3, ARRAY['participant'])
+     VALUES ($1, $2::timestamptz, $2::timestamptz + interval '1 hour', 'shown', $3, '{}')
      RETURNING id`,
     [`Activity ${crypto.randomUUID()}`, startsAt, type],
   );
@@ -209,12 +208,13 @@ describe("schedule reminders (H51, issue #80)", () => {
     const startsAt = new Date(Date.now() + 10 * 60_000);
     const { rows } = await pool.query(
       `INSERT INTO schedule (title, starts_at, ends_at, visibility, location, audiences)
-       VALUES ($1, $2::timestamptz, $2::timestamptz + interval '1 hour', 'shown', $3, ARRAY['participant'])
+       VALUES ($1, $2::timestamptz, $2::timestamptz + interval '1 hour', 'shown', $3, '{}')
        RETURNING id`,
       [`Desayuno ${crypto.randomUUID()}`, startsAt, "Planta 1"],
     );
     const scheduleId = rows[0].id;
-    const userId = await createUser({ email: `reminder-${scheduleId}@test.local` });
+    const recipient = mailpitRecipient();
+    const userId = await createUser({ email: recipient });
     await optIn(userId, scheduleId);
     await setReminderChannels(userId, ["email"]);
 
@@ -224,9 +224,9 @@ describe("schedule reminders (H51, issue #80)", () => {
     const drain = await drainOutboxOnce();
     expect(drain.sent).toBe(1);
 
-    const messages = await waitForMailpit(1);
-    expect(messages[0]!.To[0]!.Address).toBe(`reminder-${scheduleId}@test.local`);
-    const detail = await getMailpitMessage(messages[0]!.ID);
+    const message = await waitForMailpit(recipient);
+    expect(message.To[0]!.Address).toBe(recipient);
+    const detail = await getMailpitMessage(message.ID);
     expect(detail.Text).toContain("Planta 1");
     expect(detail.Text).not.toMatch(/\d{4}-\d{2}-\d{2}T/); // no raw ISO instant leaking into the copy
   });
@@ -239,7 +239,7 @@ describe("schedule reminders (H51, issue #80)", () => {
     const startsAt = new Date(Date.now() + 10 * 60_000);
     const { rows } = await pool.query(
       `INSERT INTO schedule (title, starts_at, ends_at, visibility, location, audiences)
-       VALUES ($1, $2::timestamptz, $2::timestamptz + interval '1 hour', 'shown', $3, ARRAY['participant'])
+       VALUES ($1, $2::timestamptz, $2::timestamptz + interval '1 hour', 'shown', $3, '{}')
        RETURNING id`,
       ["Desayuno Sábado", startsAt, "Planta 1"],
     );
@@ -323,10 +323,11 @@ describe("schedule reminder audience and language (H51, H59)", () => {
 
   it("waits for publication and skips people outside the item's audience", async () => {
     const scheduleId = await createScheduleItem(new Date(Date.now() + 10 * 60_000));
+    const otherRole = await createRole([], { name: "Guests" });
     await pool.query(
-      `UPDATE schedule SET audiences = ARRAY['sponsor'], publish_at = now() + interval '5 minutes'
+      `UPDATE schedule SET audiences = ARRAY['role:' || $2::text], publish_at = now() + interval '5 minutes'
         WHERE id = $1`,
-      [scheduleId],
+      [scheduleId, otherRole],
     );
     const userId = await createUser();
     await optIn(userId, scheduleId);

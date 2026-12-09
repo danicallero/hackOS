@@ -48,7 +48,7 @@ function create(type: string | null) {
       endsAt: new Date(start.getTime() + 60 * 60_000).toISOString(),
       // Meals are forced scannable, and a scannable item must be
       // participant-visible (H59) — tag every item so the kinds are comparable.
-      audiences: ["participant"],
+      audiences: [],
     },
   });
 }

@@ -95,7 +95,7 @@ export default function SchedulePage() {
   const [busy, setBusy] = useState(false);
   const [tableConfig, setTableConfig] = useScheduleTableConfig();
   const [audienceFilter, setAudienceFilter] = useState<Set<ScheduleAudience>>(new Set());
-  const [staffOnlyFilter, setStaffOnlyFilter] = useState(false);
+  const [everyoneFilter, setEveryoneFilter] = useState(false);
   const [kindFilter, setKindFilter] = useState<Set<ActivityKind>>(new Set());
   const [liveWidths, setLiveWidths] = useState<Partial<Record<ColumnId, number>>>({});
   const columnWidths = useMemo(
@@ -176,9 +176,9 @@ export default function SchedulePage() {
   const filtered = useMemo(
     () =>
       items
-        ? filterScheduleItems(items, { query, audienceFilter, staffOnlyFilter, kindFilter })
+        ? filterScheduleItems(items, { query, audienceFilter, everyoneFilter, kindFilter })
         : [],
-    [items, query, audienceFilter, staffOnlyFilter, kindFilter],
+    [items, query, audienceFilter, everyoneFilter, kindFilter],
   );
 
   const groups = useMemo(() => groupByDay(filtered, language), [filtered, language]);
@@ -323,11 +323,11 @@ export default function SchedulePage() {
   const filters = useScheduleFilters({
     audiences: audienceFilter,
     kinds: kindFilter,
-    staffOnly: staffOnlyFilter,
+    everyone: everyoneFilter,
     onKindChange: setKindFilter,
-    onAudienceChange: (selected, staffOnly) => {
+    onAudienceChange: (selected, everyone) => {
       setAudienceFilter(selected);
-      setStaffOnlyFilter(staffOnly);
+      setEveryoneFilter(everyone);
     },
   });
 

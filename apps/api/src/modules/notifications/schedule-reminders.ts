@@ -5,7 +5,7 @@ import { type Queryable, withTransaction } from "../../db/pool.js";
 import { isScopedEditionClosed } from "../../lib/edition.js";
 import { translateEmail } from "../../lib/i18n.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
-import { attendeeScheduleAudiencesForUsers, type ScheduleAudience } from "../logistics/schedule.js";
+import { attendeeScheduleAudiencesForUsers, audienceReaches } from "../logistics/schedule.js";
 import { readNotificationAutomationSettings } from "./automation-settings.js";
 import {
   DEFAULT_CHANNELS,
@@ -89,10 +89,7 @@ async function visibleAudienceLanguages(
   const audiences = await attendeeScheduleAudiencesForUsers(userIds, client);
   return new Map(
     rows
-      .filter(
-        (u) =>
-          u.staff || itemAudiences.some((a) => audiences.get(u.id)?.has(a as ScheduleAudience)),
-      )
+      .filter((u) => u.staff || audienceReaches(itemAudiences, audiences.get(u.id)))
       .map((u) => [u.id, normalizeLanguage(u.language)]),
   );
 }

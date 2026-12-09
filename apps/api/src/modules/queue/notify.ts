@@ -397,6 +397,36 @@ export async function prepareTeamPreCalls(
 }
 
 /**
+ * The challenge's current queue group. A challenge may have been deleted from
+ * its old group while that group still serves sibling challenges: if the
+ * explicit group id still has members, publish that group's refresh; an
+ * empty/deleted stale id has no safe recipient set and must be dropped.
+ */
+async function resolveInvalidationGroupId(
+  db: Queryable,
+  challengeId: number,
+  requestedGroupId?: number,
+): Promise<number | null> {
+  const { rows: currentRows } = await db.query<{ queue_group_id: number }>(
+    `SELECT queue_group_id
+       FROM queue_group_challenges
+      WHERE challenge_id = $1`,
+    [challengeId],
+  );
+  const currentGroupId = currentRows[0]?.queue_group_id;
+  if (currentGroupId != null) return Number(currentGroupId);
+  if (requestedGroupId == null) return null;
+  const { rows: requestedRows } = await db.query<{ queue_group_id: number }>(
+    `SELECT queue_group_id
+       FROM queue_group_challenges
+      WHERE queue_group_id = $1
+      LIMIT 1`,
+    [requestedGroupId],
+  );
+  return requestedRows[0] ? Number(requestedRows[0].queue_group_id) : null;
+}
+
+/**
  * Signal only the participants whose own H38 read model can have changed.
  * The event intentionally carries just the challenge id; clients refetch the
  * authenticated read model instead of receiving another team's queue data.
@@ -413,23 +443,7 @@ export async function notifyChallengeQueueChanged(
   const queue = getQueue(QUEUE_PARTICIPANT_INVALIDATIONS);
   let queueGroupId: number | null = null;
   try {
-    const { rows: groupRows } = await client.query<{ queue_group_id: number }>(
-      `SELECT queue_group_id
-         FROM queue_group_challenges
-        WHERE challenge_id = $1`,
-      [challengeId],
-    );
-    queueGroupId = groupRows[0]?.queue_group_id ?? null;
-    if (queueGroupId == null && requestedGroupId != null) {
-      const { rows: requestedRows } = await client.query<{ queue_group_id: number }>(
-        `SELECT queue_group_id
-           FROM queue_group_challenges
-          WHERE queue_group_id = $1
-          LIMIT 1`,
-        [requestedGroupId],
-      );
-      queueGroupId = requestedRows[0]?.queue_group_id ?? null;
-    }
+    queueGroupId = await resolveInvalidationGroupId(client, challengeId, requestedGroupId);
   } catch (err) {
     // Participant refresh is best effort. If the post-commit lookup is
     // unavailable, retain the old challenge-scoped debounce key instead of
@@ -589,49 +603,18 @@ export async function notifyQueueTopologyChanged(
   );
 }
 
-/** Resolve a worker job's explicit group id against the post-mutation graph. */
-async function resolveInvalidationGroupId(
-  challengeId: number,
-  requestedGroupId?: number,
-): Promise<number | null> {
-  const { rows: currentRows } = await pool.query<{ queue_group_id: number }>(
-    `SELECT queue_group_id
-       FROM queue_group_challenges
-      WHERE challenge_id = $1`,
-    [challengeId],
-  );
-  const currentGroupId = currentRows[0]?.queue_group_id;
-  if (currentGroupId != null) return Number(currentGroupId);
-
-  // A challenge may have been deleted from its old group while that group
-  // still serves sibling challenges. If the job's group still exists and is
-  // non-empty, publish that group's refresh; an empty/deleted stale id has no
-  // safe recipient set and must be dropped.
-  if (requestedGroupId == null) return null;
-  const { rows: requestedRows } = await pool.query<{ queue_group_id: number }>(
-    `SELECT qgc.queue_group_id
-       FROM queue_group_challenges qgc
-      WHERE qgc.queue_group_id = $1
-      LIMIT 1`,
-    [requestedGroupId],
-  );
-  return requestedRows[0] ? Number(requestedRows[0].queue_group_id) : null;
-}
-
-/** H38 (#544): worker-side fan-out, deliberately outside queue transition requests. */
-export async function publishChallengeQueueInvalidation(
-  challengeId: number,
-  queueGroupId?: number,
-  relatedChallengeIds: readonly number[] = [],
-): Promise<void> {
-  // Jobs carry the group id captured when the transition committed. A merge,
-  // split, room reassignment, or deletion may have made that id stale by the
-  // time BullMQ drains it, so always prefer the challenge's current group and
-  // only use the explicit id when it still has members.
-  const groupId = await resolveInvalidationGroupId(challengeId, queueGroupId);
-  if (groupId == null) return;
-  const fixtureMarker = await queueFixtureMarker(pool, "queueGroup", groupId);
-  if (fixtureMarker === null) return;
+/**
+ * A topology mutation can leave the changed challenge temporarily
+ * ungrouped while its source group still serves siblings. Include that
+ * challenge's own entries in the source-group fan-out, but only when its
+ * marker and enterprise still match the validated group. This preserves
+ * the participant refresh without widening the fixture boundary.
+ */
+async function invalidationChallengeIds(
+  groupId: number,
+  changedChallengeIds: readonly number[],
+  fixtureMarker: boolean,
+): Promise<number[]> {
   const challengeIds = (
     await pool.query<{ challenge_id: number }>(
       `SELECT challenge_id
@@ -640,32 +623,25 @@ export async function publishChallengeQueueInvalidation(
       [groupId],
     )
   ).rows.map((row) => Number(row.challenge_id));
-  // A topology mutation can leave the changed challenge temporarily
-  // ungrouped while its source group still serves siblings. Include that
-  // challenge's own entries in the source-group fan-out, but only when its
-  // marker and enterprise still match the validated group. This preserves
-  // the participant refresh without widening the fixture boundary.
-  const relatedIds = [
-    ...new Set([challengeId, ...relatedChallengeIds].filter(Number.isFinite)),
-  ].filter((id) => !challengeIds.includes(id));
-  if (relatedIds.length > 0) {
-    const { rows: relatedRows } = await pool.query<{ id: number }>(
-      `SELECT c.id
-         FROM challenges c
-         JOIN sponsors s ON s.id = c.author
-         JOIN queue_groups qg ON qg.id = $2
-        WHERE c.id = ANY($1::int[])
-          AND c.is_test_account = $3
-          AND s.enterprise_id = qg.enterprise_id`,
-      [relatedIds, groupId, fixtureMarker],
-    );
-    for (const row of relatedRows) {
-      const id = Number(row.id);
-      if (!challengeIds.includes(id)) challengeIds.push(id);
-    }
-  }
-  if (challengeIds.length === 0) return;
-  const { rows } = await pool.query(
+  const relatedIds = [...new Set(changedChallengeIds.filter(Number.isFinite))].filter(
+    (id) => !challengeIds.includes(id),
+  );
+  if (relatedIds.length === 0) return challengeIds;
+  const { rows: relatedRows } = await pool.query<{ id: number }>(
+    `SELECT c.id
+       FROM challenges c
+       JOIN sponsors s ON s.id = c.author
+       JOIN queue_groups qg ON qg.id = $2
+      WHERE c.id = ANY($1::int[])
+        AND c.is_test_account = $3
+        AND s.enterprise_id = qg.enterprise_id`,
+    [relatedIds, groupId, fixtureMarker],
+  );
+  return [...challengeIds, ...relatedRows.map((row) => Number(row.id))];
+}
+
+async function affectedParticipantIds(challengeIds: number[], fixtureMarker: boolean) {
+  const { rows } = await pool.query<{ user_id: number }>(
     `SELECT DISTINCT members.user_id
        FROM queue_entries qe
        JOIN challenges c
@@ -682,19 +658,46 @@ export async function publishChallengeQueueInvalidation(
         AND u.anonymized_at IS NULL`,
     [challengeIds, fixtureMarker],
   );
+  return rows;
+}
+
+function observeDegradedBroadcasts(results: readonly unknown[]): void {
+  const degraded = results.filter((result) => result === null).length;
+  if (degraded === 0) return;
+  for (let i = 0; i < degraded; i++) observeParticipantInvalidation("degraded");
+  if (degraded === results.length) observeParticipantInvalidation("dropped");
+}
+
+/** H38 (#544): worker-side fan-out, deliberately outside queue transition requests. */
+export async function publishChallengeQueueInvalidation(
+  challengeId: number,
+  queueGroupId?: number,
+  relatedChallengeIds: readonly number[] = [],
+): Promise<void> {
+  // Jobs carry the group id captured when the transition committed. A merge,
+  // split, room reassignment, or deletion may have made that id stale by the
+  // time BullMQ drains it, so always prefer the challenge's current group and
+  // only use the explicit id when it still has members.
+  const groupId = await resolveInvalidationGroupId(pool, challengeId, queueGroupId);
+  if (groupId == null) return;
+  const fixtureMarker = await queueFixtureMarker(pool, "queueGroup", groupId);
+  if (fixtureMarker === null) return;
+  const challengeIds = await invalidationChallengeIds(
+    groupId,
+    [challengeId, ...relatedChallengeIds],
+    fixtureMarker,
+  );
+  if (challengeIds.length === 0) return;
+  const rows = await affectedParticipantIds(challengeIds, fixtureMarker);
   const results = await Promise.all(
     rows.map((row: { user_id: number }) =>
       broadcast(`${SSE_TOPICS.USER_PREFIX}${row.user_id}`, EVENTS.USER_QUEUE_CHANGED, {
         challengeId,
-        ...(groupId == null ? {} : { queueGroupId: groupId }),
+        queueGroupId: groupId,
       }),
     ),
   );
-  const degraded = results.filter((result) => result === null).length;
-  if (degraded > 0) {
-    for (let i = 0; i < degraded; i++) observeParticipantInvalidation("degraded");
-    if (degraded === results.length) observeParticipantInvalidation("dropped");
-  }
+  observeDegradedBroadcasts(results);
 }
 
 registerWorker(

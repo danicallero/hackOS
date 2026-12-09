@@ -502,6 +502,9 @@ A deployment's look comes from four places; change nothing else:
 | Illustration on the auth screens and error pages (flyer, landmark, mascot, cloud) | `apps/web/src/lib/brand-artwork.ts` (files under `public/brand`); set `BRAND_ARTWORK` to `null` for none. |
 | Wordmark | `components/common/brand.tsx` and `public/icons/brand-mark.svg`. |
 
+The mobile app's mark, in its icon and in the middle of the wallet code, is
+`apps/mobile/assets/images/iso.svg` (the icon bundles carry their own copy).
+
 Auth screens sit on `--hackos-auth-canvas` (the edition's sky, the page
 background in dark mode) with the card on the theme surface, so a new palette
 restyles them with no component change. The HackUDC brand and artwork are not
@@ -1540,8 +1543,8 @@ architecture: [`mobile.md`](./mobile.md).**
   source of visual values; import from `@/theme`. Colors (`colors`) are UIKit
   semantic colors on iOS and the same palette as fixed light/dark pairs on
   Android (never Material You, never a Material ripple). `space` (4-pt grid plus
-  the 6/10 UIKit half-steps), `radius` (`chip` 10, `control` 12, `container` 14, `sheet` 22,
-  `full` capsule, always with `borderCurve: "continuous"`). One radius per role:
+  the 6/10 UIKit half-steps), `radius` (`chip` 10, `control` 12, `container` 24, `sheet` 22,
+  `full` capsule, `pass` 40 for the card a code is held up on, always with `borderCurve: "continuous"`). One radius per role:
   fields and glass controls `control`; cards, grouped sections, banners and
   floating menus `container`; modals `sheet`; buttons and badges `full`; a
   segment nested in a padded track is the track radius minus the padding
@@ -1556,6 +1559,33 @@ architecture: [`mobile.md`](./mobile.md).**
   placeholders, disabled content and non-text decoration. Semantic label tokens
   adapt to Increase Contrast, and readable text on tinted surfaces uses that
   surface's matching `on…Surface` foreground token.
+- **Content pages (activity, person, company) are flat (H55).** No cards,
+  colored tiles, placeholder icons, date blocks or timelines on them:
+  - A faint wash of the page's color (category, photo or logo) behind the content.
+  - One heading (`SectionTitle`), one list (`PageSection` / `RowList`) and one
+    row (`PageRow`, `components/page-section.tsx`): picture or logo when there is
+    one, title, one line under it, chevron. `ProfileRows` (people, companies) and
+    `ChallengeRow` are that row with its picture; never draw another. What belongs to a row
+    is a compact row under it, never a pill.
+  - Activities on a person or company are such rows (title, date and place).
+    The timeline and its cards belong to the agenda only.
+  - Long lists show three entries and open the rest in a glass sheet.
+  - Controls float on glass; the title joins them once it scrolls away.
+  - Web mirrors them with `components/common/page-section.tsx` (`PageSection`,
+    `RowList`, `PageRow`, `LimitedSection`), `ChallengeRow` and
+    `ActivitySection`; round controls use `ROUND_ACTION`. Below `sm` the
+    timetable is the same clock, category timeline and card
+    (`schedule-agenda-row.tsx`); wider screens keep the hour grid.
+- **iOS blur is one soft edge (H55).** Wherever content scrolls under floating
+  controls or a title the app draws itself (detail screens, part-height sheets),
+  use `TopEdgeBlur` (`components/top-edge-blur.tsx`): a light blur that fades out
+  downwards. Draw the controls and title above it. No material slab, hairline,
+  solid fill or hard clip, and no native bar added just to get a background. If
+  the strength or reach is off, tune its height; do not swap the technique.
+  Android paints the page color instead. Native large-title bars keep UIKit's
+  own scroll edge effect.
+  Android has no live blur there: pass the page's wash as `backdrop` so the band
+  matches the page, and never give a content page an opaque header bar.
 - **Mobile typography.** Auth headings and the shared `SCREEN_TITLE` style
   use the platform typeface and the mobile `type.*` tokens, like body text,
   controls and tab labels.
@@ -1691,17 +1721,63 @@ architecture: [`mobile.md`](./mobile.md).**
   module-scope `StyleSheet.create`. Text or icons on a tinted `…Surface` use the
   matching `on…Surface` token; the base tone is for a tinted mark on the
   ordinary page background.
-- Mobile authentication keeps submit actions discoverable, reports missing
-  values inline and focuses the first invalid field. Sign-in uses the native
-  `username`/`current-password` credential pairing plus the configured iOS
-  `webcredentials` domain; password reveal controls have changing localized
-  accessible names and at least a 44-point target. Its form is fixed and its
-  short account note stays at the safe-area bottom at standard text sizes;
-  accessibility text sizes may scroll rather than clip content. Filled primary
-  actions and text links use the dedicated high-contrast mobile semantic pairs
-  rather than assuming the system tint is legible as body text.
-- Password recovery follows the same task-first composition and inline error
-  pattern. Session restoration uses a neutral surface for the first 500 ms and
+- Mobile authentication (H4) shares the activity editor's language: the dark
+  wash (white content in both appearances: a few shades lighter and bluer in
+  light mode, the deep category wash in dark mode, as do the entry cover and the launch screen) with the app mark large
+  and faint in a top corner. The wash stays still between the flow's screens:
+  only the content slides, and the mark travels from the right corner (sign-in)
+  to the left one (recovery). Recovery screens are also left
+  by dragging their content to the right. The mark drifts very slowly while a
+  screen is open (still under Reduce Motion). The event name is a leading title, one translucent
+  card whose rows are the fields (leading symbol, placeholder as the name), a
+  white capsule button, "Forgot password?" under it, and the account note at the
+  bottom. A whole row focuses its field and nothing shifts with focus or typing.
+  Fields are uncontrolled (AutoFill and suggested passwords own the text).
+  Sign-in pairs `username`/`current-password` for the keychain; the form scrolls
+  so the keyboard never covers the button. Submit stays enabled. Missing values
+  are reported in their row and the first one is focused. A refusal shows the
+  editor's `ErrorToast`, saying whether credentials, verification or the
+  connection failed; wrong credentials also turn both field symbols red until
+  typing. Each rejection shakes the card with an error haptic (no motion under
+  Reduce Motion). Password reveal keeps a localized name and a 44-point target.
+- The signed-out forms hang from the bottom over a footer of one height, so the
+  button and the link under it ("Forgot password?", "Back to sign in") stay in
+  place between screens.
+- **Signing in opens the app (H4).** The button spins while the request runs.
+  Once accepted the screen crossfades to the bare wash (the button never moves),
+  where the app mark is drawn like a circuit while coming closer: the rim and tower as one line, then the inner
+  tracks from the outside in, both sides at once, each ending in its node
+  (`assets/images/iso-strokes.ts`). It flies past the edges while its hexagon
+  opens as a window onto the first screen. The
+  screen loads behind the cover, which waits for its data (6 s at most), so there
+  is no loading state after the transition. The cover sits above modals, so a
+  pending onboarding is what the window opens onto. Reduce Motion crossfades.
+- **The launch screen is that cover at rest**: the white mark, 190 pt wide, on the
+  wash's middle colour (`expo-splash-screen` in `app.json`).
+- **Update required** uses the sign-in backdrop, drifting mark included: Emilia
+  with an inked thought cloud full of question marks (still under Reduce Motion),
+  and one button.
+- **Onboarding is not a card to dismiss.** It takes the full screen, with no
+  swipe, close button or Android back; only its own actions ("Later" included)
+  leave it.
+  It wears the activity editor's surfaces:
+  a vivid category wash in both appearances (changing with the step) with its
+  symbol large and faint, translucent cards and white text. Docked at the bottom:
+  the ways out as quiet links, then "Continue", which fills the
+  row. Where there is somewhere to go back to, a round back button pinches off it
+  like a drop of liquid and flows back in otherwise (`liquid-dock-row.tsx`). The
+  symbol drifts like the signed-out mark.
+  Rejected answers use `ErrorToast`. Answering "No restrictions"
+  removes the food options. It only scrolls when the step does not fit.
+- **The networking profile is a full screen like the activity editor**, on the
+  same wash: sharing is a glass panel docked at the bottom as wide as the cards ("More info" opens the notice on
+  a glass card and turning it on confirms it); its "Preview" button opens the pending card in the same screen a scan opens,
+  translucent cards, white
+  text and actions (the accent blue does not read on it) and the drifting
+  symbol. The system appearance is never overridden: a washed screen paints
+  itself through `InkContext` (`BACKDROP_INK`), and native controls that take
+  a scheme (keyboard, switch track) read `ink.scheme`.
+- Password recovery follows the same composition and error handling. Session restoration uses a neutral surface for the first 500 ms and
   only presents a progress announcement when the operation is genuinely slow,
   preventing transient content and VoiceOver noise during normal launches.
 - A successfully authenticated account without role-derived mobile/event
@@ -1716,6 +1792,82 @@ architecture: [`mobile.md`](./mobile.md).**
   same `check-copy` enforcement.
 - Capability changes apply without reinstall: tabs recompute from a shared
   `/api/me` fetch that refetches on app foreground (H55).
+
+### Editors that rise over a screen (H48, H59)
+
+- **Group, don't list.** A form shows what every entry needs (title, time, place,
+  description) and one row per concern for the rest (type, audience, publishing,
+  attendance, people, staff information). A row opens its own sheet or screen and
+  says what is chosen.
+- **What a toggle reveals stays with it**, in the same card, directly under the
+  control that caused it.
+- **Long lists and writing get a whole screen**, with the grabber and a down
+  chevron (the back control turned), never a back arrow.
+- **Chosen entities** (`entity-picker.tsx`): add, and reorder where order means
+  something, sit beside the heading; reorder mode shows trailing drag handles and
+  a check. Swipe a row to remove it. Rows animate in, out and into place.
+- **Delete** is quiet red text at the end of the form, with a native
+  confirmation. After deleting, the screen of what was deleted closes too.
+- **A rejected save** shows `ErrorToast`: it drops in under the header buttons,
+  never over them, is announced, can be tapped away and always leaves after 5 s.
+  Nothing about the error stays behind. This is the one exception to "a toast is
+  never the only channel": the form keeps what was typed and Save is still there,
+  so nothing is lost and the next attempt says it again. Reduce Motion skips the
+  entrance.
+  never over them, is announced, can be tapped or swiped up away and leaves after 5 s. The
+  form keeps what was typed. Reduce Motion skips the entrance.
+- **Markdown** keeps space above a heading that follows text, in the editor too,
+  and links over a dark backdrop are underlined in the label color.
+
+### Activity fields (H48, H59)
+
+In the mobile editor, top to bottom:
+
+| Field | Decision |
+| --- | --- |
+| Title | Large, multiline, first. The language menu beside it switches the writing language of title and description and offers to translate only the empty ones. |
+| Starts, ends | One timeline card, one picker open at a time. Moving the start carries the end, keeping the duration. An end on the same day shows only its time. |
+| Location, description | One card. The description row previews plain text and opens a full-screen Markdown editor. |
+| Type | Native menu. It colors the editor's backdrop. Meals always require scanning, so their switch is on and disabled. |
+| Audience | Publicly visible roles, several allowed. None chosen reads "Everyone"; there is no separate everyone option. It does not restrict scanning. |
+| Publishing | Draft, Scheduled or Shown. The "Publish at" date sits under Scheduled. The Live Activity switch lives here. |
+| Attendance | QR scan and RSVP. The roles asked to RSVP appear in the same card under its switch, and RSVP cannot be saved without one. |
+| Speakers and companies | One screen. Their order is the display order, so both can be reordered. Without access to companies the row is just "Speakers". |
+| Staff information | Coordinators, contact note and internal notes, grouped away from the public fields. Internal notes are staff only; coordinators and the contact note also reach sponsors on activities for their role. A coordinator without an account is added by name. |
+| Delete | Only on an existing activity. |
+
+Every option row shows its current value, with "and N more" for lists, so the
+form can be reviewed without opening anything.
+
+The web editor keeps the same fields and rules in a side panel: title, times,
+type, location and description first; then audience, publication, scanning and
+Live Activity; speakers, companies, RSVP, notes and coordinators under "More
+options".
+
+### Wallet pass (H28)
+
+- **It comes out of its button.** A card grows from the control that was pressed
+  to the whole display and folds back into it. Closing is timed, not sprung, so
+  nothing lingers on the button, and the card is clear by the time it arrives.
+- **Pull down to close**, as in any iOS zoom: the screen follows the finger and
+  shrinks; a long pull or a flick closes it, anything less returns. Surfaces that
+  scroll or pull to refresh keep their own gesture instead.
+- **A code to be scanned gets a stage**: dark in both appearances (`colors.stage*`)
+  with a white card (`radius.pass`), a large code with rounded modules around the
+  app mark, and the holder's name. The close control is top-left, the holder's
+  role top-right, the Ticket/Badge segmented control above the card and the
+  platform's wallet button below. Add no action that the screen is not for.
+- **Nothing moves between passes.** Lines and areas one pass lacks keep their
+  height. The card does not scroll or bounce unless large text needs it, and the
+  slide between passes never plays on opening.
+- **The code draws itself** from the center outwards, about 0.6 s, with error
+  correction H so the mark cannot make it unreadable.
+- **Liquid glass never sits under a parent whose opacity animates** (it stops
+  rendering). Keep glass controls outside the fading layer and bring them in by
+  scale.
+- Reduce Motion fades the screen in and out and shows the code whole.
+- A decision the holder owes (an accepted spot) uses the ordinary wallet page,
+  not the stage.
 
 ### Live Activities on iOS (#966)
 
@@ -1807,6 +1959,7 @@ Every UI change, web or mobile:
 | Shared actions and control geometry | `apps/web/src/components/common/action-group.tsx`, `icon-button.tsx`, `apps/web/src/components/ui/{button,input,select,tabs}.tsx` |
 | Web navigation | `apps/web/src/lib/nav.ts` |
 | Mobile tabs | `apps/mobile/lib/tabs.ts` |
+| Mobile wallet transition and pass | `apps/mobile/components/{account-wallet,wallet-immersive,reveal-qr}.tsx`, `apps/mobile/lib/{wallet-reveal,qr-reveal}.ts` |
 | Mobile pseudo-tab navigation | `apps/mobile/lib/operations-navigation.ts` |
 | Scanner sync state model | `apps/mobile/lib/scanner-sync.ts` |
 | Product copy | `packages/shared/locales/{en,es,gl}/{common,web,mobile,email}.json` |
@@ -1857,11 +2010,13 @@ sponsor/programme/statistics/settings workspaces (#192–#195), and the
 copy/localization sweep (#196). The audit narrative and per-issue sequencing
 live in those GitHub issues; the durable rules all live here.
 
-Schedule categories use dedicated `--schedule-*` tokens, never operational status
+Web schedule categories use dedicated `--schedule-*` tokens, never operational status
 colors: activity slate, meals green, workshops purple, talks blue, ceremonies gold,
 deadlines orange and other neutral gray. Category identity is stable across dates,
 filters, grid/agenda, light/dark themes, and never depends on audience or list order.
 Event metadata retains the category label; filter options repeat its color marker.
+On the compact mobile schedule, each timeline dot uses the leading color of its
+activity detail gradient; the card stays neutral and names the category.
 
 Authenticated personal sections use labeled rounded navigation buttons for sibling
 routes (Home and Projects). Within a destination, use the existing rectangular
@@ -1873,4 +2028,4 @@ and line), following the calendar convention; event categories retain their own
 colors and are never recolored because they overlap the current time.
 
 
-Account beside a navigation rail follows Contacts: leading native title, trailing Wallet action, matching canvas and no root back button (H55). Wallet credentials use a compact selector and QR in the leading pane with identity/actions in the trailing pane from 720 pt of measured content width; compact windows stack the same mounted groups (H28). Profile avatars collapse within the page when the camera island is lateral rather than in the top band (#935).
+Account beside a navigation rail follows Contacts: leading native title, trailing Wallet action, matching canvas and no root back button (H55). On the ordinary wallet page, credentials use a compact selector and QR in the leading pane with identity/actions in the trailing pane from 720 pt of measured content width; compact windows stack the same mounted groups (H28). Profile avatars collapse within the page when the camera island is lateral rather than in the top band (#935).

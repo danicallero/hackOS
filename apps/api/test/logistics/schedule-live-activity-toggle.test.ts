@@ -33,7 +33,7 @@ async function seedItem(): Promise<number> {
   const { rows } = await pool.query(
     `INSERT INTO schedule (title, starts_at, ends_at, visibility, audiences)
      VALUES ('Keynote', now() + interval '1 day', now() + interval '1 day 1 hour',
-             'shown', '{participant}')
+             'shown', '{}')
      RETURNING id`,
   );
   return rows[0].id;

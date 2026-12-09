@@ -11,6 +11,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityScannerScreen } from "@/components/activity-scanner-screen";
 import { AppRefreshControl } from "@/components/app-refresh-control";
@@ -40,6 +41,7 @@ import { activityKindSymbol, scheduleTypeLabel } from "@/lib/schedule";
 import { fixedScrollHeaderOptions, screenTitleElement } from "@/lib/screen-header-options";
 import { useTabReselect } from "@/lib/tab-reselect";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
+import { useAnimatedPaneWidth } from "@/lib/use-animated-pane-width";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { isSyncConflict, useScannerSync } from "@/lib/use-scanner";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
@@ -70,6 +72,7 @@ export function ActivitiesScreen({
   const { language, t } = useLocale();
   const readable = useParticipantLayout("list");
   const pane = useActivityPaneLayout();
+  const listPaneStyle = useAnimatedPaneWidth(pane.listWidth);
   const twoPane = pane.twoPane;
   // Above the layout branch: folding, rotating or resizing never loses the open scanner (R028).
   const [selectedId, setSelectedId] = useState<number | null>(deepLink?.id ?? null);
@@ -370,7 +373,7 @@ export function ActivitiesScreen({
       ) : null}
 
       <View style={{ flex: 1, flexDirection: "row" }}>
-        <View style={{ flex: twoPane ? 0 : 1, width: twoPane ? pane.listWidth : undefined }}>
+        <Animated.View style={[{ flex: twoPane ? 0 : 1 }, twoPane ? listPaneStyle : null]}>
           {twoPane && !nativePane ? (
             // The list's own top band, in the page color: rows stop at its bottom edge, the way
             // they stop under the bar on a phone.
@@ -424,7 +427,6 @@ export function ActivitiesScreen({
                         error={loadError}
                         message={t("requestError")}
                         onRetry={() => void refresh()}
-                        retrying={loading || refreshing}
                       />
                     ) : null}
                     {syncError && isSyncConflict(syncError) ? (
@@ -432,7 +434,6 @@ export function ActivitiesScreen({
                         error={new Error(syncError.message)}
                         message={t("scannerSyncRejected")}
                         onRetry={() => void sync.sync()}
-                        retrying={sync.syncing}
                       />
                     ) : null}
                     {showStale ? <StaleDataBanner updatedAt={sync.lastSync} /> : null}
@@ -447,7 +448,6 @@ export function ActivitiesScreen({
                     error={loadError ?? unreachable}
                     message={t("requestError")}
                     onRetry={() => void refresh()}
-                    retrying={loading || refreshing}
                   />
                 ) : filtering ? (
                   <EmptyState
@@ -475,14 +475,15 @@ export function ActivitiesScreen({
               renderItem={renderActivityRow}
             />
           </PaneNativeStack>
-        </View>
+        </Animated.View>
         {twoPane ? (
           <View
             style={{
               borderLeftColor: colors.separator,
               borderLeftWidth: StyleSheet.hairlineWidth,
               flex: 1,
-              paddingLeft: pane.gutter,
+              // The crease stays page colour; the hairline and the detail start after it.
+              marginLeft: pane.gutter,
             }}
           >
             {selectedId !== null ? (

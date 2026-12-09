@@ -2,7 +2,7 @@ import { isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { EVENTS } from "@hackos/shared/events";
 import type { Job } from "bullmq";
-import { pool, withTransaction } from "../../db/pool.js";
+import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { AppError, BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.js";
 import { fixtureSubjectScopeErrors } from "../../lib/fixture-subject-scope.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
@@ -15,6 +15,52 @@ const QUEUE_NAME = "logistics.meal-scans";
 
 interface MealScanJob {
   batchId: number;
+}
+
+type LockedBadge = { badge_id: string | null; badge_assigned_at: Date | null };
+
+async function shareLockUsers(client: Queryable, userIds: number[]) {
+  if (userIds.length === 0) return new Map<number, LockedBadge>();
+  const { rows } = await client.query<LockedBadge & { id: number }>(
+    `SELECT id, CASE WHEN badge_event_key = current_edition() THEN badge_id END AS badge_id,
+            badge_assigned_at FROM users
+      WHERE id = ANY($1::int[]) AND account_state = 'active' AND anonymized_at IS NULL
+      ORDER BY id
+      FOR SHARE`,
+    [userIds],
+  );
+  return new Map<number, LockedBadge>(rows.map((row) => [row.id, row]));
+}
+
+// H54: validate and share-lock every badge before persisting the offline
+// inbox row. Removal takes the same user row lock, so a stale device
+// cannot create a new identifying batch item after closure begins.
+async function lockBadgeOwners(client: Queryable, actorId: number, scans: { badgeId: string }[]) {
+  const badgeIds = [...new Set(scans.map((scan) => scan.badgeId))].sort((a, b) =>
+    a.localeCompare(b),
+  );
+  const resolved = await resolveByBadges(client, badgeIds);
+  const userIds = [...resolved.values()].filter((v): v is number => typeof v === "number");
+  const locked = await shareLockUsers(client, userIds);
+  const scopeErrors = await fixtureSubjectScopeErrors(client, actorId, userIds);
+
+  // Per badge, in sorted order: resolution, then lock/revocation, then
+  // fixture scope; the first failure wins.
+  const owners = new Map<string, { userId: number; badgeAssignedAt: Date | null }>();
+  for (const badgeId of badgeIds) {
+    const userId = resolved.get(badgeId) as number | AppError;
+    if (typeof userId !== "number") throw userId;
+    const lockedOwner = locked.get(userId);
+    if (!lockedOwner || lockedOwner.badge_id !== badgeId) {
+      throw new AppError(409, "badge_revoked", "This badge has been revoked", {
+        code: ERROR_REASONS.BADGE_REVOKED,
+      });
+    }
+    const scopeError = scopeErrors.get(userId);
+    if (scopeError) throw scopeError;
+    owners.set(badgeId, { userId, badgeAssignedAt: lockedOwner.badge_assigned_at });
+  }
+  return owners;
 }
 
 export async function enqueueMealScanBatch(
@@ -51,46 +97,7 @@ export async function enqueueMealScanBatch(
     if (!actor.rows[0]) throw new NotFoundError("User not found");
     const fixtureMarker = actor.rows[0].is_test_account;
 
-    // H54: validate and share-lock every badge before persisting the offline
-    // inbox row. Removal takes the same user row lock, so a stale device
-    // cannot create a new identifying batch item after closure begins.
-    const badgeIds = [...new Set(input.scans.map((scan) => scan.badgeId))].sort();
-    const resolved = await resolveByBadges(client, badgeIds);
-    const userIds = [...resolved.values()].filter((v): v is number => typeof v === "number");
-    const locked = new Map<number, { badge_id: string | null; badge_assigned_at: Date | null }>();
-    if (userIds.length > 0) {
-      const lockedRows = await client.query<{
-        id: number;
-        badge_id: string | null;
-        badge_assigned_at: Date | null;
-      }>(
-        `SELECT id, CASE WHEN badge_event_key = current_edition() THEN badge_id END AS badge_id,
-                badge_assigned_at FROM users
-          WHERE id = ANY($1::int[]) AND account_state = 'active' AND anonymized_at IS NULL
-          ORDER BY id
-          FOR SHARE`,
-        [userIds],
-      );
-      for (const row of lockedRows.rows) locked.set(row.id, row);
-    }
-    const scopeErrors = await fixtureSubjectScopeErrors(client, actorId, userIds);
-
-    // Per badge, in sorted order: resolution, then lock/revocation, then
-    // fixture scope; the first failure wins, as in the former per-badge loop.
-    const owners = new Map<string, { userId: number; badgeAssignedAt: Date | null }>();
-    for (const badgeId of badgeIds) {
-      const userId = resolved.get(badgeId) as number | AppError;
-      if (typeof userId !== "number") throw userId;
-      const lockedOwner = locked.get(userId);
-      if (!lockedOwner || lockedOwner.badge_id !== badgeId) {
-        throw new AppError(409, "badge_revoked", "This badge has been revoked", {
-          code: ERROR_REASONS.BADGE_REVOKED,
-        });
-      }
-      const scopeError = scopeErrors.get(userId);
-      if (scopeError) throw scopeError;
-      owners.set(badgeId, { userId, badgeAssignedAt: lockedOwner.badge_assigned_at });
-    }
+    const owners = await lockBadgeOwners(client, actorId, input.scans);
     for (const scan of input.scans) {
       const owner = owners.get(scan.badgeId);
       if (!owner) throw new NotFoundError("Badge not recognized");
@@ -154,22 +161,27 @@ export async function enqueueMealScanBatch(
   return { ...summary, queued: true };
 }
 
-export async function processMealScanBatch(job: Job<MealScanJob>) {
-  const batchId = job.data.batchId;
-  const batch = await pool.query(
-    `SELECT b.activity_id, b.submitted_by, b.is_test_account
-       FROM meal_scan_batches b
-      WHERE b.id = $1`,
-    [batchId],
-  );
-  if (!batch.rows[0]) throw new NotFoundError("Meal scan batch not found");
+interface BatchItemRow {
+  id: number;
+  activity_id: number;
+  device_id: string;
+  client_scan_id: string;
+  badge_id: string;
+  allow_repeat: boolean;
+  scanned_at: Date | null;
+}
 
-  // Batch notifications are identity-bearing through their batch id even
-  // though the payload contains only counters. The marker is captured at
-  // enqueue so scrubbing submitted_by cannot reclassify the batch as real.
-  const fixtureMarker = batch.rows[0].is_test_account === true;
+type ItemOutcome = { kind: "processed" } | { kind: "failed" } | { kind: "retry"; error: unknown };
 
-  const rows = await withTransaction(async (client) => {
+const STALE_BADGE_CODES = [
+  "badge_revoked",
+  "badge_unknown",
+  "badge_scan_before_assignment",
+  "not_found",
+];
+
+async function claimBatchItems(batchId: number): Promise<BatchItemRow[]> {
+  return withTransaction(async (client) => {
     await client.query(`UPDATE meal_scan_batches SET status = 'processing' WHERE id = $1`, [
       batchId,
     ]);
@@ -191,82 +203,100 @@ export async function processMealScanBatch(job: Job<MealScanJob>) {
     }
     return claimed.rows;
   });
+}
+
+async function recordItemFailure(row: BatchItemRow, err: unknown): Promise<ItemOutcome> {
+  // A stale offline badge must not remain in the central inbox after the
+  // account was closed. There is no audit value in keeping an unprocessed
+  // raw badge identifier once it can no longer resolve to a participant.
+  if (err instanceof AppError && STALE_BADGE_CODES.includes(err.code)) {
+    await pool.query(`DELETE FROM meal_scan_batch_items WHERE id = $1`, [row.id]);
+    return { kind: "failed" };
+  }
+  // H25: the client already dropped this scan, so keep it for the job retry.
+  if (!(err instanceof AppError) || err.statusCode >= 500) {
+    console.error("[meal-scans] item processing failed", row.id, err);
+    await pool.query(
+      `UPDATE meal_scan_batch_items SET status = 'pending'
+        WHERE id = $1 AND status = 'processing'`,
+      [row.id],
+    );
+    return { kind: "retry", error: err };
+  }
+  const error = { code: err.code, message: err.message, details: err.details ?? null };
+  await pool.query(
+    `UPDATE meal_scan_batch_items
+        SET status = 'failed', badge_id = NULL, error = $2::jsonb, processed_at = now()
+      WHERE id = $1`,
+    [row.id, JSON.stringify(error)],
+  );
+  return { kind: "failed" };
+}
+
+async function processBatchItem(
+  row: BatchItemRow,
+  submittedBy: number | null,
+): Promise<ItemOutcome> {
+  try {
+    const result = await activityScan(submittedBy, row.activity_id, {
+      badgeId: row.badge_id,
+      allowRepeat: row.allow_repeat,
+      scannedAt: row.scanned_at ?? undefined,
+      sourceDeviceId: row.device_id,
+      sourceScanId: row.client_scan_id,
+    });
+    // The response card is useful to the live scanner but is not an audit
+    // field. Storing it here would retain the participant's name and
+    // dietary information in the offline inbox after processing.
+    const storedResult = {
+      registered: result.body.registered,
+      firstTime: result.body.firstTime,
+      repeat: result.body.repeat,
+      timesEaten: result.body.timesEaten,
+      ...(result.body.message ? { message: result.body.message } : {}),
+    };
+    await pool.query(
+      `UPDATE meal_scan_batch_items
+          SET status = 'processed', badge_id = NULL, result = $2::jsonb, processed_at = now()
+        WHERE id = $1`,
+      [row.id, JSON.stringify(storedResult)],
+    );
+    return { kind: "processed" };
+  } catch (err) {
+    return recordItemFailure(row, err);
+  }
+}
+
+function finalBatchStatus(processed: number, failed: number): "processed" | "failed" | "partial" {
+  if (failed === 0) return "processed";
+  return processed === 0 ? "failed" : "partial";
+}
+
+export async function processMealScanBatch(job: Job<MealScanJob>) {
+  const batchId = job.data.batchId;
+  const batch = await pool.query(
+    `SELECT b.activity_id, b.submitted_by, b.is_test_account
+       FROM meal_scan_batches b
+      WHERE b.id = $1`,
+    [batchId],
+  );
+  if (!batch.rows[0]) throw new NotFoundError("Meal scan batch not found");
+
+  // Batch notifications are identity-bearing through their batch id even
+  // though the payload contains only counters. The marker is captured at
+  // enqueue so scrubbing submitted_by cannot reclassify the batch as real.
+  const fixtureMarker = batch.rows[0].is_test_account === true;
+
+  const rows = await claimBatchItems(batchId);
 
   let processed = 0;
   let failed = 0;
   let retryable: unknown;
-  for (const row of rows as Array<{
-    id: number;
-    activity_id: number;
-    device_id: string;
-    client_scan_id: string;
-    badge_id: string;
-    allow_repeat: boolean;
-    scanned_at: Date | null;
-  }>) {
-    try {
-      const result = await activityScan(
-        batch.rows[0].submitted_by as number | null,
-        row.activity_id,
-        {
-          badgeId: row.badge_id,
-          allowRepeat: row.allow_repeat,
-          scannedAt: row.scanned_at ?? undefined,
-          sourceDeviceId: row.device_id,
-          sourceScanId: row.client_scan_id,
-        },
-      );
-      // The response card is useful to the live scanner but is not an audit
-      // field. Storing it here would retain the participant's name and
-      // dietary information in the offline inbox after processing.
-      const storedResult = {
-        registered: result.body.registered,
-        firstTime: result.body.firstTime,
-        repeat: result.body.repeat,
-        timesEaten: result.body.timesEaten,
-        ...(result.body.message ? { message: result.body.message } : {}),
-      };
-      await pool.query(
-        `UPDATE meal_scan_batch_items
-            SET status = 'processed', badge_id = NULL, result = $2::jsonb, processed_at = now()
-          WHERE id = $1`,
-        [row.id, JSON.stringify(storedResult)],
-      );
-      processed += 1;
-    } catch (err) {
-      // A stale offline badge must not remain in the central inbox after the
-      // account was closed. There is no audit value in keeping an unprocessed
-      // raw badge identifier once it can no longer resolve to a participant.
-      if (
-        err instanceof AppError &&
-        ["badge_revoked", "badge_unknown", "badge_scan_before_assignment", "not_found"].includes(
-          err.code,
-        )
-      ) {
-        await pool.query(`DELETE FROM meal_scan_batch_items WHERE id = $1`, [row.id]);
-        failed += 1;
-        continue;
-      }
-      // H25: the client already dropped this scan, so keep it for the job retry.
-      if (!(err instanceof AppError) || err.statusCode >= 500) {
-        console.error("[meal-scans] item processing failed", row.id, err);
-        await pool.query(
-          `UPDATE meal_scan_batch_items SET status = 'pending'
-            WHERE id = $1 AND status = 'processing'`,
-          [row.id],
-        );
-        retryable = err;
-        continue;
-      }
-      const error = { code: err.code, message: err.message, details: err.details ?? null };
-      await pool.query(
-        `UPDATE meal_scan_batch_items
-            SET status = 'failed', badge_id = NULL, error = $2::jsonb, processed_at = now()
-          WHERE id = $1`,
-        [row.id, JSON.stringify(error)],
-      );
-      failed += 1;
-    }
+  for (const row of rows) {
+    const outcome = await processBatchItem(row, batch.rows[0].submitted_by as number | null);
+    if (outcome.kind === "processed") processed += 1;
+    else if (outcome.kind === "failed") failed += 1;
+    else retryable = outcome.error;
   }
 
   if (retryable) {
@@ -274,7 +304,7 @@ export async function processMealScanBatch(job: Job<MealScanJob>) {
     throw retryable;
   }
 
-  const status = failed === 0 ? "processed" : processed === 0 ? "failed" : "partial";
+  const status = finalBatchStatus(processed, failed);
   await pool.query(`UPDATE meal_scan_batches SET status = $2 WHERE id = $1`, [batchId, status]);
   const payload = { batchId, status, processed, failed };
   await broadcast(

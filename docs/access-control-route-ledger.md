@@ -8,8 +8,8 @@ The runtime has **576 non-HEAD application route rows** plus the single Better A
 | --- | ---: |
 | public | 33 |
 | token | 16 |
-| authenticated | 118 |
-| capability | 315 |
+| authenticated | 119 |
+| capability | 314 |
 | contextual | 94 |
 | **total** | **576** |
 
@@ -70,6 +70,7 @@ Public/token snapshot: public rows are health, telemetry, public content/announc
 | GET | `/api/applications/:id/responses` | capability:anyOf(applications:review,applications:decide) |
 | POST | `/api/applications/:id/send-decisions` | capability:applications:decide + email-verification:caller |
 | POST | `/api/applications/confirm` | authenticated + email-verification:caller |
+| POST | `/api/applications/confirm/status` | authenticated + email-verification:caller |
 | POST | `/api/applications/decline` | token:application-confirmation + email-verification:target |
 | POST | `/api/applications/duplicate-merges/decide` | token:application-duplicate-merge |
 | POST | `/api/applications/duplicate-merges/lookup` | token:application-duplicate-merge |
@@ -352,7 +353,6 @@ Public/token snapshot: public rows are health, telemetry, public content/announc
 | POST | `/api/presence/scan` | capability:presence:scan + email-verification:caller |
 | POST | `/api/presence/signals/:userId` | capability:presence:scan + email-verification:caller |
 | GET | `/api/presence/timeline/:userId` | capability:anyOf(presence:scan,logistics:stats) |
-| POST | `/api/profile/libraries/:id/manage` | capability:users:write + email-verification:caller + edition:global |
 | GET | `/api/projects/:id/github-activity` | capability:projects:read |
 | POST | `/api/projects/:id/unlock` | capability:projects:edit + email-verification:caller |
 | GET | `/api/projects/estimates` | contextual:repository-list |

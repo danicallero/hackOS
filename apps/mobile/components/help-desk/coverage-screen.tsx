@@ -1,6 +1,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { View } from "react-native";
-import { EmptyState, InfoRow, Section, Separator } from "@/components/native-ui";
+import { EmptyState, InfoRow, ROW_ICON_INSET, Section, Separator } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { eventDayKey } from "@/lib/event-time";
 import { type CoverageReport, clockRange, coverageDays, dayLabel } from "@/lib/help-desk";
@@ -44,7 +44,7 @@ export function HelpCoverageScreen() {
               label={t("helpScheduledNowLabel")}
               value={String(report.now.scheduled)}
             />
-            <Separator inset={48} />
+            <Separator inset={ROW_ICON_INSET} />
             <InfoRow
               icon="person.crop.circle.badge.checkmark"
               label={t("helpInsideNowLabel")}
@@ -55,7 +55,7 @@ export function HelpCoverageScreen() {
             <Section title={t("helpGaps")}>
               {report.uncoveredTopics.map((topic, index) => (
                 <View key={topic.id}>
-                  {index > 0 ? <Separator inset={48} /> : null}
+                  {index > 0 ? <Separator inset={ROW_ICON_INSET} /> : null}
                   <InfoRow
                     icon="exclamationmark.triangle"
                     label={topic.name}

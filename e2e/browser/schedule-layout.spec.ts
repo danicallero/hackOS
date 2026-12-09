@@ -26,7 +26,7 @@ test("schedule columns remain readable and resize inside the horizontal scroller
             endsAt: "2026-10-13T11:00:00Z",
             visibility: "shown",
             publishAt: null,
-            audiences: ["participant"],
+            audiences: [],
             primaryLanguage: "en",
             titleI18n: {},
             descriptionI18n: {},

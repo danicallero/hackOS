@@ -6,56 +6,116 @@ import UIKit
 /// call reports "no region" there instead of failing.
 public class FoldRegionModule: Module {
   private var observer: NSObjectProtocol?
+  private var poseTimer: DispatchSourceTimer?
+  private var didRegisterTraits = false
 
   public func definition() -> ModuleDefinition {
     Name("FoldRegion")
 
     Events("onChange")
 
-    Function("getDivisionRegion") { () -> [String: Any]? in
-      return Self.region(division: true)
-    }
+    AsyncFunction("getPose") { (promise: Promise) in
+      promise.resolve(Self.pose())
+    }.runOnQueue(.main)
 
-    /// Where the system places its vertical bar ("left", "right", or nil when it uses none).
-    /// Authoritative for Split View, where the safe-area insets do not report the column.
-    Function("getVerticalBarEdge") { () -> String? in
-      return Self.verticalBarEdge()
-    }
-
-    /// The Dynamic Island, as the occlusion reserved region (it moves to the side column on
-    /// a foldable iPhone, so a hard-coded centered frame is wrong there).
-    Function("getOcclusionRegion") { () -> [String: Any]? in
-      return Self.region(division: false)
-    }
+    AsyncFunction("barItemFrame") { (label: String, promise: Promise) in
+      promise.resolve(Self.barItemFrame(label: label))
+    }.runOnQueue(.main)
 
     OnStartObserving {
+      self.startObserving()
+    }
+
+    OnStopObserving {
+      self.stopObserving()
+    }
+  }
+
+  private func startObserving() {
+    let start = { [weak self] in
+      guard let self, self.poseTimer == nil else { return }
       self.observer = NotificationCenter.default.addObserver(
         forName: UIApplication.didBecomeActiveNotification,
         object: nil,
         queue: .main
       ) { [weak self] _ in
-        self?.sendEvent("onChange", ["region": Self.region(division: true) as Any, "barEdge": Self.verticalBarEdge() as Any])
+        self?.sendPose()
       }
-      DispatchQueue.main.async {
-        MainActor.assumeIsolated { self.watchTraits() }
-      }
-    }
+      MainActor.assumeIsolated { self.watchTraits() }
+      self.sendPose()
 
-    OnStopObserving {
+      let timer = DispatchSource.makeTimerSource(queue: .main)
+      timer.schedule(deadline: .now() + .milliseconds(400), repeating: .milliseconds(400))
+      timer.setEventHandler { [weak self] in self?.sendPose() }
+      timer.resume()
+      self.poseTimer = timer
+    }
+    if Thread.isMainThread { start() } else { DispatchQueue.main.async(execute: start) }
+  }
+
+  private func stopObserving() {
+    let stop = { [weak self] in
+      guard let self else { return }
+      self.poseTimer?.cancel()
+      self.poseTimer = nil
       if let observer = self.observer { NotificationCenter.default.removeObserver(observer) }
       self.observer = nil
     }
+    if Thread.isMainThread { stop() } else { DispatchQueue.main.async(execute: stop) }
+  }
+
+  /// The window frame of a native navigation-bar item, found by its accessibility label: React
+  /// cannot measure a toolbar item, and the card of the wallet grows from, and returns to, it.
+  private static func barItemFrame(label: String) -> [String: Double]? {
+    guard let window = keyWindow() else { return nil }
+    func inNavigationBar(_ view: UIView) -> Bool {
+      var ancestor: UIView? = view
+      while let current = ancestor {
+        let name = String(describing: type(of: current))
+        if current is UINavigationBar || name.contains("NavigationBar") || name.contains("ButtonBar") {
+          return true
+        }
+        ancestor = current.superview
+      }
+      return false
+    }
+    func search(_ view: UIView) -> UIView? {
+      if view.accessibilityLabel == label, !view.isHidden, inNavigationBar(view),
+        view.bounds.width > 0
+      {
+        return view
+      }
+      for child in view.subviews {
+        if let found = search(child) { return found }
+      }
+      return nil
+    }
+    guard let item = search(window) else { return nil }
+    let frame = item.convert(item.bounds, to: nil)
+    return ["x": frame.minX, "y": frame.minY, "width": frame.width, "height": frame.height]
+  }
+
+  private func sendPose() {
+    sendEvent("onChange", Self.pose())
+  }
+
+  private static func pose() -> [String: Any] {
+    let divisionRegion: Any = region(division: true).map { $0 as Any } ?? NSNull()
+    let edge: Any = verticalBarEdge().map { $0 as Any } ?? NSNull()
+    let occlusionRegion: Any = region(division: false).map { $0 as Any } ?? NSNull()
+    return ["region": divisionRegion, "barEdge": edge, "occlusion": occlusionRegion]
   }
 
   /// Pose changes reach an app as trait and geometry changes, so the window's traits are
   /// watched and the region is re-read on each.
   @MainActor
   private func watchTraits() {
-    guard #available(iOS 17.0, *), let window = Self.keyWindow() else { return }
+    guard !didRegisterTraits, #available(iOS 17.0, *), let window = Self.keyWindow() else { return }
+    didRegisterTraits = true
     window.registerForTraitChanges(
       [UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self, UITraitUserInterfaceIdiom.self]
     ) { [weak self] (_: UIWindow, _) in
-      self?.sendEvent("onChange", ["region": Self.region(division: true) as Any, "barEdge": Self.verticalBarEdge() as Any])
+      self?.sendPose()
     }
   }
 
@@ -79,7 +139,7 @@ public class FoldRegionModule: Module {
         else if narrower && frame.maxX > screen.bounds.width - 1 { result = "right" }
       }
     }
-    if Thread.isMainThread { read() } else { DispatchQueue.main.sync(execute: read) }
+    read()
     return result
   }
 
@@ -106,7 +166,7 @@ public class FoldRegionModule: Module {
         "height": region.frame.size.height,
       ]
     }
-    if Thread.isMainThread { read() } else { DispatchQueue.main.sync(execute: read) }
+    read()
     return result
   }
 }

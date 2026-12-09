@@ -1,0 +1,82 @@
+import type { ReactNode } from "react";
+import { ScrollView, Text, View } from "react-native";
+import { GlassView } from "@/components/glass-view";
+import { NativeFormSheet } from "@/components/native-form-sheet";
+import { LegacyHeaderIconButton } from "@/components/native-ui";
+import { TopEdgeBlur } from "@/components/top-edge-blur";
+import { useLocale } from "@/lib/i18n";
+import { CONTROL_INSET, colors, radius, space, type } from "@/theme";
+
+const TITLE_BAND = space.xxxl * 2;
+
+/**
+ * A two-stop glass sheet whose title stays over content blurring beneath it, with Close on the
+ * leading edge (Apple HIG, Sheets).
+ */
+export function TitledGlassSheet({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const { t } = useLocale();
+  return (
+    <NativeFormSheet
+      route="/glass-sheet"
+      onClose={onClose}
+      content={
+        <>
+          <ScrollView
+            contentContainerStyle={{ gap: space.xxl, padding: space.xl, paddingTop: TITLE_BAND }}
+            contentInsetAdjustmentBehavior="never"
+            style={{ flex: 1 }}
+          >
+            {children}
+          </ScrollView>
+          <TopEdgeBlur height={TITLE_BAND + space.lg} />
+          <Text
+            accessibilityRole="header"
+            style={[
+              type.headline,
+              {
+                color: colors.label,
+                left: 0,
+                position: "absolute",
+                right: 0,
+                textAlign: "center",
+                top: space.xxl,
+                zIndex: 6,
+              },
+            ]}
+          >
+            {title}
+          </Text>
+          <View
+            style={{
+              left: CONTROL_INSET,
+              position: "absolute",
+              top: CONTROL_INSET - space.xxs,
+              zIndex: 7,
+            }}
+          >
+            <GlassView
+              colorScheme="auto"
+              glassEffectStyle="regular"
+              isInteractive
+              style={{ borderRadius: radius.full, height: 44, width: 44 }}
+            >
+              <LegacyHeaderIconButton
+                accessibilityLabel={t("close")}
+                icon="xmark"
+                onPress={onClose}
+              />
+            </GlassView>
+          </View>
+        </>
+      }
+    />
+  );
+}

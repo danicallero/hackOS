@@ -46,18 +46,26 @@ async function isStaleQueueNotice(db: Queryable, payload: QueuePushPayload): Pro
   return false;
 }
 
+/** Rejects a row whose message is stale or has nothing to render. */
+async function assertDeliverable(
+  db: Queryable,
+  row: OutboxRow,
+  payload: NonNullable<OutboxRow["payload"]>,
+): Promise<void> {
+  if (row.channel !== "email" && row.channel !== "push") return;
+  if (row.category === QUEUE_CATEGORY && (await isStaleQueueNotice(db, payload))) {
+    throw new SupersededDispatchError("Queue transition no longer current");
+  }
+  // H52: nothing to render would send an empty message; park the row instead.
+  if (!hasRenderableContent(payload, row.channel)) {
+    throw new PermanentDispatchError(`Unknown notification template: ${payload.template}`);
+  }
+}
+
 /** Routes one outbox row to its channel adapter. Throws on failure (caller applies backoff). */
 export async function dispatchChannel(db: Queryable, row: OutboxRow): Promise<void> {
   const payload = row.payload ?? {};
-  if (row.channel === "email" || row.channel === "push") {
-    if (row.category === QUEUE_CATEGORY && (await isStaleQueueNotice(db, payload))) {
-      throw new SupersededDispatchError("Queue transition no longer current");
-    }
-    // H52: nothing to render would send an empty message; park the row instead.
-    if (!hasRenderableContent(payload, row.channel)) {
-      throw new PermanentDispatchError(`Unknown notification template: ${payload.template}`);
-    }
-  }
+  await assertDeliverable(db, row, payload);
   switch (row.channel) {
     case "in_app":
       return dispatchInApp(row);

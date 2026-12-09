@@ -269,7 +269,7 @@ function SponsorScheduleCard() {
     load();
   }, [load]);
 
-  const sponsorItems = items?.filter((item) => item.audiences?.includes("sponsor")) ?? null;
+  const sponsorItems = items?.filter((item) => (item.audiences ?? []).length > 0) ?? null;
 
   return (
     <SectionCard title={t("whatsHappeningTitle")}>

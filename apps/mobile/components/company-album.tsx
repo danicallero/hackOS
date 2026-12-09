@@ -37,7 +37,7 @@ export function CompanyAlbum({
   highlightId: number | null;
 }) {
   const { t } = useLocale();
-  const readable = useParticipantLayout("list");
+  const readable = useParticipantLayout("grid");
   // A company's page opens on its logo and name (H44, #935), from memory only.
   useEffect(() => {
     seedCompanies(

@@ -2,7 +2,6 @@
 // ones the table shows (localized times, audience names, yes/no), not raw ids.
 
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
-import { SCHEDULE_AUDIENCES } from "@hackos/shared/schedule-form";
 import { buildCsv } from "@/lib/csv";
 import { formatEventDate } from "@/lib/datetime";
 import type { Translate } from "@/lib/i18n";
@@ -23,6 +22,8 @@ interface ScheduleExportContext {
   /** IANA zone; omitted means the event's, which is what the roster displays (H45/H47). */
   timeZone?: string;
   now?: number;
+  /** Names of the roles an audience can name; unnamed roles read generically. */
+  roleNames?: ReadonlyMap<number, string>;
 }
 
 /** Visible columns in their current order — the export dialog's pre-selection. */
@@ -68,10 +69,10 @@ export function scheduleExportValue(
     case "type":
       return item.type ? scheduleTypeLabel(item.type, t) : "";
     case "audience": {
-      const audiences = SCHEDULE_AUDIENCES.filter((a) => (item.audiences ?? []).includes(a));
+      const audiences = item.audiences ?? [];
       return audiences.length === 0
-        ? t("audienceFilterStaffOnly")
-        : audiences.map((a) => scheduleAudienceLabel(a, t)).join(", ");
+        ? t("audienceEveryone")
+        : audiences.map((a) => scheduleAudienceLabel(a, t, ctx.roleNames)).join(", ");
     }
     case "scannable":
       return yesNo(item.requiresScan === true);

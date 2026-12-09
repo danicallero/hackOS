@@ -1,6 +1,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { act, fireEvent, screen, userEvent, waitFor, within } from "@testing-library/react-native";
-import { Alert, BackHandler, Platform, ScrollView } from "react-native";
+import { Alert, ScrollView } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -65,6 +65,8 @@ jest.mock("@/components/native-ui", () => {
   const ReactLib = require("react");
   const Native = require("react-native");
   return {
+    ROW_ICON_INSET: 58,
+    RowIcon: () => null,
     ActionButton: ({
       busy,
       disabled,
@@ -307,6 +309,7 @@ import AccountScreen from "@/components/account-screen";
 import DeleteAccountScreen from "@/components/delete-account-screen";
 import { ApiError } from "@/lib/api";
 import { forceLocalSignOut, signOut } from "@/lib/auth-client";
+import { SurfaceInsetsContext } from "@/lib/vertical-bar-edge";
 import { renderMobile } from "./render";
 
 describe("account removal UI flow", () => {
@@ -413,7 +416,7 @@ describe("account removal UI flow", () => {
     expect(mockPush).toHaveBeenCalledWith("/others/delete-account");
   });
 
-  it("opens the wallet from the header button, which becomes its close button (H28)", async () => {
+  it("opens the wallet from the header button, over the whole screen (H28)", async () => {
     const user = userEvent.setup();
     await renderMobile(<AccountScreen />);
 
@@ -421,16 +424,29 @@ describe("account removal UI flow", () => {
     expect(screen.queryByTestId("wallet-screen")).toBeNull();
 
     await user.press(screen.getByRole("button", { name: "Wallet" }));
-    // Below the 44 pt button and its 8 pt gap; iOS adds the status bar itself.
-    expect(screen.getByTestId("wallet-screen")).toHaveTextContent("52");
+    // Below the safe area, the 8 pt gap and the 44 pt close button.
+    expect(screen.getByTestId("wallet-screen")).toHaveTextContent("99");
     const close = screen.getByRole("button", { name: "Close" });
-    expect(close).toBe(screen.getByTestId("account-wallet-close"));
-    expect(close.props.accessibilityState).toMatchObject({ expanded: true });
+    expect(close).toBe(screen.getByTestId("wallet-close"));
+    expect(screen.getByTestId("wallet-close-frame")).toHaveStyle({ left: 16 });
     expect(mockPush).not.toHaveBeenCalled();
 
     await user.press(close);
     await waitFor(() => expect(screen.queryByTestId("wallet-screen")).toBeNull());
     expect(screen.getByRole("button", { name: "Wallet" })).toBeTruthy();
+  });
+
+  it("puts the Wallet overlay close control where the open item sits in a left Duo side column", async () => {
+    const user = userEvent.setup();
+    await renderMobile(
+      <SurfaceInsetsContext.Provider value={{ left: 84, right: 0 }}>
+        <AccountScreen />
+      </SurfaceInsetsContext.Provider>,
+    );
+
+    await user.press(screen.getByRole("button", { name: "Wallet" }));
+
+    expect(screen.getByTestId("wallet-close-frame")).toHaveStyle({ left: 14 });
   });
 
   it("keeps the wallet button in the scrolling content, not pinned (H28)", async () => {
@@ -440,22 +456,12 @@ describe("account removal UI flow", () => {
   });
 
   it("closes the wallet on Android system back before leaving Account (H28)", async () => {
-    const platform = jest.replaceProperty(Platform, "OS", "android");
-    const backHandler = jest.spyOn(BackHandler, "addEventListener");
     const user = userEvent.setup();
     await renderMobile(<AccountScreen />);
-    expect(backHandler).not.toHaveBeenCalled();
 
     await user.press(screen.getByRole("button", { name: "Wallet" }));
-    const onBack = backHandler.mock.calls.at(-1)?.[1] as () => boolean;
-    let handled = false;
-    await act(async () => {
-      handled = onBack();
-    });
-    expect(handled).toBe(true);
+    await fireEvent(screen.getByTestId("wallet-reveal"), "requestClose");
     await waitFor(() => expect(screen.queryByTestId("wallet-screen")).toBeNull());
-    backHandler.mockRestore();
-    platform.restore();
   });
 
   it("consumes the alerts highlight param once: scroll to Notifications, flash, clear", async () => {

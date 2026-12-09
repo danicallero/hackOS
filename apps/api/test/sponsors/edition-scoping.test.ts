@@ -131,7 +131,7 @@ describe("company page for users holding an unrelated capability", () => {
     );
     const { rows: draft } = await pool.query(
       `INSERT INTO schedule (title, starts_at, ends_at, visibility, audiences)
-       VALUES ('Draft', now() + interval '1 hour', now() + interval '2 hours', 'hidden', ARRAY['participant'])
+       VALUES ('Draft', now() + interval '1 hour', now() + interval '2 hours', 'hidden', '{}')
        RETURNING id`,
     );
     await pool.query(

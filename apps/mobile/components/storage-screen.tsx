@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, useColorScheme, View } from "react-native";
-import { ActionButton, InfoRow, Section, Separator } from "@/components/native-ui";
+import { ActionButton, InfoRow, ROW_ICON_INSET, Section, Separator } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { alert } from "@/lib/alert";
 import { useLocale } from "@/lib/i18n";
@@ -100,18 +100,13 @@ export default function StorageScreen() {
     >
       {usageLoading && !storageUsage ? <RequestFeedback loading /> : null}
       {usageError ? (
-        <RequestFeedback
-          error={usageError}
-          onRetry={() => void loadStorageUsage()}
-          retrying={usageLoading}
-        />
+        <RequestFeedback error={usageError} onRetry={() => void loadStorageUsage()} />
       ) : null}
       {storageError ? (
         <RequestFeedback
           error={storageError}
           message={t("storageClearError")}
           onRetry={confirmClearCache}
-          retrying={clearingCache}
         />
       ) : null}
 
@@ -121,13 +116,13 @@ export default function StorageScreen() {
           value={storageUsage ? formatBytes(storageUsage.offlineDataBytes) : "—"}
           icon="arrow.down.circle"
         />
-        <Separator inset={48} />
+        <Separator inset={ROW_ICON_INSET} />
         <InfoRow
           label={t("storageDownloadedFiles")}
           value={storageUsage ? formatBytes(storageUsage.downloadedFilesBytes) : "—"}
           icon="doc"
         />
-        <Separator inset={48} />
+        <Separator inset={ROW_ICON_INSET} />
         <InfoRow
           label={t("storageTotal")}
           value={storageUsage ? formatBytes(storageUsage.totalBytes) : "—"}

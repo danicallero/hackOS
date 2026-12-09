@@ -120,7 +120,7 @@ export default function HelpdeskPage() {
     const nowMs = Date.now();
     for (const day of scheduleDays(helper.availability, zone)) {
       const interval = day.intervals.find((item) => Date.parse(item.endsAt) > nowMs);
-      if (interval) return `${dayLabel(day.day)} · ${intervalLabel(interval)}`;
+      if (interval) return `${dayLabel(day.day)}, ${intervalLabel(interval)}`;
     }
     return t("helpDeskNoSchedule");
   };
@@ -157,7 +157,7 @@ export default function HelpdeskPage() {
       header: t("helpDeskCategory"),
       cell: (helper) => (
         <span className="line-clamp-2 max-w-xs whitespace-normal">
-          {helper.topics.map((topic) => topic.name).join(" · ")}
+          {helper.topics.map((topic) => topic.name).join(", ")}
         </span>
       ),
     },
@@ -223,7 +223,7 @@ export default function HelpdeskPage() {
                 <RolePill role={helper.visibleRoleName} />
               </div>
               <p className="text-sm wrap-anywhere">
-                {helper.topics.map((topic) => topic.name).join(" · ")}
+                {helper.topics.map((topic) => topic.name).join(", ")}
               </p>
               <p className="text-muted-foreground text-xs tabular-nums">
                 {nextAvailability(helper)}

@@ -25,6 +25,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { MenuPopover, useMenuPopover } from "@/components/app-menu";
+import { useInk } from "@/components/form-ink";
 import {
   GlassView,
   type GlassViewProps,
@@ -37,7 +38,8 @@ import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { type HapticIntent, haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
-import { colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
+import { useSideInsets } from "@/lib/vertical-bar-edge";
+import { CONTROL_INSET, colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
 import { androidHeaderShadow, noTextShadow } from "@/theme/android-header";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, CHROME_MIN_FONT_SCALE } from "@/theme/dynamic-type";
 
@@ -50,6 +52,7 @@ export function Section({
   footer?: string;
   children: ReactNode;
 }) {
+  const ink = useInk();
   return (
     <View style={{ gap: 8 }}>
       {title ? (
@@ -57,9 +60,8 @@ export function Section({
           selectable
           accessibilityRole="header"
           style={{
-            ...type.footnote,
-            color: colors.secondaryLabel,
-            fontWeight: "600",
+            ...type.headline,
+            color: ink.secondaryLabel,
             paddingHorizontal: space.lg,
           }}
         >
@@ -68,7 +70,7 @@ export function Section({
       ) : null}
       <View
         style={{
-          backgroundColor: colors.surface,
+          backgroundColor: ink.card,
           borderCurve: "continuous",
           borderRadius: radius.container,
           overflow: "hidden",
@@ -81,13 +83,44 @@ export function Section({
           selectable
           style={{
             ...type.footnote,
-            color: colors.secondaryLabel,
+            color: ink.secondaryLabel,
             paddingHorizontal: space.lg,
           }}
         >
           {footer}
         </Text>
       ) : null}
+    </View>
+  );
+}
+
+/** Side of the Settings-style tile behind a row's glyph. */
+export const ROW_ICON_SIZE = 30;
+/** Where a hairline starts under rows that lead with an icon tile: at the label. */
+export const ROW_ICON_INSET = space.lg + ROW_ICON_SIZE + space.md;
+
+export function RowIcon({
+  name,
+  color = colors.accent,
+}: {
+  name: SymbolViewProps["name"];
+  color?: ColorValue;
+}) {
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{
+        alignItems: "center",
+        backgroundColor: color,
+        borderCurve: "continuous",
+        borderRadius: radius.chip - space.hair,
+        height: ROW_ICON_SIZE,
+        justifyContent: "center",
+        width: ROW_ICON_SIZE,
+      }}
+    >
+      <SymbolView accessible={false} name={name} size={17} tintColor={colors.onIconTile} />
     </View>
   );
 }
@@ -99,10 +132,11 @@ export function Separator({
   inset?: number;
   trailingInset?: number;
 }) {
+  const ink = useInk();
   return (
     <View
       style={{
-        backgroundColor: colors.separator,
+        backgroundColor: ink.separator,
         height: 0.5,
         marginLeft: inset,
         marginRight: trailingInset,
@@ -123,7 +157,15 @@ export const SWITCH_IN_ROW_STYLE: ViewStyle = { alignSelf: "center" };
  * switch (`IosSwitch`) instead of Material's. Use this instead of react-native's Switch.
  */
 export function AppSwitch(props: SwitchProps) {
-  if (Platform.OS !== "android") return <Switch {...props} />;
+  const ink = useInk();
+  // UIKit draws the off track from the system appearance, which a dark wash must not change.
+  if (Platform.OS !== "android") {
+    return ink.scheme === "dark" ? (
+      <Switch ios_backgroundColor="rgba(255, 255, 255, 0.32)" {...props} />
+    ) : (
+      <Switch {...props} />
+    );
+  }
   return <IosSwitch {...props} />;
 }
 
@@ -152,18 +194,19 @@ export function ToggleRow({
   accessibilityLabel?: string;
   onPress?: () => void;
 }) {
+  const ink = useInk();
   const text = (
     <View style={{ flex: 1, gap: 2, justifyContent: "center", paddingVertical: 10 }}>
       <Text
         style={{
-          color: disabled ? colors.tertiaryLabel : colors.label,
-          fontSize: type.callout.fontSize,
+          color: disabled ? ink.tertiaryLabel : ink.label,
+          fontSize: type.body.fontSize,
         }}
       >
         {label}
       </Text>
       {detail ? (
-        <Text style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}>
+        <Text style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}>
           {detail}
         </Text>
       ) : null}
@@ -175,7 +218,7 @@ export function ToggleRow({
         alignItems: "center",
         flexDirection: "row",
         gap: 12,
-        minHeight: 50,
+        minHeight: 52,
         paddingHorizontal: 16,
       }}
     >
@@ -189,7 +232,7 @@ export function ToggleRow({
           {text}
           <SymbolView
             name="chevron.right"
-            tintColor={colors.tertiaryLabel}
+            tintColor={ink.tertiaryLabel}
             size={12}
             weight="semibold"
             accessible={false}
@@ -203,7 +246,7 @@ export function ToggleRow({
         <View
           style={{
             alignSelf: "stretch",
-            backgroundColor: colors.separator,
+            backgroundColor: ink.separator,
             marginVertical: 12,
             width: 0.5,
           }}
@@ -224,6 +267,7 @@ export function InfoRow({
   label,
   value,
   icon,
+  iconColor,
   accessoryIcon,
   accessoryColor,
   accessoryLabel,
@@ -235,6 +279,7 @@ export function InfoRow({
   /** The value is still on its way: a shimmering bar stands in for it. */
   loading?: boolean;
   icon?: SymbolViewProps["name"];
+  iconColor?: ColorValue;
   accessoryIcon?: SymbolViewProps["name"];
   /** Tint for `accessoryIcon`; defaults to the neutral chevron tint. */
   accessoryColor?: SymbolViewProps["tintColor"];
@@ -250,20 +295,19 @@ export function InfoRow({
   // UIKit's value cells: side by side, a fixed-width label squeezed the value
   // to a letter per line.
   const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
+  const ink = useInk();
   return (
     <View
       style={{
         alignItems: "center",
         flexDirection: "row",
         gap: 12,
-        minHeight: 50,
+        minHeight: 52,
         paddingHorizontal: 16,
         paddingVertical: 10,
       }}
     >
-      {icon ? (
-        <SymbolView name={icon} tintColor={colors.accent} size={20} accessible={false} />
-      ) : null}
+      {icon ? <RowIcon name={icon} color={iconColor} /> : null}
       <View
         style={
           stacked
@@ -280,24 +324,21 @@ export function InfoRow({
         }
       >
         {/* A value that does not fit beside its label moves whole onto the line below. */}
-        <Text
-          selectable
-          style={{ color: colors.label, flexShrink: 1, fontSize: type.callout.fontSize }}
-        >
+        <Text selectable style={{ color: ink.label, flexShrink: 1, fontSize: type.body.fontSize }}>
           {label}
         </Text>
         {loading ? (
-          <SkeletonBar width={72} height={type.callout.fontSize} />
+          <SkeletonBar width={72} height={type.body.fontSize} />
         ) : stacked && !value ? null : (
           <Text
             selectable
             style={[
               stacked
-                ? { color: colors.secondaryLabel, fontSize: type.callout.fontSize }
+                ? { color: ink.secondaryLabel, fontSize: type.body.fontSize }
                 : {
-                    color: colors.secondaryLabel,
+                    color: ink.secondaryLabel,
                     flexShrink: 1,
-                    fontSize: type.callout.fontSize,
+                    fontSize: type.body.fontSize,
                   },
               valueStyle,
             ]}
@@ -309,7 +350,7 @@ export function InfoRow({
       {accessoryIcon ? (
         <SymbolView
           name={accessoryIcon}
-          tintColor={accessoryColor ?? colors.tertiaryLabel}
+          tintColor={accessoryColor ?? ink.tertiaryLabel}
           size={accessoryColor ? 18 : 12}
           weight="semibold"
           accessible={!!accessoryLabel}
@@ -1005,6 +1046,7 @@ export function FloatingGlassButton({
   disabled?: boolean;
   onPress: () => void;
 }) {
+  const inset = useSideInsets();
   return (
     <GlassView
       colorScheme={colorScheme}
@@ -1017,7 +1059,9 @@ export function FloatingGlassButton({
         top,
         width: 44,
         zIndex: 200,
-        ...(side === "left" ? { left: 16 } : { right: 16 }),
+        ...(side === "left"
+          ? { left: CONTROL_INSET + inset.left }
+          : { right: CONTROL_INSET + inset.right }),
       }}
     >
       <Pressable

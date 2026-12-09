@@ -1,9 +1,9 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ScrollView, Text, TextInput, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DietaryFields } from "@/components/dietary-fields";
-import { FloatingGlassButton, Section, Separator, ToggleRow } from "@/components/native-ui";
+import { FloatingGlassButton } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RsvpFields } from "@/components/rsvp-fields";
 import { haptic } from "@/lib/haptics";
@@ -16,8 +16,6 @@ import {
   markProfileTasksHandled,
   parseProfileTasks,
   saveDietary,
-  setNoRestrictions,
-  toggleIntolerance,
 } from "@/lib/profile-tasks";
 import { useRsvps } from "@/lib/rsvps";
 import { useFoodIntolerances } from "@/lib/use-food-intolerances";
@@ -29,10 +27,10 @@ import { useParticipantLayout } from "@/theme/layout-participant";
  * Account also opens it to edit the dietary answer.
  */
 export default function ProfileTasksScreen() {
-  const readable = useParticipantLayout("form");
+  const readable = useParticipantLayout("form", true);
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { t, language } = useLocale();
+  const { t } = useLocale();
   const params = useLocalSearchParams<{ tasks?: string; edit?: string }>();
   const tasks = parseProfileTasks(params.tasks);
   // Opened from Account to edit one answer rather than as the next-entry prompt.
@@ -45,7 +43,6 @@ export default function ProfileTasksScreen() {
   const {
     intolerances,
     error: intolerancesError,
-    loading: intolerancesLoading,
     reload: reloadIntolerances,
   } = useFoodIntolerances(showDietary);
   const [dietary, setDietary] = useState<DietaryDraft | null>(() =>
@@ -146,11 +143,7 @@ export default function ProfileTasksScreen() {
         />
       </View>
       {intolerancesError ? (
-        <RequestFeedback
-          error={intolerancesError}
-          onRetry={() => void reloadIntolerances()}
-          retrying={intolerancesLoading}
-        />
+        <RequestFeedback error={intolerancesError} onRetry={() => void reloadIntolerances()} />
       ) : null}
       <ScrollView
         alwaysBounceVertical
@@ -167,9 +160,7 @@ export default function ProfileTasksScreen() {
         }}
       >
         {showDietary ? (
-          <>
-            <DietaryFields dietary={dietary} setDietary={setDietary} intolerances={intolerances} />
-          </>
+          <DietaryFields dietary={dietary} setDietary={setDietary} intolerances={intolerances} />
         ) : null}
 
         {wantsRsvps ? (

@@ -233,11 +233,7 @@ export function InviteTeammatesScreen() {
         {busy ? <RequestFeedback loading compact /> : null}
         {contactsLoading && contacts.length === 0 ? <RequestFeedback loading compact /> : null}
         {contactsError ? (
-          <RequestFeedback
-            error={contactsError}
-            onRetry={() => void loadContacts()}
-            retrying={contactsLoading}
-          />
+          <RequestFeedback error={contactsError} onRetry={() => void loadContacts()} />
         ) : null}
         {recipients.length > 0 ? (
           <View style={{ padding: 16 }}>

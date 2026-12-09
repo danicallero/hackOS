@@ -16,7 +16,7 @@ describe("schedule.visibility (#1187)", () => {
     const { pool } = await import("../../src/db/pool.js");
     return pool.query(
       `INSERT INTO schedule (title, starts_at, ends_at, visibility, audiences)
-       VALUES ('Opening', now(), now() + interval '1 hour', $1, '{participant}')`,
+       VALUES ('Opening', now(), now() + interval '1 hour', $1, '{}')`,
       [visibility],
     );
   };

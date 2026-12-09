@@ -6,6 +6,7 @@ import {
   ActionButton,
   EmptyState,
   InfoRow,
+  ROW_ICON_INSET,
   Section,
   Separator,
   StatusPill,
@@ -185,18 +186,13 @@ export default function SyncQueueScreen() {
       </Text>
 
       {labelsError ? (
-        <RequestFeedback
-          error={labelsError}
-          onRetry={() => void onRefresh()}
-          retrying={refreshing}
-        />
+        <RequestFeedback error={labelsError} onRetry={() => void onRefresh()} />
       ) : null}
       {syncError ? (
         <RequestFeedback
           error={new Error(syncError.message)}
           message={t("scannerSyncRejected")}
           onRetry={() => void sync.sync()}
-          retrying={sync.syncing}
         />
       ) : null}
       {syncError && !syncError.conflict ? <StaleDataBanner updatedAt={sync.lastSync} /> : null}
@@ -211,7 +207,7 @@ export default function SyncQueueScreen() {
             ...numberStyle,
           }}
         />
-        <Separator inset={48} />
+        <Separator inset={ROW_ICON_INSET} />
         <InfoRow
           icon="exclamationmark.triangle"
           label={t("scannerQueueNeedsAttention")}
@@ -221,14 +217,14 @@ export default function SyncQueueScreen() {
             ...numberStyle,
           }}
         />
-        <Separator inset={48} />
+        <Separator inset={ROW_ICON_INSET} />
         <InfoRow
           icon="checkmark.circle"
           label={t("scannerQueueConfirmed")}
           value={String(health.confirmed)}
           valueStyle={{ color: colors.success, ...numberStyle }}
         />
-        <Separator inset={48} />
+        <Separator inset={ROW_ICON_INSET} />
         <InfoRow
           icon="clock"
           label={t("scannerQueueLastSync")}

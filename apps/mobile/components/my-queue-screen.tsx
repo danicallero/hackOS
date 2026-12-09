@@ -205,7 +205,7 @@ export default function QueueScreen({ embedded = false }: { embedded?: boolean }
           <View style={{ gap: 12 }}>
             <StaleDataBanner updatedAt={staleSince} />
             {error && data && data.length > 0 ? (
-              <RequestFeedback error={error} onRetry={() => void load()} retrying={refreshing} />
+              <RequestFeedback error={error} onRetry={() => void load()} />
             ) : null}
             <QueueTutorialTrigger onPress={() => setQueueTutorialVisible(true)} />
           </View>

@@ -58,6 +58,8 @@ jest.mock("react-native", () => {
 });
 
 jest.mock("expo-router", () => ({
+  useScrollToTop: () => {},
+  Link: require("./mock-link").makeLink((href: unknown) => mockPush(href)),
   // Focus is always on in these tests, so run the effect on mount.
   useFocusEffect: (callback: () => undefined | (() => void)) => {
     const { useEffect } = jest.requireActual("react");
@@ -78,11 +80,15 @@ jest.mock("expo-router", () => ({
       return () => {};
     },
   }),
-  useRouter: () => ({ push: mockPush }),
+  useLocalSearchParams: () => ({}),
+  useRouter: () => ({ push: mockPush, setParams: jest.fn() }),
 }));
 jest.mock("expo-router/stack", () => {
   const Toolbar = Object.assign(({ children }: { children?: unknown }) => children ?? null, {
     Button: () => null,
+    Menu: () => null,
+    MenuAction: () => null,
+    Spacer: () => null,
     View: ({ children }: { children?: unknown }) => children ?? null,
   });
   return { __esModule: true, default: { Screen: () => null, Toolbar } };

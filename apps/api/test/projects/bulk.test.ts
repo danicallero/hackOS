@@ -63,7 +63,12 @@ describe("POST /api/challenges/:challengeId/repos/bulk-add|bulk-remove (H21)", (
       [challengeId],
     );
     expect(entries.rows).toHaveLength(2);
-    expect(entries.rows.every((r: { status: string }) => r.status === "waiting")).toBe(true);
+    expect(entries.rows).toEqual(
+      expect.arrayContaining([
+        { repo_id: repoA, status: "waiting" },
+        { repo_id: repoB, status: "waiting" },
+      ]),
+    );
 
     // Calling again is a full no-op: no duplicates, nothing newly added.
     const again = await server.inject({
@@ -76,8 +81,6 @@ describe("POST /api/challenges/:challengeId/repos/bulk-add|bulk-remove (H21)", (
       challengeId,
     ]);
     expect(stillTwo.rows).toHaveLength(2);
-
-    void repoB;
   });
 
   it("404s for a nonexistent challenge", async () => {

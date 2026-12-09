@@ -71,6 +71,52 @@ function matchesPattern(pattern: string, value: string): boolean {
   }
 }
 
+type FieldValidation = NonNullable<TemplateField["validation"]>;
+type ValueCheck = (v: FieldValidation, value: string) => FieldErrorMessage | null;
+
+function textLengthError(v: FieldValidation, value: string): FieldErrorMessage | null {
+  if (v.min_length !== undefined && value.length < v.min_length) return "too short";
+  if (v.max_length !== undefined && value.length > v.max_length) return "too long";
+  return null;
+}
+
+const TEXT_CONDITION_CHECKS: Record<string, ValueCheck> = {
+  contains: (v, value) =>
+    v.text_value && !value.includes(v.text_value) ? "must contain text" : null,
+  not_contains: (v, value) =>
+    v.text_value && value.includes(v.text_value) ? "must not contain text" : null,
+  email: (_v, value) => (isSimpleEmail(value) ? null : "invalid email"),
+  url: (_v, value) => (isSimpleUrl(value) ? null : "invalid url"),
+};
+
+function textRuleError(v: FieldValidation, value: string): FieldErrorMessage | null {
+  const lengthError = textLengthError(v, value);
+  if (lengthError) return lengthError;
+  const conditionError = v.text_condition
+    ? (TEXT_CONDITION_CHECKS[v.text_condition]?.(v, value) ?? null)
+    : null;
+  if (conditionError) return conditionError;
+  if (v.pattern !== undefined && !matchesPattern(v.pattern, value)) return "invalid format";
+  return null;
+}
+
+function numberRuleError(v: FieldValidation, value: number): FieldErrorMessage | null {
+  if (v.min !== undefined && value < v.min) return "too small";
+  if (v.max !== undefined && value > v.max) return "too large";
+  return null;
+}
+
+function birthYearRuleError(v: FieldValidation, value: number): FieldErrorMessage | null {
+  if (v.min_age !== undefined && value > new Date().getFullYear() - v.min_age) return "too young";
+  return null;
+}
+
+function selectionCountError(v: FieldValidation, value: unknown[]): FieldErrorMessage | null {
+  if (v.min_selected !== undefined && value.length < v.min_selected) return "too few selected";
+  if (v.max_selected !== undefined && value.length > v.max_selected) return "too many selected";
+  return null;
+}
+
 /**
  * Builder-defined validation rules (H11) on top of the kind-shape check —
  * length/pattern for text, min/max for number, selection count for
@@ -83,30 +129,134 @@ function checkFieldValidation(field: TemplateField, value: unknown): FieldErrorM
   const v = field.validation;
   if (!v) return null;
   if ((field.kind === "text" || field.kind === "textarea") && typeof value === "string") {
-    if (v.min_length !== undefined && value.length < v.min_length) return "too short";
-    if (v.max_length !== undefined && value.length > v.max_length) return "too long";
-    if (v.text_condition === "contains" && v.text_value && !value.includes(v.text_value)) {
-      return "must contain text";
-    }
-    if (v.text_condition === "not_contains" && v.text_value && value.includes(v.text_value)) {
-      return "must not contain text";
-    }
-    if (v.text_condition === "email" && !isSimpleEmail(value)) return "invalid email";
-    if (v.text_condition === "url" && !isSimpleUrl(value)) return "invalid url";
-    if (v.pattern !== undefined && !matchesPattern(v.pattern, value)) return "invalid format";
+    return textRuleError(v, value);
   }
-  if (field.kind === "number" && typeof value === "number") {
-    if (v.min !== undefined && value < v.min) return "too small";
-    if (v.max !== undefined && value > v.max) return "too large";
+  if (typeof value === "number") {
+    if (field.kind === "number") return numberRuleError(v, value);
+    if (field.kind === "birth_year") return birthYearRuleError(v, value);
   }
-  if (field.kind === "birth_year" && typeof value === "number") {
-    if (v.min_age !== undefined && value > new Date().getFullYear() - v.min_age) return "too young";
-  }
-  if (field.kind === "multiselect" && Array.isArray(value)) {
-    if (v.min_selected !== undefined && value.length < v.min_selected) return "too few selected";
-    if (v.max_selected !== undefined && value.length > v.max_selected) return "too many selected";
-  }
+  if (field.kind === "multiselect" && Array.isArray(value)) return selectionCountError(v, value);
   return null;
+}
+
+type KindCheck = (field: TemplateField, value: unknown) => FieldErrorMessage | null;
+
+function isNumericId(value: unknown): boolean {
+  return typeof value === "number" || (typeof value === "string" && /^\d+$/.test(value));
+}
+
+function hasText(value: unknown): boolean {
+  return typeof value === "string" && value.trim() !== "";
+}
+
+function isValidBirthYear(value: unknown): boolean {
+  return (
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= minimumBirthYear() &&
+    value <= new Date().getFullYear()
+  );
+}
+
+function isCityAnswer(value: unknown): boolean {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const location = value as Record<string, unknown>;
+  return hasText(location.city) && hasText(location.province) && hasText(location.country);
+}
+
+function allowedOptionError(field: TemplateField, values: unknown[]): FieldErrorMessage | null {
+  const allowed = new Set((field.options ?? []).map((o) => o.value));
+  return values.some((v) => !allowed.has(String(v))) ? "invalid option" : null;
+}
+
+function checkboxError(field: TemplateField, value: unknown): FieldErrorMessage | null {
+  if (typeof value !== "boolean") return "must be a boolean";
+  return field.required && value !== true ? "required" : null;
+}
+
+function imagesError(value: unknown): FieldErrorMessage | null {
+  if (!Array.isArray(value) || value.some((key) => typeof key !== "string")) {
+    return "must be a list of images";
+  }
+  return value.length > MAX_IMAGES_PER_FIELD ? "too many images" : null;
+}
+
+function isLibraryList(value: unknown): boolean {
+  return (
+    Array.isArray(value) &&
+    value.every((item) => typeof item === "string" && item.trim() && item.length <= 200)
+  );
+}
+
+const KIND_CHECKS = new Map<string, KindCheck>([
+  ["number", (_f, value) => (typeof value === "number" ? null : "must be a number")],
+  [
+    "phone",
+    (_f, value) =>
+      typeof value === "string" && normalizePhone(value) !== null ? null : "must be a phone number",
+  ],
+  ["birth_year", (_f, value) => (isValidBirthYear(value) ? null : "must be a birth year")],
+  ["checkbox", checkboxError],
+  ["library", (_f, value) => (isLibraryList(value) ? null : "must be an array")],
+  [
+    "multiselect",
+    (f, value) => (Array.isArray(value) ? allowedOptionError(f, value) : "must be an array"),
+  ],
+  ["select", (f, value) => allowedOptionError(f, [value])],
+  ["file", (_f, value) => (typeof value === "string" ? null : "must be a string")],
+  ["images", (_f, value) => imagesError(value)],
+  // The value is a shared-library id. The picker sends a number, but accept a
+  // numeric string too (legacy rows / staff edits) so a valid id is never
+  // rejected on a type technicality.
+  ["university", (_f, value) => (isNumericId(value) ? null : "must be a university id")],
+  ["degree", (_f, value) => (isNumericId(value) ? null : "must be a degree id")],
+  // A city answer is deliberately structured so city/province/country survive
+  // separately for exports and application review.
+  [
+    "city",
+    (_f, value) => (isCityAnswer(value) ? null : "must include city, province, and country"),
+  ],
+]);
+
+const checkStringKind: KindCheck = (_f, value) =>
+  typeof value === "string" ? null : "must be a string";
+
+/** First failure for one non-empty answer: kind shape (H11), then builder rules. */
+function fieldAnswerError(field: TemplateField, value: unknown): FieldErrorMessage | null {
+  const shapeError = (KIND_CHECKS.get(field.kind) ?? checkStringKind)(field, value);
+  return shapeError ?? checkFieldValidation(field, value);
+}
+
+/**
+ * H56: an applicant's consent to share a file with sponsors is optional,
+ * never required, and only meaningful on a field the organizer marked so.
+ */
+function sponsorShareError(
+  field: TemplateField,
+  responses: Record<string, unknown>,
+): FieldErrorMessage | null {
+  if (field.kind !== "file" || !field.shareable_with_sponsors) return null;
+  const shared = responses[sponsorShareKey(field.key)];
+  return shared !== undefined && typeof shared !== "boolean" ? "must be a boolean" : null;
+}
+
+function collectResponseErrors(
+  template: TemplateField[],
+  responses: Record<string, unknown>,
+): Record<string, FieldErrorMessage> {
+  const errors: Record<string, FieldErrorMessage> = {};
+  for (const field of template) {
+    const value = responses[field.key];
+    if (isEmpty(value)) {
+      if (field.required) errors[field.key] = "required";
+      continue;
+    }
+    const answerError = fieldAnswerError(field, value);
+    if (answerError) errors[field.key] = answerError;
+    const shareError = sponsorShareError(field, responses);
+    if (shareError) errors[sponsorShareKey(field.key)] = shareError;
+  }
+  return errors;
 }
 
 /**
@@ -118,126 +268,14 @@ export function validateResponses(
   template: TemplateField[],
   responses: Record<string, unknown>,
 ): void {
-  const errors: Record<string, FieldErrorMessage> = {};
-  for (const field of template) {
-    const value = responses[field.key];
-    if (isEmpty(value)) {
-      if (field.required) errors[field.key] = "required";
-      continue;
-    }
-    switch (field.kind) {
-      case "number":
-        if (typeof value !== "number") errors[field.key] = "must be a number";
-        break;
-      case "phone":
-        if (typeof value !== "string" || normalizePhone(value) === null) {
-          errors[field.key] = "must be a phone number";
-        }
-        break;
-      case "birth_year":
-        if (
-          typeof value !== "number" ||
-          !Number.isInteger(value) ||
-          value < minimumBirthYear() ||
-          value > new Date().getFullYear()
-        ) {
-          errors[field.key] = "must be a birth year";
-        }
-        break;
-      case "checkbox":
-        if (typeof value !== "boolean") errors[field.key] = "must be a boolean";
-        else if (field.required && value !== true) errors[field.key] = "required";
-        break;
-      case "library":
-        if (
-          !Array.isArray(value) ||
-          value.some((item) => typeof item !== "string" || !item.trim() || item.length > 200)
-        )
-          errors[field.key] = "must be an array";
-        break;
-      case "multiselect": {
-        if (!Array.isArray(value)) {
-          errors[field.key] = "must be an array";
-          break;
-        }
-        const allowed = new Set((field.options ?? []).map((o) => o.value));
-        if (value.some((v) => !allowed.has(String(v)))) errors[field.key] = "invalid option";
-        break;
-      }
-      case "select": {
-        const allowed = new Set((field.options ?? []).map((o) => o.value));
-        if (!allowed.has(String(value))) errors[field.key] = "invalid option";
-        break;
-      }
-      case "file":
-        if (typeof value !== "string") errors[field.key] = "must be a string";
-        break;
-      case "images":
-        if (!Array.isArray(value) || value.some((key) => typeof key !== "string"))
-          errors[field.key] = "must be a list of images";
-        else if (value.length > MAX_IMAGES_PER_FIELD) errors[field.key] = "too many images";
-        break;
-      case "university":
-        // The value is a shared-library university id. The picker sends a
-        // number, but accept a numeric string too (legacy rows / staff edits)
-        // so a valid id is never rejected on a type technicality.
-        if (typeof value !== "number" && !(typeof value === "string" && /^\d+$/.test(value))) {
-          errors[field.key] = "must be a university id";
-        }
-        break;
-      case "degree":
-        if (typeof value !== "number" && !(typeof value === "string" && /^\d+$/.test(value))) {
-          errors[field.key] = "must be a degree id";
-        }
-        break;
-      case "city": {
-        // A city answer is deliberately structured so city/province/country
-        // survive separately for exports and application review.
-        const location = value as Record<string, unknown>;
-        if (
-          typeof value !== "object" ||
-          value === null ||
-          Array.isArray(value) ||
-          typeof location.city !== "string" ||
-          location.city.trim() === "" ||
-          typeof location.province !== "string" ||
-          location.province.trim() === "" ||
-          typeof location.country !== "string" ||
-          location.country.trim() === ""
-        ) {
-          errors[field.key] = "must include city, province, and country";
-        }
-        break;
-      }
-      default:
-        if (typeof value !== "string") errors[field.key] = "must be a string";
-    }
-    // H11: builder-defined response validation, on top of the kind-shape
-    // check above (skipped once that already failed for this field).
-    if (!errors[field.key] && field.validation) {
-      const validationError = checkFieldValidation(field, value);
-      if (validationError) errors[field.key] = validationError;
-    }
-    // H56: an applicant's consent to share a file with sponsors is optional,
-    // never required, and only meaningful on a field the organizer marked so.
-    if (field.kind === "file" && field.shareable_with_sponsors) {
-      const shared = responses[sponsorShareKey(field.key)];
-      if (shared !== undefined && typeof shared !== "boolean") {
-        errors[sponsorShareKey(field.key)] = "must be a boolean";
-      }
-    }
-  }
-  if (Object.keys(errors).length > 0) {
-    throw new BadRequestError("Response fails template validation", {
-      fields: errors,
-      fieldReasons: Object.fromEntries(
-        Object.entries(errors).map(([key, message]) => [
-          key,
-          FIELD_ERROR_REASON_BY_MESSAGE[message],
-        ]),
-      ),
-    });
-  }
+  const errors = collectResponseErrors(template, responses);
+  if (Object.keys(errors).length === 0) return;
+  throw new BadRequestError("Response fails template validation", {
+    fields: errors,
+    fieldReasons: Object.fromEntries(
+      Object.entries(errors).map(([key, message]) => [key, FIELD_ERROR_REASON_BY_MESSAGE[message]]),
+    ),
+  });
 }
 
 /**

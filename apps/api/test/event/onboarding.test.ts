@@ -117,7 +117,7 @@ describe("HackUDC 2027 onboarding", () => {
     await pool.query("UPDATE users SET dietary_confirmed_at=now() WHERE id=$1", [userId]);
     const start = new Date(Date.now() + 72 * 3600_000);
     const { rows: schedule } = await pool.query(
-      "INSERT INTO schedule (title,starts_at,ends_at,visibility,audiences) VALUES ('Workshop',$1,$2,'shown',ARRAY['participant']) RETURNING id",
+      "INSERT INTO schedule (title,starts_at,ends_at,visibility,audiences) VALUES ('Workshop',$1,$2,'shown','{}') RETURNING id",
       [start, new Date(start.getTime() + 3600_000)],
     );
     const { rows: activity } = await pool.query(

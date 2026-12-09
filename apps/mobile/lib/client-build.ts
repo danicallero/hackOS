@@ -1,4 +1,5 @@
-import { nativeBuildVersion } from "expo-application";
+import { ROLE_AUDIENCES_HEADER } from "@hackos/shared/schedule-form";
+import { applicationId, nativeBuildVersion } from "expo-application";
 import * as Device from "expo-device";
 import { Platform } from "react-native";
 
@@ -7,9 +8,13 @@ export const CLIENT_BUILD_HEADER = "X-HackOS-Build";
 /** Which store the build number belongs to: iOS and Android number their builds independently. */
 export const CLIENT_PLATFORM_HEADER = "X-HackOS-Platform";
 
+/** The highest number the API reads: the debug app is never below the floor (#999). */
+const DEBUG_BUILD = "9999999";
+const reportedBuild = applicationId?.endsWith(".debug") ? DEBUG_BUILD : nativeBuildVersion;
+
 /** Empty when the build number is unknown (web preview, dev client without a native build). */
 export function clientBuildHeaders(
-  build: string | null = nativeBuildVersion,
+  build: string | null = reportedBuild,
   platform: string = Platform.OS,
 ): Record<string, string> {
   if (!build || !/^\d+$/.test(build)) return {};
@@ -54,5 +59,10 @@ export function deviceUserAgentHeaders(
 
 /** Every header that identifies this install to the API. */
 export function clientHeaders(): Record<string, string> {
-  return { ...clientBuildHeaders(), ...deviceUserAgentHeaders() };
+  return {
+    ...clientBuildHeaders(),
+    ...deviceUserAgentHeaders(),
+    // Only the installed apps are answered the old way, and a browser preview would need CORS for it.
+    ...(Platform.OS === "web" ? {} : { [ROLE_AUDIENCES_HEADER]: "1" }),
+  };
 }

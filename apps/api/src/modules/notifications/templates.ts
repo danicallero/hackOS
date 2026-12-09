@@ -225,61 +225,93 @@ function codeBlock(code: string): string {
  * tappable CTA button (raw wrapping URLs looked terrible on phones); everything
  * else is escaped text with `<br/>` for soft line breaks.
  */
-function renderBodyHtml(
-  text: string,
-  wallet?: { appleUrl: unknown; googleUrl: unknown; language: Language; ticketQr: boolean },
+type WalletLinks = {
+  appleUrl: unknown;
+  googleUrl: unknown;
+  language: Language;
+  ticketQr: boolean;
+};
+
+function walletBrandOf(wallet: WalletLinks | undefined, url: string): "apple" | "google" | null {
+  if (!wallet) return null;
+  if (url === wallet.appleUrl) return "apple";
+  return url === wallet.googleUrl ? "google" : null;
+}
+
+function ticketQrImage(language: Language): string {
+  const alt = escapeHtml(translateEmail("mail.event.reminder.ticketAlt", language, {}));
+  return `<div style="margin:24px 0;text-align:center;"><img src="cid:event-ticket@hackos" alt="${alt}" width="240" height="240" style="display:block;margin:0 auto;width:240px;max-width:100%;height:auto;border:0;background:#ffffff;" /></div>`;
+}
+
+function walletBadge(
+  brand: "apple" | "google",
+  label: string,
+  url: string,
+  language: Language,
 ): string {
-  let ticketRendered = false;
+  const locale = language === "en" ? "en" : "es";
+  const asset = brand === "apple" ? "apple-wallet-badge" : "google-wallet-button";
+  // H28/H52: preserve the official Wallet artwork used by /wallet.
+  // PNG exports of those SVGs work in email clients without SVG support.
+  const enOrEs = locale === "en" ? 127 : 151;
+  const width = brand === "google" ? 227 : enOrEs;
+  return `<p style="margin:16px 0;"><a href="${escapeHtml(url)}" target="_blank" rel="noopener" style="display:inline-block;"><img src="${escapeHtml(`${config.WEB_URL}/wallet-badges/${asset}-${locale}.png`)}" alt="${escapeHtml(label)}" width="${width}" height="40" style="display:block;width:${width}px;max-width:100%;height:auto;border:0;" /></a></p>`;
+}
+
+function renderLabeledLine(
+  label: string,
+  url: string,
+  wallet: WalletLinks | undefined,
+  ticket: { rendered: boolean },
+): string {
+  const brand = walletBrandOf(wallet, url);
+  if (!brand || !wallet) return ctaButton(url, label);
+  let out = "";
+  if (wallet.ticketQr && !ticket.rendered) {
+    out += ticketQrImage(wallet.language);
+    ticket.rendered = true;
+  }
+  return out + walletBadge(brand, label, url, wallet.language);
+}
+
+function renderParagraph(
+  para: string,
+  wallet: WalletLinks | undefined,
+  ticket: { rendered: boolean },
+): string {
+  let out = "";
+  let buffer: string[] = [];
+  const flush = () => {
+    if (buffer.length === 0) return;
+    out += `<p style="margin:0 0 18px;">${buffer.join("<br/>")}</p>`;
+    buffer = [];
+  };
+  for (const rawLine of para.split("\n")) {
+    const line = rawLine.trim();
+    const labeled = line.match(LABELED_LINK_LINE);
+    const bare = line.match(BARE_URL_LINE);
+    if (CODE_LINE.test(line)) {
+      flush();
+      out += codeBlock(line);
+    } else if (labeled) {
+      flush();
+      out += renderLabeledLine(labeled[1] as string, labeled[2] as string, wallet, ticket);
+    } else if (bare) {
+      flush();
+      out += ctaButton(bare[1] as string, bare[1] as string);
+    } else {
+      buffer.push(escapeHtml(rawLine));
+    }
+  }
+  flush();
+  return out;
+}
+
+function renderBodyHtml(text: string, wallet?: WalletLinks): string {
+  const ticket = { rendered: false };
   return text
     .split(/\n\n+/)
-    .map((para) => {
-      let out = "";
-      let buffer: string[] = [];
-      const flush = () => {
-        if (buffer.length > 0) {
-          out += `<p style="margin:0 0 18px;">${buffer.join("<br/>")}</p>`;
-          buffer = [];
-        }
-      };
-      for (const rawLine of para.split("\n")) {
-        const line = rawLine.trim();
-        const labeled = line.match(LABELED_LINK_LINE);
-        const bare = line.match(BARE_URL_LINE);
-        if (CODE_LINE.test(line)) {
-          flush();
-          out += codeBlock(line);
-        } else if (labeled) {
-          flush();
-          const walletBrand =
-            wallet && labeled[2] === wallet.appleUrl
-              ? "apple"
-              : wallet && labeled[2] === wallet.googleUrl
-                ? "google"
-                : null;
-          if (walletBrand && wallet) {
-            if (wallet.ticketQr && !ticketRendered) {
-              out += `<div style="margin:24px 0;text-align:center;"><img src="cid:event-ticket@hackos" alt="${escapeHtml(translateEmail("mail.event.reminder.ticketAlt", wallet.language, {}))}" width="240" height="240" style="display:block;margin:0 auto;width:240px;max-width:100%;height:auto;border:0;background:#ffffff;" /></div>`;
-              ticketRendered = true;
-            }
-            const locale = wallet.language === "en" ? "en" : "es";
-            const asset = walletBrand === "apple" ? "apple-wallet-badge" : "google-wallet-button";
-            // H28/H52: preserve the official Wallet artwork used by /wallet.
-            // PNG exports of those SVGs work in email clients without SVG support.
-            const width = walletBrand === "google" ? 227 : locale === "en" ? 127 : 151;
-            out += `<p style="margin:16px 0;"><a href="${escapeHtml(labeled[2] as string)}" target="_blank" rel="noopener" style="display:inline-block;"><img src="${escapeHtml(`${config.WEB_URL}/wallet-badges/${asset}-${locale}.png`)}" alt="${escapeHtml(labeled[1] as string)}" width="${width}" height="40" style="display:block;width:${width}px;max-width:100%;height:auto;border:0;" /></a></p>`;
-          } else {
-            out += ctaButton(labeled[2] as string, labeled[1] as string);
-          }
-        } else if (bare) {
-          flush();
-          out += ctaButton(bare[1] as string, bare[1] as string);
-        } else {
-          buffer.push(escapeHtml(rawLine));
-        }
-      }
-      flush();
-      return out;
-    })
+    .map((para) => renderParagraph(para, wallet, ticket))
     .join("\n");
 }
 
@@ -321,20 +353,55 @@ export function hasRenderableContent(payload: EmailPayload, channel: "email" | "
   );
 }
 
-/** Renders subject/html/text for a template + language. Never throws — unknown template = generic. */
-export function renderEmailTemplate(payload: EmailPayload, language: Language): RenderedEmail {
-  let templateName =
+function resolveTemplateName(payload: EmailPayload, language: Language): string {
+  const templateName =
     payload.template && emailTemplateExists(`mail.${payload.template}.subject`, language)
       ? payload.template
       : "generic";
   // H14/H52: complete localized sentences keep internal decision keys out of copy,
   // including decisions already queued with the original template name.
+  const decision = payload.vars?.decision;
   if (
     templateName === "application.decision" &&
-    (payload.vars?.decision === "accepted" || payload.vars?.decision === "rejected")
+    (decision === "accepted" || decision === "rejected")
   ) {
-    templateName = `${templateName}.${payload.vars.decision}`;
+    return `${templateName}.${decision}`;
   }
+  return templateName;
+}
+
+function inviteVars(vars: Record<string, unknown>, language: Language): Record<string, unknown> {
+  const roleNames = Array.isArray(vars.roleNames)
+    ? vars.roleNames.filter((name) => typeof name === "string")
+    : [];
+  const roleKey = roleNames.length === 1 ? "role" : "roles";
+  const roleLine =
+    roleNames.length > 0
+      ? translateEmail(`mail.auth.invite.${roleKey}`, language, { roleNames: roleNames.join(", ") })
+      : "";
+  const enterpriseLine = vars.enterpriseName
+    ? translateEmail("mail.auth.invite.enterprise", language, {
+        enterpriseName: vars.enterpriseName,
+      })
+    : "";
+  return {
+    inviterName: vars.inviterName || translateEmail("mail.auth.invite.organizers", language, {}),
+    accountAccess: [roleLine, enterpriseLine].filter(Boolean).join("\n\n"),
+  };
+}
+
+function eventReminderWallet(payload: EmailPayload, language: Language): WalletLinks {
+  return {
+    appleUrl: payload.vars?.appleUrl,
+    googleUrl: payload.vars?.googleUrl,
+    language,
+    ticketQr: payload.vars?.ticketQr === true,
+  };
+}
+
+/** Renders subject/html/text for a template + language. Never throws — unknown template = generic. */
+export function renderEmailTemplate(payload: EmailPayload, language: Language): RenderedEmail {
+  const templateName = resolveTemplateName(payload, language);
   const vars: Record<string, unknown> = {
     subject: payload.subject ?? "hackOS notification",
     body: payload.body ?? "",
@@ -344,30 +411,7 @@ export function renderEmailTemplate(payload: EmailPayload, language: Language): 
     rejectionDetails: "",
     ...payload.vars,
   };
-  if (templateName === "auth.invite") {
-    const roleNames = Array.isArray(vars.roleNames)
-      ? vars.roleNames.filter((name) => typeof name === "string")
-      : [];
-    Object.assign(vars, {
-      inviterName: vars.inviterName || translateEmail("mail.auth.invite.organizers", language, {}),
-      accountAccess: [
-        roleNames.length > 0
-          ? translateEmail(
-              `mail.auth.invite.${roleNames.length === 1 ? "role" : "roles"}`,
-              language,
-              { roleNames: roleNames.join(", ") },
-            )
-          : "",
-        vars.enterpriseName
-          ? translateEmail("mail.auth.invite.enterprise", language, {
-              enterpriseName: vars.enterpriseName,
-            })
-          : "",
-      ]
-        .filter(Boolean)
-        .join("\n\n"),
-    });
-  }
+  if (templateName === "auth.invite") Object.assign(vars, inviteVars(vars, language));
   const subject = translateEmail(`mail.${templateName}.subject`, language, vars);
   const heading = emailTemplateExists(`mail.${templateName}.heading`, language)
     ? translateEmail(`mail.${templateName}.heading`, language, vars)
@@ -378,14 +422,7 @@ export function renderEmailTemplate(payload: EmailPayload, language: Language): 
     subject,
     renderBodyHtml(
       rendered,
-      templateName === "event.reminder"
-        ? {
-            appleUrl: payload.vars?.appleUrl,
-            googleUrl: payload.vars?.googleUrl,
-            language,
-            ticketQr: payload.vars?.ticketQr === true,
-          }
-        : undefined,
+      templateName === "event.reminder" ? eventReminderWallet(payload, language) : undefined,
     ),
     derivePreheader(text),
     language,

@@ -42,44 +42,57 @@ const workingSet = gauge(
 const keys = Object.keys(fields) as Array<keyof typeof fields>;
 type MemorySample = Record<(typeof keys)[number] | "timestamp", number>;
 
+function assertValidField(values: MemorySample, key: keyof MemorySample): void {
+  const value = values[key];
+  const minimum = key === "limit" || key === "swap_limit" ? -1 : 0;
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < minimum) {
+    throw new Error(`Invalid memory field: ${key}`);
+  }
+}
+
 export function parseMemorySample(input: string, now = Date.now() / 1000): MemorySample {
   const sample: unknown = JSON.parse(input);
-  if (!sample || typeof sample !== "object" || Array.isArray(sample))
+  if (!sample || typeof sample !== "object" || Array.isArray(sample)) {
     throw new Error("Invalid memory sample");
-  const values = sample as MemorySample;
-  for (const key of ["timestamp", ...keys] as const) {
-    const value = values[key];
-    const minimum = key === "limit" || key === "swap_limit" ? -1 : 0;
-    if (typeof value !== "number" || !Number.isSafeInteger(value) || value < minimum)
-      throw new Error(`Invalid memory field: ${key}`);
   }
-  if (values.timestamp > now + 5 || now - values.timestamp > 45)
+  const values = sample as MemorySample;
+  for (const key of ["timestamp", ...keys] as const) assertValidField(values, key);
+  if (values.timestamp > now + 5 || now - values.timestamp > 45) {
     throw new Error("Expired memory sample");
+  }
   if (values.reclaimable_cache > values.memory) throw new Error("Cache exceeds memory charge");
   return values;
 }
 
-async function localSample(): Promise<string> {
+const CGROUP_ROOT = "/sys/fs/cgroup";
+const CGROUP_FILES = {
+  memory: "memory.current",
+  limit: "memory.max",
+  swap: "memory.swap.current",
+  swap_limit: "memory.swap.max",
+};
+const CGROUP_COUNTERS = [
+  ["reclaimable_cache", "memory.stat", "inactive_file"],
+  ["limit_events", "memory.events", "max"],
+  ["oom_events", "memory.events", "oom"],
+  ["oom_kills", "memory.events", "oom_kill"],
+] as const;
+
+function counterValue(source: string, field: string): number {
+  const line = source.split("\n").find((entry) => entry.startsWith(`${field} `));
+  return line ? Number(line.split(/\s+/)[1]) : Number.NaN;
+}
+
+export async function localSample(root = CGROUP_ROOT): Promise<string> {
   const values: Record<string, number> = { timestamp: Math.floor(Date.now() / 1000) };
-  for (const [key, filename] of Object.entries({
-    memory: "memory.current",
-    limit: "memory.max",
-    swap: "memory.swap.current",
-    swap_limit: "memory.swap.max",
-  })) {
-    const raw = (await readFile(`/sys/fs/cgroup/${filename}`, "utf8")).trim();
+  for (const [key, filename] of Object.entries(CGROUP_FILES)) {
+    const raw = (await readFile(`${root}/${filename}`, "utf8")).trim();
     values[key] = raw === "max" ? -1 : Number(raw);
   }
-  const stat = await readFile("/sys/fs/cgroup/memory.stat", "utf8");
-  const events = await readFile("/sys/fs/cgroup/memory.events", "utf8");
-  for (const [key, source, field] of [
-    ["reclaimable_cache", stat, "inactive_file"],
-    ["limit_events", events, "max"],
-    ["oom_events", events, "oom"],
-    ["oom_kills", events, "oom_kill"],
-  ] as const) {
-    const line = source.split("\n").find((entry) => entry.startsWith(`${field} `));
-    values[key] = line ? Number(line.split(/\s+/)[1]) : Number.NaN;
+  const sources: Record<string, string> = {};
+  for (const [key, filename, field] of CGROUP_COUNTERS) {
+    sources[filename] ??= await readFile(`${root}/${filename}`, "utf8");
+    values[key] = counterValue(sources[filename], field);
   }
   return JSON.stringify(values);
 }

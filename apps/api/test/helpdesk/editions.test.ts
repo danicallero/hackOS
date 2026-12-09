@@ -62,8 +62,7 @@ describe("help desk editions", () => {
     const published = await call("PUT", "/api/me/helper-profile", helper, {
       payload: { published: true, topicIds: [] },
     });
-    expect(published.json(), JSON.stringify(published.json())).toBeTruthy();
-    expect(published.statusCode).toBe(200);
+    expect(published.statusCode, published.body).toBe(200);
     expect(await listed(browser)).toEqual([helper]);
     expect(await listed(browser, "e2")).toEqual([]);
 
@@ -76,11 +75,13 @@ describe("help desk editions", () => {
     });
     expect(again.statusCode).toBe(200);
     expect(await listed(browser, "e2")).toEqual([helper]);
-    const { rows } = await pool.query(
-      "SELECT event_key FROM helper_profiles WHERE user_id = $1 ORDER BY event_key",
-      [helper],
-    );
-    expect(rows.map((r) => r.event_key)).toEqual(["default", "e2"]);
+    const unpublished = await call("PUT", "/api/me/helper-profile", helper, {
+      edition: "e2",
+      payload: { published: false, topicIds: [] },
+    });
+    expect(unpublished.statusCode).toBe(200);
+    expect(await listed(browser, "e2")).toEqual([]);
+    expect(await listed(browser)).toEqual([helper]);
   });
 
   it("scopes request lists to the viewed edition", async () => {

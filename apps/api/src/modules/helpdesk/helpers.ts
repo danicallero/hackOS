@@ -361,6 +361,96 @@ async function ensureProfileRow(db: Queryable, userId: number) {
   return rows[0] as { published: boolean };
 }
 
+// Publishing is the person's own consent (it shares their public profile with
+// help desk readers): user management can edit and unpublish, never publish.
+function assertPublishAllowed(
+  actor: HelperActor,
+  input: HelperProfileInput,
+  current: { published: boolean },
+): void {
+  if (actor.source === "admin" && input.published && !current.published) {
+    throw new ForbiddenError("Only the person can publish their help desk profile", {
+      code: ERROR_REASONS.HELPER_PUBLISH_OWN_CONSENT,
+    });
+  }
+}
+
+async function currentTopicIds(client: Queryable, userId: number): Promise<number[]> {
+  const { rows } = await client.query<{ topic_id: number }>(
+    "SELECT topic_id FROM helper_topics WHERE user_id = $1 AND event_key = current_edition() ORDER BY topic_id",
+    [userId],
+  );
+  return rows.map((r) => Number(r.topic_id));
+}
+
+async function resolveChallengeIds(
+  client: Queryable,
+  userId: number,
+  input: HelperProfileInput,
+  before: number[],
+): Promise<number[]> {
+  if (input.challengeIds === undefined) return before;
+  const challengeIds = [...new Set(input.challengeIds)].sort((a, b) => a - b);
+  if (challengeIds.length === 0) return challengeIds;
+  const { rows } = await client.query<{ id: number }>(
+    `SELECT id FROM challenges c
+      WHERE id = ANY($2::int[]) AND ${CHOOSABLE_CHALLENGE}`,
+    [userId, challengeIds],
+  );
+  const known = new Set(rows.map((r) => Number(r.id)));
+  const unknown = challengeIds.filter((c) => !known.has(c));
+  if (unknown.length > 0) {
+    throw new BadRequestError("Choose challenges of the event", { challengeIds: unknown });
+  }
+  return challengeIds;
+}
+
+function changedProfileFields(v: {
+  current: { published: boolean };
+  input: HelperProfileInput;
+  shares: boolean;
+  beforeChallenges: number[];
+  challengeIds: number[];
+  beforeTopics: number[];
+  topicIds: number[];
+}): string[] {
+  const changed: string[] = [];
+  if (v.current.published !== v.input.published) changed.push("published");
+  if (v.shares) changed.push("directoryVisible");
+  if (v.beforeChallenges.join(",") !== v.challengeIds.join(",")) changed.push("challengeIds");
+  if (v.beforeTopics.join(",") !== v.topicIds.join(",")) changed.push("topics");
+  return changed;
+}
+
+async function sharePublicProfile(client: Queryable, userId: number): Promise<void> {
+  await client.query(
+    `INSERT INTO user_public_profiles (user_id, directory_visible, consented_at)
+     VALUES ($1, true, now())
+     ON CONFLICT (user_id) DO UPDATE SET
+       directory_visible = true,
+       consented_at = CASE WHEN user_public_profiles.directory_visible
+                           THEN user_public_profiles.consented_at ELSE now() END`,
+    [userId],
+  );
+}
+
+async function replaceAssociation(
+  client: Queryable,
+  table: "helper_topics" | "helper_profile_challenges",
+  column: "topic_id" | "challenge_id",
+  userId: number,
+  ids: number[],
+): Promise<void> {
+  await client.query(`DELETE FROM ${table} WHERE user_id = $1 AND event_key = current_edition()`, [
+    userId,
+  ]);
+  if (ids.length === 0) return;
+  await client.query(`INSERT INTO ${table} (user_id, ${column}) SELECT $1, unnest($2::int[])`, [
+    userId,
+    ids,
+  ]);
+}
+
 /**
  * H61: publish/unpublish and choose topics. The bio is edited only in the
  * public profile editor.
@@ -383,47 +473,23 @@ export async function updateMyHelperProfile(
     const topicIds = [...new Set(input.topicIds)].sort((a, b) => a - b);
     await assertTopicsExist(client, topicIds);
     const current = await ensureProfileRow(client, userId);
-    // Publishing is the person's own consent (it shares their public profile with
-    // help desk readers): user management can edit and unpublish, never publish.
-    if (actor.source === "admin" && input.published && !current.published) {
-      throw new ForbiddenError("Only the person can publish their help desk profile", {
-        code: ERROR_REASONS.HELPER_PUBLISH_OWN_CONSENT,
-      });
-    }
-    const { rows: topicRows } = await client.query<{ topic_id: number }>(
-      "SELECT topic_id FROM helper_topics WHERE user_id = $1 AND event_key = current_edition() ORDER BY topic_id",
-      [userId],
-    );
-    const beforeTopics = topicRows.map((r) => Number(r.topic_id));
-
+    assertPublishAllowed(actor, input, current);
+    const beforeTopics = await currentTopicIds(client, userId);
     const beforeChallenges = (await challengeLimit(client, userId)) ?? [];
-    let challengeIds = beforeChallenges;
-    if (input.challengeIds !== undefined) {
-      challengeIds = [...new Set(input.challengeIds)].sort((a, b) => a - b);
-      if (challengeIds.length > 0) {
-        const { rows } = await client.query<{ id: number }>(
-          `SELECT id FROM challenges c
-            WHERE id = ANY($2::int[]) AND ${CHOOSABLE_CHALLENGE}`,
-          [userId, challengeIds],
-        );
-        const known = new Set(rows.map((r) => Number(r.id)));
-        const unknown = challengeIds.filter((c) => !known.has(c));
-        if (unknown.length > 0) {
-          throw new BadRequestError("Choose challenges of the event", {
-            challengeIds: unknown,
-          });
-        }
-      }
-    }
+    const challengeIds = await resolveChallengeIds(client, userId, input, beforeChallenges);
 
-    const changedFields: string[] = [];
     // H61: turning the helper publication on also shares the public profile
     // (never undone by unpublishing).
     const shares = input.published && !current.published;
-    if (current.published !== input.published) changedFields.push("published");
-    if (shares) changedFields.push("directoryVisible");
-    if (beforeChallenges.join(",") !== challengeIds.join(",")) changedFields.push("challengeIds");
-    if (beforeTopics.join(",") !== topicIds.join(",")) changedFields.push("topics");
+    const changedFields = changedProfileFields({
+      current,
+      input,
+      shares,
+      beforeChallenges,
+      challengeIds,
+      beforeTopics,
+      topicIds,
+    });
     if (changedFields.length === 0) return false;
 
     await client.query(
@@ -432,40 +498,18 @@ export async function updateMyHelperProfile(
         WHERE user_id = $1 AND event_key = current_edition()`,
       [userId, input.published],
     );
-    if (shares) {
-      await client.query(
-        `INSERT INTO user_public_profiles (user_id, directory_visible, consented_at)
-         VALUES ($1, true, now())
-         ON CONFLICT (user_id) DO UPDATE SET
-           directory_visible = true,
-           consented_at = CASE WHEN user_public_profiles.directory_visible
-                               THEN user_public_profiles.consented_at ELSE now() END`,
-        [userId],
-      );
-    }
+    if (shares) await sharePublicProfile(client, userId);
     if (changedFields.includes("topics")) {
-      await client.query(
-        "DELETE FROM helper_topics WHERE user_id = $1 AND event_key = current_edition()",
-        [userId],
-      );
-      if (topicIds.length > 0) {
-        await client.query(
-          "INSERT INTO helper_topics (user_id, topic_id) SELECT $1, unnest($2::int[])",
-          [userId, topicIds],
-        );
-      }
+      await replaceAssociation(client, "helper_topics", "topic_id", userId, topicIds);
     }
     if (changedFields.includes("challengeIds")) {
-      await client.query(
-        "DELETE FROM helper_profile_challenges WHERE user_id = $1 AND event_key = current_edition()",
-        [userId],
+      await replaceAssociation(
+        client,
+        "helper_profile_challenges",
+        "challenge_id",
+        userId,
+        challengeIds,
       );
-      if (challengeIds.length > 0) {
-        await client.query(
-          "INSERT INTO helper_profile_challenges (user_id, challenge_id) SELECT $1, unnest($2::int[])",
-          [userId, challengeIds],
-        );
-      }
     }
     // H53: field names, topic ids and challenge ids only.
     await audit(client, {

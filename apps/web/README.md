@@ -436,6 +436,10 @@ re-implementing. Each is a **single canonical component configured by props**
 — never fork a second version. Representative primitives and widgets with
 variations are previewed at `/design-system` in the running app.
 
+Person, company, activity and project pages are built from `page-section.tsx`
+(`PageSection`, `RowList`, `PageRow`, `LimitedSection`): flat sections and
+hairline rows, never cards (`docs/DESIGN.md` §12).
+
 Date and time inputs (`DateTimeInput`) and every formatter in `lib/datetime.ts`
 work in the **event's** timezone (`GET /api/me` `eventTimezone`, published by
 `SessionProvider` to `lib/event-time.ts`), not the browser's. Convert with
@@ -888,15 +892,16 @@ row. Its internal viewport fills the remaining window height; all timed activiti
 
 At narrow widths the Day view presents a chronological agenda with readable event
 metadata; desktop Day and Week keep the hour grid. Overlapping grid events expand
-into available lanes. Audience filtering offers only caller-visible audience tags,
-even when the feed currently contains a single audience.
+into available lanes. Audience filtering offers "Everyone" (items without audience) and the named roles the viewer can see, once there are at least two.
 
 Gallery has a route-level loading boundary with skeleton cards. Gallery/challenge
 URLs live in the same app route group as My projects; the shared shell persists across
 sibling navigation while still exposing anonymous record views. My projects loads
 initial records on the server and keeps client reads for invitation mutation refreshes.
-The web audience filter mirrors mobile: empty audiences mean staff-only, and a staff
-projection keeps that filter available even before staff-only activities are scheduled.
+An item's audience is a set of publicly visible roles; empty means everyone. The Manage
+Schedule creator (side panel) leads with title, dates, type, location and description, then
+audience (role picker), publication, scanner and Live Activity switches; speakers, RSVP,
+translations and staff notes sit under More options.
 
 Schedule filters retain the unfiltered day/hour grid and only remove event blocks.
 

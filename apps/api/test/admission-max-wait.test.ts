@@ -34,20 +34,31 @@ beforeAll(async () => {
 
 describe("admission maximum wait (#1367)", () => {
   it("answers 503 with Retry-After once a queued request waited too long", async () => {
+    let entered!: () => void;
+    const handling = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
     let unblock!: () => void;
-    blockHandler = () => new Promise<void>((resolve) => (unblock = resolve));
+    const release = new Promise<void>((resolve) => {
+      unblock = resolve;
+    });
+    blockHandler = () => {
+      entered();
+      return release;
+    };
     const first = app.inject({ method: "GET", url: slowRoute });
-    await new Promise((resolve) => setTimeout(resolve, 20));
-
-    const started = Date.now();
-    const second = await app.inject({ method: "GET", url: slowRoute });
-    expect(second.statusCode).toBe(503);
-    expect(second.headers["retry-after"]).toBe("2");
-    expect(second.json().error.code).toBe("service_unavailable");
-    expect(Date.now() - started).toBeGreaterThanOrEqual(140);
-
-    unblock();
-    expect((await first).statusCode).toBe(200);
+    try {
+      await handling;
+      const started = performance.now();
+      const second = await app.inject({ method: "GET", url: slowRoute });
+      expect(second.statusCode).toBe(503);
+      expect(second.headers["retry-after"]).toBe("2");
+      expect(second.json().error.code).toBe("service_unavailable");
+      expect(performance.now() - started).toBeGreaterThanOrEqual(140);
+    } finally {
+      unblock();
+      expect((await first).statusCode).toBe(200);
+    }
     expect(app.requestAdmission.activeCount).toBe(0);
     expect(app.requestAdmission.queuedCount).toBe(0);
   });

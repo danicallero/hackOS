@@ -69,15 +69,8 @@ const companyOption = (company: CompanyOption) =>
     logoNegativeUrl: company.logo_negative_url,
   });
 
-/** Companies linked to an activity, chosen from the staff list. */
-export function CompaniesField({
-  enterpriseIds,
-  onChange,
-}: {
-  enterpriseIds: number[];
-  onChange: (enterpriseIds: number[]) => void;
-}) {
-  const { t } = useLocale();
+/** The companies an activity can link; `available` is false when there are none to offer. */
+export function useCompanies() {
   const [options, setOptions] = useState<CompanyOption[] | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -95,25 +88,44 @@ export function CompaniesField({
     };
   }, []);
 
+  return { options, available: !failed && options?.length !== 0 };
+}
+
+export type Companies = ReturnType<typeof useCompanies>;
+
+/** The linked companies in the activity's order. */
+export const chosenCompanies = (options: CompanyOption[] | null, ids: number[]) =>
+  ids.flatMap((id) => options?.filter((company) => company.id === id) ?? []);
+
+/** Ordered companies linked to an activity, chosen from the staff list. */
+export function CompaniesField({
+  companies: { options, available },
+  enterpriseIds,
+  onChange,
+}: {
+  companies: Companies;
+  enterpriseIds: number[];
+  onChange: (enterpriseIds: number[]) => void;
+}) {
+  const { t } = useLocale();
   const source = useMemo(
     () => ({ type: "options" as const, options: options?.map(companyOption) ?? null }),
     [options],
   );
-  if (failed || (options !== null && options.length === 0)) return null;
+  if (!available) return null;
   return (
     <EntityPicker
       title={t("scheduleCompaniesLabel")}
       addLabel={t("pickerAddCompany")}
       searchPlaceholder={t("scheduleCompaniesLabel")}
-      items={(options ?? [])
-        .filter((company) => enterpriseIds.includes(company.id))
-        .map(companyOption)}
+      items={chosenCompanies(options, enterpriseIds).map(companyOption)}
       source={source}
       onAdd={(entity) => {
         const id = Number(entity.key.slice("company:".length));
         if (!enterpriseIds.includes(id)) onChange([...enterpriseIds, id]);
       }}
       onRemove={(entity) => onChange(enterpriseIds.filter((id) => `company:${id}` !== entity.key))}
+      onReorder={(order) => onChange(order.map((entity) => Number(entity.key.split(":")[1])))}
     />
   );
 }

@@ -2,7 +2,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { tabPresentation } from "./tab-presentation";
 
 describe("responsive overflow destinations (H55)", () => {
-  const caps = [CAPABILITIES.ACTIVITY_SCAN];
+  const caps = [CAPABILITIES.ACTIVITY_SCAN, CAPABILITIES.HELPDESK_REQUEST];
   it("removes the hub when the sidebar fits every destination", () => {
     const result = tabPresentation(caps, { hasQueueItems: true }, 6, 6);
     expect(result.overflow).toEqual([]);
@@ -25,6 +25,11 @@ describe("responsive overflow destinations (H55)", () => {
     expect(result.overflow).toEqual([]);
     expect(result.visible).toHaveLength(6);
     expect(result.withoutOverflow).toBe(6);
+  });
+  it("keeps the side-column overflow trigger when the sixth destination is the only one hidden", () => {
+    const result = tabPresentation(caps, { hasQueueItems: true }, 5, 5, true);
+    expect(result.visible).toHaveLength(5);
+    expect(result.overflow).toHaveLength(1);
   });
   it("keeps the menu when two or more destinations remain", () => {
     const result = tabPresentation(caps, { hasQueueItems: true }, 4, 5);

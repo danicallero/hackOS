@@ -28,6 +28,7 @@ import {
   matchesScheduleKindFilter,
 } from "@/components/public/schedule-kind-filter";
 import { ScheduleTimeline } from "@/components/public/schedule-timeline";
+import { useAudienceRoles } from "@/hooks/use-audience-roles";
 import { useRsvps } from "@/hooks/use-rsvps";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -106,7 +107,11 @@ export function PublicScheduleView() {
     void Promise.all([loadEvent(), loadSchedule()]);
   }, [loadEvent, loadSchedule]);
 
-  const availableSegments = useMemo(() => deriveViewerScheduleSegments(items ?? []), [items]);
+  const audienceRoles = useAudienceRoles({ enabled: Boolean(me) });
+  const availableSegments = useMemo(
+    () => deriveViewerScheduleSegments(items ?? [], audienceRoles.names),
+    [items, audienceRoles.names],
+  );
   const availableCompanies = useMemo(() => deriveScheduleCompanies(items ?? []), [items]);
   const availableKinds = useMemo(() => deriveScheduleKinds(items ?? []), [items]);
   const displayedItems = useMemo(
@@ -172,7 +177,7 @@ export function PublicScheduleView() {
           },
         ]
       : []),
-    ...(availableSegments.length > 0
+    ...(availableSegments.length > 1
       ? [
           {
             id: "audience",
@@ -184,7 +189,7 @@ export function PublicScheduleView() {
               setSegmentFilter(new Set(values as ViewerScheduleSegment[])),
             options: availableSegments.map((segment) => ({
               value: segment,
-              label: segmentLabel(segment, t),
+              label: segmentLabel(segment, t, audienceRoles.names),
             })),
           },
         ]

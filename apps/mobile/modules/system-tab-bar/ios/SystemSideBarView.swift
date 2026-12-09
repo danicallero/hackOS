@@ -30,21 +30,45 @@ final class SystemSideBarView: ExpoView, UITabBarControllerDelegate {
     images.onLoad = { [weak self] in self?.apply() }
     anchor.showsMenuAsPrimaryAction = true
     anchor.isAccessibilityElement = false
-    addSubview(controller.view)
     addSubview(anchor)
   }
 
   override func didMoveToWindow() {
     super.didMoveToWindow()
-    guard window != nil, controller.parent == nil, let parent = owningViewController() else { return }
+    attachController()
+  }
+
+  /// The view can reach a window before its screen's view controller is in the responder chain
+  /// (a screen presented again after a dismissal, a reload), so the attempt repeats at layout:
+  /// a single failed attempt left the bar missing until the app restarted.
+  private func attachController() {
+    guard window != nil, let parent = owningViewController() else { return }
+    if controller.parent === parent {
+      if controller.view.superview !== self {
+        insertSubview(controller.view, at: 0)
+      }
+      return
+    }
+    if controller.parent != nil {
+      detachController()
+    }
     parent.addChild(controller)
+    controller.view.frame = bounds
+    controller.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    insertSubview(controller.view, at: 0)
     controller.didMove(toParent: parent)
   }
 
   override func willMove(toWindow newWindow: UIWindow?) {
     super.willMove(toWindow: newWindow)
-    guard newWindow == nil, controller.parent != nil else { return }
+    guard newWindow == nil else { return }
+    detachController()
+  }
+
+  private func detachController() {
+    guard controller.parent != nil else { return }
     controller.willMove(toParent: nil)
+    controller.view.removeFromSuperview()
     controller.removeFromParent()
   }
 
@@ -59,7 +83,10 @@ final class SystemSideBarView: ExpoView, UITabBarControllerDelegate {
 
   override func layoutSubviews() {
     super.layoutSubviews()
-    controller.view.frame = bounds
+    attachController()
+    if controller.parent != nil {
+      controller.view.frame = bounds
+    }
     placeAnchor()
   }
 

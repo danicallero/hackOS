@@ -6,8 +6,8 @@ import * as Sharing from "expo-sharing";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Platform, ScrollView, Text, useColorScheme, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import QRCode from "react-native-qrcode-svg";
 import Animated, {
+  LayoutAnimationConfig,
   runOnJS,
   SlideInLeft,
   SlideInRight,
@@ -18,9 +18,11 @@ import { AppRefreshControl } from "@/components/app-refresh-control";
 import { ActionButton, EmptyState, InfoRow, Section, Separator } from "@/components/native-ui";
 import { NetworkingInvite } from "@/components/networking-invite";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { RevealQr } from "@/components/reveal-qr";
 import { SegmentedControl } from "@/components/segmented-control";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { SymbolView } from "@/components/symbol";
+import { WalletImmersive } from "@/components/wallet-immersive";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
@@ -55,14 +57,24 @@ const WALLET_CARD_MIN_HEIGHT = 400;
 
 /**
  * H28: ticket and badge read model shared with web, with native Wallet handoff.
- * Opened as an overlay of Account, which passes `contentTopInset` to clear its
- * floating close button; the title-less `others/wallet` route serves deep links.
+ * Account and Contacts open it from their wallet button (`WalletReveal`), which passes
+ * `contentTopInset` to clear its close button; the title-less `others/wallet` route
+ * serves deep links.
  */
 export default function WalletScreen({
   contentTopInset = 0,
   initialPurpose = "ticket",
+  insetAdjustment = "automatic",
+  onStage,
 }: {
   contentTopInset?: number;
+  /** "never" when the caller's inset already holds the safe area. */
+  insetAdjustment?: "automatic" | "never";
+  /**
+   * Given by `WalletReveal`: the pass takes the whole screen as a dark stage, reported
+   * here so the buttons over it can match. A spot waiting for an answer keeps the page.
+   */
+  onStage?: (dark: boolean) => void;
   /** Which card shows first; Contacts opens on the badge others scan (#935). */
   initialPurpose?: "ticket" | "badge";
 }) {
@@ -252,6 +264,11 @@ export default function WalletScreen({
     ]);
   }
 
+  const stage = onStage !== undefined && ticket?.acceptedSpots.length === 0 && !spotConfirmed;
+  useEffect(() => {
+    onStage?.(stage);
+  }, [onStage, stage]);
+
   if (!ticket)
     return (
       <View style={{ flex: 1, justifyContent: "center", padding: 16 }}>
@@ -292,13 +309,81 @@ export default function WalletScreen({
   const showAppleWalletButton = supportsAppleWalletButton(Platform.OS, Device.deviceType);
   const showAppleWalletFileHandoff = supportsAppleWalletFileHandoff(Platform.OS, Device.deviceType);
 
+  if (stage) {
+    const holder = me ? [me.name, me.surname].filter(Boolean).join(" ") || me.email : "";
+    const add = () => {
+      if (actionBusy) return;
+      let handoff = downloadPkpass;
+      if (showAppleWalletButton) handoff = addToAppleWallet;
+      if (Platform.OS === "android") handoff = addToGoogleWallet;
+      void runAction(() => handoff(purpose), `wallet:${purpose}`);
+    };
+    let action = null;
+    if (value && (showAppleWalletButton || Platform.OS === "android")) {
+      action = (
+        <RNWalletView
+          buttonStyle={ButtonStyle.BLACK}
+          buttonType={ButtonType.PRIMARY}
+          onPress={add}
+          style={[
+            { opacity: actionBusy ? 0.5 : 1 },
+            Platform.OS === "ios" ? { height: 48, width: "100%" } : null,
+          ]}
+        />
+      );
+    } else if (value && showAppleWalletFileHandoff) {
+      action = (
+        <ActionButton
+          label={t("addToAppleWallet")}
+          icon="arrow.down.circle"
+          busy={busyAction === `wallet:${purpose}`}
+          onPress={add}
+        />
+      );
+    }
+    return (
+      <WalletImmersive
+        value={value}
+        symbol={purpose === "ticket" ? "ticket.fill" : "key.card.fill"}
+        qrLabel={t("walletQrCode", { label })}
+        holder={holder}
+        code={purpose === "badge" ? value : null}
+        empty={purpose === "ticket" ? t("noTicketYet") : t("noBadgeYet")}
+        tabs={[t("ticketLabel"), t("badgeLabel")]}
+        tabsLabel={t("tabWallet")}
+        selectedIndex={selectedIndex}
+        onSelect={goToPurpose}
+        swipe={walletSwipeGesture}
+        topInset={contentTopInset}
+        action={action}
+        notice={
+          <>
+            <StaleDataBanner updatedAt={staleSince} />
+            {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
+            {actionError ? (
+              <RequestFeedback
+                error={actionError}
+                message={t("walletActionError")}
+                onRetry={
+                  retryAction
+                    ? () => void runAction(retryAction.action, retryAction.key)
+                    : undefined
+                }
+              />
+            ) : null}
+          </>
+        }
+      />
+    );
+  }
+
   return (
     <GestureDetector gesture={scrollNativeGesture}>
       <ScrollView
         ref={scrollRef}
         onLayout={(event) => setAvailableWidth(event.nativeEvent.layout.width)}
         {...trueTop.scrollProps}
-        contentInsetAdjustmentBehavior="automatic"
+        contentInsetAdjustmentBehavior={insetAdjustment}
         contentContainerStyle={{
           gap: 20,
           ...readable.content,
@@ -318,7 +403,6 @@ export default function WalletScreen({
             onRetry={
               retryAction ? () => void runAction(retryAction.action, retryAction.key) : undefined
             }
-            retrying={actionBusy}
           />
         ) : null}
         {spotConfirmed ? (
@@ -488,91 +572,93 @@ export default function WalletScreen({
                 that's what lets `entering`/`exiting` run: the outgoing card
                 plays `exiting` while the incoming one plays `entering`,
                 simultaneously, in the direction the card just moved. */}
-                <Animated.View
-                  key={selectedIndex}
-                  // Each card has a fixed side, ticket left and badge right, so
-                  // its slide follows from its own index. A direction kept in
-                  // state would reach the outgoing card one render late, sending
-                  // it out on the side the new one comes in from.
-                  entering={selectedIndex === 1 ? SlideInRight : SlideInLeft}
-                  exiting={selectedIndex === 0 ? SlideOutLeft : SlideOutRight}
-                >
-                  {value ? (
-                    <View
-                      style={{
-                        alignItems: "center",
-                        backgroundColor: colors.surface,
-                        borderCurve: "continuous",
-                        borderRadius: radius.container,
-                        gap: 16,
-                        padding: 18,
-                      }}
-                    >
-                      <View style={{ alignItems: "center", gap: 5 }}>
-                        <SymbolView
-                          name={purpose === "ticket" ? "ticket.fill" : "key.card.fill"}
-                          tintColor={colors.accent}
-                          size={28}
-                          accessible={false}
-                        />
-                        <Text
-                          selectable
-                          style={{
-                            color: colors.label,
-                            fontSize: type.title2.fontSize,
-                            fontWeight: "700",
-                          }}
-                        >
-                          {label}
-                        </Text>
-                        <Text
-                          selectable
-                          style={{
-                            color: colors.secondaryLabel,
-                            fontSize: type.compact.fontSize,
-                            textAlign: "center",
-                          }}
-                        >
-                          {t("walletScanHint")}
-                        </Text>
-                      </View>
+                <LayoutAnimationConfig skipEntering>
+                  <Animated.View
+                    key={selectedIndex}
+                    // Each card has a fixed side, ticket left and badge right, so
+                    // its slide follows from its own index. A direction kept in
+                    // state would reach the outgoing card one render late, sending
+                    // it out on the side the new one comes in from.
+                    entering={selectedIndex === 1 ? SlideInRight : SlideInLeft}
+                    exiting={selectedIndex === 0 ? SlideOutLeft : SlideOutRight}
+                  >
+                    {value ? (
                       <View
-                        accessibilityLabel={t("walletQrCode", { label })}
-                        accessibilityRole="image"
-                        accessible
                         style={{
-                          backgroundColor: colors.qrBackground,
+                          alignItems: "center",
+                          backgroundColor: colors.surface,
                           borderCurve: "continuous",
                           borderRadius: radius.container,
-                          maxWidth: "100%",
-                          padding: 16,
+                          gap: 16,
+                          padding: 18,
                         }}
                       >
-                        <QRCode value={value} size={196} />
-                      </View>
-                      {purpose === "badge" ? (
-                        <Text
-                          selectable
+                        <View style={{ alignItems: "center", gap: 5 }}>
+                          <SymbolView
+                            name={purpose === "ticket" ? "ticket.fill" : "key.card.fill"}
+                            tintColor={colors.accent}
+                            size={28}
+                            accessible={false}
+                          />
+                          <Text
+                            selectable
+                            style={{
+                              color: colors.label,
+                              fontSize: type.title2.fontSize,
+                              fontWeight: "700",
+                            }}
+                          >
+                            {label}
+                          </Text>
+                          <Text
+                            selectable
+                            style={{
+                              color: colors.secondaryLabel,
+                              fontSize: type.compact.fontSize,
+                              textAlign: "center",
+                            }}
+                          >
+                            {t("walletScanHint")}
+                          </Text>
+                        </View>
+                        <View
+                          accessibilityLabel={t("walletQrCode", { label })}
+                          accessibilityRole="image"
+                          accessible
                           style={{
-                            color: colors.secondaryLabel,
-                            fontFamily: "SpaceMono",
-                            fontSize: type.footnote.fontSize,
+                            backgroundColor: colors.qrBackground,
+                            borderCurve: "continuous",
+                            borderRadius: radius.container,
+                            maxWidth: "100%",
+                            padding: 16,
                           }}
                         >
-                          {ticket.badgeId}
-                        </Text>
-                      ) : null}
-                    </View>
-                  ) : (
-                    <EmptyState
-                      icon="key.card"
-                      title={
-                        purpose === "ticket" ? t("ticketNotReadyTitle") : t("badgeNotReadyTitle")
-                      }
-                      description={purpose === "ticket" ? t("noTicketYet") : t("noBadgeYet")}
-                    />
-                  )}
-                </Animated.View>
+                          <RevealQr key={value} value={value} size={196} />
+                        </View>
+                        {purpose === "badge" ? (
+                          <Text
+                            selectable
+                            style={{
+                              color: colors.secondaryLabel,
+                              fontFamily: "SpaceMono",
+                              fontSize: type.footnote.fontSize,
+                            }}
+                          >
+                            {ticket.badgeId}
+                          </Text>
+                        ) : null}
+                      </View>
+                    ) : (
+                      <EmptyState
+                        icon="key.card"
+                        title={
+                          purpose === "ticket" ? t("ticketNotReadyTitle") : t("badgeNotReadyTitle")
+                        }
+                        description={purpose === "ticket" ? t("noTicketYet") : t("noBadgeYet")}
+                      />
+                    )}
+                  </Animated.View>
+                </LayoutAnimationConfig>
               </View>
             </GestureDetector>
           </View>

@@ -4,6 +4,8 @@ import { pool, withTransaction } from "../../db/pool.js";
 
 import { afterCommit } from "../../lib/after-commit.js";
 
+import { audit } from "../../lib/audit.js";
+
 import { NotFoundError } from "../../lib/errors.js";
 
 import { broadcastQueueEventWithMarker } from "./broadcast.js";
@@ -42,6 +44,14 @@ export async function pauseRoom(roomId: number, actorId: number): Promise<void> 
     if (stateRes.rows[0].is_paused) return; // idempotent no-op
 
     await client.query(`UPDATE room_queue_state SET is_paused = true WHERE room_id = $1`, [roomId]);
+    await audit(client, {
+      actorId,
+      entityType: "room",
+      entityId: roomId,
+      action: "pause",
+      before: { isPaused: false },
+      after: { isPaused: true },
+    });
 
     const { rows: calledEntries } = await client.query(
       `SELECT qe.*
@@ -122,6 +132,16 @@ export async function resumeRoom(roomId: number, actorId: number): Promise<void>
     );
     if (stateRes.rowCount === 0) throw new NotFoundError("Room not found", { roomId });
     scopedMarker = await assertQueueRoomScope(client, actorId, roomId);
+    if (stateRes.rows[0].is_paused) {
+      await audit(client, {
+        actorId,
+        entityType: "room",
+        entityId: roomId,
+        action: "resume",
+        before: { isPaused: true },
+        after: { isPaused: false },
+      });
+    }
     await client.query(
       `UPDATE room_queue_state SET is_paused = false, started_at = COALESCE(started_at, now()) WHERE room_id = $1`,
       [roomId],

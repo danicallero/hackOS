@@ -61,38 +61,22 @@ interface ResponseDetail {
   available_actions: string[];
 }
 
+const ACTIONS_BY_STATUS: Record<string, string[]> = {
+  review: ["my-review", "decide", "waitlist"],
+  waitlist: ["decide", "revert-decision"],
+  waitlist_internal: ["decide", "revert-decision", "send-decision"],
+  accepted_internal: ["decide", "revert-decision", "send-decision", "waitlist"],
+  rejected_internal: ["decide", "revert-decision", "send-decision", "waitlist"],
+  accepted: ["resend-decision", "revert-decision", "confirm-link", "decline-override"],
+  rejected: ["re-accept", "resend-decision", "revert-decision"],
+  confirmed: ["decline-override"],
+  declined: ["re-accept"],
+  expired: ["re-accept"],
+};
+
 /** Available staff actions for a response based on its current status. */
-function computeAvailableActions(status: string): string[] {
-  const actions: string[] = ["staff-notes"];
-  switch (status) {
-    case "review":
-      actions.push("my-review", "decide", "waitlist");
-      break;
-    case "waitlist":
-      actions.push("decide", "revert-decision");
-      break;
-    case "waitlist_internal":
-      actions.push("decide", "revert-decision", "send-decision");
-      break;
-    case "accepted_internal":
-    case "rejected_internal":
-      actions.push("decide", "revert-decision", "send-decision", "waitlist");
-      break;
-    case "accepted":
-      actions.push("resend-decision", "revert-decision", "confirm-link", "decline-override");
-      break;
-    case "rejected":
-      actions.push("re-accept", "resend-decision", "revert-decision");
-      break;
-    case "confirmed":
-      actions.push("decline-override");
-      break;
-    case "declined":
-    case "expired":
-      actions.push("re-accept");
-      break;
-  }
-  return actions;
+export function computeAvailableActions(status: string): string[] {
+  return ["staff-notes", ...(ACTIONS_BY_STATUS[status] ?? [])];
 }
 
 export async function getResponseDetail(

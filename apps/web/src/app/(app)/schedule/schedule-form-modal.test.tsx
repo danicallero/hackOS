@@ -2,7 +2,7 @@ import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PublicScheduleItem, ScheduleInput } from "@/lib/logistics";
+import { logisticsApi, type PublicScheduleItem, type ScheduleInput } from "@/lib/logistics";
 import type { RsvpKind } from "@/lib/rsvp";
 import {
   cleanScheduleForm,
@@ -12,7 +12,7 @@ import {
   scheduleDuplicateForm,
 } from "./schedule-form-modal";
 
-// #966: an activity with an audience can show that audience a Live Activity.
+// #966: any activity can show its audience a Live Activity, with or without audience roles.
 
 vi.mock("@/lib/logistics", () => ({
   logisticsApi: {
@@ -135,14 +135,14 @@ afterEach(() => {
 });
 
 describe("ScheduleFormModal Live Activity audience switch", () => {
-  it("is hidden for a staff-only item", async () => {
+  it("is offered for an item without audience roles", async () => {
     await render(base);
-    expect(audienceSwitch()).toBeNull();
+    expect(audienceSwitch()).not.toBeNull();
   });
 
-  it("submits the audience Live Activity choice for an item with an audience", async () => {
+  it("submits the audience Live Activity choice", async () => {
     const user = userEvent.setup();
-    await render({ ...base, audiences: ["participant"] });
+    await render({ ...base, audiences: ["role:5"] });
     const toggle = audienceSwitch();
     expect(toggle?.getAttribute("aria-checked")).toBe("false");
     await act(async () => user.click(toggle as HTMLButtonElement));
@@ -173,12 +173,12 @@ describe("ScheduleFormModal Live Activity audience switch", () => {
     });
   });
 
-  it("never sends it on for an item without an audience", () => {
+  it("keeps the Live Activity choice whether or not the item names roles", () => {
     expect(cleanScheduleForm({ ...base, liveActivityAudience: true }).liveActivityAudience).toBe(
-      false,
+      true,
     );
     expect(
-      cleanScheduleForm({ ...base, audiences: ["participant"], liveActivityAudience: true })
+      cleanScheduleForm({ ...base, audiences: ["role:5"], liveActivityAudience: true })
         .liveActivityAudience,
     ).toBe(true);
   });
@@ -197,6 +197,30 @@ describe("ScheduleFormModal Live Activity audience switch", () => {
 
     expect(title?.value).toBe("Local title");
     expect(location?.value).toBe("Main hall");
+  });
+});
+
+describe("ScheduleFormModal writing language", () => {
+  it("writes the title in the chosen language and saves it as a translation", async () => {
+    const user = userEvent.setup();
+    await render(base);
+    const menu = document.querySelector<HTMLButtonElement>(
+      'button[aria-label="scheduleWritingLanguage"]',
+    );
+    await act(async () => user.click(menu as HTMLButtonElement));
+    const galician = [...document.querySelectorAll('[role="menuitem"]')].find((item) =>
+      item.textContent?.includes("galicianTag"),
+    );
+    await act(async () => user.click(galician as HTMLElement));
+    const title = document.querySelector<HTMLInputElement>("#schedule-title");
+    expect(title?.value).toBe("");
+    await act(async () => user.type(title as HTMLInputElement, "Obradoiro"));
+    const save = [...document.querySelectorAll("button")].find((b) => b.textContent === "save");
+    await act(async () => user.click(save as HTMLButtonElement));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ title: "Workshop" }), []);
+    expect(logisticsApi.saveScheduleTranslations).toHaveBeenCalledWith(1, {
+      gl: { title: "Obradoiro" },
+    });
   });
 });
 
@@ -294,7 +318,9 @@ describe("ScheduleFormModal RSVP on an existing item", () => {
     await act(async () => user.click(enabled as HTMLButtonElement));
     const save = [...document.querySelectorAll("button")].find((b) => b.textContent === "save");
     expect(save?.disabled).toBe(true);
-    await act(async () => user.click(document.querySelector('[id$="-audience"]') as Element));
+    await act(async () =>
+      user.click(document.querySelector('button:not([role="switch"])[id$="-audience"]') as Element),
+    );
     await act(async () => user.click(save as HTMLButtonElement));
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(rsvpMocks.save).toHaveBeenCalledWith(

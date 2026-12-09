@@ -9,6 +9,7 @@ import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import {
   InfoRow,
   LegacyGlassIconButton,
+  ROW_ICON_INSET,
   Section,
   Separator,
   ToggleRow,
@@ -194,19 +195,11 @@ export function NotificationSettingsScreen() {
       }
     >
       {liveActivities.error ? (
-        <RequestFeedback
-          error={liveActivities.error}
-          onRetry={liveActivities.retry}
-          retrying={liveActivities.loading || liveActivities.busy}
-        />
+        <RequestFeedback error={liveActivities.error} onRetry={liveActivities.retry} />
       ) : null}
       <StaleDataBanner updatedAt={preferences.staleSince} />
       {preferences.prefs && preferences.error ? (
-        <RequestFeedback
-          error={preferences.error}
-          onRetry={() => void preferences.load()}
-          retrying={preferences.loading}
-        />
+        <RequestFeedback error={preferences.error} onRetry={() => void preferences.load()} />
       ) : null}
       {!preferences.prefs ? (
         <RequestFeedback
@@ -219,7 +212,7 @@ export function NotificationSettingsScreen() {
           <Section title={t("alertsTypes")}>
             {categories.map((category, index) => (
               <View key={category}>
-                {index > 0 ? <Separator inset={48} /> : null}
+                {index > 0 ? <Separator inset={ROW_ICON_INSET} /> : null}
                 <NavigationRow
                   label={categoryTitle(category, t)}
                   value={summary(category)}
@@ -239,7 +232,6 @@ export function NotificationSettingsScreen() {
             <RequestFeedback
               error={liveActivityKinds.error}
               onRetry={() => void liveActivityKinds.load()}
-              retrying={liveActivityKinds.loading}
             />
           ) : null}
           {liveActivities.available ? (
@@ -319,18 +311,10 @@ export function NotificationCategoryScreen({ category }: { category: Notificatio
     >
       <StaleDataBanner updatedAt={preferences.staleSince} />
       {preferences.prefs && preferences.error ? (
-        <RequestFeedback
-          error={preferences.error}
-          onRetry={() => void preferences.load()}
-          retrying={preferences.loading}
-        />
+        <RequestFeedback error={preferences.error} onRetry={() => void preferences.load()} />
       ) : null}
       {preferences.actionError ? (
-        <RequestFeedback
-          error={preferences.actionError}
-          onRetry={preferences.retry}
-          retrying={preferences.savingKey !== null}
-        />
+        <RequestFeedback error={preferences.actionError} onRetry={preferences.retry} />
       ) : null}
       {!preferences.prefs ? (
         <RequestFeedback

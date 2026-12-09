@@ -48,15 +48,21 @@ async function lockActiveUser(client: PoolClient, userId: number): Promise<void>
   if (!rows[0]) throw new NotFoundError("User not found");
 }
 
-/** The caller's own device row, locked; a device registered by another account is not found. */
-async function ownDeviceId(client: PoolClient, userId: number, deviceId: string): Promise<number> {
-  const { rows } = await client.query<{ id: number }>(
-    `SELECT id FROM live_activity_devices WHERE device_id = $1 AND user_id = $2 FOR UPDATE`,
-    [deviceId, userId],
-  );
-  const id = rows[0]?.id;
-  if (id === undefined) throw new NotFoundError("Live Activity device not registered");
-  return id;
+function withOwnDevice<T>(
+  userId: number,
+  deviceId: string,
+  run: (client: PoolClient, id: number) => Promise<T>,
+): Promise<T> {
+  return withTransaction(async (client) => {
+    await lockActiveUser(client, userId);
+    const { rows } = await client.query<{ id: number }>(
+      `SELECT id FROM live_activity_devices WHERE device_id = $1 AND user_id = $2 FOR UPDATE`,
+      [deviceId, userId],
+    );
+    const id = rows[0]?.id;
+    if (id === undefined) throw new NotFoundError("Live Activity device not registered");
+    return run(client, id);
+  });
 }
 
 export function registerLiveActivityRoutes(app: FastifyInstance): void {
@@ -183,9 +189,7 @@ export function registerLiveActivityRoutes(app: FastifyInstance): void {
     async (req) => {
       const userId = req.userId as number;
       const { deviceId, kind, subject, activityPushToken } = req.body;
-      await withTransaction(async (client) => {
-        await lockActiveUser(client, userId);
-        const id = await ownDeviceId(client, userId, deviceId);
+      await withOwnDevice(userId, deviceId, async (client, id) => {
         await client.query(
           `INSERT INTO live_activity_sessions (device_id, kind, subject, activity_push_token)
            VALUES ($1, $2, $3, $4)
@@ -220,7 +224,8 @@ export function registerLiveActivityRoutes(app: FastifyInstance): void {
           "user swiped it away, or the app ended it locally). The server stops updating it " +
           "and starts it remotely again only once its phase differs from the dismissed one " +
           "(`phase`, else the last phase the server sent), e.g. a waiting queue activity " +
-          "comes back when the team is called. A later local start re-registers it.",
+          "comes back when the team is called. Retrying without a phase keeps a phase already " +
+          "recorded for the dismissal. A later local start re-registers it.",
         body: endSessionBodySchema,
         response: { 200: statusResponseSchema },
       },
@@ -228,9 +233,7 @@ export function registerLiveActivityRoutes(app: FastifyInstance): void {
     async (req) => {
       const userId = req.userId as number;
       const { deviceId, kind, subject, phase } = req.body;
-      await withTransaction(async (client) => {
-        await lockActiveUser(client, userId);
-        const id = await ownDeviceId(client, userId, deviceId);
+      await withOwnDevice(userId, deviceId, async (client, id) => {
         // Without a phase from the client and no state sent yet, the worker
         // records the phase it next computes (worker.ts).
         await client.query(
@@ -242,6 +245,7 @@ export function registerLiveActivityRoutes(app: FastifyInstance): void {
              ended_at = COALESCE(live_activity_sessions.ended_at, now()),
              end_reason = 'dismissed',
              dismissed_phase = COALESCE(EXCLUDED.dismissed_phase,
+                                        live_activity_sessions.dismissed_phase,
                                         live_activity_sessions.props->>'phase')`,
           [id, kind, subject, phase ?? null],
         );
@@ -270,9 +274,7 @@ export function registerLiveActivityRoutes(app: FastifyInstance): void {
     },
     async (req) => {
       const userId = req.userId as number;
-      const reopened = await withTransaction(async (client) => {
-        await lockActiveUser(client, userId);
-        const id = await ownDeviceId(client, userId, req.body.deviceId);
+      const reopened = await withOwnDevice(userId, req.body.deviceId, async (client, id) => {
         // `finished` is the state the worker and the per-device cut treat as
         // startable, exactly like a run the server ended itself.
         const { rowCount } = await client.query(

@@ -90,6 +90,26 @@ function calledAtMs(status: QueueStatus): number {
   return Number.isNaN(ms) ? Number.POSITIVE_INFINITY : ms;
 }
 
+/** A called or in-room entry beats any waiting one; among waiting the smallest ETA, then position. */
+function nearestQueue(live: QueueStatus[]): QueueStatus | undefined {
+  const infinity = Number.POSITIVE_INFINITY;
+  const called = live
+    .filter((s) => s.status !== "waiting")
+    .sort(
+      (a, b) =>
+        calledRank(a) - calledRank(b) || calledAtMs(a) - calledAtMs(b) || a.entryId - b.entryId,
+    );
+  if (called[0]) return called[0];
+  return live
+    .filter((s) => s.status === "waiting")
+    .sort(
+      (a, b) =>
+        (a.etaMinutes ?? infinity) - (b.etaMinutes ?? infinity) ||
+        (a.position ?? infinity) - (b.position ?? infinity) ||
+        a.entryId - b.entryId,
+    )[0];
+}
+
 /**
  * H38: the participant's *nearest* queue, from `myQueueStatus` rows. A
  * `called`/`in_room` entry beats any waiting one; among waiting entries the
@@ -104,45 +124,46 @@ export function selectQueueLiveProps(
   const live = statuses.filter((s) => LIVE_QUEUE_STATUSES.has(s.status));
   if (live.length === 0) return null;
 
-  const called = live
-    .filter((s) => s.status !== "waiting")
-    .sort(
-      (a, b) =>
-        calledRank(a) - calledRank(b) || calledAtMs(a) - calledAtMs(b) || a.entryId - b.entryId,
-    );
-  const waiting = live
-    .filter((s) => s.status === "waiting")
-    .sort(
-      (a, b) =>
-        (a.etaMinutes ?? Number.POSITIVE_INFINITY) - (b.etaMinutes ?? Number.POSITIVE_INFINITY) ||
-        (a.position ?? Number.POSITIVE_INFINITY) - (b.position ?? Number.POSITIVE_INFINITY) ||
-        a.entryId - b.entryId,
-    );
-  const nearest = called[0] ?? waiting[0];
+  const nearest = nearestQueue(live);
   if (!nearest) return null;
 
   const isCalled = nearest.status !== "waiting";
   const otherQueues = live.length - 1;
+  const calledMs = calledAtMs(nearest);
   return {
     v: LIVE_ACTIVITY_PROPS_VERSION,
     kind: "queue",
     phase: nearest.status as QueueLiveProps["phase"],
     entryId: nearest.entryId,
     challengeTitle: nearest.challengeTitle,
-    position: isCalled ? null : nearest.position,
-    etaMinutes: isCalled ? null : nearest.etaMinutes,
-    roomName: isCalled ? (nearest.room?.name ?? null) : null,
-    roomLocation: isCalled ? (nearest.room?.location ?? null) : null,
-    calledAt:
-      isCalled && Number.isFinite(calledAtMs(nearest))
-        ? new Date(calledAtMs(nearest)).toISOString()
-        : null,
-    queueTotal: isCalled ? null : nearest.queueTotal,
+    ...(isCalled ? calledFields(nearest, calledMs) : waitingFields(nearest)),
     calledAhead: nearest.status === "called" ? nearest.calledAhead : null,
     otherQueues,
     url: queueDeepLink(),
     labels: queueLiveLabels(language, otherQueues),
     updatedAt: now.toISOString(),
+  };
+}
+
+function calledFields(nearest: QueueStatus, calledMs: number) {
+  return {
+    position: null,
+    etaMinutes: null,
+    roomName: nearest.room?.name ?? null,
+    roomLocation: nearest.room?.location ?? null,
+    calledAt: Number.isFinite(calledMs) ? new Date(calledMs).toISOString() : null,
+    queueTotal: null,
+  };
+}
+
+function waitingFields(nearest: QueueStatus) {
+  return {
+    position: nearest.position,
+    etaMinutes: nearest.etaMinutes,
+    roomName: null,
+    roomLocation: null,
+    calledAt: null,
+    queueTotal: nearest.queueTotal,
   };
 }
 

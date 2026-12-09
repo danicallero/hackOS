@@ -23,7 +23,7 @@ import {
  * `trigger_event`, mutually exclusive with it (enforced by a CHECK constraint).
  * Detects a longer cycle (A implies B implies ... implies A) that the CHECK
  * constraint can't express on its own: walks OUTWARD from `targetRoleId`
- * (the role the candidate rule would grant) along existing ENABLED
+ * (the role the candidate rule would grant) along existing
  * `action = 'grant'` edges — if that walk ever reaches `sourceRoleId` (the
  * role the candidate rule would fire on), granting `sourceRoleId` would
  * eventually re-imply itself. Disabled rows still count: a disabled rule can
@@ -44,6 +44,7 @@ async function wouldCreateRoleImplicationCycle(
     const { rows } = await client.query(
       `SELECT role_id FROM role_grant_rules
         WHERE source_role_id = ANY($1::int[]) AND action = 'grant'
+          AND enterprise_id IS NULL
           AND ($2::int IS NULL OR id <> $2)`,
       [frontier, excludeRuleId],
     );
@@ -196,6 +197,7 @@ async function assertValidSourceRole(
 function resolveTrigger(
   triggerEvent: string | null,
   sourceRoleId: number | null,
+  enterpriseId: number | null,
 ): { triggerEvent: string | null; sourceRoleId: number | null } {
   if ((triggerEvent === null) === (sourceRoleId === null)) {
     throw new BadRequestError("Exactly one of triggerEvent or sourceRoleId must be set", {
@@ -203,8 +205,36 @@ function resolveTrigger(
       sourceRoleId,
     });
   }
+  if (sourceRoleId !== null && enterpriseId !== null) {
+    throw new BadRequestError("Enterprise scope requires a trigger event", { enterpriseId });
+  }
   if (triggerEvent !== null) assertKnownTriggerEvent(triggerEvent);
   return { triggerEvent, sourceRoleId };
+}
+
+/** A PATCH field that is absent keeps the stored value; an explicit null clears it. */
+function patched<P extends object, K extends keyof P>(
+  patch: P,
+  key: K,
+  current: NonNullable<P[K]> | null,
+): NonNullable<P[K]> | null {
+  return key in patch ? (patch[key] ?? null) : current;
+}
+
+/**
+ * Setting either trigger field to a non-null value clears the other — see
+ * resolveTrigger's doc comment for the mutual-exclusivity rule (H8).
+ */
+function mergeTriggerPatch(
+  patch: { triggerEvent?: string | null; sourceRoleId?: number | null },
+  current: { triggerEvent: string | null; sourceRoleId: number | null },
+  enterpriseId: number | null,
+): { triggerEvent: string | null; sourceRoleId: number | null } {
+  let triggerEvent = patched(patch, "triggerEvent", current.triggerEvent);
+  let sourceRoleId = patched(patch, "sourceRoleId", current.sourceRoleId);
+  if (patch.triggerEvent != null) sourceRoleId = null;
+  if (patch.sourceRoleId != null) triggerEvent = null;
+  return resolveTrigger(triggerEvent, sourceRoleId, enterpriseId);
 }
 
 /**
@@ -271,7 +301,7 @@ export function registerRoleGrantRuleRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Create an automatic role grant/revoke rule",
         description:
-          "Creates a rule that fires either off a trigger_event (from the fixed registry, packages/shared/src/role-grant-triggers.ts — unknown strings are rejected) or off sourceRoleId — a role whose own assignment (action=grant) or removal (action=revoke) fires the rule instead (H8 role-assignment-as-trigger). Exactly one of triggerEvent/sourceRoleId must be set. A sourceRoleId rule is rejected if it would create a cycle of role implications (A implies B implies ... implies A). Either way the rule grants/revokes `roleId`, optionally scoped to one enterpriseId. Configuring a rule that grants/revokes role X is gated exactly like assigning X directly (H8): the actor's highest role must sit strictly above X's position, and (unless they hold the wildcard) they must already possess every capability X's own rows explicitly allow. A protected role can never be targeted (as roleId or sourceRoleId).",
+          "Creates a rule that fires either off a trigger_event (from the fixed registry, packages/shared/src/role-grant-triggers.ts — unknown strings are rejected) or off sourceRoleId — a role whose own assignment (action=grant) or removal (action=revoke) fires the rule instead (H8 role-assignment-as-trigger). Exactly one of triggerEvent/sourceRoleId must be set. A sourceRoleId rule is rejected if it would create a cycle of role implications (A implies B implies ... implies A). The rule grants or revokes roleId. Only triggerEvent rules can specify enterpriseId. Existing sourceRoleId rules that carry an enterpriseId stay editable and deletable but never fire. Configuring a rule that grants/revokes role X is gated exactly like assigning X directly (H8): the actor's highest role must sit strictly above X's position, and (unless they hold the wildcard) they must already possess every capability X's own rows explicitly allow. A protected role can never be targeted (as roleId or sourceRoleId).",
         body: z.object({
           roleId: z.number().int(),
           triggerEvent: z.string().min(1).nullish(),
@@ -288,6 +318,7 @@ export function registerRoleGrantRuleRoutes(app: FastifyInstance): void {
       const { triggerEvent, sourceRoleId } = resolveTrigger(
         req.body.triggerEvent ?? null,
         req.body.sourceRoleId ?? null,
+        enterpriseId ?? null,
       );
       const actorId = req.userId as number;
       const rule = await withTransaction(async (client) => {
@@ -329,7 +360,7 @@ export function registerRoleGrantRuleRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Update an automatic role grant/revoke rule",
         description:
-          "Partial update of a rule's role, trigger (triggerEvent XOR sourceRoleId), action, enabled flag, or enterprise scope (H8). Fields omitted are left unchanged; setting one trigger field to a non-null value clears the other. Changing roleId re-runs the same role-mutation authority + capability-possession guard as creation, evaluated against the NEW role. Changing roleId or sourceRoleId on a sourceRoleId-triggered rule re-runs the cycle check.",
+          "Partial update of a rule's role, trigger (triggerEvent XOR sourceRoleId), action, enabled flag, or enterprise scope (H8). Fields omitted are left unchanged; setting one trigger field to a non-null value clears the other. Changing roleId re-runs the same role-mutation authority + capability-possession guard as creation, evaluated against the NEW role. Changing roleId or sourceRoleId on a sourceRoleId-triggered rule re-runs the cycle check. Switching to sourceRoleId requires clearing any enterprise scope in the same request.",
         params: ruleIdParams,
         body: z.object({
           roleId: z.number().int().optional(),
@@ -355,21 +386,10 @@ export function registerRoleGrantRuleRoutes(app: FastifyInstance): void {
         await assertActorCanConfigureRule(client, actorId, before.roleId);
         const roleId = req.body.roleId ?? before.roleId;
         if (roleId !== before.roleId) await assertActorCanConfigureRule(client, actorId, roleId);
-        const enterpriseIdProvided = "enterpriseId" in req.body;
-        const enterpriseId = enterpriseIdProvided
-          ? (req.body.enterpriseId ?? null)
-          : before.enterpriseId;
+        const enterpriseId = patched(req.body, "enterpriseId", before.enterpriseId);
         await assertEnterpriseExists(client, enterpriseId);
 
-        // Setting either trigger field to a non-null value clears the other
-        // — see resolveTrigger's doc comment for the mutual-exclusivity rule.
-        let triggerEvent =
-          "triggerEvent" in req.body ? (req.body.triggerEvent ?? null) : before.triggerEvent;
-        let sourceRoleId =
-          "sourceRoleId" in req.body ? (req.body.sourceRoleId ?? null) : before.sourceRoleId;
-        if ("triggerEvent" in req.body && req.body.triggerEvent != null) sourceRoleId = null;
-        if ("sourceRoleId" in req.body && req.body.sourceRoleId != null) triggerEvent = null;
-        ({ triggerEvent, sourceRoleId } = resolveTrigger(triggerEvent, sourceRoleId));
+        const { triggerEvent, sourceRoleId } = mergeTriggerPatch(req.body, before, enterpriseId);
         if (sourceRoleId !== null) {
           await assertValidSourceRole(client, sourceRoleId, roleId, ruleId);
         }

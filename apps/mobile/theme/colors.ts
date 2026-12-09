@@ -86,6 +86,42 @@ const SPECS = {
     android: () => schemeHex("#c6c6c8", "#38383a"),
     web: "#d1d1d6",
   },
+  /** Card over a tinted page: near-white in light so text keeps its contrast, a faint lift in dark. */
+  glassCard: {
+    ios: () => iosDynamic("rgba(255, 255, 255, 0.74)", "rgba(255, 255, 255, 0.13)"),
+    android: () => schemeHex("#ffffff", "#1c1c1e"),
+    web: "#ffffff",
+  },
+  /** White ink and a faint card for a form on a dark painted backdrop, in either appearance. */
+  onBackdrop: { ios: () => "#ffffff", android: () => "#ffffff", web: "#ffffff" },
+  onBackdropSecondary: {
+    ios: () => "rgba(255, 255, 255, 0.76)",
+    android: () => "rgba(255, 255, 255, 0.76)",
+    web: "rgba(255, 255, 255, 0.76)",
+  },
+  onBackdropTertiary: {
+    ios: () => "rgba(255, 255, 255, 0.5)",
+    android: () => "rgba(255, 255, 255, 0.5)",
+    web: "rgba(255, 255, 255, 0.5)",
+  },
+  onBackdropSeparator: {
+    ios: () => "rgba(255, 255, 255, 0.18)",
+    android: () => "rgba(255, 255, 255, 0.18)",
+    web: "rgba(255, 255, 255, 0.18)",
+  },
+  /** The off track of a switch on the dark backdrop, where the system's own disappears. */
+  onBackdropTrack: {
+    ios: () => "rgba(255, 255, 255, 0.28)",
+    android: () => "rgba(255, 255, 255, 0.28)",
+    web: "rgba(255, 255, 255, 0.28)",
+  },
+  /** Text on a solid white button over the backdrop. */
+  onBackdropInverse: { ios: () => "#111111", android: () => "#111111", web: "#111111" },
+  onBackdropCard: {
+    ios: () => "rgba(255, 255, 255, 0.13)",
+    android: () => "rgba(255, 255, 255, 0.13)",
+    web: "rgba(255, 255, 255, 0.13)",
+  },
   /** Pointer hover wash for `row` controls (iPad/Mac pointer, Android mouse). */
   hover: {
     ios: () => Color.ios.quaternarySystemFill,
@@ -162,6 +198,10 @@ const SPECS = {
     android: () => schemeHex("#d70015", "#ff453a"),
     web: "#d70015",
   },
+  /** Destructive text that stays readable on a painted backdrop. */
+  onBackdropDestructive: { ios: () => "#ffb3ae", android: () => "#ffb3ae", web: "#ffb3ae" },
+  /** A solid red that carries white text, over any backdrop. */
+  destructiveFill: { ios: () => "#d70015", android: () => "#d70015", web: "#d70015" },
   destructiveSurface: {
     ios: () => iosDynamic("#fff0f0", "#3a1114"),
     android: () => schemeHex("#fff0f0", "#3a1114"),
@@ -171,6 +211,16 @@ const SPECS = {
     ios: () => Color.ios.systemRed,
     android: () => schemeHex("#d70015", "#ff453a"),
     web: "#d70015",
+  },
+  goldSurface: {
+    ios: () => iosDynamic("#fff8d6", "#332a05"),
+    android: () => schemeHex("#fff8d6", "#332a05"),
+    web: "#fff8d6",
+  },
+  onGoldSurface: {
+    ios: () => iosDynamic("#8a6100", "#ffd60a"),
+    android: () => schemeHex("#8a6100", "#ffd60a"),
+    web: "#8a6100",
   },
   purple: {
     ios: () => Color.ios.systemPurple,
@@ -213,6 +263,14 @@ type Palette = { [K in keyof typeof SPECS]: ColorValue } & {
   controlShadow: string;
   scrim: string;
   qrBackground: string;
+  /** The wallet's dark stage and the white pass on it, fixed in both appearances (H28). */
+  stage: string;
+  stageLight: string;
+  stageMid: string;
+  stageSelection: string;
+  onStage: string;
+  passInk: string;
+  passMutedInk: string;
   glassLightSurface: string;
   glassDarkSurface: string;
 };
@@ -240,6 +298,13 @@ function buildPalette(): Palette {
     controlShadow: "0 1px 2px rgba(0, 0, 0, 0.14)",
     scrim: "rgba(0, 0, 0, 0.4)",
     qrBackground: "#ffffff",
+    stage: "#121214",
+    stageLight: "#3a3a3d",
+    stageMid: "#222224",
+    stageSelection: "rgba(255,255,255,0.18)",
+    onStage: "#ffffff",
+    passInk: "#000000",
+    passMutedInk: "#6c6c70",
     glassLightSurface,
     glassDarkSurface,
   } as Palette;

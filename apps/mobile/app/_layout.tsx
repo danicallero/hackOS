@@ -8,6 +8,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SignInReveal } from "@/components/sign-in-reveal";
 import "react-native-reanimated";
 
 import { AdaptiveFrame } from "@/components/adaptive-frame";
@@ -42,8 +43,10 @@ import {
 import { setupNotificationListeners } from "@/lib/notifications-setup";
 import {
   journeySteps,
+  type LocalOnboarding,
   ONBOARDING_PATH,
   type OnboardingJourney,
+  readLocalOnboarding,
   readOnboarding,
   shouldPresentOnboarding,
 } from "@/lib/onboarding-journey";
@@ -56,7 +59,7 @@ import { registerForPushNotifications } from "@/lib/push";
 import { useRouterTabBarInsets } from "@/lib/router-tabs-inset";
 import { useOrientationPolicy } from "@/lib/screen-orientation";
 import { startPersonalEventStream, subscribeToServerEvent } from "@/lib/server-events";
-import { sideRegionForInsets, useSideRegion } from "@/lib/side-region";
+import { sideRegionForInsets } from "@/lib/side-region";
 import { canScanActivities, canUseHelpDesk, isOperator } from "@/lib/tabs";
 import { useUpgradeRequired } from "@/lib/upgrade-required";
 import { useHelperPreparationAccess } from "@/lib/use-helper-preparation-access";
@@ -103,6 +106,7 @@ export default function RootLayout() {
       <LocaleProvider>
         <ApiModeProvider>
           <RootLayoutSession />
+          <SignInReveal />
           <AlertHost />
         </ApiModeProvider>
       </LocaleProvider>
@@ -117,7 +121,7 @@ export default function RootLayout() {
 function StacklessScreen({ children }: { children: ReactNode }) {
   const sideInsets = useSideInsets();
   return (
-    <AdaptiveFrame padSides={false}>
+    <AdaptiveFrame fill padSides={false}>
       <View
         style={{
           backgroundColor: colors.background,
@@ -181,7 +185,7 @@ function RootLayoutSessionContents() {
       <PersonalEventStream authenticated={authenticated} />
       <OnboardingPrompts authenticated={authenticated} sessionPending={initialSessionPending} />
       <PendingCompanyTagResume authenticated={authenticated} />
-      <AdaptiveFrame padSides={false}>
+      <AdaptiveFrame fill={!authenticated} padSides={false}>
         <AppBackGesture>
           <RootLayoutNav
             authenticated={authenticated}
@@ -394,14 +398,19 @@ function OnboardingPrompts({
   const { me, offline } = useMeContext();
   const navigationState = useRootNavigationState();
   const [journey, setJourney] = useState<OnboardingJourney | null | "failed">(null);
+  const [local, setLocal] = useState<LocalOnboarding | null>(null);
   const entitled = authenticated && Boolean(me?.hasEventAccess) && !offline;
   const meId = me?.id;
 
   useEffect(() => {
     if (!entitled || meId === undefined) return;
     let active = true;
-    readOnboarding()
-      .then((next) => active && setJourney(next))
+    Promise.all([readOnboarding(), readLocalOnboarding(meId)])
+      .then(([next, answers]) => {
+        if (!active) return;
+        setLocal(answers);
+        setJourney(next);
+      })
       // A failed read never blocks the older sheets: the journey is optional.
       .catch(() => active && setJourney("failed"));
     return () => {
@@ -409,7 +418,7 @@ function OnboardingPrompts({
     };
   }, [entitled, meId]);
 
-  const steps = journeySteps(journey === "failed" ? null : journey, me);
+  const steps = journeySteps(journey === "failed" ? null : journey, me, local);
   const present =
     authenticated &&
     shouldPresentOnboarding({
@@ -611,11 +620,6 @@ function RootLayoutNav({
   const colorScheme = useColorScheme();
   const { t } = useLocale();
   const safeInsets = useSideInsets();
-  const sideRegion = useSideRegion();
-  const networkingPresentation =
-    process.env.EXPO_OS === "ios" && sideRegion.edge
-      ? ({ presentation: "fullScreenModal" } as const)
-      : sheetPresentation;
   const { refetch } = useMeContext();
   const showRestoringSession = useDelayedVisibility(!me && loading, 500);
   const canEnterApp = canEnterMobileApp(authenticated, me?.hasEventAccess);
@@ -638,6 +642,15 @@ function RootLayoutNav({
     title: t("scannerPeople"),
   } as const;
   const noSidePadding = { ...page, paddingLeft: 0, paddingRight: 0 };
+  // A profile's wash runs under the side column; its scroll view keeps the content clear of it.
+  const profileOptions = { ...transparentDetailHeaderOptions, contentStyle: noSidePadding };
+  // Onboarding is a step of its own, not a card to swipe away: only its actions leave it.
+  const onboardingOptions = {
+    contentStyle: noSidePadding,
+    gestureEnabled: false,
+    headerShown: false,
+    presentation: "fullScreenModal",
+  } as const;
 
   // Keep one navigator in charge of session transitions. Protected screens
   // are removed from navigation history when their guard changes, so signing
@@ -759,35 +772,23 @@ function RootLayoutNav({
             name="others/delete-account"
             options={{ ...compactTitle, title: t("accountDeleteSection") }}
           />
-          <Stack.Screen name="others/person/[id]" options={transparentDetailHeaderOptions} />
-          <Stack.Screen
-            name="others/person/presence/[id]"
-            options={transparentDetailHeaderOptions}
-          />
+          <Stack.Screen name="others/person/[id]" options={profileOptions} />
+          <Stack.Screen name="others/person/presence/[id]" options={profileOptions} />
           <Stack.Protected guard={canUseHelpDesk(capabilities)}>
             <Stack.Screen name="help-desk/request/[id]" options={compactTitle} />
-            <Stack.Screen name="help-desk/helper/[id]" options={transparentDetailHeaderOptions} />
-            <Stack.Screen
-              name="help-desk/requester/[id]"
-              options={transparentDetailHeaderOptions}
-            />
+            <Stack.Screen name="help-desk/helper/[id]" options={profileOptions} />
+            <Stack.Screen name="help-desk/requester/[id]" options={profileOptions} />
             <Stack.Screen name="help-desk/new-request" options={helpSheetOptions} />
           </Stack.Protected>
           <Stack.Protected guard={canScanActivities(capabilities)}>
             <Stack.Screen name="activities/people/index" options={scannerDirectory} />
-            <Stack.Screen name="activities/person/[id]" options={transparentDetailHeaderOptions} />
-            <Stack.Screen
-              name="activities/person/presence/[id]"
-              options={transparentDetailHeaderOptions}
-            />
+            <Stack.Screen name="activities/person/[id]" options={profileOptions} />
+            <Stack.Screen name="activities/person/presence/[id]" options={profileOptions} />
           </Stack.Protected>
           <Stack.Protected guard={isOperator(capabilities)}>
             <Stack.Screen name="scan/people/index" options={scannerDirectory} />
-            <Stack.Screen name="scan/person/[id]" options={transparentDetailHeaderOptions} />
-            <Stack.Screen
-              name="scan/person/presence/[id]"
-              options={transparentDetailHeaderOptions}
-            />
+            <Stack.Screen name="scan/person/[id]" options={profileOptions} />
+            <Stack.Screen name="scan/person/presence/[id]" options={profileOptions} />
           </Stack.Protected>
           <Stack.Screen
             name="projects"
@@ -796,12 +797,8 @@ function RootLayoutNav({
           />
           <Stack.Screen
             name="schedule/[id]"
-            options={{
-              // Android uses the same in-screen chrome as the Schedule tab;
-              // iOS keeps a transparent native bar; the screen draws its own large title.
-              headerShown: process.env.EXPO_OS === "ios",
-              headerTransparent: process.env.EXPO_OS === "ios",
-            }}
+            // Like a profile: the wash and mark run under the side column, the screen pads its content.
+            options={profileOptions}
           />
           <Stack.Screen
             name="people/[id]"
@@ -809,7 +806,7 @@ function RootLayoutNav({
               // #935 directory profile: Android draws its own back button;
               // iOS uses the transparent native header of the other detail
               // screens, so no band ever covers the centered avatar.
-              ...transparentDetailHeaderOptions,
+              ...profileOptions,
               headerShown: process.env.EXPO_OS === "ios",
             }}
           />
@@ -817,7 +814,7 @@ function RootLayoutNav({
             name="companies/[id]"
             options={{
               // Hero over a transparent native header; the name joins the bar on scroll.
-              ...transparentDetailHeaderOptions,
+              ...profileOptions,
               headerShown: process.env.EXPO_OS === "ios",
             }}
           />
@@ -825,14 +822,8 @@ function RootLayoutNav({
             name="profile-tasks"
             options={{ contentStyle: noSidePadding, headerShown: false, ...sheetPresentation }}
           />
-          <Stack.Screen
-            name="onboarding"
-            options={{ contentStyle: noSidePadding, headerShown: false, ...sheetPresentation }}
-          />
-          <Stack.Screen
-            name="notification-onboarding"
-            options={{ contentStyle: noSidePadding, headerShown: false, ...sheetPresentation }}
-          />
+          <Stack.Screen name="onboarding" options={onboardingOptions} />
+          <Stack.Screen name="notification-onboarding" options={onboardingOptions} />
           <Stack.Screen
             name="form-sheet"
             options={{
@@ -843,11 +834,37 @@ function RootLayoutNav({
             }}
           />
           <Stack.Screen
+            name="glass-sheet"
+            options={{
+              // Liquid Glass shows only while the content paints no background of its own.
+              contentStyle: [
+                noSidePadding,
+                isRealLiquidGlassAvailable() ? { backgroundColor: "transparent" } : null,
+              ],
+              // The content draws its own soft blur; a native bar paints a hard-edged slab.
+              headerShown: false,
+              presentation: "formSheet",
+              sheetAllowedDetents: [0.6, 0.95],
+              sheetGrabberVisible: true,
+            }}
+          />
+          <Stack.Screen
+            name="form-screen"
+            options={{
+              // The content is a card that animates and drags itself over the page below.
+              animation: "none",
+              contentStyle: [noSidePadding, { backgroundColor: "transparent" }],
+              gestureEnabled: false,
+              headerShown: false,
+              presentation: "transparentModal",
+            }}
+          />
+          <Stack.Screen
             name="networking-profile"
             options={{
               contentStyle: noSidePadding,
-              headerShown: process.env.EXPO_OS === "ios" && isRealLiquidGlassAvailable(),
-              ...networkingPresentation,
+              headerShown: false,
+              presentation: "fullScreenModal",
             }}
           />
         </Stack.Protected>
@@ -879,7 +896,9 @@ function DevelopmentIndicator() {
   // a plain status bar and Android's bar are all filled to their bottom edge.
   const topSafeAreaHasRoom =
     process.env.EXPO_OS === "ios" && insets.top >= DYNAMIC_ISLAND_TOP_INSET;
-  const useBottomCorner = sideRegion.edge || !topSafeAreaHasRoom;
+  // The Duo's side column holds the camera: the pill sits beside it, in the free strip above the controls.
+  const besideCamera = sideRegion.edge;
+  const useBottomCorner = !besideCamera && !topSafeAreaHasRoom;
   return (
     <View
       pointerEvents="none"
@@ -898,8 +917,8 @@ function DevelopmentIndicator() {
         ...(useBottomCorner
           ? { bottom: tabBarInsets.contentBottomInset + 4, left: 12 }
           : {
-              right: sideInsets.right + 12,
-              top: insets.top - indicatorHeight - 4,
+              right: besideCamera ? 4 : sideInsets.right + 12,
+              ...(besideCamera ? { bottom: 8 } : { top: insets.top - indicatorHeight - 4 }),
             }),
         zIndex: 10,
       }}

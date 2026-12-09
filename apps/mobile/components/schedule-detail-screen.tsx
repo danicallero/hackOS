@@ -1,4 +1,6 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { roleAudienceId } from "@hackos/shared/schedule-form";
+import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
+import { HeaderHeightContext } from "expo-router/react-navigation";
 import Stack from "expo-router/stack";
 import {
   Children,
@@ -6,96 +8,128 @@ import {
   isValidElement,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AppRefreshControl } from "@/components/app-refresh-control";
-import { AvatarRow } from "@/components/avatar-row";
-import { FloatingBackButton } from "@/components/floating-back-button";
-import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
 import {
-  AndroidDetailHeader,
-  EmptyState,
-  LegacyHeaderIconButton,
-  useAndroidDetailHeaderInset,
-} from "@/components/native-ui";
+  Alert,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useColorScheme,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import Animated, {
+  FadeInDown,
+  FadeOut,
+  useAnimatedStyle,
+  useSharedValue,
+} from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { type ActivityAction, ActivityActions } from "@/components/activity-actions";
+import { ActivityBackdrop, ActivityHero, washSurface } from "@/components/activity-hero";
+import { ActivityStatus } from "@/components/activity-status";
+import { AppRefreshControl } from "@/components/app-refresh-control";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { MarkdownText } from "@/components/markdown-text";
+import { EmptyState } from "@/components/native-ui";
+import { SectionTitle } from "@/components/page-section";
+import { PANE_BLEED_OVERSHOOT, PaneNativeStack } from "@/components/pane-native-stack";
 import { PersonAvatar } from "@/components/person-avatar";
+import { ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import {
   ScheduleFormModal,
   scheduleItemToForm,
   scheduleItemToTranslations,
 } from "@/components/schedule-form-modal";
+import { SideBleed } from "@/components/side-bleed";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { SymbolView } from "@/components/symbol";
+import { TitledGlassSheet } from "@/components/titled-glass-sheet";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
+import { planActivityActions } from "@/lib/activity-action-plan";
+import { addActivityToCalendar } from "@/lib/activity-calendar";
 import { eventZoneHint, formatEventTime, useEventTimeZone } from "@/lib/event-time";
+import { useBookCrease } from "@/lib/fold-region";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { safeBack } from "@/lib/navigation";
+import type { PaneBarItem } from "@/lib/pane-header-items";
 import { seedCompanies, seedPeople } from "@/lib/profile-seed";
+import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import {
   type AdminScheduleItem,
   collapseBlankLines,
   fetchAdminSchedule,
   fetchPublicSchedule,
+  fetchScheduleAudienceRoles,
   resolveScheduleText,
   SCHEDULE_FRESH_MS,
   SCHEDULE_POLL_MS,
-  type ScheduleAudience,
   type ScheduleInput,
   type ScheduleOwner,
-  scheduleDurationLabel,
+  scheduleLiveStatus,
   scheduleTypeLabel,
   updateScheduleItem,
   upsertScheduleItem,
 } from "@/lib/schedule";
-import { canManageSchedule, canReadFullSchedule } from "@/lib/tabs";
+import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
+import { canManageSchedule, canReadFullSchedule, canScanActivities } from "@/lib/tabs";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { useRsvpAttending } from "@/lib/use-rsvp-attending";
-import { itemCategory, useScheduleNotifications } from "@/lib/use-schedule-notifications";
+import { useScheduleNotifications } from "@/lib/use-schedule-notifications";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
-import { colors, radius, space, type } from "@/theme";
+import { useSideInsets } from "@/lib/vertical-bar-edge";
+import { listDetailLayout } from "@/lib/window-size";
+import { colors, motion, radius, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
 import { useParticipantLayout } from "@/theme/layout-participant";
+import { PANE_BAR_INSET } from "@/theme/screen-title";
 
 const CONTENT_PADDING = 20;
 const OWNER_AVATAR = 36;
-const sectionHeaderStyle = {
-  color: colors.secondaryLabel,
-  fontSize: type.footnote.fontSize,
-  fontWeight: "600" as const,
-  ...noTextShadow,
-  textTransform: "uppercase" as const,
-};
+const TITLE_PADDING = space.sm;
+/** Scroll distance the large title must move back before the bar's compact title and Edit leave. */
+const TITLE_HYSTERESIS = 8;
+/** The staff sheet's grabber and title, which scrolled content passes under. */
 
 /**
  * One schedule item. As a route it owns its native header; `embedded` (the detail pane of a
  * two-pane Schedule on an expanded window) draws a plain title row instead and has no back.
  */
-/** Symbol size and slot width of a native bar action grouped with another, as in the Schedule bar. */
-const NATIVE_BAR_ICON_SIZE = 22;
+/** Slot width of a native bar action grouped with another, as in the Schedule bar. */
 const NATIVE_BAR_GROUP_WIDTH = 50;
 
 export function ScheduleDetailScreen({
   id: idProp,
   embedded = false,
+  columnMaxWidth,
   editSignal = 0,
   onScrollOffset,
   topInset = 0,
+  nativePane: nativePaneProp = false,
+  barItems,
 }: {
   id?: string;
   embedded?: boolean;
+  /** Embedded: the content column's width; the page wash still fills the pane. */
+  columnMaxWidth?: number;
   /** Bumped by the host (the side-column pencil) to open the editor. */
   editSignal?: number;
   /** Embedded: reports the scroll offset so the host can fade in its top band. */
   onScrollOffset?: (offset: number) => void;
   /** Embedded: the host's top band the content starts below. */
   topInset?: number;
+  /** Embedded on iOS: the pane is its own native stack, so its bar holds the actions and the collapsed title. */
+  nativePane?: boolean;
+  /** Embedded native pane: the host's own trailing bar items, after this screen's. */
+  barItems?: PaneBarItem[];
 }) {
   const params = useLocalSearchParams<{ id: string; title?: string }>();
   const id = idProp ?? params.id;
@@ -104,10 +138,13 @@ export function ScheduleDetailScreen({
   const router = useRouter();
   const { t, language } = useLocale();
   const { me } = useMeContext();
+  const side = useSideInsets();
   const insets = useSafeAreaInsets();
-  const androidHeaderInset = useAndroidDetailHeaderInset();
   const readable = useParticipantLayout("form");
-  const gutter = embedded ? CONTENT_PADDING : readable.gutter;
+  const tabBarBottomInset = useRouterTabBarBottomInset();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const crease = useBookCrease();
+  const twoPane = listDetailLayout(windowWidth, windowHeight, Platform.OS, crease).enabled;
   const canManage = canManageSchedule(me?.capabilities ?? []);
   const canReadFull = canReadFullSchedule(me?.capabilities ?? []);
   const focusedRef = useRef(false);
@@ -127,11 +164,35 @@ export function ScheduleDetailScreen({
   // iOS draws the large title in the content and the compact one in the bar once it scrolls under.
   const [titleBottom, setTitleBottom] = useState<number | null>(null);
   const [titleShown, setTitleShown] = useState(false);
+  const nativePane = embedded && nativePaneProp;
+  const [paneBarHeight, setPaneBarHeight] = useState(0);
+  // Where the content starts under the bar: the pane's own bar, or the route's native one.
+  const topBand = nativePane ? paneBarHeight : insets.top + 44;
+  const largeTitleInContent = !embedded || nativePane;
+  // The reminder starts as the page's own action and moves into the bar once it scrolls away.
+  const dark = useColorScheme() === "dark";
   const [adminItem, setAdminItem] = useState<AdminScheduleItem | null>(null);
   useEffect(() => {
     if (editSignal > 0) setEditing(true);
   }, [editSignal]);
   const [refreshing, setRefreshing] = useState(false);
+  const [staffOpen, setStaffOpen] = useState(false);
+  // Unfolding while on this screen: the Schedule shows the list beside this activity instead. A sheet
+  // or form over the detail would be dismissed with it, so the hop waits until the detail is
+  // focused again with nothing open, and still lands then.
+  const focused = useIsFocused();
+  useEffect(() => {
+    if (embedded || !twoPane || !id || !focused || editing || staffOpen) return;
+    router.dismissTo({
+      pathname: "/(tabs)/schedule",
+      params: { select: String(id), selectNonce: String(Date.now()) },
+    });
+  }, [embedded, twoPane, id, focused, editing, staffOpen, router]);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 5_000);
+    return () => clearInterval(timer);
+  }, []);
 
   async function onRefresh() {
     setRefreshing(true);
@@ -150,6 +211,18 @@ export function ScheduleDetailScreen({
       };
     }, [load, loadIfStale]),
   );
+
+  const deletedId = useRef<number | null>(null);
+  const leaveDeleted = useCallback(() => {
+    const id = deletedId.current;
+    if (id === null) return;
+    deletedId.current = null;
+    setAdminItem(null);
+    setData((current) => current?.filter((candidate) => candidate.id !== id) ?? current);
+    if (!embedded) safeBack(router, "/(tabs)/schedule");
+  }, [embedded, router, setData]);
+  // Going back while the editor's route is still up would only close the editor.
+  useFocusEffect(leaveDeleted);
 
   useEffect(() => {
     void notifications.load();
@@ -191,7 +264,6 @@ export function ScheduleDetailScreen({
   // this screen keeps reading plain item.title/item.description unchanged.
   const item = rawItem ? { ...rawItem, ...resolveScheduleText(rawItem, language) } : null;
   const reminderOn = item && notifications.ready ? notifications.isEntrySubscribed(item) : null;
-  const usesCustomAndroidHeader = process.env.EXPO_OS === "android";
   const glassAvailable = isRealLiquidGlassAvailable();
 
   async function saveEdit(
@@ -207,6 +279,13 @@ export function ScheduleDetailScreen({
     setData((current) => upsertScheduleItem(current, updated));
     setEditing(false);
   }
+  function finishDelete(id: number) {
+    setEditing(false);
+    deletedId.current = id;
+    // Android's editor is a modal over this screen; on iOS it is a route still on top of it.
+    if (embedded || process.env.EXPO_OS !== "ios") leaveDeleted();
+  }
+
   // The admin endpoint returns the canonical columns too. Resolve its
   // translated fields before using it for the staff detail view (H50).
   const detailItem = adminItem
@@ -226,9 +305,21 @@ export function ScheduleDetailScreen({
     seedCompanies(companies ?? []);
   }, [speakers, companies]);
   const staffItem = adminItem ?? (item?.notes !== undefined ? item : null);
-  const staffOnly = (staffItem?.audiences ?? []).length === 0;
-  const showStaffVisibility = Boolean(staffItem && !staffOnly);
-  const showStaffPublishAt = staffItem?.visibility === "hidden" && !staffOnly;
+  const hasStaffItem = staffItem !== null && staffItem !== undefined;
+  const [audienceRoles, setAudienceRoles] = useState<{ id: number; name: string }[]>([]);
+  useEffect(() => {
+    if (!staffOpen || !hasStaffItem) return;
+    let cancelled = false;
+    void fetchScheduleAudienceRoles()
+      .then((roles) => {
+        if (!cancelled) setAudienceRoles(roles);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [staffOpen, hasStaffItem]);
+  const showStaffPublishAt = staffItem?.visibility === "hidden";
   const eventZone = useEventTimeZone();
   const zoneHint = eventZoneHint(language, eventZone);
   const startsAt = detailItem ? new Date(detailItem.startsAt) : null;
@@ -245,138 +336,210 @@ export function ScheduleDetailScreen({
   // The title is centered in the space between the back circle and the actions, which are one
   // or two buttons wide depending on the account's permissions.
   const hasEditAction = canManage && glassAvailable;
+  const barReminder = titleShown && reminderOn !== null;
   const actionsWidth =
-    (reminderOn !== null ? (hasEditAction ? NATIVE_BAR_GROUP_WIDTH : 44) : 0) +
+    (barReminder ? (hasEditAction ? NATIVE_BAR_GROUP_WIDTH : 44) : 0) +
     (hasEditAction ? NATIVE_BAR_GROUP_WIDTH : 0);
-  const titleStart = 16 + 44 + 12;
-  const titleEnd = 16 + actionsWidth + 12;
+  // The native bar holds the back button and the actions: the title sits between them, inside the side column.
+  const titleStart = 16 + 44 + 12 + (embedded ? 0 : side.left);
+  const titleEnd = 16 + actionsWidth + 12 + (embedded ? 0 : side.right);
   const shownTitle = item?.title ?? knownTitle ?? t("scheduleDetails");
+  const companyItems = (detailItem?.enterprises ?? []).map((company) => ({
+    key: String(company.id),
+    name: company.name,
+    uri: company.logoUrl,
+    href: `/companies/${company.id}` as const,
+  }));
   const time =
     startsAt && endsAt
-      ? `${formatEventTime(startsAt, language, clock, eventZone)} – ${formatEventTime(endsAt, language, clock, eventZone)}${zoneHint ? ` ${zoneHint}` : ""}`
-      : null;
+      ? [
+          `${formatEventTime(startsAt, language, clock, eventZone)} – ${formatEventTime(endsAt, language, clock, eventZone)}`,
+          zoneHint,
+        ]
+          .filter(Boolean)
+          .join(", ")
+      : "";
 
-  return (
+  const live = detailItem ? scheduleLiveStatus(detailItem, now, t) : null;
+  const status = live ? `${live.label} ${live.time}` : null;
+  const scanActivityId =
+    detailItem?.requiresScan && canScanActivities(me?.capabilities ?? [])
+      ? detailItem.activityId
+      : null;
+  const hasStaffSheet = Boolean(staffItem || detailItem?.contactNote || detailItem?.owners?.length);
+  const staffSheetTitle = t(staffItem ? "scheduleStaffInformation" : "scheduleOwnersLabel");
+
+  const plan = detailItem
+    ? planActivityActions({
+        now,
+        startsAt: detailItem.startsAt,
+        endsAt: detailItem.endsAt,
+        reminderOn,
+        canScan: Boolean(scanActivityId),
+        canEdit: canManage,
+        hasStaffSheet,
+      })
+    : [];
+  const actions = plan.flatMap(({ key, primary }): ActivityAction[] => {
+    if (!item) return [];
+    const base = { key, primary };
+    if (key === "reminder")
+      return [
+        {
+          ...base,
+          icon: reminderOn ? "bell.fill" : "bell",
+          label: t(reminderOn ? "scheduleReminderSet" : "scheduleRemindMe"),
+          accessibilityLabel: t(reminderOn ? "scheduleReminderOn" : "scheduleReminderOff", {
+            name: item.title,
+          }),
+          selected: Boolean(reminderOn),
+          onPress: () => void notifications.toggleEntry(item),
+        },
+      ];
+    if (key === "calendar")
+      return [
+        {
+          ...base,
+          icon: "calendar.badge.plus",
+          label: t("scheduleCalendarAction"),
+          accessibilityLabel: t("scheduleAddToCalendar"),
+          onPress: () =>
+            void addActivityToCalendar(item)
+              .then((opened) => {
+                if (!opened) Alert.alert(t("scheduleCalendarError"), t("scheduleCalendarUpdate"));
+              })
+              .catch((cause) =>
+                Alert.alert(
+                  t("scheduleCalendarError"),
+                  cause instanceof Error ? cause.message : undefined,
+                ),
+              ),
+        },
+      ];
+    if (key === "edit")
+      return [
+        {
+          ...base,
+          icon: "pencil",
+          label: t("edit"),
+          accessibilityLabel: t("scheduleEdit"),
+          onPress: () => setEditing(true),
+        },
+      ];
+    if (key === "scanner")
+      return [
+        {
+          ...base,
+          icon: "wave.3.right",
+          label: t("scheduleScannerAction"),
+          onPress: () =>
+            router.push({ pathname: "/activities/[id]", params: { id: String(scanActivityId) } }),
+        },
+      ];
+    return [
+      {
+        ...base,
+        icon: staffItem ? "person.badge.key" : "person.crop.circle",
+        label: t(staffItem ? "scheduleStaffAction" : "scheduleContactAction"),
+        onPress: () => setStaffOpen(true),
+      },
+    ];
+  });
+
+  // Native pane: the list pane's own bar composition (fixed scroll header, soft edge blur) so both
+  // bars sit at the same height. The compact title is its leading item once the large one has
+  // scrolled away; Edit joins it faded in, the reminder stays on its tile, so the bar never overflows.
+  // The pane overshoots the reported column by `PANE_BLEED_OVERSHOOT` (see PaneNativeStack).
+  const bleed = nativePane ? side.right : 0;
+  // The mark scrolls with the content but is drawn in the pane-wide backdrop, so it reaches the same edges as the wash.
+  const heroScroll = useSharedValue(0);
+  const heroStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -heroScroll.value }] }));
+  const bleedPadding = bleed > 0 ? bleed + PANE_BLEED_OVERSHOOT : 0;
+  const [titleEverShown, setTitleEverShown] = useState(false);
+  useEffect(() => {
+    if (titleShown) setTitleEverShown(true);
+  }, [titleShown]);
+  const paneRootOptions = useMemo(
+    () => ({
+      // Until the large title first scrolls away the bar's title is blank, so none shows through it.
+      ...fixedScrollHeaderOptions(titleEverShown ? shownTitle : " "),
+      // Mounted with the pencil once the large title scrolls away; the system animates the item in.
+      // A Reanimated opacity inside a native bar item never left 0, so the title stayed invisible.
+      unstable_headerLeftItems: () =>
+        titleShown
+          ? [
+              {
+                type: "custom" as const,
+                element: (
+                  <Text
+                    accessibilityRole="header"
+                    ellipsizeMode="tail"
+                    numberOfLines={1}
+                    style={{ ...type.body, color: colors.label, fontWeight: "600" }}
+                  >
+                    {shownTitle}
+                  </Text>
+                ),
+                hidesSharedBackground: true,
+              },
+            ]
+          : [],
+      // Edit joins the bar as a real glass item once its tile scrolls away (a native item cannot take
+      // a wrapper without losing its glass, so the system animates it in). The reminder stays on its tile:
+      // the host's alerts bell already sits in the bar or the system column, and two bells confuse.
+      unstable_headerRightItems: () => [
+        ...(item && hasEditAction && titleShown
+          ? [
+              {
+                type: "button" as const,
+                label: t("scheduleEdit"),
+                accessibilityLabel: t("scheduleEdit"),
+                icon: { type: "sfSymbol" as const, name: "pencil" as const },
+                onPress: () => setEditing(true),
+              },
+            ]
+          : []),
+        ...(barItems ?? []),
+        // The bar runs under the column too: a trailing gap keeps its actions out of it.
+        ...(bleedPadding > 0
+          ? [{ type: "spacing" as const, spacing: bleedPadding - PANE_BAR_INSET }]
+          : []),
+      ],
+    }),
+    [barItems, bleedPadding, hasEditAction, item, shownTitle, t, titleEverShown, titleShown],
+  );
+  // With a system column the pane runs under it; its content stays clear of it.
+
+  const pane = (
     <>
-      {embedded ? null : usesCustomAndroidHeader ? (
-        <AndroidDetailHeader
-          title={item?.title ?? knownTitle ?? t("scheduleDetails")}
-          onBack={() => safeBack(router, "/(tabs)/schedule")}
-          trailing={
-            item && reminderOn !== null ? (
-              <GlassView
-                colorScheme="auto"
-                glassEffectStyle="regular"
-                isInteractive
-                style={{ borderRadius: radius.full, height: 44, width: 44 }}
-              >
-                <LegacyHeaderIconButton
-                  accessibilityLabel={t(reminderOn ? "scheduleReminderOn" : "scheduleReminderOff", {
-                    name: item.title,
-                  })}
-                  accessibilityState={{ selected: reminderOn }}
-                  icon={reminderOn ? "bell.fill" : "bell"}
-                  tintColor={reminderOn ? colors.accent : colors.label}
-                  onPress={() => void notifications.toggleEntry(item)}
-                />
-              </GlassView>
-            ) : null
-          }
-        />
-      ) : (
-        <Stack.Screen
-          options={{
-            // No native bar: it moved its items while the card was dragged back, and once it
-            // held a title it took the touches of the buttons drawn over it. The screen draws
-            // its own back, actions, title and top blur.
-            headerShown: false,
-          }}
-        />
-      )}
-      {!embedded && !usesCustomAndroidHeader ? (
-        <>
-          {titleShown ? <TopEdgeBlur height={insets.top + 44 + 8} /> : null}
-          <FloatingBackButton onPress={() => safeBack(router, "/(tabs)/schedule")} />
-          {item && (reminderOn !== null || (canManage && glassAvailable)) ? (
-            <GlassView
-              colorScheme="auto"
-              glassEffectStyle="regular"
-              isInteractive
-              style={{
-                alignItems: "center",
-                borderRadius: radius.full,
-                flexDirection: "row",
-                height: 44,
-                position: "absolute",
-                right: 16,
-                top: insets.top,
-                zIndex: 10,
-              }}
-            >
-              {reminderOn !== null ? (
-                <LegacyHeaderIconButton
-                  accessibilityLabel={t(reminderOn ? "scheduleReminderOn" : "scheduleReminderOff", {
-                    name: item.title,
-                  })}
-                  accessibilityState={{ selected: reminderOn }}
-                  icon={reminderOn ? "bell.fill" : "bell"}
-                  iconSize={NATIVE_BAR_ICON_SIZE}
-                  weight="regular"
-                  width={canManage && glassAvailable ? NATIVE_BAR_GROUP_WIDTH : 44}
-                  tintColor={reminderOn ? colors.accent : colors.label}
-                  onPress={() => {
-                    if (notifications.savingKey !== itemCategory(item.id))
-                      void notifications.toggleEntry(item);
-                  }}
-                />
-              ) : null}
-              {canManage && glassAvailable ? (
-                <LegacyHeaderIconButton
-                  accessibilityLabel={t("scheduleEdit")}
-                  icon="pencil"
-                  iconSize={NATIVE_BAR_ICON_SIZE}
-                  weight="regular"
-                  width={NATIVE_BAR_GROUP_WIDTH}
-                  onPress={() => setEditing(true)}
-                />
-              ) : null}
-            </GlassView>
-          ) : null}
-        </>
+      {detailItem && embedded && !nativePane ? (
+        <SideBleed edge="right">
+          <ActivityBackdrop dark={dark} type={detailItem.type} />
+        </SideBleed>
       ) : null}
-      {!embedded && !usesCustomAndroidHeader && titleShown ? (
-        <Animated.View
-          entering={FadeIn.duration(150)}
-          pointerEvents="none"
-          style={{
-            alignItems: "center",
-            height: 44,
-            justifyContent: "center",
-            left: titleStart,
-            position: "absolute",
-            right: titleEnd,
-            top: insets.top,
-            zIndex: 5,
-          }}
-        >
-          <Text
-            accessibilityRole="header"
-            adjustsFontSizeToFit
-            minimumFontScale={0.8}
-            ellipsizeMode="tail"
-            numberOfLines={1}
-            style={{ ...type.body, color: colors.label, fontWeight: "600", textAlign: "center" }}
-          >
-            {shownTitle}
-          </Text>
-        </Animated.View>
+      {detailItem && !embedded ? (
+        <SideBleed>
+          <ActivityBackdrop dark={dark} type={detailItem.type} />
+        </SideBleed>
       ) : null}
       <ScrollView
+        testID="schedule-detail-scroll"
         contentInsetAdjustmentBehavior="never"
         onScroll={(event) => {
           const offset = event.nativeEvent.contentOffset.y;
-          if (embedded) onScrollOffset?.(offset);
-          else if (titleBottom !== null) setTitleShown(offset + insets.top + 44 > titleBottom);
+          if (nativePane) heroScroll.value = offset;
+          if (embedded && !nativePane) onScrollOffset?.(offset);
+          else {
+            // As the large title's own text leaves, not the padding under it.
+            // The title block is measured inside the content, below the bar's own padding.
+            if (titleBottom !== null) {
+              const crossed =
+                (nativePane ? offset : offset + topBand) - (titleBottom - TITLE_PADDING);
+              // Hysteresis: a scroll hovering at the threshold must not flip the bar items back and forth.
+              if (crossed > 0) setTitleShown(true);
+              else if (crossed < -TITLE_HYSTERESIS) setTitleShown(false);
+            }
+          }
         }}
         scrollEventThrottle={16}
         refreshControl={
@@ -384,84 +547,152 @@ export function ScheduleDetailScreen({
         }
         contentContainerStyle={{
           flexGrow: 1,
-          paddingBottom: 40,
+          paddingBottom: Math.max(40, tabBarBottomInset + 24),
           // Embedded in the two-pane layout the pane already bounds the column.
-          ...(embedded ? { paddingHorizontal: CONTENT_PADDING } : readable.content),
-          paddingTop: embedded
-            ? topInset + 8
-            : usesCustomAndroidHeader
-              ? androidHeaderInset
-              : insets.top + 44,
+          ...(nativePane
+            ? { paddingRight: bleedPadding }
+            : embedded
+              ? { paddingRight: side.right + 48 }
+              : { paddingLeft: side.left, paddingRight: side.right }),
+          paddingTop: nativePane ? topBand : embedded ? topInset + 8 : insets.top + 44,
         }}
-        style={{ backgroundColor: colors.background, flex: 1 }}
+        // The pane borders the system's side column: its wash and mark run under it.
+        style={{ flex: 1, marginRight: embedded && !nativePane ? -(side.right + 48) : 0 }}
       >
-        {!embedded && !usesCustomAndroidHeader ? (
-          <Text
-            accessibilityRole="header"
-            onLayout={(event) =>
-              setTitleBottom(event.nativeEvent.layout.y + event.nativeEvent.layout.height)
-            }
+        {detailItem && !nativePane ? <ActivityHero dark={dark} type={detailItem.type} /> : null}
+        {/* The wash and its mark belong to the whole pane; only the text is bounded. */}
+        <View
+          style={
+            embedded
+              ? {
+                  alignSelf: "flex-start",
+                  maxWidth: columnMaxWidth,
+                  paddingHorizontal: CONTENT_PADDING,
+                  width: "100%",
+                }
+              : readable.content
+          }
+        >
+          <View
+            // A native pane starts just under its own bar; the phone's hero padding would leave a band.
             style={{
-              ...type.largeTitle,
-              color: colors.label,
-              fontWeight: "700",
-              paddingBottom: 20,
-              paddingTop: 12,
+              paddingBottom: TITLE_PADDING,
+              paddingTop: nativePane ? space.sm : space.xxl * 2,
+            }}
+            onLayout={(event) => {
+              const { y, height } = event.nativeEvent.layout;
+              setTitleBottom(y + height);
             }}
           >
-            {shownTitle}
-          </Text>
-        ) : null}
-        <View style={{ gap: 8 }}>
-          <StaleDataBanner updatedAt={staleSince} />
-          {adminError && (editing || !adminItem) && canReadFull ? (
-            <RequestFeedback error={adminError} onRetry={() => void loadAdmin()} />
-          ) : null}
-          {notifications.error ? (
-            <RequestFeedback
-              error={notifications.error}
-              message={t("scheduleReminderError")}
-              onRetry={notifications.retry}
-              retrying={notifications.savingKey !== null}
-            />
-          ) : null}
-        </View>
-
-        {!item ? (
-          loading && !data ? (
-            <RequestFeedback loading />
-          ) : error && !data ? (
-            <RequestFeedback error={error} onRetry={() => void load()} />
-          ) : (
-            <EmptyState
-              icon="calendar.badge.exclamationmark"
-              title={t("scheduleDetails")}
-              description={t("scheduleItemUnavailable")}
-            />
-          )
-        ) : (
-          <View style={{ gap: 24 }}>
-            {detailItem?.description ? (
-              <View style={{ gap: 10 }}>
-                <Text style={sectionHeaderStyle}>{t("scheduleDescription")}</Text>
-                <Text
-                  selectable
-                  style={[
-                    noTextShadow,
-                    { color: colors.label, fontSize: type.callout.fontSize, lineHeight: 24 },
-                  ]}
-                >
-                  {collapseBlankLines(detailItem.description)}
+            <View style={{ gap: space.xxs }}>
+              {detailItem?.type ? (
+                <Text style={[noTextShadow, type.subhead, { color: colors.secondaryLabel }]}>
+                  {scheduleTypeLabel(detailItem.type, t)}
                 </Text>
-              </View>
+              ) : null}
+              {largeTitleInContent ? (
+                <Text accessibilityRole="header" style={[type.largeTitle, { color: colors.label }]}>
+                  {shownTitle}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+          <View style={{ gap: 8 }}>
+            <StaleDataBanner updatedAt={staleSince} />
+            {adminError && (editing || !adminItem) && canReadFull ? (
+              <RequestFeedback error={adminError} onRetry={() => void loadAdmin()} />
             ) : null}
+            {notifications.error ? (
+              <RequestFeedback
+                error={notifications.error}
+                message={t("scheduleReminderError")}
+                onRetry={notifications.retry}
+              />
+            ) : null}
+          </View>
 
-            {(detailItem?.speakers ?? []).length > 0 ? (
-              <View style={{ gap: 10 }}>
-                <Text style={sectionHeaderStyle}>{t("scheduleSpeakers")}</Text>
-                <View>
-                  <AvatarRow
-                    bleed={gutter}
+          {!item ? (
+            loading && !data ? (
+              <RequestFeedback loading />
+            ) : error && !data ? (
+              <RequestFeedback error={error} onRetry={() => void load()} />
+            ) : (
+              <EmptyState
+                icon="calendar.badge.exclamationmark"
+                title={t("scheduleDetails")}
+                description={t("scheduleItemUnavailable")}
+              />
+            )
+          ) : (
+            <View style={{ gap: 24 }}>
+              <View>
+                {companyItems.length === 1 ? (
+                  <ProfileRows compact kind="sponsor" items={companyItems} />
+                ) : null}
+                {startsAt && endsAt && date ? (
+                  <View
+                    accessible
+                    accessibilityLabel={[t("scheduleDate"), date, time, status]
+                      .filter(Boolean)
+                      .join(", ")}
+                    style={{ gap: space.xxs, paddingBottom: space.sm }}
+                  >
+                    <Text style={[noTextShadow, type.headline, { color: colors.secondaryLabel }]}>
+                      {date}
+                    </Text>
+                    <View style={{ alignItems: "baseline", flexDirection: "row", gap: space.sm }}>
+                      <Text
+                        selectable
+                        style={[
+                          noTextShadow,
+                          type.title3,
+                          {
+                            color: colors.label,
+                            fontVariant: ["tabular-nums"],
+                            fontWeight: "700",
+                          },
+                        ]}
+                      >
+                        {formatEventTime(startsAt, language, clock, eventZone)}
+                      </Text>
+                      <Text
+                        selectable
+                        style={[
+                          noTextShadow,
+                          type.body,
+                          { color: colors.secondaryLabel, fontVariant: ["tabular-nums"] },
+                        ]}
+                      >
+                        {`– ${formatEventTime(endsAt, language, clock, eventZone)}`}
+                      </Text>
+                    </View>
+                    {live ? <ActivityStatus {...live} /> : null}
+                    {zoneHint ? (
+                      <Text style={[noTextShadow, type.caption, { color: colors.secondaryLabel }]}>
+                        {zoneHint}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : null}
+              </View>
+
+              <ActivityActions actions={actions} />
+
+              {item.location ? (
+                <LocationSection heading={t("scheduleLocation")} location={item.location} />
+              ) : null}
+
+              {detailItem?.description ? (
+                <View style={{ gap: 10 }}>
+                  <SectionTitle>{t("scheduleDescription")}</SectionTitle>
+                  <MarkdownText>{detailItem.description}</MarkdownText>
+                </View>
+              ) : null}
+
+              {(detailItem?.speakers ?? []).length > 0 ? (
+                <View style={{ gap: space.xs }}>
+                  <SectionTitle>{t("scheduleSpeakers")}</SectionTitle>
+                  <ProfileRows
                     items={(detailItem?.speakers ?? []).map((speaker) => ({
                       key: String(speaker.userId),
                       userId: speaker.userId,
@@ -475,156 +706,190 @@ export function ScheduleDetailScreen({
                     }))}
                   />
                 </View>
-              </View>
-            ) : null}
-
-            {(detailItem?.enterprises ?? []).length > 0 ? (
-              <View style={{ gap: 10 }}>
-                <Text style={sectionHeaderStyle}>{t("scheduleCompanies")}</Text>
-                <View>
-                  <AvatarRow
-                    bleed={gutter}
-                    kind="sponsor"
-                    items={(detailItem?.enterprises ?? []).map((company) => ({
-                      key: String(company.id),
-                      name: company.name,
-                      uri: company.logoUrl,
-                      href: `/companies/${company.id}`,
-                    }))}
-                  />
-                </View>
-              </View>
-            ) : null}
-
-            <DetailCard title={t("scheduleInformation")}>
-              {date ? (
-                <IconInfoRow
-                  icon="calendar"
-                  label={t("scheduleDate")}
-                  title={date}
-                  detail={[time, scheduleDurationLabel(item, t)].filter(Boolean).join(" · ")}
-                />
               ) : null}
-              <IconInfoRow
-                icon="tag"
-                label={t("scheduleType")}
-                title={scheduleTypeLabel(item.type, t)}
+
+              {companyItems.length > 1 ? (
+                <View style={{ gap: space.xs }}>
+                  <SectionTitle>{t("scheduleCompanies")}</SectionTitle>
+                  <ProfileRows kind="sponsor" items={companyItems} />
+                </View>
+              ) : null}
+            </View>
+          )}
+        </View>
+      </ScrollView>
+    </>
+  );
+
+  const screenView = (
+    <>
+      {!embedded ? (
+        <>
+          {titleShown ? (
+            <TopEdgeBlur
+              height={insets.top + 44 + space.xxl}
+              backdrop={
+                detailItem ? <ActivityBackdrop dark={dark} type={detailItem.type} /> : undefined
+              }
+            />
+          ) : null}
+          {router.canGoBack() ? null : (
+            // A cold deep link has no history, so the native bar has no back to show.
+            <Stack.Toolbar placement="left">
+              <Stack.Toolbar.Button
+                icon="chevron.backward"
+                accessibilityLabel={t("back")}
+                onPress={() => safeBack(router, "/(tabs)/schedule")}
               />
-              {item.location ? (
-                <IconInfoRow
-                  icon="mappin.and.ellipse"
-                  label={t("scheduleLocation")}
-                  title={item.location}
-                />
-              ) : null}
-            </DetailCard>
-
-            {staffItem ? (
-              <>
-                <View style={{ gap: space.sm }}>
-                  {rsvp.error ? (
-                    <RequestFeedback error={rsvp.error} onRetry={() => void rsvp.load()} />
-                  ) : null}
-                  <DetailCard title={t("scheduleStaffInformation")}>
-                    <PlainInfoRow
-                      label={t("scheduleFilterAudience")}
-                      value={scheduleAudienceSummary(staffItem, t)}
-                    />
-                    {rsvp.count !== null ? (
-                      <PlainInfoRow label={t("scheduleRsvpAttending")} value={String(rsvp.count)} />
-                    ) : null}
-                    {!staffOnly && adminItem ? (
-                      <PlainInfoRow
-                        label={t("scheduleRequiresScanLabel")}
-                        value={adminItem.requiresScan ? t("yesLabel") : t("noLabel")}
-                      />
-                    ) : null}
-                    {showStaffVisibility ? (
-                      <PlainInfoRow
-                        label={t("scheduleVisibilityLabel")}
-                        value={staffItem.visibility === "shown" ? t("yesLabel") : t("noLabel")}
-                      />
-                    ) : null}
-                    {showStaffPublishAt ? (
-                      <PlainInfoRow
-                        label={t("schedulePublishAtLabel")}
-                        value={
-                          staffItem.publishAt
-                            ? formatEventTime(
-                                staffItem.publishAt,
-                                language,
-                                { dateStyle: "medium", timeStyle: "short" },
-                                eventZone,
-                              )
-                            : t("accountNotSet")
-                        }
-                      />
-                    ) : null}
-                  </DetailCard>
-                </View>
-
-                {staffItem.notes ? (
-                  <DetailTextSection label={t("scheduleNotesLabel")} value={staffItem.notes} />
-                ) : null}
-              </>
+            </Stack.Toolbar>
+          )}
+          <Stack.Toolbar placement="right">
+            {item && reminderOn !== null ? (
+              <Stack.Toolbar.Button
+                icon={reminderOn ? "bell.fill" : "bell"}
+                accessibilityLabel={t(reminderOn ? "scheduleReminderOn" : "scheduleReminderOff", {
+                  name: item.title,
+                })}
+                selected={reminderOn}
+                onPress={() => void notifications.toggleEntry(item)}
+              />
             ) : null}
+            {item && hasEditAction ? (
+              <Stack.Toolbar.Button
+                icon="pencil"
+                accessibilityLabel={t("scheduleEdit")}
+                onPress={() => setEditing(true)}
+              />
+            ) : null}
+          </Stack.Toolbar>
+        </>
+      ) : null}
+      {!embedded && titleShown ? (
+        <Animated.View
+          entering={FadeInDown.duration(motion.duration.base).withInitialValues({
+            transform: [{ translateY: space.sm }],
+          })}
+          exiting={FadeOut.duration(motion.duration.fast)}
+          pointerEvents="none"
+          style={{
+            alignItems: "flex-start",
+            height: 44,
+            justifyContent: "center",
+            left: titleStart,
+            position: "absolute",
+            right: titleEnd,
+            top: insets.top,
+            zIndex: 5,
+          }}
+        >
+          <Text
+            accessibilityRole="header"
+            ellipsizeMode="tail"
+            numberOfLines={1}
+            style={{ ...type.body, color: colors.label, fontWeight: "600" }}
+          >
+            {shownTitle}
+          </Text>
+        </Animated.View>
+      ) : null}
+      {nativePane ? <PaneBarHeight onChange={setPaneBarHeight} /> : null}
+      {nativePane ? (
+        pane
+      ) : (
+        <View style={{ backgroundColor: colors.background, flex: 1 }}>{pane}</View>
+      )}
 
-            {/* contactNote/owners: sent for sponsors too (public payload), so
+      {staffOpen ? (
+        <TitledGlassSheet title={staffSheetTitle} onClose={() => setStaffOpen(false)}>
+          {staffItem ? (
+            <>
+              <View style={{ gap: space.sm }}>
+                {rsvp.error ? (
+                  <RequestFeedback error={rsvp.error} onRetry={() => void rsvp.load()} />
+                ) : null}
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+                  <StatTile
+                    icon="person.2.fill"
+                    label={t("scheduleFilterAudience")}
+                    value={scheduleAudienceSummary(staffItem, audienceRoles, t)}
+                  />
+                  {rsvp.count !== null ? (
+                    <StatTile
+                      icon="checkmark.circle.fill"
+                      label={t("scheduleRsvpAttending")}
+                      value={String(rsvp.count)}
+                    />
+                  ) : null}
+                  {adminItem ? (
+                    <StatTile
+                      icon="qrcode"
+                      label={t("scheduleRequiresScanLabel")}
+                      value={adminItem.requiresScan ? t("yesLabel") : t("noLabel")}
+                    />
+                  ) : null}
+                  {staffItem.visibility ? (
+                    <StatTile
+                      icon="eye.fill"
+                      label={t("scheduleVisibilityLabel")}
+                      value={staffItem.visibility === "shown" ? t("yesLabel") : t("noLabel")}
+                    />
+                  ) : null}
+                  {showStaffPublishAt ? (
+                    <StatTile
+                      icon="clock.fill"
+                      label={t("schedulePublishAtLabel")}
+                      value={
+                        staffItem.publishAt
+                          ? formatEventTime(
+                              staffItem.publishAt,
+                              language,
+                              { dateStyle: "medium", timeStyle: "short" },
+                              eventZone,
+                            )
+                          : t("accountNotSet")
+                      }
+                    />
+                  ) : null}
+                </View>
+              </View>
+
+              {staffItem.notes ? (
+                <DetailTextSection label={t("scheduleNotesLabel")} value={staffItem.notes} />
+              ) : null}
+            </>
+          ) : null}
+
+          {/* contactNote/owners: sent for sponsors too (public payload), so
                 render straight off `detailItem` rather than gating behind
                 staffItem (staff-only), or sponsors never see the contact info
                 the API already sent them. */}
-            {detailItem?.contactNote ? (
-              <DetailTextSection
-                label={t("scheduleContactNoteLabel")}
-                value={detailItem.contactNote}
-              />
-            ) : null}
-            {detailItem?.owners ? (
-              <DetailCard title={t("scheduleOwnersLabel")}>
-                {detailItem.owners.length > 0 ? (
-                  detailItem.owners.map((owner) => <OwnerRow key={owner.id} owner={owner} />)
-                ) : (
-                  <Text
-                    style={[
-                      noTextShadow,
-                      {
-                        color: colors.secondaryLabel,
-                        fontSize: type.callout.fontSize,
-                        paddingVertical: space.md,
-                      },
-                    ]}
-                  >
-                    {t("scheduleOwnersEmpty")}
-                  </Text>
-                )}
-              </DetailCard>
-            ) : null}
-          </View>
-        )}
-      </ScrollView>
-
-      {!embedded && canManage && item && !glassAvailable ? (
-        <GlassView
-          glassEffectStyle="regular"
-          isInteractive
-          style={{
-            borderRadius: radius.full,
-            bottom: Math.max(16, insets.bottom),
-            height: 52,
-            position: "absolute",
-            right: 16,
-            width: 52,
-          }}
-        >
-          <Pressable
-            accessibilityLabel={t("scheduleEdit")}
-            accessibilityRole="button"
-            onPress={() => setEditing(true)}
-            style={{ alignItems: "center", flex: 1, justifyContent: "center" }}
-          >
-            <SymbolView name="pencil" tintColor={colors.accent} size={20} weight="semibold" />
-          </Pressable>
-        </GlassView>
+          {detailItem?.contactNote ? (
+            <DetailTextSection
+              label={t("scheduleContactNoteLabel")}
+              value={detailItem.contactNote}
+            />
+          ) : null}
+          {detailItem?.owners ? (
+            <DetailCard title={t("scheduleOwnersLabel")}>
+              {detailItem.owners.length > 0 ? (
+                detailItem.owners.map((owner) => <OwnerRow key={owner.id} owner={owner} />)
+              ) : (
+                <Text
+                  style={[
+                    noTextShadow,
+                    {
+                      color: colors.secondaryLabel,
+                      fontSize: type.callout.fontSize,
+                      paddingVertical: space.md,
+                    },
+                  ]}
+                >
+                  {t("scheduleOwnersEmpty")}
+                </Text>
+              )}
+            </DetailCard>
+          ) : null}
+        </TitledGlassSheet>
       ) : null}
 
       {editing && adminItem ? (
@@ -640,33 +905,53 @@ export function ScheduleDetailScreen({
           initialSpeakers={adminItem.speakers?.map(({ userId, name }) => ({ userId, name }))}
           initialEnterpriseIds={adminItem.enterprises?.map((company) => company.id)}
           onSaved={finishEditSave}
+          onDeleted={finishDelete}
           onSubmit={saveEdit}
         />
       ) : null}
     </>
   );
+  if (!nativePane) return screenView;
+  return (
+    <>
+      {/* Behind the pane stack, not inside it: the stack is inset from the divider and the window
+          edge, so a wash drawn in its screen would stop short of both. */}
+      {detailItem ? (
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <SideBleed edge="right">
+            <ActivityBackdrop dark={dark} type={detailItem.type} />
+            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, heroStyle]}>
+              <ActivityHero dark={dark} type={detailItem.type} />
+            </Animated.View>
+          </SideBleed>
+        </View>
+      ) : null}
+      <PaneNativeStack bleedRight={bleed} enabled rootOptions={paneRootOptions} transparent>
+        {screenView}
+      </PaneNativeStack>
+    </>
+  );
+}
+
+/** Reports the pane bar's height from inside the pane's own screen, where the context lives. */
+function PaneBarHeight({ onChange }: { onChange: (height: number) => void }) {
+  const height = useContext(HeaderHeightContext) ?? 0;
+  useEffect(() => onChange(height), [height, onChange]);
+  return null;
 }
 
 function scheduleAudienceSummary(
   item: Pick<AdminScheduleItem, "audiences">,
+  roles: { id: number; name: string }[],
   t: ReturnType<typeof useLocale>["t"],
 ): string {
-  if (item.audiences.length === 0) return t("scheduleStaffOnlyBadge");
-  return item.audiences.map((audience) => scheduleAudienceLabel(audience, t)).join(", ");
-}
-
-function scheduleAudienceLabel(
-  audience: ScheduleAudience,
-  t: ReturnType<typeof useLocale>["t"],
-): string {
-  switch (audience) {
-    case "participant":
-      return t("scheduleAudienceParticipant");
-    case "sponsor":
-      return t("scheduleAudienceSponsor");
-    case "mentor":
-      return t("scheduleAudienceMentor");
-  }
+  if (item.audiences.length === 0) return t("scheduleAudienceEveryone");
+  const names = item.audiences.flatMap((tag) => {
+    const id = roleAudienceId(tag);
+    const name = roles.find((role) => role.id === id)?.name;
+    return name ? [name] : [];
+  });
+  return names.length > 0 ? names.join(", ") : "…";
 }
 
 function ownerDisplayName(owner: ScheduleOwner): string {
@@ -677,7 +962,7 @@ function ownerDisplayName(owner: ScheduleOwner): string {
 function DetailTextSection({ label, value }: { label: string; value: string }) {
   return (
     <View style={{ gap: 10 }}>
-      <Text style={sectionHeaderStyle}>{label}</Text>
+      <SectionTitle>{label}</SectionTitle>
       <Text
         selectable
         style={[
@@ -696,10 +981,10 @@ function DetailCard({ title, children }: { title: string; children: ReactNode })
   const rows = Children.toArray(children);
   return (
     <View style={{ gap: space.sm }}>
-      <Text style={sectionHeaderStyle}>{title}</Text>
+      <SectionTitle>{title}</SectionTitle>
       <View
         style={{
-          backgroundColor: colors.surface,
+          backgroundColor: washSurface ?? colors.surface,
           borderCurve: "continuous",
           borderRadius: radius.container,
           paddingHorizontal: space.lg,
@@ -721,42 +1006,21 @@ function DetailCard({ title, children }: { title: string; children: ReactNode })
   );
 }
 
-/** A fact the icon already names; `label` is what VoiceOver calls it. */
-function IconInfoRow({
-  icon,
-  label,
-  title,
-  detail,
-}: {
-  icon: ComponentProps<typeof SymbolView>["name"];
-  label: string;
-  title: string;
-  detail?: string;
-}) {
+/** The place block: a heading over a hairline, the place's name large, the rest of the address quiet. */
+function LocationSection({ heading, location }: { heading: string; location: string }) {
+  const [name, ...rest] = location.split(",");
+  const address = rest.join(",").trim();
   return (
-    <View
-      accessible
-      accessibilityLabel={[label, title, detail].filter(Boolean).join(", ")}
-      style={{
-        alignItems: "center",
-        flexDirection: "row",
-        gap: space.md,
-        paddingVertical: space.md,
-      }}
-    >
-      <View style={{ alignItems: "center", width: OWNER_AVATAR }}>
-        <SymbolView accessible={false} name={icon} size={20} tintColor={colors.accent} />
-      </View>
-      <View style={{ flex: 1, gap: space.hair }}>
-        <Text selectable style={[noTextShadow, { ...type.body, color: colors.label }]}>
-          {title}
+    <View accessible accessibilityLabel={`${heading}, ${location}`} style={{ gap: space.sm }}>
+      <SectionTitle>{heading}</SectionTitle>
+      <View style={{ backgroundColor: colors.separator, height: StyleSheet.hairlineWidth }} />
+      <View style={{ gap: space.xxs, paddingTop: space.xs }}>
+        <Text selectable style={[noTextShadow, type.body, { color: colors.label }]}>
+          {(name ?? location).trim()}
         </Text>
-        {detail ? (
-          <Text
-            selectable
-            style={[noTextShadow, { ...type.compact, color: colors.secondaryLabel }]}
-          >
-            {detail}
+        {address ? (
+          <Text selectable style={[noTextShadow, type.subhead, { color: colors.secondaryLabel }]}>
+            {address}
           </Text>
         ) : null}
       </View>
@@ -799,38 +1063,35 @@ function OwnerRow({ owner }: { owner: ScheduleOwner }) {
   );
 }
 
-/** Label/value row inside a DetailCard. */
-function PlainInfoRow({ label, value }: { label: string; value: string }) {
+/** One staff fact, two to a row. */
+function StatTile({
+  icon,
+  label,
+  value,
+}: {
+  icon: ComponentProps<typeof SymbolView>["name"];
+  label: string;
+  value: string;
+}) {
   return (
     <View
       style={{
-        alignItems: "center",
-        flexDirection: "row",
-        gap: space.md,
-        justifyContent: "space-between",
-        paddingVertical: space.md,
+        backgroundColor: washSurface ?? colors.surface,
+        borderCurve: "continuous",
+        borderRadius: radius.container,
+        flexBasis: "45%",
+        flexGrow: 1,
+        gap: space.xxs,
+        maxWidth: "100%",
+        minWidth: 0,
+        padding: space.lg,
       }}
     >
-      <Text
-        selectable
-        style={[noTextShadow, { color: colors.secondaryLabel, fontSize: type.callout.fontSize }]}
-      >
-        {label}
-      </Text>
-      <Text
-        selectable
-        style={[
-          noTextShadow,
-          {
-            color: colors.label,
-            flexShrink: 1,
-            fontSize: type.callout.fontSize,
-            textAlign: "right",
-          },
-        ]}
-      >
+      <SymbolView accessible={false} name={icon} size={18} tintColor={colors.accent} />
+      <Text selectable style={[noTextShadow, type.headline, { color: colors.label }]}>
         {value}
       </Text>
+      <Text style={[noTextShadow, type.footnote, { color: colors.secondaryLabel }]}>{label}</Text>
     </View>
   );
 }

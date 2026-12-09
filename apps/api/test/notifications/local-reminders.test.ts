@@ -29,7 +29,7 @@ const LEAD = 15;
 async function dueItem(): Promise<{ id: number; startsAtMs: number }> {
   const { rows } = await pool.query(
     `INSERT INTO schedule (title, starts_at, ends_at, visibility, audiences)
-     VALUES ('Workshop', now() + interval '5 minutes', now() + interval '65 minutes', 'shown', ARRAY['participant'])
+     VALUES ('Workshop', now() + interval '5 minutes', now() + interval '65 minutes', 'shown', '{}')
      RETURNING id, starts_at`,
   );
   return { id: rows[0].id, startsAtMs: rows[0].starts_at.getTime() };

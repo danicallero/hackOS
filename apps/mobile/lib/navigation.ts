@@ -78,6 +78,19 @@ export const sheetPresentation = (
 };
 
 /**
+ * How much of the window a sheet route takes. A creator or editor is a whole-screen card; every
+ * other sheet is a card sized to its content, so a wide window (unfolded Duo, iPad) never
+ * stretches a few options across it.
+ */
+export const SHEET_SIZE = {
+  "/form-screen": "full",
+  "/form-sheet": "compact",
+  "/glass-sheet": "compact",
+} as const;
+
+export type SheetRoute = keyof typeof SHEET_SIZE;
+
+/**
  * H61-H67: the help desk's modal sheets (request form, categories picker) share
  * the help desk pages' header: transparent, inline title, soft scroll edge.
  */
@@ -97,7 +110,7 @@ export const helpSheetOptions = {
 export const transparentDetailHeaderOptions = {
   headerBackButtonDisplayMode: "minimal",
   headerBackButtonMenuEnabled: false,
-  headerBackTitle: "",
+  // Keep the previous page's name available to native pointer-hover labels.
   headerBlurEffect: "none",
   headerLargeTitle: false,
   headerShadowVisible: false,

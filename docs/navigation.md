@@ -232,8 +232,10 @@ hidden destinations stay routable:
   selection follows the pathname to Account.
 - **Operator** (any of `accredit:scan`, `presence:scan`, `activity:scan`, or
   the admin wildcard): the daily shift tools take the bar — schedule,
-  **Scanner** (NFC waves icon, with explicit camera fallback), Activities (`activity:scan` holders only) —
-  scanning must never sit behind an ellipsis. The separate
+  **Scanner** (NFC waves icon, with explicit camera fallback) —
+  scanning must never sit behind an ellipsis. Activity scanners open individual scanners from Schedule, where scannable items have an RFID indicator and filter. Schedule remains selected while an activity scanner is open; selecting it returns to the schedule. In the vertical side column
+  (foldable) the bar holds at most five direct destinations before its
+  overflow circle, however tall the window is. The separate
   **"Others" overflow selector** (only when more than five destinations)
   holds My Projects, Diary, Account, and any queue operations destination as pseudo-tabs. Account's
   Statistics destination is the staff operations hub for the person finder,
@@ -365,6 +367,9 @@ Every native Stack, including the root one that hosts `schedule/[id]` and
 `people/[id]`, spreads `nativeStackScreenOptions` from `lib/navigation.ts`
 (`headerBackButtonDisplayMode: "minimal"`). On iOS 26 a chevron-only back item
 is a circular Liquid Glass button; a back title widens it into a capsule.
+The previous route keeps its localized title so pointer hover can reveal where
+Back returns; do not override `headerBackTitle` with an empty string. A route's
+own compact title can stay hidden without erasing that return label.
 The long-press back menu is off (`headerBackButtonMenuEnabled: false`): it
 lists previous screens by title, and a detail pushed over the tab navigator
 would offer the route group's name, "(tabs)". So that name never surfaces,

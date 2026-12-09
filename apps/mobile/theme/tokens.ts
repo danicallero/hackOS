@@ -27,9 +27,13 @@ export const space = {
 export const radius = {
   chip: 10,
   control: 12,
-  container: 14,
+  container: 24,
   sheet: 22,
+  /** The top corners of a card that covers the whole screen. */
+  screen: 48,
   full: 999,
+  /** The card a code is held up on. */
+  pass: 40,
 } as const;
 
 /**
@@ -53,6 +57,9 @@ export const type = {
 export type TypeVariant = keyof typeof type;
 
 /** Durations (ms) and springs shared by every animation so motion feels related. */
+/** Gap between a sheet's corner and its round header control, so the control sits concentric with the corner. */
+export const CONTROL_INSET = 20;
+
 export const motion = {
   duration: { fast: 150, base: 250, slow: 400 },
   /** Interruptible spring for press, toggle and small layout changes. */

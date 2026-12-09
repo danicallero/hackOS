@@ -10,9 +10,44 @@ jest.mock("@/components/scanner-code-entry-actions", () =>
 );
 
 jest.mock("@/lib/use-nfc-supported", () => ({ useNfcSupported: () => true }));
+jest.mock("@/lib/image-tint", () => ({
+  prefetchImageTint: jest.fn(),
+  useImageBleed: () => false,
+  useImageTint: (uri: string | null | undefined) => ({
+    color: uri ? "#789" : null,
+    settled: true,
+    fromCache: true,
+  }),
+}));
+jest.mock("@/components/activity-hero", () => ({
+  ActivityBackdrop: ({ rich, dark }: { rich?: boolean; dark?: boolean }) => {
+    const { View } = require("react-native");
+    return (
+      <View
+        testID="person-operations-activity-backdrop"
+        accessibilityLabel={rich && dark ? "dark rich" : "standard"}
+      />
+    );
+  },
+  ActivityHero: ({ showSymbol }: { showSymbol?: boolean }) => {
+    const { View } = require("react-native");
+    return (
+      <View
+        testID="person-operations-activity-mesh"
+        accessibilityLabel={showSymbol === false ? "mesh-only" : "mesh-with-symbol"}
+      />
+    );
+  },
+}));
+jest.mock("@/components/top-edge-blur", () => ({
+  TopEdgeBlur: ({ height }: { height: number }) => {
+    const { View } = require("react-native");
+    return <View testID="person-operations-top-blur" style={{ height }} />;
+  },
+}));
 
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
-import { Alert, Platform } from "react-native";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import { Alert, Dimensions, Platform, StyleSheet } from "react-native";
 import { PersonOperationsScreen } from "@/components/person-operations-screen";
 import { apiFetch } from "@/lib/api";
 import { enqueueLocalScan, pendingScans } from "@/lib/scanner-db";
@@ -177,6 +212,8 @@ jest.mock("@/theme/colors", () => ({
 }));
 
 const originalOS = Platform.OS;
+const originalWindow = Dimensions.get("window");
+const originalScreen = Dimensions.get("screen");
 beforeEach(() => {
   Platform.OS = "android";
   mockPerson.badgeId = null;
@@ -186,11 +223,15 @@ beforeEach(() => {
   mockSyncState.sync.mockReset().mockResolvedValue(undefined);
   mockNfcVisible = false;
   mockQrCameraMountCount = 0;
+  mockNavigation.setOptions.mockClear();
   jest.mocked(submitScannerMutation).mockClear();
 });
-afterEach(() => {
+afterEach(async () => {
   Platform.OS = originalOS;
   jest.restoreAllMocks();
+  await act(async () => {
+    Dimensions.set({ window: originalWindow, screen: originalScreen });
+  });
 });
 
 it("links a manually entered code through the existing accreditation mutation", async () => {
@@ -221,6 +262,94 @@ it("mounts the QR camera only after the operator chooses QR", async () => {
 
   await act(() => mockMenuProps.onPressAction({ nativeEvent: { event: "qr" } }));
   expect(mockQrCameraMountCount).toBe(1);
+});
+
+it("keeps standalone profile content clear of the folded right column and centers its photo hero", async () => {
+  Platform.OS = "ios";
+  await renderMobile(<PersonOperationsScreen />, { insets: { right: 72 } });
+  await screen.findByRole("button", { name: "personLinkBadgeNfc" });
+
+  expect(screen.getByTestId("person-operations-backdrop")).toBeTruthy();
+  const windowWidth = Dimensions.get("window").width;
+  const bleed = StyleSheet.flatten(screen.getByTestId("person-operations-side-bleed").props.style);
+  expect(bleed).toMatchObject({
+    left: 0,
+    right: -(windowWidth + 72),
+    overflow: "hidden",
+  });
+  expect(screen.getByTestId("person-operations-scroll").props.contentContainerStyle).toMatchObject({
+    paddingLeft: 16,
+    paddingRight: 88,
+  });
+  const photoHero = screen.getByTestId("person-hero");
+  const heroFrame = StyleSheet.flatten(photoHero.parent?.props.style);
+  expect(heroFrame.marginStart - heroFrame.marginEnd).toBe(72);
+  expect(screen.getByTestId("person-operations-neutral-backdrop")).toBeTruthy();
+  await waitFor(() =>
+    expect(mockNavigation.setOptions).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: "Badge Tester", headerTitle: "" }),
+    ),
+  );
+});
+
+it("keeps the expanded embedded profile full width and preserves its photo hero", async () => {
+  Platform.OS = "ios";
+  await act(async () => {
+    Dimensions.set({
+      window: { ...originalWindow, width: 1180, height: 820 },
+      screen: { ...originalScreen, width: 1180, height: 820 },
+    });
+  });
+  await renderMobile(<PersonOperationsScreen embedded userId={21} topInset={72} />, {
+    insets: { right: 72 },
+  });
+  await screen.findByText("personPersonalData");
+  expect(await screen.findByRole("header", { name: "Badge Tester" })).toBeTruthy();
+  expect(mockNavigation.setOptions).not.toHaveBeenCalled();
+
+  const scroll = screen.getByTestId("person-operations-scroll");
+  expect(scroll.props.contentContainerStyle).toMatchObject({
+    alignSelf: "stretch",
+    maxWidth: undefined,
+    paddingLeft: 16,
+    paddingRight: 136,
+    width: "100%",
+  });
+  expect(StyleSheet.flatten(scroll.props.style)).toMatchObject({ marginRight: -120 });
+  const viewport = screen.getByTestId("person-operations-backdrop");
+  const sideBleed = screen.getByTestId("person-operations-side-bleed");
+  expect(sideBleed.parent).toBe(viewport);
+  expect(scroll.parent).toBe(viewport);
+  const photoHero = screen.getByTestId("person-operations-pane-hero");
+  expect(within(scroll).getByTestId("person-operations-pane-hero")).toBe(photoHero);
+  expect(StyleSheet.flatten(photoHero.parent?.props.style)).toMatchObject({
+    height: 0,
+    left: -16,
+    right: -136,
+    top: 0,
+  });
+  expect(screen.getByTestId("person-operations-neutral-backdrop")).toBeTruthy();
+  const backdropBleed = StyleSheet.flatten(sideBleed.props.style);
+  expect(backdropBleed).toMatchObject({ left: 0, right: -120, overflow: "hidden" });
+  expect(screen.queryByTestId("person-operations-top-blur")).toBeNull();
+
+  await act(async () => {
+    scroll.props.onScroll({
+      nativeEvent: {
+        contentOffset: { x: 0, y: 18 },
+        contentSize: { height: 1200, width: 390 },
+        layoutMeasurement: { height: 800, width: 390 },
+      },
+    });
+  });
+
+  const headerBleed = StyleSheet.flatten(
+    screen.getByTestId("person-operations-header-bleed").props.style,
+  );
+  expect(headerBleed).toMatchObject({ left: 0, right: -120 });
+  expect(screen.getByTestId("person-operations-top-blur").props.style).toMatchObject({
+    height: 72,
+  });
 });
 
 it("offers QR in the native iOS replacement dialog and retains the badge being revoked", async () => {

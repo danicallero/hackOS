@@ -16,7 +16,7 @@ persists each answer. Nothing here gates event access.
   email-link landing (`/applications/confirm`) ends with "Complete your profile
   and share that you're coming" and Start, which opens `/onboarding` (through
   sign-in when needed), beside a sample of the share card (Emilia Gaivota,
-  with the seagull's portrait). Confirming from My applications redirects to
+  with the seagull's portrait). Reopening a consumed confirmation link requires sign-in, then returns the owner to pending onboarding or Profile and account › Wallet when complete. A declined or expired spot instead explains that it cannot be confirmed and directs the person to the organizers. Confirming from My applications redirects to
   `/onboarding?next=/my-applications/:id` when steps are open
   (`onboardingAfterConfirm`), otherwise it stays on the application.
 - **Intro.** `/onboarding` without `?step=` opens "Let's finish setting up your

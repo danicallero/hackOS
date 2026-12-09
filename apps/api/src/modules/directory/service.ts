@@ -66,6 +66,8 @@ export interface DirectoryProject {
   kind: "project";
   id: number;
   name: string;
+  /** The published `challenges` this project takes part in. */
+  challengeIds: number[];
 }
 
 interface EntryRow {
@@ -202,7 +204,18 @@ function entrySql(profiles: string, mentorOnly = false): string {
                        WHERE ga.user_id = u.id AND p.show_github AND ${!mentorOnly}), '[]'::jsonb) AS socials,
          (p.share_cv AND COALESCE(fcv.key, p.cv_key) IS NOT NULL) AS has_cv,
          COALESCE((
-           SELECT jsonb_agg(jsonb_build_object('kind', 'project', 'id', sr.id, 'name', sr.name) ORDER BY sr.id)
+           SELECT jsonb_agg(jsonb_build_object('kind', 'project', 'id', sr.id, 'name', sr.name, 'challengeIds',
+                    COALESCE((
+                      SELECT jsonb_agg(c.id ORDER BY c.title, c.id)
+                        FROM challenges c
+                       WHERE c.visibility = 'visible' AND c.is_test_account = false
+                         AND c.event_key = current_edition()
+                         AND (EXISTS (SELECT 1 FROM project_challenges pc
+                                       WHERE pc.challenge_id = c.id AND pc.repo_id = sr.id)
+                           OR EXISTS (SELECT 1 FROM queue_entries qe
+                                       WHERE qe.challenge_id = c.id AND qe.repo_id = sr.id
+                                         AND qe.status NOT IN ('cancelled', 'disqualified')))
+                    ), '[]'::jsonb)) ORDER BY sr.id)
              FROM (${SHOWN_REPOS_SQL}) sr
          ), '[]'::jsonb) AS projects,
          COALESCE((
@@ -226,7 +239,7 @@ function entrySql(profiles: string, mentorOnly = false): string {
             WHERE ss.user_id = u.id AND ${!mentorOnly} AND s.event_key = current_edition()
               AND s.visibility = 'shown'
               AND (s.publish_at IS NULL OR s.publish_at <= now())
-              AND 'participant' = ANY (s.audiences)
+              AND cardinality(s.audiences) = 0
          ), '[]'::jsonb) AS activities,
          COALESCE((
            SELECT jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name, 'logoUrl', m.logo_url, 'logoNegativeUrl', m.logo_negative_url) ORDER BY m.sp_id)
@@ -251,7 +264,12 @@ const VISIBLE_WHERE = `
 /** `cvPath` differs for the owner's preview, which reads their own CV route. */
 function toEntry(row: EntryRow, cvPath = `/api/directory/${row.user_id}/cv`): DirectoryEntry {
   const userId = Number(row.user_id);
-  const projects = row.projects.map(({ kind, id, name }) => ({ kind, id: Number(id), name }));
+  const projects = row.projects.map(({ kind, id, name, challengeIds }) => ({
+    kind,
+    id: Number(id),
+    name,
+    challengeIds: challengeIds.map(Number),
+  }));
   return {
     userId,
     displayName: row.display_name,
@@ -325,7 +343,7 @@ async function sharedOnPublicSurface(
           WHERE ss.user_id = u.id AND s.visibility = 'shown'
             AND s.event_key = current_edition()
             AND (s.publish_at IS NULL OR s.publish_at <= now())
-            AND 'participant' = ANY (s.audiences))
+            AND cardinality(s.audiences) = 0)
        OR EXISTS (
          SELECT 1 FROM sponsors sp JOIN enterprises e ON e.id = sp.enterprise_id
           WHERE sp.user_id = u.id AND e.visibility = 'visible' AND e.event_key = current_edition()

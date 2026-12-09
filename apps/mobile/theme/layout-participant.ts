@@ -40,23 +40,26 @@ export function participantLayout(
   windowWidth: number,
   fontScale: number,
   kind: ContentKind,
+  /** The page has no leading native title to line up under (a sheet, an onboarding step). */
+  centered = false,
 ): ParticipantLayout {
   const gutter = screenGutter(windowWidth);
-  // Forms are narrowest; lists and grids use the whole window once it is expanded (a tablet or
-  // Mac window should not leave a third of the screen empty), the readable width before.
+  // Forms are narrowest. Single-column lists and details stay in the readable column: a row
+  // stretched across a tablet or Mac window parts its title from its trailing metadata. Only a
+  // grid, which adds columns instead of widening rows, uses the whole expanded window.
   const cap =
     kind === "form"
       ? FORM_MAX_WIDTH + gutter * 2
-      : kind === "detail"
-        ? readableContentWidth(windowWidth)
-        : windowSizeClass(windowWidth) === "expanded"
-          ? windowWidth
-          : readableContentWidth(windowWidth);
+      : kind === "grid" && windowSizeClass(windowWidth) === "expanded"
+        ? windowWidth
+        : readableContentWidth(windowWidth);
   const columnWidth = Math.min(windowWidth, cap);
   // A narrow form centered in an expanded window leaves the native title at the window edge and
   // the body in the middle of an empty canvas. There it starts at the leading edge, under the title.
   const alignSelf =
-    kind === "form" && windowSizeClass(windowWidth) === "expanded" ? "flex-start" : "center";
+    kind === "form" && !centered && windowSizeClass(windowWidth) === "expanded"
+      ? "flex-start"
+      : "center";
   const innerWidth = columnWidth - gutter * 2;
   return {
     columnWidth,
@@ -70,7 +73,10 @@ export function participantLayout(
 }
 
 /** The participant layout for the current window; re-renders on fold, rotate and resize. */
-export function useParticipantLayout(kind: ContentKind = "list"): ParticipantLayout {
+export function useParticipantLayout(
+  kind: ContentKind = "list",
+  centered = false,
+): ParticipantLayout {
   const { width, fontScale } = useWindowDimensions();
-  return participantLayout(width, fontScale, kind);
+  return participantLayout(width, fontScale, kind, centered);
 }

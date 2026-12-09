@@ -21,11 +21,13 @@ jest.mock("@premieroctet/react-native-wallet", () => ({
 jest.mock("expo-device", () => ({ deviceType: 1, DeviceType: { PHONE: 1 } }));
 jest.mock("expo-file-system", () => ({ File: jest.fn(), Paths: {} }));
 jest.mock("expo-sharing", () => ({}));
-jest.mock("react-native-qrcode-svg", () => {
+jest.mock("@/components/reveal-qr", () => {
   const ReactLib = require("react");
   const Native = require("react-native");
-  return ({ value }: { value: string }) =>
-    ReactLib.createElement(Native.Text, { testID: "wallet-qr" }, value);
+  return {
+    RevealQr: ({ value }: { value: string }) =>
+      ReactLib.createElement(Native.Text, { testID: "wallet-qr" }, value),
+  };
 });
 jest.mock("@/components/native-ui", () => {
   const ReactLib = require("react");

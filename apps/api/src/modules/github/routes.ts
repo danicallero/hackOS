@@ -197,14 +197,10 @@ export function registerGithubRoutes(app: FastifyInstance) {
         if (state.repoId == null) return back("cancelled");
         return reply.redirect(`${config.WEB_URL}/my-project/${state.repoId}`);
       }
-      let outcome: Awaited<ReturnType<typeof completeLink>>;
-      try {
-        outcome = await completeLink(userId, { ...q.query, code });
-      } catch (err) {
-        if (state.repoId != null || !(err instanceof AppError)) throw err;
-        q.log.warn({ err }, "GitHub account link failed");
-        return back("failed");
-      }
+      const outcome = await businessFailureAsNull(q.log, state, () =>
+        completeLink(userId, { ...q.query, code }),
+      );
+      if (!outcome) return back("failed");
       if (outcome.kind === "install") return reply.redirect(outcome.url);
       if (outcome.kind === "profile") return back("linked");
       return reply.redirect(`${config.WEB_URL}/my-project/${outcome.repoId}?github=select`);
@@ -402,6 +398,21 @@ export function registerGithubRoutes(app: FastifyInstance) {
   );
 }
 
+/** Null when an account-only link failed with a business error; the caller reports it on the page. */
+async function businessFailureAsNull<T>(
+  log: { warn: (obj: unknown, msg: string) => void },
+  state: { repoId?: number | null },
+  link: () => Promise<T>,
+): Promise<T | null> {
+  try {
+    return await link();
+  } catch (err) {
+    if (state.repoId != null || !(err instanceof AppError)) throw err;
+    log.warn({ err }, "GitHub account link failed");
+    return null;
+  }
+}
+
 /** Webhook lives in a scope that keeps the raw body for signature verification. */
 export async function registerGithubWebhook(app: FastifyInstance) {
   await app.register(async (scoped) => {
@@ -426,38 +437,46 @@ export async function registerGithubWebhook(app: FastifyInstance) {
         const raw = req.body as Buffer;
         if (!verifyWebhookSignature(raw, req.headers["x-hub-signature-256"] as string | undefined))
           throw new UnauthorizedError("Invalid webhook signature");
-        const event = req.headers["x-github-event"];
-        const payload = JSON.parse(raw.toString("utf8")) as WebhookPayload;
-        if (event === "installation" && payload.action === "deleted")
-          await removeInstallation(Number(payload.installation.id));
-        else if (event === "push" || event === "pull_request") {
-          const repoId = await repoForGithubId(Number(payload.repository?.id));
-          if (repoId != null) {
-            if (event === "push") {
-              await recordCommits(
-                pool,
-                repoId,
-                (payload.commits ?? []).map((c) => ({
-                  sha: c.id,
-                  login: c.author?.username ?? null,
-                  at: c.timestamp,
-                })),
-              );
-            } else {
-              const pr = payload.pull_request;
-              if (!pr) return reply.code(202).send({ ok: true });
-              await recordPull(pool, repoId, {
-                number: pr.number,
-                login: pr.user?.login ?? null,
-                state: pr.state,
-                mergedAt: pr.merged_at,
-                openedAt: pr.created_at,
-              });
-            }
-          }
-        }
+        await handleWebhookEvent(
+          req.headers["x-github-event"],
+          JSON.parse(raw.toString("utf8")) as WebhookPayload,
+        );
         return reply.code(202).send({ ok: true });
       },
     );
+  });
+}
+
+async function handleWebhookEvent(
+  event: string | string[] | undefined,
+  payload: WebhookPayload,
+): Promise<void> {
+  if (event === "installation") {
+    if (payload.action === "deleted") await removeInstallation(Number(payload.installation.id));
+    return;
+  }
+  if (event !== "push" && event !== "pull_request") return;
+  const repoId = await repoForGithubId(Number(payload.repository?.id));
+  if (repoId == null) return;
+  if (event === "push") {
+    await recordCommits(
+      pool,
+      repoId,
+      (payload.commits ?? []).map((c) => ({
+        sha: c.id,
+        login: c.author?.username ?? null,
+        at: c.timestamp,
+      })),
+    );
+    return;
+  }
+  const pr = payload.pull_request;
+  if (!pr) return;
+  await recordPull(pool, repoId, {
+    number: pr.number,
+    login: pr.user?.login ?? null,
+    state: pr.state,
+    mergedAt: pr.merged_at,
+    openedAt: pr.created_at,
   });
 }

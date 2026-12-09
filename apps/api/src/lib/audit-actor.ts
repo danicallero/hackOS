@@ -34,6 +34,42 @@ export function intrinsicAuditExecutor(
   return null;
 }
 
+const TOKEN_SOURCES: readonly string[] = ["email", "email_link", "link"];
+
+function fallbackActorKind(entry: AuditEntry, hasContext: boolean): AuditActorKind {
+  if (TOKEN_SOURCES.includes(entry.source ?? "")) return "token";
+  if (entry.source === "system" || (!hasContext && entry.actorId === null)) return "system";
+  return entry.actorId !== null ? "user" : "anonymous";
+}
+
+const SOURCE_BY_KIND: Partial<Record<AuditActorKind, string>> = {
+  system: "system",
+  device: "device",
+  token: "link",
+};
+
+function defaultSource(kind: AuditActorKind, hasContext: boolean): string {
+  return SOURCE_BY_KIND[kind] ?? (hasContext ? "web" : "admin");
+}
+
+function actorIdFor(
+  kind: AuditActorKind,
+  entry: AuditEntry,
+  sessionActor: number | null,
+): AuditEntry["actorId"] {
+  if (kind === "user") return sessionActor ?? entry.actorId;
+  return kind === "token" || kind === "device" ? entry.actorId : null;
+}
+
+function initiatedByFor(
+  entry: AuditEntry,
+  kind: AuditActorKind,
+  sessionActor: number | null,
+): AuditEntry["initiatedBy"] {
+  if (entry.initiatedBy !== undefined) return entry.initiatedBy;
+  return kind === "system" ? (entry.actorId ?? sessionActor) : null;
+}
+
 /**
  * H53: initiator, executor and subject are separate facts; never infer identity
  * from a target. A link or Wallet device acts with a credential issued to one
@@ -44,46 +80,12 @@ export function resolveAuditActor(entry: AuditEntry) {
   const identityFree = entry.ip === null && entry.userAgent === null;
   const sessionActor = context?.getActorId?.() ?? null;
   const intrinsic = intrinsicAuditExecutor(entry.entityType, entry.action);
-  const tokenSource = ["email", "email_link", "link"].includes(entry.source ?? "");
-  const kind: AuditActorKind =
-    intrinsic ??
-    entry.actorKind ??
-    (tokenSource
-      ? "token"
-      : entry.source === "system" || (!context && entry.actorId === null)
-        ? "system"
-        : entry.actorId !== null
-          ? "user"
-          : "anonymous");
-  const actorId =
-    kind === "user"
-      ? (sessionActor ?? entry.actorId)
-      : kind === "token" || kind === "device"
-        ? entry.actorId
-        : null;
-  const initiatedBy = identityFree
-    ? null
-    : entry.initiatedBy !== undefined
-      ? entry.initiatedBy
-      : kind === "system"
-        ? (entry.actorId ?? sessionActor)
-        : null;
+  const kind: AuditActorKind = intrinsic ?? entry.actorKind ?? fallbackActorKind(entry, !!context);
   return {
-    actorId,
+    actorId: actorIdFor(kind, entry, sessionActor),
     kind,
-    initiatedBy,
-    source:
-      intrinsic ??
-      entry.source ??
-      (kind === "system"
-        ? "system"
-        : kind === "device"
-          ? "device"
-          : kind === "token"
-            ? "link"
-            : context
-              ? "web"
-              : "admin"),
+    initiatedBy: identityFree ? null : initiatedByFor(entry, kind, sessionActor),
+    source: intrinsic ?? entry.source ?? defaultSource(kind, !!context),
     requestId: identityFree ? null : (context?.requestId ?? null),
   };
 }

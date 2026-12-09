@@ -57,52 +57,28 @@ export async function collectExportPrefixes(
   return rows.map((row) => `exports/${row.id}/`);
 }
 
-function emptyWalletArtifacts(): WalletArtifacts {
-  return { walletPassIds: [], googleWalletObjectIds: [], appleWalletPushTokens: [] };
-}
-
-export async function collectWalletArtifacts(
+export function collectWalletArtifacts(
   client: Queryable,
   userId: number,
 ): Promise<WalletArtifacts> {
-  const { rows } = await client.query<{
-    id: number;
-    google_object_id: string | null;
-    google_object_type: GoogleObjectType | null;
-    push_token: string | null;
-  }>(
-    `SELECT wp.id, wp.google_object_id, wp.google_object_type, wpd.push_token
-       FROM wallet_passes wp
-       LEFT JOIN wallet_pass_devices wpd ON wpd.pass_id = wp.id
-      WHERE wp.user_id = $1`,
-    [userId],
-  );
-  return {
-    walletPassIds: [...new Set(rows.map((row) => row.id))],
-    googleWalletObjectIds: [
-      ...new Map(
-        rows
-          .filter((row) => Boolean(row.google_object_id))
-          .map((row) => {
-            const objectId = row.google_object_id as string;
-            const objectType = row.google_object_type ?? "generic";
-            return [`${objectType}:${objectId}`, { objectId, objectType }];
-          }),
-      ).values(),
-    ],
-    appleWalletPushTokens: [
-      ...new Set(
-        rows.map((row) => row.push_token).filter((value): value is string => Boolean(value)),
-      ),
-    ],
-  };
+  return loadWalletArtifacts(client, "user", userId);
 }
 
 export async function collectWalletArtifactsByPassIds(
   client: Queryable,
   passIds: number[],
 ): Promise<WalletArtifacts> {
-  if (passIds.length === 0) return emptyWalletArtifacts();
+  if (passIds.length === 0) {
+    return { walletPassIds: [], googleWalletObjectIds: [], appleWalletPushTokens: [] };
+  }
+  return loadWalletArtifacts(client, "passes", passIds);
+}
+
+async function loadWalletArtifacts(
+  client: Queryable,
+  scope: "user" | "passes",
+  ids: number | number[],
+): Promise<WalletArtifacts> {
   const { rows } = await client.query<{
     id: number;
     google_object_id: string | null;
@@ -112,8 +88,8 @@ export async function collectWalletArtifactsByPassIds(
     `SELECT wp.id, wp.google_object_id, wp.google_object_type, wpd.push_token
        FROM wallet_passes wp
        LEFT JOIN wallet_pass_devices wpd ON wpd.pass_id = wp.id
-      WHERE wp.id = ANY($1::int[])`,
-    [passIds],
+      WHERE ${scope === "user" ? "wp.user_id = $1" : "wp.id = ANY($1::int[])"}`,
+    [ids],
   );
   return {
     walletPassIds: [...new Set(rows.map((row) => row.id))],
@@ -134,6 +110,14 @@ export async function collectWalletArtifactsByPassIds(
       ),
     ],
   };
+}
+
+async function pushPassUpdateIfRegistered(pushToken: string): Promise<void> {
+  try {
+    await sendApplePush(pushToken, PASS_TYPE_IDENTIFIER);
+  } catch (error) {
+    if (!(error instanceof ApplePushUnregisteredError)) throw error;
+  }
 }
 
 export async function invalidateWalletProviders(
@@ -144,12 +128,7 @@ export async function invalidateWalletProviders(
       await expireGoogleObject(object.objectId, object.objectType);
     }
     for (const pushToken of preparation.appleWalletPushTokens) {
-      try {
-        await sendApplePush(pushToken, PASS_TYPE_IDENTIFIER);
-      } catch (error) {
-        if (error instanceof ApplePushUnregisteredError) continue;
-        throw error;
-      }
+      await pushPassUpdateIfRegistered(pushToken);
     }
   } catch (error) {
     console.error("[removal] wallet provider cleanup failed", error);

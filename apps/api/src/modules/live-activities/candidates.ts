@@ -21,7 +21,7 @@ import type { Language } from "@hackos/shared/locale";
 import { pool, type Queryable } from "../../db/pool.js";
 import { isScopedEditionClosed } from "../../lib/edition.js";
 import { occupancyEstimate } from "../logistics/presence.js";
-import { attendeeScheduleAudiencesForUsers } from "../logistics/schedule.js";
+import { attendeeScheduleAudiencesForUsers, audienceReaches } from "../logistics/schedule.js";
 import {
   type AccreditationCounts,
   buildAccreditationLiveProps,
@@ -124,6 +124,62 @@ function usersAllowed(
   return [...users].filter(([, user]) => user.kinds.has(kind) && extra(user)).map(([id]) => id);
 }
 
+async function readKindPriority(db: Queryable): Promise<Map<LiveActivityConfigKind, number>> {
+  const { rows } = await db.query<{ kind: LiveActivityConfigKind; priority: number }>(
+    `SELECT kind, priority FROM live_activity_kind_settings ORDER BY priority, kind`,
+  );
+  const priority = new Map<LiveActivityConfigKind, number>();
+  for (const [index, row] of rows.entries()) priority.set(row.kind, index);
+  for (const [index, kind] of LIVE_ACTIVITY_CONFIG_KINDS.entries()) {
+    if (!priority.has(kind)) priority.set(kind, 1_000 + index);
+  }
+  return priority;
+}
+
+async function readUserFacts(db: Queryable, userIds: number[]): Promise<Map<number, UserFacts>> {
+  const users = new Map<number, UserFacts>();
+  if (userIds.length === 0) return users;
+  const { rows } = await db.query<{
+    id: number;
+    is_test_account: boolean;
+    kinds: LiveActivityConfigKind[] | null;
+    kind_order: LiveActivityConfigKind[] | null;
+    capabilities: string[] | null;
+    event_access: boolean;
+  }>(
+    `SELECT u.id, u.is_test_account,
+            (SELECT array_agg(DISTINCT kr.kind)
+               FROM user_roles ur
+               JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
+               JOIN live_activity_kind_roles kr ON kr.role_id = r.id
+               JOIN live_activity_kind_settings ks ON ks.kind = kr.kind AND ks.enabled
+              WHERE ur.user_id = u.id
+                AND (ur.event_key IS NULL OR ur.event_key = current_edition())
+                -- The user's own per-kind opt-out (preferences.ts).
+                AND NOT EXISTS (SELECT 1 FROM live_activity_kind_opt_outs o
+                                 WHERE o.user_id = u.id AND o.kind = kr.kind)) AS kinds,
+            (SELECT ko.kinds FROM live_activity_kind_orders ko
+              WHERE ko.user_id = u.id) AS kind_order,
+            (SELECT array_agg(uec.capability)
+               FROM user_effective_capabilities uec
+              WHERE uec.user_id = u.id AND uec.capability = ANY($2::text[])) AS capabilities,
+            EXISTS (SELECT 1 FROM user_event_access uea WHERE uea.user_id = u.id) AS event_access
+       FROM users u
+      WHERE u.id = ANY($1::int[]) AND u.account_state = 'active' AND u.anonymized_at IS NULL`,
+    [userIds, GATE_CAPABILITIES],
+  );
+  for (const row of rows) {
+    users.set(row.id, {
+      isTestAccount: row.is_test_account,
+      kinds: new Set(row.kinds ?? []),
+      order: row.kind_order,
+      capabilities: new Set(row.capabilities ?? []),
+      eventAccess: row.event_access,
+    });
+  }
+  return users;
+}
+
 export async function loadLiveActivityContext(
   userIds: number[],
   now: Date,
@@ -132,56 +188,8 @@ export async function loadLiveActivityContext(
   const { rows: settingsRows } = await db.query<{ max_concurrent: number }>(
     `SELECT max_concurrent FROM live_activity_settings WHERE id = 1`,
   );
-  const { rows: kindRows } = await db.query<{ kind: LiveActivityConfigKind; priority: number }>(
-    `SELECT kind, priority FROM live_activity_kind_settings ORDER BY priority, kind`,
-  );
-  const priority = new Map<LiveActivityConfigKind, number>();
-  for (const [index, row] of kindRows.entries()) priority.set(row.kind, index);
-  for (const [index, kind] of LIVE_ACTIVITY_CONFIG_KINDS.entries()) {
-    if (!priority.has(kind)) priority.set(kind, 1_000 + index);
-  }
-
-  const users = new Map<number, UserFacts>();
-  if (userIds.length > 0) {
-    const { rows } = await db.query<{
-      id: number;
-      is_test_account: boolean;
-      kinds: LiveActivityConfigKind[] | null;
-      kind_order: LiveActivityConfigKind[] | null;
-      capabilities: string[] | null;
-      event_access: boolean;
-    }>(
-      `SELECT u.id, u.is_test_account,
-              (SELECT array_agg(DISTINCT kr.kind)
-                 FROM user_roles ur
-                 JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
-                 JOIN live_activity_kind_roles kr ON kr.role_id = r.id
-                 JOIN live_activity_kind_settings ks ON ks.kind = kr.kind AND ks.enabled
-                WHERE ur.user_id = u.id
-                  AND (ur.event_key IS NULL OR ur.event_key = current_edition())
-                  -- The user's own per-kind opt-out (preferences.ts).
-                  AND NOT EXISTS (SELECT 1 FROM live_activity_kind_opt_outs o
-                                   WHERE o.user_id = u.id AND o.kind = kr.kind)) AS kinds,
-              (SELECT ko.kinds FROM live_activity_kind_orders ko
-                WHERE ko.user_id = u.id) AS kind_order,
-              (SELECT array_agg(uec.capability)
-                 FROM user_effective_capabilities uec
-                WHERE uec.user_id = u.id AND uec.capability = ANY($2::text[])) AS capabilities,
-              EXISTS (SELECT 1 FROM user_event_access uea WHERE uea.user_id = u.id) AS event_access
-         FROM users u
-        WHERE u.id = ANY($1::int[]) AND u.account_state = 'active' AND u.anonymized_at IS NULL`,
-      [userIds, GATE_CAPABILITIES],
-    );
-    for (const row of rows) {
-      users.set(row.id, {
-        isTestAccount: row.is_test_account,
-        kinds: new Set(row.kinds ?? []),
-        order: row.kind_order,
-        capabilities: new Set(row.capabilities ?? []),
-        eventAccess: row.event_access,
-      });
-    }
-  }
+  const priority = await readKindPriority(db);
+  const users = await readUserFacts(db, userIds);
 
   const ctx: LiveActivityContext = {
     now,
@@ -203,86 +211,115 @@ export async function loadLiveActivityContext(
   };
   // Multi-edition: nothing is live once the edition is closed, so the app gets
   // nothing and the worker ends what is open.
-  if (users.size === 0 || (await isScopedEditionClosed(db))) return ctx;
+  if (users.size > 0 && !(await isScopedEditionClosed(db))) await loadSections(ctx, db);
+  return ctx;
+}
 
+async function loadSections(ctx: LiveActivityContext, db: Queryable): Promise<void> {
+  const shared = sharedReads(db);
+  await loadQueueSection(ctx, db);
+  await loadScannerSection(ctx, db, shared);
+  await loadAttendeeSection(ctx, db);
+  await loadDeadlineSection(ctx, db);
+  await loadAccreditationSection(ctx, db, shared);
+}
+
+type SharedReads = {
+  presentCount: () => Promise<number>;
+  accreditationCounts: () => Promise<Map<boolean, AccreditationCounts>>;
+};
+
+/** Reads two sections may both need, made once per tick. */
+function sharedReads(db: Queryable): SharedReads {
   let occupancy: Promise<number> | undefined;
-  const presentCount = () => {
-    occupancy ??= occupancyEstimate({ actorId: null }).then((o) => o.presentCount);
-    return occupancy;
-  };
   // Staff activities (denominator) and the desk share one read per tick.
   let accreditation: Promise<Map<boolean, AccreditationCounts>> | undefined;
-  const accreditationCounts = () => {
-    accreditation ??= loadAccreditationCounts(db);
-    return accreditation;
+  return {
+    presentCount: () => {
+      occupancy ??= occupancyEstimate({ actorId: null }).then((o) => o.presentCount);
+      return occupancy;
+    },
+    accreditationCounts: () => {
+      accreditation ??= loadAccreditationCounts(db);
+      return accreditation;
+    },
   };
+}
 
-  // Queue (H38): only inside the judging window.
-  const queueUsers = usersAllowed(users, "queue");
+// Queue (H38): only inside the judging window.
+async function loadQueueSection(ctx: LiveActivityContext, db: Queryable): Promise<void> {
   ctx.judgingWindow = await readJudgingWindow(db);
-  if (ctx.judgingWindow.open) {
-    // Bounded: only these users, and myQueueStatus only for those with
-    // queue entries (participantQueueStatuses pre-checks).
-    for (const userId of queueUsers) {
-      ctx.queueStatuses.set(userId, await participantQueueStatuses(userId));
-    }
+  if (!ctx.judgingWindow.open) return;
+  // Bounded: only these users, and myQueueStatus only for those with
+  // queue entries (participantQueueStatuses pre-checks).
+  for (const userId of usersAllowed(ctx.users, "queue")) {
+    ctx.queueStatuses.set(userId, await participantQueueStatuses(userId));
   }
+}
 
-  // Staff meals and activities (H25, H26).
-  const scanners = usersAllowed(users, "activity", (u) =>
+// Staff meals and activities (H25, H26).
+async function loadScannerSection(
+  ctx: LiveActivityContext,
+  db: Queryable,
+  shared: SharedReads,
+): Promise<void> {
+  const scanners = usersAllowed(ctx.users, "activity", (u) =>
     hasCapability(u, CAPABILITIES.ACTIVITY_SCAN),
   );
-  if (scanners.length > 0) {
-    ctx.activities = await loadLiveScannableActivities(db);
-    if (ctx.activities.length > 0) {
-      ctx.scannedCounts = await loadScannedCounts(
-        ctx.activities.map((a) => a.id),
-        db,
-      );
-      // H24/H25: accredited people are the denominator of `scanned`.
-      if (ctx.activities.some((a) => now >= a.startsAt)) {
-        ctx.accreditationCounts = await accreditationCounts();
-      }
-    }
+  if (scanners.length === 0) return;
+  ctx.activities = await loadLiveScannableActivities(db);
+  if (ctx.activities.length === 0) return;
+  ctx.scannedCounts = await loadScannedCounts(
+    ctx.activities.map((a) => a.id),
+    db,
+  );
+  // H24/H25: accredited people are the denominator of `scanned`.
+  if (ctx.activities.some((a) => ctx.now >= a.startsAt)) {
+    ctx.accreditationCounts = await shared.accreditationCounts();
   }
+}
 
-  // Attendee schedule items (H59).
-  const attendees = usersAllowed(users, "attendee_activity");
-  if (attendees.length > 0) {
-    ctx.attendeeItems = await loadLiveAttendeeItems(db);
-    if (ctx.attendeeItems.length > 0) {
-      ctx.audiences = await attendeeScheduleAudiencesForUsers(attendees, db);
-    }
+// Attendee schedule items (H59).
+async function loadAttendeeSection(ctx: LiveActivityContext, db: Queryable): Promise<void> {
+  const attendees = usersAllowed(ctx.users, "attendee_activity");
+  if (attendees.length === 0) return;
+  ctx.attendeeItems = await loadLiveAttendeeItems(db);
+  if (ctx.attendeeItems.length > 0) {
+    ctx.audiences = await attendeeScheduleAudiencesForUsers(attendees, db);
   }
+}
 
-  // Submission deadline (H19, H20): participants with event access.
+// Submission deadline (H19, H20): participants with event access.
+async function loadDeadlineSection(ctx: LiveActivityContext, db: Queryable): Promise<void> {
   const participants = usersAllowed(
-    users,
+    ctx.users,
     "deadline",
     (u) => u.eventAccess && hasCapability(u, CAPABILITIES.QUEUE_STATUS),
   );
-  if (participants.length > 0) {
-    const timings = await readLiveActivityTimings(db);
-    ctx.deadlineClosingMinutes = timings.deadlineClosing;
-    ctx.deadline = await readDeadlineWindow(db, timings.deadlineLead);
-    if (ctx.deadline) ctx.submissions = await loadSubmissionFacts(participants, db);
-  }
+  if (participants.length === 0) return;
+  const timings = await readLiveActivityTimings(db);
+  ctx.deadlineClosingMinutes = timings.deadlineClosing;
+  ctx.deadline = await readDeadlineWindow(db, timings.deadlineLead);
+  if (ctx.deadline) ctx.submissions = await loadSubmissionFacts(participants, db);
+}
 
-  // Accreditation desk (H22, H24).
-  const accreditors = usersAllowed(users, "accreditation", (u) =>
+// Accreditation desk (H22, H24).
+async function loadAccreditationSection(
+  ctx: LiveActivityContext,
+  db: Queryable,
+  shared: SharedReads,
+): Promise<void> {
+  const accreditors = usersAllowed(ctx.users, "accreditation", (u) =>
     hasCapability(u, CAPABILITIES.ACCREDIT_SCAN),
   );
-  if (accreditors.length > 0) {
-    ctx.accreditation = await readAccreditationWindow(db);
-    if (ctx.accreditation) {
-      ctx.accreditationCounts = await accreditationCounts();
-      // The presence estimate covers real accounts only.
-      if (accreditors.some((id) => !users.get(id)?.isTestAccount)) {
-        ctx.inside = await presentCount();
-      }
-    }
+  if (accreditors.length === 0) return;
+  ctx.accreditation = await readAccreditationWindow(db);
+  if (!ctx.accreditation) return;
+  ctx.accreditationCounts = await shared.accreditationCounts();
+  // The presence estimate covers real accounts only.
+  if (accreditors.some((id) => !ctx.users.get(id)?.isTestAccount)) {
+    ctx.inside = await shared.presentCount();
   }
-  return ctx;
 }
 
 /**
@@ -297,86 +334,126 @@ export async function candidatesFor(
 ): Promise<Candidate[]> {
   const user = ctx.users.get(userId);
   if (!user) return [];
-  const { now } = ctx;
-  const out: Candidate[] = [];
-  const add = (kind: LiveActivityConfigKind, subject: string, props: LiveActivityProps) =>
-    out.push({
-      kind,
-      subject,
-      props,
-      priority: userKindRank(kind, ctx.priority.get(kind) ?? 1_000, user.order),
-    });
+  const found = [
+    ...activityCandidates(user, language, ctx),
+    ...attendeeCandidates(userId, user, language, ctx),
+    ...queueCandidates(userId, user, language, ctx),
+    ...accreditationCandidates(user, language, ctx),
+    ...deadlineCandidates(userId, user, language, ctx),
+  ];
+  const out = found.map(
+    (candidate): Candidate => ({
+      ...candidate,
+      priority: userKindRank(candidate.kind, ctx.priority.get(candidate.kind) ?? 1_000, user.order),
+    }),
+  );
+  // Stable: within a kind the insertion order above is kept.
+  return out.sort((a, b) => a.priority - b.priority);
+}
 
-  if (user.kinds.has("activity") && hasCapability(user, CAPABILITIES.ACTIVITY_SCAN)) {
-    for (const activity of ctx.activities) {
-      const scanned = ctx.scannedCounts.get(scannedKey(activity.id, user.isTestAccount)) ?? 0;
-      // Same H54 side as `scanned`; null when that side has no accounts.
-      const accredited = ctx.accreditationCounts.get(user.isTestAccount)?.accredited ?? null;
-      add(
-        "activity",
-        activityLiveActivitySubject(activity.id),
-        buildActivityLiveProps(activity, scanned, accredited, language, now),
-      );
-    }
-  }
+type Found = Omit<Candidate, "priority">;
 
-  if (user.kinds.has("attendee_activity")) {
-    const audiences = ctx.audiences.get(userId);
-    for (const item of ctx.attendeeItems) {
-      if (!audiences || !item.audiences.some((a) => audiences.has(a))) continue;
-      add(
-        "attendee_activity",
-        attendeeActivityLiveActivitySubject(item.id),
-        buildAttendeeActivityLiveProps(item, language, now),
-      );
-    }
-  }
+function activityCandidates(
+  user: UserFacts,
+  language: Language,
+  ctx: LiveActivityContext,
+): Found[] {
+  if (!user.kinds.has("activity") || !hasCapability(user, CAPABILITIES.ACTIVITY_SCAN)) return [];
+  return ctx.activities.map((activity) => {
+    const scanned = ctx.scannedCounts.get(scannedKey(activity.id, user.isTestAccount)) ?? 0;
+    // Same H54 side as `scanned`; null when that side has no accounts.
+    const accredited = ctx.accreditationCounts.get(user.isTestAccount)?.accredited ?? null;
+    return {
+      kind: "activity",
+      subject: activityLiveActivitySubject(activity.id),
+      props: buildActivityLiveProps(activity, scanned, accredited, language, ctx.now),
+    };
+  });
+}
 
-  if (user.kinds.has("queue")) {
-    const statuses = ctx.queueStatuses.get(userId);
-    const queue = statuses ? selectQueueLiveProps(statuses, language, now) : null;
-    if (queue) add("queue", QUEUE_LIVE_ACTIVITY_SUBJECT, queue);
-  }
+function attendeeCandidates(
+  userId: number,
+  user: UserFacts,
+  language: Language,
+  ctx: LiveActivityContext,
+): Found[] {
+  const audiences = ctx.audiences.get(userId);
+  if (!user.kinds.has("attendee_activity") || !audiences) return [];
+  return ctx.attendeeItems
+    .filter((item) => audienceReaches(item.audiences, audiences))
+    .map((item) => ({
+      kind: "attendee_activity",
+      subject: attendeeActivityLiveActivitySubject(item.id),
+      props: buildAttendeeActivityLiveProps(item, language, ctx.now),
+    }));
+}
 
+function queueCandidates(
+  userId: number,
+  user: UserFacts,
+  language: Language,
+  ctx: LiveActivityContext,
+): Found[] {
+  const statuses = ctx.queueStatuses.get(userId);
+  if (!user.kinds.has("queue") || !statuses) return [];
+  const props = selectQueueLiveProps(statuses, language, ctx.now);
+  return props ? [{ kind: "queue", subject: QUEUE_LIVE_ACTIVITY_SUBJECT, props }] : [];
+}
+
+function accreditationCandidates(
+  user: UserFacts,
+  language: Language,
+  ctx: LiveActivityContext,
+): Found[] {
   if (
-    ctx.accreditation &&
-    user.kinds.has("accreditation") &&
-    hasCapability(user, CAPABILITIES.ACCREDIT_SCAN)
+    !ctx.accreditation ||
+    !user.kinds.has("accreditation") ||
+    !hasCapability(user, CAPABILITIES.ACCREDIT_SCAN)
   ) {
-    add(
-      "accreditation",
-      ACCREDITATION_LIVE_ACTIVITY_SUBJECT,
-      buildAccreditationLiveProps(
+    return [];
+  }
+  return [
+    {
+      kind: "accreditation",
+      subject: ACCREDITATION_LIVE_ACTIVITY_SUBJECT,
+      props: buildAccreditationLiveProps(
         ctx.accreditation,
         ctx.accreditationCounts.get(user.isTestAccount),
         user.isTestAccount ? null : ctx.inside,
         language,
-        now,
+        ctx.now,
       ),
-    );
-  }
+    },
+  ];
+}
 
+function deadlineCandidates(
+  userId: number,
+  user: UserFacts,
+  language: Language,
+  ctx: LiveActivityContext,
+): Found[] {
   if (
-    ctx.deadline &&
-    user.kinds.has("deadline") &&
-    user.eventAccess &&
-    hasCapability(user, CAPABILITIES.QUEUE_STATUS)
+    !ctx.deadline ||
+    !user.kinds.has("deadline") ||
+    !user.eventAccess ||
+    !hasCapability(user, CAPABILITIES.QUEUE_STATUS)
   ) {
-    add(
-      "deadline",
-      DEADLINE_LIVE_ACTIVITY_SUBJECT,
-      buildDeadlineLiveProps(
+    return [];
+  }
+  return [
+    {
+      kind: "deadline",
+      subject: DEADLINE_LIVE_ACTIVITY_SUBJECT,
+      props: buildDeadlineLiveProps(
         ctx.deadline,
         ctx.submissions.get(userId),
         language,
-        now,
+        ctx.now,
         ctx.deadlineClosingMinutes,
       ),
-    );
-  }
-
-  // Stable: within a kind the insertion order above is kept.
-  return out.sort((a, b) => a.priority - b.priority);
+    },
+  ];
 }
 
 /** What the device already knows about a subject (from live_activity_sessions). */

@@ -387,6 +387,39 @@ describe("GET /api/invites — list active invites", () => {
     expect(res.json()).toEqual([]);
   });
 
+  it("withdraws an invite once when two requests arrive together (H9, H53)", async () => {
+    const app = await getApp();
+    const actor = await inviter();
+    const invite = await createInvite(app, actor, {
+      email: "withdraw-race@example.com",
+      kind: "staff",
+    });
+    const withdraw = () =>
+      app.inject({
+        method: "POST",
+        url: `/api/invites/${invite.id}/expire`,
+        headers: asUser(actor),
+      });
+    const results = await Promise.all([withdraw(), withdraw()]);
+    expect(results.map((result) => result.statusCode)).toEqual([200, 200]);
+
+    const list = await app.inject({
+      method: "GET",
+      url: "/api/invites?status=withdrawn",
+      headers: asUser(actor),
+    });
+    expect(list.statusCode).toBe(200);
+    expect(list.json()).toEqual([expect.objectContaining({ id: invite.id, status: "withdrawn" })]);
+
+    const { pool } = await import("../../src/db/pool.js");
+    const auditRows = await pool.query(
+      `SELECT id FROM audit_log
+        WHERE entity_type = 'invite' AND entity_id = $1 AND action = 'expire'`,
+      [String(invite.id)],
+    );
+    expect(auditRows.rows).toHaveLength(1);
+  });
+
   it("filters the invite audit trail by expired, used, and withdrawn state", async () => {
     const a = await getApp();
     const actor = await inviter();
@@ -474,16 +507,16 @@ describe("H9/H10 invite acceptance", () => {
     ]);
   });
 
-  it("counts the claim as a dietary answer only when the invite kind asked for it (#933)", async () => {
+  it("counts only an explicit dietary answer to an invite that asked for it (H7, H10, #933)", async () => {
     const a = await getApp();
     const actor = await inviter();
     const { pool } = await import("../../src/db/pool.js");
-    const accept = async (email: string) => {
+    const accept = async (email: string, dietary: { foodIntolerances?: number[] }) => {
       const invite = await createInvite(a, actor, { email, kind: "staff" });
       const res = await a.inject({
         method: "POST",
         url: "/api/invites/accept",
-        payload: { ...ACCEPT_BASE, token: invite.token, foodIntolerances: [] },
+        payload: { ...ACCEPT_BASE, token: invite.token, ...dietary },
       });
       expect(res.statusCode).toBe(201);
       const { rows } = await pool.query(`SELECT dietary_confirmed_at FROM users WHERE id = $1`, [
@@ -496,10 +529,11 @@ describe("H9/H10 invite acceptance", () => {
       `INSERT INTO event_config (id, require_staff_dietary) VALUES (1, false)
        ON CONFLICT (id) DO UPDATE SET require_staff_dietary = false`,
     );
-    expect(await accept("not-asked@example.com")).toBeNull();
+    expect(await accept("not-asked@example.com", { foodIntolerances: [] })).toBeNull();
 
     await pool.query(`UPDATE event_config SET require_staff_dietary = true WHERE id = 1`);
-    expect(await accept("asked@example.com")).not.toBeNull();
+    expect(await accept("skipped@example.com", {})).toBeNull();
+    expect(await accept("answered@example.com", { foodIntolerances: [] })).not.toBeNull();
   });
 
   it("staff acceptance creates a verified Better Auth account the person can sign in with", async () => {

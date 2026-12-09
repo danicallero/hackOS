@@ -1,6 +1,20 @@
 import { useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
-import { type ColorValue, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  LayoutAnimation,
+  Pressable,
+  ScrollView,
+  Text,
+  useWindowDimensions,
+  View,
+  type ViewStyle,
+} from "react-native";
+import Swipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
+import Animated, {
+  type SharedValue,
+  useAnimatedStyle,
+  useReducedMotion,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { SheetModal } from "@/components/app-sheet";
@@ -10,15 +24,17 @@ import {
   EntityChoices,
   type PickerEntity,
 } from "@/components/entity-choices";
+import { type Ink, InkContext, useInk } from "@/components/form-ink";
+import { GlassView } from "@/components/glass-view";
 import { NativeFormSheet } from "@/components/native-form-sheet";
 import { FloatingGlassButton, Section, Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SearchablePickerSheet, SearchField } from "@/components/searchable-picker";
-import { SORTABLE_HANDLE_WIDTH, SortableList } from "@/components/sortable-list";
+import { SortableList } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
-import { colors, space, type } from "@/theme";
+import { colors, radius, space, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 
 export type { PickerEntity };
@@ -62,19 +78,20 @@ const SEARCH_MIN = 2;
 const SEARCH_DELAY_MS = 250;
 
 function EntityText({ entity }: { entity: PickerEntity }) {
+  const ink = useInk();
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   return (
     <View style={{ flex: 1, gap: space.hair, minWidth: 0 }}>
       <Text
         numberOfLines={accessibilityText ? undefined : 1}
-        style={{ color: colors.label, fontSize: type.body.fontSize }}
+        style={{ color: ink.label, fontSize: type.body.fontSize }}
       >
         {entity.name}
       </Text>
       {entity.detail ? (
         <Text
           numberOfLines={1}
-          style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}
+          style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}
         >
           {entity.detail}
         </Text>
@@ -83,50 +100,119 @@ function EntityText({ entity }: { entity: PickerEntity }) {
   );
 }
 
-function IconAction({
+const REMOVE_ACTION_WIDTH = 88;
+
+const ROW_CHANGE = LayoutAnimation.create(260, "easeInEaseOut", "opacity");
+
+/** Only one row stays swiped open, as in UIKit's lists. */
+let openRow: SwipeableMethods | null = null;
+
+/**
+ * The red grows with the swipe, so it only ever fills what the row has uncovered, and a row
+ * without a fill never shows it through its text.
+ */
+function RemoveAction({
+  translation,
   label,
-  icon,
-  tint,
-  disabled,
   onPress,
 }: {
+  translation: SharedValue<number>;
   label: string;
-  icon: "minus.circle.fill";
-  tint?: ColorValue;
-  disabled?: boolean;
   onPress: () => void;
 }) {
+  const revealed = useAnimatedStyle(() => ({ width: Math.max(0, -translation.value) }));
   return (
-    <PressableFeedback
-      feedback="opacity"
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      disabled={disabled}
-      onPress={onPress}
-      hitSlop={4}
-      style={{
-        alignItems: "center",
-        justifyContent: "center",
-        minHeight: 44,
-        minWidth: 36,
-        opacity: disabled ? 0.3 : 1,
+    <View style={{ width: REMOVE_ACTION_WIDTH }}>
+      <Animated.View
+        style={[
+          {
+            backgroundColor: colors.destructive,
+            bottom: 0,
+            overflow: "hidden",
+            position: "absolute",
+            right: 0,
+            top: 0,
+          },
+          revealed,
+        ]}
+      >
+        <Pressable
+          accessibilityLabel={label}
+          accessibilityRole="button"
+          onPress={onPress}
+          style={{ alignItems: "center", flex: 1, justifyContent: "center" }}
+        >
+          <SymbolView
+            accessible={false}
+            name="trash.fill"
+            size={22}
+            tintColor={colors.accentText}
+          />
+        </Pressable>
+      </Animated.View>
+    </View>
+  );
+}
+
+/** Swiping a chosen row left uncovers its remove button. */
+function SwipeToRemove({
+  name,
+  label,
+  disabled,
+  onRemove,
+  contentStyle,
+  children,
+}: {
+  name: string;
+  label: string;
+  disabled: boolean;
+  onRemove: () => void;
+  contentStyle?: ViewStyle;
+  children: ReactNode;
+}) {
+  const swipeable = useRef<SwipeableMethods>(null);
+  const { row } = useInk();
+  return (
+    <Swipeable
+      ref={swipeable}
+      enabled={!disabled}
+      containerStyle={{ width: "100%" }}
+      friction={1}
+      overshootRight={false}
+      rightThreshold={REMOVE_ACTION_WIDTH / 2}
+      onSwipeableOpenStartDrag={() => {
+        if (openRow !== swipeable.current) openRow?.close();
+        openRow = swipeable.current;
       }}
+      renderRightActions={(_, translation) => (
+        <RemoveAction
+          translation={translation}
+          label={label}
+          // Left open, so the row leaves from where it is instead of springing back first.
+          onPress={onRemove}
+        />
+      )}
     >
-      <SymbolView
-        accessible={false}
-        name={icon}
-        size={22}
-        tintColor={tint ?? colors.secondaryLabel}
-        weight="semibold"
-      />
-    </PressableFeedback>
+      <View
+        accessible
+        accessibilityLabel={name}
+        accessibilityActions={[{ name: "delete", label }]}
+        onAccessibilityAction={() => onRemove()}
+        style={[
+          { alignItems: "center", backgroundColor: row, flexDirection: "row", gap: space.md },
+          contentStyle,
+        ]}
+      >
+        {children}
+      </View>
+    </Swipeable>
   );
 }
 
 /**
- * H48, H50, H59, H61: the one control for choosing accounts, companies and loose names. A grouped
- * card leads with an accent "Add…" row, then lists what is chosen with an avatar, name and detail;
- * "Add…" opens a sheet with search where a tap chooses or un-chooses. With `onAddText`, a name that
+ * H48, H50, H59, H61: the one control for choosing accounts, companies and loose names. The
+ * heading carries add and, where order matters, reorder; the card lists what is chosen with an
+ * avatar, name and detail, and holds the add row while it is empty. Adding opens a sheet with search where a tap chooses or un-chooses. With `onAddText`, a name that
  * has no account can be typed and added too. Handlers may be async: the row shows progress and a
  * failure is reported in the card.
  */
@@ -151,12 +237,27 @@ export function EntityPicker({
   /** Enables adding a typed name that is not an account. */
   onAddText?: (name: string) => void | Promise<void>;
   onRemove: (entity: PickerEntity) => void | Promise<void>;
-  /** Enables the drag handles: the list order is meaningful (speakers). */
+  /** Enables reordering: the list order is meaningful (speakers). */
   onReorder?: (order: PickerEntity[]) => void;
   emptyLabel?: string;
 }) {
   const { t } = useLocale();
+  const ink = useInk();
   const [open, setOpen] = useState(false);
+  const [sorting, setSorting] = useState(false);
+  const sortable = Boolean(onReorder) && items.length > 1;
+  const reordering = sortable && sorting;
+  // Adding and removing slide the rows and resize the card instead of snapping.
+  const reducedMotion = useReducedMotion();
+  const keys = items
+    .map((entity) => entity.key)
+    .sort((a, b) => a.localeCompare(b))
+    .join();
+  const shownKeys = useRef(keys);
+  if (shownKeys.current !== keys) {
+    shownKeys.current = keys;
+    if (!reducedMotion) LayoutAnimation.configureNext(ROW_CHANGE);
+  }
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<Error | null>(null);
 
@@ -173,108 +274,177 @@ export function EntityPicker({
     }
   }
 
-  const rowHeight = Math.round(60 * Math.max(1, useWindowDimensions().fontScale));
+  const rowHeight = Math.round(68 * Math.max(1, useWindowDimensions().fontScale));
   const chosenRow = (entity: PickerEntity) => (
     <>
-      <EntityAvatar entity={entity} />
+      {entity.kind === "plain" ? null : <EntityAvatar entity={entity} />}
       <EntityText entity={entity} />
       {pending === `remove:${entity.key}` ? (
         <View style={{ alignItems: "center", minWidth: 44 }}>
           <AppActivityIndicator size="small" color={colors.destructive} />
         </View>
-      ) : (
-        <IconAction
-          label={`${t("pickerRemove")}: ${entity.name}`}
-          icon="minus.circle.fill"
-          tint={colors.destructive}
-          disabled={pending !== null}
-          onPress={() => void run(`remove:${entity.key}`, () => onRemove(entity))}
-        />
-      )}
+      ) : null}
     </>
+  );
+  const removable = (entity: PickerEntity, content: ReactNode, style?: ViewStyle) => (
+    <SwipeToRemove
+      name={entity.name}
+      contentStyle={style}
+      label={`${t("pickerRemove")}: ${entity.name}`}
+      disabled={pending !== null || entity.locked === true}
+      onRemove={() => void run(`remove:${entity.key}`, () => onRemove(entity))}
+    >
+      {content}
+    </SwipeToRemove>
+  );
+  const headerButton = (
+    icon: "arrow.up.arrow.down" | "plus" | "checkmark",
+    label: string,
+    onPress: () => void,
+  ) => (
+    <PressableFeedback
+      feedback="opacity"
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={{ alignItems: "center", height: 44, justifyContent: "center", width: 48 }}
+    >
+      <SymbolView accessible={false} name={icon} size={20} tintColor={ink.label} />
+    </PressableFeedback>
   );
 
   return (
     <>
-      <Section title={title}>
-        <PressableFeedback
-          feedback="row"
-          accessibilityRole="button"
-          accessibilityLabel={addLabel}
-          onPress={() => setOpen(true)}
+      <View style={{ gap: space.sm }}>
+        <View
           style={{
             alignItems: "center",
             flexDirection: "row",
             gap: space.md,
-            minHeight: 52,
-            paddingHorizontal: space.lg,
+            minHeight: 44,
+            paddingLeft: space.lg,
           }}
         >
-          <View style={{ alignItems: "center", width: AVATAR }}>
-            <SymbolView
-              accessible={false}
-              name="plus"
-              size={22}
-              tintColor={colors.accent}
-              weight="regular"
-            />
-          </View>
-          <Text style={{ color: colors.accent, fontSize: type.body.fontSize }}>{addLabel}</Text>
-        </PressableFeedback>
-        {onReorder ? (
-          <SortableList
-            keys={items.map((entity) => entity.key)}
-            height={rowHeight}
-            separatorInset={SORTABLE_HANDLE_WIDTH + AVATAR + space.md}
-            separateFirst
-            rowStyle={{ gap: space.md, paddingRight: space.xs }}
-            onReorder={(order) =>
-              onReorder(order.flatMap((key) => items.filter((entity) => entity.key === key)))
-            }
-            handleText={(key, index) => ({
-              label: `${t("pickerReorder")}: ${items.find((e) => e.key === key)?.name ?? ""}`,
-              position: `${index + 1}/${items.length}`,
-              moveUp: t("scheduleMoveUp"),
-              moveDown: t("scheduleMoveDown"),
-            })}
-            renderRow={(key) => {
-              const entity = items.find((candidate) => candidate.key === key);
-              return entity ? chosenRow(entity) : null;
-            }}
-          />
-        ) : (
-          items.map((entity) => (
-            <View key={entity.key}>
-              <Separator inset={space.lg + AVATAR + space.md} />
+          <Text
+            accessibilityRole="header"
+            style={{ ...type.headline, color: ink.secondaryLabel, flex: 1 }}
+          >
+            {title}
+          </Text>
+          {items.length ? (
+            <GlassView
+              colorScheme={ink.scheme}
+              glassEffectStyle="regular"
+              isInteractive
+              style={{ borderRadius: radius.full, flexDirection: "row" }}
+            >
+              {reordering ? (
+                headerButton("checkmark", t("confirm"), () => setSorting(false))
+              ) : (
+                <>
+                  {sortable
+                    ? headerButton("arrow.up.arrow.down", t("pickerReorder"), () =>
+                        setSorting(true),
+                      )
+                    : null}
+                  {headerButton("plus", addLabel, () => setOpen(true))}
+                </>
+              )}
+            </GlassView>
+          ) : null}
+        </View>
+        <Section>
+          {items.length === 0 ? (
+            <PressableFeedback
+              feedback="row"
+              accessibilityRole="button"
+              accessibilityLabel={addLabel}
+              onPress={() => setOpen(true)}
+              style={{
+                alignItems: "center",
+                flexDirection: "row",
+                gap: space.md,
+                minHeight: rowHeight,
+                paddingHorizontal: space.lg,
+              }}
+            >
               <View
                 style={{
                   alignItems: "center",
-                  flexDirection: "row",
-                  gap: space.md,
-                  minHeight: 56,
-                  paddingLeft: space.lg,
-                  paddingRight: space.xs,
-                  paddingVertical: space.xs,
+                  backgroundColor: ink.glass,
+                  borderRadius: radius.full,
+                  height: AVATAR,
+                  justifyContent: "center",
+                  width: AVATAR,
                 }}
               >
-                {chosenRow(entity)}
+                <SymbolView accessible={false} name="plus" size={20} tintColor={ink.label} />
               </View>
+              <Text style={{ color: ink.label, fontSize: type.body.fontSize }}>{addLabel}</Text>
+            </PressableFeedback>
+          ) : null}
+          {reordering && onReorder ? (
+            <SortableList
+              keys={items.map((entity) => entity.key)}
+              height={rowHeight}
+              handleSide="trailing"
+              separatorInset={space.lg + AVATAR + space.md}
+              onReorder={(order) =>
+                onReorder(order.flatMap((key) => items.filter((entity) => entity.key === key)))
+              }
+              handleText={(key, index) => ({
+                label: `${t("pickerReorder")}: ${items.find((e) => e.key === key)?.name ?? ""}`,
+                position: `${index + 1}/${items.length}`,
+                moveUp: t("scheduleMoveUp"),
+                moveDown: t("scheduleMoveDown"),
+              })}
+              renderRow={(key) => {
+                const entity = items.find((candidate) => candidate.key === key);
+                return entity ? (
+                  <View
+                    style={{
+                      alignItems: "center",
+                      flex: 1,
+                      flexDirection: "row",
+                      gap: space.md,
+                      paddingLeft: space.lg,
+                    }}
+                  >
+                    {chosenRow(entity)}
+                  </View>
+                ) : null;
+              }}
+            />
+          ) : (
+            items.map((entity, index) => (
+              <View key={entity.key}>
+                {index === 0 ? null : (
+                  <Separator
+                    inset={entity.kind === "plain" ? space.lg : space.lg + AVATAR + space.md}
+                  />
+                )}
+                {removable(entity, chosenRow(entity), {
+                  minHeight: rowHeight,
+                  paddingHorizontal: space.lg,
+                  paddingVertical: space.xs,
+                })}
+              </View>
+            ))
+          )}
+          {items.length === 0 && emptyLabel ? (
+            <View style={{ paddingHorizontal: space.lg, paddingBottom: space.md }}>
+              <Text style={{ color: ink.secondaryLabel, fontSize: type.compact.fontSize }}>
+                {emptyLabel}
+              </Text>
             </View>
-          ))
-        )}
-        {items.length === 0 && emptyLabel ? (
-          <View style={{ paddingHorizontal: space.lg, paddingBottom: space.md }}>
-            <Text style={{ color: colors.secondaryLabel, fontSize: type.compact.fontSize }}>
-              {emptyLabel}
-            </Text>
-          </View>
-        ) : null}
-        {error ? (
-          <View style={{ padding: space.lg }}>
-            <RequestFeedback error={error} />
-          </View>
-        ) : null}
-      </Section>
+          ) : null}
+          {error ? (
+            <View style={{ padding: space.lg }}>
+              <RequestFeedback error={error} />
+            </View>
+          ) : null}
+        </Section>
+      </View>
       {open ? (
         <EntityPickerSheet
           title={title}
@@ -306,11 +476,24 @@ interface PickerSheetProps {
 
 /**
  * The same sheet as the topic and challenge pickers: on iOS a native sheet route, so the system
- * search sits above the keyboard. Android's editor is itself a modal, so the picker is one too.
+ * search sits above the keyboard. Opened from a form on a painted backdrop it is the glass one.
+ * Android's editor is itself a modal, so the picker is one too.
  */
 function EntityPickerSheet(props: PickerSheetProps) {
+  // The route is drawn outside this tree, so the form's ink travels with its content.
+  const ink: Ink = useInk();
   if (process.env.EXPO_OS === "ios") {
-    return <NativeFormSheet content={<EntityPickerRoute {...props} />} onClose={props.onClose} />;
+    return (
+      <NativeFormSheet
+        content={
+          <InkContext.Provider value={ink}>
+            <EntityPickerRoute {...props} />
+          </InkContext.Provider>
+        }
+        onClose={props.onClose}
+        route={ink.sheetTint ? "/glass-sheet" : "/form-sheet"}
+      />
+    );
   }
   return <EntityPickerModal {...props} />;
 }

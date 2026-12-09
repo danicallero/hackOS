@@ -765,6 +765,40 @@ describe("reading and editing the diary", () => {
   });
 });
 
+describe("diary write boundaries (#935, H54)", () => {
+  const write = (method: "PATCH" | "DELETE", entryId: number, as: number, payload?: object) =>
+    app.inject({
+      method,
+      url: `/api/me/diary/${entryId}`,
+      headers: { ...asUser(as), "idempotency-key": `w-${++keySeq}` },
+      payload,
+    });
+
+  it("keeps tabs and newlines in a note but refuses other control characters", async () => {
+    const entry = (await scan((await person("Ana")).badge)).json();
+    const ok = await write("PATCH", entry.id, owner, { note: "  a\tb\nc  " });
+    expect(ok.json().note).toBe("a\tb\nc");
+    const bad = await write("PATCH", entry.id, owner, { note: "a\u0000b" });
+    expect(bad.statusCode).toBe(400);
+    expect((await write("PATCH", entry.id, owner, { note: "ok" })).statusCode).toBe(200);
+  });
+
+  it("refuses edits and removals from an account without event access, leaving the entry", async () => {
+    const entry = (await scan((await person("Ana")).badge)).json();
+    const outsider = await createUser();
+    expect((await write("PATCH", entry.id, outsider, { starred: true })).statusCode).toBe(403);
+    expect((await write("DELETE", entry.id, outsider)).statusCode).toBe(403);
+    expect(await rowCount()).toBe(1);
+  });
+
+  it("refuses a scan from an account being removed and stores nothing", async () => {
+    const ana = await person("Ana");
+    await pool.query(`UPDATE users SET account_state = 'removal_pending' WHERE id = $1`, [owner]);
+    expect((await scan(ana.badge)).statusCode).toBe(404);
+    expect(await rowCount()).toBe(0);
+  });
+});
+
 describe("account removal and export (H54)", () => {
   it("exports the owner's diary without other people's cards", async () => {
     const ana = await person("Ana");

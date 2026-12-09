@@ -3,7 +3,7 @@
     "name": "hackOS",
     "slug": "hackos",
     "description": "The HackUDC participant and event operations app.",
-    "version": "1.0.9",
+    "version": "1.1.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "hackos",
@@ -21,6 +21,10 @@
       "entitlements": {
         "com.apple.developer.pass-type-identifiers": ["$(TeamIdentifierPrefix)*"],
         "com.apple.developer.usernotifications.time-sensitive": true
+      },
+      "infoPlist": {
+        "NSCalendarsUsageDescription": "hackOS opens the calendar only when you add an activity to it.",
+        "NSCalendarsWriteOnlyAccessUsageDescription": "hackOS opens the calendar only when you add an activity to it."
       }
     },
     "android": {
@@ -62,13 +66,23 @@
         }
       ],
       "expo-router",
-      ["expo-image", { "disableLibdav1d": true }],
+      [
+        "expo-image",
+        {
+          "disableLibdav1d": true
+        }
+      ],
       [
         "expo-splash-screen",
         {
           "image": "./assets/images/splash-icon.png",
+          "imageWidth": 190,
           "resizeMode": "contain",
-          "backgroundColor": "#f5f5f7"
+          "backgroundColor": "#30408a",
+          "dark": {
+            "image": "./assets/images/splash-icon.png",
+            "backgroundColor": "#1b1638"
+          }
         }
       ],
       [

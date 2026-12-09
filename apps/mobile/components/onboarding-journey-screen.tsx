@@ -1,23 +1,51 @@
 import type { OnboardingStep } from "@hackos/shared/onboarding";
+import * as Notifications from "expo-notifications";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ScrollView, Text, TextInput, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { DietaryFields } from "@/components/dietary-fields";
-import { KindOrderList } from "@/components/live-activity-kinds-screen";
+import { StatusBar } from "expo-status-bar";
 import {
-  ActionButton,
-  FloatingGlassButton,
-  Section,
-  Separator,
-  ToggleRow,
-} from "@/components/native-ui";
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import {
+  BackHandler,
+  Keyboard,
+  KeyboardAvoidingView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import Animated, {
+  FadeIn,
+  FadeInLeft,
+  FadeInRight,
+  FadeOut,
+  type SharedValue,
+  useSharedValue,
+} from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ActivityBackdrop } from "@/components/activity-hero";
+import { AuthLink } from "@/components/auth-ui";
+import { DietaryFields } from "@/components/dietary-fields";
+import { DriftingSymbol } from "@/components/drifting-symbol";
+import { ErrorToast, type FormError } from "@/components/error-toast";
+import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
+import { LiquidDockRow } from "@/components/liquid-dock-row";
+import { KindOrderList } from "@/components/live-activity-kinds-screen";
+import { Section, Separator, ToggleRow } from "@/components/native-ui";
 import { categoryTitle } from "@/components/notification-settings-screen";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RsvpFields } from "@/components/rsvp-fields";
+import { SideBleed } from "@/components/side-bleed";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
-import { apiFetch } from "@/lib/api";
+import { TopEdgeBlur } from "@/components/top-edge-blur";
+import { ApiError, apiFetch } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useLiveActivitiesSetting } from "@/lib/live-activities/use-live-activities-setting";
@@ -36,12 +64,14 @@ import {
   onboardingEmailDraft,
   onboardingEmailLocked,
 } from "@/lib/notification-onboarding";
+import { markDeviceStep } from "@/lib/onboarding-device";
 import {
   decideStep,
   deferUntilTomorrow,
   type JourneyStep,
   journeySteps,
   markOnboardingHandled,
+  readLocalOnboarding,
   readOnboarding,
 } from "@/lib/onboarding-journey";
 import {
@@ -49,8 +79,6 @@ import {
   dietaryDraftFromMe,
   isDietaryAnswered,
   saveDietary,
-  setNoRestrictions,
-  toggleIntolerance,
 } from "@/lib/profile-tasks";
 import { registerForPushNotifications } from "@/lib/push";
 import { useRsvps } from "@/lib/rsvps";
@@ -61,6 +89,7 @@ import { useParticipantLayout } from "@/theme/layout-participant";
 
 const TITLES: Record<JourneyStep, MessageKey> = {
   dietary: "onboardingStepDietary",
+  dietary_review: "onboardingStepDietaryReview",
   networking: "onboardingStepNetworking",
   mentor_profile: "onboardingStepMentor",
   rsvp: "onboardingStepRsvp",
@@ -68,6 +97,7 @@ const TITLES: Record<JourneyStep, MessageKey> = {
 };
 const BLURBS: Record<JourneyStep, MessageKey> = {
   dietary: "onboardingDescDietary",
+  dietary_review: "onboardingDescDietaryReview",
   networking: "onboardingDescNetworking",
   mentor_profile: "onboardingDescMentor",
   rsvp: "onboardingDescRsvp",
@@ -75,10 +105,21 @@ const BLURBS: Record<JourneyStep, MessageKey> = {
 };
 const ICONS: Record<JourneyStep, SymbolViewProps["name"]> = {
   dietary: "fork.knife",
+  dietary_review: "fork.knife",
   networking: "person.2",
   mentor_profile: "hand.raised",
   rsvp: "calendar.badge.checkmark",
   notifications: "bell",
+};
+
+/** Each step borrows an activity category's colour, so moving on is visible at a glance. */
+const WASH: Record<JourneyStep, string> = {
+  dietary: "meal",
+  dietary_review: "meal",
+  networking: "workshop",
+  mentor_profile: "games",
+  rsvp: "ceremony",
+  notifications: "deadline",
 };
 
 /**
@@ -87,7 +128,6 @@ const ICONS: Record<JourneyStep, SymbolViewProps["name"]> = {
  * each answer is persisted, and leaving at any point only postpones the rest.
  */
 export default function OnboardingJourneyScreen() {
-  const readable = useParticipantLayout("form");
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { t } = useLocale();
@@ -97,20 +137,36 @@ export default function OnboardingJourneyScreen() {
   // -1 is the intro; the queue is fixed at entry so answered steps do not shift the progress.
   const [index, setIndex] = useState(-1);
   const [dragging, setDragging] = useState(false);
+  const split = useSharedValue(0);
   const meId = me?.id;
+  // Steps already answered in this visit: going back to one must not decide it again.
+  const decided = useRef(new Set<OnboardingStep>()).current;
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      setQueue(journeySteps(await readOnboarding(), me));
+      if (!me) return;
+      const [journey, local] = await Promise.all([readOnboarding(), readLocalOnboarding(me.id)]);
+      // The server takes one decision per step: what it already closed is not decided again.
+      for (const item of journey.steps) {
+        if (item.status !== "pending" && item.status !== "deferred") decided.add(item.step);
+      }
+      setQueue(journeySteps(journey, me, local));
     } catch (cause) {
       setError(cause instanceof Error ? cause : new Error("Failed to load"));
     }
-  }, [me]);
+  }, [me, decided]);
 
   useEffect(() => {
     if (meId !== undefined) markOnboardingHandled(meId);
   }, [meId]);
+  // Android's back would dismiss what the swipe cannot.
+  useFocusEffect(
+    useCallback(() => {
+      const back = BackHandler.addEventListener("hardwareBackPress", () => true);
+      return () => back.remove();
+    }, []),
+  );
   const loaded = useRef(false);
   useEffect(() => {
     if (me && !loaded.current) {
@@ -119,74 +175,261 @@ export default function OnboardingJourneyScreen() {
     }
   }, [me, load]);
 
-  const topInset = process.env.EXPO_OS === "android" ? insets.top : 0;
   const step = queue && index >= 0 ? queue[index] : null;
+  const data = useStepData(queue, step);
+  const [forward, setForward] = useState(true);
 
   function next() {
     if (!queue) return;
     void haptic("light");
     if (index + 1 >= queue.length) {
-      void refetch();
       router.back();
-    } else setIndex(index + 1);
+      // After the dismissal: a new profile mid-slide re-renders the screen being dismissed.
+      setTimeout(() => void refetch(), 600);
+    } else {
+      setForward(true);
+      setIndex(index + 1);
+    }
   }
+
+  const wash = step ? WASH[step] : "talk";
+  const page = {
+    dragging,
+    split,
+    decided,
+    data,
+    forward,
+    back: step
+      ? () => {
+          setForward(false);
+          setIndex(index - 1);
+        }
+      : undefined,
+    symbol: step ? ICONS[step] : ("sparkles" as const),
+    title: step ? t(TITLES[step]) : t("onboardingTitle"),
+    progress: step && queue ? <Progress count={queue.length} index={index} /> : null,
+  };
 
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
-      <SortableScrollLock.Provider value={setDragging}>
-        <ScrollView
-          scrollEnabled={!dragging}
-          alwaysBounceVertical
-          automaticallyAdjustKeyboardInsets
-          contentInsetAdjustmentBehavior="automatic"
-          keyboardDismissMode="interactive"
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{
-            gap: 22,
-            ...readable.content,
-            paddingBottom: Math.max(32, insets.bottom + 16),
-            paddingTop: 16 + topInset,
-          }}
+      <StatusBar style="light" />
+      <SideBleed>
+        <Animated.View
+          key={wash}
+          entering={FadeIn.duration(450)}
+          exiting={FadeOut.delay(450)}
+          pointerEvents="none"
+          style={StyleSheet.absoluteFill}
         >
-          <View style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: 52 }}>
-            <Text
-              accessibilityRole="header"
-              selectable
-              style={{
-                color: colors.label,
-                fontSize: type.title3.fontSize,
-                fontWeight: "700",
-                textAlign: "center",
-              }}
-            >
-              {step ? t(TITLES[step]) : t("onboardingTitle")}
-            </Text>
-          </View>
-
-          {!queue ? (
-            <RequestFeedback loading={!error} error={error} onRetry={() => void load()} />
-          ) : step ? (
-            <>
-              <Progress count={queue.length} index={index} />
-              <StepBody step={step} onDone={next} onLeave={() => router.back()} />
-            </>
-          ) : (
-            <Intro
-              steps={queue}
-              onStart={() => (queue.length ? setIndex(0) : router.back())}
-              onLater={() => router.back()}
-            />
-          )}
-        </ScrollView>
-      </SortableScrollLock.Provider>
-      <FloatingGlassButton
-        top={16 + topInset}
-        side="left"
-        icon="xmark"
-        accessibilityLabel={t("onboardingLater")}
-        onPress={() => router.back()}
+          <ActivityBackdrop dark type={wash} vivid />
+        </Animated.View>
+      </SideBleed>
+      <TopEdgeBlur
+        dark
+        height={insets.top + space.sm}
+        backdrop={<ActivityBackdrop dark type={wash} vivid />}
       />
+      <InkContext.Provider value={BACKDROP_INK}>
+        <SortableScrollLock.Provider value={setDragging}>
+          <PageContext.Provider value={page}>
+            {!queue ? (
+              <StepPage
+                actions={
+                  <Dock links={[{ label: t("onboardingLater"), onPress: () => router.back() }]} />
+                }
+              >
+                <RequestFeedback loading={!error} error={error} onRetry={() => void load()} />
+              </StepPage>
+            ) : step ? (
+              <StepBody key={step} step={step} onDone={next} onLeave={() => router.back()} />
+            ) : (
+              <Intro
+                steps={queue}
+                onStart={() => (queue.length ? setIndex(0) : router.back())}
+                onLater={() => router.back()}
+              />
+            )}
+          </PageContext.Provider>
+        </SortableScrollLock.Provider>
+      </InkContext.Provider>
     </View>
+  );
+}
+
+const PageContext = createContext<{
+  dragging: boolean;
+  split: SharedValue<number>;
+  decided: Set<OnboardingStep>;
+  data: StepData;
+  forward: boolean;
+  back: (() => void) | undefined;
+  symbol: SymbolViewProps["name"];
+  title: string;
+  progress: ReactNode;
+} | null>(null);
+
+interface DockAction {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  busy?: boolean;
+}
+
+type StepData = ReturnType<typeof useStepData>;
+
+/** What the steps need is read as soon as the queue is known, so a step arrives filled in. */
+function useStepData(queue: JourneyStep[] | null, step: JourneyStep | null) {
+  const { me } = useMeContext();
+  const meId = me?.id;
+  const wants = (name: JourneyStep) => queue?.includes(name) ?? false;
+  const { intolerances } = useFoodIntolerances(wants("dietary") || wants("dietary_review"));
+  const rsvps = useRsvps(wants("rsvp") ? (meId ?? null) : null);
+  const preferences = useNotificationPreferences();
+  const [deviceChecked, setDeviceChecked] = useState(false);
+  const loadPreferences = preferences.load;
+  const asksNotifications = wants("notifications");
+  const onNotifications = step === "notifications";
+  // Email defaults and the queue lock depend on this device being registered, so register first.
+  // Registering may prompt for permission, which waits for the step that explains it.
+  useEffect(() => {
+    if (meId === undefined || !asksNotifications) return;
+    void (async () => {
+      if (!onNotifications && (await Notifications.getPermissionsAsync()).status !== "granted")
+        return;
+      await registerForPushNotifications(meId).catch(() => undefined);
+      await loadPreferences();
+      setDeviceChecked(true);
+    })();
+  }, [meId, asksNotifications, onNotifications, loadPreferences]);
+  return { intolerances, rsvps, preferences, deviceChecked };
+}
+
+function useKeyboardOpen() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const ios = process.env.EXPO_OS === "ios";
+    const shown = Keyboard.addListener(ios ? "keyboardWillShow" : "keyboardDidShow", () =>
+      setOpen(true),
+    );
+    const hidden = Keyboard.addListener(ios ? "keyboardWillHide" : "keyboardDidHide", () =>
+      setOpen(false),
+    );
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
+  return open;
+}
+
+/** The ways out as quiet links, then back and the answer as one liquid row. */
+function Dock({
+  primary,
+  secondary,
+  links = [],
+  onBack,
+  children,
+}: {
+  primary?: DockAction;
+  secondary?: DockAction;
+  links?: DockAction[];
+  /** Overrides going to the previous step, for a step with phases of its own. */
+  onBack?: () => void;
+  children?: ReactNode;
+}) {
+  const { t } = useLocale();
+  const page = useContext(PageContext);
+  const back = onBack ?? page?.back;
+  const typing = useKeyboardOpen();
+  return (
+    <View style={{ gap: space.xs }}>
+      {children}
+      {(typing ? [] : links).map((link) => (
+        <AuthLink key={link.label} role="button" {...link} />
+      ))}
+      {primary && page ? (
+        <LiquidDockRow
+          split={page.split}
+          secondary={secondary}
+          back={back ? { label: t("back"), onPress: back } : undefined}
+          primary={primary}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/** One step: what it says scrolls, what it asks stays docked at the bottom. */
+function StepPage({
+  children,
+  actions,
+  toast,
+}: {
+  children: ReactNode;
+  actions: ReactNode;
+  toast?: ReactNode;
+}) {
+  const page = useContext(PageContext);
+  const readable = useParticipantLayout("form", true);
+  const insets = useSafeAreaInsets();
+  const scroll = useRef<ScrollView>(null);
+  const typing = useKeyboardOpen();
+  // The only typed field closes its step, so the end of the page is where it is.
+  useEffect(() => {
+    if (!typing) return;
+    const shown = Keyboard.addListener("keyboardDidShow", () => scroll.current?.scrollToEnd());
+    scroll.current?.scrollToEnd();
+    return () => shown.remove();
+  }, [typing]);
+  if (!page) return null;
+  return (
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      <ScrollView
+        ref={scroll}
+        scrollEnabled={!page.dragging}
+        alwaysBounceVertical={false}
+        contentInsetAdjustmentBehavior="never"
+        keyboardDismissMode="interactive"
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          gap: space.xxl,
+          ...readable.content,
+          paddingBottom: space.xxl,
+          paddingTop: insets.top + 56,
+        }}
+      >
+        <DriftingSymbol name={page.symbol} top={insets.top + 8} />
+        <Animated.View
+          entering={(page.forward ? FadeInRight : FadeInLeft).duration(320)}
+          style={{ gap: space.xxl }}
+        >
+          <Text
+            accessibilityRole="header"
+            selectable
+            style={{
+              color: colors.onBackdrop,
+              fontSize: type.largeTitle.fontSize,
+              fontWeight: "700",
+            }}
+          >
+            {page.title}
+          </Text>
+          {page.progress}
+          {children}
+        </Animated.View>
+      </ScrollView>
+      <View
+        style={{
+          ...readable.content,
+          gap: space.xs,
+          paddingBottom: typing ? space.sm : Math.max(space.lg, insets.bottom),
+          paddingTop: space.sm,
+        }}
+      >
+        {actions}
+      </View>
+      {toast}
+    </KeyboardAvoidingView>
   );
 }
 
@@ -197,7 +440,7 @@ function Progress({ count, index }: { count: number; index: number }) {
       accessibilityLabel={t("onboardingStepOf", { n: String(index + 1), total: String(count) })}
       style={{ gap: space.sm }}
     >
-      <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
+      <Text style={{ ...type.footnote, color: BACKDROP_INK.secondaryLabel }}>
         {t("onboardingStepOf", { n: String(index + 1), total: String(count) })}
       </Text>
       <View style={{ flexDirection: "row", gap: space.sm }}>
@@ -206,12 +449,7 @@ function Progress({ count, index }: { count: number; index: number }) {
             // biome-ignore lint/suspicious/noArrayIndexKey: fixed-length segments, no reordering.
             key={position}
             style={{
-              backgroundColor:
-                position < index
-                  ? colors.success
-                  : position === index
-                    ? colors.accent
-                    : colors.separator,
+              backgroundColor: position <= index ? colors.onBackdrop : colors.onBackdropSeparator,
               borderRadius: radius.full,
               flex: 1,
               height: 5,
@@ -234,23 +472,23 @@ function Intro({
 }) {
   const { t } = useLocale();
   return (
-    <>
-      <Text style={{ ...type.callout, color: colors.secondaryLabel, textAlign: "center" }}>
+    <StepPage
+      actions={
+        <Dock
+          primary={{ label: t("onboardingStart"), onPress: onStart }}
+          links={[{ label: t("onboardingLater"), onPress: onLater }]}
+        />
+      }
+    >
+      <Text style={{ ...type.callout, color: BACKDROP_INK.secondaryLabel }}>
         {t("onboardingIntroSub")}
       </Text>
-      <Section>
-        {steps.map((item, position) => (
-          <View key={item}>
-            {position > 0 ? <Separator /> : null}
-            <PointRow icon={ICONS[item]} title={t(TITLES[item])} body={t(BLURBS[item])} />
-          </View>
+      <Points>
+        {steps.map((item) => (
+          <PointRow key={item} icon={ICONS[item]} title={t(TITLES[item])} body={t(BLURBS[item])} />
         ))}
-      </Section>
-      <View style={{ gap: space.sm }}>
-        <ActionButton label={t("onboardingStart")} variant="filled" onPress={onStart} />
-        <ActionButton label={t("onboardingLater")} onPress={onLater} />
-      </View>
-    </>
+      </Points>
+    </StepPage>
   );
 }
 
@@ -264,27 +502,21 @@ function PointRow({
   body: string;
 }) {
   return (
-    <View style={{ flexDirection: "row", gap: space.md, padding: space.lg }}>
-      <View
-        style={{
-          alignItems: "center",
-          backgroundColor: colors.accentSurface,
-          borderRadius: radius.full,
-          height: 40,
-          justifyContent: "center",
-          width: 40,
-        }}
-      >
-        <SymbolView name={icon} tintColor={colors.accent} size={19} />
+    <View style={{ flexDirection: "row", gap: space.lg }}>
+      <View style={{ alignItems: "center", paddingTop: 2, width: 30 }}>
+        <SymbolView name={icon} tintColor={colors.onBackdrop} size={24} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text
           selectable
-          style={{ color: colors.label, fontSize: type.body.fontSize, fontWeight: "600" }}
+          style={{ color: colors.onBackdrop, fontSize: type.body.fontSize, fontWeight: "600" }}
         >
           {title}
         </Text>
-        <Text selectable style={{ color: colors.secondaryLabel, fontSize: type.footnote.fontSize }}>
+        <Text
+          selectable
+          style={{ color: BACKDROP_INK.secondaryLabel, fontSize: type.subhead.fontSize }}
+        >
           {body}
         </Text>
       </View>
@@ -292,27 +524,49 @@ function PointRow({
   );
 }
 
+/** The points share one of the editor's translucent cards. */
+function Points({ children }: { children: ReactNode }) {
+  const ink = useInk();
+  return (
+    <View
+      style={{
+        backgroundColor: ink.glass,
+        borderCurve: "continuous",
+        borderRadius: radius.container,
+        gap: space.xl,
+        padding: space.xl,
+      }}
+    >
+      {children}
+    </View>
+  );
+}
+
 /** Why first, with the opt-out, so the person decides before any form appears. */
 function Why({
   points,
-  children,
+  note,
+  actions,
 }: {
   points: { icon: SymbolViewProps["name"]; title: MessageKey; body: MessageKey }[];
-  children: React.ReactNode;
+  note?: ReactNode;
+  actions: ReactNode;
 }) {
   const { t } = useLocale();
   return (
-    <>
-      <Section>
-        {points.map((point, position) => (
-          <View key={point.title}>
-            {position > 0 ? <Separator /> : null}
-            <PointRow icon={point.icon} title={t(point.title)} body={t(point.body)} />
-          </View>
+    <StepPage actions={actions}>
+      <Points>
+        {points.map((point) => (
+          <PointRow
+            key={point.title}
+            icon={point.icon}
+            title={t(point.title)}
+            body={t(point.body)}
+          />
         ))}
-      </Section>
-      <View style={{ gap: space.sm }}>{children}</View>
-    </>
+      </Points>
+      {note}
+    </StepPage>
   );
 }
 
@@ -323,6 +577,8 @@ function StepBody({ step, onDone, onLeave }: StepProps) {
   switch (step) {
     case "dietary":
       return <DietaryStep onDone={onDone} />;
+    case "dietary_review":
+      return <DietaryReviewStep onDone={onDone} />;
     case "networking":
       return <NetworkingStep onDone={onDone} />;
     case "mentor_profile":
@@ -338,8 +594,10 @@ function StepBody({ step, onDone, onLeave }: StepProps) {
 
 /** Persists an answer, then moves on; a failure keeps the person on the step with Retry. */
 function useDecide(step: OnboardingStep, onDone: () => void) {
+  const { me } = useMeContext();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
+  const decided = useContext(PageContext)?.decided;
   async function run(task: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
@@ -348,7 +606,11 @@ function useDecide(step: OnboardingStep, onDone: () => void) {
       await task();
       onDone();
     } catch (cause) {
-      setError(cause instanceof Error ? cause : new Error("Failed to save"));
+      // Already decided elsewhere (the web, another phone): the answer stands, move on.
+      if (cause instanceof ApiError && cause.status === 409) {
+        decided?.add(step);
+        onDone();
+      } else setError(cause instanceof Error ? cause : new Error("Failed to save"));
     } finally {
       setBusy(false);
     }
@@ -357,58 +619,129 @@ function useDecide(step: OnboardingStep, onDone: () => void) {
     busy,
     error,
     run,
-    later: () => run(() => decideStep(step, "defer", deferUntilTomorrow()).then(() => undefined)),
+    later: () =>
+      run(async () => {
+        if (!decided?.has(step)) await decideStep(step, "defer", deferUntilTomorrow());
+      }),
     answer: (action: "complete" | "skip" | "decline", before?: () => Promise<unknown>) =>
       run(async () => {
         await before?.();
-        await decideStep(step, action);
+        // The server takes one decision per step; only a networking opt-out can overwrite it.
+        if (!decided?.has(step) || action === "decline") await decideStep(step, action);
+        decided?.add(step);
+        if (!me) return;
+        if (step === "notifications") await markDeviceStep(me.id, "notifications");
+        // Just entered here: nothing left to read back.
+        if (step === "dietary") await markDeviceStep(me.id, "dietary_review");
       }),
   };
 }
 
-function Failure({ error, retrying }: { error: Error | null; retrying: boolean }) {
-  return error ? <RequestFeedback error={error} retrying={retrying} /> : null;
+function Failure({ error }: { error: Error | null }) {
+  return error ? <RequestFeedback error={error} /> : null;
 }
 
 function DietaryStep({ onDone }: { onDone: () => void }) {
-  const { t, language } = useLocale();
+  const { t } = useLocale();
   const { me, refetch } = useMeContext();
-  const { intolerances } = useFoodIntolerances(true);
+  const intolerances = useContext(PageContext)?.data.intolerances ?? [];
   const [dietary, setDietary] = useState<DietaryDraft | null>(() =>
     me ? dietaryDraftFromMe(me) : null,
   );
   const decide = useDecide("dietary", onDone);
-  const [needsAnswer, setNeedsAnswer] = useState(false);
+  const insets = useSafeAreaInsets();
+  const [rejected, setRejected] = useState<FormError | null>(null);
+  const dismiss = useCallback(() => setRejected(null), []);
+  useEffect(() => {
+    if (decide.error) setRejected({ message: decide.error.message });
+  }, [decide.error]);
   if (!dietary) return null;
   return (
-    <>
+    <StepPage
+      toast={
+        rejected ? (
+          <ErrorToast error={rejected} onDismiss={dismiss} top={insets.top + space.sm} />
+        ) : null
+      }
+      actions={
+        <Dock
+          primary={{
+            label: t("onboardingContinue"),
+            busy: decide.busy,
+            onPress: () => {
+              if (!isDietaryAnswered(dietary)) {
+                void haptic("error");
+                return setRejected({ message: t("dietaryAnswerRequired") });
+              }
+              void decide.answer("complete", async () => {
+                await saveDietary(dietary);
+                await refetch();
+              });
+            },
+          }}
+          links={[
+            {
+              label: t("onboardingLater"),
+              disabled: decide.busy,
+              onPress: () => void decide.later(),
+            },
+          ]}
+        />
+      }
+    >
       <DietaryFields dietary={dietary} setDietary={setDietary} intolerances={intolerances} />
-      {needsAnswer ? (
-        <Text style={{ ...type.footnote, color: colors.destructive }}>
-          {t("dietaryAnswerRequired")}
-        </Text>
-      ) : null}
-      <Failure error={decide.error} retrying={decide.busy} />
-      <View style={{ gap: space.sm }}>
-        <ActionButton
-          label={t("onboardingContinue")}
-          variant="filled"
-          busy={decide.busy}
-          onPress={() => {
-            if (!isDietaryAnswered(dietary)) return setNeedsAnswer(true);
-            void decide.answer("complete", async () => {
-              await saveDietary(dietary);
-              await refetch();
-            });
+    </StepPage>
+  );
+}
+
+/** Dietary data entered elsewhere, read back: correcting it is the staff's job by now. */
+function DietaryReviewStep({ onDone }: { onDone: () => void }) {
+  const { t, language } = useLocale();
+  const { me } = useMeContext();
+  const intolerances = useContext(PageContext)?.data.intolerances ?? [];
+  const ink = useInk();
+  if (!me) return null;
+  const draft = dietaryDraftFromMe(me);
+  const chosen = intolerances.filter((item) => draft.intolerances.includes(item.id));
+  const sections = draft.noRestrictions
+    ? [{ title: null, lines: [t("noRestrictions")] }]
+    : [
+        { title: t("accountFoodIntolerances"), lines: chosen.map((item) => item.label[language]) },
+        { title: t("accountDietaryNotes"), lines: draft.notes.trim() ? [draft.notes.trim()] : [] },
+      ].filter((section) => section.lines.length > 0);
+  return (
+    <StepPage
+      actions={
+        <Dock
+          primary={{
+            label: t("onboardingOk"),
+            onPress: () => void markDeviceStep(me.id, "dietary_review").finally(onDone),
           }}
         />
-        <ActionButton
-          label={t("onboardingLater")}
-          disabled={decide.busy}
-          onPress={() => void decide.later()}
-        />
-      </View>
-    </>
+      }
+    >
+      <Points>
+        {sections.map((section) => (
+          <View key={section.title ?? "none"} style={{ gap: space.xs }}>
+            {section.title ? (
+              <Text style={{ ...type.footnote, color: ink.secondaryLabel }}>{section.title}</Text>
+            ) : null}
+            {section.lines.map((line) => (
+              <Text
+                key={line}
+                selectable
+                style={{ ...type.body, color: ink.label, fontWeight: "600" }}
+              >
+                {line}
+              </Text>
+            ))}
+          </View>
+        ))}
+      </Points>
+      <Text style={{ ...type.subhead, color: ink.secondaryLabel }}>
+        {t("onboardingDietaryReviewHelp")}
+      </Text>
+    </StepPage>
   );
 }
 
@@ -416,18 +749,31 @@ function DietaryStep({ onDone }: { onDone: () => void }) {
  * Consent is only ever the explicit opt-in: setting up opens the profile editor
  * and the step completes once the profile is shared; "No thanks" saves it hidden.
  */
+/**
+ * Runs once the sheet that was just closed has finished sliding away. Finishing the journey
+ * dismisses this screen too, and a second dismissal mid-transition leaves the stack broken.
+ */
+function afterReturn(run: () => Promise<unknown>) {
+  const timer = setTimeout(() => void run().catch(() => undefined), 600);
+  return () => clearTimeout(timer);
+}
+
 function NetworkingStep({ onDone }: { onDone: () => void }) {
   const { t } = useLocale();
   const router = useRouter();
   const decide = useDecide("networking", onDone);
   const opened = useRef(false);
+  const [returned, setReturned] = useState(false);
   // Back from the editor: a shared profile is the opt-in.
   useFocusEffect(
     useCallback(() => {
       if (!opened.current) return;
-      void fetchNetworkingProfile().then((profile) => {
-        if (profile.directoryVisible) void decide.answer("complete");
-      });
+      return afterReturn(() =>
+        fetchNetworkingProfile().then((profile) => {
+          if (profile.directoryVisible) void decide.answer("complete");
+          else setReturned(true);
+        }),
+      );
     }, [decide.answer]),
   );
   return (
@@ -441,40 +787,58 @@ function NetworkingStep({ onDone }: { onDone: () => void }) {
         },
         { icon: "hand.raised", title: "publicProfileWhy3Title", body: "publicProfileWhy3Body" },
       ]}
-    >
-      <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
-        {t("publicProfileExplainScreensBody")}
-      </Text>
-      <Failure error={decide.error} retrying={decide.busy} />
-      <ActionButton
-        label={t("networkingOnboardingSetUp")}
-        variant="filled"
-        disabled={decide.busy}
-        onPress={() => {
-          opened.current = true;
-          router.push(NETWORKING_PROFILE_PATH);
-        }}
-      />
-      <ActionButton
-        label={t("networkingOnboardingHidden")}
-        variant="outlined"
-        disabled={decide.busy}
-        onPress={() =>
-          void decide.answer("decline", async () =>
-            saveNetworkingProfile(
-              { ...draftFromProfile(await fetchNetworkingProfile()), directoryVisible: false },
-              undefined,
-              true,
-            ),
-          )
-        }
-      />
-      <ActionButton
-        label={t("onboardingLater")}
-        disabled={decide.busy}
-        onPress={() => void decide.later()}
-      />
-    </Why>
+      note={
+        <Text style={{ ...type.footnote, color: BACKDROP_INK.secondaryLabel }}>
+          {t("publicProfileExplainScreensBody")}
+        </Text>
+      }
+      actions={
+        <Dock
+          primary={{
+            label: t("networkingOnboardingSetUp"),
+            disabled: decide.busy,
+            onPress: () => {
+              opened.current = true;
+              router.push(`${NETWORKING_PROFILE_PATH}?from=onboarding`);
+            },
+          }}
+          secondary={{
+            label: t("networkingOnboardingOptOut"),
+            disabled: decide.busy,
+            onPress: () =>
+              void decide.answer("decline", async () =>
+                saveNetworkingProfile(
+                  {
+                    ...draftFromProfile(await fetchNetworkingProfile()),
+                    directoryVisible: false,
+                  },
+                  undefined,
+                  true,
+                ),
+              ),
+          }}
+          links={[
+            // Back from the editor without sharing: the step must not trap the person.
+            ...(returned
+              ? [
+                  {
+                    label: t("onboardingSkip"),
+                    disabled: decide.busy,
+                    onPress: () => void decide.answer("skip"),
+                  },
+                ]
+              : []),
+            {
+              label: t("onboardingLater"),
+              disabled: decide.busy,
+              onPress: () => void decide.later(),
+            },
+          ]}
+        >
+          <Failure error={decide.error} />
+        </Dock>
+      }
+    />
   );
 }
 
@@ -487,9 +851,11 @@ function MentorStep({ onDone }: { onDone: () => void }) {
   useFocusEffect(
     useCallback(() => {
       if (!opened.current) return;
-      void apiFetch<{ published: boolean }>("/api/me/helper-profile").then((profile) => {
-        if (profile.published) void decide.answer("complete");
-      });
+      return afterReturn(() =>
+        apiFetch<{ published: boolean }>("/api/me/helper-profile").then((profile) => {
+          if (profile.published) void decide.answer("complete");
+        }),
+      );
     }, [decide.answer]),
   );
   return (
@@ -499,39 +865,64 @@ function MentorStep({ onDone }: { onDone: () => void }) {
         { icon: "person.2", title: "mentorWhy2Title", body: "mentorWhy2Body" },
         { icon: "calendar.badge.checkmark", title: "mentorWhy3Title", body: "mentorWhy3Body" },
       ]}
-    >
-      <Failure error={decide.error} retrying={decide.busy} />
-      <ActionButton
-        label={t("onboardingMentorYes")}
-        variant="filled"
-        disabled={decide.busy}
-        onPress={() => {
-          opened.current = true;
-          router.push("/helper-profile");
-        }}
-      />
-      <ActionButton
-        label={t("onboardingNoThanks")}
-        variant="outlined"
-        disabled={decide.busy}
-        onPress={() => void decide.answer("skip")}
-      />
-      <ActionButton
-        label={t("onboardingLater")}
-        disabled={decide.busy}
-        onPress={() => void decide.later()}
-      />
-    </Why>
+      actions={
+        <Dock
+          primary={{
+            label: t("onboardingMentorYes"),
+            disabled: decide.busy,
+            onPress: () => {
+              opened.current = true;
+              router.push("/helper-profile");
+            },
+          }}
+          links={[
+            {
+              label: t("onboardingNoThanks"),
+              disabled: decide.busy,
+              onPress: () => void decide.answer("skip"),
+            },
+            {
+              label: t("onboardingLater"),
+              disabled: decide.busy,
+              onPress: () => void decide.later(),
+            },
+          ]}
+        >
+          <Failure error={decide.error} />
+        </Dock>
+      }
+    />
   );
 }
 
 function RsvpStep({ onDone }: { onDone: () => void }) {
   const { t } = useLocale();
-  const { me } = useMeContext();
-  const rsvps = useRsvps(me?.id ?? null);
+  const rsvps = useContext(PageContext)?.data.rsvps;
   const decide = useDecide("rsvp", onDone);
+  if (!rsvps) return null;
   return (
-    <>
+    <StepPage
+      actions={
+        <Dock
+          primary={{
+            label: t("onboardingContinue"),
+            busy: decide.busy,
+            disabled: !rsvps.data,
+            onPress: () =>
+              void decide.answer("complete", () =>
+                rsvps.changed ? rsvps.save() : Promise.resolve(),
+              ),
+          }}
+          links={[
+            {
+              label: t("onboardingLater"),
+              disabled: decide.busy,
+              onPress: () => void decide.later(),
+            },
+          ]}
+        />
+      }
+    >
       {!rsvps.data ? (
         <RequestFeedback
           loading={rsvps.loading}
@@ -546,54 +937,36 @@ function RsvpStep({ onDone }: { onDone: () => void }) {
         showTitle={false}
         onChange={(id, answer) => rsvps.setDraft((draft) => ({ ...draft, [id]: answer }))}
       />
-      <Failure error={decide.error} retrying={decide.busy} />
-      <View style={{ gap: space.sm }}>
-        <ActionButton
-          label={t("onboardingContinue")}
-          variant="filled"
-          busy={decide.busy}
-          disabled={!rsvps.data}
-          onPress={() =>
-            void decide.answer("complete", () => (rsvps.changed ? rsvps.save() : Promise.resolve()))
-          }
-        />
-        <ActionButton
-          label={t("onboardingLater")}
-          disabled={decide.busy}
-          onPress={() => void decide.later()}
-        />
-      </View>
-    </>
+      <Failure error={decide.error} />
+    </StepPage>
   );
 }
 
 function NotificationsStep({ onDone }: { onDone: () => void }) {
+  const data = useContext(PageContext)?.data;
+  return data ? <NotificationChoices data={data} onDone={onDone} /> : null;
+}
+
+function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => void }) {
   const { t } = useLocale();
-  const preferences = useNotificationPreferences();
+  const { preferences, deviceChecked } = data;
   const prefs = preferences.prefs;
-  const [draft, setDraft] = useState<Record<string, boolean> | null>(null);
+  const ready = prefs && deviceChecked ? prefs : null;
+  const [draft, setDraft] = useState<Record<string, boolean> | null>(() =>
+    ready ? onboardingEmailDraft(ready) : null,
+  );
   const decide = useDecide("notifications", onDone);
-  const { me } = useMeContext();
-  const meId = me?.id;
-  const [deviceChecked, setDeviceChecked] = useState(false);
-  const loadPreferences = preferences.load;
-  // Email defaults and the queue lock depend on this device being registered, so register first.
   useEffect(() => {
-    if (meId === undefined) return;
-    void registerForPushNotifications(meId)
-      .catch(() => undefined)
-      .then(() => loadPreferences())
-      .finally(() => setDeviceChecked(true));
-  }, [meId, loadPreferences]);
-  useEffect(() => {
-    if (prefs && deviceChecked && draft === null) setDraft(onboardingEmailDraft(prefs));
-  }, [prefs, deviceChecked, draft]);
-  const [phase, setPhase] = useState<"phone" | "live" | "email" | null>(null);
+    if (ready && draft === null) setDraft(onboardingEmailDraft(ready));
+  }, [ready, draft]);
   const phoneAlerts = prefs?.hasPushDevice === true;
+  const [phase, setPhase] = useState<"phone" | "live" | "email" | null>(() =>
+    ready ? (phoneAlerts ? "phone" : "email") : null,
+  );
   const liveActivitiesAvailable = useLiveActivitiesSetting().available;
   useEffect(() => {
-    if (prefs && deviceChecked && phase === null) setPhase(phoneAlerts ? "phone" : "email");
-  }, [prefs, deviceChecked, phase, phoneAlerts]);
+    if (ready && phase === null) setPhase(phoneAlerts ? "phone" : "email");
+  }, [ready, phase, phoneAlerts]);
   const labels = {
     queue: t("queueCalls"),
     schedule: t("notificationsActivityReminders"),
@@ -601,36 +974,72 @@ function NotificationsStep({ onDone }: { onDone: () => void }) {
   };
   if (!prefs || !draft || !deviceChecked || phase === null)
     return (
-      <RequestFeedback
-        loading={preferences.loading}
-        error={preferences.error}
-        onRetry={() => void preferences.load()}
-      />
+      <StepPage key="loading" actions={<Dock />}>
+        <RequestFeedback
+          loading={preferences.loading}
+          error={preferences.error}
+          onRetry={() => void preferences.load()}
+        />
+      </StepPage>
     );
   if (phase === "phone")
     return (
-      <>
+      <StepPage
+        key="phone"
+        actions={
+          <Dock
+            primary={{
+              label: t("onboardingContinue"),
+              onPress: () => setPhase(liveActivitiesAvailable ? "live" : "email"),
+            }}
+          />
+        }
+      >
         <PhoneAlerts preferences={preferences} />
-        <ActionButton
-          label={t("onboardingContinue")}
-          variant="filled"
-          onPress={() => setPhase(liveActivitiesAvailable ? "live" : "email")}
-        />
-      </>
+      </StepPage>
     );
   if (phase === "live")
     return (
-      <>
+      <StepPage
+        key="live"
+        actions={
+          <Dock
+            primary={{ label: t("onboardingContinue"), onPress: () => setPhase("email") }}
+            onBack={() => setPhase("phone")}
+          />
+        }
+      >
         <LiveActivitiesPhase />
-        <ActionButton
-          label={t("onboardingContinue")}
-          variant="filled"
-          onPress={() => setPhase("email")}
-        />
-      </>
+      </StepPage>
     );
   return (
-    <>
+    <StepPage
+      key="email"
+      actions={
+        <Dock
+          primary={{
+            label: t("onboardingContinue"),
+            busy: decide.busy,
+            onPress: () =>
+              void decide.answer("complete", async () => {
+                emitNotificationPreferenceChange(
+                  await completeNotificationOnboarding(prefs, draft),
+                );
+              }),
+          }}
+          links={[
+            {
+              label: t("onboardingSkip"),
+              disabled: decide.busy,
+              onPress: () => void decide.answer("skip"),
+            },
+          ]}
+          onBack={
+            phoneAlerts ? () => setPhase(liveActivitiesAvailable ? "live" : "phone") : undefined
+          }
+        />
+      }
+    >
       <Section title={t("emailLabel")} footer={t("onboardingNotificationsEditLater")}>
         {ONBOARDING_CATEGORIES.map((category, position) => (
           <View key={category}>
@@ -644,25 +1053,8 @@ function NotificationsStep({ onDone }: { onDone: () => void }) {
           </View>
         ))}
       </Section>
-      <Failure error={decide.error} retrying={decide.busy} />
-      <View style={{ gap: space.sm }}>
-        <ActionButton
-          label={t("onboardingContinue")}
-          variant="filled"
-          busy={decide.busy}
-          onPress={() =>
-            void decide.answer("complete", async () => {
-              emitNotificationPreferenceChange(await completeNotificationOnboarding(prefs, draft));
-            })
-          }
-        />
-        <ActionButton
-          label={t("onboardingSkip")}
-          disabled={decide.busy}
-          onPress={() => void decide.answer("skip")}
-        />
-      </View>
-    </>
+      <Failure error={decide.error} />
+    </StepPage>
   );
 }
 

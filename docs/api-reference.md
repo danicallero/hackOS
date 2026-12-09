@@ -342,15 +342,17 @@ answers retain the catalog ID. The degree catalog follows the university
 catalogue's authenticated-proposal and staff-curation boundary.
 Universities and degrees referenced by application answers cannot be deleted,
 including drafts and answers tied to older immutable form versions. The routes
-return 409 (`details.reason = university_in_use` or
-`details.code = degree_in_use`); clients show localized guidance to consolidate
-into another catalog value first. Account removal detaches degree/university
-proposal authorship while preserving catalog entries used by other applicants.
+return 409 with `details.reason` and `details.code` set to
+`university_in_use` or `degree_in_use`. Clients show localized guidance
+to consolidate into another catalog value first. Creation and rename
+trim surrounding whitespace and collapse internal whitespace. Account
+removal detaches degree/university proposal authorship while preserving
+catalog entries used by other applicants.
 
-Staff can merge
-duplicate degree rows transactionally: every answer using the source catalog
-ID moves to the retained ID before the duplicate is deleted, and the audited
-result reports the number of updated answers (#846).
+Staff can merge duplicate catalog rows transactionally. Every matching
+field in a stored response moves to the retained ID before the duplicate
+is deleted. The audited result counts affected responses, including
+responses with multiple matching fields (#846).
 
 ### projects (H16–H21, H60)
 A "project" is a `repos` row; "team" is the set of `submissions (repo_id,
@@ -466,31 +468,22 @@ signals; they follow the help request. Scanner
 mutation routes carry `idempotencyGuard` so an offline device's queued retries
 never double-apply.
 
-Schedule items (H48) carry an optional `audiences` set
-(`sponsor`/`participant`/`mentor`, plus publicly visible roles as `role:<id>`:
-whoever holds at least one of the named roles sees the item, and is asked for
-an RSVP when the activity asks attendance, besides the configured kinds;
-`GET /api/schedule/audience-roles` lists the roles that can be named and writes
-naming any other role fail with `schedule_audience_role_invalid`; migration
-`0804`). Staff always sees every item
-unconditionally and is never a stored audience value; an empty `audiences`
-array means "staff-only" — and a staff-only item has no meaningful
-`visibility` at all, since `visibility`/`publishAt` only describe *when a
-tagged audience* gets to see an item. `createScheduleItem`/`updateScheduleItem`
-silently force `visibility` back to `hidden` and `publishAt` to `null` the
-moment an item ends up with no audience (not a validation error — removing
-the last audience tag is a normal edit); the bulk `POST /api/schedule/visibility`
-(`shown`) and `POST /api/schedule/publish-at` (non-null) routes silently skip
-any staff-only item in their batch rather than fail it. A DB constraint,
-`schedule_visibility_requires_audience`, with the nullable-array expression
-normalized by `COALESCE`, backstops this at the data layer:
-`COALESCE(array_length(audiences,1), 0) > 0 OR (visibility = 'hidden' AND
- publish_at IS NULL)`. There is no separate `public` audience — the anonymous web/TV feed
-is served exactly the `participant` slice. Items also carry an optional
-staff-only `notes`
-free-text field (the run-of-show's "observations" column), an optional
-`contactNote`, the `liveActivityAudience` opt-in (#966: the item's audience
-gets an attendee Live Activity), and coordinator assignment (the person who makes sure the item goes well; served to staff and to sponsor reps on sponsor-tagged items, never to mentors or participants) via `schedule_owners`
+Schedule items (H48) carry an optional `audiences` set made only of publicly
+visible roles as `role:<id>` (`GET /api/schedule/audience-roles` lists the roles
+that can be named; naming any other fails with `schedule_audience_role_invalid`;
+migration `0806` turned the former `sponsor`/`participant`/`mentor` tags into the
+seeded roles, and `participant` into "everyone"). An empty `audiences` means
+everyone once the item is shown, anonymous web/TV visitors included; otherwise
+whoever holds at least one named role sees it, and is asked for an RSVP when the
+activity asks attendance, besides the configured kinds. Staff always sees every
+item and is never a stored audience value. `visibility`/`publishAt` always apply
+(a new item is a draft until shown). Items also carry an optional staff-only
+`notes` free-text field (the run-of-show's "observations" column), an optional
+`contactNote`, the `liveActivityAudience` opt-in (#966: the item's audience, or
+every attendee when it is empty, gets an attendee Live Activity), and coordinator
+assignment (the person who makes sure the item goes well; served to staff and to
+holders of the Sponsor role on items tagged with it, never to other callers) via
+`schedule_owners`
 (`GET/POST /api/schedule/:id/owners`, `DELETE /api/schedule/:id/owners/:ownerId`,
 `SCHEDULE_MANAGE`-gated, modeled on the `sponsors` enterprise-member join
 table). Each owner row is either a real hackOS account (`userId`) or a
@@ -499,18 +492,14 @@ free-text name with no login (`freeTextName`) — exactly one of the two, per
 row's own `id`, not `userId`, since a free-text row has none. Picking a
 coordinator searches `GET /api/schedule/owner-candidates`
 — `SCHEDULE_MANAGE`-gated like the write itself, deliberately not the broader
-`USERS_READ` (mirrors `projects`' `listProjectMemberCandidates`). A scannable
-item must include `participant` in its `audiences`; the API rejects
-`requiresScan: true` otherwise (H59 — a staff/sponsor/mentor-only item has no
-business being scanner-registrable). `POST /api/schedule/publish-at` sets a
+`USERS_READ` (mirrors `projects`' `listProjectMemberCandidates`). `POST /api/schedule/publish-at` sets a
 shared scheduled-reveal time for several items at once (`SCHEDULE_MANAGE`,
 one audit entry + one broadcast for the whole batch), alongside the existing
 single-item `publishAt` field and the bulk `POST /api/schedule/visibility`.
 `GET /api/public/activities` is audience-aware and anonymous-callable.
-Every caller receives the `participant` slice; a linked sponsor rep or Mentor
-also receives their additional audience slice. Non-staff responses project
-each item's `audiences` to only the tags that apply to that caller, so a
-participant cannot be offered a sponsor/mentor filter by client code. An
+Every caller receives the items without audience, plus those naming a role they
+hold. Non-staff responses project each item's `audiences` to the tags the caller
+holds. An
 authenticated caller holding `SCHEDULE_READ` or `SCHEDULE_MANAGE`
 ("staff"; any other capability does not count, since attendee roles hold
 self-service ones such as `queue:status`) bypasses both the audience filter *and* the visibility/publishAt
@@ -525,6 +514,11 @@ listing plus bulk-management concerns and is what the web "Manage Schedule"
 table uses. A linked sponsor rep instead only sees *live* items explicitly
 tagged `sponsor`, with owners/contactNote but never the (staff-internal)
 notes/visibility. One feed, not three parallel endpoints.
+
+Apps installed before role audiences are still served (`logistics/legacy-audiences.ts`): they
+may send `participant` (stored as everyone), `sponsor` or `mentor` (the seeded roles), and a
+mobile request without the `X-HackOS-Role-Audiences` header reads an empty list as
+`participant` and those two roles under their old names.
 
 **Speakers and companies (H44, H48; no dedicated story).** `schedule_speakers`
 (ordered by `position`, users) and `schedule_enterprises` (companies, no speaker
