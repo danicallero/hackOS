@@ -407,6 +407,7 @@ function AssetImageMenu({ actions, onPressAction, style, testID, children }: App
       <SwiftMenu
         label={
           <RNHostView matchContents>
+            {/* biome-ignore lint/complexity/noUselessFragments: SwiftMenu's label prop needs a ReactElement, children is a ReactNode */}
             <>{children}</>
           </RNHostView>
         }

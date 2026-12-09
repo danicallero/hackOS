@@ -1,12 +1,13 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
-import { EmptyState, Section, Separator } from "@/components/native-ui";
+import { EmptyState, Separator } from "@/components/native-ui";
 import { GlassButton } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { apiFetch } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
+import { isTransientError } from "@/lib/offline-error";
 import { type ProjectInvite, projectMutation } from "@/lib/projects";
 import { colors, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
@@ -60,20 +61,29 @@ export function ProjectInvitesScreen() {
       style={{ backgroundColor: colors.background }}
     >
       {answering !== null ? <RequestFeedback loading compact /> : null}
-      {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
+      {error ? (
+        <RequestFeedback
+          error={error}
+          onRetry={isTransientError(error) ? () => void load() : undefined}
+        />
+      ) : null}
       {invites === null && loading && !error ? <RequestFeedback loading /> : null}
       {invites?.length === 0 && !error && answering === null ? (
         <EmptyState icon="envelope" title={t("projectNoInvites")} />
       ) : null}
       {invites && invites.length > 0 ? (
-        <Section>
+        <View>
           {invites.map((invite, index) => (
             <View key={invite.id}>
-              {index > 0 ? <Separator /> : null}
-              <View style={{ gap: 12, padding: 16 }}>
+              {index > 0 ? <Separator inset={0} /> : null}
+              <View style={{ gap: 12, paddingVertical: 14 }}>
                 <View style={{ gap: 2 }}>
                   <Text
-                    style={{ color: colors.label, fontSize: type.body.fontSize, fontWeight: "600" }}
+                    style={{
+                      color: colors.label,
+                      fontSize: type.headline.fontSize,
+                      fontWeight: "600",
+                    }}
                   >
                     {invite.name}
                   </Text>
@@ -103,7 +113,7 @@ export function ProjectInvitesScreen() {
               </View>
             </View>
           ))}
-        </Section>
+        </View>
       ) : null}
     </ScrollView>
   );

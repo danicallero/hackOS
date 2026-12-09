@@ -1,4 +1,3 @@
-import { Image } from "expo-image";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -6,7 +5,6 @@ import {
   Linking,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
-  StyleSheet,
   Text,
   View,
 } from "react-native";
@@ -17,14 +15,14 @@ import { ImageBackdrop, ImageHero, useImageHeroForeground } from "@/components/a
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { ChallengeRow } from "@/components/challenge-rows";
-import { Desaturate } from "@/components/company-album";
+import { Logo } from "@/components/company-logo";
+import { ExpandableText } from "@/components/expandable-text";
 import { FavouriteStar } from "@/components/favourite-star";
 import { FloatingBackButton } from "@/components/floating-back-button";
 import { FloatingTitle } from "@/components/floating-title";
 import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EmptyState } from "@/components/native-ui";
 import { PageSection } from "@/components/page-section";
-import { useApiImage, useFallbackFade } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { QuietAction } from "@/components/profile-facts";
 import { ProfileRows } from "@/components/profile-rows";
@@ -44,7 +42,6 @@ import { type CompanyProfile, companyDescription, fetchCompanyProfile } from "@/
 import type { SponsorCollection, SponsorCollectionEntry } from "@/lib/diary-sponsors";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
-import { useImageBleed } from "@/lib/image-tint";
 import { safeBack } from "@/lib/navigation";
 import { isTransientError } from "@/lib/offline-error";
 import { type CompanySeed, companySeed, seedCompanies, seedPeople } from "@/lib/profile-seed";
@@ -55,88 +52,12 @@ import { useParticipantLayout } from "@/theme/layout-participant";
 
 const LOGO = 96;
 const TITLE_AT = 150;
-const DESCRIPTION_LINES = 4;
 
 type State =
   | { status: "loading" }
   | { status: "ready"; profile: CompanyProfile }
   | { status: "missing" }
   | { status: "error"; error: Error };
-
-/** The company's logo on its own tile (also the stand-scan celebration's centrepiece). */
-export function Logo({
-  profile,
-  dark,
-  muted,
-  size = LOGO,
-}: {
-  profile: { logoUrl: string | null; logoNegativeUrl?: string | null };
-  dark: boolean;
-  muted: boolean;
-  size?: number;
-}) {
-  // The negative artwork is drawn for dark grounds.
-  const shown = dark && profile.logoNegativeUrl ? profile.logoNegativeUrl : profile.logoUrl;
-  const photo = useApiImage(shown);
-  const fallbackFade = useFallbackFade(photo.loaded);
-  // Artwork without its own margin is drawn smaller so it never touches the tile (H44).
-  const inset = useImageBleed(shown) ? 0.84 : 1;
-  const ground = dark && profile.logoNegativeUrl ? colors.elevatedSurface : colors.accentText;
-  return (
-    <View
-      style={{
-        backgroundColor: ground,
-        borderCurve: "continuous",
-        borderRadius: radius.sheet,
-        boxShadow: "0 10px 28px rgba(0, 0, 0, 0.25)",
-        height: size,
-        overflow: "hidden",
-        width: size,
-      }}
-    >
-      {/* Its own blend group with the card's ground, so Desaturate drains the logo, not the page. */}
-      <View
-        style={{
-          alignItems: "center",
-          backgroundColor: ground,
-          flex: 1,
-          isolation: "isolate",
-          justifyContent: "center",
-        }}
-      >
-        {/* Under the logo, fading out as the logo dissolves in (H44). */}
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            StyleSheet.absoluteFill,
-            { alignItems: "center", justifyContent: "center" },
-            fallbackFade,
-          ]}
-        >
-          <SymbolView
-            name="building.2"
-            size={52}
-            tintColor={colors.tertiaryLabel}
-            accessible={false}
-          />
-        </Animated.View>
-        {photo.props ? (
-          <Image
-            {...photo.props}
-            accessible={false}
-            contentFit="contain"
-            style={{
-              height: (size - 28) * inset,
-              opacity: muted ? 0.5 : 1,
-              width: (size - 28) * inset,
-            }}
-          />
-        ) : null}
-        {muted ? <Desaturate /> : null}
-      </View>
-    </View>
-  );
-}
 
 /**
  * The star's glass circle in the bar, easing in and out with the name. The glass materializes
@@ -258,8 +179,6 @@ export function CompanyProfileScreen() {
   const dark = useColorScheme() === "dark";
   const [state, setState] = useState<State>({ status: "loading" });
   const [refreshing, setRefreshing] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  const [clamped, setClamped] = useState(false);
   const [titleShown, setTitleShown] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   // Scroll distance at which the large name has gone under the bar; the bar's blur and title wait for it.
@@ -417,11 +336,6 @@ export function CompanyProfileScreen() {
   const nameColor = useImageHeroForeground(heroLogo, dark);
   const site = profile?.website;
   const description = profile ? companyDescription(profile, language) : null;
-  const descriptionStyle = {
-    color: colors.label,
-    fontSize: type.callout.fontSize,
-    lineHeight: 23,
-  } as const;
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
       {floatingBack ? <FloatingBackButton onPress={() => safeBack(router, "/")} /> : null}
@@ -579,55 +493,7 @@ export function CompanyProfileScreen() {
             {profile ? (
               <RevealView>
                 <View style={{ gap: 24, ...readable.content }}>
-                  {description ? (
-                    <View style={{ gap: 6 }}>
-                      <Text
-                        selectable
-                        numberOfLines={expanded ? undefined : DESCRIPTION_LINES}
-                        style={descriptionStyle}
-                      >
-                        {description}
-                      </Text>
-                      {/* iOS reports only the clamped lines, so measure an unclamped copy. */}
-                      <Text
-                        accessible={false}
-                        importantForAccessibility="no-hide-descendants"
-                        pointerEvents="none"
-                        onTextLayout={(event) =>
-                          setClamped(event.nativeEvent.lines.length > DESCRIPTION_LINES)
-                        }
-                        style={[
-                          descriptionStyle,
-                          { opacity: 0, position: "absolute", left: 0, right: 0 },
-                        ]}
-                      >
-                        {description}
-                      </Text>
-                      {clamped && !expanded ? (
-                        <PressableFeedback
-                          feedback="opacity"
-                          accessibilityRole="button"
-                          onPress={() => setExpanded(true)}
-                          style={{
-                            alignSelf: "flex-end",
-                            minHeight: 44,
-                            justifyContent: "center",
-                            paddingHorizontal: 8,
-                          }}
-                        >
-                          <Text
-                            style={{
-                              color: colors.accent,
-                              fontSize: type.callout.fontSize,
-                              fontWeight: "600",
-                            }}
-                          >
-                            {t("companyMore")}
-                          </Text>
-                        </PressableFeedback>
-                      ) : null}
-                    </View>
-                  ) : null}
+                  {description ? <ExpandableText text={description} /> : null}
                 </View>
 
                 {profile.representatives.length > 0 ? (

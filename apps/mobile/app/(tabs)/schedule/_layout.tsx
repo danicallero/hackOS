@@ -1,7 +1,7 @@
 import { Stack } from "expo-router/stack";
 import { useLocale } from "@/lib/i18n";
-import { sheetPresentation, useTabStackScreenOptions } from "@/lib/navigation";
-import { colors, type } from "@/theme";
+import { glassSheetOptions, useTabStackScreenOptions } from "@/lib/navigation";
+import { colors } from "@/theme";
 
 /**
  * Gives the Schedule tab its own native stack so `index.tsx` can drive a real
@@ -21,16 +21,7 @@ export default function ScheduleLayout() {
       <Stack.Screen
         name="alerts"
         options={{
-          contentStyle: { backgroundColor: colors.background },
-          headerShadowVisible: false,
-          headerStyle: { backgroundColor: colors.background },
-          headerTitleAlign: "center",
-          headerTitleStyle: {
-            color: colors.label,
-            fontSize: type.body.fontSize,
-            fontWeight: "600",
-          },
-          ...sheetPresentation,
+          ...glassSheetOptions({ backgroundColor: colors.background }, { fullHeight: true }),
           title: t("tabNotifications"),
         }}
       />

@@ -1,16 +1,18 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { View } from "react-native";
-import { EmptyState, InfoRow, ROW_ICON_INSET, Section, Separator } from "@/components/native-ui";
+import { Text, View } from "react-native";
+import { EmptyState, InfoRow } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { SymbolView } from "@/components/symbol";
 import { eventDayKey } from "@/lib/event-time";
 import { type CoverageReport, clockRange, coverageDays, dayLabel } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { has } from "@/lib/tabs";
 import { useHelpResource } from "@/lib/use-help-resource";
-import { colors, space } from "@/theme";
+import { colors, space, type } from "@/theme";
 import { CoverageDayStrip } from "./coverage-chart";
 import { HelpPage, HelpText } from "./primitives";
+import { GroupHeader, HelpGroup } from "./rows";
 
 /**
  * H67: coverage across the event, read like a Calendar day list. "Now" keeps
@@ -38,60 +40,56 @@ export function HelpCoverageScreen() {
       />
       {report ? (
         <>
-          <Section title={t("helpNow")}>
-            <InfoRow
-              icon="calendar"
-              label={t("helpScheduledNowLabel")}
-              value={String(report.now.scheduled)}
-            />
-            <Separator inset={ROW_ICON_INSET} />
-            <InfoRow
-              icon="person.crop.circle.badge.checkmark"
-              label={t("helpInsideNowLabel")}
-              value={String(report.now.available)}
-            />
-          </Section>
+          <View>
+            <GroupHeader title={t("helpNow")} />
+            <View style={{ flexDirection: "row", gap: space.md }}>
+              <CoverageStat
+                icon="calendar"
+                label={t("helpScheduledNowLabel")}
+                value={report.now.scheduled}
+              />
+              <CoverageStat
+                icon="person.crop.circle.badge.checkmark"
+                label={t("helpInsideNowLabel")}
+                value={report.now.available}
+              />
+            </View>
+          </View>
           {report.uncoveredTopics.length ? (
-            <Section title={t("helpGaps")}>
-              {report.uncoveredTopics.map((topic, index) => (
-                <View key={topic.id}>
-                  {index > 0 ? <Separator inset={ROW_ICON_INSET} /> : null}
-                  <InfoRow
-                    icon="exclamationmark.triangle"
-                    label={topic.name}
-                    value={t("helpNobodyAvailable")}
-                    valueStyle={{ color: colors.warning }}
-                  />
-                </View>
+            <HelpGroup flush title={t("helpGaps")} count={report.uncoveredTopics.length}>
+              {report.uncoveredTopics.map((topic) => (
+                <InfoRow
+                  key={topic.id}
+                  icon="exclamationmark.triangle"
+                  label={topic.name}
+                  value={t("helpNobodyAvailable")}
+                  valueStyle={{ color: colors.warning }}
+                />
               ))}
-            </Section>
+            </HelpGroup>
           ) : null}
           {report.now.topics.length ? (
-            <Section title={t("helpCoverageCategories")}>
-              {report.now.topics.map((topic, index) => (
-                <View key={topic.id}>
-                  {index > 0 ? <Separator inset={16} /> : null}
-                  <InfoRow
-                    label={topic.name}
-                    value={`${t("helpScheduledCount", { count: String(topic.scheduled) })} · ${t("helpInsideCount", { count: String(topic.available) })}`}
-                  />
-                </View>
+            <HelpGroup flush title={t("helpCoverageCategories")} count={report.now.topics.length}>
+              {report.now.topics.map((topic) => (
+                <InfoRow
+                  key={topic.id}
+                  label={topic.name}
+                  value={`${t("helpScheduledCount", { count: String(topic.scheduled) })}, ${t("helpInsideCount", { count: String(topic.available) })}`}
+                />
               ))}
-            </Section>
+            </HelpGroup>
           ) : null}
           {days.length === 0 ? (
             <EmptyState icon="calendar.badge.clock" title={t("mobileStatesCoverageEmpty")} />
           ) : null}
           {days.map((day) => (
-            <Section key={day.key} title={dayLabel(day.runs[0].startsAt, language)}>
-              <View style={{ padding: space.lg }}>
-                <CoverageDayStrip slots={report.slots} dayKey={day.key} max={peak} />
-              </View>
-              <Separator />
-              {day.runs.map((run, index) => (
-                <View key={run.startsAt}>
-                  {index > 0 ? <Separator inset={16} /> : null}
+            <View key={day.key}>
+              <GroupHeader title={dayLabel(day.runs[0].startsAt, language)} />
+              <CoverageDayStrip slots={report.slots} dayKey={day.key} max={peak} />
+              <HelpGroup flush>
+                {day.runs.map((run) => (
                   <InfoRow
+                    key={run.startsAt}
                     label={clockRange(run, language)}
                     value={
                       run.scheduled === 0
@@ -101,16 +99,48 @@ export function HelpCoverageScreen() {
                               ? t("helpHelperCountOne")
                               : t("helpHelperCount", { count: String(run.scheduled) }),
                             ...run.topics.map((topic) => topic.name),
-                          ].join(" · ")
+                          ].join(", ")
                     }
                     valueStyle={run.scheduled === 0 ? { color: colors.warning } : undefined}
                   />
-                </View>
-              ))}
-            </Section>
+                ))}
+              </HelpGroup>
+            </View>
           ))}
         </>
       ) : null}
     </HelpPage>
+  );
+}
+
+/** The current count of one kind of coverage: the number first, what it counts under it. */
+function CoverageStat({
+  icon,
+  label,
+  value,
+}: {
+  icon: "calendar" | "person.crop.circle.badge.checkmark";
+  label: string;
+  value: number;
+}) {
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${label}, ${value}`}
+      style={{ flex: 1, gap: space.xxs, paddingVertical: space.xs }}
+    >
+      <SymbolView accessible={false} name={icon} size={18} tintColor={colors.accent} />
+      <Text
+        style={{
+          ...type.title,
+          color: colors.label,
+          fontVariant: ["tabular-nums"],
+          fontWeight: "700",
+        }}
+      >
+        {value}
+      </Text>
+      <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>{label}</Text>
+    </View>
   );
 }

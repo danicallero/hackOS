@@ -1,13 +1,16 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useCallback, useState } from "react";
-import { ActionButton, Section, Separator } from "@/components/native-ui";
-import { NavRow } from "@/components/project-ui";
+import { ActionButton, Separator } from "@/components/native-ui";
+import { NavRow, OpenSection } from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { SocialGlyph } from "@/components/social-glyph";
 import { apiFetch } from "@/lib/api";
 import type { GithubStatus } from "@/lib/github";
 import { useLocale } from "@/lib/i18n";
+import { isTransientError } from "@/lib/offline-error";
 import { projectMutation } from "@/lib/projects";
+import { colors } from "@/theme";
 
 const openUrl = (url: string) => void WebBrowser.openBrowserAsync(url);
 const displayUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
@@ -15,9 +18,14 @@ const displayUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").repl
 /** H18: the project's repository as a link, for viewers who cannot manage it. */
 export function ProjectRepoRow({ url }: { url: string }) {
   return (
-    <Section title="GitHub">
-      <NavRow icon="link" title={displayUrl(url)} onPress={() => openUrl(url)} />
-    </Section>
+    <OpenSection title="GitHub">
+      <NavRow
+        icon="link"
+        leading={<SocialGlyph kind="github" size={22} color={colors.label as string} />}
+        title={displayUrl(url)}
+        onPress={() => openUrl(url)}
+      />
+    </OpenSection>
   );
 }
 
@@ -77,11 +85,12 @@ export function ProjectGithubLink({
   const { link } = status;
   if (locked && !link) return repoUrl ? <ProjectRepoRow url={repoUrl} /> : null;
   return (
-    <Section title="GitHub">
+    <OpenSection title="GitHub">
       {link ? (
         <>
           <NavRow
             icon="link"
+            leading={<SocialGlyph kind="github" size={22} color={colors.label as string} />}
             title={link.fullName}
             onPress={() => openUrl(`https://github.com/${link.fullName}`)}
           />
@@ -115,7 +124,12 @@ export function ProjectGithubLink({
           />
         </>
       )}
-      {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
-    </Section>
+      {error ? (
+        <RequestFeedback
+          error={error}
+          onRetry={isTransientError(error) ? () => void load() : undefined}
+        />
+      ) : null}
+    </OpenSection>
   );
 }

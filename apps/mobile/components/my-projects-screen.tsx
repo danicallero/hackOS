@@ -1,35 +1,42 @@
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
-import Animated, { SlideInRight, SlideOutRight, useReducedMotion } from "react-native-reanimated";
-import { useBackDismiss } from "@/components/app-back-gesture";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ScrollView, Text, View } from "react-native";
 import { AppRefreshControl } from "@/components/app-refresh-control";
+import { useChallengeCompanies } from "@/components/challenge-rows";
+import { CoachMark, useCoachMark } from "@/components/coach-mark";
 import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
-import MyQueueScreen from "@/components/my-queue-screen";
-import {
-  EmptyState,
-  LegacyHeaderIconButton,
-  LegacyScreenHeader,
-  Section,
-  Separator,
-} from "@/components/native-ui";
+import { QueueReveal } from "@/components/my-queue-screen";
+import { EmptyState, LegacyHeaderIconButton, LegacyScreenHeader } from "@/components/native-ui";
+import { NewProjectModal } from "@/components/new-project-screen";
+import { PageRow, RowList } from "@/components/page-section";
 import { PressableFeedback } from "@/components/pressable-feedback";
-import { GlassButton, NavRow } from "@/components/project-ui";
+import {
+  GlassButton,
+  PROJECT_TILE,
+  ProjectRow,
+  ProjectRowsSkeleton,
+  ProjectThumb,
+} from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { useReveal } from "@/components/reveal-overlay";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
-import { ApiError, apiFetch } from "@/lib/api";
+import { useColorScheme } from "@/components/useColorScheme";
+import { apiFetch } from "@/lib/api";
 import { useBarTitleOptions } from "@/lib/bar-title";
-import { type MessageKey, useLocale } from "@/lib/i18n";
+import { hasOpenQueueEntry } from "@/lib/coach-mark";
+import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { subscribeToCategory } from "@/lib/notification-events";
+import { isTransientError } from "@/lib/offline-error";
 import {
-  formatEtaMinutes,
   type NativeProject,
   type ProjectInvite,
   type ProjectQueueEntry,
+  projectStateOf,
   queueBriefFor,
+  queueListEntryOf,
   settleProjectDrafts,
 } from "@/lib/projects";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
@@ -37,19 +44,14 @@ import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
-import { colors, radius, type } from "@/theme";
-import { isAccessibilityTextSize } from "@/theme/dynamic-type";
+import { colors, radius, space } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { SCREEN_TITLE } from "@/theme/screen-title";
 
-const STATUS_KEY: Record<string, MessageKey> = {
-  waiting: "queueStatusWaiting",
-  called: "queueStatusCalled",
-  in_room: "queueStatusInRoom",
-  presenting: "queueStatusPresenting",
-  completed: "queueStatusCompleted",
-  disqualified: "queueStatusDisqualified",
-};
+/** The queue statuses where the team must act now. */
+function queueGroupNeedsAction(status: string) {
+  return status === "called" || status === "in_room" || status === "presenting";
+}
 
 /** H19-H21: every project the user belongs to, with its live queue brief. */
 export function MyProjectsScreen() {
@@ -113,35 +115,53 @@ export function MyProjectsScreen() {
   const barTitle = useBarTitleOptions(t("projects"));
   const openInvites = useCallback(() => router.push("/queue/invites"), [router]);
   const openGallery = useCallback(() => router.push("/projects/gallery"), [router]);
-  const [queueOpen, setQueueOpen] = useState(false);
-  const reduceMotion = useReducedMotion();
-  const closeQueue = useCallback(() => setQueueOpen(false), []);
-  useBackDismiss(queueOpen, closeQueue);
-  const openQueue = useCallback(() => setQueueOpen((current) => !current), []);
-  const openNew = useCallback(() => router.push("/queue/new"), [router]);
+  const queueReveal = useReveal(t("projectQueue"));
+  const openQueue = queueReveal.show;
+  const queueHint = useCoachMark({
+    name: "projects-queue",
+    userId: me?.id,
+    enabled: hasOpenQueueEntry(queue),
+    anchor: queueReveal.anchor,
+    barItemLabel: t("projectQueue"),
+  });
+  const { markSeen, rearm } = queueHint;
+  useFocusEffect(rearm);
+  // Opening My queue by any path means the hint did its job.
+  useEffect(() => {
+    if (queueReveal.open) markSeen();
+  }, [queueReveal.open, markSeen]);
+  const [creating, setCreating] = useState(false);
+  const openNew = useCallback(() => setCreating(true), []);
+  const closeNew = useCallback(() => setCreating(false), []);
+  const created = useCallback(
+    (id: number) => {
+      // H19: the creator's card is replaced by the project, so a dismissal never races the push.
+      router.replace(`/projects/${id}`);
+      setCreating(false);
+    },
+    [router],
+  );
   const androidHeader = process.env.EXPO_OS === "android";
   const androidTopInset = useAndroidTopInset();
   useLayoutEffect(() => {
     // Android draws its own header (same as Schedule), below.
     if (androidHeader) {
-      navigation.setOptions({ headerShown: false, gestureEnabled: !queueOpen });
+      navigation.setOptions({ headerShown: false });
       return;
     }
     navigation.setOptions({
-      ...(glassAvailable ? fixedScrollHeaderOptions(queueOpen ? "" : t("projects")) : barTitle),
+      ...(glassAvailable ? fixedScrollHeaderOptions(t("projects")) : barTitle),
       headerShown: true,
-      gestureEnabled: !queueOpen,
       // iOS 26 gets native glass toolbar circles below; elsewhere the same
       // actions are 44 pt circles in the header.
       headerRight: glassAvailable
         ? undefined
         : () => (
             <View style={{ flexDirection: "row", gap: 8 }}>
-              <CircleButton
-                icon={queueOpen ? "xmark" : "list.number"}
-                label={queueOpen ? t("close") : t("projectQueue")}
-                onPress={openQueue}
-              />
+              <CircleButton icon="photo.on.rectangle" label={t("gallery")} onPress={openGallery} />
+              <View ref={queueReveal.anchor} collapsable={false}>
+                <CircleButton icon="list.number" label={t("projectQueue")} onPress={openQueue} />
+              </View>
               {canCreate ? (
                 <CircleButton icon="plus" label={t("createProject")} onPress={openNew} />
               ) : null}
@@ -156,23 +176,48 @@ export function MyProjectsScreen() {
     canCreate,
     openNew,
     openQueue,
+    openGallery,
     barTitle,
-    queueOpen,
+    queueReveal.anchor,
   ]);
 
-  function briefLines(project: NativeProject) {
-    return queueBriefFor(queue, project.id)
-      .slice(0, 3)
-      .map((entry) => {
-        const status =
-          entry.status === "waiting" && entry.position != null
-            ? t("queuePosition", { n: String(entry.position) })
-            : entry.status === "presenting" || entry.status === "in_room"
-              ? t("queueBeInRoom")
-              : t(STATUS_KEY[entry.status] ?? "queueStatusWaiting");
-        const eta = entry.status === "waiting" ? formatEtaMinutes(entry.etaMinutes, t) : null;
-        return [entry.challengeTitle, status, eta].filter(Boolean).join(" · ");
-      });
+  const firstChallenges = projects?.flatMap((project) => project.challenges.slice(0, 1)) ?? [];
+  const { companies } = useChallengeCompanies(firstChallenges.map((challenge) => challenge.id));
+  const _dark = useColorScheme() === "dark";
+
+  function rowFor(project: NativeProject) {
+    const state = projectStateOf(project);
+    const mine = queueBriefFor(queue, project.id);
+    const waiting = mine.filter((entry) => entry.status === "waiting");
+    const badge = { label: t(state.shortKey), tone: state.tone };
+    const company = project.challenges[0] ? companies.get(project.challenges[0].id) : null;
+    const leading = (
+      <ProjectThumb
+        name={project.name}
+        challengeTitle={project.challenges[0]?.title}
+        files={project.files}
+        sponsor={company}
+        badge={badge}
+      />
+    );
+    const subtitle = project.challenges.map((challenge) => challenge.title).join(", ") || undefined;
+    // Most urgent first, so the entry that must be acted on survives the ellipsis.
+    const ordered = [
+      ...mine.filter((entry) => queueGroupNeedsAction(entry.status)),
+      ...waiting.sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9)),
+    ];
+    const status = ordered.map((entry) => {
+      const atDoor = queueGroupNeedsAction(entry.status);
+      return {
+        icon: (atDoor
+          ? entry.status === "called"
+            ? "door.left.hand.closed"
+            : "door.left.hand.open"
+          : "list.number") as SymbolViewProps["name"],
+        text: queueListEntryOf(entry, t),
+      };
+    });
+    return { subtitle, leading, status };
   }
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -187,11 +232,25 @@ export function MyProjectsScreen() {
                 style={{ borderRadius: radius.full, height: 44, width: 44 }}
               >
                 <LegacyHeaderIconButton
-                  accessibilityLabel={queueOpen ? t("close") : t("projectQueue")}
-                  icon={queueOpen ? "xmark" : "list.number"}
-                  onPress={openQueue}
+                  accessibilityLabel={t("gallery")}
+                  icon="photo.on.rectangle"
+                  onPress={openGallery}
                 />
               </GlassView>
+              <View ref={queueReveal.anchor} collapsable={false}>
+                <GlassView
+                  colorScheme="auto"
+                  glassEffectStyle="regular"
+                  isInteractive
+                  style={{ borderRadius: radius.full, height: 44, width: 44 }}
+                >
+                  <LegacyHeaderIconButton
+                    accessibilityLabel={t("projectQueue")}
+                    icon="list.number"
+                    onPress={openQueue}
+                  />
+                </GlassView>
+              </View>
               {canCreate ? (
                 <GlassView
                   colorScheme="auto"
@@ -217,7 +276,7 @@ export function MyProjectsScreen() {
           searchOpen={false}
           searchPlaceholder=""
           searchQuery=""
-          title={queueOpen ? "" : t("projects")}
+          title={t("projects")}
           topInset={androidTopInset}
         />
       ) : null}
@@ -231,7 +290,7 @@ export function MyProjectsScreen() {
         }
         contentContainerStyle={{
           gap: 24,
-          paddingVertical: 16,
+          paddingTop: space.sm,
           ...readable.content,
           paddingBottom: bottomInset + 24,
         }}
@@ -240,24 +299,19 @@ export function MyProjectsScreen() {
         {error ? (
           <RequestFeedback
             error={error}
-            onRetry={
-              error instanceof ApiError && error.status === 403 ? undefined : () => void load()
-            }
+            onRetry={isTransientError(error) ? () => void load() : undefined}
           />
         ) : null}
-        <View style={{ flexDirection: "row", gap: 12 }}>
-          {invites.length > 0 ? (
-            <GlassPill
-              icon="person.2.fill"
-              label={t("projectInvitations")}
-              value={String(invites.length)}
-              accessibilityLabel={`${t("projectInvitations")}, ${invites.length}`}
+        {projects === null && !error ? <ProjectRowsSkeleton /> : null}
+        {invites.length > 0 ? (
+          <RowList>
+            <PageRow
+              title={t("projectInvitations")}
+              subtitle={String(invites.length)}
               onPress={openInvites}
             />
-          ) : null}
-          <GlassPill icon="photo.on.rectangle" label={t("gallery")} onPress={openGallery} />
-        </View>
-        {projects === null && !error ? <RequestFeedback loading={mine.loading} /> : null}
+          </RowList>
+        ) : null}
         {projects?.length === 0 && !error ? (
           <EmptyState
             icon="hammer"
@@ -266,39 +320,35 @@ export function MyProjectsScreen() {
             action={
               canCreate ? (
                 <View style={{ alignSelf: "stretch", marginTop: 12 }}>
-                  <GlassButton
-                    label={t("createProject")}
-                    prominent
-                    onPress={() => router.push("/queue/new")}
-                  />
+                  <GlassButton label={t("createProject")} prominent onPress={openNew} />
                 </View>
               ) : undefined
             }
           />
         ) : null}
-        {projects && projects.length > 0 ? (
-          <Section>
-            {projects.map((project, index) => (
-              <View key={project.id}>
-                {index > 0 ? <Separator /> : null}
-                <NavRow
-                  title={project.name}
-                  lines={briefLines(project)}
-                  value={t(
-                    project.submissionStatus === "submitted" ? "projectSubmitted" : "projectDraft",
-                  )}
+        {projects?.length ? (
+          <RowList inset={PROJECT_TILE + space.md}>
+            {projects.map((project) => {
+              const row = rowFor(project);
+              return (
+                <ProjectRow
+                  key={project.id}
+                  name={project.name}
+                  leading={row.leading}
+                  status={row.status}
+                  subtitle={row.subtitle}
                   onPress={() => router.push(`/projects/${project.id}`)}
                 />
-              </View>
-            ))}
-          </Section>
+              );
+            })}
+          </RowList>
         ) : null}
       </ScrollView>
       {glassAvailable ? (
         <Stack.Toolbar placement="left">
           <Stack.Toolbar.View hidesSharedBackground>
             <Text accessibilityRole="header" style={{ color: colors.label, ...SCREEN_TITLE }}>
-              {queueOpen ? "" : t("projects")}
+              {t("projects")}
             </Text>
           </Stack.Toolbar.View>
         </Stack.Toolbar>
@@ -307,8 +357,14 @@ export function MyProjectsScreen() {
         <Stack.Toolbar placement="right">
           <Stack.Toolbar.Button
             separateBackground
-            icon={queueOpen ? "xmark" : "list.number"}
-            accessibilityLabel={queueOpen ? t("close") : t("projectQueue")}
+            icon="photo.on.rectangle"
+            accessibilityLabel={t("gallery")}
+            onPress={openGallery}
+          />
+          <Stack.Toolbar.Button
+            separateBackground
+            icon="list.number"
+            accessibilityLabel={t("projectQueue")}
             onPress={openQueue}
           />
           {canCreate ? (
@@ -322,22 +378,20 @@ export function MyProjectsScreen() {
         </Stack.Toolbar>
       ) : null}
 
-      {queueOpen ? (
-        <Animated.View
-          entering={reduceMotion ? undefined : SlideInRight.duration(220)}
-          exiting={reduceMotion ? undefined : SlideOutRight.duration(220)}
-          style={{
-            position: "absolute",
-            top: 0,
-            bottom: 0,
-            left: 0,
-            right: 0,
-            backgroundColor: colors.background,
-          }}
-        >
-          <MyQueueScreen embedded />
-        </Animated.View>
+      {canCreate ? (
+        <NewProjectModal visible={creating} onClose={closeNew} onCreated={created} />
       ) : null}
+      <CoachMark
+        frame={queueHint.frame}
+        text={t("coachProjectsQueue")}
+        onDismiss={queueHint.hide}
+        onTargetPress={openQueue}
+      />
+      <QueueReveal
+        reveal={queueReveal}
+        // The create circle sits between the queue item and the edge.
+        toolbar={glassAvailable ? { edge: "right", trailing: canCreate ? 56 : 0 } : undefined}
+      />
     </View>
   );
 }
@@ -368,62 +422,5 @@ function CircleButton({
     >
       <SymbolView name={icon} tintColor={colors.accent} size={19} weight="semibold" />
     </PressableFeedback>
-  );
-}
-
-/** A labeled Liquid Glass button; two share a row evenly, one fills it. */
-function GlassPill({
-  icon,
-  label,
-  value,
-  accessibilityLabel,
-  onPress,
-}: {
-  icon: SymbolViewProps["name"];
-  label: string;
-  value?: string;
-  accessibilityLabel?: string;
-  onPress: () => void;
-}) {
-  const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
-  return (
-    <GlassView
-      colorScheme="auto"
-      glassEffectStyle="regular"
-      isInteractive
-      style={{ borderCurve: "continuous", borderRadius: radius.full, flex: 1 }}
-    >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel ?? label}
-        onPress={onPress}
-        style={{
-          alignItems: "center",
-          flexDirection: "row",
-          gap: 8,
-          justifyContent: "center",
-          minHeight: 52,
-          paddingHorizontal: 16,
-        }}
-      >
-        <SymbolView name={icon} tintColor={colors.accent} size={19} accessible={false} />
-        <Text
-          numberOfLines={accessibilityText ? undefined : 1}
-          style={{
-            color: colors.label,
-            fontSize: type.body.fontSize,
-            fontWeight: "600",
-            flexShrink: 1,
-          }}
-        >
-          {label}
-        </Text>
-        {value ? (
-          <Text style={{ color: colors.secondaryLabel, fontSize: type.body.fontSize }}>
-            {value}
-          </Text>
-        ) : null}
-      </Pressable>
-    </GlassView>
   );
 }

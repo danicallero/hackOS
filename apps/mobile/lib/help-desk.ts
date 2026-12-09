@@ -1,7 +1,8 @@
 import { wallClockToInstant } from "@hackos/shared/event-time";
-import type { AvailabilityInterval, HelperCard } from "@hackos/shared/help-desk";
+import type { AvailabilityInterval, HelperCard, HelpRequest } from "@hackos/shared/help-desk";
 import { apiFetch } from "./api";
 import { eventDayKey, formatEventTime, getEventTimeZone } from "./event-time";
+import type { MessageKey } from "./i18n";
 import { canUseHelpDesk } from "./tabs";
 
 export type {
@@ -80,6 +81,44 @@ export function shortMoment(value: string, language: string, now = Date.now()): 
   return eventDayKey(value) === eventDayKey(now)
     ? formatEventTime(value, language, CLOCK)
     : formatEventTime(value, language, { ...DAY, ...CLOCK });
+}
+
+/** "Asked 12 min ago": always labelled, absolute only once the relative form stops being useful. */
+export function askedLabel(
+  value: string,
+  language: string,
+  t: (key: MessageKey, vars?: Record<string, string>) => string,
+  now = Date.now(),
+): string {
+  const minutes = Math.floor(Math.max(0, now - Date.parse(value)) / 60_000);
+  if (minutes < 1) return t("helpAskedNow");
+  if (minutes < 60) return t("helpAskedMinutes", { count: String(minutes) });
+  if (minutes < 24 * 60) return t("helpAskedHours", { count: String(Math.floor(minutes / 60)) });
+  return t("helpAskedOn", { date: shortMoment(value, language, now) });
+}
+
+/** One native toolbar icon button and the gap before the page edge: system metrics, not text. */
+const TOOLBAR_ICON = 44;
+const TOOLBAR_GAP = 8;
+const TOOLBAR_EDGE = 16;
+/** Horizontal padding inside a prominent (labelled) toolbar button. */
+const TOOLBAR_LABEL_PADDING = 32;
+
+/**
+ * Room the bar's right-hand controls take, so a compact title ends before them. The native bar
+ * items cannot be measured, so the icon count is exact and the one text label is measured by the
+ * screen (`labelWidth`, 0 when there is none).
+ */
+export function toolbarInset({ icons, labelWidth }: { icons: number; labelWidth: number }): number {
+  const label = labelWidth > 0 ? labelWidth + TOOLBAR_LABEL_PADDING : 0;
+  const groups = (icons > 0 ? 1 : 0) + (label > 0 ? 1 : 0);
+  return (
+    TOOLBAR_EDGE +
+    icons * TOOLBAR_ICON +
+    label +
+    Math.max(0, groups - 1) * TOOLBAR_GAP +
+    TOOLBAR_GAP
+  );
 }
 
 export interface AvailabilityDay {
@@ -282,4 +321,38 @@ export function slotInterval(
     Math.min(start + 120 * MINUTE, next ?? Number.POSITIVE_INFINITY),
   );
   return { startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString() };
+}
+
+export type RequestSort = "newest" | "oldest" | "challenge";
+
+/** The queue filters: states and challenges, both empty meaning everything. */
+export interface RequestFilters {
+  statuses: HelpRequest["status"][];
+  challengeIds: number[];
+}
+
+export function filterRequests(requests: HelpRequest[], filters: RequestFilters): HelpRequest[] {
+  return requests.filter(
+    (request) =>
+      (filters.statuses.length === 0 || filters.statuses.includes(request.status)) &&
+      (filters.challengeIds.length === 0 ||
+        (request.challenge !== null && filters.challengeIds.includes(request.challenge.id))),
+  );
+}
+
+/** A null sort keeps the server's order (the first-come queue); a sorted copy never mutates it. */
+export function sortRequests(requests: HelpRequest[], sort: RequestSort | null): HelpRequest[] {
+  if (!sort) return requests;
+  const created = (request: HelpRequest) => Date.parse(request.createdAt);
+  return [...requests].sort((a, b) => {
+    if (sort === "oldest") return created(a) - created(b);
+    if (sort === "challenge") {
+      if (!a.challenge || !b.challenge) {
+        if (a.challenge === b.challenge) return created(b) - created(a);
+        return a.challenge ? -1 : 1;
+      }
+      return a.challenge.name.localeCompare(b.challenge.name) || created(b) - created(a);
+    }
+    return created(b) - created(a);
+  });
 }

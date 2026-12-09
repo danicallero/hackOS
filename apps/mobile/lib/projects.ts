@@ -1,6 +1,6 @@
 import type { FormSection, TemplateField } from "@hackos/shared/forms";
 import { apiFetch } from "./api";
-import type { Lang } from "./i18n";
+import type { Lang, MessageKey } from "./i18n";
 
 export interface NativeProject {
   id: number;
@@ -85,10 +85,13 @@ export interface ProjectInvite {
 export interface ProjectQueueEntry {
   entryId: number;
   repoId: number;
+  challengeId?: number;
+  /** The queue's label: in a shared queue it names the group, not one challenge. */
   challengeTitle: string;
   status: string;
   position: number | null;
   etaMinutes: number | null;
+  room?: { name: string; location: string | null } | null;
 }
 
 /** The queue lines shown under one project row; waiting entries first, by position. */
@@ -100,6 +103,116 @@ export function queueBriefFor(entries: ProjectQueueEntry[], projectId: number) {
     .sort((a, b) => rank(a) - rank(b) || (a.position ?? 1e9) - (b.position ?? 1e9));
 }
 
+/** The entry of a project's challenge: by id, since a shared queue's title is the group's name. */
+export function queueEntryOf(
+  entries: ProjectQueueEntry[],
+  projectId: number,
+  challenge: { id: number; title: string },
+) {
+  const mine = entries.filter((entry) => entry.repoId === projectId);
+  return (
+    mine.find((entry) => entry.challengeId === challenge.id) ??
+    mine.find((entry) => entry.challengeTitle === challenge.title)
+  );
+}
+
+export type StateTone = "neutral" | "success" | "warning" | "accent" | "destructive";
+
+const QUEUE_STATUS_KEY: Record<string, MessageKey> = {
+  waiting: "queueStatusWaiting",
+  called: "queueStatusCalled",
+  in_room: "queueStatusInRoom",
+  presenting: "queueStatusPresenting",
+  completed: "queueStatusCompleted",
+  disqualified: "queueStatusDisqualified",
+};
+
+const QUEUE_STATUS_TONE: Record<string, StateTone> = {
+  called: "warning",
+  in_room: "accent",
+  presenting: "accent",
+  completed: "success",
+  disqualified: "destructive",
+};
+
+/** One queue entry as a short status and the tone of its marker. */
+export function queueStatusOf(
+  entry: {
+    status: string;
+    position?: number | null;
+    etaMinutes?: number | null;
+    room?: { name: string; location?: string | null } | null;
+  },
+  t: (key: MessageKey, vars?: Record<string, string>) => string,
+) {
+  const status =
+    entry.status === "waiting" && entry.position != null
+      ? t("queuePosition", { n: String(entry.position) })
+      : entry.status === "presenting" || entry.status === "in_room"
+        ? t("queueBeInRoom")
+        : t(QUEUE_STATUS_KEY[entry.status] ?? "queueStatusWaiting");
+  const eta =
+    entry.status === "waiting" && entry.etaMinutes !== undefined
+      ? formatEtaMinutes(entry.etaMinutes, t)
+      : null;
+  // Where to be: the room of a called or presenting team, by name only. Silent when unknown.
+  const place = entry.status !== "waiting" && entry.room ? entry.room.name : null;
+  return {
+    label: [status, place, eta].filter(Boolean).join(", "),
+    tone: QUEUE_STATUS_TONE[entry.status] ?? ("neutral" as StateTone),
+  };
+}
+
+/**
+ * One queue as a list row's short "label: value" entry: the door, the room to enter or present in,
+ * or the position with its estimate. Room-less states fall back to the plain status.
+ */
+export function queueListEntryOf(
+  entry: {
+    status: string;
+    position?: number | null;
+    etaMinutes?: number | null;
+    room?: { name: string } | null;
+  },
+  t: (key: MessageKey, vars?: Record<string, string>) => string,
+) {
+  if (entry.room) {
+    const key =
+      entry.status === "called"
+        ? "queueListDoor"
+        : entry.status === "in_room"
+          ? "queueListEnter"
+          : entry.status === "presenting"
+            ? "queueListPresenting"
+            : null;
+    if (key) return t(key, { room: entry.room.name });
+  }
+  const eta =
+    entry.status === "waiting" && entry.position != null && entry.etaMinutes !== undefined
+      ? formatEtaMinutes(entry.etaMinutes, t)
+      : null;
+  if (eta) return t("queueListPosition", { n: String(entry.position), eta });
+  return queueStatusOf({ ...entry, room: null }, t).label;
+}
+
+/** The submission state a participant reads first: winner, submitted or still a draft. */
+export function projectStateOf(project: Pick<NativeProject, "submissionStatus" | "winners">): {
+  key: MessageKey;
+  /** A word short enough for the capsule on a picture. */
+  shortKey: MessageKey;
+  tone: StateTone;
+} {
+  if (project.winners?.length)
+    return { key: "projectWinner", shortKey: "projectShortWon", tone: "accent" };
+  return project.submissionStatus === "submitted"
+    ? { key: "projectSubmitted", shortKey: "projectShortSent", tone: "success" }
+    : { key: "projectDraft", shortKey: "projectShortDraft", tone: "warning" };
+}
+
+/** Past this the estimate is not worth its precision: "~+3 h". */
+export const MAX_ETA_MINUTES = 180;
+
+/** The one wait-time format of every queue surface: ~10 min, ~1 h 20 min, ~+3 h. */
 export function formatEtaMinutes(
   minutes: number | null,
   t: (
@@ -110,6 +223,7 @@ export function formatEtaMinutes(
   if (minutes == null) return null;
   if (minutes <= 0) return t("queueAnyMoment");
   if (minutes < 60) return t("queueEtaMinutes", { minutes: String(minutes) });
+  if (minutes > MAX_ETA_MINUTES) return t("queueEtaHours", { hours: "+3" });
   const hours = Math.floor(minutes / 60);
   const remainder = minutes % 60;
   return remainder
@@ -299,4 +413,13 @@ export function mergeProjects(current: NativeProject[], next: NativeProject[]): 
   return merged.length === current.length && merged.every((project, i) => project === current[i])
     ? current
     : merged;
+}
+
+/** What a project's picture is: its own image, else its first sponsor's logo, else a generated mesh. */
+export function pickProjectFace(
+  photoUri: string | null | undefined,
+  sponsorLogoUrl: string | null | undefined,
+): "photo" | "logo" | "mesh" {
+  if (photoUri) return "photo";
+  return sponsorLogoUrl ? "logo" : "mesh";
 }

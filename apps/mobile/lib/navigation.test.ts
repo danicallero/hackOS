@@ -1,4 +1,4 @@
-import { safeBack, transparentDetailHeaderOptions } from "./navigation";
+import { glassSheetOptions, safeBack, transparentDetailHeaderOptions } from "./navigation";
 
 describe("safeBack", () => {
   it("pops an existing stack entry", () => {
@@ -41,5 +41,26 @@ describe("sheet size", () => {
     expect(SHEET_SIZE["/glass-sheet"]).toBe("compact");
     expect(SHEET_SIZE["/form-sheet"]).toBe("compact");
     expect(SHEET_SIZE["/form-screen"]).toBe("full");
+  });
+});
+
+describe("glassSheetOptions", () => {
+  const expo = process.env.EXPO_OS;
+  beforeEach(() => {
+    process.env.EXPO_OS = "ios";
+  });
+  afterEach(() => {
+    process.env.EXPO_OS = expo;
+  });
+
+  it("keeps the two resizable stops by default", () => {
+    expect(glassSheetOptions({}).sheetAllowedDetents).toEqual([0.6, 0.95]);
+  });
+
+  it("opens a full-height sheet to its single top stop", () => {
+    const options = glassSheetOptions({}, { fullHeight: true });
+    expect(options.sheetAllowedDetents).toEqual([0.95]);
+    expect(options.sheetInitialDetentIndex).toBe(0);
+    expect(options.sheetGrabberVisible).toBe(true);
   });
 });

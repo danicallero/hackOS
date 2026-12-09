@@ -1,10 +1,12 @@
 import { EVENTS } from "@hackos/shared/events";
 import { useNavigation, useRouter, useScrollToTop } from "expo-router";
+import { HeaderHeightContext } from "expo-router/react-navigation";
 import Stack from "expo-router/stack";
 import {
   memo,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -25,10 +27,6 @@ import {
   type NativeGesture,
   useNativeGesture,
 } from "react-native-gesture-handler";
-import Swipeable, {
-  type SwipeableMethods,
-  type SwipeableProps,
-} from "react-native-gesture-handler/ReanimatedSwipeable";
 import Animated, {
   runOnJS,
   type SharedValue,
@@ -45,7 +43,14 @@ import { EmptyState, LegacyGlassIconButton, Section, Separator } from "@/compone
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { StaleDataBanner } from "@/components/stale-data-banner";
+import {
+  runSwipeAction,
+  type SwipeAction,
+  SwipeActionRow,
+  swipeActions,
+} from "@/components/swipe-action-row";
 import { SymbolView } from "@/components/symbol";
+import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
@@ -120,8 +125,9 @@ export function alertsPreferencesHref() {
  * unread and delete live on each row; every notification setting is in
  * Account → Notifications.
  */
-export default function AlertsScreen() {
+export default function NotificationsScreen() {
   useColorScheme();
+  const headerHeight = useContext(HeaderHeightContext) ?? 0;
   const { t } = useLocale();
   const navigation = useNavigation();
   const router = useRouter();
@@ -190,12 +196,22 @@ export default function AlertsScreen() {
           </Stack.Toolbar>
         </>
       ) : null}
-      <MessagesView unreadOnly={unreadOnly} />
+      <MessagesView
+        unreadOnly={unreadOnly}
+        headerInset={process.env.EXPO_OS === "ios" && glassAvailable ? 0 : headerHeight}
+      />
+      {Platform.OS === "android" ? <TopEdgeBlur height={headerHeight + 16} /> : null}
     </>
   );
 }
 
-const MessagesView = memo(function MessagesView({ unreadOnly }: { unreadOnly: boolean }) {
+const MessagesView = memo(function MessagesView({
+  unreadOnly,
+  headerInset,
+}: {
+  unreadOnly: boolean;
+  headerInset: number;
+}) {
   const { t, language } = useLocale();
   const readable = useParticipantLayout("list");
   const router = useRouter();
@@ -555,7 +571,8 @@ const MessagesView = memo(function MessagesView({ unreadOnly }: { unreadOnly: bo
           gap: 16,
           ...readable.content,
           paddingBottom: Math.max(32, bottomInset + 16),
-          paddingTop: 16,
+          // Liquid Glass insets under its bar itself; elsewhere the transparent bar covers the content.
+          paddingTop: headerInset + 16,
         }}
         keyboardShouldPersistTaps="handled"
         refreshControl={
@@ -780,97 +797,6 @@ function LoadMoreRing({
   );
 }
 
-/**
- * The action panel revealed by swiping a notification left, matching the OS
- * notification center's swipe-to-clear gesture: swiping only reveals the
- * button, and the notification is discarded on the deliberate follow-up tap
- * — never by the swipe distance alone, so a stray swipe can't delete data.
- */
-function DeleteRevealAction({
-  progress,
-  onDelete,
-}: {
-  progress: SharedValue<number>;
-  onDelete: () => void;
-}) {
-  const { t } = useLocale();
-  const style = useAnimatedStyle(() => ({ opacity: progress.value }));
-  return (
-    <Animated.View style={[{ justifyContent: "center", marginLeft: 8 }, style]}>
-      <PressableFeedback
-        feedback="opacity"
-        accessibilityRole="button"
-        accessibilityLabel={t("notificationsDelete")}
-        onPress={onDelete}
-        style={{
-          alignItems: "center",
-          backgroundColor: colors.destructive,
-          borderCurve: "continuous",
-          flexDirection: "row",
-          gap: 6,
-          height: "100%",
-          justifyContent: "center",
-          paddingHorizontal: 18,
-        }}
-      >
-        <SymbolView name="trash.fill" tintColor={colors.accentText} size={16} accessible={false} />
-        <Text
-          style={{ color: colors.accentText, fontSize: type.compact.fontSize, fontWeight: "700" }}
-        >
-          {t("notificationsDelete")}
-        </Text>
-      </PressableFeedback>
-    </Animated.View>
-  );
-}
-
-/** H51: swiping right reveals read/unread, like Mail's leading swipe action. */
-function ReadRevealAction({
-  progress,
-  unread,
-  onPress,
-}: {
-  progress: SharedValue<number>;
-  unread: boolean;
-  onPress: () => void;
-}) {
-  const { t } = useLocale();
-  const style = useAnimatedStyle(() => ({ opacity: progress.value }));
-  const label = unread ? t("alertsMarkRead") : t("alertsMarkUnread");
-  return (
-    <Animated.View style={[{ justifyContent: "center", marginRight: 8 }, style]}>
-      <PressableFeedback
-        feedback="opacity"
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        onPress={onPress}
-        style={{
-          alignItems: "center",
-          backgroundColor: colors.accent,
-          borderCurve: "continuous",
-          flexDirection: "row",
-          gap: 6,
-          height: "100%",
-          justifyContent: "center",
-          paddingHorizontal: 18,
-        }}
-      >
-        <SymbolView
-          name={unread ? "envelope" : "envelope.badge.fill"}
-          tintColor={colors.accentText}
-          size={16}
-          accessible={false}
-        />
-        <Text
-          style={{ color: colors.accentText, fontSize: type.compact.fontSize, fontWeight: "700" }}
-        >
-          {label}
-        </Text>
-      </PressableFeedback>
-    </Animated.View>
-  );
-}
-
 function NotificationRow({
   item,
   expanded,
@@ -892,7 +818,6 @@ function NotificationRow({
   onToggleRead: () => void;
   scrollGesture?: NativeGesture;
 }) {
-  const swipeableRef = useRef<SwipeableMethods>(null);
   const { t } = useLocale();
   const subject = payloadField(item.payload, "subject") ?? categoryLabel(item.category, t);
   const body = payloadField(item.payload, "body");
@@ -909,38 +834,36 @@ function NotificationRow({
     }, 50);
   }, []);
 
+  const leading: SwipeAction = {
+    icon: unread ? "envelope" : "envelope.badge.fill",
+    label: unread ? t("alertsMarkRead") : t("alertsMarkUnread"),
+    color: colors.accent,
+    onPress: onToggleRead,
+    closeOnPress: true,
+  };
+  const trailing: SwipeAction = {
+    icon: "trash.fill",
+    label: t("notificationsDelete"),
+    color: colors.destructive,
+    onPress: onDelete,
+  };
+
   return (
-    <Swipeable
-      ref={swipeableRef}
+    <SwipeActionRow
       enabled={!deleting && !busy}
-      renderLeftActions={(progress) => (
-        <ReadRevealAction
-          progress={progress}
-          unread={unread}
-          onPress={() => {
-            swipeableRef.current?.close();
-            onToggleRead();
-          }}
-        />
-      )}
-      renderRightActions={(progress) => (
-        <DeleteRevealAction progress={progress} onDelete={onDelete} />
-      )}
-      leftThreshold={40}
-      rightThreshold={40}
-      simultaneousWith={scrollGesture as SwipeableProps["simultaneousWith"]}
-      onSwipeableOpenStartDrag={() => {
+      scrollGesture={scrollGesture}
+      onDragStart={() => {
         swiping.current = true;
       }}
-      onSwipeableCloseStartDrag={() => {
-        swiping.current = true;
-      }}
-      onSwipeableWillOpen={stopSwiping}
-      onSwipeableWillClose={stopSwiping}
+      onSettle={stopSwiping}
+      leading={leading}
+      trailing={trailing}
     >
       <PressableFeedback
         accessibilityRole="button"
         accessibilityState={{ busy: busy || deleting, expanded }}
+        accessibilityActions={swipeActions([leading, trailing])}
+        onAccessibilityAction={runSwipeAction([leading, trailing])}
         feedback="row"
         onPress={() => {
           if (swiping.current || busy || deleting) return;
@@ -1049,7 +972,7 @@ function NotificationRow({
           />
         </View>
       </PressableFeedback>
-    </Swipeable>
+    </SwipeActionRow>
   );
 }
 

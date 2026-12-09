@@ -70,16 +70,16 @@ describe("Helpers directory states", () => {
     let release: (value: unknown) => void = () => {};
     mockFetch.mockReturnValue(new Promise((resolve) => (release = resolve)));
     await render(<HelpersScreen />);
-    expect(screen.getByText("LOADING")).toBeTruthy();
+    expect(screen.getByRole("progressbar")).toBeTruthy();
     await act(async () => release({ helpers: [] }));
     await waitFor(() => expect(screen.getByText("helpNoHelpers")).toBeTruthy());
-    expect(screen.queryByText("LOADING")).toBeNull();
+    expect(screen.queryByRole("progressbar")).toBeNull();
   });
 
   it("shows an error instead of an endless spinner when the request fails", async () => {
     mockFetch.mockRejectedValue(new Error("down"));
     await render(<HelpersScreen />);
     await waitFor(() => expect(screen.getByText("ERROR down")).toBeTruthy());
-    expect(screen.queryByText("LOADING")).toBeNull();
+    expect(screen.queryByRole("progressbar")).toBeNull();
   });
 });

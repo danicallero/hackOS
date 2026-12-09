@@ -2,23 +2,17 @@ import type { FormSection, TemplateField } from "@hackos/shared/forms";
 import { MAX_IMAGES_PER_FIELD } from "@hackos/shared/forms";
 import { Image } from "expo-image";
 import { Fragment, type ReactNode, useState } from "react";
-import {
-  Linking,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Linking, Pressable, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
+import { ExpandableText } from "@/components/expandable-text";
 import { FieldLibraryPicker } from "@/components/field-library-picker";
 import { usePrivateFile } from "@/components/file-viewer";
-import { Section, Separator, ToggleRow } from "@/components/native-ui";
+import { ImageStrip } from "@/components/image-strip";
+import { Separator, ToggleRow } from "@/components/native-ui";
 import { loadingImageStyle, useApiImage } from "@/components/person-avatar";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { PressableFeedback } from "@/components/pressable-feedback";
-import { FieldRow } from "@/components/project-ui";
+import { FieldRow, OpenSection as Section } from "@/components/project-ui";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
 import type { ProjectFile } from "@/lib/projects";
@@ -73,6 +67,11 @@ export function DynamicForm({
     item.required && !readOnly ? t("projectRequired") : undefined;
   const hint = (item: TemplateField) =>
     item.help_text && !readOnly ? localizedFormText(item.help_text, language) : undefined;
+  const answered = (item: TemplateField) => {
+    const value = responses[item.key];
+    if (Array.isArray(value)) return value.length > 0;
+    return value != null && value !== "";
+  };
   const isChoice = (item: TemplateField) => item.kind === "select" || item.kind === "multiselect";
   const row = (item: TemplateField) => {
     const label = localizedFormText(item.label, language);
@@ -96,14 +95,7 @@ export function DynamicForm({
       if (readOnly && !photos.length) return null;
       return (
         <FieldRow key={item.key} label={label} required={requiredLabel(item)} hint={hint(item)}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            decelerationRate="fast"
-            snapToInterval={PHOTO_WIDTH + 10}
-            style={{ marginHorizontal: -16 }}
-            contentContainerStyle={{ gap: 10, paddingHorizontal: 16, paddingVertical: 6 }}
-          >
+          <ImageStrip tileWidth={PHOTO_WIDTH} gap={10} inside={16}>
             {photos.map((photo, index) => (
               <PhotoTile
                 key={photo.objectKey}
@@ -151,7 +143,7 @@ export function DynamicForm({
                 </Text>
               </PressableFeedback>
             ) : null}
-          </ScrollView>
+          </ImageStrip>
         </FieldRow>
       );
     }
@@ -206,19 +198,36 @@ export function DynamicForm({
     }
     if (readOnly) {
       const isLink = typeof value === "string" && isHttpUrl(value);
+      const text = displayAnswer(item, value, language);
       return (
         <FieldRow key={item.key} label={label}>
           {isLink ? (
-            <Text
+            <PressableFeedback
+              feedback="row"
               accessibilityRole="link"
+              accessibilityLabel={value as string}
               onPress={() => void Linking.openURL(value as string)}
-              style={{ color: colors.accent, fontSize: type.body.fontSize }}
+              style={{ alignItems: "center", flexDirection: "row", gap: 12, minHeight: 28 }}
             >
-              {value as string}
-            </Text>
+              <Text
+                numberOfLines={1}
+                style={{ color: colors.label, flex: 1, fontSize: type.body.fontSize }}
+              >
+                {hostOf(value as string)}
+              </Text>
+              <SymbolView
+                name="arrow.up.right"
+                tintColor={colors.tertiaryLabel}
+                size={14}
+                weight="semibold"
+                accessible={false}
+              />
+            </PressableFeedback>
+          ) : item.kind === "textarea" && text.length > 160 ? (
+            <ExpandableText text={text} />
           ) : (
             <Text selectable style={{ color: colors.label, fontSize: type.body.fontSize }}>
-              {displayAnswer(item, value, language)}
+              {text}
             </Text>
           )}
         </FieldRow>
@@ -309,7 +318,7 @@ export function DynamicForm({
               : value === option.value;
           return (
             <View key={option.value}>
-              {index > 0 ? <Separator /> : null}
+              {index > 0 ? <Separator trailingInset={16} /> : null}
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={localizedFormText(option.label, language)}
@@ -370,7 +379,7 @@ export function DynamicForm({
         >
           {current.map((item, index) => (
             <View key={item.key}>
-              {index > 0 ? <Separator /> : null}
+              {index > 0 ? <Separator trailingInset={16} /> : null}
               {row(item)}
             </View>
           ))}
@@ -378,7 +387,8 @@ export function DynamicForm({
       );
       run = [];
     };
-    for (const item of items) {
+    // A read-only page shows what was answered, never an empty field.
+    for (const item of readOnly ? items.filter(answered) : items) {
       if (isChoice(item) && !readOnly) {
         flush();
         blocks.push(choice(item));
@@ -413,6 +423,14 @@ export function DynamicForm({
   );
 }
 
+function hostOf(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
 function displayAnswer(field: TemplateField, value: unknown, language: "en" | "es" | "gl"): string {
   if (value == null) return "—";
   if (Array.isArray(value)) return value.map((v) => displayAnswer(field, v, language)).join(", ");
@@ -427,8 +445,8 @@ function displayAnswer(field: TemplateField, value: unknown, language: "en" | "e
 }
 
 /** Photo-list carousel tiles: 4:3, wide enough that the next one peeks in. */
-const PHOTO_WIDTH = 200;
-const PHOTO_HEIGHT = 150;
+const PHOTO_WIDTH = 160;
+const PHOTO_HEIGHT = 120;
 const tileStyle = {
   backgroundColor: colors.elevatedSurface,
   borderCurve: "continuous",

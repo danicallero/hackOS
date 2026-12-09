@@ -1,21 +1,26 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Section } from "@/components/native-ui";
-import { NavRow } from "@/components/project-ui";
+import { View } from "react-native";
+import type { FilterMenuProps } from "@/components/filter-menu";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SegmentedControl } from "@/components/segmented-control";
 import { InfoNotice } from "@/components/status-notice";
 import { alert } from "@/lib/alert";
-import type { HelperCard, HelpRequest, MyHelperProfile } from "@/lib/help-desk";
+import type { HelpRequest, MyHelperProfile, RequestSort } from "@/lib/help-desk";
+import { defaultHelpListPrefs, useHelpListPrefs } from "@/lib/help-list-prefs";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { canUseHelpDesk, has } from "@/lib/tabs";
 import { useHelpResource } from "@/lib/use-help-resource";
 import { helpClosedText, useHelpSchedule } from "@/lib/use-help-schedule";
+import { space } from "@/theme";
 import { HelpPage, type HelpPageMenu, HelpText } from "./primitives";
 import { HelpRequestList } from "./requests-screen";
 import { HELP_STATUS } from "./rows";
+
+/** The segmented control: 44 pt segments inside a 2 pt frame. */
+const SWITCHER_HEIGHT = 48;
 
 type RequestView = "mine" | "open" | "claims";
 const VIEW_PATH: Record<RequestView, string> = {
@@ -32,8 +37,9 @@ const VIEW_LABEL: Record<RequestView, MessageKey> = {
 /**
  * H64-H67: Help desk tab root. Participants land on their own requests,
  * helpers on the open inbox; people holding both switch between the views.
- * Request help is the trailing toolbar action; directory, helper setup and
- * coverage are one grouped list.
+ * Request help is the trailing toolbar action; directory, coverage and helper
+ * setup are one labeled group above the requests, whose live and closed
+ * entries sit in their own sections.
  */
 export function HelpDeskScreen() {
   const { t, language } = useLocale();
@@ -49,21 +55,35 @@ export function HelpDeskScreen() {
     ...(canRequest ? (["mine"] as const) : []),
     ...(helper ? (["open", "claims"] as const) : []),
   ];
-  const [statuses, setStatuses] = useState<HelpRequest["status"][]>([]);
   const [chosen, setChosen] = useState<RequestView | null>(null);
   const view = chosen && views.includes(chosen) ? chosen : views[0];
-  const canBrowse = allowed;
-  const list = useHelpResource<{ requests: HelpRequest[] }>(
-    allowed && view ? VIEW_PATH[view] : null,
-  );
-  const own = useHelpResource<{ requests: HelpRequest[] }>(
-    allowed && canRequest ? VIEW_PATH.mine : null,
-  );
-  const team = useHelpResource<{ helpers: HelperCard[] }>(
-    canBrowse ? "/api/helpdesk/helpers" : null,
-  );
+  const canCover = has(capabilities, CAPABILITIES.HELPDESK_COVERAGE);
+  // Every view stays loaded while the person switches between them, so a tab change swaps rows
+  // already in memory instead of blanking the list.
+  const lists = {
+    mine: useHelpResource<{ requests: HelpRequest[] }>(
+      allowed && canRequest ? VIEW_PATH.mine : null,
+    ),
+    open: useHelpResource<{ requests: HelpRequest[] }>(allowed && helper ? VIEW_PATH.open : null),
+    claims: useHelpResource<{ requests: HelpRequest[] }>(
+      allowed && helper ? VIEW_PATH.claims : null,
+    ),
+  };
+  const list = lists[view ?? "mine"];
+  // The helper's views join once their eligibility answers: keep the switcher's room meanwhile.
+  const switcherPending =
+    canRequest &&
+    has(capabilities, CAPABILITIES.HELPDESK_OFFER) &&
+    profile.data === null &&
+    !profile.error;
   const menuItems: HelpPageMenu["items"] = [
-    ...(has(capabilities, CAPABILITIES.HELPDESK_COVERAGE)
+    {
+      id: "helpers",
+      title: t("helpHelpers"),
+      icon: "person.2",
+      onPress: () => router.push("/(tabs)/help-desk/helpers"),
+    },
+    ...(canCover
       ? [
           {
             id: "coverage",
@@ -84,33 +104,61 @@ export function HelpDeskScreen() {
         ]
       : []),
   ];
-  const statusItems: HelpPageMenu["items"] =
-    view && view !== "open"
-      ? Object.entries(HELP_STATUS)
-          .filter(([status]) => view !== "claims" || status === "claimed" || status === "resolved")
-          .map(([status, info]) => ({
-            id: status,
-            title: t(info.label),
-            icon: info.icon,
-            selected: statuses.includes(status as HelpRequest["status"]),
-            onPress: () =>
-              setStatuses((current) =>
-                current.includes(status as HelpRequest["status"])
-                  ? current.filter((item) => item !== status)
-                  : [...current, status as HelpRequest["status"]],
-              ),
-          }))
-      : [];
-  if (statusItems.length && statuses.length)
-    statusItems.push({
-      id: "clear",
-      title: t("scheduleFilterClear"),
-      icon: "xmark",
-      onPress: () => setStatuses([]),
-    });
+  const { prefs, update, reset } = useHelpListPrefs(view);
+  const { sort, statuses, challengeIds } = prefs;
+  const toggle = <T,>(list: T[], value: T) =>
+    list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
+  const challenges = [
+    ...new Map(
+      (list.data?.requests ?? []).flatMap((request) =>
+        request.challenge ? [[request.challenge.id, request.challenge] as const] : [],
+      ),
+    ).values(),
+  ].sort((a, b) => a.name.localeCompare(b.name));
+  // Only the open queue has a position to order by: its null sort is that first-come order.
+  const sortLabels: [RequestSort | null, MessageKey][] = [
+    ...(view === "open" ? [[null, "helpSortQueue"] as [null, MessageKey]] : []),
+    ["newest", "helpSortNewest"],
+    ["oldest", "helpSortOldest"],
+    ["challenge", "helpSortChallenge"],
+  ];
+  const statusKeys = (Object.keys(HELP_STATUS) as HelpRequest["status"][]).filter(
+    (status) =>
+      view === "mine" || (view === "claims" && (status === "claimed" || status === "resolved")),
+  );
+  const filtering = statuses.length > 0 || challengeIds.length > 0;
+  const entries: (FilterMenuProps["items"][number] & { onPress: () => void })[] = [
+    ...sortLabels.map(([value, key]) => ({
+      id: `sort:${value}`,
+      label: t(key),
+      icon: value === "challenge" ? ("flag" as const) : ("clock" as const),
+      section: t("helpSort"),
+      selected: sort === value,
+      onPress: () => update({ sort: value }),
+    })),
+    ...statusKeys.map((status) => ({
+      id: `status:${status}`,
+      label: t(HELP_STATUS[status].label),
+      icon: HELP_STATUS[status].icon,
+      section: t("helpFilterStatus"),
+      selected: statuses.includes(status),
+      onPress: () => update({ statuses: toggle(statuses, status) }),
+    })),
+    ...challenges.map((challenge) => ({
+      id: `challenge:${challenge.id}`,
+      label: challenge.name,
+      icon: "flag" as const,
+      section: t("helpChallenge"),
+      selected: challengeIds.includes(challenge.id),
+      onPress: () => update({ challengeIds: toggle(challengeIds, challenge.id) }),
+    })),
+    ...(filtering || sort !== defaultHelpListPrefs(view ?? "mine").sort
+      ? [{ id: "clear", label: t("scheduleFilterClear"), selected: false, onPress: reset }]
+      : []),
+  ];
   // H64: one active request per person, so the form is not opened to be refused on send.
   const newRequest = () => {
-    const active = own.data?.requests.find(
+    const active = lists.mine.data?.requests.find(
       (request) => request.status === "open" || request.status === "claimed",
     );
     if (!active) {
@@ -132,13 +180,31 @@ export function HelpDeskScreen() {
       title={t("helpDesk")}
       showBack={false}
       fixedTitle
+      menu={allowed ? { label: t("helpMore"), items: menuItems } : undefined}
       filterMenu={
-        statusItems.length ? { label: t("scheduleFilter"), items: statusItems } : undefined
+        allowed
+          ? {
+              label: t("scheduleFilter"),
+              active: filtering || sort !== defaultHelpListPrefs(view ?? "mine").sort,
+              items: entries.map(({ id, label, icon, section, selected, onPress }) => ({
+                id,
+                title: label,
+                icon,
+                section,
+                selected,
+                onPress,
+              })),
+            }
+          : undefined
       }
       refresh={() =>
-        Promise.all([profile.load(), list.load(), own.load(), team.load()]).then(() => {})
+        Promise.all([
+          profile.load(),
+          lists.mine.load(),
+          lists.open.load(),
+          lists.claims.load(),
+        ]).then(() => {})
       }
-      menu={allowed && menuItems.length ? { label: t("helpMore"), items: menuItems } : undefined}
       action={
         allowed && canRequest
           ? {
@@ -153,26 +219,7 @@ export function HelpDeskScreen() {
       {!allowed ? (
         <HelpText>{t("helpNoAccess")}</HelpText>
       ) : (
-        <>
-          {hours.closed ? (
-            <InfoNotice icon="clock" text={helpClosedText(hours.schedule, language, t)} />
-          ) : null}
-          {canBrowse ? (
-            <Section>
-              <NavRow
-                icon="person.2"
-                title={t("helpHelpers")}
-                value={
-                  team.data?.helpers
-                    ? t("helpAvailableNow", {
-                        count: String(team.data.helpers.filter((item) => item.availableNow).length),
-                      })
-                    : undefined
-                }
-                onPress={() => router.push("/(tabs)/help-desk/helpers")}
-              />
-            </Section>
-          ) : null}
+        <View style={{ gap: space.lg }}>
           {views.length > 1 ? (
             <SegmentedControl
               label={t("helpDesk")}
@@ -180,21 +227,29 @@ export function HelpDeskScreen() {
               selectedIndex={views.indexOf(view)}
               onChange={(index) => setChosen(views[index])}
             />
+          ) : switcherPending ? (
+            <View style={{ minHeight: SWITCHER_HEIGHT }} />
           ) : null}
-          {view ? (
-            <HelpRequestList
-              path={VIEW_PATH[view]}
-              resource={list}
-              statuses={view === "open" ? [] : statuses}
-              onClearFilters={() => setStatuses([])}
-            />
+          {hours.closed ? (
+            <InfoNotice icon="clock" text={helpClosedText(hours.schedule, language, t)} />
           ) : null}
+          <View style={{ gap: space.md }}>
+            {view ? (
+              <HelpRequestList
+                path={VIEW_PATH[view]}
+                resource={list}
+                filters={{ statuses: view === "open" ? [] : statuses, challengeIds }}
+                sort={sort}
+                onClearFilters={reset}
+              />
+            ) : null}
+          </View>
           {/* The list already reports a failed load: one banner, not one per request. */}
           <RequestFeedback
             error={list.error ? null : profile.error}
             onRetry={() => void profile.load()}
           />
-        </>
+        </View>
       )}
     </HelpPage>
   );

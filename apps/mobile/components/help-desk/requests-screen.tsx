@@ -1,17 +1,23 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { View } from "react-native";
-import { EmptyState, Section, Separator, ToggleRow } from "@/components/native-ui";
+import { StyleSheet, Text, TextInput, View } from "react-native";
+import { BACKDROP_INK } from "@/components/form-ink";
+import { EmptyState, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { InfoNotice } from "@/components/status-notice";
+import { GlassSection, OptionRow, SwitchRow } from "@/components/schedule-form-parts";
+import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import {
+  filterRequests,
   type HelpChallenge,
   type HelpRequest,
   type HelpTopic,
   helpMutation,
+  type RequestFilters,
+  type RequestSort,
+  sortRequests,
   validHelpRequest,
 } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
@@ -20,8 +26,11 @@ import { has } from "@/lib/tabs";
 import { useHelpDraftGuard } from "@/lib/use-help-draft-guard";
 import { type HelpResource, useHelpResource } from "@/lib/use-help-resource";
 import { helpClosedText, useHelpSchedule } from "@/lib/use-help-schedule";
-import { ChallengeField, HelpInput, HelpPage, HelpText, TopicField } from "./primitives";
-import { RequestRow } from "./rows";
+import { colors, space, type } from "@/theme";
+import { HelpFormCard } from "./form-card";
+import { useChallengePicker, useTopicPicker } from "./primitives";
+import { HelpRowsSkeleton } from "./row-skeleton";
+import { GroupHeader, HELP_STATUS, RequestRow } from "./rows";
 
 /**
  * Server-backed request list: the caller's own requests, the helper inbox or their claims.
@@ -30,60 +39,67 @@ import { RequestRow } from "./rows";
 export function HelpRequestList({
   path,
   resource,
-  statuses = [],
+  filters = { statuses: [], challengeIds: [] },
+  sort = null,
   onClearFilters,
 }: {
   path: string;
   resource: HelpResource<{ requests: HelpRequest[] }>;
-  statuses?: HelpRequest["status"][];
+  filters?: RequestFilters;
+  sort?: RequestSort | null;
   onClearFilters?: () => void;
 }) {
   const router = useRouter();
   const { t } = useLocale();
   const result = resource;
   const all = result.data?.requests;
-  const requests = all?.filter(
-    (request) => statuses.length === 0 || statuses.includes(request.status),
+  const requests = all ? sortRequests(filterRequests(all, filters), sort) : undefined;
+  const live = requests?.filter((request) => !HELP_STATUS[request.status].closed) ?? [];
+  const closed = requests?.filter((request) => HELP_STATUS[request.status].closed) ?? [];
+  const own = path === "/api/helpdesk/requests/mine";
+  const group = (items: HelpRequest[], title: string) => (
+    <View key={title}>
+      <GroupHeader title={title} count={items.length} />
+      {items.map((request) => (
+        <View
+          key={request.id}
+          style={{
+            borderTopColor: colors.separator,
+            borderTopWidth: StyleSheet.hairlineWidth,
+          }}
+        >
+          <RequestRow
+            request={request}
+            own={own}
+            onPress={() =>
+              router.push({
+                pathname: "/help-desk/request/[id]",
+                params: { id: request.id },
+              })
+            }
+          />
+        </View>
+      ))}
+    </View>
   );
   return (
-    <>
-      <RequestFeedback
-        compact
-        loading={result.loading && !result.data}
-        error={result.error}
-        onRetry={() => void result.load()}
-      />
+    <View style={{ gap: space.xl }}>
+      {result.loading && !result.data ? <HelpRowsSkeleton avatar={!own} /> : null}
+      <RequestFeedback compact error={result.error} onRetry={() => void result.load()} />
       {requests?.length === 0 ? (
         all?.length ? (
           <NoResultsState onClear={onClearFilters} />
         ) : (
-          <EmptyState icon="lifepreserver" title={t("helpNoRequests")} />
+          <EmptyState icon="hand.raised" title={t("helpNoRequests")} />
         )
       ) : null}
-      {requests?.length ? (
-        <Section>
-          {requests.map((request, index) => (
-            <View key={request.id}>
-              {index > 0 ? <Separator inset={50} /> : null}
-              <RequestRow
-                request={request}
-                own={path === "/api/helpdesk/requests/mine"}
-                onPress={() =>
-                  router.push({
-                    pathname: "/help-desk/request/[id]",
-                    params: { id: request.id },
-                  })
-                }
-              />
-            </View>
-          ))}
-        </Section>
-      ) : null}
-    </>
+      {live.length ? group(live, t("helpActiveSection")) : null}
+      {closed.length ? group(closed, t("helpClosedSection")) : null}
+    </View>
   );
 }
 
-/** H64: a modal form (Close / Send) for the caller's own request, with topics or Other. */
+/** H64: the creator card (Close / Send) for the caller's own request, with categories or Other. */
 export function NewHelpRequestScreen() {
   const { t, language } = useLocale();
   const router = useRouter();
@@ -189,20 +205,22 @@ export function NewHelpRequestScreen() {
       setBusy(false);
     }
   }
+  const topicPicker = useTopicPicker({ selected: topics, onChange: changeTopics, maximum: 5 });
+  const challengePicker = useChallengePicker({ selected: challenge, onChange: changeChallenge });
+  const toast = error ? { message: error.message || t("helpSaveError") } : null;
   return (
-    <HelpPage
+    <HelpFormCard
       title={t(edit ? "helpEdit" : "helpRequest")}
-      form
+      saveLabel={t(edit ? "helpSaveEdit" : "helpSend")}
+      saveDisabled={!valid || busy}
+      saving={busy}
+      dirty={dirty}
+      error={toast}
       onClose={() => router.back()}
-      action={{
-        icon: "checkmark",
-        label: t(edit ? "helpSaveEdit" : "helpSend"),
-        disabled: !valid || busy,
-        onPress: () => void submit(),
-      }}
+      onSave={() => void submit()}
     >
       {!allowed ? (
-        <HelpText>{t("helpNoAccess")}</HelpText>
+        <Text style={{ ...type.subhead, color: BACKDROP_INK.label }}>{t("helpNoAccess")}</Text>
       ) : edit && !original ? (
         <RequestFeedback
           loading={existing.loading && !existing.error}
@@ -212,43 +230,131 @@ export function NewHelpRequestScreen() {
       ) : (
         <>
           {hours.closed ? (
-            <InfoNotice icon="clock" text={helpClosedText(hours.schedule, language, t)} />
+            <GlassSection>
+              <View
+                style={{
+                  alignItems: "center",
+                  flexDirection: "row",
+                  gap: space.md,
+                  padding: space.lg,
+                }}
+              >
+                <SymbolView
+                  accessible={false}
+                  name="clock"
+                  size={20}
+                  tintColor={BACKDROP_INK.secondaryLabel}
+                />
+                <Text style={{ ...type.subhead, color: BACKDROP_INK.label, flex: 1 }}>
+                  {helpClosedText(hours.schedule, language, t)}
+                </Text>
+              </View>
+            </GlassSection>
           ) : null}
-          <Section>
-            <HelpInput
+          <GlassSection>
+            <FormField
               label={t("helpDetails")}
               value={description}
               onChange={setDescription}
               maxLength={500}
               multiline
-              autoFocus
               disabled={busy}
             />
-            <Separator inset={16} />
-            <HelpInput
+            <Separator inset={space.lg} />
+            <FormField
               label={t("helpLocation")}
               value={location}
               onChange={setLocation}
               maxLength={120}
               disabled={busy}
             />
-          </Section>
-          <Section>
-            <TopicField selected={topics} onChange={changeTopics} maximum={5} disabled={busy} />
-            <Separator inset={16} />
-            <ChallengeField selected={challenge} onChange={changeChallenge} disabled={busy} />
-          </Section>
-          <Section footer={t("helpPreferSponsorNote")}>
-            <ToggleRow
-              label={t("helpPreferSponsor")}
-              value={preferSponsor && !!challenge}
-              disabled={busy || !challenge}
-              onChange={setPreferSponsor}
+          </GlassSection>
+          <GlassSection>
+            <OptionRow
+              icon="tag"
+              label={t("helpCategories")}
+              muted={topics.length === 0}
+              onPress={busy ? undefined : topicPicker.open}
+              value={topics.length ? topics.map((topic) => topic.name).join(", ") : t("helpOther")}
             />
-          </Section>
-          <RequestFeedback error={error} message={error?.message ?? t("helpSaveError")} />
+            <Separator inset={space.lg + 32} />
+            <OptionRow
+              icon="flag"
+              label={t("helpChallenge")}
+              muted={!challenge}
+              onPress={busy ? undefined : challengePicker.open}
+              value={challenge?.name ?? t("helpNoChallenge")}
+            />
+          </GlassSection>
+          <View style={{ gap: space.sm }}>
+            <GlassSection>
+              <SwitchRow
+                icon="building.2"
+                label={t("helpPreferSponsor")}
+                value={preferSponsor && !!challenge}
+                disabled={busy || !challenge}
+                onChange={setPreferSponsor}
+              />
+            </GlassSection>
+            <Text
+              style={{
+                ...type.footnote,
+                color: BACKDROP_INK.secondaryLabel,
+                paddingHorizontal: space.lg,
+              }}
+            >
+              {t("helpPreferSponsorNote")}
+            </Text>
+          </View>
         </>
       )}
-    </HelpPage>
+    </HelpFormCard>
+  );
+}
+
+/** A borderless field of the creator's grouped card, painted for the backdrop. */
+function FormField({
+  label,
+  value,
+  onChange,
+  maxLength,
+  multiline = false,
+  disabled = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  maxLength: number;
+  multiline?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <View
+      style={{
+        justifyContent: multiline ? "flex-start" : "center",
+        minHeight: multiline ? 120 : 56,
+        paddingHorizontal: space.lg,
+        paddingVertical: multiline ? space.md : 0,
+      }}
+    >
+      <TextInput
+        accessibilityLabel={label}
+        editable={!disabled}
+        maxLength={maxLength}
+        multiline={multiline}
+        onChangeText={onChange}
+        placeholder={label}
+        placeholderTextColor={BACKDROP_INK.tertiaryLabel}
+        selectionColor={colors.onBackdrop}
+        style={{
+          ...type.body,
+          color: BACKDROP_INK.label,
+          minHeight: 44,
+          padding: 0,
+          textAlignVertical: multiline ? "top" : "center",
+        }}
+        value={value}
+      />
+    </View>
   );
 }

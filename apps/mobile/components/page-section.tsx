@@ -7,27 +7,32 @@ import { colors, MIN_TARGET, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
 
 /** The section heading of activity, person and company pages (`docs/DESIGN.md` §12). */
-export function SectionTitle({ children }: { children: string }) {
+export function SectionTitle({
+  children,
+  color = colors.secondaryLabel,
+}: {
+  children: string;
+  color?: ColorValue;
+}) {
   return (
-    <Text
-      accessibilityRole="header"
-      style={[noTextShadow, type.headline, { color: colors.secondaryLabel }]}
-    >
+    <Text accessibilityRole="header" style={[noTextShadow, type.headline, { color }]}>
       {children}
     </Text>
   );
 }
 
 /** Rows parted by hairlines. */
-export function RowList({ children }: { children: ReactNode }) {
+export function RowList({ children, inset = 0 }: { children: ReactNode; inset?: number }) {
   return (
     <View>
       {Children.toArray(children).map((child, index) => (
         <View
           // biome-ignore lint/suspicious/noArrayIndexKey: toArray already keys the rows inside
           key={index}
-          style={{ borderTopColor: colors.separator, borderTopWidth: index > 0 ? 0.5 : 0 }}
         >
+          {index > 0 ? (
+            <View style={{ backgroundColor: colors.separator, height: 0.5, marginLeft: inset }} />
+          ) : null}
           {child}
         </View>
       ))}

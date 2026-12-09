@@ -12,6 +12,12 @@ const WASH = {
   dark: "linear-gradient(to bottom, rgba(0,0,0,0.9) 55%, rgba(0,0,0,0) 100%)",
 };
 
+/** For a page with pictures running under the bar: opaque through the bar, fading below it. */
+const WASH_OPAQUE = {
+  light: "linear-gradient(to bottom, rgba(255,255,255,0.97) 70%, rgba(255,255,255,0) 100%)",
+  dark: "linear-gradient(to bottom, rgba(0,0,0,0.97) 70%, rgba(0,0,0,0) 100%)",
+};
+
 /**
  * The bar of a page that draws its own: one soft blur edge (`docs/DESIGN.md` §12) as soon as
  * content passes under it, and, once the large name has gone, the name beside the back button,
@@ -19,21 +25,27 @@ const WASH = {
  */
 export function FloatingTitle({
   title,
+  subtitle,
   end,
   backdrop,
+  opaque = false,
 }: {
+  /** A taller, more opaque band, so pictures scrolling under the bar never show beside the name. */
+  opaque?: boolean;
   title: string | null;
+  /** A quiet second line under the name, for pages whose subject has an owner. */
+  subtitle?: string | null;
   end: number;
   backdrop: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   const dark = useColorScheme() === "dark";
-  const height = insets.top + 44 + space.xxl;
+  const height = insets.top + 44 + (opaque ? space.xxl + space.xl : space.xxl);
   return (
     <>
       {/* Android's band is opaque, so it waits for the name to have left the page. */}
       {process.env.EXPO_OS !== "android" ? (
-        <TopEdgeBlur height={height} />
+        <TopEdgeBlur firm height={height} />
       ) : title ? (
         <Animated.View
           entering={FadeIn.duration(motion.duration.slow)}
@@ -51,7 +63,7 @@ export function FloatingTitle({
             pointerEvents="none"
             style={{
               display: process.env.EXPO_OS === "android" ? "none" : "flex",
-              experimental_backgroundImage: dark ? WASH.dark : WASH.light,
+              experimental_backgroundImage: (opaque ? WASH_OPAQUE : WASH)[dark ? "dark" : "light"],
               height,
               left: 0,
               position: "absolute",
@@ -69,20 +81,29 @@ export function FloatingTitle({
             style={{
               height: 44,
               justifyContent: "center",
-              left: 72,
+              left: 84,
               position: "absolute",
               right: end,
-              top: insets.top,
+              top: insets.top + (opaque ? space.xxs : 0),
               zIndex: 6,
             }}
           >
             <Text
               accessibilityRole="header"
               numberOfLines={1}
-              style={{ ...type.body, color: colors.label, fontWeight: "600" }}
+              style={{
+                ...(subtitle ? type.subhead : type.body),
+                color: colors.label,
+                fontWeight: "600",
+              }}
             >
               {title}
             </Text>
+            {subtitle ? (
+              <Text numberOfLines={1} style={{ ...type.caption, color: colors.secondaryLabel }}>
+                {subtitle}
+              </Text>
+            ) : null}
           </Animated.View>
         </>
       ) : null}

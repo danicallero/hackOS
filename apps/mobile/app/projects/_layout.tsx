@@ -44,9 +44,11 @@ export default function ProjectsLayout() {
         name="[id]"
         options={(props) => ({
           headerBackVisible: ownBack(props),
-          headerLargeTitle: true,
-          headerLargeTitleShadowVisible: false,
-          title: t("projectFields"),
+          // The page carries the name itself; a large native title would first show and then
+          // collapse as the project loads.
+          headerLargeTitle: false,
+          headerTransparent: true,
+          title: "",
         })}
       />
       <Stack.Screen name="challenge" options={{ title: "" }} />
@@ -93,17 +95,6 @@ export default function ProjectsLayout() {
           headerShadowVisible: false,
           headerTransparent: Platform.OS === "ios",
           title: t("gallery"),
-        })}
-      />
-      {/* Compact title over the scrolling queue, like Open-source licenses: iOS blurs the scroll edge. */}
-      <Stack.Screen
-        name="queue"
-        options={(props) => ({
-          headerBackVisible: ownBack(props),
-          headerLargeTitle: false,
-          headerShadowVisible: false,
-          headerTransparent: Platform.OS === "ios",
-          title: t("projectQueue"),
         })}
       />
     </Stack>

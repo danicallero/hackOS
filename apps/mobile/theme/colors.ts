@@ -262,6 +262,7 @@ type Palette = { [K in keyof typeof SPECS]: ColorValue } & {
   invisibleHitTarget: string;
   controlShadow: string;
   scrim: string;
+  coachScrim: string;
   qrBackground: string;
   /** The wallet's dark stage and the white pass on it, fixed in both appearances (H28). */
   stage: string;
@@ -297,6 +298,7 @@ function buildPalette(): Palette {
     invisibleHitTarget: "rgba(0, 0, 0, 0.001)",
     controlShadow: "0 1px 2px rgba(0, 0, 0, 0.14)",
     scrim: "rgba(0, 0, 0, 0.4)",
+    coachScrim: "rgba(0, 0, 0, 0.64)",
     qrBackground: "#ffffff",
     stage: "#121214",
     stageLight: "#3a3a3d",

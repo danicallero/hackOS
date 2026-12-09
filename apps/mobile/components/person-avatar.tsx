@@ -114,6 +114,11 @@ export function PersonAvatar({
   const frame = {
     alignItems: "center" as const,
     backgroundColor: kind === "sponsor" && !negative ? colors.accentText : colors.elevatedSurface,
+    // A white logo tile vanishes on a white card or row; the hairline keeps its edge.
+    ...(kind === "sponsor"
+      ? { borderColor: colors.separator, borderWidth: StyleSheet.hairlineWidth }
+      : null),
+    borderCurve: "continuous" as const,
     borderRadius: kind === "person" ? size / 2 : size * 0.23,
     height: size,
     justifyContent: "center" as const,

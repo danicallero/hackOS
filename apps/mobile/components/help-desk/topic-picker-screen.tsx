@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Text } from "react-native";
 import { EntityChoices, type PickerEntity } from "@/components/entity-choices";
+import { useInk } from "@/components/form-ink";
 import { EmptyState } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SearchablePickerSheet } from "@/components/searchable-picker";
@@ -9,7 +10,8 @@ import { haptic } from "@/lib/haptics";
 import { type HelpTopic, helpMutation } from "@/lib/help-desk";
 import { setTopicSelection, useTopicSelection } from "@/lib/help-topic-selection";
 import { useLocale } from "@/lib/i18n";
-import { colors, space, type } from "@/theme";
+import { space, type } from "@/theme";
+import { HelpGlassInk } from "./surface";
 
 const PAGE = 50;
 
@@ -21,7 +23,16 @@ const PAGE = 50;
  * no topic chosen is unspecified.
  */
 export function HelpTopicPickerScreen() {
+  return (
+    <HelpGlassInk>
+      <HelpTopicPickerScreenBody />
+    </HelpGlassInk>
+  );
+}
+
+function HelpTopicPickerScreenBody() {
   const { t } = useLocale();
+  const ink = useInk();
   const { selected, maximum, allowAdd } = useTopicSelection();
   // What the form held when the sheet opened: Close restores it.
   const opening = useRef(selected);
@@ -157,7 +168,7 @@ export function HelpTopicPickerScreen() {
         }
         empty={<EmptyState icon="magnifyingglass" title={t("helpNoCategories")} />}
       />
-      <Text style={{ ...type.compact, color: colors.secondaryLabel, paddingHorizontal: space.lg }}>
+      <Text style={{ ...type.compact, color: ink.secondaryLabel, paddingHorizontal: space.lg }}>
         {t(availableOnly ? "helpCategoriesPresentOnly" : "categoriesExplainer")}
       </Text>
     </SearchablePickerSheet>

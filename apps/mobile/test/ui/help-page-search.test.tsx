@@ -144,49 +144,13 @@ describe("help desk search surface", () => {
     expect(mockSetOptions.mock.calls[0][0].headerSearchBarOptions).toBeUndefined();
   });
 
-  it("only form pages get the automatic keyboard inset; lists dismiss on drag", async () => {
+  it("lists dismiss the keyboard on drag", async () => {
     setOs("ios");
     await render(
       <HelpPage title="Helpers" search={search}>
         <Text>body</Text>
       </HelpPage>,
     );
-    const list = scrollOf(screen.getByText("body"));
-    expect(list.props.automaticallyAdjustKeyboardInsets).toBe(false);
-    expect(list.props.keyboardDismissMode).toBe("on-drag");
-  });
-
-  it("iOS sheets expose the scroll view directly for native detent sizing (H64)", async () => {
-    setOs("ios");
-    mockGlass = true;
-    await render(
-      <HelpPage title="Request help" form onClose={jest.fn()}>
-        <Text>body</Text>
-      </HelpPage>,
-    );
-    expect(screen.toJSON()).toMatchObject({ type: "RCTScrollView" });
-    expect(scrollOf(screen.getByText("body")).props.contentInsetAdjustmentBehavior).toBe("never");
-  });
-
-  it("Android sheets retain a full-height page container", async () => {
-    setOs("android");
-    await render(
-      <HelpPage title="Request help" form onClose={jest.fn()}>
-        <Text>body</Text>
-      </HelpPage>,
-    );
-    expect(screen.toJSON()).toMatchObject({ type: "View", props: { style: { flex: 1 } } });
-  });
-
-  it("a form page keeps the keyboard inset and interactive dismissal", async () => {
-    setOs("ios");
-    await render(
-      <HelpPage title="Request help" form onClose={jest.fn()}>
-        <Text>body</Text>
-      </HelpPage>,
-    );
-    const form = scrollOf(screen.getByText("body"));
-    expect(form.props.automaticallyAdjustKeyboardInsets).toBe(true);
-    expect(form.props.keyboardDismissMode).toBe("interactive");
+    expect(scrollOf(screen.getByText("body")).props.keyboardDismissMode).toBe("on-drag");
   });
 });

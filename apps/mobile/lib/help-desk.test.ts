@@ -5,9 +5,11 @@ import helpDeskGl from "@hackos/shared/locales/gl/mobile.json";
 import { apiFetch } from "./api";
 import { setEventTimeZone } from "./event-time";
 import {
+  askedLabel,
   canBrowseHelpDesk,
   clockRange,
   dayPieces,
+  filterRequests,
   helpMutation,
   minuteAt,
   minuteNow,
@@ -15,6 +17,8 @@ import {
   overviewDays,
   planDays,
   slotInterval,
+  sortRequests,
+  toolbarInset,
 } from "./help-desk";
 
 jest.mock("./api", () => ({ apiFetch: jest.fn() }));
@@ -181,5 +185,64 @@ describe("availability timeline (H62)", () => {
       startsAt: "2026-11-28T09:00:00.000Z",
       endsAt: "2026-11-28T10:00:00.000Z",
     });
+  });
+});
+
+describe("request queue sort and filter", () => {
+  const request = (
+    id: number,
+    createdAt: string,
+    status: string,
+    challenge: [number, string] | null,
+  ) =>
+    ({
+      id,
+      createdAt,
+      status,
+      challenge: challenge ? { id: challenge[0], name: challenge[1] } : null,
+    }) as never;
+  const list = [
+    request(1, "2027-02-20T09:00:00Z", "open", [2, "Best API"]),
+    request(2, "2027-02-20T11:00:00Z", "resolved", null),
+    request(3, "2027-02-20T10:00:00Z", "claimed", [1, "Accessibility"]),
+  ];
+  const ids = (requests: { id: number }[]) => requests.map((item) => item.id);
+  it("sorts newest, oldest and by challenge with unassigned last, and keeps server order by default", () => {
+    expect(ids(sortRequests(list, null))).toEqual([1, 2, 3]);
+    expect(ids(sortRequests(list, "newest"))).toEqual([2, 3, 1]);
+    expect(ids(sortRequests(list, "oldest"))).toEqual([1, 3, 2]);
+    expect(ids(sortRequests(list, "challenge"))).toEqual([3, 1, 2]);
+  });
+  it("filters by status and challenge together", () => {
+    expect(ids(filterRequests(list, { statuses: ["open", "claimed"], challengeIds: [] }))).toEqual([
+      1, 3,
+    ]);
+    expect(ids(filterRequests(list, { statuses: [], challengeIds: [1] }))).toEqual([3]);
+    expect(ids(filterRequests(list, { statuses: ["resolved"], challengeIds: [1] }))).toEqual([]);
+  });
+});
+
+describe("askedLabel and toolbarInset (H64)", () => {
+  const t = (key: string, vars?: Record<string, string>) =>
+    vars ? `${key}:${Object.values(vars).join()}` : key;
+  const at = (minutes: number) =>
+    new Date(Date.parse("2026-11-27T12:00:00Z") - minutes * 60_000).toISOString();
+  const now = Date.parse("2026-11-27T12:00:00Z");
+  it("labels the age as relative, never a bare time", () => {
+    expect(askedLabel(at(0), "en", t, now)).toBe("helpAskedNow");
+    expect(askedLabel(at(12), "en", t, now)).toBe("helpAskedMinutes:12");
+    expect(askedLabel(at(180), "en", t, now)).toBe("helpAskedHours:3");
+    expect(askedLabel(at(3000), "en", t, now)).toMatch(/^helpAskedOn:/);
+  });
+  it("grows with each icon and the measured label, and is the page edge when there is none", () => {
+    expect(toolbarInset({ icons: 0, labelWidth: 0 })).toBeLessThan(
+      toolbarInset({ icons: 1, labelWidth: 0 }),
+    );
+    expect(toolbarInset({ icons: 2, labelWidth: 0 })).toBeLessThan(
+      toolbarInset({ icons: 2, labelWidth: 40 }),
+    );
+    expect(toolbarInset({ icons: 1, labelWidth: 60 })).toBeGreaterThan(
+      toolbarInset({ icons: 1, labelWidth: 40 }),
+    );
   });
 });

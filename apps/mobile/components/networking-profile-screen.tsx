@@ -663,12 +663,43 @@ export default function NetworkingProfileScreen() {
           {/* The scanner's screen is an ordinary page, not this wash. */}
           <InkContext.Provider value={PAGE_INK}>
             {previewing && profile && draft && stored ? (
-              <PersonProfileScreen
-                preview={{
-                  person: scannedEntry(profile, draft),
-                  onClose: () => setPreviewing(false),
-                }}
-              />
+              <View style={{ flex: 1 }}>
+                <PersonProfileScreen
+                  preview={{
+                    person: scannedEntry(profile, draft),
+                    onClose: () => setPreviewing(false),
+                  }}
+                />
+                <View
+                  pointerEvents="box-none"
+                  style={{
+                    alignItems: "center",
+                    bottom: Math.max(space.lg, insets.bottom),
+                    left: 0,
+                    position: "absolute",
+                    right: 0,
+                  }}
+                >
+                  <PressableFeedback
+                    accessibilityRole="button"
+                    accessibilityLabel={t("networkingPreviewExit")}
+                    feedback="scale"
+                    haptic="light"
+                    onPress={() => setPreviewing(false)}
+                    style={{
+                      backgroundColor: colors.onBackdropInverse,
+                      borderRadius: radius.full,
+                      justifyContent: "center",
+                      minHeight: 48,
+                      paddingHorizontal: space.xl,
+                    }}
+                  >
+                    <Text style={{ ...type.callout, color: colors.onBackdrop, fontWeight: "700" }}>
+                      {t("networkingPreviewExit")}
+                    </Text>
+                  </PressableFeedback>
+                </View>
+              </View>
             ) : null}
           </InkContext.Provider>
         </Modal>

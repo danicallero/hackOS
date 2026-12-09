@@ -1,6 +1,11 @@
 import {
+  formatEtaMinutes,
   ProjectDraftWriter,
+  pickProjectFace,
   projectDraftWriter,
+  projectStateOf,
+  queueListEntryOf,
+  queueStatusOf,
   settleProjectDrafts,
   trackProjectTask,
 } from "./projects";
@@ -111,5 +116,129 @@ describe("mergeProjects (H18)", () => {
     expect(merged.map((item: { id: number }) => item.id)).toEqual([3, 1, 2]);
     expect(merged[1]).toBe(current[0]);
     expect(merged[2]).not.toBe(current[1]);
+  });
+});
+
+describe("project state and queue status (H19-H21)", () => {
+  const t = ((key: string, vars?: Record<string, string>) =>
+    vars ? `${key}(${Object.values(vars).join(",")})` : key) as never;
+
+  it("reads winner before submitted before draft", () => {
+    expect(projectStateOf({ submissionStatus: "draft" })).toEqual({
+      key: "projectDraft",
+      shortKey: "projectShortDraft",
+      tone: "warning",
+    });
+    expect(projectStateOf({ submissionStatus: "submitted" }).key).toBe("projectSubmitted");
+    expect(
+      projectStateOf({
+        submissionStatus: "submitted",
+        winners: [{ challengeId: 1, rank: 1 }],
+      }),
+    ).toEqual({ key: "projectWinner", shortKey: "projectShortWon", tone: "accent" });
+  });
+
+  it("joins a waiting entry's position and estimate and marks a call as a warning", () => {
+    expect(queueStatusOf({ status: "waiting", position: 2, etaMinutes: 10 }, t)).toEqual({
+      label: "queuePosition(2), queueEtaMinutes(10)",
+      tone: "neutral",
+    });
+    expect(queueStatusOf({ status: "called" }, t)).toEqual({
+      label: "queueStatusCalled",
+      tone: "warning",
+    });
+  });
+});
+
+describe("formatEtaMinutes (H29)", () => {
+  const t = (key: string, vars?: Record<string, string>) =>
+    `${key}${vars ? JSON.stringify(vars) : ""}`;
+  // biome-ignore lint/suspicious/noExplicitAny: a key-echoing translator
+  const eta = (minutes: number | null) => formatEtaMinutes(minutes, t as any);
+  it("reads minutes under an hour, hours and minutes up to three hours, then +3 h", () => {
+    expect(eta(null)).toBeNull();
+    expect(eta(0)).toBe("queueAnyMoment");
+    expect(eta(10)).toBe('queueEtaMinutes{"minutes":"10"}');
+    expect(eta(60)).toBe('queueEtaHours{"hours":"1"}');
+    expect(eta(80)).toBe('queueEtaHoursMinutes{"hours":"1","minutes":"20"}');
+    expect(eta(180)).toBe('queueEtaHours{"hours":"3"}');
+    expect(eta(181)).toBe('queueEtaHours{"hours":"+3"}');
+  });
+});
+
+describe("pickProjectFace (H19)", () => {
+  it("prefers the project's own image, then the first sponsor's logo, then the mesh", () => {
+    expect(pickProjectFace("/a.png", "/logo.png")).toBe("photo");
+    expect(pickProjectFace(null, "/logo.png")).toBe("logo");
+    expect(pickProjectFace(undefined, null)).toBe("mesh");
+  });
+});
+
+describe("queueStatusOf names the room (H29)", () => {
+  const t = ((key: string, vars?: Record<string, string>) => `${key}${vars?.n ?? ""}`) as never;
+  const status = (entry: Parameters<typeof queueStatusOf>[0]) => queueStatusOf(entry, t).label;
+  it("adds the door or room of a called or presenting entry, and nothing when unknown", () => {
+    expect(status({ status: "called", room: { name: "2.4", location: "Floor 2" } })).toBe(
+      "queueStatusCalled, 2.4",
+    );
+    expect(status({ status: "presenting", room: { name: "2.4" } })).toBe("queueBeInRoom, 2.4");
+    expect(status({ status: "called", room: null })).toBe("queueStatusCalled");
+    expect(status({ status: "waiting", position: 1, room: { name: "2.4" } })).toBe(
+      "queuePosition1",
+    );
+    expect(status({ status: "waiting", position: 1, etaMinutes: 10 })).toMatch(/^queuePosition1, /);
+  });
+});
+
+describe("short state labels (H19)", () => {
+  it("fit a capsule of about 60% of the thumb in every language", () => {
+    const fs = require("node:fs");
+    const path = require("node:path");
+    for (const language of ["en", "es", "gl"]) {
+      const messages = JSON.parse(
+        fs.readFileSync(
+          path.join(__dirname, `../../../packages/shared/locales/${language}/mobile.json`),
+          "utf8",
+        ),
+      );
+      for (const key of ["projectShortSent", "projectShortDraft", "projectShortWon"])
+        expect(messages[key].length).toBeLessThanOrEqual(8);
+    }
+  });
+});
+
+describe("queueListEntryOf (H29)", () => {
+  const t = ((key: string, vars?: Record<string, string>) =>
+    `${key}(${Object.values(vars ?? {}).join("|")})`) as never;
+  it("reads a door, room or position as a short label and value", () => {
+    expect(queueListEntryOf({ status: "called", room: { name: "2.4" } }, t)).toBe(
+      "queueListDoor(2.4)",
+    );
+    expect(queueListEntryOf({ status: "in_room", room: { name: "2.4" } }, t)).toBe(
+      "queueListEnter(2.4)",
+    );
+    expect(queueListEntryOf({ status: "presenting", room: { name: "2.4" } }, t)).toBe(
+      "queueListPresenting(2.4)",
+    );
+    expect(queueListEntryOf({ status: "waiting", position: 1, etaMinutes: 10 }, t)).toBe(
+      "queueListPosition(1|queueEtaMinutes(10))",
+    );
+  });
+});
+
+describe("list entry labels fit one line (H29)", () => {
+  it("keep every label short in every language", () => {
+    const fs = require("node:fs");
+    const path = require("node:path");
+    for (const language of ["en", "es", "gl"]) {
+      const messages = JSON.parse(
+        fs.readFileSync(
+          path.join(__dirname, `../../../packages/shared/locales/${language}/mobile.json`),
+          "utf8",
+        ),
+      );
+      for (const key of ["queueListDoor", "queueListEnter", "queueListPresenting"])
+        expect(messages[key].replace("{room}", "2.4").length).toBeLessThanOrEqual(18);
+    }
   });
 });
