@@ -284,7 +284,8 @@ distributed to other Expo Router apps without importing hackOS code.
   stage down shrinks it with the finger and, far or fast enough, closes it. Native toolbar
   buttons cannot be measured, so their position is computed
   (`lib/wallet-reveal.ts`). The pass is shown on a dark stage
-  (`components/wallet-immersive.tsx`): the Ticket/Badge control, a white card
+  (`components/wallet-immersive.tsx`): the close control on the left, the holder's
+  role on the right, the Ticket/Badge control, a white card
   with the code, the app mark and the holder's name, the platform wallet button,
   and the holder's role opposite the close button. While an accepted spot awaits
   an answer, the modal shows the ordinary wallet page instead. Android's system
@@ -1145,7 +1146,9 @@ they are not device screenshots or proof of native toolbar behavior.
   detail, with the same zoom transition as profiles. The timeline
   (`components/schedule-timeline.tsx`) draws one line per day with a node per
   entry, coloured by category, and the cards carry title, kind, location and
-  linked companies (no speakers, no pictures). The list rests below the
+  linked companies (no speakers, no pictures). On compact single-pane screens,
+  small colored dots replace the rail icons and its gaps narrow to give the
+  cards more horizontal room while keeping the times separate. The list rests below the
   transparent header through `components/header-inset-section-list.tsx` (a list resting at its top follows the inset when the pane bar's height arrives late, so the first pinned date sits above the first card). The
   reminder bell sits absolutely positioned in the card's top-right corner
   (`hitSlop` — a 44pt touch box stretched the row and pulled the bell off the
@@ -1401,6 +1404,9 @@ Companies list (logo, name; opens `companies/[id]`), from the item's optional
 shows every company they belong to (`enterprises`, one row each, opening its
 company screen with the same zoom) and Talks (`activities`) when the API sends
 them, and a challenge's company row opens the company screen.
+
+The scanner's person details use an adaptive neutral backdrop and translucent
+cards, with text and controls adapting to light and dark appearances.
 
 **Opening a profile (H44, H55, H63, #935).** Person profiles (diary, help desk
 helper, requester) and the company screen never open on a blank loading screen.

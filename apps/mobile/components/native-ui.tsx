@@ -295,6 +295,7 @@ export function InfoRow({
   // UIKit's value cells: side by side, a fixed-width label squeezed the value
   // to a letter per line.
   const stacked = isAccessibilityTextSize(useWindowDimensions().fontScale);
+  const ink = useInk();
   return (
     <View
       style={{
@@ -323,10 +324,7 @@ export function InfoRow({
         }
       >
         {/* A value that does not fit beside its label moves whole onto the line below. */}
-        <Text
-          selectable
-          style={{ color: colors.label, flexShrink: 1, fontSize: type.body.fontSize }}
-        >
+        <Text selectable style={{ color: ink.label, flexShrink: 1, fontSize: type.body.fontSize }}>
           {label}
         </Text>
         {loading ? (
@@ -336,9 +334,9 @@ export function InfoRow({
             selectable
             style={[
               stacked
-                ? { color: colors.secondaryLabel, fontSize: type.body.fontSize }
+                ? { color: ink.secondaryLabel, fontSize: type.body.fontSize }
                 : {
-                    color: colors.secondaryLabel,
+                    color: ink.secondaryLabel,
                     flexShrink: 1,
                     fontSize: type.body.fontSize,
                   },
@@ -352,7 +350,7 @@ export function InfoRow({
       {accessoryIcon ? (
         <SymbolView
           name={accessoryIcon}
-          tintColor={accessoryColor ?? colors.tertiaryLabel}
+          tintColor={accessoryColor ?? ink.tertiaryLabel}
           size={accessoryColor ? 18 : 12}
           weight="semibold"
           accessible={!!accessoryLabel}

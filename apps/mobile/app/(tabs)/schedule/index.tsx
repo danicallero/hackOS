@@ -53,7 +53,12 @@ import {
   scheduleItemToTranslations,
 } from "@/components/schedule-form-modal";
 import { ScheduleSwipeRow, SWIPE_ROW_MIN_HEIGHT } from "@/components/schedule-swipe-row";
-import { TIMELINE_NODE, TIMELINE_NODE_TOP, TimelineRail } from "@/components/schedule-timeline";
+import {
+  COMPACT_TIMELINE_NODE,
+  TIMELINE_NODE,
+  TIMELINE_NODE_TOP,
+  TimelineRail,
+} from "@/components/schedule-timeline";
 import { ScrollEdgeContainer } from "@/components/scroll-edge-container";
 import { SearchField } from "@/components/searchable-picker";
 import { StaleDataBanner } from "@/components/stale-data-banner";
@@ -102,7 +107,7 @@ import { itemCategory, useScheduleNotifications } from "@/lib/use-schedule-notif
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { useUnreadNotificationCount } from "@/lib/use-unread-notifications";
 import { useVerticalBarEdge } from "@/lib/vertical-bar-edge";
-import { listDetailLayout, maxContentWidth } from "@/lib/window-size";
+import { listDetailLayout, maxContentWidth, windowSizeClass } from "@/lib/window-size";
 import { colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import {
@@ -261,6 +266,7 @@ export default function ScheduleScreen() {
   const barEdge = useVerticalBarEdge();
   const paneLayout = listDetailLayout(windowWidth, windowHeight, Platform.OS, crease);
   const twoPane = paneLayout.enabled;
+  const compactTimeline = !twoPane && windowSizeClass(windowWidth) === "compact";
   // iOS two-pane: each column is its own native stack with its own bar; the route's header is hidden.
   const nativePane = twoPane && glassAvailable && NATIVE_PANE_STACK && !inlineMacSearch;
   // The pane's own bar reports its height from inside the pane, which is where sticky dates pin.
@@ -879,7 +885,7 @@ export default function ScheduleScreen() {
                           style={{
                             alignItems: "center",
                             flexDirection: "row",
-                            gap: space.sm,
+                            gap: compactTimeline ? space.xxs : space.sm,
                             paddingHorizontal: listRowPadding,
                             paddingBottom: space.sm,
                           }}
@@ -901,7 +907,12 @@ export default function ScheduleScreen() {
                           >
                             {formatTime(now, language)}
                           </Text>
-                          <View style={{ alignItems: "center", width: TIMELINE_NODE }}>
+                          <View
+                            style={{
+                              alignItems: "center",
+                              width: compactTimeline ? COMPACT_TIMELINE_NODE : TIMELINE_NODE,
+                            }}
+                          >
                             <View
                               style={{
                                 backgroundColor: colors.accent,
@@ -928,6 +939,7 @@ export default function ScheduleScreen() {
                         >
                           <ScheduleRow
                             item={item}
+                            compact={compactTimeline}
                             now={now}
                             language={language}
                             first={index === 0}
@@ -1202,6 +1214,7 @@ function scheduleRowPadding(paneWidth: number): number {
 
 function ScheduleRow({
   item,
+  compact,
   now,
   language,
   first,
@@ -1211,6 +1224,7 @@ function ScheduleRow({
   onToggleReminder,
 }: {
   item: ScheduleItem;
+  compact: boolean;
   now: number;
   language: string;
   first: boolean;
@@ -1226,7 +1240,12 @@ function ScheduleRow({
   const paneWidth = selection?.paneWidth ?? Math.min(windowWidth, maxContentWidth(windowWidth));
   const rowPadding = scheduleRowPadding(paneWidth);
   const badgeInline = badgeFitsBesideTitle(
-    paneWidth - 2 * rowPadding - ROW_CHROME_WIDTH,
+    paneWidth -
+      2 * rowPadding -
+      ROW_CHROME_WIDTH +
+      (compact
+        ? TIMELINE_NODE - COMPACT_TIMELINE_NODE + 2 * (space.sm - space.xxs) + space.lg - space.md
+        : 0),
     isAccessibilityTextSize(fontScale),
   );
   useEventTimeZone();
@@ -1263,7 +1282,7 @@ function ScheduleRow({
         gap: space.sm,
         minHeight: SWIPE_ROW_MIN_HEIGHT,
         padding: space.md,
-        paddingLeft: space.lg,
+        paddingLeft: compact ? space.md : space.lg,
       }}
     >
       <View style={{ flex: 1, gap: space.xxs }}>
@@ -1340,7 +1359,7 @@ function ScheduleRow({
     <View
       style={{
         flexDirection: "row",
-        gap: space.sm,
+        gap: compact ? space.xxs : space.sm,
         paddingHorizontal: rowPadding,
       }}
     >
@@ -1374,7 +1393,14 @@ function ScheduleRow({
           {end}
         </Text>
       </View>
-      <TimelineRail type={item.type} first={first} last={last} past={past} progress={progress} />
+      <TimelineRail
+        type={item.type}
+        first={first}
+        last={last}
+        past={past}
+        progress={progress}
+        compact={compact}
+      />
       {selection ? (
         <PressableFeedback {...press} feedback="scale" onPress={() => selection.select(item.id)}>
           {card}

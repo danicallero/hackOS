@@ -428,6 +428,7 @@ describe("account removal UI flow", () => {
     expect(screen.getByTestId("wallet-screen")).toHaveTextContent("99");
     const close = screen.getByRole("button", { name: "Close" });
     expect(close).toBe(screen.getByTestId("wallet-close"));
+    expect(screen.getByTestId("wallet-close-frame")).toHaveStyle({ left: 16 });
     expect(mockPush).not.toHaveBeenCalled();
 
     await user.press(close);

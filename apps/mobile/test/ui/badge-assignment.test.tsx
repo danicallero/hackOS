@@ -20,12 +20,12 @@ jest.mock("@/lib/image-tint", () => ({
   }),
 }));
 jest.mock("@/components/activity-hero", () => ({
-  ActivityBackdrop: ({ vivid }: { vivid?: boolean }) => {
+  ActivityBackdrop: ({ rich, dark }: { rich?: boolean; dark?: boolean }) => {
     const { View } = require("react-native");
     return (
       <View
         testID="person-operations-activity-backdrop"
-        accessibilityLabel={vivid ? "vivid" : "standard"}
+        accessibilityLabel={rich && dark ? "dark rich" : "standard"}
       />
     );
   },
@@ -284,13 +284,7 @@ it("keeps standalone profile content clear of the folded right column and center
   const photoHero = screen.getByTestId("person-hero");
   const heroFrame = StyleSheet.flatten(photoHero.parent?.props.style);
   expect(heroFrame.marginStart - heroFrame.marginEnd).toBe(72);
-  const scroll = screen.getByTestId("person-operations-scroll");
-  expect(
-    within(scroll).getByTestId("person-operations-activity-mesh").props.accessibilityLabel,
-  ).toBe("mesh-only");
-  expect(screen.getByTestId("person-operations-activity-backdrop").props.accessibilityLabel).toBe(
-    "vivid",
-  );
+  expect(screen.getByTestId("person-operations-neutral-backdrop")).toBeTruthy();
   await waitFor(() =>
     expect(mockNavigation.setOptions).toHaveBeenLastCalledWith(
       expect.objectContaining({ title: "Badge Tester", headerTitle: "" }),
@@ -334,14 +328,7 @@ it("keeps the expanded embedded profile full width and preserves its photo hero"
     right: -136,
     top: 0,
   });
-  const activityMesh = screen.getByTestId("person-operations-activity-mesh");
-  expect(within(scroll).getByTestId("person-operations-activity-mesh")).toBe(activityMesh);
-  expect(screen.getByTestId("person-operations-activity-backdrop").props.accessibilityLabel).toBe(
-    "vivid",
-  );
-  expect(screen.getByTestId("person-operations-activity-mesh").props.accessibilityLabel).toBe(
-    "mesh-only",
-  );
+  expect(screen.getByTestId("person-operations-neutral-backdrop")).toBeTruthy();
   const backdropBleed = StyleSheet.flatten(sideBleed.props.style);
   expect(backdropBleed).toMatchObject({ left: 0, right: -120, overflow: "hidden" });
   expect(screen.queryByTestId("person-operations-top-blur")).toBeNull();
