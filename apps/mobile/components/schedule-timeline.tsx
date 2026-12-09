@@ -27,7 +27,7 @@ function toneOf(type: string | null): Tone {
   return KIND_TONES[toActivityKind(type) ?? DEFAULT_ACTIVITY_KIND];
 }
 
-function scheduleKindColors(type: string | null) {
+export function scheduleKindColors(type: string | null) {
   return {
     neutral: { surface: colors.surface, foreground: colors.secondaryLabel },
     green: { surface: colors.successSurface, foreground: colors.onSuccessSurface },
@@ -88,14 +88,12 @@ export function TimelineRail({
       <View
         style={{
           alignItems: "center",
-          backgroundColor: live
-            ? colors.accent
-            : past
-              ? compact
-                ? colors.tertiaryLabel
-                : colors.surface
-              : compact
-                ? tone.foreground
+          backgroundColor: compact
+            ? tone.foreground
+            : live
+              ? colors.accent
+              : past
+                ? colors.surface
                 : tone.surface,
           borderRadius: radius.full,
           height: nodeSize,
