@@ -11,10 +11,10 @@ import { Platform, ScrollView, Text, useWindowDimensions, View } from "react-nat
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ActivityBackdrop, ActivityHero } from "@/components/activity-hero";
 import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
 import { BadgeLinkActions } from "@/components/badge-link-actions";
 import { BadgeReplacementDialog } from "@/components/badge-replacement-dialog";
+import { InkContext, PAGE_INK } from "@/components/form-ink";
 import { EmptyState, InfoRow, Section, Separator, StatusPill } from "@/components/native-ui";
 import { NfcReader } from "@/components/nfc-reader";
 import { PersonAvatar } from "@/components/person-avatar";
@@ -72,10 +72,7 @@ const ANDROID_HEADER_CLEARANCE = 68;
 
 /**
  * H22's action panel revealed by swiping the current-badge row, matching
- * the OS notification center's swipe-to-clear gesture: the row slides as one
- * opaque layer (Swipeable's own transform on its child) to uncover these
- * buttons — they're at full opacity from the first pixel of drag, never
- * fading in separately — and the badge is only replaced/removed on the
+ * the OS notification center's swipe-to-clear gesture: the badge is only replaced/removed on the
  * deliberate follow-up tap, never by the swipe distance alone. This is the
  * last row in its section, so only its bottom-right corner is rounded to
  * match the section's own clip.
@@ -700,7 +697,7 @@ export function PersonOperationsScreen({
           accessibilityRole="header"
           style={{
             ...type.footnote,
-            color: colors.secondaryLabel,
+            color: colors.label,
 
             fontWeight: "600",
             paddingHorizontal: 16,
@@ -728,12 +725,6 @@ export function PersonOperationsScreen({
   // activity-open case (no door session exists for it to open or close) —
   // the valid movement instead creates the signal via createPresenceSignal.
   const isActivityOpenDivergence = divergence.primaryOverride !== null;
-  const directionTone = (dir: "in" | "out") => (dir === "in" ? colors.accent : colors.warning);
-  // The primary button fills with the matching tinted container, so its
-  // label/icon need that container's own foreground — Material's base tone
-  // on top of its own container is a pale-on-pale button on Android.
-  const directionOnSurfaceTone = (dir: "in" | "out") =>
-    dir === "in" ? colors.onAccentSurface : colors.onWarningSurface;
   const directionIcon = (dir: "in" | "out") =>
     dir === "in" ? "arrow.right.to.line" : "arrow.left.to.line";
   const directionLabel = (dir: "in" | "out") => (dir === "in" ? t("scannerIn") : t("scannerOut"));
@@ -783,7 +774,7 @@ export function PersonOperationsScreen({
       onPress={registerPrimary}
       style={{
         alignItems: "center",
-        backgroundColor: effectiveDirection === "in" ? colors.accentSurface : colors.warningSurface,
+        backgroundColor: colors.primaryAction,
         borderCurve: "continuous",
         borderRadius: radius.container,
         flex: 1,
@@ -795,14 +786,14 @@ export function PersonOperationsScreen({
     >
       <SymbolView
         name={directionIcon(effectiveDirection)}
-        tintColor={directionOnSurfaceTone(effectiveDirection)}
+        tintColor={colors.primaryActionText}
         size={18}
         weight="semibold"
       />
       <Text
         style={{
           ...type.body,
-          color: directionOnSurfaceTone(effectiveDirection),
+          color: colors.primaryActionText,
 
           fontWeight: "600",
         }}
@@ -824,7 +815,7 @@ export function PersonOperationsScreen({
       onPress={registerOther}
       style={{
         alignItems: "center",
-        borderColor: directionTone(otherDirection),
+        borderColor: colors.interactiveText,
         borderCurve: "continuous",
         borderRadius: radius.container,
         borderWidth: 1.5,
@@ -837,11 +828,11 @@ export function PersonOperationsScreen({
     >
       <SymbolView
         name={directionIcon(otherDirection)}
-        tintColor={directionTone(otherDirection)}
+        tintColor={colors.interactiveText}
         size={16}
         weight="semibold"
       />
-      <Text style={{ ...type.subhead, color: directionTone(otherDirection), fontWeight: "600" }}>
+      <Text style={{ ...type.subhead, color: colors.interactiveText, fontWeight: "600" }}>
         {directionLabel(otherDirection)}
       </Text>
     </PressableFeedback>
@@ -964,7 +955,11 @@ export function PersonOperationsScreen({
           reach={embedded ? "column" : "window"}
           testID="person-operations-side-bleed"
         >
-          <ActivityBackdrop dark={dark} type="activity" vivid />
+          <View
+            testID="person-operations-neutral-backdrop"
+            pointerEvents="none"
+            style={{ backgroundColor: colors.background, flex: 1 }}
+          />
         </SideBleed>
         <ScrollView
           testID="person-operations-scroll"
@@ -1006,7 +1001,6 @@ export function PersonOperationsScreen({
             marginRight: embedded ? -contentRightBleed : undefined,
           }}
         >
-          <ActivityHero dark={dark} type="activity" showSymbol={false} />
           {embedded ? (
             <View
               pointerEvents="none"
@@ -1094,7 +1088,7 @@ export function PersonOperationsScreen({
                     numberOfLines={1}
                     style={{
                       ...type.callout,
-                      color: person.photoUrl ? colors.label : colors.secondaryLabel,
+                      color: nameColor ?? colors.label,
                       textAlign: "center",
                     }}
                   >
@@ -1111,99 +1105,103 @@ export function PersonOperationsScreen({
             ) : null}
           </View>
 
-          <Section title={t("personPersonalData")}>
-            <InfoRow
-              label={t("personDni")}
-              value={person.dni ?? "—"}
-              loading={detailsPending && person.dni == null}
-              icon="person.text.rectangle"
-            />
-            <Separator />
-            <InfoRow
-              label={t("personShirt")}
-              value={person.shirtSize ?? "—"}
-              loading={detailsPending && person.shirtSize == null}
-              icon="tshirt"
-            />
-
-            {canAccredit && person.badgeId ? (
-              <>
-                <Separator />
-                <View
-                  style={{
-                    borderBottomLeftRadius: radius.container,
-                    borderBottomRightRadius: radius.container,
-                    borderCurve: "continuous",
-                    overflow: "hidden",
-                  }}
-                >
-                  <Swipeable
-                    renderRightActions={() => (
-                      <AccreditationRevealActions
-                        onReplace={confirmReplaceBadge}
-                        onDelete={confirmRemoveBadge}
-                      />
-                    )}
-                    rightThreshold={40}
-                    overshootRight={false}
-                  >
-                    <View style={{ backgroundColor: colors.surface }}>
-                      <InfoRow
-                        label={t("personCurrentBadge")}
-                        value={person.badgeId}
-                        icon="key.card"
-                      />
-                    </View>
-                  </Swipeable>
-                </View>
-              </>
-            ) : null}
-          </Section>
-
-          {person.intolerances.length > 0 || person.foodIntoleranceNotes ? (
-            <Section title={t("personDietaryTitle")}>
-              {person.intolerances.length > 0 ? (
-                <InfoRow
-                  label={t("personFoodRestrictions")}
-                  value={person.intolerances
-                    .map((item) => item.label[language] ?? item.label.en ?? String(item.id))
-                    .join(", ")}
-                  icon="exclamationmark.triangle.fill"
-                  valueStyle={{ color: colors.warning, fontWeight: "600" }}
-                />
-              ) : null}
-              {person.intolerances.length > 0 ? <Separator /> : null}
+          <InkContext.Provider
+            value={{ ...PAGE_INK, card: colors.glassCard, secondaryLabel: colors.label }}
+          >
+            <Section title={t("personPersonalData")}>
               <InfoRow
-                label={t("personFoodNotes")}
-                value={person.foodIntoleranceNotes || "—"}
-                icon="note.text"
+                label={t("personDni")}
+                value={person.dni ?? "—"}
+                loading={detailsPending && person.dni == null}
+                icon="person.text.rectangle"
               />
-            </Section>
-          ) : null}
+              <Separator />
+              <InfoRow
+                label={t("personShirt")}
+                value={person.shirtSize ?? "—"}
+                loading={detailsPending && person.shirtSize == null}
+                icon="tshirt"
+              />
 
-          {person.notes ? (
-            <Section>
-              <InfoRow label={t("personNotes")} value={person.notes} icon="note.text" />
+              {canAccredit && person.badgeId ? (
+                <>
+                  <Separator />
+                  <View
+                    style={{
+                      borderBottomLeftRadius: radius.container,
+                      borderBottomRightRadius: radius.container,
+                      borderCurve: "continuous",
+                      overflow: "hidden",
+                    }}
+                  >
+                    <Swipeable
+                      renderRightActions={() => (
+                        <AccreditationRevealActions
+                          onReplace={confirmReplaceBadge}
+                          onDelete={confirmRemoveBadge}
+                        />
+                      )}
+                      rightThreshold={40}
+                      overshootRight={false}
+                    >
+                      <View style={{ backgroundColor: colors.surface }}>
+                        <InfoRow
+                          label={t("personCurrentBadge")}
+                          value={person.badgeId}
+                          icon="key.card"
+                        />
+                      </View>
+                    </Swipeable>
+                  </View>
+                </>
+              ) : null}
             </Section>
-          ) : null}
 
-          {/* Personal details always lead. A history deep-link expands the full
+            {person.intolerances.length > 0 || person.foodIntoleranceNotes ? (
+              <Section title={t("personDietaryTitle")}>
+                {person.intolerances.length > 0 ? (
+                  <InfoRow
+                    label={t("personFoodRestrictions")}
+                    value={person.intolerances
+                      .map((item) => item.label[language] ?? item.label.en ?? String(item.id))
+                      .join(", ")}
+                    icon="exclamationmark.triangle.fill"
+                    valueStyle={{ color: colors.warning, fontWeight: "600" }}
+                  />
+                ) : null}
+                {person.intolerances.length > 0 ? <Separator /> : null}
+                <InfoRow
+                  label={t("personFoodNotes")}
+                  value={person.foodIntoleranceNotes || "—"}
+                  icon="note.text"
+                />
+              </Section>
+            ) : null}
+
+            {person.notes ? (
+              <Section>
+                <InfoRow label={t("personNotes")} value={person.notes} icon="note.text" />
+              </Section>
+            ) : null}
+
+            {/* Personal details always lead. A history deep-link expands the full
             editable timeline on this same profile and highlights the exact
             record; the normal profile keeps the compact register. */}
-          {focusSignal ? (
-            <PresenceManagement
-              accredited={Boolean(person.badgeId)}
-              badgeId={person.badgeId}
-              focusSignal={focusSignal}
-              onDoorState={onDoorState}
-              onFocusedSignalLayout={scrollToFocusedSignal}
-              refreshKey={sync.lastSync ?? undefined}
-              userId={userId}
-            />
-          ) : person.badgeId ? (
-            presenceRegisterSection
-          ) : null}
-          {accreditationSection}
+            {focusSignal ? (
+              <PresenceManagement
+                accredited={Boolean(person.badgeId)}
+                badgeId={person.badgeId}
+                focusSignal={focusSignal}
+                onDoorState={onDoorState}
+                onFocusedSignalLayout={scrollToFocusedSignal}
+                refreshKey={sync.lastSync ?? undefined}
+                userId={userId}
+              />
+            ) : person.badgeId ? (
+              presenceRegisterSection
+            ) : null}
+            {accreditationSection}
+          </InkContext.Provider>
         </ScrollView>
       </View>
 
@@ -1212,7 +1210,7 @@ export function PersonOperationsScreen({
           <TopEdgeBlur
             dark={dark}
             height={topInset}
-            backdrop={<ActivityBackdrop dark={dark} type="activity" vivid />}
+            backdrop={<View style={{ backgroundColor: colors.background, flex: 1 }} />}
           />
         </SideBleed>
       ) : null}

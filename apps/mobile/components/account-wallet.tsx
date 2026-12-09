@@ -188,8 +188,12 @@ export function WalletReveal({
       edge: place?.edge ?? "left",
       trailing: place && "trailing" in place ? place.trailing : 0,
     });
-  // The native item's frame includes its padding, so the close control centres on it.
-  const closeLeft = origin.x + (origin.width - ACCOUNT_WALLET_BUTTON_SIZE) / 2;
+  const closeLeft = toolbarWalletRect({
+    screenWidth: screen.width,
+    safeAreaTop: insets.top,
+    edge: "left",
+    side: side.left > 0 ? side : undefined,
+  }).x;
   const closeTop = origin.y + (origin.height - ACCOUNT_WALLET_BUTTON_SIZE) / 2;
   const size = { width: screen.width, height: screen.height };
 
