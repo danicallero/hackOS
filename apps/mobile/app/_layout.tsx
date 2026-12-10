@@ -14,6 +14,7 @@ import "react-native-reanimated";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
 import { AlertHost } from "@/components/alert-host";
 import { AppBackGesture } from "@/components/app-back-gesture";
+import { ErrorToastHost } from "@/components/error-toast-host";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { MaintenanceScreen } from "@/components/maintenance-screen";
 import { PendingRemovalScreen } from "@/components/pending-removal-screen";
@@ -30,6 +31,7 @@ import { useMaintenancePhase } from "@/lib/maintenance";
 import { MeProvider, useMeContext } from "@/lib/me-context";
 import { canEnterMobileApp, isMobileAccessDenied } from "@/lib/mobile-access";
 import {
+  glassSheetOptions,
   helpSheetOptions,
   nativeStackScreenOptions,
   sheetPresentation,
@@ -107,6 +109,7 @@ export default function RootLayout() {
         <ApiModeProvider>
           <RootLayoutSession />
           <SignInReveal />
+          <ErrorToastHost />
           <AlertHost />
         </ApiModeProvider>
       </LocaleProvider>
@@ -642,6 +645,8 @@ function RootLayoutNav({
     title: t("scannerPeople"),
   } as const;
   const noSidePadding = { ...page, paddingLeft: 0, paddingRight: 0 };
+  // Help desk pickers are the activity creator's glass sheet: the wash shows the page through.
+  const helpGlassSheetOptions = glassSheetOptions(noSidePadding);
   // A profile's wash runs under the side column; its scroll view keeps the content clear of it.
   const profileOptions = { ...transparentDetailHeaderOptions, contentStyle: noSidePadding };
   // Onboarding is a step of its own, not a card to swipe away: only its actions leave it.
@@ -778,7 +783,17 @@ function RootLayoutNav({
             <Stack.Screen name="help-desk/request/[id]" options={compactTitle} />
             <Stack.Screen name="help-desk/helper/[id]" options={profileOptions} />
             <Stack.Screen name="help-desk/requester/[id]" options={profileOptions} />
-            <Stack.Screen name="help-desk/new-request" options={helpSheetOptions} />
+            <Stack.Screen
+              name="help-desk/new-request"
+              options={{
+                // The creator is a card that animates and drags itself, as form-screen.
+                animation: "none",
+                contentStyle: [noSidePadding, { backgroundColor: "transparent" }],
+                gestureEnabled: false,
+                headerShown: false,
+                presentation: "transparentModal",
+              }}
+            />
           </Stack.Protected>
           <Stack.Protected guard={canScanActivities(capabilities)}>
             <Stack.Screen name="activities/people/index" options={scannerDirectory} />
@@ -870,9 +885,9 @@ function RootLayoutNav({
         </Stack.Protected>
         <Stack.Protected guard={authenticated && (canEnterApp || helperAccess.eligible)}>
           <Stack.Screen name="helper-profile" options={{ headerShown: true }} />
-          <Stack.Screen name="help-challenges" options={helpSheetOptions} />
-          <Stack.Screen name="help-topics" options={helpSheetOptions} />
-          <Stack.Screen name="help-helper-challenges" options={helpSheetOptions} />
+          <Stack.Screen name="help-challenges" options={helpGlassSheetOptions} />
+          <Stack.Screen name="help-topics" options={helpGlassSheetOptions} />
+          <Stack.Screen name="help-helper-challenges" options={helpGlassSheetOptions} />
         </Stack.Protected>
         {/* #935 company-tag links resolve for any session state. */}
         <Stack.Screen name="s/[code]" options={{ headerShown: false }} />

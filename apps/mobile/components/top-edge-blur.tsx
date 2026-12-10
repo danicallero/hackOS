@@ -1,6 +1,7 @@
 import MaskedView from "@react-native-masked-view/masked-view";
 import type { ReactNode } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
+import type { SharedValue } from "react-native-reanimated";
 import { SystemBlur } from "@/components/system-blur";
 import { useColorScheme } from "@/components/useColorScheme";
 import { colors } from "@/theme/colors";
@@ -10,6 +11,10 @@ const BLUR_MASK =
 /** A title sits over this one: the blur holds to most of the band, so text passing under reads as colour. */
 const FIRM_MASK =
   "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 62%, rgba(0,0,0,0) 100%)";
+const FIRM_FADE = 24;
+/** Fully opaque through the whole bar zone, then easing out over the last 24 pt. */
+const firmMask = (height: number) =>
+  `linear-gradient(to bottom, rgba(0,0,0,1) 0px, rgba(0,0,0,1) ${Math.max(0, height - FIRM_FADE)}px, rgba(0,0,0,0) ${height}px)`;
 /** Solid behind the whole bar: with no blur, anything half shown reads through the title. */
 const OPAQUE_BAR_MASK = "linear-gradient(to bottom, rgba(0,0,0,1) 80%, rgba(0,0,0,0) 100%)";
 
@@ -29,9 +34,15 @@ export function TopEdgeBlur({
   dark: forceDark,
   edge = "top",
   firm = false,
+  strong = false,
+  progress,
 }: {
   /** For a band a title is drawn on: a stronger blur that stays at full strength under the title. */
   firm?: boolean;
+  /** For the scroll-revealed bar title of a detail: opaque through the bar, double layer. Other bands keep `firm`. */
+  strong?: boolean;
+  /** 0 to 1: the blur's strength follows the page's scroll (iOS; Android draws a plain fade). */
+  progress?: SharedValue<number>;
   /** The screen edge the band hugs; a bottom band fades upwards. */
   edge?: "top" | "bottom";
   height: number;
@@ -73,9 +84,11 @@ export function TopEdgeBlur({
               style={{
                 experimental_backgroundImage: (android
                   ? OPAQUE_BAR_MASK
-                  : firm
-                    ? FIRM_MASK
-                    : BLUR_MASK
+                  : strong
+                    ? firmMask(height)
+                    : firm
+                      ? FIRM_MASK
+                      : BLUR_MASK
                 ).replace("to bottom", edge === "top" ? "to bottom" : "to top"),
                 flex: 1,
               }}
@@ -87,7 +100,14 @@ export function TopEdgeBlur({
               {backdrop}
             </View>
           ) : (
-            <SystemBlur dark={forceDark} intensity={firm ? 60 : 18} />
+            <>
+              <SystemBlur
+                dark={forceDark}
+                intensity={strong ? 100 : firm ? 60 : 18}
+                progress={progress}
+              />
+              {strong ? <SystemBlur dark={forceDark} intensity={100} progress={progress} /> : null}
+            </>
           )}
         </MaskedView>
       )}

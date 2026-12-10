@@ -97,6 +97,7 @@ import {
   upsertScheduleItem,
 } from "@/lib/schedule";
 import { fixedScrollHeaderOptions, screenTitleElement } from "@/lib/screen-header-options";
+import { showFailure } from "@/lib/show-failure";
 import { markFirstScreenReady } from "@/lib/sign-in-reveal";
 import { canManageSchedule, canScanActivities } from "@/lib/tabs";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
@@ -515,8 +516,8 @@ export default function ScheduleScreen() {
     try {
       await deleteScheduleItem(item.id);
       await load();
-    } catch {
-      alert(t("scheduleDeleteError"));
+    } catch (cause) {
+      showFailure(cause, t("scheduleDeleteError"), () => void deleteEntry(item));
     }
   }
 

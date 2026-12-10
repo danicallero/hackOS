@@ -52,6 +52,7 @@ jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#000000
 
 import { ProfilePhotoMenu } from "@/components/profile-photo-menu";
 import { ApiError } from "@/lib/api";
+import { currentError, resetErrorToast } from "@/lib/error-toast";
 import { renderMobile } from "./render";
 
 function press(id: string) {
@@ -68,6 +69,7 @@ let crop: jest.Mock;
 let resize: jest.Mock;
 
 beforeEach(() => {
+  resetErrorToast();
   jest.clearAllMocks();
   mockMenu = null;
   mockApiFetch.mockResolvedValue({ image: "/api/users/1/photo?v=2" });
@@ -173,7 +175,7 @@ describe("ProfilePhotoMenu (#934)", () => {
     mockApiFetch.mockRejectedValue(new Error("offline"));
     await renderMobile(<ProfilePhotoMenu name="Ada Lovelace" image={null} size={96} />);
     await press("library");
-    expect(Alert.alert).toHaveBeenCalledWith("profilePhotoTitle", "profilePhotoUploadError");
+    expect(currentError()?.message).toBe("profilePhotoUploadError");
     expect(mockRefetch).not.toHaveBeenCalled();
   });
 
@@ -181,7 +183,7 @@ describe("ProfilePhotoMenu (#934)", () => {
     mockApiFetch.mockRejectedValue(new ApiError("This account is being removed", 409));
     await renderMobile(<ProfilePhotoMenu name="Ada Lovelace" image={null} size={96} />);
     await press("library");
-    expect(Alert.alert).toHaveBeenCalledWith("profilePhotoTitle", "profilePhotoAccountRemoving");
+    expect(currentError()?.message).toBe("profilePhotoAccountRemoving");
   });
 
   it("reports a rejected image and a failed removal", async () => {
@@ -190,9 +192,9 @@ describe("ProfilePhotoMenu (#934)", () => {
       <ProfilePhotoMenu name="Ada Lovelace" image="/api/users/1/photo?v=1" size={96} />,
     );
     await press("library");
-    expect(Alert.alert).toHaveBeenLastCalledWith("profilePhotoTitle", "profilePhotoRejected");
+    expect(currentError()?.message).toBe("profilePhotoRejected");
     mockApiFetch.mockRejectedValueOnce(new Error("offline"));
     await press("remove");
-    expect(Alert.alert).toHaveBeenLastCalledWith("profilePhotoTitle", "profilePhotoRemoveError");
+    expect(currentError()?.message).toBe("profilePhotoRemoveError");
   });
 });

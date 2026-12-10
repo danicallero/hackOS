@@ -4,7 +4,17 @@ import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { colors } from "@/theme";
 
 /** The large faint figure of a washed screen, drifting like the signed-out mark. */
-export function DriftingSymbol({ name, top }: { name: SymbolViewProps["name"]; top: number }) {
+export function DriftingSymbol({
+  name,
+  top,
+  size = 210,
+  tint = colors.onBackdropCard,
+}: {
+  name: SymbolViewProps["name"];
+  top: number;
+  size?: number;
+  tint?: SymbolViewProps["tintColor"];
+}) {
   const drift = useDrift();
   const motion = useAnimatedStyle(() => ({
     transform: [
@@ -16,7 +26,7 @@ export function DriftingSymbol({ name, top }: { name: SymbolViewProps["name"]; t
   }));
   return (
     <Animated.View pointerEvents="none" style={[{ position: "absolute", right: -36, top }, motion]}>
-      <SymbolView accessible={false} name={name} size={210} tintColor={colors.onBackdropCard} />
+      <SymbolView accessible={false} name={name} size={size} tintColor={tint} />
     </Animated.View>
   );
 }

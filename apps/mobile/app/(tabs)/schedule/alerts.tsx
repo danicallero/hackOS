@@ -1,4 +1,4 @@
-import { withSheetFrame } from "@/components/adaptive-frame";
-import AlertsScreen from "@/components/alerts-screen";
+import { withNativeHeaderSheet } from "@/components/adaptive-frame";
+import NotificationsScreen from "@/components/alerts-screen";
 
-export default withSheetFrame(AlertsScreen);
+export default withNativeHeaderSheet(NotificationsScreen);

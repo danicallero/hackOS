@@ -602,6 +602,16 @@ describe("Networking profile safe areas and native controls (H55, #935)", () => 
     expect(await screen.findByTestId("scanned-profile")).toBeTruthy();
     expect(mockApiFetch.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
   });
+  test("previewing has an exit that returns to the editor with edits intact", async () => {
+    mockApiFetch.mockResolvedValue({ ...shared, directoryVisible: false });
+    await renderMobile(<NetworkingProfileRoute />);
+    await fireEvent.changeText(await screen.findByLabelText("networkingHeadline"), "Rovers");
+    await fireEvent.press(screen.getByRole("button", { name: "networkingPreview" }));
+    expect(await screen.findByTestId("scanned-profile")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "networkingPreviewExit" }));
+    await waitFor(() => expect(screen.queryByTestId("scanned-profile")).toBeNull());
+    expect(screen.getByLabelText("networkingHeadline").props.value).toBe("Rovers");
+  });
   test("from onboarding, a confirmed Share button saves and leaves", async () => {
     mockParams = { from: "onboarding" };
     mockApiFetch.mockResolvedValue({ ...shared, directoryVisible: false });

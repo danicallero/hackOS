@@ -1,6 +1,8 @@
+import { renderMobile } from "./render";
+
 jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#000" }) }));
 
-import { act, render, screen, waitFor } from "@testing-library/react-native";
+import { act, screen, waitFor } from "@testing-library/react-native";
 import { Text as MockText } from "react-native";
 
 const mockFetch = jest.fn();
@@ -69,17 +71,17 @@ describe("Helpers directory states", () => {
   it("shows loading, then the empty state", async () => {
     let release: (value: unknown) => void = () => {};
     mockFetch.mockReturnValue(new Promise((resolve) => (release = resolve)));
-    await render(<HelpersScreen />);
-    expect(screen.getByText("LOADING")).toBeTruthy();
+    await renderMobile(<HelpersScreen />);
+    expect(screen.getByRole("progressbar")).toBeTruthy();
     await act(async () => release({ helpers: [] }));
     await waitFor(() => expect(screen.getByText("helpNoHelpers")).toBeTruthy());
-    expect(screen.queryByText("LOADING")).toBeNull();
+    expect(screen.queryByRole("progressbar")).toBeNull();
   });
 
   it("shows an error instead of an endless spinner when the request fails", async () => {
     mockFetch.mockRejectedValue(new Error("down"));
-    await render(<HelpersScreen />);
+    await renderMobile(<HelpersScreen />);
     await waitFor(() => expect(screen.getByText("ERROR down")).toBeTruthy());
-    expect(screen.queryByText("LOADING")).toBeNull();
+    expect(screen.queryByRole("progressbar")).toBeNull();
   });
 });

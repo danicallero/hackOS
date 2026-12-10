@@ -117,16 +117,15 @@ export function overflowTabs(
   capabilities: string[],
   context: PersonalTabContext = NO_PERSONAL_QUEUE,
 ): OverflowTabKey[] {
-  // #935: every signed-in attendee keeps an event diary (the tab shell
-  // already requires event access).
-  // H61-H67: Help desk is promoted into a direct cell ahead of Contacts, which moves behind Others first.
+  // H61-H67: Help desk leads the overflow, so it lands in the centre of the bar for staff.
   const helpDesk = canUseHelpDesk(capabilities) ? (["help-desk"] as const) : [];
   if (!isOperator(capabilities) && !canOperateQueues(capabilities))
     return [...helpDesk, "diary", "account"];
+  // H19/H20: projects are a primary destination only for attendees who present them; staff reach them from Others.
   return [
     ...helpDesk,
-    ...(canSeeMyQueue(capabilities, context) ? (["queue"] as const) : []),
     "diary",
+    ...(canSeeMyQueue(capabilities, context) ? (["queue"] as const) : []),
     ...(isOperator(capabilities) && canOperateQueues(capabilities)
       ? (["operations"] as const)
       : []),

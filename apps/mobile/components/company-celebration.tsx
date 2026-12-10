@@ -12,7 +12,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-import { Logo } from "@/components/company-profile-screen";
+import { Logo } from "@/components/company-logo";
 import { useColorScheme } from "@/components/useColorScheme";
 import type { DiarySponsor } from "@/lib/diary";
 import { haptic } from "@/lib/haptics";
