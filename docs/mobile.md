@@ -598,7 +598,7 @@ left app gets the column on its left edge while its safe-area insets stay 0, so 
 collapse uses the island region as its morph target (it sits in the side column on a foldable
 iPhone, not at the top center). `lib/fold-region.ts` has `useDivisionRegion()` and `AdaptiveFrame` spans both pages of a vertical fold (book pose) and Schedule and Gallery put the list before the crease and the detail after it (`bookCrease()`, `listDetailLayout(..., crease)`). The list pane's width glides to the crease with `useAnimatedPaneWidth` (`lib/use-animated-pane-width.ts`, `motion.duration.base`, no animation on first render, a snap under reduced motion) in Schedule, Activities, Scanner and Gallery, instead of jumping. In every two-pane screen the detail pane starts after the crease (`marginLeft: gutter`, then the divider hairline), so the crease reads as the hinge in page colour and the activity wash begins exactly at the hairline; without a crease the gutter is 0 and the panes touch. A horizontal
 
-Full-bleed backdrops (sign-in, update required, onboarding) draw through `SideBleed`, which runs the wash under the system's side column (a folded Duo's hinge bar) and overshoots so the window clips it; `AdaptiveFrame` and `withSheetFrame` take `fill` so those screens skip the readable-width cap and the wash reaches every edge. The Schedule detail pane's wash and category mark span the whole pane while its text stays in a 760 dp column, and its scrolled title sits on the soft `TopEdgeBlur`. Sheet routes (`/form-sheet`, `/glass-sheet`) inset their content from the side column in `NativeFormSheetScreen` and mark it with `SideInsetsAppliedContext`, so floating controls inside do not offset twice; content sheets stay compact cards on every window (`SHEET_SIZE` in `lib/navigation.ts`: only creators and editors are whole-screen), so a wide window never stretches a few options; the whole-screen `/form-screen` card bleeds under the column, drops its own top radius once it rests (the display's corners clip it), centres its grabber on the area the column leaves (`immersiveHeaderFrame`) and its forms pad by `useSideInsets`, with floating controls placed at `useCardChromeTop` (status bar plus a corner allowance beside a side column). `LiquidDockRow` places labels at their resting position and slides them by transform only.
+Full-bleed backdrops (sign-in, update required, onboarding) draw through `SideBleed`, which runs the wash under the system's side column (a folded Duo's hinge bar) and overshoots so the window clips it; `AdaptiveFrame` and `withSheetFrame` take `fill` so those screens skip the readable-width cap and the wash reaches every edge. The Schedule detail pane's wash and category mark span the whole pane while its text stays in a 760 dp column, and its scrolled title sits on the soft `TopEdgeBlur`. Sheet routes (`/form-sheet`, `/glass-sheet`) inset their content from the side column in `NativeFormSheetScreen` and mark it with `SideInsetsAppliedContext`, so floating controls inside do not offset twice; content sheets stay compact cards on every window (`SHEET_SIZE` in `lib/navigation.ts`: only creators and editors are whole-screen), so a wide window never stretches a few options; the whole-screen `/form-screen` card bleeds under the column, drops its own top radius once it rests (the display's corners clip it), centres its grabber on the area the column leaves (`immersiveHeaderFrame`) and its forms pad by `useSideInsets`, with floating controls placed at `useCardChromeTop` (status bar plus a corner allowance beside a side column). `LiquidDockRow` keeps the primary label centered inside its pressable area, including while busy; the capsule animates independently.
 fold (laptop or tabletop) is not avoided: the whole display stays available so lists scroll to the real bottom edge. Schedule and Gallery
 show list and detail side by side on expanded windows (840 dp and up). The module is a native dependency: it needs a
 rebuilt development client, and without it every call reports "no region".
@@ -1081,9 +1081,8 @@ they are not device screenshots or proof of native toolbar behavior.
   `no_show`, `disqualified`, `cancelled`). `returned_to_queue` and `skipped` keep the Waiting step.
   The
   pre-call and enter signals are session pushes: the read model carries neither, so a row
-  reopened after the app was closed shows the door step until the status changes. On the first
-  visit for each account the app shows a persisted tutorial in the onboarding's format (Back/Next,
-  Skip, `LiquidDockRow`): Present your project (the project screen's real `ActionTile`s, Submit and
+  reopened after the app was closed shows the door step until the status changes. The help circle opens a tutorial in the onboarding's format (Back/Next,
+  Skip, `LiquidDockRow`), with a drifting symbol for each step that slides out as the next enters, plus directional step entrances (opacity only with Reduce Motion); the main instruction precedes its example, with extra door guidance below: Present your project (the project screen's real `ActionTile`s, Submit and
   Challenges: the team joins the queue of every challenge set on the project), Waiting (nothing to
   do; a push says when the team is close; the real row with its position, estimated wait and
   possible rooms numbered by `QueueMark` and explained in a note below: the estimate is the time
@@ -1094,9 +1093,8 @@ they are not device screenshots or proof of native toolbar behavior.
   several teams can wait at one door, and a team waiting at one is not called into another
   challenge, the H30 guard in `apps/api/src/modules/queue/guard.ts`) and Your turn (enter on the
   push or when someone from the room calls). Every mockup is the very same `QueueRow` with sample
-  data from `sampleQueueEntry`; a test asserts it renders each ladder step. The help circle
-  reopens it. Completion is stored in account-scoped SecureStore and does not change the queue
-  state machine.
+  data from `sampleQueueEntry`; a test asserts it renders each ladder step. The tutorial does not
+  change the queue state machine.
   The inbox (`components/alerts-screen.tsx`, presented as a modal sheet from
   the Schedule bell at `schedule/alerts`) pages past the initial 20 notifications on
   demand. The sheet is the activity creator's glass sheet (`glassSheetOptions` in `lib/navigation.ts`, also used by

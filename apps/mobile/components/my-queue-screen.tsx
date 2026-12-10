@@ -23,7 +23,6 @@ import {
   type QueueStep,
   queueStepOf,
 } from "@/lib/queue-ladder";
-import { hasSeenQueueTutorial, markQueueTutorialSeen } from "@/lib/queue-tutorial";
 import { isServerEventConnected, subscribeToServerEvent } from "@/lib/server-events";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
@@ -55,11 +54,13 @@ export default function QueueScreen({
   helpRequest = 0,
   onOpen,
   onAtTop,
+  onHelpConsumed,
 }: {
   /** How far down the page starts, clear of the overlay's floating close circle. */
   contentTopInset: number;
   /** A counter the overlay's help circle bumps to reopen the tutorial. */
   helpRequest?: number;
+  onHelpConsumed?: () => void;
   onOpen: (entry: QueueEntry) => void;
   /** Whether the list rests at its top, where a pull down closes the overlay instead of scrolling. */
   onAtTop?: (atTop: boolean) => void;
@@ -67,36 +68,19 @@ export default function QueueScreen({
   const readable = useParticipantLayout("detail");
   const { t } = useLocale();
   const { me } = useMeContext();
-  const userId = me?.id ?? null;
   const insets = useSafeAreaInsets();
   const [precalled, setPrecalled] = useState<Set<number>>(new Set());
   const [enterNotified, setEnterNotified] = useState<Set<number>>(new Set());
   const [tutorialVisible, setTutorialVisible] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
-    if (userId == null) {
-      setTutorialVisible(false);
-      return () => {
-        cancelled = true;
-      };
+    if (helpRequest > 0) {
+      setTutorialVisible(true);
+      onHelpConsumed?.();
     }
-    void hasSeenQueueTutorial(userId).then((seen) => {
-      if (!cancelled) setTutorialVisible(!seen);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]);
+  }, [helpRequest, onHelpConsumed]);
 
-  useEffect(() => {
-    if (helpRequest > 0) setTutorialVisible(true);
-  }, [helpRequest]);
-
-  const dismissTutorial = useCallback(() => {
-    setTutorialVisible(false);
-    if (userId != null) void markQueueTutorialSeen(userId);
-  }, [userId]);
+  const dismissTutorial = useCallback(() => setTutorialVisible(false), []);
 
   const fetchQueue = useCallback(() => apiFetch<QueueEntry[]>("/api/queue/me"), []);
   const { data, loading, error, staleSince, load } = useCachedApi(
@@ -270,6 +254,7 @@ export function QueueReveal({
         <QueueScreen
           contentTopInset={contentTopInset}
           helpRequest={helpRequest}
+          onHelpConsumed={() => setHelpRequest(0)}
           onOpen={open}
           onAtTop={setAtTop}
         />
