@@ -41,13 +41,7 @@ export function FilterMenu({
     return [
       ...renderItems(rows.filter((item) => !item.submenu)),
       ...names.map((name) => (
-        <Menu
-          key={rows.find((item) => item.submenu === name)?.id}
-          label={name}
-          systemImage={symbolName(
-            rows.find((item) => item.submenu === name && item.submenuIcon)?.submenuIcon,
-          )}
-        >
+        <Menu key={rows.find((item) => item.submenu === name)?.id} label={name}>
           {renderItems(rows.filter((item) => item.submenu === name))}
         </Menu>
       )),

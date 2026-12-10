@@ -56,7 +56,6 @@ export interface HelpFilterMenu {
     selected?: boolean;
     section?: string;
     submenu?: string;
-    submenuIcon?: ComponentProps<typeof SymbolView>["name"];
     onPress: () => void;
   }[];
 }
@@ -525,7 +524,6 @@ function HelpFilterControl({ filterMenu }: { filterMenu: HelpFilterMenu }) {
         selected: !!item.selected,
         section: item.section,
         submenu: item.submenu,
-        submenuIcon: item.submenuIcon,
       }))}
       onSelect={(id) => filterMenu.items.find((item) => item.id === id)?.onPress()}
     />

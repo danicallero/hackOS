@@ -138,12 +138,12 @@ export function HelpDeskScreen() {
     (status) => view === "mine" || status !== "cancelled",
   );
   const filtering = statuses.length > 0 || challengeIds.length > 0 || mineOnly;
-  // A checkmark beside the submenu says a filter is on; "+n" counts each further choice.
-  const counted = (name: string, count: number) => (count > 1 ? `${name} +${count - 1}` : name);
-  const statusMenu = counted(t("helpFilterStatus"), statuses.length);
-  const challengeMenu = counted(t("helpChallenge"), challengeIds.length);
-  const statusMenuIcon = statuses.length > 0 ? ("checkmark" as const) : undefined;
-  const challengeMenuIcon = challengeIds.length > 0 ? ("checkmark" as const) : undefined;
+  // The mark is part of the label text: a symbol appearing with the first choice rebuilds the
+  // native submenu and closes it under the finger.
+  const marked = (name: string, count: number) =>
+    count === 0 ? name : count === 1 ? `\u2713 ${name}` : `\u2713 ${name} +${count - 1}`;
+  const statusMenu = marked(t("helpFilterStatus"), statuses.length);
+  const challengeMenu = marked(t("helpChallenge"), challengeIds.length);
   const customized = filtering || groupBy !== "status";
   const entries: (FilterMenuProps["items"][number] & { onPress: () => void })[] = [
     ...sortLabels.map(([value, key]) => ({
@@ -168,7 +168,6 @@ export function HelpDeskScreen() {
       icon: HELP_STATUS[status].icon,
       section: t("scheduleFilter"),
       submenu: statusMenu,
-      submenuIcon: statusMenuIcon,
       selected: statuses.includes(status),
       onPress: () => update({ statuses: toggle(statuses, status) }),
     })),
@@ -190,7 +189,6 @@ export function HelpDeskScreen() {
       icon: "flag" as const,
       section: t("scheduleFilter"),
       submenu: challengeMenu,
-      submenuIcon: challengeMenuIcon,
       selected: challengeIds.includes(challenge.id),
       onPress: () => update({ challengeIds: toggle(challengeIds, challenge.id) }),
     })),
@@ -232,18 +230,15 @@ export function HelpDeskScreen() {
           ? {
               label: t("scheduleFilter"),
               active: customized || sort !== defaultHelpListPrefs(view ?? "mine").sort,
-              items: entries.map(
-                ({ id, label, icon, section, selected, submenu, submenuIcon, onPress }) => ({
-                  id,
-                  title: label,
-                  icon,
-                  section,
-                  selected,
-                  submenu,
-                  submenuIcon,
-                  onPress,
-                }),
-              ),
+              items: entries.map(({ id, label, icon, section, selected, submenu, onPress }) => ({
+                id,
+                title: label,
+                icon,
+                section,
+                selected,
+                submenu,
+                onPress,
+              })),
             }
           : undefined
       }
