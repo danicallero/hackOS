@@ -138,13 +138,12 @@ export function HelpDeskScreen() {
     (status) => view === "mine" || status !== "cancelled",
   );
   const filtering = statuses.length > 0 || challengeIds.length > 0 || mineOnly;
-  // The submenu shows the filtered state's symbol, and "+n" for each further one.
+  // A checkmark beside the submenu says a filter is on; "+n" counts each further choice.
   const counted = (name: string, count: number) => (count > 1 ? `${name} +${count - 1}` : name);
   const statusMenu = counted(t("helpFilterStatus"), statuses.length);
   const challengeMenu = counted(t("helpChallenge"), challengeIds.length);
-  const firstStatus = statusKeys.find((status) => statuses.includes(status));
-  const statusMenuIcon = firstStatus ? HELP_STATUS[firstStatus].icon : undefined;
-  const challengeMenuIcon = challengeIds.length > 0 ? ("flag" as const) : undefined;
+  const statusMenuIcon = statuses.length > 0 ? ("checkmark" as const) : undefined;
+  const challengeMenuIcon = challengeIds.length > 0 ? ("checkmark" as const) : undefined;
   const customized = filtering || groupBy !== "status";
   const entries: (FilterMenuProps["items"][number] & { onPress: () => void })[] = [
     ...sortLabels.map(([value, key]) => ({

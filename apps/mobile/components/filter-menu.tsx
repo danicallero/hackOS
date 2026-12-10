@@ -13,8 +13,6 @@ export interface FilterMenuProps {
     section?: string;
     /** Rows sharing a name collapse into one submenu of their section on iOS. */
     submenu?: string;
-    /** Symbol shown beside the submenu label, e.g. the one filtered state. */
-    submenuIcon?: SymbolViewProps["name"];
   }>;
   colorScheme?: GlassViewProps["colorScheme"];
   /** Use the surrounding native toolbar background instead of adding another surface. */

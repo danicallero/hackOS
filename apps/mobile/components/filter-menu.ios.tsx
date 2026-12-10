@@ -42,7 +42,7 @@ export function FilterMenu({
       ...renderItems(rows.filter((item) => !item.submenu)),
       ...names.map((name) => (
         <Menu
-          key={name}
+          key={rows.find((item) => item.submenu === name)?.id}
           label={name}
           systemImage={symbolName(
             rows.find((item) => item.submenu === name && item.submenuIcon)?.submenuIcon,
