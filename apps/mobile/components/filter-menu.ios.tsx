@@ -61,9 +61,14 @@ export function FilterMenu({
   const renderChoice = (rows: FilterMenuProps["items"], title: string | undefined) => (
     <Picker
       key={title ?? "choice"}
+      label={title}
       selection={rows.find((item) => item.selected)?.id}
       onSelectionChange={(id: string) => onSelect(id)}
-      modifiers={[pickerStyle("palette"), menuActionDismissBehavior("disabled")]}
+      modifiers={[
+        pickerStyle("palette"),
+        controlSize("large"),
+        menuActionDismissBehavior("disabled"),
+      ]}
     >
       {rows.map((item) => (
         <Label
