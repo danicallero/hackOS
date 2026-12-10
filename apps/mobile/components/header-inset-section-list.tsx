@@ -1,14 +1,7 @@
-import { type ComponentProps, type Ref, useCallback, useEffect, useRef, useState } from "react";
+import { type ComponentProps, type Ref, useCallback, useLayoutEffect, useRef } from "react";
 import { SectionList } from "react-native";
 
-/**
- * H45: a SectionList resting below a transparent header through `contentInset`. React Native
- * zeroes a recycled scroll view's inset but keeps its old props, so an unchanged value is never
- * applied again and the first rows rest under the title. Mounting at zero and applying the inset
- * on the next frame makes it a change every time. A list resting at its top follows the inset
- * (the bar's height arrives after the first frame), otherwise the first pinned date would sit
- * over the first row instead of above it.
- */
+/** H45: keep the scroll position at the bar when its height changes. */
 export function HeaderInsetSectionList<Item, Section>({
   topInset,
   ref,
@@ -18,10 +11,10 @@ export function HeaderInsetSectionList<Item, Section>({
   topInset: number;
   ref?: Ref<SectionList<Item, Section>>;
 }) {
-  const [applied, setApplied] = useState(0);
   const listRef = useRef<SectionList<Item, Section> | null>(null);
-  const offset = useRef(0);
-  const restedInset = useRef(0);
+  const initialInset = useRef(topInset).current;
+  const offset = useRef(-initialInset);
+  const restedInset = useRef(topInset);
   const setRef = useCallback(
     (list: SectionList<Item, Section> | null) => {
       listRef.current = list;
@@ -30,17 +23,14 @@ export function HeaderInsetSectionList<Item, Section>({
     },
     [ref],
   );
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => setApplied(topInset));
-    return () => cancelAnimationFrame(frame);
-  }, [topInset]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const wasAtTop = offset.current <= -restedInset.current + 2;
-    restedInset.current = applied;
-    if (applied > 0 && wasAtTop) {
-      listRef.current?.getScrollResponder()?.scrollTo({ x: 0, y: -applied, animated: false });
+    const changed = restedInset.current !== topInset;
+    restedInset.current = topInset;
+    if (changed && wasAtTop) {
+      listRef.current?.getScrollResponder()?.scrollTo({ x: 0, y: -topInset, animated: false });
     }
-  }, [applied]);
+  }, [topInset]);
   return (
     <SectionList<Item, Section>
       {...props}
@@ -50,8 +40,8 @@ export function HeaderInsetSectionList<Item, Section>({
         offset.current = event.nativeEvent.contentOffset.y;
         props.onScroll?.(event);
       }}
-      contentInset={topInset ? { top: applied, bottom: 0 } : undefined}
-      contentOffset={topInset ? { x: 0, y: -applied } : undefined}
+      contentInset={topInset ? { top: topInset, bottom: 0 } : undefined}
+      contentOffset={initialInset ? { x: 0, y: -initialInset } : undefined}
     />
   );
 }

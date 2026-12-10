@@ -808,7 +808,13 @@ they are not device screenshots or proof of native toolbar behavior.
 
 - **Pinned schedule dates (H45).** On a single-pane iOS Liquid Glass screen,
   `SectionList` uses an explicit top content inset equal to the native header
-  height, so its sticky section headers stop below the bar. The native local
+  height, so its sticky section headers stop below the bar. The list mounts only
+  after the native bar reports its measured height, with its inset and initial offset already set;
+  its initial jump to the current activity completes before the list is shown.
+  Expo Router exposes that measurement before its debounced height update (upstream
+  [expo/expo#53691](https://github.com/expo/expo/issues/53691)); the React Native
+  iOS patch reapplies the inset and offset after view recycling.
+  The native local
   module `scroll-edge-container` renders the date as a UIKit `UILabel`.
   While it is still in the list it is plain text. Only at the pinned position
   does the module move that label into a sibling overlay outside the scroll

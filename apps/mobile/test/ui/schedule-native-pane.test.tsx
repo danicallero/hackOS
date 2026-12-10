@@ -1,6 +1,10 @@
-import { Dimensions } from "react-native";
+import { act } from "@testing-library/react-native";
+import { Dimensions, SectionList } from "react-native";
 
 const mockSetOptions = jest.fn();
+const mockNotificationLoad = jest.fn();
+let mockRunFocus = false;
+let mockHeaderMeasured = true;
 let mockBarEdge: "left" | "right" | null = null;
 let mockListProps: Record<string, unknown> = {};
 let mockPanes: {
@@ -19,6 +23,10 @@ jest.mock("@/theme/colors", () => ({
     { get: (_target, key) => (key === "transparent" ? "transparent" : "#808080") },
   ),
 }));
+jest.mock("@/lib/use-schedule-notifications", () => ({
+  ...jest.requireActual("@/lib/use-schedule-notifications"),
+  useScheduleNotifications: () => ({ ready: false, error: null, load: mockNotificationLoad }),
+}));
 jest.mock("@/lib/use-unread-notifications", () => ({ useUnreadNotificationCount: () => 0 }));
 jest.mock("@/lib/fold-region", () => ({ useBookCrease: () => null }));
 jest.mock("@/lib/vertical-bar-edge", () => ({
@@ -27,7 +35,9 @@ jest.mock("@/lib/vertical-bar-edge", () => ({
 }));
 jest.mock("expo-router", () => ({
   Link: require("./mock-link").makeLink(() => {}),
-  useFocusEffect: () => {},
+  useFocusEffect: (callback: () => undefined | (() => void)) => {
+    require("react").useEffect(() => (mockRunFocus ? callback() : undefined), [callback]);
+  },
   useLocalSearchParams: () => ({}),
   useNavigation: () => ({
     addListener: () => () => {},
@@ -51,9 +61,16 @@ jest.mock("@/components/pane-native-stack", () => ({
   }) => {
     mockPanes.push(props);
     const { HeaderHeightContext } = require("expo-router/react-navigation");
+    const {
+      NativeHeaderHeightMeasuredContext,
+    } = require("expo-router/build/react-navigation/native-stack/utils/useAnimatedHeaderHeight");
     const { createElement } = require("react");
     // The pane's own bar height, as the native stack provides it to its screen.
-    return createElement(HeaderHeightContext.Provider, { value: 96 }, props.children);
+    return createElement(
+      NativeHeaderHeightMeasuredContext.Provider,
+      { value: mockHeaderMeasured },
+      createElement(HeaderHeightContext.Provider, { value: 96 }, props.children),
+    );
   },
 }));
 jest.mock("@/components/header-inset-section-list", () => {
@@ -85,6 +102,9 @@ function setWindow(width: number, height: number) {
 
 beforeEach(() => {
   mockSetOptions.mockClear();
+  mockRunFocus = false;
+  mockHeaderMeasured = true;
+  mockListProps = {};
   mockPanes = [];
   (apiFetch as jest.Mock).mockResolvedValue({
     items: [
@@ -147,11 +167,75 @@ describe("schedule list pane as a native stack (H4, H55)", () => {
     expect(items.length).toBeGreaterThan(0);
   });
 
+  it("waits for the native pane bar measurement before mounting the list", async () => {
+    mockHeaderMeasured = false;
+    let update = () => {};
+    function Screen() {
+      const [, setVersion] = require("react").useState(0);
+      update = () => setVersion((value: number) => value + 1);
+      return <ScheduleScreen />;
+    }
+    await renderMobile(<Screen />);
+    expect(mockListProps.topInset).toBeUndefined();
+    mockHeaderMeasured = true;
+    await act(async () => update());
+    expect(mockListProps.topInset).toBe(96);
+  });
+
   it("insets the list by the pane bar so the pinned date sits right under it", async () => {
     await renderMobile(<ScheduleScreen />);
 
     expect(mockListProps.topInset).toBe(96);
     expect(mockListProps.stickySectionHeadersEnabled).toBe(true);
+  });
+
+  it("reveals the initial activity only after an unmeasured target has been positioned", async () => {
+    jest.useFakeTimers();
+    mockRunFocus = true;
+    const now = Date.now();
+    (apiFetch as jest.Mock).mockResolvedValue({
+      items: [
+        {
+          id: 1,
+          title: "Current activity",
+          audiences: [],
+          type: "meal",
+          startsAt: new Date(now - 60_000).toISOString(),
+          endsAt: new Date(now + 60_000).toISOString(),
+        },
+      ],
+    });
+    const scroll = jest
+      .spyOn(SectionList.prototype, "scrollToLocation")
+      .mockImplementationOnce(() => {
+        (
+          mockListProps.onScrollToIndexFailed as (info: {
+            averageItemLength: number;
+            index: number;
+          }) => void
+        )({
+          averageItemLength: 80,
+          index: 20,
+        });
+      })
+      .mockImplementation(() => {});
+    try {
+      await renderMobile(<ScheduleScreen />);
+      expect(mockListProps.style).toEqual({ opacity: 0 });
+      await act(async () => {
+        jest.advanceTimersByTime(60);
+      });
+      expect(scroll).toHaveBeenCalledTimes(1);
+      expect(mockListProps.style).toEqual({ opacity: 0 });
+      await act(async () => {
+        jest.advanceTimersByTime(250);
+      });
+      expect(scroll).toHaveBeenCalledTimes(2);
+      expect(mockListProps.style).toEqual({ opacity: 1 });
+    } finally {
+      scroll.mockRestore();
+      jest.useRealTimers();
+    }
   });
 
   it("draws the pinned date without a solid background so only the edge blur sits behind it", async () => {
