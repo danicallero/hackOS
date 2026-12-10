@@ -32,8 +32,17 @@ export interface PaneBarMenuAction {
   label: string;
   icon?: Icon;
   state: "on" | "off";
-  keepsMenuPresented: true;
+  keepsMenuPresented?: true;
   onPress: () => void;
+}
+
+export interface PaneBarSubmenu {
+  type: "submenu";
+  label: string;
+  icon?: Icon;
+  inline?: boolean;
+  layout?: "default" | "palette";
+  items: Array<PaneBarMenuAction | PaneBarSubmenu>;
 }
 
 export interface PaneBarMenu {
@@ -42,7 +51,7 @@ export interface PaneBarMenu {
   accessibilityLabel: string;
   icon: Icon;
   tintColor?: ColorValue;
-  menu: { items: PaneBarMenuAction[] };
+  menu: { items: Array<PaneBarMenuAction | PaneBarSubmenu> };
 }
 
 export interface PaneBarSpacing {
@@ -116,9 +125,46 @@ export interface FilterRow {
   label: string;
   icon?: SymbolName;
   selected: boolean;
+  section?: string;
+  choice?: boolean;
+  submenu?: string;
+  submenuIcon?: SymbolName;
+  marksSelection?: boolean;
+  closes?: boolean;
 }
 
-/** The role-filter menu: one action per row with its selection, kept open between choices. */
+/** Rows sharing a section become an inline section; rows sharing a submenu name fold into one dropdown. */
+function filterMenuItems(
+  rows: FilterRow[],
+  onSelect: (id: string) => void,
+): Array<PaneBarMenuAction | PaneBarSubmenu> {
+  const action = (row: FilterRow): PaneBarMenuAction => ({
+    type: "action",
+    label: row.label,
+    ...(row.icon ? { icon: { type: "sfSymbol" as const, name: row.icon } } : {}),
+    state: row.selected ? "on" : "off",
+    ...(row.closes ? {} : { keepsMenuPresented: true as const }),
+    onPress: () => onSelect(row.id),
+  });
+  const names = [...new Set(rows.flatMap((row) => (row.submenu ? [row.submenu] : [])))];
+  return [
+    ...rows.filter((row) => !row.submenu).map(action),
+    ...names.map((name): PaneBarSubmenu => {
+      const own = rows.filter((row) => row.submenu === name);
+      const icon = own.some((row) => row.marksSelection && row.selected)
+        ? "checkmark"
+        : own.find((row) => row.submenuIcon)?.submenuIcon;
+      return {
+        type: "submenu",
+        label: name,
+        ...(icon ? { icon: { type: "sfSymbol" as const, name: icon } } : {}),
+        items: own.map(action),
+      };
+    }),
+  ];
+}
+
+/** The filter menu: sections, choices and dropdowns, kept open between selections. */
 export function filterMenuBarItem({
   accessibilityLabel,
   active,
@@ -130,6 +176,8 @@ export function filterMenuBarItem({
   onSelect: (id: string) => void;
   rows: FilterRow[];
 }): PaneBarMenu {
+  const titles = [...new Set(rows.flatMap((row) => (row.section ? [row.section] : [])))];
+  const loose = rows.filter((row) => !row.section);
   return {
     type: "menu",
     label: accessibilityLabel,
@@ -137,14 +185,19 @@ export function filterMenuBarItem({
     icon: { type: "sfSymbol", name: "line.3.horizontal.decrease" },
     ...(active ? { tintColor: colors.accent } : {}),
     menu: {
-      items: rows.map((row) => ({
-        type: "action" as const,
-        label: row.label,
-        ...(row.icon ? { icon: { type: "sfSymbol" as const, name: row.icon } } : {}),
-        state: row.selected ? ("on" as const) : ("off" as const),
-        keepsMenuPresented: true as const,
-        onPress: () => onSelect(row.id),
-      })),
+      items: [
+        ...filterMenuItems(loose, onSelect),
+        ...titles.map((title): PaneBarSubmenu => {
+          const own = rows.filter((row) => row.section === title);
+          return {
+            type: "submenu",
+            label: title,
+            inline: true,
+            ...(own.every((row) => row.choice) ? { layout: "palette" as const } : {}),
+            items: filterMenuItems(own, onSelect),
+          };
+        }),
+      ],
     },
   };
 }

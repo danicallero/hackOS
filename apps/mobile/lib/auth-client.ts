@@ -4,6 +4,9 @@ import { inferAdditionalFields } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import * as SecureStore from "expo-secure-store";
 import { resetCoachMarks } from "@/lib/coach-mark";
+import { clearHelpListPrefs } from "@/lib/help-list-prefs";
+import { clearPeopleListPrefs } from "@/lib/people-list-prefs";
+import { clearScheduleListPrefs } from "@/lib/schedule-list-prefs";
 import type { ApiMode } from "./api-mode";
 import { clientHeaders } from "./client-build";
 import { resetViewedEdition } from "./edition";
@@ -109,6 +112,9 @@ async function clearStoredSession(): Promise<void> {
       clearSecureStoreSessionKey(sessionCookieKey()),
       clearSecureStoreSessionKey(sessionDataKey()),
       resetCoachMarks(),
+      clearHelpListPrefs(),
+      clearPeopleListPrefs(),
+      clearScheduleListPrefs(),
     ]);
   } catch {
     // Swallowed — see deleteStoredKey.

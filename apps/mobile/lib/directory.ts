@@ -15,6 +15,8 @@ export interface DirectoryEntry {
   headline: string | null;
   bio: string | null;
   locationNote: string | null;
+  /** Highest visible role of the person (H8). */
+  roleName?: string | null;
   socials: { kind: SocialKind; url: string }[];
   cvUrl: string | null;
   /** `challengeIds` is absent from older servers. */

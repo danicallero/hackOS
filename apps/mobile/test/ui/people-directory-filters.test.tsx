@@ -111,13 +111,13 @@ describe("people directory role filters", () => {
   it("combines roles, toggles individual choices and restores unassigned people with All", async () => {
     await renderMobile(<PeopleDirectoryScreen />);
     await waitFor(() => expect(screen.getByText("Ada")).toBeTruthy());
-    await select("participant");
+    await select("role:participant");
     expect(screen.queryByText("Grace")).toBeNull();
     expect(screen.queryByText("Linus")).toBeNull();
-    await select("mentor");
+    await select("role:mentor");
     expect(screen.getByText("Grace")).toBeTruthy();
     expect(screen.getByText("Ada")).toBeTruthy();
-    await select("participant");
+    await select("role:participant");
     expect(screen.queryByText("Ada")).toBeNull();
     await select("all");
     expect(screen.getByText("Linus")).toBeTruthy();
@@ -177,8 +177,8 @@ describe("people directory role filters", () => {
     await renderMobile(<PeopleDirectoryScreen />);
     await waitFor(() => expect(screen.getByText("Ada")).toBeTruthy());
     expect(screen.queryByText("Linus")).toBeNull();
-    await select("participant");
-    await select("mentor");
+    await select("role:participant");
+    await select("role:mentor");
     await act(async () =>
       mockSetOptions.mock.calls.at(-1)?.[0].headerSearchBarOptions.onChangeText({
         nativeEvent: { text: "grace@example.com" },

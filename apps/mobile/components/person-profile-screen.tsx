@@ -1,8 +1,8 @@
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type LayoutChangeEvent, Text, View } from "react-native";
-import Animated, { runOnJS, useAnimatedReaction, useDerivedValue } from "react-native-reanimated";
+import { Text, View } from "react-native";
+import Animated, { runOnJS, useAnimatedReaction } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityLinkSection } from "@/components/activity-link-rows";
 import { ImageBackdrop, ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
@@ -19,7 +19,7 @@ import {
 } from "@/components/floating-title";
 import { AvailabilityOverview } from "@/components/help-desk/availability-timeline";
 import { HelperCompany, HelperPresence } from "@/components/help-desk/rows";
-import { EmptyState, InfoRow, Section, Separator, StatusPill } from "@/components/native-ui";
+import { EmptyState, InfoRow, Section, Separator } from "@/components/native-ui";
 import { SectionTitle } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
 import {
@@ -32,6 +32,7 @@ import { QuietAction } from "@/components/profile-facts";
 import { NoteRow, QuickAction } from "@/components/profile-parts";
 import { ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { RolePill } from "@/components/role-pill";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { SideBleed } from "@/components/side-bleed";
 import {
@@ -59,6 +60,7 @@ import {
   seedPeople,
 } from "@/lib/profile-seed";
 import { reportContent } from "@/lib/reports";
+import { iconForRole } from "@/lib/role-filters";
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import { showFailure } from "@/lib/show-failure";
 import { isPadIdiom } from "@/lib/tabs";
@@ -313,9 +315,11 @@ export function PersonProfileScreen({
   const shown =
     person ??
     (seed && (state.status === "loading" || state.status === "error") ? seedEntry(seed) : null);
-  // H61: only the help desk shows a helper's role; the seed carries it until the helper loads.
+  // The loaded profile carries the role; the seed stands in for it until the helper loads (H61).
   const roleName =
-    helper?.visibleRoleName ?? (person || source !== "helpDesk" ? null : seed?.roleName);
+    helper?.visibleRoleName ??
+    person?.roleName ??
+    (person || source !== "helpDesk" ? null : seed?.roleName);
   // H44/H48: the photo's colors, or the same color as the assigned mascot.
   const noPhotoTint = mascotBackgroundRgb(shown?.userId, shown?.displayName);
   const nameColor = useImageHeroForeground(shown?.photoUrl, dark, noPhotoTint);
@@ -611,7 +615,7 @@ export function PersonProfileScreen({
           nativeEdge={nativeEdge}
           progress={titleProgress}
           title={shown.displayName}
-          end={roleName ? 112 : 16}
+          end={roleName ? 160 : 16}
           backdrop={<ImageBackdrop uri={shown.photoUrl} dark={dark} fallback={noPhotoTint} />}
         />
       ) : null}
@@ -630,7 +634,7 @@ export function PersonProfileScreen({
             zIndex: 6,
           }}
         >
-          <StatusPill tone="accent">{roleName}</StatusPill>
+          <RolePill icon={iconForRole(roleName)} label={roleName} />
         </View>
       ) : null}
     </View>

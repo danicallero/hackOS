@@ -380,6 +380,22 @@ function toneColor(tone: StateTone) {
   }
 }
 
+/** The text twin of `toneColor`: darker in light mode so a state label stays readable on the page. */
+function toneTextColor(tone: StateTone) {
+  switch (tone) {
+    case "success":
+      return colors.successText;
+    case "warning":
+      return colors.warningText;
+    case "accent":
+      return colors.interactiveText;
+    case "destructive":
+      return colors.destructiveText;
+    default:
+      return colors.secondaryLabel;
+  }
+}
+
 export const TONE_SURFACE: Record<StateTone, { background: ColorValue; ink: ColorValue }> = {
   neutral: { background: colors.surface, ink: colors.label },
   success: { background: colors.successSurface, ink: colors.onSuccessSurface },
@@ -749,7 +765,10 @@ function MetaSegments({ segments }: { segments: MetaSegment[] }) {
             numberOfLines={1}
             style={[
               type.footnote,
-              { color: segment.tone ? toneColor(segment.tone) : ink.secondaryLabel, flexShrink: 1 },
+              {
+                color: segment.tone ? toneTextColor(segment.tone) : ink.secondaryLabel,
+                flexShrink: 1,
+              },
             ]}
           >
             {segment.text}

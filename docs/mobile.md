@@ -1990,9 +1990,12 @@ access gate lets only that route and `app/help-topics.tsx` through
 (`use-helper-preparation-access`).
 
 **Root (`components/help-desk/home-screen.tsx`).** Participants default to
-their own requests (`/api/helpdesk/requests/mine`); eligible helpers
-default to the open inbox (`inbox?scope=open`) with My claims; people with both
-get a segmented control over all three lists. A request row is the My Projects row
+their own requests (`/api/helpdesk/requests/mine`); eligible helpers default to
+the Help view, which merges every claimed or resolved request of the edition
+(`inbox?scope=team`, whoever claimed it) and the open queue (`inbox?scope=open`)
+into Assigned, Available and Closed sections, with a filter to show only what the
+viewer claimed or closed (the web help desk mirrors it with a Handled by filter). The bar menu has three groups: Sort (queue arrival, newest, oldest), Group (by state, by challenge) and Filter (All, only mine, plus State and Challenge submenus that name what is chosen inside them). Sort, group and filter choices persist per view on the device (SecureStore `hackos.help-list-prefs`) and are cleared on sign-out;
+people with both get a two-segment control, Help first, then My requests. A request row is the My Projects row
 (`ProjectRow`): the ask in two lines at most, then one meta line that opens with the state
 as a symbol and plain coloured text (waiting, claimed, resolved, canceled; shown once, never
 as a capsule or a second leading icon), then the queue position or the moment it reached that
@@ -3341,7 +3344,7 @@ guidance: scan-friendly text hierarchy and an accessible presence description. R
 
 Request rows show one status symbol and label. My requests omit the viewer's name
 and location; other inboxes retain that context. A separate Schedule `FilterMenu` contains persistent status choices and Clear filters for My
-requests and My claims narrows the loaded list without changing queue order.
+requests and Help narrows the loaded list without changing queue order.
 Claim notifications name the support person and meeting destination; resolving a
 request notifies the other participants once, with a deep link to the request.
 

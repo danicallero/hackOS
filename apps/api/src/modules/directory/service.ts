@@ -9,7 +9,7 @@ import {
   NotFoundError,
 } from "../../lib/errors.js";
 import { photoUrl, safePdfFilename } from "../../lib/profile-files.js";
-import { hasEventAccess } from "../identity/role.js";
+import { hasEventAccess, highestVisibleRoleNameSql } from "../identity/role.js";
 import { ENTERPRISE_HAS_SYNTHETIC } from "../sponsors/service.js";
 import { readPublishedMentor } from "./mentor.js";
 import type { PublicProfileInput, SocialLink } from "./schemas.js";
@@ -18,7 +18,8 @@ import type { PublicProfileInput, SocialLink } from "./schemas.js";
  * Opt-in public profiles (#934, #935), shown to the attendees who scan the
  * person's badge; there is no browsable listing. Every field a reader can see is listed in
  * `entrySql`; anything else about a person (email, badge, intolerances,
- * roles, presence, teammates, storage keys) never leaves this module.
+ * presence, teammates, storage keys) never leaves this module. The one role
+ * shown is the name of the highest visible one (H8), as on a badge.
  */
 export interface DirectoryEntry {
   userId: number;
@@ -29,6 +30,8 @@ export interface DirectoryEntry {
   bio: string | null;
   locationNote: string | null;
   socials: SocialLink[];
+  /** Name of the person's highest visible role (H8); null when they hold none. */
+  roleName: string | null;
   /** Authenticated CV route, only while the person shares it. */
   cvUrl: string | null;
   /** The person's shown repositories, each by id (#935). */
@@ -77,6 +80,7 @@ interface EntryRow {
   headline: string | null;
   bio: string | null;
   location_note: string | null;
+  role_name: string | null;
   socials: SocialLink[];
   has_cv: boolean;
   projects: DirectoryProject[];
@@ -196,6 +200,7 @@ function entrySql(profiles: string, mentorOnly = false): string {
          p.headline,
          p.bio,
          p.location_note,
+         ${highestVisibleRoleNameSql("u.id")} AS role_name,
          COALESCE((SELECT jsonb_agg(s) FROM jsonb_array_elements(p.socials) s
                     WHERE s->>'kind' <> 'github'), '[]'::jsonb)
          || COALESCE((SELECT jsonb_build_array(
@@ -277,6 +282,7 @@ function toEntry(row: EntryRow, cvPath = `/api/directory/${row.user_id}/cv`): Di
     headline: row.headline,
     bio: row.bio,
     locationNote: row.location_note,
+    roleName: row.role_name,
     socials: row.socials.map(({ kind, url }) => ({ kind, url })),
     cvUrl: row.has_cv ? cvPath : null,
     projects,

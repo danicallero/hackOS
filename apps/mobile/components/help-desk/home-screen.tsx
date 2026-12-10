@@ -1,6 +1,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { View } from "react-native";
 import type { FilterMenuProps } from "@/components/filter-menu";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -22,21 +22,25 @@ import { HELP_STATUS } from "./rows";
 /** The segmented control: 44 pt segments inside a 2 pt frame. */
 const SWITCHER_HEIGHT = 48;
 
-type RequestView = "mine" | "open" | "claims";
-const VIEW_PATH: Record<RequestView, string> = {
-  mine: "/api/helpdesk/requests/mine",
-  open: "/api/helpdesk/inbox?scope=open",
-  claims: "/api/helpdesk/inbox?scope=mine",
-};
+const SORT_ICON = {
+  queue: "person.3.sequence",
+  newest: "arrow.down",
+  oldest: "arrow.up",
+} as const;
+
+type RequestView = "help" | "mine";
+const MINE_PATH = "/api/helpdesk/requests/mine";
+const OPEN_PATH = "/api/helpdesk/inbox?scope=open";
+const TEAM_PATH = "/api/helpdesk/inbox?scope=team";
 const VIEW_LABEL: Record<RequestView, MessageKey> = {
+  help: "helpViewHelp",
   mine: "helpMine",
-  open: "helpAllRequests",
-  claims: "helpMyClaims",
 };
 
 /**
- * H64-H67: Help desk tab root. Participants land on their own requests,
- * helpers on the open inbox; people holding both switch between the views.
+ * H64-H67: Help desk tab root. Participants land on their own requests; helpers land on where
+ * they can help (their assignments, then the open queue); people holding both switch between
+ * the two, helping first.
  * Request help is the trailing toolbar action; directory, coverage and helper
  * setup are one labeled group above the requests, whose live and closed
  * entries sit in their own sections.
@@ -52,24 +56,33 @@ export function HelpDeskScreen() {
   const hours = useHelpSchedule(allowed && canRequest);
   const helper = has(capabilities, CAPABILITIES.HELPDESK_OFFER) && profile.data?.eligible === true;
   const views: RequestView[] = [
+    ...(helper ? (["help"] as const) : []),
     ...(canRequest ? (["mine"] as const) : []),
-    ...(helper ? (["open", "claims"] as const) : []),
   ];
   const [chosen, setChosen] = useState<RequestView | null>(null);
   const view = chosen && views.includes(chosen) ? chosen : views[0];
   const canCover = has(capabilities, CAPABILITIES.HELPDESK_COVERAGE);
   // Every view stays loaded while the person switches between them, so a tab change swaps rows
   // already in memory instead of blanking the list.
-  const lists = {
-    mine: useHelpResource<{ requests: HelpRequest[] }>(
-      allowed && canRequest ? VIEW_PATH.mine : null,
-    ),
-    open: useHelpResource<{ requests: HelpRequest[] }>(allowed && helper ? VIEW_PATH.open : null),
-    claims: useHelpResource<{ requests: HelpRequest[] }>(
-      allowed && helper ? VIEW_PATH.claims : null,
-    ),
-  };
-  const list = lists[view ?? "mine"];
+  const mine = useHelpResource<{ requests: HelpRequest[] }>(
+    allowed && canRequest ? MINE_PATH : null,
+  );
+  const open = useHelpResource<{ requests: HelpRequest[] }>(allowed && helper ? OPEN_PATH : null);
+  const claims = useHelpResource<{ requests: HelpRequest[] }>(allowed && helper ? TEAM_PATH : null);
+  // Claimed ones first so an equal sort keeps the work in progress ahead of the queue.
+  const helping = useMemo(
+    () => ({
+      data:
+        open.data || claims.data
+          ? { requests: [...(claims.data?.requests ?? []), ...(open.data?.requests ?? [])] }
+          : null,
+      loading: open.loading || claims.loading,
+      error: claims.error ?? open.error,
+      load: () => Promise.all([open.load(), claims.load()]).then(() => {}),
+    }),
+    [open, claims],
+  );
+  const list = view === "help" ? helping : mine;
   // The helper's views join once their eligibility answers: keep the switcher's room meanwhile.
   const switcherPending =
     canRequest &&
@@ -105,7 +118,7 @@ export function HelpDeskScreen() {
       : []),
   ];
   const { prefs, update, reset } = useHelpListPrefs(view);
-  const { sort, statuses, challengeIds } = prefs;
+  const { sort, statuses, challengeIds, mineOnly, groupBy } = prefs;
   const toggle = <T,>(list: T[], value: T) =>
     list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
   const challenges = [
@@ -117,48 +130,80 @@ export function HelpDeskScreen() {
   ].sort((a, b) => a.name.localeCompare(b.name));
   // Only the open queue has a position to order by: its null sort is that first-come order.
   const sortLabels: [RequestSort | null, MessageKey][] = [
-    ...(view === "open" ? [[null, "helpSortQueue"] as [null, MessageKey]] : []),
+    ...(view === "help" ? [[null, "helpSortQueue"] as [null, MessageKey]] : []),
     ["newest", "helpSortNewest"],
     ["oldest", "helpSortOldest"],
-    ["challenge", "helpSortChallenge"],
   ];
   const statusKeys = (Object.keys(HELP_STATUS) as HelpRequest["status"][]).filter(
-    (status) =>
-      view === "mine" || (view === "claims" && (status === "claimed" || status === "resolved")),
+    (status) => view === "mine" || status !== "cancelled",
   );
-  const filtering = statuses.length > 0 || challengeIds.length > 0;
+  const filtering = statuses.length > 0 || challengeIds.length > 0 || mineOnly;
+  // The menu puts a checkmark beside a submenu with a choice on.
+  const customized = filtering || groupBy !== "status";
   const entries: (FilterMenuProps["items"][number] & { onPress: () => void })[] = [
+    ...(["status", "challenge"] as const).map((value) => ({
+      id: `group:${value}`,
+      label: t(value === "status" ? "helpGroupStatus" : "helpGroupChallenge"),
+      icon: value === "status" ? ("hourglass" as const) : ("trophy" as const),
+      section: t("helpGroup"),
+      choice: true,
+      selected: groupBy === value,
+      onPress: () => update({ groupBy: value }),
+    })),
     ...sortLabels.map(([value, key]) => ({
       id: `sort:${value}`,
       label: t(key),
-      icon: value === "challenge" ? ("flag" as const) : ("clock" as const),
+      icon: SORT_ICON[value ?? "queue"],
       section: t("helpSort"),
       selected: sort === value,
       onPress: () => update({ sort: value }),
     })),
+    {
+      id: "all",
+      label: t("helpFilterAll"),
+      icon: "square.grid.2x2" as const,
+      section: t("scheduleFilter"),
+      selected: !filtering,
+      onPress: () => update({ statuses: [], challengeIds: [], mineOnly: false }),
+    },
     ...statusKeys.map((status) => ({
       id: `status:${status}`,
       label: t(HELP_STATUS[status].label),
       icon: HELP_STATUS[status].icon,
-      section: t("helpFilterStatus"),
+      section: t("scheduleFilter"),
+      submenu: t("helpFilterStatus"),
+      submenuIcon: "hourglass" as const,
+      marksSelection: true,
       selected: statuses.includes(status),
       onPress: () => update({ statuses: toggle(statuses, status) }),
     })),
+    ...(view === "help"
+      ? [
+          {
+            id: "mineOnly",
+            label: t("helpFilterMineOnly"),
+            icon: "person" as const,
+            section: t("scheduleFilter"),
+            selected: mineOnly,
+            onPress: () => update({ mineOnly: !mineOnly }),
+          },
+        ]
+      : []),
     ...challenges.map((challenge) => ({
       id: `challenge:${challenge.id}`,
       label: challenge.name,
-      icon: "flag" as const,
-      section: t("helpChallenge"),
+      icon: "trophy" as const,
+      section: t("scheduleFilter"),
+      submenu: t("helpChallenge"),
+      submenuIcon: "trophy" as const,
+      marksSelection: true,
       selected: challengeIds.includes(challenge.id),
       onPress: () => update({ challengeIds: toggle(challengeIds, challenge.id) }),
     })),
-    ...(filtering || sort !== defaultHelpListPrefs(view ?? "mine").sort
-      ? [{ id: "clear", label: t("scheduleFilterClear"), selected: false, onPress: reset }]
-      : []),
   ];
   // H64: one active request per person, so the form is not opened to be refused on send.
   const newRequest = () => {
-    const active = lists.mine.data?.requests.find(
+    const active = mine.data?.requests.find(
       (request) => request.status === "open" || request.status === "claimed",
     );
     if (!active) {
@@ -185,25 +230,13 @@ export function HelpDeskScreen() {
         allowed
           ? {
               label: t("scheduleFilter"),
-              active: filtering || sort !== defaultHelpListPrefs(view ?? "mine").sort,
-              items: entries.map(({ id, label, icon, section, selected, onPress }) => ({
-                id,
-                title: label,
-                icon,
-                section,
-                selected,
-                onPress,
-              })),
+              active: customized || sort !== defaultHelpListPrefs(view ?? "mine").sort,
+              items: entries.map((entry) => ({ ...entry, title: entry.label })),
             }
           : undefined
       }
       refresh={() =>
-        Promise.all([
-          profile.load(),
-          lists.mine.load(),
-          lists.open.load(),
-          lists.claims.load(),
-        ]).then(() => {})
+        Promise.all([profile.load(), mine.load(), open.load(), claims.load()]).then(() => {})
       }
       action={
         allowed && canRequest
@@ -236,10 +269,11 @@ export function HelpDeskScreen() {
           <View style={{ gap: space.md }}>
             {view ? (
               <HelpRequestList
-                path={VIEW_PATH[view]}
+                own={view === "mine"}
                 resource={list}
-                filters={{ statuses: view === "open" ? [] : statuses, challengeIds }}
+                filters={{ statuses, challengeIds, handledBy: mineOnly ? me?.id : null }}
                 sort={sort}
+                groupBy={groupBy}
                 onClearFilters={reset}
               />
             ) : null}

@@ -116,8 +116,9 @@ describe("pane header options (H55)", () => {
       ],
     });
     expect(filter.type).toBe("menu");
-    expect(filter.menu.items.map((item) => item.state)).toEqual(["off", "on"]);
-    filter.menu.items[1]?.onPress();
+    const actions = filter.menu.items.filter((item) => item.type === "action");
+    expect(actions.map((item) => item.state)).toEqual(["off", "on"]);
+    actions[1]?.onPress();
     expect(onSelect).toHaveBeenCalledWith("role:Staff");
     const idle = queueStatusBarItem({
       health: { attention: 0, saved: 0 },

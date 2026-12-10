@@ -542,7 +542,7 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
         querystring: inboxQuery,
         summary: "List help requests for helpers",
         description:
-          "`scope=open`: every open request (only those about their chosen challenges for a helper who limited themselves) in first-come, first-served order (`queuedAt`, then id; editing a request sends it to the end), with `viewer.notified` marking the ones routed to the caller; `scope=mine`: requests the caller claimed (claimed, then resolved). 403 `helper_not_eligible` for non-helpers (H65, H66).",
+          "`scope=open`: every open request (only those about their chosen challenges for a helper who limited themselves) in first-come, first-served order (`queuedAt`, then id; editing a request sends it to the end), with `viewer.notified` marking the ones routed to the caller; `scope=mine`: requests the caller claimed (claimed, then resolved); `scope=team`: every claimed or resolved request of the edition whoever claimed it (claimed first, then most recent; a challenge-limited helper only sees their challenges and their own claims), so mentors see what is covered and what was closed. 403 `helper_not_eligible` for non-helpers (H65, H66).",
       },
     },
     async (req) => ({ requests: await listInbox(req.userId as number, req.query.scope) }),
