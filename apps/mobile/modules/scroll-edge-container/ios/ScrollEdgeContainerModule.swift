@@ -36,6 +36,7 @@ final class ScrollEdgeContainerView: ExpoView {
   }
   private weak var contentScrollView: UIScrollView?
   private var offsetObservation: NSKeyValueObservation?
+  private var sizeObservation: NSKeyValueObservation?
 
   override func didMoveToWindow() {
     super.didMoveToWindow()
@@ -55,6 +56,7 @@ final class ScrollEdgeContainerView: ExpoView {
       titleLabel.frame = bounds.insetBy(dx: horizontalInset, dy: 0)
     }
     connectScrollEdge()
+    refreshAll()
   }
 
   private static let live = NSHashTable<ScrollEdgeContainerView>.weakObjects()
@@ -72,9 +74,14 @@ final class ScrollEdgeContainerView: ExpoView {
         if contentScrollView !== scrollView {
           clearPinnedContainer()
           offsetObservation?.invalidate()
+          sizeObservation?.invalidate()
           contentScrollView = scrollView
           offsetObservation = scrollView.observe(\.contentOffset, options: [.initial, .new]) { [weak self] _, _ in
             self?.updatePinnedProtection()
+          }
+          // Dates arriving or resizing move their neighbours without any scroll.
+          sizeObservation = scrollView.observe(\.contentSize, options: [.new]) { [weak self] _, _ in
+            self?.refreshAll()
           }
         }
         updatePinnedProtection()
@@ -96,6 +103,12 @@ final class ScrollEdgeContainerView: ExpoView {
     return view === scrollView ? y : nil
   }
 
+  private func refreshAll() {
+    for view in Self.live.allObjects where view.contentScrollView === contentScrollView {
+      view.updatePinnedProtection()
+    }
+  }
+
   private func updatePinnedProtection() {
     guard #available(iOS 26.0, *), let scrollView = contentScrollView,
       let naturalY = contentY(in: scrollView), !title.isEmpty
@@ -111,7 +124,12 @@ final class ScrollEdgeContainerView: ExpoView {
       .min()
     let pushedY = nextY.map { $0 - offsetY - height } ?? .greatestFiniteMagnitude
     let shownY = min(pinnedY, pushedY)
-    let pinned = naturalY - offsetY <= pinnedY + 0.5 && shownY > pinnedY - height
+    // Only the latest date to reach the top is pinned: earlier ones are already gone.
+    let supersededByLater = Self.live.allObjects.contains {
+      $0 !== self && $0.contentScrollView === scrollView
+        && ($0.contentY(in: scrollView).map { $0 > naturalY + 1 && $0 - offsetY <= pinnedY + 0.5 } ?? false)
+    }
+    let pinned = naturalY - offsetY <= pinnedY + 0.5 && shownY > pinnedY - height && !supersededByLater
     guard pinned, let parent = scrollView.superview else { return clearPinnedContainer() }
     let container: UIView
     if let existing = pinnedContainer {
