@@ -440,3 +440,33 @@ describe("request list parity (H64-H66)", () => {
     expect(tableText()).toContain("Debug Angular");
   });
 });
+
+describe("handled-by filter in the helper view (H65)", () => {
+  const claimedBy = (id: number, userId: number): HelpRequest => ({
+    ...request,
+    id,
+    status: "claimed",
+    description: `Claimed ${id}`,
+    claim: {
+      helper: { userId, displayName: `H${userId}`, photoUrl: null } as never,
+      mode: "on_my_way",
+      meetingLocation: null,
+      claimedAt: "2027-02-27T11:00:00Z",
+    },
+  });
+  const rows = [claimedBy(1, 7), claimedBy(2, 8), { ...request, id: 3, description: "Waiting 3" }];
+  async function draw(meId?: number) {
+    await act(async () =>
+      root.render(<RequestTable audience="helper" requests={rows} reload={vi.fn()} meId={meId} />),
+    );
+  }
+  it("lists every helper's claims by default", async () => {
+    await draw(7);
+    for (const text of ["Claimed 1", "Claimed 2", "Waiting 3"])
+      expect(container.textContent).toContain(text);
+  });
+  it("offers no handled-by filter without a viewer id", async () => {
+    await draw(undefined);
+    expect(container.textContent).not.toContain("helpDeskHandledBy");
+  });
+});

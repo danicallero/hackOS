@@ -206,11 +206,21 @@ describe("request queue sort and filter", () => {
     request(3, "2027-02-20T10:00:00Z", "claimed", [1, "Accessibility"]),
   ];
   const ids = (requests: { id: number }[]) => requests.map((item) => item.id);
-  it("sorts newest, oldest and by challenge with unassigned last, and keeps server order by default", () => {
+  it("sorts newest and oldest, and keeps server order by default", () => {
     expect(ids(sortRequests(list, null))).toEqual([1, 2, 3]);
     expect(ids(sortRequests(list, "newest"))).toEqual([2, 3, 1]);
     expect(ids(sortRequests(list, "oldest"))).toEqual([1, 3, 2]);
-    expect(ids(sortRequests(list, "challenge"))).toEqual([3, 1, 2]);
+  });
+  it("shows only requests handled by the selected helper", () => {
+    const requests = [
+      { id: 1, status: "open", claim: null, challenge: null },
+      { id: 2, status: "resolved", claim: { helper: { userId: 7 } }, challenge: null },
+      { id: 3, status: "claimed", claim: { helper: { userId: 8 } }, challenge: null },
+      { id: 4, status: "claimed", claim: { helper: { userId: 7 } }, challenge: null },
+    ] as never;
+    expect(ids(filterRequests(requests, { statuses: [], challengeIds: [], handledBy: 7 }))).toEqual(
+      [2, 4],
+    );
   });
   it("filters by status and challenge together", () => {
     expect(ids(filterRequests(list, { statuses: ["open", "claimed"], challengeIds: [] }))).toEqual([

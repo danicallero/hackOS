@@ -47,6 +47,7 @@ import {
   noteRetryableError,
   pendingScans,
 } from "./scanner-db";
+import { forgetSnapshot } from "./scanner-snapshot-memo";
 import { submitScannerMutation, synchronizeScanner } from "./scanner-sync";
 import type { PendingScan, ScanPayload } from "./scanner-types";
 
@@ -108,6 +109,7 @@ function presenceScan(id: string, scannedAt = "2026-01-01T00:00:00.000Z"): Pendi
 
 describe("synchronizeScanner", () => {
   beforeEach(() => {
+    forgetSnapshot();
     mockApiFetch.mockReset();
     mockPendingScans.mockReset();
     mockApplySnapshot.mockReset();
@@ -320,7 +322,7 @@ describe("synchronizeScanner", () => {
     // snapshot fetch for the rerun.
     mockApiFetch.mockResolvedValueOnce({}).mockResolvedValueOnce({
       generatedAt: "t1",
-      people: [],
+      people: [{ id: 1 }],
       activities: [],
       activityStates: [],
     });
@@ -492,9 +494,11 @@ describe("synchronizeScanner", () => {
 
   it("keeps a scan retryable when the idempotency 409 is in flight, whatever the message says", async () => {
     mockPendingScans.mockResolvedValue([presenceScan("scan-1")]);
-    mockApiFetch.mockRejectedValueOnce(
-      apiError(409, "reworded", "conflict", ERROR_REASONS.IDEMPOTENCY_IN_FLIGHT),
-    );
+    mockApiFetch
+      .mockRejectedValueOnce(
+        apiError(409, "reworded", "conflict", ERROR_REASONS.IDEMPOTENCY_IN_FLIGHT),
+      )
+      .mockResolvedValueOnce({ generatedAt: "t0", people: [], activities: [], activityStates: [] });
 
     await synchronizeScanner(OWNER_USER_ID);
 

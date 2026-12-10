@@ -272,7 +272,11 @@ export function DynamicForm({
             autoCapitalize={item.validation?.text_condition ? "none" : "sentences"}
             maxLength={item.validation?.max_length}
             placeholder={
-              item.placeholder ? localizedFormText(item.placeholder, language) : undefined
+              item.placeholder
+                ? localizedFormText(item.placeholder, language)
+                : item.validation?.text_condition === "url"
+                  ? "https://"
+                  : t("formAnswerPlaceholder")
             }
             placeholderTextColor={colors.tertiaryLabel}
             onChangeText={(next) =>
@@ -483,7 +487,7 @@ function Thumbnail({
 }) {
   const large = height > 60;
   const isImage = file.mimeType.startsWith("image/");
-  const preview = useApiImage(isImage ? (file.thumbnailUrl ?? file.url) : null);
+  const preview = useApiImage(isImage && !file.previewUri ? (file.thumbnailUrl ?? file.url) : null);
   return (
     <View
       style={{
@@ -497,7 +501,7 @@ function Thumbnail({
         width,
       }}
     >
-      {!preview.loaded ? (
+      {!preview.loaded && !file.previewUri ? (
         <SymbolView
           name={isImage ? "photo" : "doc.fill"}
           tintColor={colors.secondaryLabel}
@@ -505,7 +509,14 @@ function Thumbnail({
           accessible={false}
         />
       ) : null}
-      {preview.props ? (
+      {file.previewUri ? (
+        <Image
+          source={{ uri: file.previewUri }}
+          accessibilityLabel={label}
+          contentFit="cover"
+          style={{ height, width }}
+        />
+      ) : preview.props ? (
         <Image
           {...preview.props}
           accessibilityLabel={label}

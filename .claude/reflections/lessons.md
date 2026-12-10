@@ -1373,7 +1373,7 @@ None.
 Status: active
 Scope: module:mobile
 Source: user-correction
-Date: 2026-12-09
+Date: 2026-12-10
 
 ### Trigger
 The user reports a screenshot defect.
@@ -1388,7 +1388,7 @@ A defect is a pattern: find every sibling with it and prove each fix with a test
 List each defect, grep the siblings, fix all, add a regression test per defect.
 
 ### Validation
-Each reported defect maps to a changed line and a test before saying done.
+Each reported defect maps to a changed line and a test before saying done. For a transient layout jump, inspect consecutive frames from first appearance through the settled state; a settled screenshot cannot prove it is gone.
 
 ### Exceptions
 None.

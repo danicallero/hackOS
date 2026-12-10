@@ -6,6 +6,11 @@ import type { ScannerSnapshot } from "./scanner-types";
  * poll on an unchanged roster costs one request instead of a full replace-all
  * and a re-render of every mounted directory.
  */
+export function snapshotFingerprint(snapshot: ScannerSnapshot): string {
+  const { generatedAt: _generatedAt, ...content } = snapshot;
+  return JSON.stringify(content);
+}
+
 const last = new Map<number, { json: string; snapshot: ScannerSnapshot }>();
 
 export function unchangedSnapshot(ownerUserId: number, json: string): ScannerSnapshot | null {

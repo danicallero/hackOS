@@ -117,6 +117,10 @@ export function HelpRequestScreen() {
     setMeetDraft("");
   }
 
+  function resolve() {
+    void act("resolve");
+  }
+
   function cancel() {
     confirmDestructive({
       title: t("helpCancelConfirm"),
@@ -255,7 +259,7 @@ export function HelpRequestScreen() {
           canResolve={request.viewer.canResolve}
           busy={!!busy}
           onClaim={onClaimChoice}
-          onResolve={() => void act("resolve")}
+          onResolve={resolve}
         />
       ) : null}
       {request && status ? (
@@ -444,13 +448,19 @@ export function HelpRequestScreen() {
                 />
               </MenuView>
             ) : (
-              <ActionButton
-                label={t("helpResolve")}
-                variant="filled"
-                busy={busy === "resolve"}
-                disabled={!!busy}
-                onPress={() => void act("resolve")}
-              />
+              <MenuView
+                actions={[{ id: "confirm", title: t("confirm") }]}
+                shouldOpenOnLongPress={false}
+                onPressAction={resolve}
+              >
+                <ActionButton
+                  label={t("helpResolve")}
+                  variant="filled"
+                  busy={busy === "resolve"}
+                  disabled={!!busy}
+                  onPress={() => {}}
+                />
+              </MenuView>
             )
           ) : null}
 
@@ -738,9 +748,15 @@ function RequestToolbar({
           </Stack.Toolbar.MenuAction>
         </Stack.Toolbar.Menu>
       ) : canResolve ? (
-        <Stack.Toolbar.Button variant="prominent" disabled={busy} onPress={onResolve}>
-          {t("helpResolveShort")}
-        </Stack.Toolbar.Button>
+        <Stack.Toolbar.Menu
+          variant="prominent"
+          accessibilityLabel={t("helpResolve")}
+          disabled={busy}
+          title={t("helpResolve")}
+        >
+          <Stack.Toolbar.Label>{t("helpResolveShort")}</Stack.Toolbar.Label>
+          <Stack.Toolbar.MenuAction onPress={onResolve}>{t("confirm")}</Stack.Toolbar.MenuAction>
+        </Stack.Toolbar.Menu>
       ) : null}
     </Stack.Toolbar>
   );

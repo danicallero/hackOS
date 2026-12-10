@@ -30,8 +30,8 @@ async function decodeImageTint(uri: string): Promise<ImageReading | null> {
   let bytes: Uint8Array = new Uint8Array(await response.arrayBuffer());
   if (isSvg(bytes)) {
     const svg = svgTintSource(strFromU8(bytes));
-    if (!svg) return null;
-    if (svg.kind === "paint") return { color: pickDominantColor(svg.rgba), bleed: false };
+    if (!svg) return { color: null, bleed: true };
+    if (svg.kind === "paint") return { color: pickDominantColor(svg.rgba), bleed: true };
     bytes = svg.bytes;
   }
   sampleSequence += 1;
@@ -185,7 +185,7 @@ export function useImageBleed(uri: string | null | undefined): boolean {
     void cache.prefetch(uri);
     return off;
   }, [uri]);
-  return cache.get(uri)?.bleed ?? false;
+  return !!uri && (cache.get(uri)?.bleed ?? true);
 }
 
 /**

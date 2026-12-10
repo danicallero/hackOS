@@ -1,0 +1,82 @@
+diff --git a/build/react-navigation/native-stack/utils/useAnimatedHeaderHeight.d.ts b/build/react-navigation/native-stack/utils/useAnimatedHeaderHeight.d.ts
+index d03050ddea8de7445305854549cb035c15ddd187..9cbb87505accfd7eeebb323fa13d377ab6a699a6 100644
+--- a/build/react-navigation/native-stack/utils/useAnimatedHeaderHeight.d.ts
++++ b/build/react-navigation/native-stack/utils/useAnimatedHeaderHeight.d.ts
+@@ -1,5 +1,6 @@
+ import * as React from 'react';
+ import type { Animated } from 'react-native';
+ export declare const AnimatedHeaderHeightContext: React.Context<Animated.AnimatedInterpolation<number> | undefined>;
++export declare const NativeHeaderHeightMeasuredContext: React.Context<boolean>;
+ export declare function useAnimatedHeaderHeight(): Animated.AnimatedInterpolation<number>;
+ //# sourceMappingURL=useAnimatedHeaderHeight.d.ts.map
+\ No newline at end of file
+diff --git a/build/react-navigation/native-stack/utils/useAnimatedHeaderHeight.js b/build/react-navigation/native-stack/utils/useAnimatedHeaderHeight.js
+index eacdf292918b5dbe9b58bcf23c7ccc7289203175..02f23db2503125f09d332d04b17278fe402dfba8 100644
+--- a/build/react-navigation/native-stack/utils/useAnimatedHeaderHeight.js
++++ b/build/react-navigation/native-stack/utils/useAnimatedHeaderHeight.js
+@@ -38,6 +38,7 @@ exports.AnimatedHeaderHeightContext = void 0;
+ exports.useAnimatedHeaderHeight = useAnimatedHeaderHeight;
+ const React = __importStar(require("react"));
+ exports.AnimatedHeaderHeightContext = React.createContext(undefined);
++exports.NativeHeaderHeightMeasuredContext = React.createContext(true);
+ function useAnimatedHeaderHeight() {
+     const animatedValue = React.useContext(exports.AnimatedHeaderHeightContext);
+     if (animatedValue === undefined) {
+diff --git a/build/react-navigation/native-stack/views/NativeStackView.native.js b/build/react-navigation/native-stack/views/NativeStackView.native.js
+index 876060a7d68ff3f7620edf101421701f491ba7eb..b7b43d1ed6520c3706101f025ca0924fcfd06cd7 100644
+--- a/build/react-navigation/native-stack/views/NativeStackView.native.js
++++ b/build/react-navigation/native-stack/views/NativeStackView.native.js
+@@ -107,6 +107,8 @@ const SceneView = ({ index, focused, shouldFreeze, descriptor, previousDescripto
+     }));
+     const { preventedRoutes } = (0, native_1.usePreventRemoveContext)();
+     const [headerHeight, setHeaderHeight] = React.useState(defaultHeaderHeight);
++    const [headerMeasured, setHeaderMeasured] = React.useState(false);
++    const headerMeasuredRef = React.useRef(false);
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+     const setHeaderHeightDebounced = React.useCallback(
+     // Debounce the header height updates to avoid excessive re-renders
+@@ -182,7 +184,7 @@ const SceneView = ({ index, focused, shouldFreeze, descriptor, previousDescripto
+                         // As it's the only case where the header height can change frequently
+                         const doesHeaderAnimate = react_native_1.Platform.OS === 'ios' &&
+                             (options.headerLargeTitleEnabled || options.headerSearchBarOptions);
+-                        if (doesHeaderAnimate) {
++                        if (doesHeaderAnimate && headerMeasuredRef.current) {
+                             setHeaderHeightDebounced(headerHeight);
+                         }
+                         else {
+@@ -204,6 +206,10 @@ const SceneView = ({ index, focused, shouldFreeze, descriptor, previousDescripto
+                                 setHeaderHeight(headerHeight);
+                             }
+                         }
++                        if (headerHeight > 0 && !headerMeasuredRef.current) {
++                            headerMeasuredRef.current = true;
++                            setHeaderMeasured(true);
++                        }
+                     }
+                 },
+             });
+@@ -226,20 +232,22 @@ const SceneView = ({ index, focused, shouldFreeze, descriptor, previousDescripto
+             // When ts-expect-error is added, it affects all the props below it
+             // So we keep any props that need it at the end
+             // Otherwise invalid props may not be caught by TypeScript
+-            shouldFreeze: shouldFreeze, children: (0, jsx_runtime_1.jsx)(ScreenPresentationContext_1.ScreenPresentationContext.Provider, { value: presentation, children: (0, jsx_runtime_1.jsx)(useAnimatedHeaderHeight_1.AnimatedHeaderHeightContext.Provider, { value: animatedHeaderHeight, children: (0, jsx_runtime_1.jsxs)(elements_1.HeaderHeightContext.Provider, { value: headerShown !== false ? headerHeight : (parentHeaderHeight ?? 0), children: [headerBackground != null ? ((0, jsx_runtime_1.jsx)(react_native_1.View, { style: [
++            shouldFreeze: shouldFreeze, children: (0, jsx_runtime_1.jsx)(ScreenPresentationContext_1.ScreenPresentationContext.Provider, { value: presentation, children: (0, jsx_runtime_1.jsx)(useAnimatedHeaderHeight_1.AnimatedHeaderHeightContext.Provider, { value: animatedHeaderHeight, children: (0, jsx_runtime_1.jsx)(useAnimatedHeaderHeight_1.NativeHeaderHeightMeasuredContext.Provider, { value: headerMeasured, children: (0, jsx_runtime_1.jsxs)(elements_1.HeaderHeightContext.Provider, { value: headerShown !== false ? headerHeight : (parentHeaderHeight ?? 0), children: [headerBackground != null ? ((0, jsx_runtime_1.jsx)(react_native_1.View, { style: [
+                                     styles.background,
+                                     headerTransparent ? styles.translucent : null,
+                                     { height: headerHeight },
+                                 ], children: headerBackground() })) : null, header != null && headerShown !== false ? ((0, jsx_runtime_1.jsx)(react_native_1.View, { onLayout: (e) => {
+                                     const headerHeight = e.nativeEvent.layout.height;
+                                     setHeaderHeight(headerHeight);
++                                    headerMeasuredRef.current = true;
++                                    setHeaderMeasured(true);
+                                     rawAnimatedHeaderHeight.setValue(headerHeight);
+                                 }, style: [styles.header, headerTransparent ? styles.absolute : null], children: header({
+                                     back: headerBack,
+                                     options,
+                                     route,
+                                     navigation,
+-                                }) })) : null, (0, jsx_runtime_1.jsx)(elements_1.HeaderShownContext.Provider, { value: isParentHeaderShown || headerShown !== false, children: (0, jsx_runtime_1.jsx)(elements_1.HeaderBackContext.Provider, { value: headerBack, children: render() }) })] }) }) }) }) }));
++                                }) })) : null, (0, jsx_runtime_1.jsx)(elements_1.HeaderShownContext.Provider, { value: isParentHeaderShown || headerShown !== false, children: (0, jsx_runtime_1.jsx)(elements_1.HeaderBackContext.Provider, { value: headerBack, children: render() }) })] }) }) }) }) }) }));
+ };
+ function NativeStackView({ state, navigation, descriptors, describe, unstable_nativeProps, }) {
+     const { colors } = (0, native_1.useTheme)();

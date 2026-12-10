@@ -56,8 +56,17 @@ export function ProjectInvitesScreen() {
   }
   return (
     <ScrollView
+      scrollEnabled={invites?.length !== 0 || Boolean(error) || answering !== null}
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{ flexGrow: 1, gap: 16, paddingVertical: 16, ...readable.content }}
+      contentContainerStyle={{
+        flexGrow: 1,
+        gap: 16,
+        paddingVertical: 16,
+        ...readable.content,
+        ...(invites?.length === 0 && !error
+          ? { justifyContent: "center", paddingBottom: 192 }
+          : null),
+      }}
       style={{ backgroundColor: colors.background }}
     >
       {answering !== null ? <RequestFeedback loading compact /> : null}
@@ -69,7 +78,7 @@ export function ProjectInvitesScreen() {
       ) : null}
       {invites === null && loading && !error ? <RequestFeedback loading /> : null}
       {invites?.length === 0 && !error && answering === null ? (
-        <EmptyState icon="envelope" title={t("projectNoInvites")} />
+        <EmptyState bare icon="envelope" title={t("projectNoInvites")} />
       ) : null}
       {invites && invites.length > 0 ? (
         <View>

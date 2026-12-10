@@ -96,59 +96,70 @@ afterEach(() => {
 });
 const render = () => act(async () => root.render(<HelpdeskPage />));
 describe("unified Help desk (H64-H66)", () => {
-  it("offers all three views to an eligible requester/helper and switches queries without redirecting", async () => {
+  it("offers Help first and My requests to an eligible requester/helper without redirecting", async () => {
     env.caps = [CAPABILITIES.HELPDESK_REQUEST, CAPABILITIES.HELPDESK_OFFER];
     await render();
-    expect(env.reads.at(-1)).toBe("/api/helpdesk/requests/mine");
-    expect(container.querySelectorAll("[role=tab]")).toHaveLength(3);
+    expect(env.reads).toEqual(
+      expect.arrayContaining([
+        "/api/helpdesk/requests/mine",
+        "/api/helpdesk/inbox?scope=open",
+        "/api/helpdesk/inbox?scope=team",
+      ]),
+    );
+    expect(container.querySelectorAll("[role=tab]")).toHaveLength(2);
+    expect(
+      getByRole(container, "tab", { name: "helpDeskHelpView" }).getAttribute("aria-selected"),
+    ).toBe("true");
+    expect(container.textContent).toContain("helper");
     expect(window.location.search).toBe("");
     await act(async () =>
-      userEvent.click(getByRole(container, "tab", { name: "helpDeskOpenRequests" })),
+      userEvent.click(getByRole(container, "tab", { name: "helpDeskRequests" })),
     );
-    expect(env.reads.at(-1)).toBe("/api/helpdesk/inbox?scope=open");
-    expect(window.location.search).toBe("?tab=open");
-    const tab = getByRole(container, "tab", { name: "helpDeskOpenRequests" });
-    expect(document.getElementById(tab.getAttribute("aria-controls")!)?.getAttribute("role")).toBe(
-      "tabpanel",
-    );
+    expect(window.location.search).toBe("?tab=mine");
+    expect(container.textContent).toContain("requester");
+  });
+  it("stays on Help after claiming, where the claimed request moves to the top", async () => {
+    env.caps = [CAPABILITIES.HELPDESK_REQUEST, CAPABILITIES.HELPDESK_OFFER];
+    await render();
     await act(async () => userEvent.click(getByRole(container, "button", { name: "Claim" })));
-    expect(env.reads.at(-1)).toBe("/api/helpdesk/inbox?scope=mine");
-    expect(container.querySelector("a")?.getAttribute("href")).toBe("/help-desk?tab=claims");
+    expect(env.reload).toHaveBeenCalled();
+    expect(
+      getByRole(container, "tab", { name: "helpDeskHelpView" }).getAttribute("aria-selected"),
+    ).toBe("true");
   });
   it.each([
     "/help-desk",
     "/help-desk/inbox",
     "/help-desk/requests",
-  ])("restores a claims deep link on %s without rewriting it", async (path) => {
+  ])("maps the legacy claims deep link on %s to Help without rewriting it", async (path) => {
     env.caps = [CAPABILITIES.HELPDESK_REQUEST, CAPABILITIES.HELPDESK_OFFER];
     env.path = path;
     env.search = "tab=claims";
     await render();
     expect(
-      getByRole(container, "tab", { name: "helpDeskAssigned" }).getAttribute("aria-selected"),
+      getByRole(container, "tab", { name: "helpDeskHelpView" }).getAttribute("aria-selected"),
     ).toBe("true");
-    expect(env.reads.at(-1)).toBe("/api/helpdesk/inbox?scope=mine");
     expect(window.location.search).toBe("");
   });
-  it("keeps the legacy inbox entry on open and follows external URL changes", async () => {
+  it("follows external URL changes", async () => {
     env.caps = [CAPABILITIES.HELPDESK_REQUEST, CAPABILITIES.HELPDESK_OFFER];
-    env.path = "/help-desk/inbox";
     await render();
-    expect(env.reads.at(-1)).toBe("/api/helpdesk/inbox?scope=open");
     env.search = "tab=mine";
     await render();
-    expect(env.reads.at(-1)).toBe("/api/helpdesk/requests/mine");
+    expect(
+      getByRole(container, "tab", { name: "helpDeskRequests" }).getAttribute("aria-selected"),
+    ).toBe("true");
   });
   it("requires eligibility as well as offer capability, and recovers when eligibility loads", async () => {
     env.caps = [CAPABILITIES.HELPDESK_REQUEST, CAPABILITIES.HELPDESK_OFFER];
     env.eligible = false;
     env.search = "tab=claims";
     await render();
-    expect(queryByRole(container, "tab", { name: "helpDeskOpenRequests" })).toBeNull();
-    expect(env.reads.at(-1)).toBe("/api/helpdesk/requests/mine");
+    expect(queryByRole(container, "tab", { name: "helpDeskHelpView" })).toBeNull();
+    expect(env.reads).toEqual(["/api/helpdesk/requests/mine"]);
     env.eligible = true;
     await render();
-    expect(env.reads.at(-1)).toBe("/api/helpdesk/inbox?scope=mine");
+    expect(env.reads).toContain("/api/helpdesk/inbox?scope=team");
   });
   it("does not expose request queries to a coverage-only viewer", async () => {
     env.caps = [CAPABILITIES.HELPDESK_COVERAGE];

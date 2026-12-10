@@ -37,6 +37,7 @@ const ANDROID_SYMBOL_NAMES = {
   viewfinder: "center_focus_weak",
   "arrow.clockwise": "refresh",
   "arrow.down": "arrow_downward",
+  "arrow.up": "arrow_upward",
   "arrow.down.circle": "arrow_circle_down",
   "arrow.left.to.line": "first_page",
   "arrow.right.to.line": "last_page",
@@ -49,6 +50,8 @@ const ANDROID_SYMBOL_NAMES = {
   "bell.fill": "notifications",
   "bell.slash": "notifications_off",
   briefcase: "work",
+  "list.clipboard": "assignment",
+  graduationcap: "school",
   calendar: "calendar_month",
   "calendar.badge.clock": "event_upcoming",
   "calendar.badge.exclamationmark": "event_busy",
@@ -126,12 +129,14 @@ const ANDROID_SYMBOL_NAMES = {
   mappin: "location_on",
   "megaphone.fill": "campaign",
   mic: "mic",
+  "wrench.and.screwdriver": "build",
   "note.text": "description",
   "number.circle": "pin",
   "party.popper": "celebration",
   pencil: "edit",
   person: "person",
   "person.2": "group",
+  "person.3.sequence": "groups",
   "person.2.fill": "groups",
   "person.2.crop.square.stack": "contacts",
   "person.2.crop.square.stack.fill": "contacts",
@@ -199,15 +204,16 @@ export function androidSymbolName(name: string): string | undefined {
  */
 export function SymbolView(props: ExpoSymbolViewProps) {
   if (Platform.OS === "ios" || Platform.OS === "macos" || typeof props.name !== "string") {
-    return <ExpoSymbolView {...props} />;
+    return <ExpoSymbolView type="hierarchical" {...props} />;
   }
   const isBadge = props.name === "bell.badge" || props.name === "bell.badge.fill";
   const android = androidSymbolName(props.name);
   if (!android) {
-    return <ExpoSymbolView {...props} />;
+    return <ExpoSymbolView type="hierarchical" {...props} />;
   }
   const symbol = (
     <ExpoSymbolView
+      type="hierarchical"
       {...props}
       name={{ android, ios: props.name, web: android } as ExpoSymbolViewProps["name"]}
     />

@@ -1,14 +1,22 @@
-import { type ComponentProps, type Ref, useCallback, useEffect, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactElement,
+  type Ref,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { SectionList } from "react-native";
 
 /**
- * H45: a SectionList resting below a transparent header through `contentInset`. React Native
- * zeroes a recycled scroll view's inset but keeps its old props, so an unchanged value is never
- * applied again and the first rows rest under the title. Mounting at zero and applying the inset
- * on the next frame makes it a change every time. A list resting at its top follows the inset
- * (the bar's height arrives after the first frame), otherwise the first pinned date would sit
- * over the first row instead of above it.
+ * H45: keep the scroll position at the bar when its height changes, and restore the inset when
+ * UIKit reports a smaller one than asked for (a recycled or re-attached scroll view can lose it,
+ * which hides the first event under the bar and puts the refresh spinner behind it). React Native
+ * only sends changed props, so the value is nudged by a hundredth of a point to be sent again.
  */
+const MAX_RESTORES = 3;
+
 export function HeaderInsetSectionList<Item, Section>({
   topInset,
   ref,
@@ -18,10 +26,13 @@ export function HeaderInsetSectionList<Item, Section>({
   topInset: number;
   ref?: Ref<SectionList<Item, Section>>;
 }) {
-  const [applied, setApplied] = useState(0);
   const listRef = useRef<SectionList<Item, Section> | null>(null);
-  const offset = useRef(0);
-  const restedInset = useRef(0);
+  const initialInset = useRef(topInset).current;
+  const offset = useRef(-initialInset);
+  const restedInset = useRef(topInset);
+  const [nudge, setNudge] = useState(false);
+  const restores = useRef(0);
+  const restoring = useRef(false);
   const setRef = useCallback(
     (list: SectionList<Item, Section> | null) => {
       listRef.current = list;
@@ -30,17 +41,15 @@ export function HeaderInsetSectionList<Item, Section>({
     },
     [ref],
   );
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => setApplied(topInset));
-    return () => cancelAnimationFrame(frame);
-  }, [topInset]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const wasAtTop = offset.current <= -restedInset.current + 2;
-    restedInset.current = applied;
-    if (applied > 0 && wasAtTop) {
-      listRef.current?.getScrollResponder()?.scrollTo({ x: 0, y: -applied, animated: false });
+    const changed = restedInset.current !== topInset;
+    restedInset.current = topInset;
+    restores.current = 0;
+    if (changed && wasAtTop) {
+      listRef.current?.getScrollResponder()?.scrollTo({ x: 0, y: -topInset, animated: false });
     }
-  }, [applied]);
+  }, [topInset]);
   return (
     <SectionList<Item, Section>
       {...props}
@@ -48,10 +57,33 @@ export function HeaderInsetSectionList<Item, Section>({
       scrollEventThrottle={props.scrollEventThrottle ?? 16}
       onScroll={(event) => {
         offset.current = event.nativeEvent.contentOffset.y;
+        const reported = event.nativeEvent.contentInset?.top;
+        const refreshing = (props.refreshControl as ReactElement<{ refreshing?: boolean }> | null)
+          ?.props?.refreshing;
+        if (
+          topInset > 0 &&
+          !refreshing &&
+          !restoring.current &&
+          reported !== undefined &&
+          reported < topInset - 0.5 &&
+          restores.current < MAX_RESTORES
+        ) {
+          restores.current += 1;
+          restoring.current = true;
+          setNudge((value) => !value);
+          requestAnimationFrame(() => {
+            restoring.current = false;
+            if (offset.current < 1) {
+              listRef.current
+                ?.getScrollResponder()
+                ?.scrollTo({ x: 0, y: -topInset, animated: false });
+            }
+          });
+        }
         props.onScroll?.(event);
       }}
-      contentInset={topInset ? { top: applied, bottom: 0 } : undefined}
-      contentOffset={topInset ? { x: 0, y: -applied } : undefined}
+      contentInset={topInset ? { top: topInset + (nudge ? 0.01 : 0), bottom: 0 } : undefined}
+      contentOffset={initialInset ? { x: 0, y: -initialInset } : undefined}
     />
   );
 }

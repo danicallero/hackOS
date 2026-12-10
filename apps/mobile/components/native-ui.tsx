@@ -1154,27 +1154,33 @@ export function EmptyState({
   title,
   description,
   action,
+  bare = false,
 }: {
   icon: SymbolViewProps["name"];
   title: string;
   description?: string;
   action?: ReactNode;
+  bare?: boolean;
 }) {
   return (
     <View style={{ alignItems: "center", gap: 10, paddingHorizontal: 32, paddingVertical: 52 }}>
-      <View
-        style={{
-          alignItems: "center",
-          backgroundColor: colors.surface,
-          borderCurve: "continuous",
-          borderRadius: radius.container,
-          justifyContent: "center",
-          minHeight: 64,
-          minWidth: 64,
-        }}
-      >
-        <SymbolView name={icon} tintColor={colors.secondaryLabel} size={30} accessible={false} />
-      </View>
+      {bare ? (
+        <SymbolView name={icon} tintColor={colors.secondaryLabel} size={36} accessible={false} />
+      ) : (
+        <View
+          style={{
+            alignItems: "center",
+            backgroundColor: colors.surface,
+            borderCurve: "continuous",
+            borderRadius: radius.container,
+            justifyContent: "center",
+            minHeight: 64,
+            minWidth: 64,
+          }}
+        >
+          <SymbolView name={icon} tintColor={colors.secondaryLabel} size={30} accessible={false} />
+        </View>
+      )}
       <Text
         selectable
         accessibilityRole="header"

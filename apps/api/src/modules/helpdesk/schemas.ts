@@ -115,7 +115,7 @@ export const claimBody = z.discriminatedUnion("mode", [
 ]);
 export type ClaimInput = z.infer<typeof claimBody>;
 
-export const inboxQuery = z.object({ scope: z.enum(["open", "mine"]).default("open") });
+export const inboxQuery = z.object({ scope: z.enum(["open", "mine", "team"]).default("open") });
 
 export const coverageQuery = z.object({
   from: instant.optional(),

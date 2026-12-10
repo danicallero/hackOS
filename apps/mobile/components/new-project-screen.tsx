@@ -78,7 +78,6 @@ export function NewProjectModal({
       <GlassSection>
         <TextInput
           accessibilityLabel={t("projectName")}
-          autoFocus
           editable={!pending}
           maxLength={NAME_MAX}
           onChangeText={setName}

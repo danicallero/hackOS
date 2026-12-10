@@ -134,6 +134,10 @@ jest.mock("@/components/person-avatar", () => ({
 jest.mock("@/components/help-desk/rows", () => ({
   HELP_STATUS: new Proxy({}, { get: () => ({ label: "helpOpen", symbol: "circle" }) }),
   RequestRow: () => null,
+  GroupHeader: ({ title }: { title: string }) => {
+    const { Text } = jest.requireActual("react-native");
+    return <Text>{title}</Text>;
+  },
   StatusMark: () => null,
   StatusBadge: () => null,
   requestOwner: () => "Ada",
@@ -388,7 +392,20 @@ it("uses server-provided action permissions and displays team meeting instructio
   await render(<HelpRequestScreen />);
   expect(screen.queryByLabelText(mockhelpDeskEn.helpOnWay)).toBeNull();
   expect(screen.getByText(/Meet at Mentor corner/)).toBeTruthy();
-  expect(screen.getByLabelText("Mark resolved")).toBeTruthy();
+  expect(screen.getByLabelText(mockhelpDeskEn.confirm)).toBeTruthy();
+});
+it("only resolves a help request after confirmation (H66)", async () => {
+  mockRequest = {
+    ...mockRequest,
+    status: "claimed",
+    viewer: { ...mockRequest.viewer, canClaim: false, canResolve: true },
+  };
+  mockMutate.mockResolvedValue({ ...mockRequest, status: "resolved" });
+  await render(<HelpRequestScreen />);
+
+  expect(mockMutate).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByLabelText(mockhelpDeskEn.confirm));
+  expect(mockMutate).toHaveBeenCalledWith("/api/helpdesk/requests/41/resolve", undefined);
 });
 it("collapses equal claimed and resolved moments and gives the meeting its own section (H64)", async () => {
   mockRequest = {
@@ -563,7 +580,7 @@ describe("HelpRequestList states", () => {
     }) as never;
 
   it("says there are no requests when the server returned none", async () => {
-    await render(<HelpRequestList path="/p" resource={resource([])} />);
+    await render(<HelpRequestList own resource={resource([])} />);
     expect(screen.getByText("No help requests")).toBeTruthy();
   });
 
@@ -571,7 +588,7 @@ describe("HelpRequestList states", () => {
     const onClear = jest.fn();
     await render(
       <HelpRequestList
-        path="/p"
+        own
         filters={{ statuses: ["resolved"], challengeIds: [] }}
         onClearFilters={onClear}
         resource={resource([{ id: 1, status: "open" }])}
@@ -583,8 +600,39 @@ describe("HelpRequestList states", () => {
     expect(onClear).toHaveBeenCalledTimes(1);
   });
 
+  it("leads the helper view with assignments, then the waiting queue", async () => {
+    await render(
+      <HelpRequestList
+        own={false}
+        resource={resource([
+          { id: 1, status: "claimed" },
+          { id: 2, status: "open" },
+        ])}
+      />,
+    );
+    expect(screen.getByText("Assigned to you")).toBeTruthy();
+    expect(screen.getByText("Available")).toBeTruthy();
+  });
+
+  it("groups by challenge, alphabetically with unassigned last, instead of by state", async () => {
+    await render(
+      <HelpRequestList
+        own={false}
+        groupBy="challenge"
+        resource={resource([
+          { id: 1, status: "open", challenge: null },
+          { id: 2, status: "resolved", challenge: { id: 2, name: "Zeta" } },
+          { id: 3, status: "claimed", challenge: { id: 1, name: "Alpha" } },
+        ])}
+      />,
+    );
+    const titles = ["Alpha", "Zeta", "Unspecified"].map((title) => screen.getByText(title));
+    expect(titles).toHaveLength(3);
+    expect(screen.queryByText("Assigned to you")).toBeNull();
+  });
+
   it("never reports an empty queue when the first load failed", async () => {
-    await render(<HelpRequestList path="/p" resource={resource(null, new Error("Offline"))} />);
+    await render(<HelpRequestList own resource={resource(null, new Error("Offline"))} />);
     expect(screen.getByText("Offline")).toBeTruthy();
     expect(screen.queryByText("No help requests")).toBeNull();
   });

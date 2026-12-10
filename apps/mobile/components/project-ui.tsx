@@ -380,6 +380,22 @@ function toneColor(tone: StateTone) {
   }
 }
 
+/** The text twin of `toneColor`: darker in light mode so a state label stays readable on the page. */
+function toneTextColor(tone: StateTone) {
+  switch (tone) {
+    case "success":
+      return colors.successText;
+    case "warning":
+      return colors.warningText;
+    case "accent":
+      return colors.interactiveText;
+    case "destructive":
+      return colors.destructiveText;
+    default:
+      return colors.secondaryLabel;
+  }
+}
+
 export const TONE_SURFACE: Record<StateTone, { background: ColorValue; ink: ColorValue }> = {
   neutral: { background: colors.surface, ink: colors.label },
   success: { background: colors.successSurface, ink: colors.onSuccessSurface },
@@ -462,7 +478,7 @@ export function StateMark({
  * secondary ink, so it belongs to the page's wash instead of sitting on it. Android has no
  * translucency over the wash, so it takes the opaque surface.
  */
-export function LockedMark({ label }: { label: string }) {
+export function LockedMark({ label, showLock = true }: { label: string; showLock?: boolean }) {
   return (
     <View
       style={{
@@ -479,7 +495,14 @@ export function LockedMark({ label }: { label: string }) {
         paddingVertical: space.xxs,
       }}
     >
-      <SymbolView name="lock.fill" size={12} tintColor={colors.secondaryLabel} accessible={false} />
+      {showLock ? (
+        <SymbolView
+          name="lock.fill"
+          size={12}
+          tintColor={colors.secondaryLabel}
+          accessible={false}
+        />
+      ) : null}
       <Text numberOfLines={1} style={[type.footnote, { color: colors.secondaryLabel }]}>
         {label}
       </Text>
@@ -742,7 +765,10 @@ function MetaSegments({ segments }: { segments: MetaSegment[] }) {
             numberOfLines={1}
             style={[
               type.footnote,
-              { color: segment.tone ? toneColor(segment.tone) : ink.secondaryLabel, flexShrink: 1 },
+              {
+                color: segment.tone ? toneTextColor(segment.tone) : ink.secondaryLabel,
+                flexShrink: 1,
+              },
             ]}
           >
             {segment.text}

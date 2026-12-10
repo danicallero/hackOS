@@ -168,6 +168,22 @@ const SPECS = {
     android: () => schemeHex("#248a3d", "#30d158"),
     web: "#248a3d",
   },
+  /** State text on the plain page: the system hues are too light for 4.5:1 on a white background. */
+  successText: {
+    ios: () => iosDynamic("#1e6e32", "#30d158"),
+    android: () => schemeHex("#1e6e32", "#30d158"),
+    web: "#1e6e32",
+  },
+  warningText: {
+    ios: () => iosDynamic("#a14a00", "#ff9f0a"),
+    android: () => schemeHex("#a14a00", "#ff9f0a"),
+    web: "#a14a00",
+  },
+  destructiveText: {
+    ios: () => iosDynamic("#c20012", "#ff6961"),
+    android: () => schemeHex("#c20012", "#ff6961"),
+    web: "#c20012",
+  },
   successSurface: {
     ios: () => iosDynamic("#e8f7ed", "#10351c"),
     android: () => schemeHex("#e8f7ed", "#10351c"),

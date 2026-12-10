@@ -135,7 +135,10 @@ No project import capability or compatibility export remains.
 
 `POST /api/me/projects` creates a draft (H19; allowed while the draft phase is
 open) and `GET /api/me/projects` returns `{projects,canCreate}`. Members invite
-by email with `POST /api/me/projects/:id/invites`; the invitee answers with
+by email or an event-diary contact ID with `POST /api/me/projects/:id/invites`;
+each inviter has a limit of 10 attempts per 10 minutes and a one-minute
+cooldown per recipient across projects (429 responses include `Retry-After`).
+Successful idempotent replays do not consume the limit. The invitee answers with
 `POST /api/me/projects/:id/invites/accept|decline` and sees pending invitations
 at `GET /api/me/projects/invites`; `invitedBy` is the active inviter’s display
 name (or null), never an internal user ID. Accepting locks the project and enforces

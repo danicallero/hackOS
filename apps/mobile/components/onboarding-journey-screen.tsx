@@ -20,14 +20,7 @@ import {
   Text,
   View,
 } from "react-native";
-import Animated, {
-  FadeIn,
-  FadeInLeft,
-  FadeInRight,
-  FadeOut,
-  type SharedValue,
-  useSharedValue,
-} from "react-native-reanimated";
+import Animated, { FadeIn, FadeInLeft, FadeInRight, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityBackdrop } from "@/components/activity-hero";
 import { AuthLink } from "@/components/auth-ui";
@@ -35,7 +28,6 @@ import { DietaryFields } from "@/components/dietary-fields";
 import { DriftingSymbol } from "@/components/drifting-symbol";
 import { ErrorToast, type FormError } from "@/components/error-toast";
 import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
-import { LiquidDockRow } from "@/components/liquid-dock-row";
 import { KindOrderList } from "@/components/live-activity-kinds-screen";
 import { Section, Separator, ToggleRow } from "@/components/native-ui";
 import { categoryTitle } from "@/components/notification-settings-screen";
@@ -43,6 +35,7 @@ import { RequestFeedback } from "@/components/RequestFeedback";
 import { RsvpFields } from "@/components/rsvp-fields";
 import { SideBleed } from "@/components/side-bleed";
 import { SortableScrollLock } from "@/components/sortable-list";
+import { StepNavigationRow } from "@/components/step-navigation-row";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -137,7 +130,6 @@ export default function OnboardingJourneyScreen() {
   // -1 is the intro; the queue is fixed at entry so answered steps do not shift the progress.
   const [index, setIndex] = useState(-1);
   const [dragging, setDragging] = useState(false);
-  const split = useSharedValue(0);
   const meId = me?.id;
   // Steps already answered in this visit: going back to one must not decide it again.
   const decided = useRef(new Set<OnboardingStep>()).current;
@@ -195,7 +187,6 @@ export default function OnboardingJourneyScreen() {
   const wash = step ? WASH[step] : "talk";
   const page = {
     dragging,
-    split,
     decided,
     data,
     forward,
@@ -258,7 +249,6 @@ export default function OnboardingJourneyScreen() {
 
 const PageContext = createContext<{
   dragging: boolean;
-  split: SharedValue<number>;
   decided: Set<OnboardingStep>;
   data: StepData;
   forward: boolean;
@@ -348,8 +338,7 @@ function Dock({
         <AuthLink key={link.label} role="button" {...link} />
       ))}
       {primary && page ? (
-        <LiquidDockRow
-          split={page.split}
+        <StepNavigationRow
           secondary={secondary}
           back={back ? { label: t("back"), onPress: back } : undefined}
           primary={primary}

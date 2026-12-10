@@ -1,6 +1,30 @@
 jest.mock("./directory", () => ({ apiImageSource: (uri: string) => ({ uri }) }));
 
-import { createTintCache } from "./image-tint";
+import { renderHook, waitFor } from "@testing-library/react-native";
+import { clearImageTints, createTintCache, getCachedImageTint, useImageBleed } from "./image-tint";
+
+it.each([
+  ['<svg xmlns="http://www.w3.org/2000/svg"><path fill="#e30613"/></svg>', "#e30613"],
+  ['<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg>', null],
+])("insets vector SVGs when their edges cannot be measured", async (svg, color) => {
+  clearImageTints();
+  const bytes = Uint8Array.from(svg, (char) => char.charCodeAt(0));
+  const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue({
+    ok: true,
+    arrayBuffer: async () => bytes.buffer,
+  } as Response);
+  try {
+    const uri = `https://logo.test/${color ?? "plain"}.svg`;
+    const { result, unmount } = await renderHook(() => useImageBleed(uri));
+    expect(result.current).toBe(true);
+    await waitFor(() => expect(getCachedImageTint(uri)).toBe(color));
+    expect(result.current).toBe(true);
+    await unmount();
+  } finally {
+    fetchSpy.mockRestore();
+    clearImageTints();
+  }
+});
 
 describe("tint cache", () => {
   const flush = () => new Promise((resolve) => setImmediate(resolve));

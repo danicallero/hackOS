@@ -1,8 +1,7 @@
 import Stack from "expo-router/stack";
 import { useState } from "react";
-import { Platform, Text, View } from "react-native";
+import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { GlassView } from "@/components/glass-view";
 import {
   type RevealController,
   RevealOverlay,
@@ -10,14 +9,13 @@ import {
   useToolbarRevealButton,
   WalletCircle,
 } from "@/components/reveal-overlay";
+import { RolePill } from "@/components/role-pill";
 import WalletScreen from "@/components/wallet-screen";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
+import { iconForRole } from "@/lib/role-filters";
 import { isPadIdiom } from "@/lib/tabs";
-import { ACCOUNT_WALLET_BUTTON_SIZE, accountWalletChrome } from "@/lib/wallet-reveal";
-import { colors } from "@/theme/colors";
-import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
-import { radius, type } from "@/theme/tokens";
+import { accountWalletChrome } from "@/lib/wallet-reveal";
 
 export type AccountWalletController = RevealController;
 
@@ -85,29 +83,12 @@ export function WalletReveal({
       toolbar={toolbar}
       accessory={
         dark && me ? (
-          <GlassView
+          <RolePill
+            accessibilityLabel={`${t("walletHolderRole")}: ${me.visibleRoleName ?? t("roleUnassigned")}`}
             colorScheme="dark"
-            glassEffectStyle="regular"
-            style={{
-              borderRadius: radius.full,
-              height: ACCOUNT_WALLET_BUTTON_SIZE,
-              justifyContent: "center",
-              paddingHorizontal: 18,
-            }}
-          >
-            <Text
-              numberOfLines={1}
-              accessibilityLabel={`${t("walletHolderRole")}: ${me.visibleRoleName ?? t("roleUnassigned")}`}
-              maxFontSizeMultiplier={CHROME_MAX_FONT_SIZE_MULTIPLIER}
-              style={{
-                color: colors.onStage,
-                fontSize: type.subhead.fontSize,
-                fontWeight: "600",
-              }}
-            >
-              {me.visibleRoleName ?? t("roleUnassigned")}
-            </Text>
-          </GlassView>
+            icon={iconForRole(me.visibleRoleName ?? null)}
+            label={me.visibleRoleName ?? t("roleUnassigned")}
+          />
         ) : null
       }
     >

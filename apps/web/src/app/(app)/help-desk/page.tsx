@@ -16,21 +16,18 @@ import type { HelpRequest } from "./model";
 import { RequestTable } from "./request-list";
 import { HelpdeskError, HelpdeskLoading, useHelpdesk } from "./shared";
 
-type RequestView = "mine" | "open" | "claims";
-const VIEW_PATH: Record<RequestView, string> = {
-  mine: "/api/helpdesk/requests/mine",
-  open: "/api/helpdesk/inbox?scope=open",
-  claims: "/api/helpdesk/inbox?scope=mine",
-};
+type RequestView = "help" | "mine";
+const MINE_PATH = "/api/helpdesk/requests/mine";
+const OPEN_PATH = "/api/helpdesk/inbox?scope=open";
+const TEAM_PATH = "/api/helpdesk/inbox?scope=team";
 const VIEW_LABEL: Record<RequestView, MessageKey> = {
+  help: "helpDeskHelpView",
   mine: "helpDeskRequests",
-  open: "helpDeskOpenRequests",
-  claims: "helpDeskAssigned",
 };
 
 /** H64-H66: one personal workflow, also served at the published requests/inbox URLs. */
 export default function HelpdeskPage() {
-  const { can, canAny } = useSessionContext();
+  const { can, canAny, me } = useSessionContext();
   const { t } = useLocale();
   const pathname = usePathname();
   const profile = useOwnHelperProfile();
@@ -42,21 +39,55 @@ export default function HelpdeskPage() {
   const canRequest = can(CAPABILITIES.HELPDESK_REQUEST);
   const helper = can(CAPABILITIES.HELPDESK_OFFER) && profile.data?.eligible === true;
   const views: RequestView[] = [
+    ...(helper ? (["help"] as const) : []),
     ...(canRequest ? (["mine"] as const) : []),
-    ...(helper ? (["open", "claims"] as const) : []),
   ];
-  const defaultView = pathname === "/help-desk/inbox" && helper ? "open" : (views[0] ?? "mine");
+  const defaultView =
+    pathname === "/help-desk/requests" && canRequest ? "mine" : (views[0] ?? "mine");
   const { tab, setTab } = useUrlTab({
     values: views,
     defaultValue: defaultView,
-    aliases: { assigned: "claims" },
+    aliases: { open: "help", claims: "help", assigned: "help" },
   });
   const view = views.includes(tab) ? tab : views[0];
-  const resource = useHelpdesk<{ requests: HelpRequest[] }>(
-    ["home", view ?? "none"],
-    VIEW_PATH[view ?? "mine"],
-    allowed && !!view,
+  const mine = useHelpdesk<{ requests: HelpRequest[] }>(
+    ["home", "mine"],
+    MINE_PATH,
+    allowed && canRequest,
   );
+  const open = useHelpdesk<{ requests: HelpRequest[] }>(
+    ["home", "open"],
+    OPEN_PATH,
+    allowed && helper,
+  );
+  const team = useHelpdesk<{ requests: HelpRequest[] }>(
+    ["home", "team"],
+    TEAM_PATH,
+    allowed && helper,
+  );
+  // Claimed first, then the waiting queue, then what was closed: the order of the mobile view.
+  const resource =
+    view === "help"
+      ? {
+          data:
+            open.data && team.data
+              ? {
+                  requests: [
+                    ...team.data.requests.filter((request) => request.status === "claimed"),
+                    ...open.data.requests,
+                    ...team.data.requests.filter((request) => request.status !== "claimed"),
+                  ],
+                }
+              : null,
+          loading: open.loading || team.loading,
+          error: open.error ?? team.error,
+          stale: open.stale || team.stale,
+          refetch: () => {
+            open.refetch();
+            team.refetch();
+          },
+        }
+      : mine;
   if (!allowed) return <AccessDenied ask={t("noAccessTitle")} />;
   const scopeTabs =
     views.length > 1 ? (
@@ -79,10 +110,11 @@ export default function HelpdeskPage() {
           key={view}
           returnHref={`${pathname}?tab=${view}`}
           audience={view === "mine" ? "requester" : "helper"}
+          meId={view === "help" ? me?.id : undefined}
           scope={scopeTabs}
           requests={resource.data.requests}
           reload={resource.refetch}
-          onClaimed={() => setTab("claims")}
+          onClaimed={resource.refetch}
         />
       ) : null}
     </div>

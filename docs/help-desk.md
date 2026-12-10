@@ -145,6 +145,10 @@ Each notified helper gets a `help_request_recipients` row and one inbox +
 push notice (category `helpdesk`, email never). Helpers see every open
 request in `GET /api/helpdesk/inbox?scope=open` in first-come, first-served
 order (`queued_at`, then id); `viewer.notified` marks the ones routed to them.
+`scope=team` lists every claimed or resolved request of the edition whoever
+claimed it (claimed first, then most recent; a challenge-limited helper only
+sees their challenges plus their own claims), so all mentors see what is
+covered and what was closed; `scope=mine` stays the caller's own claims.
 Open requests carry `queuedAt` and `queuePosition` (1-based among all open
 requests).
 
