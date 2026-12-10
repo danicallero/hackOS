@@ -314,16 +314,14 @@ export type RequestSort = "newest" | "oldest";
 export interface RequestFilters {
   statuses: HelpRequest["status"][];
   challengeIds: number[];
-  /** A helper's id: keeps open requests and only the claimed or resolved ones that helper handled. */
+  /** A helper's id: keeps only requests claimed or resolved by that helper. */
   handledBy?: number | null;
 }
 
 export function filterRequests(requests: HelpRequest[], filters: RequestFilters): HelpRequest[] {
   return requests.filter(
     (request) =>
-      (filters.handledBy == null ||
-        request.status === "open" ||
-        request.claim?.helper?.userId === filters.handledBy) &&
+      (filters.handledBy == null || request.claim?.helper?.userId === filters.handledBy) &&
       (filters.statuses.length === 0 || filters.statuses.includes(request.status)) &&
       (filters.challengeIds.length === 0 ||
         (request.challenge !== null && filters.challengeIds.includes(request.challenge.id))),

@@ -1300,7 +1300,7 @@
   "helpGroupStatus": "By status",
   "helpGroupChallenge": "By challenge",
   "helpFilterStatus": "Status",
-  "helpFilterMineOnly": "Only mine",
+  "helpFilterMineOnly": "Claimed by me",
   "helpPosition": "Position",
   "networkingPreviewExit": "Exit preview",
   "peopleSortName": "Name",

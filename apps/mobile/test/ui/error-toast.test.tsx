@@ -1,10 +1,12 @@
 jest.mock("@/lib/auth-client", () => ({ authClient: {} }));
 
 import { act, fireEvent, screen } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import { ErrorToastHost } from "@/components/error-toast-host";
 import { ApiError } from "@/lib/api";
 import { currentError, resetErrorToast, showError } from "@/lib/error-toast";
 import { showFailure } from "@/lib/show-failure";
+import { colors } from "@/theme";
 import { renderMobile } from "./render";
 
 beforeEach(() => {
@@ -21,6 +23,9 @@ describe("ErrorToastHost (H55)", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     await act(async () => showError("couldNotSave"));
     expect(screen.getByText("couldNotSave")).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByRole("alert").props.style)).toEqual(
+      expect.objectContaining({ backgroundColor: colors.destructiveFill }),
+    );
     expect(screen.queryByText("Retry")).toBeNull();
     await act(async () => jest.advanceTimersByTime(5000));
     expect(screen.queryByText("couldNotSave")).toBeNull();
