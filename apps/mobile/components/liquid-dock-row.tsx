@@ -9,14 +9,13 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from "react-native-reanimated";
-import Svg, { Path, Text as SvgText } from "react-native-svg";
+import Svg, { Path } from "react-native-svg";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { colors, space, type } from "@/theme";
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
-const AnimatedSvgText = Animated.createAnimatedComponent(SvgText);
 
 const HEIGHT = 54;
 const RADIUS = HEIGHT / 2;
@@ -88,7 +87,6 @@ export function LiquidDockRow({
     );
   };
   const shape = useAnimatedProps(() => ({ d: drop(start(), width, split.value) }));
-  const labelPosition = useAnimatedProps(() => ({ x: (width + start()) / 2 }));
   const restSecond = apart ? SPLIT : 0;
   // Keep the touch target and its label centred in the moving capsule, including
   // while the back or secondary button separates from it.
@@ -110,18 +108,6 @@ export function LiquidDockRow({
       {width > 0 ? (
         <Svg pointerEvents="none" width={width} height={HEIGHT} style={StyleSheet.absoluteFill}>
           <AnimatedPath animatedProps={shape} fill={colors.onBackdrop as string} />
-          <AnimatedSvgText
-            animatedProps={labelPosition}
-            x={(width + (apart ? SPLIT : 0) + (secondary ? ASIDE + GAP : 0)) / 2}
-            y={RADIUS}
-            alignmentBaseline="central"
-            textAnchor="middle"
-            fill={ink as string}
-            fontSize={type.callout.fontSize}
-            fontWeight="700"
-          >
-            {primary.label}
-          </AnimatedSvgText>
         </Svg>
       ) : null}
       {secondary ? (
@@ -169,6 +155,8 @@ export function LiquidDockRow({
           onPress={primary.onPress}
           style={{
             alignItems: "center",
+            backgroundColor: colors.onBackdrop,
+            borderRadius: RADIUS,
             flex: 1,
             justifyContent: "center",
             paddingHorizontal: space.xl,
@@ -179,6 +167,13 @@ export function LiquidDockRow({
               <AppActivityIndicator color={ink} />
             </View>
           ) : null}
+          <Text
+            adjustsFontSizeToFit
+            numberOfLines={1}
+            style={{ color: ink, fontSize: type.callout.fontSize, fontWeight: "700" }}
+          >
+            {primary.label}
+          </Text>
         </PressableFeedback>
       </Animated.View>
       {back ? (
