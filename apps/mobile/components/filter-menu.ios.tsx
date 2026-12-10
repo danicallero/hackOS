@@ -6,6 +6,9 @@ import { GlassView } from "@/components/glass-view";
 import { SymbolView } from "@/components/symbol";
 import { colors } from "@/theme/colors";
 
+const symbolName = (icon: FilterMenuProps["items"][number]["icon"]) =>
+  typeof icon === "string" ? icon : undefined;
+
 export function FilterMenu({
   items,
   accessibilityLabel,
@@ -27,7 +30,7 @@ export function FilterMenu({
       <Toggle
         key={item.id}
         label={item.label}
-        systemImage={typeof item.icon === "string" ? item.icon : undefined}
+        systemImage={symbolName(item.icon)}
         isOn={item.selected}
         onIsOnChange={() => onSelect(item.id)}
         modifiers={[menuActionDismissBehavior("disabled")]}
@@ -41,7 +44,9 @@ export function FilterMenu({
         <Menu
           key={name}
           label={name}
-          systemImage={rows.find((item) => item.submenu === name && item.submenuIcon)?.submenuIcon}
+          systemImage={symbolName(
+            rows.find((item) => item.submenu === name && item.submenuIcon)?.submenuIcon,
+          )}
         >
           {renderItems(rows.filter((item) => item.submenu === name))}
         </Menu>
