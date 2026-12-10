@@ -1302,5 +1302,12 @@
   "helpFilterStatus": "Estado",
   "helpFilterMineOnly": "Só as miñas",
   "helpPosition": "Posición",
-  "networkingPreviewExit": "Saír da vista previa"
+  "networkingPreviewExit": "Saír da vista previa",
+  "peopleSortName": "Nome",
+  "peopleSortEmail": "Correo",
+  "peopleSortAsc": "Ascendente",
+  "peopleSortDesc": "Descendente",
+  "peopleGroupRole": "Rol",
+  "peopleGroupNone": "Sen agrupar",
+  "peopleFilterRole": "Rol"
 }

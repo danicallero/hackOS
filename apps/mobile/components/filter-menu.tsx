@@ -18,6 +18,8 @@ export interface FilterMenuProps {
     /** Symbol of the submenu row; it becomes a checkmark while any row of the submenu is selected. */
     submenuIcon?: SymbolViewProps["name"];
     marksSelection?: boolean;
+    /** Picking this row dismisses the menu; by default it stays open for further toggles. */
+    closes?: boolean;
   }>;
   colorScheme?: GlassViewProps["colorScheme"];
   /** Use the surrounding native toolbar background instead of adding another surface. */

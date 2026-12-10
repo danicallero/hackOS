@@ -30,7 +30,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { OfflineNotice } from "@/components/status-notice";
 import { SymbolView } from "@/components/symbol";
-import { useLocale } from "@/lib/i18n";
+import { type MessageKey, useLocale } from "@/lib/i18n";
 import { prefetchImageTint } from "@/lib/image-tint";
 import { emitManualActivityScan } from "@/lib/manual-activity-scan";
 import { safeBack } from "@/lib/navigation";
@@ -54,6 +54,21 @@ import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { colors, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { useOperatorListColumn } from "@/theme/layout-screens";
+
+type PeopleSort = "name:asc" | "name:desc" | "email:asc" | "email:desc";
+
+const SORT_FIELDS = [
+  ["name", "peopleSortName", "textformat"],
+  ["email", "peopleSortEmail", "envelope"],
+] as const satisfies readonly (readonly [string, MessageKey, string])[];
+const SORT_DIRECTIONS = [
+  ["asc", "peopleSortAsc", "arrow.down"],
+  ["desc", "peopleSortDesc", "arrow.up"],
+] as const satisfies readonly (readonly [string, MessageKey, string])[];
+
+type DirectoryRow = ScannerPerson | { header: string };
+
+const isHeaderRow = (row: DirectoryRow | undefined): boolean => !!row && "header" in row;
 
 /**
  * The people finder. As a route it owns its native header. `embedded` (inside
@@ -92,6 +107,8 @@ export function PeopleDirectoryScreen({
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [selectedRoles, setSelectedRoles] = useState<string[]>([]);
+  const [sort, setSort] = useState<PeopleSort>("name:asc");
+  const [groupByRole, setGroupByRole] = useState(false);
   const [people, setPeople] = useState<ScannerPerson[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
@@ -107,7 +124,7 @@ export function PeopleDirectoryScreen({
   const showInlineListTitle = !nativeHeader && (embedded || (usesListTitle && glassAvailable));
   const ownHeader = !nativeHeader && (embedded || !glassAvailable);
   const tabBarBottomInset = useRouterTabBarScrollBottomInset();
-  const listRef = useRef<FlatList<ScannerPerson>>(null);
+  const listRef = useRef<FlatList<DirectoryRow>>(null);
   const scrollY = useSharedValue(0);
   const titleFade = useDerivedValue(() => collapseProgress(scrollY.get()));
   const scrollHandler = useAnimatedScrollHandler((event) => {
@@ -125,38 +142,81 @@ export function PeopleDirectoryScreen({
     return [{ value: "all" as const, label: t("roleAll"), icon: ROLE_FILTER_ALL_ICON }, ...options];
   }, [directory, t]);
 
-  const selectRole = useCallback((id: string) => {
+  const selectFilter = useCallback((id: string) => {
+    if (id.startsWith("sort:")) return setSort(id.slice(5) as PeopleSort);
+    if (id === "group:none" || id === "group:role") return setGroupByRole(id === "group:role");
+    const role = id.slice("role:".length);
     setSelectedRoles((current) =>
       id === "all"
         ? []
-        : current.includes(id)
-          ? current.filter((role) => role !== id)
-          : [...current, id],
+        : current.includes(role)
+          ? current.filter((value) => value !== role)
+          : [...current, role],
     );
   }, []);
   const filterItems = useMemo(
-    () =>
-      roleFilters.map((filter) => ({
-        id: filter.value,
-        label: filter.label,
-        icon: filter.icon,
-        selected:
-          filter.value === "all"
-            ? selectedRoles.length === 0
-            : selectedRoles.includes(filter.value),
-      })),
-    [roleFilters, selectedRoles],
+    () => [
+      {
+        id: "group:none",
+        label: t("peopleGroupNone"),
+        icon: "list.bullet" as const,
+        section: t("helpGroup"),
+        choice: true,
+        selected: !groupByRole,
+      },
+      {
+        id: "group:role",
+        label: t("peopleGroupRole"),
+        icon: "person.2" as const,
+        section: t("helpGroup"),
+        choice: true,
+        selected: groupByRole,
+      },
+      ...SORT_FIELDS.flatMap(([field, fieldKey, fieldIcon]) =>
+        SORT_DIRECTIONS.map(([direction, directionKey, icon]) => ({
+          id: `sort:${field}:${direction}`,
+          label: t(directionKey),
+          icon,
+          section: t("helpSort"),
+          submenu: t(fieldKey),
+          submenuIcon: fieldIcon,
+          closes: true,
+          selected: sort === `${field}:${direction}`,
+        })),
+      ),
+      ...roleFilters.map((filter) =>
+        filter.value === "all"
+          ? {
+              id: "all",
+              label: filter.label,
+              icon: filter.icon,
+              section: t("scheduleFilter"),
+              selected: selectedRoles.length === 0,
+            }
+          : {
+              id: `role:${filter.value}`,
+              label: filter.label,
+              icon: filter.icon,
+              section: t("scheduleFilter"),
+              submenu: t("peopleFilterRole"),
+              submenuIcon: "person.2" as const,
+              marksSelection: true,
+              selected: selectedRoles.includes(filter.value),
+            },
+      ),
+    ],
+    [groupByRole, roleFilters, selectedRoles, sort, t],
   );
   const filterMenu = useMemo(
     () => (
       <FilterMenu
         accessibilityLabel={t("scannerFilterGroups")}
-        active={selectedRoles.length > 0}
+        active={selectedRoles.length > 0 || sort !== "name:asc" || groupByRole}
         items={filterItems}
-        onSelect={selectRole}
+        onSelect={selectFilter}
       />
     ),
-    [filterItems, selectRole, selectedRoles.length, t],
+    [filterItems, groupByRole, selectFilter, selectedRoles.length, sort, t],
   );
 
   // The same filter as a real bar item, for the pane's native stack.
@@ -164,11 +224,11 @@ export function PeopleDirectoryScreen({
     () =>
       filterMenuBarItem({
         accessibilityLabel: t("scannerFilterGroups"),
-        active: selectedRoles.length > 0,
-        onSelect: selectRole,
+        active: selectedRoles.length > 0 || sort !== "name:asc" || groupByRole,
+        onSelect: selectFilter,
         rows: filterItems,
       }),
-    [filterItems, selectRole, selectedRoles.length, t],
+    [filterItems, groupByRole, selectFilter, selectedRoles.length, sort, t],
   );
 
   const load = useCallback(async () => {
@@ -312,6 +372,23 @@ export function PeopleDirectoryScreen({
     });
   }, [directory, query, selectedRoles, activityId, requireBadge, t]);
 
+  const rows = useMemo<DirectoryRow[]>(() => {
+    const key = (person: ScannerPerson) =>
+      sort.startsWith("email")
+        ? person.email
+        : [person.name, person.surname].filter(Boolean).join(" ") || person.email;
+    const direction = sort.endsWith("desc") ? -1 : 1;
+    const byKey = [...filtered].sort((a, b) => direction * key(a).localeCompare(key(b)));
+    if (!groupByRole) return byKey;
+    const roles = [...new Set(byKey.map((person) => roleDisplayName(person.role, t)))].sort(
+      (a, b) => a.localeCompare(b),
+    );
+    return roles.flatMap((role) => [
+      { header: role },
+      ...byKey.filter((person) => roleDisplayName(person.role, t) === role),
+    ]);
+  }, [filtered, groupByRole, sort, t]);
+
   const beginNavigation = useNavigationOnce();
   const openPerson = useCallback(
     (person: ScannerPerson) => {
@@ -351,9 +428,24 @@ export function PeopleDirectoryScreen({
   );
 
   const renderPersonRow = useCallback(
-    ({ item }: { item: ScannerPerson }) => (
-      <PersonRow gutter={listColumn.paddingHorizontal} person={item} onPress={openPerson} />
-    ),
+    ({ item }: { item: DirectoryRow }) =>
+      "header" in item ? (
+        <Text
+          accessibilityRole="header"
+          style={{
+            color: colors.secondaryLabel,
+            fontSize: type.footnote.fontSize,
+            fontWeight: "600",
+            paddingBottom: 6,
+            paddingHorizontal: listColumn.paddingHorizontal,
+            paddingTop: 16,
+          }}
+        >
+          {item.header}
+        </Text>
+      ) : (
+        <PersonRow gutter={listColumn.paddingHorizontal} person={item} onPress={openPerson} />
+      ),
     [listColumn.paddingHorizontal, openPerson],
   );
 
@@ -422,9 +514,13 @@ export function PeopleDirectoryScreen({
         flexGrow: 1,
         paddingBottom: Math.max(32, tabBarBottomInset + 16),
       }}
-      data={filtered}
-      keyExtractor={(person) => String(person.userId)}
-      ItemSeparatorComponent={() => <Separator inset={listColumn.paddingHorizontal + 52} />}
+      data={rows}
+      keyExtractor={(row) => ("header" in row ? `role:${row.header}` : String(row.userId))}
+      ItemSeparatorComponent={({ leadingItem, trailingItem }) =>
+        isHeaderRow(leadingItem) || isHeaderRow(trailingItem) ? null : (
+          <Separator inset={listColumn.paddingHorizontal + 52} />
+        )
+      }
       initialNumToRender={12}
       maxToRenderPerBatch={8}
       windowSize={7}

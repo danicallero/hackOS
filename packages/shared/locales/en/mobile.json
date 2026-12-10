@@ -1302,5 +1302,12 @@
   "helpFilterStatus": "Status",
   "helpFilterMineOnly": "Only mine",
   "helpPosition": "Position",
-  "networkingPreviewExit": "Exit preview"
+  "networkingPreviewExit": "Exit preview",
+  "peopleSortName": "Name",
+  "peopleSortEmail": "Email",
+  "peopleSortAsc": "Ascending",
+  "peopleSortDesc": "Descending",
+  "peopleGroupRole": "Role",
+  "peopleGroupNone": "Ungrouped",
+  "peopleFilterRole": "Role"
 }

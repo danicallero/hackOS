@@ -33,7 +33,7 @@ export function FilterMenu({
         systemImage={symbolName(item.icon)}
         isOn={item.selected}
         onIsOnChange={() => onSelect(item.id)}
-        modifiers={[menuActionDismissBehavior("disabled")]}
+        modifiers={item.closes ? [] : [menuActionDismissBehavior("disabled")]}
       />
     ));
   const submenuSymbol = (rows: FilterMenuProps["items"], name: string) => {
