@@ -139,7 +139,7 @@ export async function createVerificationReminderLink(
  * off-site after they click the emailed link.
  */
 function isSafeReturnPath(path: string): boolean {
-  return path.startsWith("/") && !path.startsWith("//");
+  return path.startsWith("/") && !path.startsWith("//") && !/[\\\p{Cc}]/u.test(path);
 }
 
 /**

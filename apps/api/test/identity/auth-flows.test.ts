@@ -815,11 +815,15 @@ describe("#188 return-path continuity", () => {
     expect(callbackURL).toContain("/verify-email?verified=1&next=%2Fmy-applications%2F5");
   });
 
-  it("rejects an absolute-URL `next` and falls back to the default destination (same-origin guard)", async () => {
+  it.each([
+    "https://evil.example.com/steal",
+    "/\\evil.example.com/steal",
+    "/\t/evil.example.com/steal",
+  ])("rejects unsafe callback %s", async (unsafeCallback) => {
     const a = await getApp();
     await signUp(a, {
       email: "evil-signup@example.com",
-      callbackURL: "https://evil.example.com/steal",
+      callbackURL: unsafeCallback,
     });
 
     const { pool } = await import("../../src/db/pool.js");

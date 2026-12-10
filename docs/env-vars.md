@@ -182,11 +182,17 @@ s3.hackudc.com {
         method GET HEAD
     }
     handle @public-logos {
+        header Content-Security-Policy "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:"
+        header X-Content-Type-Options "nosniff"
         reverse_proxy <ip-incus-del-lxc-hackos>:9000
     }
     respond 403
 }
 ```
+
+The ingress headers above restrict active content when an SVG logo is opened
+directly, including previously uploaded logos. Apply them to the live ingress;
+updating this example alone does not change a deployed proxy.
 
 The Compose runtime publishes only MinIO's S3 API through
 `S3_PUBLISH_PORT`; the console remains disabled. `S3_PUBLIC_URL` does not

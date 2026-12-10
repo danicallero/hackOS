@@ -17,6 +17,8 @@ describe("csvField", () => {
     expect(csvField("=SUM(A1)")).toBe("'=SUM(A1)");
     expect(csvField("@cmd")).toBe("'@cmd");
     expect(csvField("+1")).toBe("'+1");
+    expect(csvField("  =SUM(A1)")).toBe("'  =SUM(A1)");
+    expect(csvField("\t=SUM(A1)")).toBe("'\t=SUM(A1)");
     expect(csvField('=1,"x"')).toBe('"\'=1,""x"""');
   });
 });
