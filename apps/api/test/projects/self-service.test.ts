@@ -298,6 +298,63 @@ describe("POST /api/me/projects/:id/invites (H19/H20)", () => {
     );
     expect(rows[0].n).toBe(1);
   });
+
+  it("enforces the recipient cooldown across email and contact IDs, and retries a throttled key", async () => {
+    const server = await getApp();
+    const owner = await createUser();
+    const invitee = await createUser({ email: "cooldown@test.local" });
+    await admitParticipant(invitee);
+    await pool.query(`INSERT INTO diary_entries(owner_id,target_user_id) VALUES($1,$2)`, [
+      owner,
+      invitee,
+    ]);
+    const repoId = await seedRepo("Team", [owner]);
+    await setHackingWindow(true);
+    const url = `/api/me/projects/${repoId}/invites`;
+    const first = await server.inject({
+      method: "POST",
+      url,
+      headers: asUser(owner),
+      payload: { email: "cooldown@test.local" },
+    });
+    expect(first.statusCode).toBe(200);
+
+    const key = crypto.randomUUID();
+    const request = {
+      method: "POST" as const,
+      url,
+      headers: { ...asUser(owner), "idempotency-key": key },
+      payload: { userId: invitee },
+    };
+    const blocked = await server.inject(request);
+    expect(blocked.statusCode).toBe(429);
+    expect(Number(blocked.headers["retry-after"])).toBeGreaterThan(0);
+
+    // Simulate expiry without a minute-long test: a 429 must not poison the
+    // idempotency key, so retrying the original request can now succeed.
+    const { valkey } = await import("../../src/lib/valkey.js");
+    await valkey.del(`ratelimit:project-invite-recipient:${owner}:${invitee}`);
+    expect((await server.inject(request)).statusCode).toBe(200);
+  });
+
+  it("limits each inviter to ten invitation attempts per ten minutes", async () => {
+    const server = await getApp();
+    const owner = await createUser();
+    const repoId = await seedRepo("Team", [owner]);
+    await setHackingWindow(true);
+    const request = {
+      method: "POST" as const,
+      url: `/api/me/projects/${repoId}/invites`,
+      headers: asUser(owner),
+      payload: { email: "unknown@test.local" },
+    };
+    for (let i = 0; i < 10; i++) {
+      expect((await server.inject(request)).statusCode).toBe(404);
+    }
+    const blocked = await server.inject(request);
+    expect(blocked.statusCode).toBe(429);
+    expect(Number(blocked.headers["retry-after"])).toBeGreaterThan(0);
+  });
 });
 
 describe("POST /api/me/projects/invites/:id/accept|decline (H19/H20)", () => {

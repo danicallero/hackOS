@@ -169,6 +169,9 @@ below.
   role set grants event access. A full snapshot
   is deliberate: badge-history values have no individual timestamp, and a
   complete replacement guarantees convergence after any missed refresh.
+  The device keeps that snapshot in its encrypted, account-scoped SQLite cache;
+  identical roster content is not rewritten just because its generation time
+  changed. The snapshot includes eligible staff and non-staff accounts alike.
   Accounts in `removal_pending` and deleted/anonymized accounts (H54,
   `users.account_state`) are excluded, so an erased profile never syncs to a
   scanner and never resolves through
@@ -598,7 +601,7 @@ left app gets the column on its left edge while its safe-area insets stay 0, so 
 collapse uses the island region as its morph target (it sits in the side column on a foldable
 iPhone, not at the top center). `lib/fold-region.ts` has `useDivisionRegion()` and `AdaptiveFrame` spans both pages of a vertical fold (book pose) and Schedule and Gallery put the list before the crease and the detail after it (`bookCrease()`, `listDetailLayout(..., crease)`). The list pane's width glides to the crease with `useAnimatedPaneWidth` (`lib/use-animated-pane-width.ts`, `motion.duration.base`, no animation on first render, a snap under reduced motion) in Schedule, Activities, Scanner and Gallery, instead of jumping. In every two-pane screen the detail pane starts after the crease (`marginLeft: gutter`, then the divider hairline), so the crease reads as the hinge in page colour and the activity wash begins exactly at the hairline; without a crease the gutter is 0 and the panes touch. A horizontal
 
-Full-bleed backdrops (sign-in, update required, onboarding) draw through `SideBleed`, which runs the wash under the system's side column (a folded Duo's hinge bar) and overshoots so the window clips it; `AdaptiveFrame` and `withSheetFrame` take `fill` so those screens skip the readable-width cap and the wash reaches every edge. The Schedule detail pane's wash and category mark span the whole pane while its text stays in a 760 dp column, and its scrolled title sits on the soft `TopEdgeBlur`. Sheet routes (`/form-sheet`, `/glass-sheet`) inset their content from the side column in `NativeFormSheetScreen` and mark it with `SideInsetsAppliedContext`, so floating controls inside do not offset twice; content sheets stay compact cards on every window (`SHEET_SIZE` in `lib/navigation.ts`: only creators and editors are whole-screen), so a wide window never stretches a few options; the whole-screen `/form-screen` card bleeds under the column, drops its own top radius once it rests (the display's corners clip it), centres its grabber on the area the column leaves (`immersiveHeaderFrame`) and its forms pad by `useSideInsets`, with floating controls placed at `useCardChromeTop` (status bar plus a corner allowance beside a side column). `LiquidDockRow` places labels at their resting position and slides them by transform only.
+Full-bleed backdrops (sign-in, update required, onboarding) draw through `SideBleed`, which runs the wash under the system's side column (a folded Duo's hinge bar) and overshoots so the window clips it; `AdaptiveFrame` and `withSheetFrame` take `fill` so those screens skip the readable-width cap and the wash reaches every edge. The Schedule detail pane's wash and category mark span the whole pane while its text stays in a 760 dp column, and its scrolled title sits on the soft `TopEdgeBlur`. Sheet routes (`/form-sheet`, `/glass-sheet`) inset their content from the side column in `NativeFormSheetScreen` and mark it with `SideInsetsAppliedContext`, so floating controls inside do not offset twice; content sheets stay compact cards on every window (`SHEET_SIZE` in `lib/navigation.ts`: only creators and editors are whole-screen), so a wide window never stretches a few options; the whole-screen `/form-screen` card bleeds under the column, drops its own top radius once it rests (the display's corners clip it), centres its grabber on the area the column leaves (`immersiveHeaderFrame`) and its forms pad by `useSideInsets`, with floating controls placed at `useCardChromeTop` (status bar plus a corner allowance beside a side column). `StepNavigationRow` keeps each button independent and centers the primary label inside its pressable area, including while busy; the primary button fills the row when there is no back button.
 fold (laptop or tabletop) is not avoided: the whole display stays available so lists scroll to the real bottom edge. Schedule and Gallery
 show list and detail side by side on expanded windows (840 dp and up). The module is a native dependency: it needs a
 rebuilt development client, and without it every call reports "no region".
@@ -781,7 +784,7 @@ company (logo, name, website), description, public evaluation criteria and
 prizes from `GET /api/public/challenges`, plus a Projects row to the filtered
 gallery only once the gallery answers with projects for it (it is 403 before
 publication). A company's challenges open the same brief from the company page. Each project on a profile opens its page;
-the server decides who may read it. Company pages (`companies/[id]`) and person profiles open from a logo or avatar with the iOS zoom transition (`Link.AppleZoom` in `avatar-row.tsx` and the company rows; the profile's own logo/avatar is the `Link.AppleZoomTarget`): swipe from the edge or pull down to zoom back, and there is no grabber because they are pushed screens, not sheets. They draw their own bar: a soft blur once content passes under it, and the name beside the back button, on a wash of the page's ground, once the large name has scrolled away. The photo or logo colors the whole page. A company's page puts the logo, the favorite star and the website button on one line with the name under them (the star follows the name into the bar on glass; companies take no note here), then description, representatives, challenges and activities under the logo's blurred cover (page pieces: [`DESIGN.md` §12](./DESIGN.md#12-mobile-specifics)). A person's page reads the same however it is opened (contact, activity or help request), with the helper's availability whenever the help desk lets the reader see it: companies and talks first (upcoming before past, three at most with See all opening the rest in a glass sheet), then availability, categories (four, the rest in a glass sheet) and projects, each with its challenges under the company's logo. On a project, a team member who is one of the reader's contacts opens their profile (H18, #935). The challenge filter is the native filter menu (multi-select, kept open while choosing; the glass toolbar button is the only filter control) so it scales past a dozen challenges.
+the server decides who may read it. Company pages (`companies/[id]`) and person profiles open from a logo or avatar with the iOS zoom transition (`Link.AppleZoom` in `avatar-row.tsx` and the company rows; the profile's own logo/avatar is the `Link.AppleZoomTarget`): swipe from the edge or pull down to zoom back, and there is no grabber because they are pushed screens, not sheets. They draw their own bar: a soft blur once content passes under it, and the name beside the back button, on a wash of the page's ground, once the large name has scrolled away. The photo or logo colors the whole page. A company's page puts the logo, the favorite star and the website button on one line with the name under them (the star follows the name into the bar on glass; companies take no note here), then description, representatives, challenges and activities under the logo's blurred cover (page pieces: [`DESIGN.md` §12](./DESIGN.md#12-mobile-specifics)). A person's page reads the same however it is opened (contact, activity or help request), with the helper's availability whenever the help desk lets the reader see it: companies and talks first (upcoming before past, three at most with See all opening the rest in a glass sheet), then availability, categories (four, the rest in a glass sheet) and projects, each with its challenges under the company's logo. On a project, a team member who is one of the reader's contacts opens their profile (H18, #935). The challenge filter is the native filter menu (multi-select, kept open while choosing; the glass toolbar button is the only filter control) so it scales past a dozen challenges. The gallery presents projects in one list without grouping by their first challenge. Project reading and editing views offer the stable web project link in their action tiles only when the submitted project is accessible without signing in. The destination uses `EXPO_PUBLIC_EVENT_WEBSITE_URL`. A native rebuild is required after adding `expo-clipboard`.
 
 Several projects list as one grouped row section (name, draft/submitted,
 chevron); the editor lists the chosen challenges (mandatory ones with a lock) and an
@@ -1069,21 +1072,20 @@ they are not device screenshots or proof of native toolbar behavior.
   figure, tabular numerals, one line; the size is fixed per digit count and never shrinks to fit) over its "Position"
   caption (or the done symbol), then the project (`headline`) over the challenge (`subhead`
   secondary) with the state capsule at the row's top right, the "Est. wait ~10 min" line (`etaMinutes`) under them in the text column, the
-  Get ready instruction, and for a waiting team the rooms it could present in ("Presents in 2.4",
+  Coming up soon instruction, and for a waiting or pre-called team the rooms it could present in ("Presents in 2.4",
   "Possible rooms: 2.0, 2.1, 2.4"). A done row recedes and carries no capsule. Loading shows skeleton
   rows with the row's geometry; a successful empty read shows the empty state.
   The ladder lives in `lib/queue-ladder.ts` (`queueStepOf`) and maps every `queue_status`
   to exactly one step, with the same name, symbol and colour in the list, the accessibility label
-  and the tutorial: Waiting (`waiting`, nothing to do), Get ready (`waiting` after the
-  `user.queue.precall` push, do not go to the room yet), Go to the door (`called`, wait outside
+  and the tutorial: Waiting (`waiting`, no need to stay near the door), Coming up soon (`waiting` after the
+  `user.queue.precall` push, optional preparation but do not go to the room yet), Go to the door (`called`, wait outside
   the room, do not enter), Your turn (`called` after the `user.notification` push of type
   `notify_enter`, "Enter ROOM now"), Presenting (`in_room`, `presenting`) and Done (`completed`,
   `no_show`, `disqualified`, `cancelled`). `returned_to_queue` and `skipped` keep the Waiting step.
   The
   pre-call and enter signals are session pushes: the read model carries neither, so a row
-  reopened after the app was closed shows the door step until the status changes. On the first
-  visit for each account the app shows a persisted tutorial in the onboarding's format (Back/Next,
-  Skip, `LiquidDockRow`): Present your project (the project screen's real `ActionTile`s, Submit and
+  reopened after the app was closed shows the door step until the status changes. The help circle opens a tutorial in the onboarding's format (Back/Next,
+  Skip, `StepNavigationRow`), with a drifting symbol for each step that slides out as the next enters, plus directional step entrances (opacity only with Reduce Motion); the main instruction precedes its example, with extra door guidance below: Present your project (the project screen's real `ActionTile`s, Submit and
   Challenges: the team joins the queue of every challenge set on the project), Waiting (nothing to
   do; a push says when the team is close; the real row with its position, estimated wait and
   possible rooms numbered by `QueueMark` and explained in a note below: the estimate is the time
@@ -1094,9 +1096,8 @@ they are not device screenshots or proof of native toolbar behavior.
   several teams can wait at one door, and a team waiting at one is not called into another
   challenge, the H30 guard in `apps/api/src/modules/queue/guard.ts`) and Your turn (enter on the
   push or when someone from the room calls). Every mockup is the very same `QueueRow` with sample
-  data from `sampleQueueEntry`; a test asserts it renders each ladder step. The help circle
-  reopens it. Completion is stored in account-scoped SecureStore and does not change the queue
-  state machine.
+  data from `sampleQueueEntry`; a test asserts it renders each ladder step. The tutorial does not
+  change the queue state machine.
   The inbox (`components/alerts-screen.tsx`, presented as a modal sheet from
   the Schedule bell at `schedule/alerts`) pages past the initial 20 notifications on
   demand. The sheet is the activity creator's glass sheet (`glassSheetOptions` in `lib/navigation.ts`, also used by
@@ -2103,7 +2104,7 @@ helper's profile (the API lets the requester read it) followed by the
 meeting row ("On the way to Table 20" / "Meet at …"). Actions follow the
 server's `viewer` permissions: Claim is the prominent toolbar item with a menu
 (On my way / Meet elsewhere…, the latter asking for the place), Resolve likewise;
-Release and Cancel are rows in their own group, Cancel confirmed by an action
+Resolve opens a confirmation menu from the button, like Claim, before changing the request; Release and Cancel are rows in their own group, Cancel confirmed by an action
 sheet. A ref guard drops a second tap in the same frame; a competing claim
 shows the localized conflict and refetches.
 
@@ -3317,9 +3318,9 @@ The native Account and Contacts bars stay transparent in either orientation, pre
 
 The root iOS back recognizer covers side navigation and the bottom dock outside child stacks; native stacks retain their content gesture. A dock back swipe never starts inside the direct tab group: the group's gesture activates on touch-down and blocks it, so drags there always scrub; outside the group the dock still accepts the back swipe. It rejects vertical drags and short horizontal movements. Contacts uses the measured native-header height with manual scroll padding to avoid restoring an obsolete automatic top inset. Projects uses a leading toolbar title immediately, without waiting for a large-title scroll event.
 
-Project detail validates required project collections before mounting the editor (H20). A malformed response uses the existing retryable RequestFeedback state. Gallery removes the unused detail column when there are no results, centers its empty detail placeholder, and avoids inheriting the large-title offset for its embedded project header. The New project sheet uses matching header/body backgrounds with native X/check toolbar actions.
+Project detail validates required project collections before mounting the editor (H20). A malformed response uses the existing retryable RequestFeedback state. Gallery offers Clear filters when a challenge filter returns no results, distinguishes filtered emptiness with a search symbol, removes the unused detail column when there are no results, centers its empty detail placeholder, and avoids inheriting the large-title offset for its embedded project header. The New project sheet uses matching header/body backgrounds with native X/check toolbar actions; its name field receives focus when tapped so the keyboard does not displace the form as it opens.
 
-Android draws its own headers instead of the native bar on Gallery, My Projects, the People finder and project detail (H8, H18, H22-H26). The activity page draws the same floating back button, title and top band as person and company pages. Lists use `LegacyScreenHeader` (28 pt title, circular `LegacyBackButton`, filter and the same magnifier search as People); detail screens use `AndroidDetailHeader` and pad their body with `useAndroidDetailHeaderInset()`. The People finder never opens its search on arrival, from the scanner, an activity or the tab: the magnifier opens it. The read-only project view skips `ScrollViewMarker` on Android, where it threw "[RNScreens] Failed to insert view" and showed "problem loading the project" until Reload. iOS keeps its native headers.
+Android draws its own headers instead of the native bar on Gallery, My Projects, the People finder and project detail (H8, H18, H22-H26). The activity page draws the same floating back button, title and top band as person and company pages. Lists use `LegacyScreenHeader` (28 pt title, circular `LegacyBackButton`, filter and the same magnifier search as People); detail screens use `AndroidDetailHeader` and pad their body with `useAndroidDetailHeaderInset()`. The People finder never opens its search on arrival, from the scanner, an activity or the tab: the magnifier opens it. The read-only project view keeps its floating title outside the iOS `ScrollViewMarker`, so the marker owns exactly one scroll view, and skips `ScrollViewMarker` on Android, where it threw "[RNScreens] Failed to insert view" and showed "problem loading the project" until Reload. iOS keeps its native headers.
 
 
 ### Support list and identity (H63)
@@ -3387,3 +3388,5 @@ On Android a person profile hides the native bar: the floating circle is its onl
 Request help (H64): a request with no category or challenge reads as Unspecified, and tapping the chosen challenge again clears it. With a request already open or claimed, the toolbar action shows an alert that leads to it instead of opening the form.
 
 Detail screens with a large in-page title (challenge, company, person, activity, help request, project) share one scroll-revealed bar title: `useScrollTitleReveal`/`titleReveal` time it by the large NAME alone (progress 0 until the name's centre reaches the bar title's centre, 1 one name-height later), `useLargeTitleFade` fades the name out as it takes over, and `ScrollBarTitle` draws the bar title. On iOS 26 `ScrollEdge` (`components/scroll-edge.tsx`) enables the system's soft top edge only once scrolled (`active`), so nothing is blurred at rest; Android and older iOS draw `TopEdgeBlur strong` with its strength following the progress. Creator sheets keep `TopEdgeBlur firm` unchanged.
+
+Project creator does not autofocus the name on entry; empty text answers show an input placeholder, and newly uploaded images use a local preview while their answer saves. The project challenge picker uses the shared glass sheet, and teammate invitations put diary contacts first with the shared entity choices.

@@ -3,10 +3,16 @@ import { projectDescriptionField } from "@hackos/shared/forms";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
-import { ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  TooManyRequestsError,
+} from "../../lib/errors.js";
 import { assertFixtureSubjectScope, isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { canonicalCityAnswers, validateResponses } from "../../lib/form-validation.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
+import { consumeRateLimit } from "../../lib/rate-limit.js";
 import { sharedCache } from "../../lib/shared-cache.js";
 import { broadcast } from "../../lib/sse.js";
 import { deletePrefix } from "../../lib/storage.js";
@@ -707,6 +713,15 @@ export async function inviteProjectMember(
     if (await isActiveProjectMember(db, id, userId))
       throw new ConflictError("Already an active project member");
     if (!(await hasEventAccess(db, userId))) throw new ForbiddenError("Invitee needs event access");
+    const limit = await consumeRateLimit("project-invite-recipient", `${actorId}:${userId}`, {
+      windowSeconds: 60,
+      max: 1,
+    });
+    if (!limit.allowed)
+      throw new TooManyRequestsError(
+        "Please wait before inviting this person again.",
+        limit.retryAfterSeconds,
+      );
     await db.query(
       `INSERT INTO submissions(repo_id,user_id,status,invited_by) VALUES($1,$2,'invited',$3) ON CONFLICT(repo_id,user_id) DO UPDATE SET status=CASE WHEN submissions.status='active' THEN 'active' ELSE 'invited' END,invited_by=$3`,
       [id, userId, actorId],

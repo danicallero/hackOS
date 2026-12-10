@@ -462,7 +462,7 @@ export function StateMark({
  * secondary ink, so it belongs to the page's wash instead of sitting on it. Android has no
  * translucency over the wash, so it takes the opaque surface.
  */
-export function LockedMark({ label }: { label: string }) {
+export function LockedMark({ label, showLock = true }: { label: string; showLock?: boolean }) {
   return (
     <View
       style={{
@@ -479,7 +479,14 @@ export function LockedMark({ label }: { label: string }) {
         paddingVertical: space.xxs,
       }}
     >
-      <SymbolView name="lock.fill" size={12} tintColor={colors.secondaryLabel} accessible={false} />
+      {showLock ? (
+        <SymbolView
+          name="lock.fill"
+          size={12}
+          tintColor={colors.secondaryLabel}
+          accessible={false}
+        />
+      ) : null}
       <Text numberOfLines={1} style={[type.footnote, { color: colors.secondaryLabel }]}>
         {label}
       </Text>

@@ -161,6 +161,7 @@ export function SearchablePickerSheet({
   confirmDisabled = false,
   closeDisabled = false,
   hideClose = false,
+  glassBackground = false,
   children,
 }: {
   title: string;
@@ -176,6 +177,7 @@ export function SearchablePickerSheet({
   closeDisabled?: boolean;
   /** For pickers whose choices apply as they are tapped: there is nothing to cancel. */
   hideClose?: boolean;
+  glassBackground?: boolean;
   children: ReactNode;
 }) {
   const { t } = useLocale();
@@ -308,7 +310,10 @@ export function SearchablePickerSheet({
         contentInsetAdjustmentBehavior="automatic"
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
-        style={{ backgroundColor: ink.sheetTint ?? colors.background }}
+        style={{
+          backgroundColor:
+            glassBackground && glass ? "transparent" : (ink.sheetTint ?? colors.background),
+        }}
         contentContainerStyle={{
           gap: 24,
           paddingVertical: 16,

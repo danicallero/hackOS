@@ -51,7 +51,9 @@ final class ScrollEdgeContainerView: ExpoView {
 
   override func layoutSubviews() {
     super.layoutSubviews()
-    titleLabel.frame = bounds.insetBy(dx: horizontalInset, dy: 0)
+    if pinnedContainer == nil {
+      titleLabel.frame = bounds.insetBy(dx: horizontalInset, dy: 0)
+    }
     connectScrollEdge()
   }
 
