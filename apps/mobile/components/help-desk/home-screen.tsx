@@ -149,6 +149,15 @@ export function HelpDeskScreen() {
       selected: sort === value,
       onPress: () => update({ sort: value }),
     })),
+    ...(["status", "challenge"] as const).map((value) => ({
+      id: `group:${value}`,
+      label: t(value === "status" ? "helpGroupStatus" : "helpGroupChallenge"),
+      icon: value === "status" ? ("hourglass" as const) : ("trophy" as const),
+      section: t("helpGroup"),
+      choice: true,
+      selected: groupBy === value,
+      onPress: () => update({ groupBy: value }),
+    })),
     {
       id: "all",
       label: t("helpFilterAll"),
@@ -163,6 +172,7 @@ export function HelpDeskScreen() {
       icon: HELP_STATUS[status].icon,
       section: t("scheduleFilter"),
       submenu: t("helpFilterStatus"),
+      submenuIcon: "hourglass" as const,
       marksSelection: true,
       selected: statuses.includes(status),
       onPress: () => update({ statuses: toggle(statuses, status) }),
@@ -185,17 +195,10 @@ export function HelpDeskScreen() {
       icon: "trophy" as const,
       section: t("scheduleFilter"),
       submenu: t("helpChallenge"),
+      submenuIcon: "trophy" as const,
       marksSelection: true,
       selected: challengeIds.includes(challenge.id),
       onPress: () => update({ challengeIds: toggle(challengeIds, challenge.id) }),
-    })),
-    ...(["status", "challenge"] as const).map((value) => ({
-      id: `group:${value}`,
-      label: t(value === "status" ? "helpGroupStatus" : "helpGroupChallenge"),
-      icon: value === "status" ? ("hourglass" as const) : ("trophy" as const),
-      section: t("helpGroup"),
-      selected: groupBy === value,
-      onPress: () => update({ groupBy: value }),
     })),
   ];
   // H64: one active request per person, so the form is not opened to be refused on send.
@@ -228,17 +231,7 @@ export function HelpDeskScreen() {
           ? {
               label: t("scheduleFilter"),
               active: customized || sort !== defaultHelpListPrefs(view ?? "mine").sort,
-              items: entries.map(
-                ({ id, label, icon, section, selected, submenu, marksSelection, onPress }) => ({
-                  id,
-                  title: label,
-                  icon,
-                  section,
-                  selected,
-                  submenu,
-                  onPress,
-                }),
-              ),
+              items: entries.map((entry) => ({ ...entry, title: entry.label })),
             }
           : undefined
       }

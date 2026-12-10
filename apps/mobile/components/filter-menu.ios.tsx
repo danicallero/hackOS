@@ -1,5 +1,5 @@
-import { Host, Menu, RNHostView, Section, Toggle } from "@expo/ui/swift-ui";
-import { menuActionDismissBehavior } from "@expo/ui/swift-ui/modifiers";
+import { Host, Label, Menu, Picker, RNHostView, Section, Toggle } from "@expo/ui/swift-ui";
+import { menuActionDismissBehavior, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { View } from "react-native";
 import type { FilterMenuProps } from "@/components/filter-menu";
 import { GlassView } from "@/components/glass-view";
@@ -36,26 +36,47 @@ export function FilterMenu({
         modifiers={[menuActionDismissBehavior("disabled")]}
       />
     ));
+  const submenuSymbol = (rows: FilterMenuProps["items"], name: string) => {
+    const own = rows.filter((item) => item.submenu === name);
+    return own.some((item) => item.marksSelection && item.selected)
+      ? "checkmark"
+      : symbolName(own.find((item) => item.submenuIcon)?.submenuIcon);
+  };
   const renderRows = (rows: FilterMenuProps["items"]) => {
     const names = [...new Set(rows.flatMap((item) => (item.submenu ? [item.submenu] : [])))];
     return [
       ...renderItems(rows.filter((item) => !item.submenu)),
       ...names.map((name) => (
-        <Menu
-          key={rows.find((item) => item.submenu === name)?.id}
-          label={name}
-          systemImage={
-            rows.some((item) => item.submenu === name && item.marksSelection && item.selected)
-              ? "checkmark"
-              : undefined
-          }
-        >
+        <Menu key={rows.find((item) => item.submenu === name)?.id} label={name}>
           {renderItems(rows.filter((item) => item.submenu === name))}
         </Menu>
       )),
     ];
   };
+  const renderChoice = (rows: FilterMenuProps["items"]) => (
+    <Picker
+      selection={rows.find((item) => item.selected)?.id}
+      onSelectionChange={(id: string) => onSelect(id)}
+      modifiers={[pickerStyle("palette"), menuActionDismissBehavior("disabled")]}
+    >
+      {rows.map((item) => (
+        <Label
+          key={item.id}
+          title={item.label}
+          systemImage={symbolName(item.icon)}
+          modifiers={[tag(item.id)]}
+        />
+      ))}
+    </Picker>
+  );
   const renderSection = (section: (typeof sections)[number]) => {
+    if (section.items.every((item) => item.choice)) {
+      return (
+        <Section key={section.title ?? "choice"} title={section.title}>
+          {renderChoice(section.items)}
+        </Section>
+      );
+    }
     return section.title ? (
       <Section key={section.title} title={section.title}>
         {renderRows(section.items)}

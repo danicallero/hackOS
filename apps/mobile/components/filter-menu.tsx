@@ -12,8 +12,11 @@ export interface FilterMenuProps {
     selected: boolean;
     section?: string;
     /** Rows sharing a name collapse into one submenu of their section on iOS. */
+    /** Single choice among the section's rows, drawn as side-by-side buttons on iOS. */
+    choice?: boolean;
     submenu?: string;
-    /** The submenu shows a checkmark while any of its rows is selected (a filter is on). */
+    /** Symbol of the submenu row; it becomes a checkmark while any row of the submenu is selected. */
+    submenuIcon?: SymbolViewProps["name"];
     marksSelection?: boolean;
   }>;
   colorScheme?: GlassViewProps["colorScheme"];
