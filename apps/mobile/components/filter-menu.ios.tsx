@@ -1,5 +1,10 @@
 import { Host, Label, Menu, Picker, RNHostView, Section, Toggle } from "@expo/ui/swift-ui";
-import { menuActionDismissBehavior, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import {
+  labelStyle,
+  menuActionDismissBehavior,
+  pickerStyle,
+  tag,
+} from "@expo/ui/swift-ui/modifiers";
 import { View } from "react-native";
 import type { FilterMenuProps } from "@/components/filter-menu";
 import { GlassView } from "@/components/glass-view";
@@ -56,7 +61,6 @@ export function FilterMenu({
   const renderChoice = (rows: FilterMenuProps["items"], title: string | undefined) => (
     <Picker
       key={title ?? "choice"}
-      label={title}
       selection={rows.find((item) => item.selected)?.id}
       onSelectionChange={(id: string) => onSelect(id)}
       modifiers={[pickerStyle("palette"), menuActionDismissBehavior("disabled")]}
@@ -66,7 +70,7 @@ export function FilterMenu({
           key={item.id}
           title={item.label}
           systemImage={symbolName(item.icon)}
-          modifiers={[tag(item.id)]}
+          modifiers={[labelStyle("titleAndIcon"), tag(item.id)]}
         />
       ))}
     </Picker>
