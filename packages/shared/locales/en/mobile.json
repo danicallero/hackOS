@@ -1277,7 +1277,7 @@
   "queueTourGetReadyTitle": "Coming up soon",
   "queueTourGetReadyBody": "Soon you’ll wait outside a room. For now, you can gather your team or prepare your demo.",
   "queueTourGoToDoorTitle": "Wait outside the room",
-  "queueTourGoToDoorBody": "Wait outside your room. Don’t knock or enter until called, and keep your voice down: another team may be presenting.",
+  "queueTourGoToDoorBody": "Don’t knock or enter until called, and keep your voice down: another team may be presenting.",
   "queueTourGoToDoorNote": "You may wait 5–10 minutes with other teams. You won’t be called to another challenge while you wait here.",
   "queueTourEnterNowTitle": "It’s your turn",
   "queueTourEnterNowBody": "Enter the room when you receive the notification or someone from the room calls you.",
