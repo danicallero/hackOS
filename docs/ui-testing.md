@@ -93,7 +93,8 @@ the judging-room transition scenario, whose API read model and SSE connection
 are deterministic in-process fixtures. Firefox, WebKit, and mobile Chromium
 run nightly (and on manual dispatch) in the informational `Browser cross-engine
 (nightly)` workflow, sharded three ways per project; it has no pull-request
-trigger and is not a required check. Its browser setup
+trigger and is not a required check. Browser jobs use the Ubuntu 24.04 runner
+image rather than the moving `ubuntu-latest` label. Their browser setup
 (`.github/scripts/install-playwright-browser.sh`) stops package processes a
 timed-out attempt left holding the dpkg lock before retrying, then launches the
 browser: if it cannot start, setup fails with Playwright's missing-library
