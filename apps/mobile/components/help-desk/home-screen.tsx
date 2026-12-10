@@ -138,6 +138,21 @@ export function HelpDeskScreen() {
     (status) => view === "mine" || status !== "cancelled",
   );
   const filtering = statuses.length > 0 || challengeIds.length > 0 || mineOnly;
+  // A submenu names what is chosen inside it, so a closed menu still shows an active filter.
+  const named = (name: string, labels: string[]) =>
+    labels.length === 0 ? name : `${name}: ${labels.length === 1 ? labels[0] : labels.length}`;
+  const statusMenu = named(
+    t("helpFilterStatus"),
+    statusKeys
+      .filter((status) => statuses.includes(status))
+      .map((status) => t(HELP_STATUS[status].label)),
+  );
+  const challengeMenu = named(
+    t("helpChallenge"),
+    challenges
+      .filter((challenge) => challengeIds.includes(challenge.id))
+      .map((challenge) => challenge.name),
+  );
   const customized = filtering || groupBy !== "status";
   const entries: (FilterMenuProps["items"][number] & { onPress: () => void })[] = [
     ...sortLabels.map(([value, key]) => ({
@@ -148,19 +163,20 @@ export function HelpDeskScreen() {
       selected: sort === value,
       onPress: () => update({ sort: value }),
     })),
-    ...(["status", "challenge"] as const).map((value) => ({
-      id: `group:${value}`,
-      label: t(value === "status" ? "helpGroupStatus" : "helpGroupChallenge"),
-      section: t("helpGroup"),
-      selected: groupBy === value,
-      onPress: () => update({ groupBy: value }),
-    })),
+    {
+      id: "all",
+      label: t("helpFilterAll"),
+      icon: "square.grid.2x2" as const,
+      section: t("scheduleFilter"),
+      selected: !filtering,
+      onPress: () => update({ statuses: [], challengeIds: [], mineOnly: false }),
+    },
     ...statusKeys.map((status) => ({
       id: `status:${status}`,
       label: t(HELP_STATUS[status].label),
       icon: HELP_STATUS[status].icon,
       section: t("scheduleFilter"),
-      submenu: t("helpFilterStatus"),
+      submenu: statusMenu,
       selected: statuses.includes(status),
       onPress: () => update({ statuses: toggle(statuses, status) }),
     })),
@@ -181,13 +197,17 @@ export function HelpDeskScreen() {
       label: challenge.name,
       icon: "flag" as const,
       section: t("scheduleFilter"),
-      submenu: t("helpChallenge"),
+      submenu: challengeMenu,
       selected: challengeIds.includes(challenge.id),
       onPress: () => update({ challengeIds: toggle(challengeIds, challenge.id) }),
     })),
-    ...(customized || sort !== defaultHelpListPrefs(view ?? "mine").sort
-      ? [{ id: "clear", label: t("scheduleFilterClear"), selected: false, onPress: reset }]
-      : []),
+    ...(["status", "challenge"] as const).map((value) => ({
+      id: `group:${value}`,
+      label: t(value === "status" ? "helpGroupStatus" : "helpGroupChallenge"),
+      submenu: `${t("helpGroup")}: ${t(groupBy === "status" ? "helpGroupStatus" : "helpGroupChallenge")}`,
+      selected: groupBy === value,
+      onPress: () => update({ groupBy: value }),
+    })),
   ];
   // H64: one active request per person, so the form is not opened to be refused on send.
   const newRequest = () => {

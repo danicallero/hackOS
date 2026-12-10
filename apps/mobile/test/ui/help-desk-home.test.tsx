@@ -204,7 +204,7 @@ describe("Help desk tab root (H64-H67)", () => {
     await render(<HelpDeskScreen />);
     await fireEvent.press(screen.getByText("helpMine"));
     expect(screen.getByText("selected:sort:oldest")).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText("clear"));
+    await fireEvent.press(screen.getByLabelText("sort:newest"));
     expect(screen.getByText("selected:sort:newest")).toBeTruthy();
   });
   it("keeps the same structure on every tab: the filter stays in the bar and the control row never changes (H64)", async () => {
