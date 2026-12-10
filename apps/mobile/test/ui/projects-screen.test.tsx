@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, renderHook, screen, waitFor } from "@testing-library/react-native";
 import { ActionSheetIOS, Alert, View } from "react-native";
 
 let mockParams: Record<string, string> = { id: "5" };
