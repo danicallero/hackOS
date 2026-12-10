@@ -1297,6 +1297,7 @@
   "helpSortQueue": "Orden de la cola",
   "helpSortChallenge": "Por reto",
   "helpFilterStatus": "Estado",
+  "helpFilterMineOnly": "Solo asignadas o cerradas por mí",
   "helpPosition": "Posición",
   "networkingPreviewExit": "Salir de la vista previa"
 }

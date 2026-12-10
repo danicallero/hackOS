@@ -1297,6 +1297,7 @@
   "helpSortQueue": "Queue order",
   "helpSortChallenge": "By challenge",
   "helpFilterStatus": "Status",
+  "helpFilterMineOnly": "Only assigned or closed by me",
   "helpPosition": "Position",
   "networkingPreviewExit": "Exit preview"
 }

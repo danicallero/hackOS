@@ -15,7 +15,12 @@ describe("help list session preferences", () => {
 
   it("remembers a choice per list for the session", () => {
     writeHelpListPrefs("help", { sort: "oldest", challengeIds: [3] });
-    expect(readHelpListPrefs("help")).toEqual({ sort: "oldest", statuses: [], challengeIds: [3] });
+    expect(readHelpListPrefs("help")).toEqual({
+      sort: "oldest",
+      statuses: [],
+      challengeIds: [3],
+      mineOnly: false,
+    });
     expect(readHelpListPrefs("mine")).toEqual(defaultHelpListPrefs("mine"));
   });
 

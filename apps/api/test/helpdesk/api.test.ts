@@ -775,6 +775,9 @@ describe("H66 claiming", () => {
     expect(cancel.json().error.details.code).toBe("help_request_closed");
     const inbox = await call("GET", "/api/helpdesk/inbox?scope=mine", h2);
     expect(inbox.json().requests.map((r: { id: number }) => r.id)).toEqual([id]);
+    // H65: every helper sees what another one claimed or closed, not only their own.
+    const team = await call("GET", "/api/helpdesk/inbox?scope=team", h1);
+    expect(team.json().requests.map((r: { id: number }) => r.id)).toEqual([id]);
     const { rows } = await pool.query(
       `SELECT action FROM audit_log WHERE entity_type = 'help_request' AND entity_id = $1 ORDER BY id`,
       [String(id)],

@@ -8,11 +8,18 @@ export interface HelpListPrefs {
   sort: RequestSort | null;
   statuses: HelpRequest["status"][];
   challengeIds: number[];
+  /** Help view only: hide what other helpers took or closed. */
+  mineOnly: boolean;
 }
 
 /** The help view starts in the queue's own order; one's own requests start newest first. */
 export function defaultHelpListPrefs(view: HelpListView): HelpListPrefs {
-  return { sort: view === "help" ? null : "newest", statuses: [], challengeIds: [] };
+  return {
+    sort: view === "help" ? null : "newest",
+    statuses: [],
+    challengeIds: [],
+    mineOnly: false,
+  };
 }
 
 // Module scope: a choice lasts for the session, across leaving and reopening the help desk.

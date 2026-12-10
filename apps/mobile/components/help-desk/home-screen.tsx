@@ -25,7 +25,7 @@ const SWITCHER_HEIGHT = 48;
 type RequestView = "help" | "mine";
 const MINE_PATH = "/api/helpdesk/requests/mine";
 const OPEN_PATH = "/api/helpdesk/inbox?scope=open";
-const CLAIMS_PATH = "/api/helpdesk/inbox?scope=mine";
+const TEAM_PATH = "/api/helpdesk/inbox?scope=team";
 const VIEW_LABEL: Record<RequestView, MessageKey> = {
   help: "helpViewHelp",
   mine: "helpMine",
@@ -62,10 +62,8 @@ export function HelpDeskScreen() {
     allowed && canRequest ? MINE_PATH : null,
   );
   const open = useHelpResource<{ requests: HelpRequest[] }>(allowed && helper ? OPEN_PATH : null);
-  const claims = useHelpResource<{ requests: HelpRequest[] }>(
-    allowed && helper ? CLAIMS_PATH : null,
-  );
-  // Assignments first so an equal sort keeps what the helper already owes ahead of the queue.
+  const claims = useHelpResource<{ requests: HelpRequest[] }>(allowed && helper ? TEAM_PATH : null);
+  // Claimed ones first so an equal sort keeps the work in progress ahead of the queue.
   const helping = useMemo(
     () => ({
       data:
@@ -114,7 +112,7 @@ export function HelpDeskScreen() {
       : []),
   ];
   const { prefs, update, reset } = useHelpListPrefs(view);
-  const { sort, statuses, challengeIds } = prefs;
+  const { sort, statuses, challengeIds, mineOnly } = prefs;
   const toggle = <T,>(list: T[], value: T) =>
     list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
   const challenges = [
@@ -134,7 +132,7 @@ export function HelpDeskScreen() {
   const statusKeys = (Object.keys(HELP_STATUS) as HelpRequest["status"][]).filter(
     (status) => view === "mine" || status !== "cancelled",
   );
-  const filtering = statuses.length > 0 || challengeIds.length > 0;
+  const filtering = statuses.length > 0 || challengeIds.length > 0 || mineOnly;
   const entries: (FilterMenuProps["items"][number] & { onPress: () => void })[] = [
     ...sortLabels.map(([value, key]) => ({
       id: `sort:${value}`,
@@ -152,6 +150,18 @@ export function HelpDeskScreen() {
       selected: statuses.includes(status),
       onPress: () => update({ statuses: toggle(statuses, status) }),
     })),
+    ...(view === "help"
+      ? [
+          {
+            id: "mineOnly",
+            label: t("helpFilterMineOnly"),
+            icon: "person" as const,
+            section: t("scheduleFilter"),
+            selected: mineOnly,
+            onPress: () => update({ mineOnly: !mineOnly }),
+          },
+        ]
+      : []),
     ...challenges.map((challenge) => ({
       id: `challenge:${challenge.id}`,
       label: challenge.name,
@@ -241,7 +251,7 @@ export function HelpDeskScreen() {
               <HelpRequestList
                 own={view === "mine"}
                 resource={list}
-                filters={{ statuses, challengeIds }}
+                filters={{ statuses, challengeIds, handledBy: mineOnly ? me?.id : null }}
                 sort={sort}
                 onClearFilters={reset}
               />

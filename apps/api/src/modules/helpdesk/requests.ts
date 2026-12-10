@@ -348,7 +348,7 @@ export async function listMyRequests(userId: number): Promise<HelpRequestView[]>
 
 export async function listInbox(
   userId: number,
-  scope: "open" | "mine",
+  scope: "open" | "mine" | "team",
 ): Promise<HelpRequestView[]> {
   if (!(await isEligibleHelper(pool, userId))) {
     throw new ForbiddenError("Only mentors, sponsor representatives and staff can offer help", {
@@ -363,12 +363,19 @@ export async function listInbox(
            AND ($2::int[] IS NULL OR hr.challenge_id = ANY($2::int[]))`,
           "hr.queued_at, hr.id",
         )
-      : requestSelect(
-          "hr.claimed_by = $1 AND hr.status IN ('claimed', 'resolved') AND hr.event_key = current_edition()",
-          "(hr.status = 'claimed') DESC, hr.claimed_at DESC, hr.id DESC",
-          50,
-        ),
-    scope === "open" ? [userId, limit] : [userId],
+      : scope === "team"
+        ? requestSelect(
+            `hr.status IN ('claimed', 'resolved') AND hr.event_key = current_edition()
+             AND ($2::int[] IS NULL OR hr.challenge_id = ANY($2::int[]) OR hr.claimed_by = $1)`,
+            "(hr.status = 'claimed') DESC, COALESCE(hr.resolved_at, hr.claimed_at) DESC, hr.id DESC",
+            100,
+          )
+        : requestSelect(
+            "hr.claimed_by = $1 AND hr.status IN ('claimed', 'resolved') AND hr.event_key = current_edition()",
+            "(hr.status = 'claimed') DESC, hr.claimed_at DESC, hr.id DESC",
+            50,
+          ),
+    scope === "mine" ? [userId] : [userId, limit],
   );
   return toViews(pool, rows, await isActiveHelper(pool, userId), userId, limit);
 }
