@@ -201,15 +201,16 @@ export function androidSymbolName(name: string): string | undefined {
  */
 export function SymbolView(props: ExpoSymbolViewProps) {
   if (Platform.OS === "ios" || Platform.OS === "macos" || typeof props.name !== "string") {
-    return <ExpoSymbolView {...props} />;
+    return <ExpoSymbolView type="hierarchical" {...props} />;
   }
   const isBadge = props.name === "bell.badge" || props.name === "bell.badge.fill";
   const android = androidSymbolName(props.name);
   if (!android) {
-    return <ExpoSymbolView {...props} />;
+    return <ExpoSymbolView type="hierarchical" {...props} />;
   }
   const symbol = (
     <ExpoSymbolView
+      type="hierarchical"
       {...props}
       name={{ android, ios: props.name, web: android } as ExpoSymbolViewProps["name"]}
     />

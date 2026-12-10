@@ -1,5 +1,5 @@
-import { ControlGroup, Host, Menu, RNHostView, Section, Toggle } from "@expo/ui/swift-ui";
-import { menuActionDismissBehavior } from "@expo/ui/swift-ui/modifiers";
+import { ControlGroup, Host, Label, Menu, RNHostView, Section, Toggle } from "@expo/ui/swift-ui";
+import { foregroundStyle, menuActionDismissBehavior } from "@expo/ui/swift-ui/modifiers";
 import { View } from "react-native";
 import type { FilterMenuProps } from "@/components/filter-menu";
 import { GlassView } from "@/components/glass-view";
@@ -49,8 +49,13 @@ export function FilterMenu({
       ...names.map((name) => (
         <Menu
           key={rows.find((item) => item.submenu === name)?.id}
-          label={name}
-          systemImage={submenuSymbol(rows, name)}
+          label={
+            <Label
+              title={name}
+              systemImage={submenuSymbol(rows, name)}
+              modifiers={[foregroundStyle({ type: "hierarchical", style: "primary" })]}
+            />
+          }
         >
           {renderItems(rows.filter((item) => item.submenu === name))}
         </Menu>
