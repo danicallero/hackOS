@@ -22,8 +22,8 @@ import { HELP_STATUS } from "./rows";
 /** The segmented control: 44 pt segments inside a 2 pt frame. */
 const SWITCHER_HEIGHT = 48;
 
-/** Only the two directions get a symbol: a list or flag would not say what the order is. */
 const SORT_ICON = {
+  queue: "person.2",
   newest: "arrow.down",
   oldest: "arrow.up",
 } as const;
@@ -149,7 +149,7 @@ export function HelpDeskScreen() {
     ...sortLabels.map(([value, key]) => ({
       id: `sort:${value}`,
       label: t(key),
-      icon: value === "newest" || value === "oldest" ? SORT_ICON[value] : undefined,
+      icon: SORT_ICON[value ?? "queue"],
       section: t("helpSort"),
       selected: sort === value,
       onPress: () => update({ sort: value }),
