@@ -1,10 +1,5 @@
-import { Host, Label, Menu, Picker, RNHostView, Section, Toggle } from "@expo/ui/swift-ui";
-import {
-  labelStyle,
-  menuActionDismissBehavior,
-  pickerStyle,
-  tag,
-} from "@expo/ui/swift-ui/modifiers";
+import { ControlGroup, Host, Menu, RNHostView, Section, Toggle } from "@expo/ui/swift-ui";
+import { menuActionDismissBehavior } from "@expo/ui/swift-ui/modifiers";
 import { View } from "react-native";
 import type { FilterMenuProps } from "@/components/filter-menu";
 import { GlassView } from "@/components/glass-view";
@@ -52,37 +47,33 @@ export function FilterMenu({
     return [
       ...renderItems(rows.filter((item) => !item.submenu)),
       ...names.map((name) => (
-        <Menu key={rows.find((item) => item.submenu === name)?.id} label={name}>
+        <Menu
+          key={rows.find((item) => item.submenu === name)?.id}
+          label={name}
+          systemImage={submenuSymbol(rows, name)}
+        >
           {renderItems(rows.filter((item) => item.submenu === name))}
         </Menu>
       )),
     ];
   };
   const renderChoice = (rows: FilterMenuProps["items"], title: string | undefined) => (
-    <Picker
-      key={title ?? "choice"}
-      label={title}
-      selection={rows.find((item) => item.selected)?.id}
-      onSelectionChange={(id: string) => onSelect(id)}
-      modifiers={[
-        pickerStyle("palette"),
-        controlSize("large"),
-        menuActionDismissBehavior("disabled"),
-      ]}
-    >
+    <ControlGroup key={title ?? "choice"} label={title}>
       {rows.map((item) => (
-        <Label
+        <Toggle
           key={item.id}
-          title={item.label}
+          label={item.label}
           systemImage={symbolName(item.icon)}
-          modifiers={[labelStyle("titleAndIcon"), tag(item.id)]}
+          isOn={item.selected}
+          onIsOnChange={() => onSelect(item.id)}
+          modifiers={[menuActionDismissBehavior("disabled")]}
         />
       ))}
-    </Picker>
+    </ControlGroup>
   );
   const renderSection = (section: (typeof sections)[number]) => {
     if (section.items.every((item) => item.choice)) {
-      // Directly in the menu, not inside a Section: only there SwiftUI draws the palette as buttons.
+      // Directly in the menu, not inside a Section: only there SwiftUI draws the group as side-by-side buttons with the title under the symbol.
       return renderChoice(section.items, section.title);
     }
     return section.title ? (
