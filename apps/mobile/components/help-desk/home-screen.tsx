@@ -141,14 +141,6 @@ export function HelpDeskScreen() {
   // The menu puts a checkmark beside a submenu with a choice on.
   const customized = filtering || groupBy !== "status";
   const entries: (FilterMenuProps["items"][number] & { onPress: () => void })[] = [
-    ...sortLabels.map(([value, key]) => ({
-      id: `sort:${value}`,
-      label: t(key),
-      icon: SORT_ICON[value ?? "queue"],
-      section: t("helpSort"),
-      selected: sort === value,
-      onPress: () => update({ sort: value }),
-    })),
     ...(["status", "challenge"] as const).map((value) => ({
       id: `group:${value}`,
       label: t(value === "status" ? "helpGroupStatus" : "helpGroupChallenge"),
@@ -157,6 +149,14 @@ export function HelpDeskScreen() {
       choice: true,
       selected: groupBy === value,
       onPress: () => update({ groupBy: value }),
+    })),
+    ...sortLabels.map(([value, key]) => ({
+      id: `sort:${value}`,
+      label: t(key),
+      icon: SORT_ICON[value ?? "queue"],
+      section: t("helpSort"),
+      selected: sort === value,
+      onPress: () => update({ sort: value }),
     })),
     {
       id: "all",
