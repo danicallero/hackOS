@@ -1270,7 +1270,7 @@
   "queueTourPresentTitle": "Present to the judges",
   "queueTourPresentBody": "Submit your project to join the presentation queue for each challenge you choose. This guide shows you what to do when your status changes.",
   "queueTourWaitingTitle": "Waiting",
-  "queueTourWaitingBody": "No need to wait by the door. Go eat or take a break; we’ll notify you when your turn is closer.",
+  "queueTourWaitingBody": "No need to wait by the door.\nGo eat or take a break; we’ll notify you when your turn is closer.",
   "queueTourMarkPosition": "Your place in the queue.",
   "queueTourMarkEta": "Estimated time until you go to the door; it may change.",
   "queueTourMarkRooms": "You could present in any of these rooms.",

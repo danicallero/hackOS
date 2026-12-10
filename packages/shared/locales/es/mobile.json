@@ -1270,7 +1270,7 @@
   "queueTourPresentTitle": "Presenta ante el jurado",
   "queueTourPresentBody": "Envía tu proyecto para entrar en la cola de presentación de cada reto elegido. Aquí verás qué hacer cuando cambie tu estado.",
   "queueTourWaitingTitle": "En espera",
-  "queueTourWaitingBody": "No necesitas estar cerca de la puerta. Ve a comer o date un paseo; te avisaremos cuando se acerque tu turno.",
+  "queueTourWaitingBody": "No necesitas estar cerca de la puerta.\nVe a comer o date un paseo; te avisaremos cuando se acerque tu turno.",
   "queueTourMarkPosition": "Tu puesto en la cola.",
   "queueTourMarkEta": "Tiempo estimado hasta ir a la puerta; puede cambiar.",
   "queueTourMarkRooms": "Podrás presentar en cualquiera de estas salas.",
