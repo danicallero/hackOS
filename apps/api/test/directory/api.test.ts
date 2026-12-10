@@ -321,7 +321,7 @@ describe("saved profile reads (#934, #935)", () => {
       headline: null,
       bio: null,
       locationNote: "Planta 1, mesa 12",
-      roleName: null,
+      roleName: "Participant",
       socials: [],
       cvUrl: null,
       projects: [
@@ -353,19 +353,17 @@ describe("saved profile reads (#934, #935)", () => {
     }
   });
 
-  it("shows the person's highest visible role name", async () => {
+  it("shows the person's highest visible role name, never a hidden one", async () => {
     const me = await person("Rita", "Mouro");
     await putProfile(me, VISIBLE);
     await save(me);
-    const visible = await createRole([], {
-      name: `Mentor ${crypto.randomUUID()}`,
-      isVisible: true,
-    });
+    const visible = await createRole([], { name: `Mentor ${crypto.randomUUID()}` });
     const hidden = await createRole([], { isVisible: false });
-    await pool.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2), ($1, $3)`, [
+    await pool.query("UPDATE roles SET position = 2147483000 WHERE id = $1", [visible]);
+    await pool.query("UPDATE roles SET position = 2147483001 WHERE id = $1", [hidden]);
+    await pool.query("INSERT INTO user_roles (user_id, role_id) SELECT $1, unnest($2::int[])", [
       me,
-      visible,
-      hidden,
+      [visible, hidden],
     ]);
     expect((await card(me)).json().roleName).toMatch(/^Mentor /);
   });
