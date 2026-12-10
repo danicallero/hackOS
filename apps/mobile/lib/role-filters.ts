@@ -21,7 +21,9 @@ export type RoleFilterIcon =
   | "person.crop.circle.badge.checkmark"
   | "checkmark.seal"
   | "briefcase"
-  | "list.clipboard";
+  | "list.clipboard"
+  | "terminal"
+  | "graduationcap";
 
 export interface RoleFilterOption {
   /** Never null — a person with no visible role never gets its own filter row. */
@@ -34,8 +36,8 @@ export interface RoleFilterOption {
 const KNOWN_ROLE_ICONS: Partial<Record<string, RoleFilterIcon>> = {
   sponsor: "briefcase",
   organizer: "list.clipboard",
-  mentor: "person.2",
-  participant: "person",
+  mentor: "graduationcap",
+  participant: "terminal",
 };
 
 function iconForRole(role: string | null): RoleFilterIcon {
