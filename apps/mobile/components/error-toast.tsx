@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { AccessibilityInfo, Animated, PanResponder, Text } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
-import { GlassView } from "@/components/glass-view";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
@@ -103,52 +102,48 @@ export function ErrorToast({
         zIndex: 20,
       }}
     >
-      <GlassView
-        glassEffectStyle="regular"
-        isInteractive
-        tintColor={colors.destructiveFill}
-        style={{ alignSelf: "center", borderRadius: radius.full }}
+      <PressableFeedback
+        accessibilityRole="alert"
+        testID={testID}
+        feedback="opacity"
+        onPress={onDismiss}
+        style={{
+          alignItems: "center",
+          alignSelf: "center",
+          backgroundColor: colors.destructiveFill,
+          borderRadius: radius.full,
+          flexDirection: "row",
+          gap: space.md,
+          minHeight: 56,
+          paddingHorizontal: space.xl,
+          paddingVertical: space.md,
+        }}
       >
-        <PressableFeedback
-          accessibilityRole="alert"
-          testID={testID}
-          feedback="opacity"
-          onPress={onDismiss}
-          style={{
-            alignItems: "center",
-            flexDirection: "row",
-            gap: space.md,
-            minHeight: 56,
-            paddingHorizontal: space.xl,
-            paddingVertical: space.md,
-          }}
-        >
-          <SymbolView
-            accessible={false}
-            name="exclamationmark.triangle.fill"
-            size={20}
-            tintColor={colors.onBackdrop}
-          />
-          <Text style={{ ...type.subhead, color: colors.onBackdrop, flexShrink: 1 }}>
-            {error.message}
-          </Text>
-          {error.onRetry ? (
-            <PressableFeedback
-              accessibilityRole="button"
-              feedback="opacity"
-              hitSlop={8}
-              onPress={() => {
-                onDismiss();
-                error.onRetry?.();
-              }}
-            >
-              <Text style={{ ...type.subhead, color: colors.onBackdrop, fontWeight: "700" }}>
-                {t("retry")}
-              </Text>
-            </PressableFeedback>
-          ) : null}
-        </PressableFeedback>
-      </GlassView>
+        <SymbolView
+          accessible={false}
+          name="exclamationmark.triangle.fill"
+          size={20}
+          tintColor={colors.onBackdrop}
+        />
+        <Text style={{ ...type.subhead, color: colors.onBackdrop, flexShrink: 1 }}>
+          {error.message}
+        </Text>
+        {error.onRetry ? (
+          <PressableFeedback
+            accessibilityRole="button"
+            feedback="opacity"
+            hitSlop={8}
+            onPress={() => {
+              onDismiss();
+              error.onRetry?.();
+            }}
+          >
+            <Text style={{ ...type.subhead, color: colors.onBackdrop, fontWeight: "700" }}>
+              {t("retry")}
+            </Text>
+          </PressableFeedback>
+        ) : null}
+      </PressableFeedback>
     </Animated.View>
   );
 }

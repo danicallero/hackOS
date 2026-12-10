@@ -426,8 +426,7 @@ Failed actions (save, send, cancel, delete, join) report through
 `showError(message | { message, onRetry? })` from `lib/error-toast.ts`; the
 `ErrorToastHost` mounted in `app/_layout.tsx`, in `SheetModal` and in
 `FormModalShell` draws it (the most recently mounted host wins, since a native
-modal covers the root one). The pill is tinted Liquid Glass red with the opaque
-`colors.destructiveFill` as fallback, leaves after 5 s, or 8 s with an action,
+modal covers the root one). The pill uses the opaque red `colors.destructiveFill`, leaves after 5 s, or 8 s with an action,
 pauses while touched, and a tap or swipe up dismisses it. `showFailure(cause,
 message, retry)` adds Retry only for transient failures (network, timeout, 429,
 5xx; R038). A screen that fails to load keeps its inline `RequestFeedback` with
@@ -2000,7 +1999,7 @@ their own requests (`/api/helpdesk/requests/mine`); eligible helpers default to
 the Help view, which merges every claimed or resolved request of the edition
 (`inbox?scope=team`, whoever claimed it) and the open queue (`inbox?scope=open`)
 into Assigned, Available and Closed sections, with a filter to show only what the
-viewer claimed or closed (the web help desk mirrors it with a Handled by filter). The bar menu has three groups: Sort (queue arrival, newest, oldest), Group (by state, by challenge) and Filter (All, only mine, plus State and Challenge submenus that name what is chosen inside them). Sort, group and filter choices persist per view on the device (SecureStore `hackos.help-list-prefs`) and are cleared on sign-out;
+viewer claimed or closed (the web help desk mirrors it with a Handled by filter). The bar menu has three groups: Sort (queue arrival, newest, oldest), Group (by state, by challenge) and Filter (All, claimed by me, plus State and Challenge submenus that name what is chosen inside them). Sort, group and filter choices persist per view on the device (SecureStore `hackos.help-list-prefs`) and are cleared on sign-out;
 people with both get a two-segment control, Help first, then My requests. A request row is the My Projects row
 (`ProjectRow`): the ask in two lines at most, then one meta line that opens with the state
 as a symbol and plain coloured text (waiting, claimed, resolved, canceled; shown once, never
