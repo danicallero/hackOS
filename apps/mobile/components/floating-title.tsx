@@ -57,41 +57,39 @@ export function FloatingTitle({
         </Animated.View>
       ) : null}
       {title ? (
-        <>
-          <Animated.View
-            entering={FadeInDown.duration(motion.duration.base).withInitialValues({
-              transform: [{ translateY: space.sm }],
-            })}
-            exiting={FadeOut.duration(motion.duration.fast)}
-            pointerEvents="none"
+        <Animated.View
+          entering={FadeInDown.duration(motion.duration.base).withInitialValues({
+            transform: [{ translateY: space.sm }],
+          })}
+          exiting={FadeOut.duration(motion.duration.fast)}
+          pointerEvents="none"
+          style={{
+            height: 44,
+            justifyContent: "center",
+            left: 84,
+            position: "absolute",
+            right: end,
+            top: insets.top + (opaque ? space.xxs : 0),
+            zIndex: 6,
+          }}
+        >
+          <Text
+            accessibilityRole="header"
+            numberOfLines={1}
             style={{
-              height: 44,
-              justifyContent: "center",
-              left: 84,
-              position: "absolute",
-              right: end,
-              top: insets.top + (opaque ? space.xxs : 0),
-              zIndex: 6,
+              ...(subtitle ? type.subhead : type.body),
+              color: colors.label,
+              fontWeight: "600",
             }}
           >
-            <Text
-              accessibilityRole="header"
-              numberOfLines={1}
-              style={{
-                ...(subtitle ? type.subhead : type.body),
-                color: colors.label,
-                fontWeight: "600",
-              }}
-            >
-              {title}
+            {title}
+          </Text>
+          {subtitle ? (
+            <Text numberOfLines={1} style={{ ...type.caption, color: colors.secondaryLabel }}>
+              {subtitle}
             </Text>
-            {subtitle ? (
-              <Text numberOfLines={1} style={{ ...type.caption, color: colors.secondaryLabel }}>
-                {subtitle}
-              </Text>
-            ) : null}
-          </Animated.View>
-        </>
+          ) : null}
+        </Animated.View>
       ) : null}
     </>
   );

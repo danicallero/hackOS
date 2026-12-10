@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { type ComponentProps, type ReactNode, useContext, useRef, useState } from "react";
-import { Alert, type LayoutChangeEvent, Platform, StyleSheet, Text, View } from "react-native";
+import { Alert, Platform, StyleSheet, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { washSurface } from "@/components/activity-hero";
 import { type MenuAction, MenuView } from "@/components/app-menu";

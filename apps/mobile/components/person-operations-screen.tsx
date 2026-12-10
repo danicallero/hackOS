@@ -24,6 +24,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { QrCamera } from "@/components/QrCamera";
 import { QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { RolePill } from "@/components/role-pill";
 import { ScannerCodeEntry } from "@/components/scanner-code-entry";
 import { SideBleed } from "@/components/side-bleed";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
@@ -167,42 +168,6 @@ function personRolePill(
   return normalizedRole === "participant" && person.confirmed
     ? null
     : { icon: iconForRole(person.role), label: roleDisplayName(person.role, t), tone: "accent" };
-}
-
-/** The role badge: the role's symbol and name on a tinted capsule, larger than a list chip. */
-function RolePill({
-  icon,
-  label,
-  tone,
-}: {
-  icon: SymbolViewProps["name"];
-  label: string;
-  tone: "accent" | "warning";
-}) {
-  const foreground = tone === "warning" ? colors.onWarningSurface : colors.onAccentSurface;
-  return (
-    <View
-      style={{
-        alignItems: "center",
-        backgroundColor: tone === "warning" ? colors.warningSurface : colors.accentSurface,
-        borderCurve: "continuous",
-        borderRadius: radius.full,
-        flexDirection: "row",
-        gap: 6,
-        paddingHorizontal: 14,
-        paddingVertical: 8,
-      }}
-    >
-      <SymbolView accessible={false} name={icon} size={15} tintColor={foreground} />
-      <Text
-        numberOfLines={1}
-        selectable
-        style={{ color: foreground, fontSize: type.subhead.fontSize, fontWeight: "700" }}
-      >
-        {label}
-      </Text>
-    </View>
-  );
 }
 
 /**
