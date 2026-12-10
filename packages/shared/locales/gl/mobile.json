@@ -1309,5 +1309,6 @@
   "peopleSortDesc": "Descendente",
   "peopleGroupRole": "Rol",
   "peopleGroupNone": "Sen agrupar",
-  "peopleFilterRole": "Rol"
+  "peopleFilterRole": "Rol",
+  "peopleFilterEventAccess": "Con acceso ao evento"
 }

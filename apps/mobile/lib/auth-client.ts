@@ -5,6 +5,7 @@ import { createAuthClient } from "better-auth/react";
 import * as SecureStore from "expo-secure-store";
 import { resetCoachMarks } from "@/lib/coach-mark";
 import { clearHelpListPrefs } from "@/lib/help-list-prefs";
+import { clearPeopleListPrefs } from "@/lib/people-list-prefs";
 import type { ApiMode } from "./api-mode";
 import { clientHeaders } from "./client-build";
 import { resetViewedEdition } from "./edition";
@@ -111,6 +112,7 @@ async function clearStoredSession(): Promise<void> {
       clearSecureStoreSessionKey(sessionDataKey()),
       resetCoachMarks(),
       clearHelpListPrefs(),
+      clearPeopleListPrefs(),
     ]);
   } catch {
     // Swallowed — see deleteStoredKey.

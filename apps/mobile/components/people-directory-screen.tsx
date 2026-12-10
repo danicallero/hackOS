@@ -19,6 +19,7 @@ import { AppRefreshControl } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EntryBackToolbar } from "@/components/header-back-button";
+import { GroupHeader } from "@/components/help-desk/rows";
 import {
   EmptyState,
   LegacyBackButton,
@@ -35,6 +36,7 @@ import { prefetchImageTint } from "@/lib/image-tint";
 import { emitManualActivityScan } from "@/lib/manual-activity-scan";
 import { safeBack } from "@/lib/navigation";
 import { filterMenuBarItem, withBarGaps } from "@/lib/pane-header-items";
+import { type PeopleSort, usePeopleListPrefs } from "@/lib/people-list-prefs";
 import { seedPeople } from "@/lib/profile-seed";
 import {
   ROLE_FILTER_ALL_ICON,
@@ -51,22 +53,20 @@ import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { useNavigationOnce } from "@/lib/use-navigation-once";
 import { isSyncConflict, useScannerSync } from "@/lib/use-scanner";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
-import { colors, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { useOperatorListColumn } from "@/theme/layout-screens";
-
-type PeopleSort = "name:asc" | "name:desc" | "email:asc" | "email:desc";
 
 const SORT_FIELDS = [
   ["name", "peopleSortName", "textformat"],
   ["email", "peopleSortEmail", "envelope"],
 ] as const satisfies readonly (readonly [string, MessageKey, string])[];
 const SORT_DIRECTIONS = [
-  ["asc", "peopleSortAsc", "arrow.down"],
-  ["desc", "peopleSortDesc", "arrow.up"],
+  ["asc", "peopleSortAsc", "arrow.up"],
+  ["desc", "peopleSortDesc", "arrow.down"],
 ] as const satisfies readonly (readonly [string, MessageKey, string])[];
 
-type DirectoryRow = ScannerPerson | { header: string };
+type DirectoryRow = ScannerPerson | { header: string; count: number };
 
 const isHeaderRow = (row: DirectoryRow | undefined): boolean => !!row && "header" in row;
 
@@ -106,9 +106,10 @@ export function PeopleDirectoryScreen({
   const sync = useScannerSync();
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
-  const [selectedRoles, setSelectedRoles] = useState<string[]>([]);
-  const [sort, setSort] = useState<PeopleSort>("name:asc");
-  const [groupByRole, setGroupByRole] = useState(false);
+  const {
+    prefs: { sort, groupByRole, roles: selectedRoles, eventAccessOnly },
+    update: updatePrefs,
+  } = usePeopleListPrefs();
   const [people, setPeople] = useState<ScannerPerson[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
@@ -142,18 +143,23 @@ export function PeopleDirectoryScreen({
     return [{ value: "all" as const, label: t("roleAll"), icon: ROLE_FILTER_ALL_ICON }, ...options];
   }, [directory, t]);
 
-  const selectFilter = useCallback((id: string) => {
-    if (id.startsWith("sort:")) return setSort(id.slice(5) as PeopleSort);
-    if (id === "group:none" || id === "group:role") return setGroupByRole(id === "group:role");
-    const role = id.slice("role:".length);
-    setSelectedRoles((current) =>
-      id === "all"
-        ? []
-        : current.includes(role)
-          ? current.filter((value) => value !== role)
-          : [...current, role],
-    );
-  }, []);
+  const selectFilter = useCallback(
+    (id: string) => {
+      if (id.startsWith("sort:")) return updatePrefs({ sort: id.slice(5) as PeopleSort });
+      if (id === "eventAccess") return updatePrefs({ eventAccessOnly: !eventAccessOnly });
+      if (id === "group:none" || id === "group:role") {
+        return updatePrefs({ groupByRole: id === "group:role" });
+      }
+      if (id === "all") return updatePrefs({ roles: [], eventAccessOnly: false });
+      const role = id.slice("role:".length);
+      updatePrefs({
+        roles: selectedRoles.includes(role)
+          ? selectedRoles.filter((value) => value !== role)
+          : [...selectedRoles, role],
+      });
+    },
+    [eventAccessOnly, selectedRoles, updatePrefs],
+  );
   const filterItems = useMemo(
     () => [
       {
@@ -179,44 +185,57 @@ export function PeopleDirectoryScreen({
           icon,
           section: t("helpSort"),
           submenu: t(fieldKey),
-          submenuIcon: fieldIcon,
+          submenuIcon: sort.startsWith(field)
+            ? SORT_DIRECTIONS.find(([value]) => sort.endsWith(value))?.[2]
+            : fieldIcon,
           closes: true,
           selected: sort === `${field}:${direction}`,
         })),
       ),
-      ...roleFilters.map((filter) =>
+      ...roleFilters.flatMap((filter) =>
         filter.value === "all"
-          ? {
-              id: "all",
-              label: filter.label,
-              icon: filter.icon,
-              section: t("scheduleFilter"),
-              selected: selectedRoles.length === 0,
-            }
-          : {
-              id: `role:${filter.value}`,
-              label: filter.label,
-              icon: filter.icon,
-              section: t("scheduleFilter"),
-              submenu: t("peopleFilterRole"),
-              submenuIcon: "person.2" as const,
-              marksSelection: true,
-              selected: selectedRoles.includes(filter.value),
-            },
+          ? [
+              {
+                id: "all",
+                label: filter.label,
+                icon: filter.icon,
+                section: t("scheduleFilter"),
+                selected: selectedRoles.length === 0 && !eventAccessOnly,
+              },
+              {
+                id: "eventAccess",
+                label: t("peopleFilterEventAccess"),
+                icon: "checkmark.seal" as const,
+                section: t("scheduleFilter"),
+                selected: eventAccessOnly,
+              },
+            ]
+          : [
+              {
+                id: `role:${filter.value}`,
+                label: filter.label,
+                icon: filter.icon,
+                section: t("scheduleFilter"),
+                submenu: t("peopleFilterRole"),
+                submenuIcon: "person.2" as const,
+                marksSelection: true,
+                selected: selectedRoles.includes(filter.value),
+              },
+            ],
       ),
     ],
-    [groupByRole, roleFilters, selectedRoles, sort, t],
+    [eventAccessOnly, groupByRole, roleFilters, selectedRoles, sort, t],
   );
   const filterMenu = useMemo(
     () => (
       <FilterMenu
         accessibilityLabel={t("scannerFilterGroups")}
-        active={selectedRoles.length > 0 || sort !== "name:asc" || groupByRole}
+        active={selectedRoles.length > 0 || eventAccessOnly || sort !== "name:asc" || groupByRole}
         items={filterItems}
         onSelect={selectFilter}
       />
     ),
-    [filterItems, groupByRole, selectFilter, selectedRoles.length, sort, t],
+    [eventAccessOnly, filterItems, groupByRole, selectFilter, selectedRoles.length, sort, t],
   );
 
   // The same filter as a real bar item, for the pane's native stack.
@@ -224,11 +243,11 @@ export function PeopleDirectoryScreen({
     () =>
       filterMenuBarItem({
         accessibilityLabel: t("scannerFilterGroups"),
-        active: selectedRoles.length > 0 || sort !== "name:asc" || groupByRole,
+        active: selectedRoles.length > 0 || eventAccessOnly || sort !== "name:asc" || groupByRole,
         onSelect: selectFilter,
         rows: filterItems,
       }),
-    [filterItems, groupByRole, selectFilter, selectedRoles.length, sort, t],
+    [eventAccessOnly, filterItems, groupByRole, selectFilter, selectedRoles.length, sort, t],
   );
 
   const load = useCallback(async () => {
@@ -351,6 +370,7 @@ export function PeopleDirectoryScreen({
       // list (unlike the plain scan directory, which lists everyone) only
       // shows people who already have one.
       if ((activityId || requireBadge) && !person.badgeId) return false;
+      if (eventAccessOnly && !person.eventAccess) return false;
       if (
         selectedRoles.length > 0 &&
         (person.role === null || !selectedRoles.includes(person.role))
@@ -370,7 +390,7 @@ export function PeopleDirectoryScreen({
         .toLocaleLowerCase()
         .includes(needle);
     });
-  }, [directory, query, selectedRoles, activityId, requireBadge, t]);
+  }, [directory, eventAccessOnly, query, selectedRoles, activityId, requireBadge, t]);
 
   const rows = useMemo<DirectoryRow[]>(() => {
     const key = (person: ScannerPerson) =>
@@ -383,9 +403,11 @@ export function PeopleDirectoryScreen({
     const roles = [...new Set(byKey.map((person) => roleDisplayName(person.role, t)))].sort(
       (a, b) => a.localeCompare(b),
     );
+    const members = (role: string) =>
+      byKey.filter((person) => roleDisplayName(person.role, t) === role);
     return roles.flatMap((role) => [
-      { header: role },
-      ...byKey.filter((person) => roleDisplayName(person.role, t) === role),
+      { header: role, count: members(role).length },
+      ...members(role),
     ]);
   }, [filtered, groupByRole, sort, t]);
 
@@ -430,19 +452,9 @@ export function PeopleDirectoryScreen({
   const renderPersonRow = useCallback(
     ({ item }: { item: DirectoryRow }) =>
       "header" in item ? (
-        <Text
-          accessibilityRole="header"
-          style={{
-            color: colors.secondaryLabel,
-            fontSize: type.footnote.fontSize,
-            fontWeight: "600",
-            paddingBottom: 6,
-            paddingHorizontal: listColumn.paddingHorizontal,
-            paddingTop: 16,
-          }}
-        >
-          {item.header}
-        </Text>
+        <View style={{ paddingHorizontal: listColumn.paddingHorizontal, paddingTop: space.md }}>
+          <GroupHeader title={item.header} count={item.count} />
+        </View>
       ) : (
         <PersonRow gutter={listColumn.paddingHorizontal} person={item} onPress={openPerson} />
       ),
