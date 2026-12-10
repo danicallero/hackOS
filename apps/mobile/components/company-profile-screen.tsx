@@ -19,7 +19,12 @@ import { Logo } from "@/components/company-logo";
 import { ExpandableText } from "@/components/expandable-text";
 import { FavouriteStar } from "@/components/favourite-star";
 import { FloatingBackButton } from "@/components/floating-back-button";
-import { FloatingTitle } from "@/components/floating-title";
+import {
+  ScrollBarTitle,
+  useBarCentreY,
+  useLargeTitleFade,
+  useNameReveal,
+} from "@/components/floating-title";
 import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EmptyState } from "@/components/native-ui";
 import { PageSection } from "@/components/page-section";
@@ -27,6 +32,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { QuietAction } from "@/components/profile-facts";
 import { ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { SideBleed } from "@/components/side-bleed";
 import {
   RevealView,
@@ -46,12 +52,12 @@ import { safeBack } from "@/lib/navigation";
 import { isTransientError } from "@/lib/offline-error";
 import { type CompanySeed, companySeed, seedCompanies, seedPeople } from "@/lib/profile-seed";
 import { resolveScheduleText } from "@/lib/schedule";
+import { showFailure } from "@/lib/show-failure";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, MIN_TARGET, motion, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 const LOGO = 96;
-const TITLE_AT = 150;
 
 type State =
   | { status: "loading" }
@@ -179,15 +185,21 @@ export function CompanyProfileScreen() {
   const dark = useColorScheme() === "dark";
   const [state, setState] = useState<State>({ status: "loading" });
   const [refreshing, setRefreshing] = useState(false);
-  const [titleShown, setTitleShown] = useState(false);
+  const {
+    progress: titleProgress,
+    ref: nameRef,
+    update: revealTitle,
+    shown: titleShown,
+  } = useNameReveal(useBarCentreY());
+  const nameFade = useLargeTitleFade(titleProgress);
   const [scrolled, setScrolled] = useState(false);
   // Scroll distance at which the large name has gone under the bar; the bar's blur and title wait for it.
-  const [titleAt, setTitleAt] = useState(TITLE_AT);
   const request = useRef(0);
   // iOS keeps the native back circle; a cold deep link has nothing to pop (H59).
   // The zoom transition's canceled swipe-to-dismiss leaves the native back
   // button hidden, so these screens always draw their own glass circle.
   const floatingBack = process.env.EXPO_OS === "android" || !router.canGoBack();
+  const nativeEdge = !floatingBack && hasNativeScrollEdge();
 
   // What the list that opened this page already knew (memory only, #935): the
   // logo and name draw from it on the first frame while the rest loads.
@@ -241,9 +253,9 @@ export function CompanyProfileScreen() {
     setEntryBusy(true);
     try {
       await action();
-    } catch {
+    } catch (cause) {
       void haptic("error");
-      alert(t("tabDiary"), t("diaryActionError"));
+      showFailure(cause, t("diaryActionError"), () => void changeEntry(action));
     } finally {
       setEntryBusy(false);
     }
@@ -310,7 +322,7 @@ export function CompanyProfileScreen() {
   function onScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
     const offset = event.nativeEvent.contentOffset.y;
     setScrolled(offset > 8);
-    setTitleShown(offset > titleAt);
+    revealTitle();
   }
 
   async function onRefresh() {
@@ -345,228 +357,231 @@ export function CompanyProfileScreen() {
           <ImageBackdrop uri={heroLogo} dark={dark} />
         </SideBleed>
       ) : null}
-      <Animated.ScrollView
-        testID="company-profile"
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        contentInsetAdjustmentBehavior="never"
-        refreshControl={
-          <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
-        }
-        contentContainerStyle={{
-          flexGrow: 1,
-          gap: 24,
-          // On the content, not the scroll view: the hero is absolute and so spans the full width,
-          // under the side column, while the rows stay clear of it.
-          paddingBottom: Math.max(40, insets.bottom + 24),
-          paddingLeft: side.left,
-          paddingRight: side.right,
-          paddingTop: insets.top + 56,
-        }}
-      >
-        {header ? <ImageHero uri={heroLogo} dark={dark} testID="company-hero" /> : null}
-        {state.status === "missing" ? (
-          <EmptyState icon="building.2" title={t("companyNotFound")} />
-        ) : !header ? (
-          state.status === "error" ? (
-            <RequestFeedback
-              error={state.error}
-              onRetry={isTransientError(state.error) ? () => load() : undefined}
-            />
-          ) : (
-            // Opened without a list behind it (a deep link): the page's shape, not a spinner.
-            <SkeletonGroup testID="company-profile-skeleton">
-              <SkeletonProfileHeader size={LOGO} shape="tile" />
-              <View style={{ gap: 24, ...readable.content }}>
-                <SkeletonSection rows={3} />
-                <SkeletonSection title rows={2} />
-              </View>
-            </SkeletonGroup>
-          )
-        ) : (
-          <>
-            <View style={{ gap: space.md, ...readable.content }}>
-              <View
-                style={{
-                  alignItems: "flex-end",
-                  flexDirection: "row",
-                  justifyContent: "space-between",
-                }}
-              >
-                <Link.AppleZoomTarget>
-                  <Logo profile={header} dark={dark} muted={uncollected} size={LOGO} />
-                </Link.AppleZoomTarget>
-                <View style={{ flexDirection: "row", gap: space.sm }}>
-                  {entry ? (
-                    <RoundAction
-                      label={t(entry.starred ? "diaryUnfavourite" : "diaryFavourite")}
-                      selected={entry.starred}
-                      busy={entryBusy}
-                      onPress={() => patchEntry({ starred: !entry.starred })}
-                    >
-                      <FavouriteStar on={entry.starred} size={20} />
-                    </RoundAction>
-                  ) : null}
-                  {site ? (
-                    <RoundAction
-                      role="link"
-                      label={site.replace(/^https?:\/\//, "").replace(/\/$/, "")}
-                      busy={false}
-                      onPress={() => void Linking.openURL(site)}
-                    >
-                      <SymbolView
-                        accessible={false}
-                        name="globe"
-                        size={20}
-                        tintColor={colors.label}
-                      />
-                    </RoundAction>
-                  ) : null}
-                </View>
-              </View>
-              <View
-                onLayout={({ nativeEvent: { layout } }) =>
-                  // Content sits 56 pt below the top inset, the bar 44 pt: the name is under the bar
-                  // once its bottom edge (after the logo and gap) is 12 pt up.
-                  setTitleAt(layout.y + layout.height + 12)
-                }
-                style={{ gap: space.xs }}
-              >
-                <Text
-                  accessibilityRole="header"
-                  selectable
-                  style={{
-                    color: nameColor ?? colors.label,
-                    fontSize: type.title.fontSize,
-                    fontWeight: "700",
-                  }}
-                >
-                  {header.name}
-                </Text>
-                {uncollected || entry ? (
-                  <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
-                    <SymbolView
-                      accessible={false}
-                      name={entry ? "checkmark.circle.fill" : "qrcode.viewfinder"}
-                      size={16}
-                      tintColor={entry ? colors.success : (nameColor ?? colors.secondaryLabel)}
-                    />
-                    <Text
-                      style={{
-                        ...type.subhead,
-                        color: nameColor ?? colors.secondaryLabel,
-                        flexShrink: 1,
-                      }}
-                    >
-                      {entry
-                        ? t("diaryCompanyCollectedOn", {
-                            date: new Date(entry.createdAt).toLocaleDateString(language, {
-                              day: "numeric",
-                              month: "long",
-                            }),
-                          })
-                        : t("diaryCompanyVisitBooth")}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-            </View>
-
-            {profile ? null : state.status === "error" ? (
-              <View style={readable.content}>
-                {/* Keep the header the list gave us; only the rest failed. */}
-                <RequestFeedback
-                  error={state.error}
-                  message={t("profileRestError")}
-                  onRetry={isTransientError(state.error) ? () => load() : undefined}
-                />
-              </View>
+      <ScrollEdge enabled={nativeEdge} active={scrolled}>
+        <Animated.ScrollView
+          testID="company-profile"
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          contentInsetAdjustmentBehavior="never"
+          refreshControl={
+            <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
+          }
+          contentContainerStyle={{
+            flexGrow: 1,
+            gap: 24,
+            // On the content, not the scroll view: the hero is absolute and so spans the full width,
+            // under the side column, while the rows stay clear of it.
+            paddingBottom: Math.max(40, insets.bottom + 24),
+            paddingLeft: side.left,
+            paddingRight: side.right,
+            paddingTop: insets.top + 56,
+          }}
+        >
+          {header ? <ImageHero uri={heroLogo} dark={dark} testID="company-hero" /> : null}
+          {state.status === "missing" ? (
+            <EmptyState icon="building.2" title={t("companyNotFound")} />
+          ) : !header ? (
+            state.status === "error" ? (
+              <RequestFeedback
+                error={state.error}
+                onRetry={isTransientError(state.error) ? () => load() : undefined}
+              />
             ) : (
+              // Opened without a list behind it (a deep link): the page's shape, not a spinner.
               <SkeletonGroup testID="company-profile-skeleton">
+                <SkeletonProfileHeader size={LOGO} shape="tile" />
                 <View style={{ gap: 24, ...readable.content }}>
                   <SkeletonSection rows={3} />
                   <SkeletonSection title rows={2} />
                 </View>
               </SkeletonGroup>
-            )}
-
-            {profile ? (
-              <RevealView>
-                <View style={{ gap: 24, ...readable.content }}>
-                  {description ? <ExpandableText text={description} /> : null}
-                </View>
-
-                {profile.representatives.length > 0 ? (
-                  <View style={readable.content}>
-                    <PageSection title={t("companyRepresentatives")}>
-                      <ProfileRows
-                        items={profile.representatives.map((person) => ({
-                          key: String(person.userId),
-                          userId: person.userId,
-                          name: person.name,
-                          firstName: person.firstName,
-                          surname: person.surname,
-                          uri: person.avatarUrl,
-                          href: `/people/${person.userId}`,
-                        }))}
-                      />
-                    </PageSection>
-                  </View>
-                ) : null}
-
-                <View style={{ gap: 24, ...readable.content }}>
-                  {profile.challenges.length > 0 ? (
-                    <PageSection
-                      title={t(
-                        profile.challenges.length === 1 ? "companyChallenge" : "companyChallenges",
-                      )}
-                    >
-                      {profile.challenges.map((challenge) => (
-                        <ChallengeRow
-                          key={challenge.id}
-                          name={challenge.title}
-                          subtitle={challenge.summary}
-                          company={profile}
-                          onPress={() =>
-                            router.push({
-                              pathname: "/projects/challenge",
-                              params: { challengeId: String(challenge.id) },
-                            })
-                          }
+            )
+          ) : (
+            <>
+              <View style={{ gap: space.md, ...readable.content }}>
+                <View
+                  style={{
+                    alignItems: "flex-end",
+                    flexDirection: "row",
+                    justifyContent: "space-between",
+                  }}
+                >
+                  <Link.AppleZoomTarget>
+                    <Logo profile={header} dark={dark} muted={uncollected} size={LOGO} />
+                  </Link.AppleZoomTarget>
+                  <View style={{ flexDirection: "row", gap: space.sm }}>
+                    {entry ? (
+                      <RoundAction
+                        label={t(entry.starred ? "diaryUnfavourite" : "diaryFavourite")}
+                        selected={entry.starred}
+                        busy={entryBusy}
+                        onPress={() => patchEntry({ starred: !entry.starred })}
+                      >
+                        <FavouriteStar on={entry.starred} size={20} />
+                      </RoundAction>
+                    ) : null}
+                    {site ? (
+                      <RoundAction
+                        role="link"
+                        label={site.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                        busy={false}
+                        onPress={() => void Linking.openURL(site)}
+                      >
+                        <SymbolView
+                          accessible={false}
+                          name="globe"
+                          size={20}
+                          tintColor={colors.label}
                         />
-                      ))}
-                    </PageSection>
-                  ) : null}
-
-                  <ActivityLinkSection
-                    title={t(
-                      profile.activities.length === 1 ? "companyActivity" : "companyActivities",
-                    )}
-                    items={profile.activities.map((item) => ({
-                      id: item.id,
-                      title: resolveScheduleText(item, language).title,
-                      startsAt: item.startsAt,
-                      endsAt: item.endsAt,
-                      location: item.location,
-                    }))}
-                  />
-
-                  {entry ? (
-                    <QuietAction
-                      label={t("diaryCompanyRemove")}
-                      disabled={entryBusy}
-                      onPress={removeEntry}
-                    />
+                      </RoundAction>
+                    ) : null}
+                  </View>
+                </View>
+                <View style={{ gap: space.xs }}>
+                  <Animated.Text
+                    accessibilityRole="header"
+                    selectable
+                    ref={nameRef}
+                    style={[
+                      {
+                        color: nameColor ?? colors.label,
+                        fontSize: type.title.fontSize,
+                        fontWeight: "700",
+                      },
+                      nameFade,
+                    ]}
+                  >
+                    {header.name}
+                  </Animated.Text>
+                  {uncollected || entry ? (
+                    <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
+                      <SymbolView
+                        accessible={false}
+                        name={entry ? "checkmark.circle.fill" : "qrcode.viewfinder"}
+                        size={16}
+                        tintColor={entry ? colors.success : (nameColor ?? colors.secondaryLabel)}
+                      />
+                      <Text
+                        style={{
+                          ...type.subhead,
+                          color: nameColor ?? colors.secondaryLabel,
+                          flexShrink: 1,
+                        }}
+                      >
+                        {entry
+                          ? t("diaryCompanyCollectedOn", {
+                              date: new Date(entry.createdAt).toLocaleDateString(language, {
+                                day: "numeric",
+                                month: "long",
+                              }),
+                            })
+                          : t("diaryCompanyVisitBooth")}
+                      </Text>
+                    </View>
                   ) : null}
                 </View>
-              </RevealView>
-            ) : null}
-          </>
-        )}
-      </Animated.ScrollView>
+              </View>
+
+              {profile ? null : state.status === "error" ? (
+                <View style={readable.content}>
+                  {/* Keep the header the list gave us; only the rest failed. */}
+                  <RequestFeedback
+                    error={state.error}
+                    message={t("profileRestError")}
+                    onRetry={isTransientError(state.error) ? () => load() : undefined}
+                  />
+                </View>
+              ) : (
+                <SkeletonGroup testID="company-profile-skeleton">
+                  <View style={{ gap: 24, ...readable.content }}>
+                    <SkeletonSection rows={3} />
+                    <SkeletonSection title rows={2} />
+                  </View>
+                </SkeletonGroup>
+              )}
+
+              {profile ? (
+                <RevealView>
+                  <View style={{ gap: 24, ...readable.content }}>
+                    {description ? <ExpandableText text={description} /> : null}
+                  </View>
+
+                  {profile.representatives.length > 0 ? (
+                    <View style={readable.content}>
+                      <PageSection title={t("companyRepresentatives")}>
+                        <ProfileRows
+                          items={profile.representatives.map((person) => ({
+                            key: String(person.userId),
+                            userId: person.userId,
+                            name: person.name,
+                            firstName: person.firstName,
+                            surname: person.surname,
+                            uri: person.avatarUrl,
+                            href: `/people/${person.userId}`,
+                          }))}
+                        />
+                      </PageSection>
+                    </View>
+                  ) : null}
+
+                  <View style={{ gap: 24, ...readable.content }}>
+                    {profile.challenges.length > 0 ? (
+                      <PageSection
+                        title={t(
+                          profile.challenges.length === 1
+                            ? "companyChallenge"
+                            : "companyChallenges",
+                        )}
+                      >
+                        {profile.challenges.map((challenge) => (
+                          <ChallengeRow
+                            key={challenge.id}
+                            name={challenge.title}
+                            subtitle={challenge.summary}
+                            company={profile}
+                            onPress={() =>
+                              router.push({
+                                pathname: "/projects/challenge",
+                                params: { challengeId: String(challenge.id) },
+                              })
+                            }
+                          />
+                        ))}
+                      </PageSection>
+                    ) : null}
+
+                    <ActivityLinkSection
+                      title={t(
+                        profile.activities.length === 1 ? "companyActivity" : "companyActivities",
+                      )}
+                      items={profile.activities.map((item) => ({
+                        id: item.id,
+                        title: resolveScheduleText(item, language).title,
+                        startsAt: item.startsAt,
+                        endsAt: item.endsAt,
+                        location: item.location,
+                      }))}
+                    />
+
+                    {entry ? (
+                      <QuietAction
+                        label={t("diaryCompanyRemove")}
+                        disabled={entryBusy}
+                        onPress={removeEntry}
+                      />
+                    ) : null}
+                  </View>
+                </RevealView>
+              ) : null}
+            </>
+          )}
+        </Animated.ScrollView>
+      </ScrollEdge>
       {scrolled && header ? (
-        <FloatingTitle
-          title={titleShown ? name : null}
+        <ScrollBarTitle
+          nativeEdge={nativeEdge}
+          progress={titleProgress}
+          title={name}
           end={entry ? 72 : 16}
           backdrop={<ImageBackdrop uri={heroLogo} dark={dark} />}
         />

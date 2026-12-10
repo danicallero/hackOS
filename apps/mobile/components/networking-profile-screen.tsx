@@ -680,24 +680,29 @@ export default function NetworkingProfileScreen() {
                     right: 0,
                   }}
                 >
-                  <PressableFeedback
-                    accessibilityRole="button"
-                    accessibilityLabel={t("networkingPreviewExit")}
-                    feedback="scale"
-                    haptic="light"
-                    onPress={() => setPreviewing(false)}
-                    style={{
-                      backgroundColor: colors.onBackdropInverse,
-                      borderRadius: radius.full,
-                      justifyContent: "center",
-                      minHeight: 48,
-                      paddingHorizontal: space.xl,
-                    }}
+                  <GlassView
+                    colorScheme="auto"
+                    glassEffectStyle="regular"
+                    isInteractive
+                    style={{ borderRadius: radius.full, overflow: "hidden" }}
                   >
-                    <Text style={{ ...type.callout, color: colors.onBackdrop, fontWeight: "700" }}>
-                      {t("networkingPreviewExit")}
-                    </Text>
-                  </PressableFeedback>
+                    <PressableFeedback
+                      accessibilityRole="button"
+                      accessibilityLabel={t("networkingPreviewExit")}
+                      feedback="opacity"
+                      haptic="light"
+                      onPress={() => setPreviewing(false)}
+                      style={{
+                        justifyContent: "center",
+                        minHeight: 48,
+                        paddingHorizontal: space.xl,
+                      }}
+                    >
+                      <Text style={{ ...type.callout, color: colors.label, fontWeight: "700" }}>
+                        {t("networkingPreviewExit")}
+                      </Text>
+                    </PressableFeedback>
+                  </GlassView>
                 </View>
               </View>
             ) : null}

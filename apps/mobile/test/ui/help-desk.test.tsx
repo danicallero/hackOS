@@ -125,6 +125,7 @@ jest.mock("@/theme", () => ({
   radius: new Proxy({}, { get: () => 8 }),
   type: new Proxy({}, { get: () => ({}) }),
 }));
+jest.mock("@/components/floating-title", () => ({ useLargeTitleFade: () => ({}) }));
 jest.mock("@/components/person-avatar", () => ({
   PersonAvatar: ({ name, uri }: { name?: string; uri?: string | null }) => (
     <MockText>{`avatar:${name}:${uri ?? "none"}`}</MockText>

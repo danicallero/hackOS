@@ -16,11 +16,12 @@ import { Platform, ScrollView, Text, TextInput, View } from "react-native";
 import { type MenuAction, MenuView } from "@/components/app-menu";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
-import { FloatingTitle } from "@/components/floating-title";
+import { ScrollBarTitle, useBarCentreY, useNameReveal } from "@/components/floating-title";
 import { useInk } from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EntryBackToolbar } from "@/components/header-back-button";
 import { CircleButton, NavRow } from "@/components/project-ui";
+import { ScrollEdge } from "@/components/scroll-edge";
 import { SearchField } from "@/components/searchable-picker";
 import type { SymbolView } from "@/components/symbol";
 import { useBarTitleOptions } from "@/lib/bar-title";
@@ -109,7 +110,7 @@ export function HelpPage({
    * A detail whose title is part of its content: once that title (its bottom edge at `at` from
    * the top of the content) has scrolled under the bar, `title` floats into the bar instead.
    */
-  floatingTitle?: { title: string; subtitle?: string; at: number; end?: number };
+  floatingTitle?: { title: string; subtitle?: string; end?: number };
   children: ReactNode;
   refresh?: () => Promise<void> | void;
   showBack?: boolean;
@@ -158,64 +159,80 @@ export function HelpPage({
   // Only a user pull spins the control; background revalidation stays silent.
   const [pulling, setPulling] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [titleShown, setTitleShown] = useState(false);
   // iOS reports the offset from under the transparent bar, so rest is minus the inset.
   const restOffset = process.env.EXPO_OS === "ios" ? headerHeight : 0;
-  const scroll = useMemo(() => ({ scrolled, titleShown }), [scrolled, titleShown]);
+  const {
+    progress,
+    ref: nameRef,
+    update: revealTitle,
+    shown: titleShown,
+  } = useNameReveal(useBarCentreY());
+  const scroll = useMemo(
+    () => ({
+      scrolled,
+      titleShown,
+      progress: floatingTitle ? progress : null,
+      nameRef: floatingTitle ? nameRef : null,
+    }),
+    [scrolled, titleShown, progress, nameRef, floatingTitle],
+  );
   return (
     <HelpScrollContext.Provider value={scroll}>
       <View style={{ flex: 1, backgroundColor: colors.background }}>
         {tinted ? <HelpBackdrop tone={hero?.tone} /> : null}
-        <ScrollView
-          style={{ flex: 1 }}
-          contentInsetAdjustmentBehavior="automatic"
-          keyboardDismissMode="on-drag"
-          keyboardShouldPersistTaps="handled"
-          refreshControl={
-            refresh ? (
-              <AppRefreshControl
-                refreshing={pulling}
-                onRefresh={() => {
-                  setPulling(true);
-                  void Promise.resolve(refresh()).finally(() => setPulling(false));
-                }}
-              />
-            ) : undefined
-          }
-          contentContainerStyle={{ paddingTop: barTop }}
-          onScroll={
-            floatingTitle
-              ? (event) => {
-                  const offset = event.nativeEvent.contentOffset.y + restOffset;
-                  setScrolled(offset > 8);
-                  setTitleShown(offset > floatingTitle.at);
-                }
-              : undefined
-          }
-          scrollEventThrottle={16}
-        >
-          {/* The wash belongs to the whole page; only the content is bounded. */}
-          {tinted ? <HelpHero tone={hero?.tone} /> : null}
-          <View
-            style={{
-              ...layout.content,
-              gap: space.xxl,
-              paddingBottom: bottom + space.xxxl,
-              paddingTop: space.lg,
-            }}
+        <ScrollEdge>
+          <ScrollView
+            style={{ flex: 1 }}
+            contentInsetAdjustmentBehavior="automatic"
+            keyboardDismissMode="on-drag"
+            keyboardShouldPersistTaps="handled"
+            refreshControl={
+              refresh ? (
+                <AppRefreshControl
+                  refreshing={pulling}
+                  onRefresh={() => {
+                    setPulling(true);
+                    void Promise.resolve(refresh()).finally(() => setPulling(false));
+                  }}
+                />
+              ) : undefined
+            }
+            contentContainerStyle={{ paddingTop: barTop }}
+            onScroll={
+              floatingTitle
+                ? (event) => {
+                    const offset = event.nativeEvent.contentOffset.y + restOffset;
+                    setScrolled(offset > 8);
+                    revealTitle();
+                  }
+                : undefined
+            }
+            scrollEventThrottle={16}
           >
-            <HelpInk tinted={tinted}>
-              {search && helpSearchSurface() === "inline" ? (
-                <SearchField placeholder={search.placeholder} onChange={search.onChange} />
-              ) : null}
-              {children}
-            </HelpInk>
-          </View>
-        </ScrollView>
+            {/* The wash belongs to the whole page; only the content is bounded. */}
+            {tinted ? <HelpHero tone={hero?.tone} /> : null}
+            <View
+              style={{
+                ...layout.content,
+                gap: space.xxl,
+                paddingBottom: bottom + space.xxxl,
+                paddingTop: space.lg,
+              }}
+            >
+              <HelpInk tinted={tinted}>
+                {search && helpSearchSurface() === "inline" ? (
+                  <SearchField placeholder={search.placeholder} onChange={search.onChange} />
+                ) : null}
+                {children}
+              </HelpInk>
+            </View>
+          </ScrollView>
+        </ScrollEdge>
         {scrolled && floatingTitle ? (
-          <FloatingTitle
-            title={titleShown ? floatingTitle.title : null}
-            subtitle={titleShown ? floatingTitle.subtitle : null}
+          <ScrollBarTitle
+            title={floatingTitle.title}
+            subtitle={floatingTitle.subtitle}
+            progress={progress}
             end={floatingTitle.end ?? space.lg}
             backdrop={<HelpBackdrop tone={hero?.tone} />}
           />

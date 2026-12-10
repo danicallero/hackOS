@@ -398,12 +398,9 @@ export function StateMark({
   size = "footnote",
   capsule = false,
   strong = false,
-  icon,
 }: {
   label: string;
   tone: StateTone;
-  /** A symbol before a capsule's label (a lock for a closed state). */
-  icon?: SymbolViewProps["name"];
   size?: "footnote" | "subhead";
   capsule?: boolean;
   /** A state that asks something of the reader now: primary ink, semibold. */
@@ -426,9 +423,6 @@ export function StateMark({
           paddingVertical: space.hair,
         }}
       >
-        {icon ? (
-          <SymbolView name={icon} size={11} tintColor={surface.ink} accessible={false} />
-        ) : null}
         <Text numberOfLines={1} style={[type.caption, { color: surface.ink, fontWeight: "600" }]}>
           {label}
         </Text>
@@ -457,6 +451,36 @@ export function StateMark({
           },
         ]}
       >
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * A quiet, locked state beside the status line: a translucent capsule with a hairline and muted
+ * secondary ink, so it belongs to the page's wash instead of sitting on it. Android has no
+ * translucency over the wash, so it takes the opaque surface.
+ */
+export function LockedMark({ label }: { label: string }) {
+  return (
+    <View
+      style={{
+        alignItems: "center",
+        alignSelf: "center",
+        backgroundColor: process.env.EXPO_OS === "android" ? colors.surface : colors.hover,
+        borderColor: colors.separator,
+        borderCurve: "continuous",
+        borderRadius: radius.full,
+        borderWidth: StyleSheet.hairlineWidth,
+        flexDirection: "row",
+        gap: space.xs,
+        paddingHorizontal: space.sm,
+        paddingVertical: space.xxs,
+      }}
+    >
+      <SymbolView name="lock.fill" size={12} tintColor={colors.secondaryLabel} accessible={false} />
+      <Text numberOfLines={1} style={[type.footnote, { color: colors.secondaryLabel }]}>
         {label}
       </Text>
     </View>

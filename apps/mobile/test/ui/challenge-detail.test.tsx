@@ -8,7 +8,17 @@ jest.mock("expo-router", () => ({
 }));
 jest.mock("@/components/header-back-button", () => ({ EntryBackToolbar: () => null }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
-jest.mock("@/components/floating-title", () => ({ FloatingTitle: () => null }));
+jest.mock("@/components/floating-title", () => ({
+  ScrollBarTitle: () => null,
+  useLargeTitleFade: () => ({}),
+  useBarCentreY: () => 69,
+  useNameReveal: () => ({
+    progress: { value: 0 },
+    ref: { current: null },
+    update: () => {},
+    shown: false,
+  }),
+}));
 jest.mock("@/lib/api", () => ({ apiFetch: jest.fn(() => Promise.resolve({ total: 0 })) }));
 jest.mock("@/lib/use-stream-refresh", () => ({ useStreamRefresh: () => {} }));
 jest.mock("@/lib/projects", () => ({

@@ -1,6 +1,7 @@
 import * as ImagePicker from "expo-image-picker";
 import { useCallback, useRef, useState } from "react";
 import { alert } from "@/lib/alert";
+import { showFailure } from "@/lib/show-failure";
 import { ApiError } from "./api";
 import { type MessageKey, useLocale } from "./i18n";
 import { createIdempotencyKey } from "./idempotency-key";
@@ -55,7 +56,7 @@ export function useProfilePhoto() {
         }
         await refetch();
       } catch (cause) {
-        alert(t("profilePhotoTitle"), photoErrorMessage(cause, action, t));
+        showFailure(cause, photoErrorMessage(cause, action, t));
       } finally {
         busy.current = false;
         setPending(null);

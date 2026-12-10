@@ -87,6 +87,7 @@ jest.mock("@/lib/schedule", () => ({
 }));
 
 import { ScheduleFormModal } from "@/components/schedule-form-modal";
+import { currentError } from "@/lib/error-toast";
 import { renderMobile } from "./render";
 
 const saved = { id: 42, title: "Opening" } as unknown as AdminScheduleItem;
@@ -137,7 +138,7 @@ describe("schedule form: new entry saved, translations failed", () => {
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(saved));
     expect(onSubmit).toHaveBeenCalledTimes(1);
-    expect(mockAlert).toHaveBeenCalledWith("Saved, but the translations weren't.");
+    expect(currentError()?.message).toBe("Saved, but the translations weren't.");
     // The form handed the entry back instead of staying open in create mode.
     expect(onSaved).toHaveBeenCalledTimes(1);
   });

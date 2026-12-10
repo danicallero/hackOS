@@ -1,11 +1,13 @@
-import { createContext, type ReactNode, useEffect, useMemo, useState } from "react";
-import { Animated, type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
+import { createContext, type ReactNode, type RefObject, useMemo } from "react";
+import { StyleSheet, type Text, View } from "react-native";
+import type { SharedValue } from "react-native-reanimated";
 import {
   ActivityBackdrop,
   ActivityHero,
   activityTint,
   washSurface,
 } from "@/components/activity-hero";
+import { DriftingSymbol } from "@/components/drifting-symbol";
 import { BACKDROP_INK, InkContext, PAGE_INK } from "@/components/form-ink";
 import { SideBleed } from "@/components/side-bleed";
 import { useColorScheme } from "@/components/useColorScheme";
@@ -17,40 +19,43 @@ import { colors } from "@/theme";
  */
 export const HELP_DESK_TINT = "talk";
 
-/** Where the page is scrolled: the large title gives way to the bar's compact title. */
-export const HelpScrollContext = createContext({ scrolled: false, titleShown: false });
-
-/** Fades its children out and back by a short timing, never switching them off in one frame. */
-export function HelpFade({
-  hidden,
-  children,
-  style,
-}: {
-  hidden: boolean;
-  children: ReactNode;
-  style?: StyleProp<ViewStyle>;
-}) {
-  const [opacity] = useState(() => new Animated.Value(hidden ? 0 : 1));
-  useEffect(() => {
-    Animated.timing(opacity, {
-      toValue: hidden ? 0 : 1,
-      duration: 160,
-      useNativeDriver: true,
-    }).start();
-  }, [hidden, opacity]);
-  return <Animated.View style={[style, { opacity }]}>{children}</Animated.View>;
-}
+/**
+ * Where the page is scrolled. `progress` (0 to 1) is the one scroll-driven value the large title
+ * fades out by and the bar's compact title fades in by, so the two never show together.
+ */
+export const HelpScrollContext = createContext<{
+  scrolled: boolean;
+  titleShown: boolean;
+  progress: SharedValue<number> | null;
+  /** The large title's text, measured on screen to time the bar's title. */
+  nameRef: RefObject<(Text & View) | null> | null;
+}>({ scrolled: false, titleShown: false, progress: null, nameRef: null });
 
 /** Which hue an opened request takes: live ones the help desk's, closed ones their own. */
 export type HelpTone = "live" | "resolved" | "cancelled";
 
-const CANCELLED_RGB = "120, 134, 160";
+/** A calm red, strong enough to read as an alert state without competing with the text. */
+const CANCELLED_RGB = "214, 62, 72";
 /** Closed requests sit calmer than live ones, but never flat. */
 const TONE_STRENGTH: Record<HelpTone, number> = { live: 0.75, resolved: 0.7, cancelled: 1 };
+/** The large faint figure of the hero, as an activity's category mark: the state itself, drifting slightly. */
+const STATE_MARK = {
+  live: "hourglass",
+  resolved: "party.popper",
+  cancelled: "xmark.circle",
+} as const;
 const MESH_TYPE: Record<Exclude<HelpTone, "cancelled">, string> = {
   live: HELP_DESK_TINT,
   resolved: "games",
 };
+
+/** Eases to fully transparent at its last stop, so the band has no edge against the page. */
+export function cancelledHeroGradient(dark: boolean): string {
+  const peak = dark ? 0.34 : 0.3;
+  const stop = (share: number, at: number) =>
+    `rgba(${CANCELLED_RGB}, ${Math.round(peak * share * 100) / 100}) ${at}%`;
+  return `linear-gradient(to bottom, ${stop(1, 0)}, ${stop(0.75, 25)}, ${stop(0.4, 50)}, ${stop(0.15, 75)}, rgba(${CANCELLED_RGB}, 0) 100%)`;
+}
 
 /** The page-wide wash, running under the system's side column like Schedule's detail. */
 export function HelpBackdrop({ tone = "live" }: { tone?: HelpTone }) {
@@ -62,7 +67,7 @@ export function HelpBackdrop({ tone = "live" }: { tone?: HelpTone }) {
           pointerEvents="none"
           style={{
             ...StyleSheet.absoluteFill,
-            experimental_backgroundImage: `linear-gradient(to bottom, rgba(${CANCELLED_RGB}, ${dark ? 0.34 : 0.3}) 0%, rgba(${CANCELLED_RGB}, ${dark ? 0.2 : 0.16}) 55%, rgba(${CANCELLED_RGB}, ${dark ? 0.1 : 0.06}) 100%)`,
+            experimental_backgroundImage: `linear-gradient(to bottom, rgba(${CANCELLED_RGB}, ${dark ? 0.3 : 0.22}) 0%, rgba(${CANCELLED_RGB}, ${dark ? 0.2 : 0.14}) 55%, rgba(${CANCELLED_RGB}, ${dark ? 0.1 : 0.06}) 100%)`,
           }}
         />
       ) : (
@@ -81,28 +86,31 @@ export function HelpHero({ tone = "live" }: { tone?: HelpTone }) {
   const dark = useColorScheme() === "dark";
   const mesh =
     tone === "cancelled" ? (
-      <View
-        style={{
-          height: 460,
-          experimental_backgroundImage: `radial-gradient(circle 380px at 34% 46%, rgba(${CANCELLED_RGB}, ${dark ? 0.4 : 0.38}) 0%, rgba(${CANCELLED_RGB}, 0) 100%), radial-gradient(circle 260px at 92% 40%, rgba(${CANCELLED_RGB}, ${dark ? 0.3 : 0.28}) 0%, rgba(${CANCELLED_RGB}, 0) 100%)`,
-        }}
-      />
+      <View style={{ height: 640, experimental_backgroundImage: cancelledHeroGradient(dark) }} />
     ) : (
       <ActivityHero dark={dark} showSymbol={false} type={MESH_TYPE[tone]} />
     );
   return (
-    <View
-      pointerEvents="none"
-      style={{
-        left: 0,
-        opacity: 0.6 * TONE_STRENGTH[tone],
-        position: "absolute",
-        right: 0,
-        top: tone === "cancelled" ? -300 : 0,
-      }}
-    >
-      {mesh}
-    </View>
+    <>
+      <View
+        pointerEvents="none"
+        style={{
+          left: 0,
+          opacity: 0.6 * TONE_STRENGTH[tone],
+          position: "absolute",
+          right: 0,
+          top: tone === "cancelled" ? -300 : 0,
+        }}
+      >
+        {mesh}
+      </View>
+      <DriftingSymbol
+        name={STATE_MARK[tone]}
+        top={0}
+        size={220}
+        tint={dark ? "rgba(255,255,255,0.07)" : "rgba(255,255,255,0.32)"}
+      />
+    </>
   );
 }
 

@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
+import { ErrorToastHost } from "@/components/error-toast-host";
 import { colors, radius, space } from "@/theme";
 
 type SheetModalProps = Omit<ComponentProps<typeof Modal>, "presentationStyle" | "transparent">;
@@ -51,6 +52,8 @@ export function SheetModal({ children, onRequestClose, ...rest }: SheetModalProp
         presentationStyle="pageSheet"
         {...rest}
       >
+        {/* Before the children so a form inside, which mounts its own host, is the one drawn. */}
+        <ErrorToastHost />
         {children}
         <SheetGrabber />
       </Modal>
@@ -73,6 +76,7 @@ export function SheetModal({ children, onRequestClose, ...rest }: SheetModalProp
           style={{ bottom: 0, left: 0, position: "absolute", right: 0, top: 0 }}
         />
         <PullDownSheet top={top} onDismiss={onRequestClose}>
+          <ErrorToastHost />
           {children}
         </PullDownSheet>
       </KeyboardAvoidingView>

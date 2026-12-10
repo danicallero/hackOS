@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, renderHook, screen, waitFor } from "@testing-library/react-native";
 import { ActionSheetIOS, Alert, View } from "react-native";
 
 let mockParams: Record<string, string> = { id: "5" };
@@ -1161,7 +1161,8 @@ it.each([
   );
   expect(await screen.findByText(challenges[0].title)).toBeTruthy();
   expect(screen.getByText(/queueStatusCalled/)).toBeTruthy();
-  expect(screen.getAllByText("projectDraft")).toHaveLength(count);
+  // The compact bar title is always mounted and shows by scroll position, so it adds one.
+  expect(screen.getAllByText("projectDraft")).toHaveLength(count + 1);
   expect(screen.getAllByText(/A rather long challenge name/)).toHaveLength(count);
   expect(screen.getAllByLabelText("projectName")).toHaveLength(1);
 });
@@ -1236,4 +1237,19 @@ it("lists every challenge and every queue state on one ellipsized line each, top
   expect(StyleSheet.flatten(view.getByRole("button").props.style)).toEqual(
     expect.objectContaining({ alignItems: "flex-start" }),
   );
+});
+
+it("times the compact bar title by the large name's screen position (H19)", () => {
+  const { nameReveal } = require("@/components/floating-title");
+  const barCentre = 69;
+  const height = 34;
+  // Far below the bar, then half a name-height below its centre: not started.
+  expect(nameReveal(485, height, barCentre)).toBe(0);
+  expect(nameReveal(barCentre + height / 2, height, barCentre)).toBe(0);
+  // Level with the back button's centre: halfway.
+  expect(nameReveal(barCentre, height, barCentre)).toBeCloseTo(0.5, 5);
+  // Half a name-height above: the bar title has fully taken over.
+  expect(nameReveal(barCentre - height / 2, height, barCentre)).toBe(1);
+  expect(nameReveal(0, height, barCentre)).toBe(1);
+  expect(nameReveal(300, 0, barCentre)).toBe(0);
 });

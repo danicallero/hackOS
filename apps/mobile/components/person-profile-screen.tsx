@@ -2,7 +2,7 @@ import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type LayoutChangeEvent, Text, View } from "react-native";
-import Animated, { runOnJS, useAnimatedReaction } from "react-native-reanimated";
+import Animated, { runOnJS, useAnimatedReaction, useDerivedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityLinkSection } from "@/components/activity-link-rows";
 import { ImageBackdrop, ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
@@ -11,7 +11,12 @@ import { useCvViewer } from "@/components/cv-viewer";
 import { DiaryNoteEditor } from "@/components/diary-note-editor";
 import { FavouriteStar } from "@/components/favourite-star";
 import { FloatingBackButton } from "@/components/floating-back-button";
-import { FloatingTitle } from "@/components/floating-title";
+import {
+  ScrollBarTitle,
+  useBarCentreY,
+  useLargeTitleFade,
+  useNameReveal,
+} from "@/components/floating-title";
 import { AvailabilityOverview } from "@/components/help-desk/availability-timeline";
 import { HelperCompany, HelperPresence } from "@/components/help-desk/rows";
 import { EmptyState, InfoRow, Section, Separator, StatusPill } from "@/components/native-ui";
@@ -27,6 +32,7 @@ import { QuietAction } from "@/components/profile-facts";
 import { NoteRow, QuickAction } from "@/components/profile-parts";
 import { ProfileRows } from "@/components/profile-rows";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { SideBleed } from "@/components/side-bleed";
 import {
   RevealView,
@@ -54,6 +60,7 @@ import {
 } from "@/lib/profile-seed";
 import { reportContent } from "@/lib/reports";
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
+import { showFailure } from "@/lib/show-failure";
 import { isPadIdiom } from "@/lib/tabs";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, space, type } from "@/theme";
@@ -112,8 +119,12 @@ export function PersonProfileScreen({
   // moment and left the page shifted, half-collapsing the avatar.
   const avatarCollapse = useProfileAvatarCollapse(undefined, { insetAdjusted: false });
   // The bar's blur and title appear only once the large name has scrolled under it.
-  const [nameBottom, setNameBottom] = useState<number | null>(null);
-  const [titleShown, setTitleShown] = useState(false);
+  const {
+    progress: titleProgress,
+    ref: nameRef,
+    update: revealTitle,
+  } = useNameReveal(useBarCentreY());
+  const nameFade = useLargeTitleFade(titleProgress);
   const { scrollOffset } = avatarCollapse;
   const [scrolled, setScrolled] = useState(false);
   useAnimatedReaction(
@@ -123,11 +134,8 @@ export function PersonProfileScreen({
     },
   );
   useAnimatedReaction(
-    () => nameBottom !== null && scrollOffset.value > nameBottom,
-    (shown, previous) => {
-      if (shown !== previous) runOnJS(setTitleShown)(shown);
-    },
-    [nameBottom],
+    () => scrollOffset.value,
+    () => runOnJS(revealTitle)(),
   );
   const [state, setState] = useState<State>({ status: "loading" });
   const [loadError, setLoadError] = useState<Error | null>(null);
@@ -144,6 +152,7 @@ export function PersonProfileScreen({
   // The zoom transition's canceled swipe-to-dismiss leaves the native back
   // button hidden, so these screens always draw their own glass circle.
   const floatingBack = usesCustomAndroidHeader || !router.canGoBack();
+  const nativeEdge = !floatingBack && hasNativeScrollEdge();
 
   // What the list that opened this page already knew (memory only, #935): the
   // header draws from it on the first frame while the rest loads.
@@ -255,9 +264,9 @@ export function PersonProfileScreen({
     setBusy(kind);
     try {
       await action();
-    } catch {
+    } catch (cause) {
       void haptic("error");
-      alert(t("tabDiary"), t("diaryActionError"));
+      showFailure(cause, t("diaryActionError"), () => void run(kind, action));
     } finally {
       setBusy(null);
     }
@@ -344,247 +353,250 @@ export function PersonProfileScreen({
           <ImageBackdrop uri={shown.photoUrl} dark={dark} fallback={noPhotoTint} />
         </SideBleed>
       ) : null}
-      <Animated.ScrollView
-        ref={avatarCollapse.scrollRef}
-        testID="person-profile"
-        onScroll={avatarCollapse.onScroll}
-        onTouchStart={avatarCollapse.onScrollBeginDrag}
-        onContentSizeChange={avatarCollapse.onContentSizeChange}
-        scrollEventThrottle={16}
-        contentInsetAdjustmentBehavior="never"
-        style={{ flex: 1 }}
-        contentContainerStyle={{
-          flexGrow: 1,
-          gap: 24,
-          // A short profile still scrolls to the collapsed avatar (#935).
-          minHeight: shown ? avatarCollapse.contentMinHeight : undefined,
-          // On the content, not the scroll view: the hero is absolute and so spans the full width,
-          // under the side column, while the rows stay clear of it.
-          paddingBottom: Math.max(40, tabBarBottomInset + 24),
-          paddingLeft: side.left,
-          paddingRight: side.right,
-          paddingTop: insets.top + (usesCustomAndroidHeader ? 64 : 52),
-        }}
-        refreshControl={
-          <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
-        }
-      >
-        {shown ? (
-          <ImageHero
-            uri={shown.photoUrl}
-            dark={dark}
-            fallback={noPhotoTint}
-            overscroll={avatarCollapse.overscroll}
-            testID="person-hero"
-          />
-        ) : null}
-        <View style={{ gap: 24, ...readable.content }}>
-          {loadError && state.status === "ready" ? (
-            <RequestFeedback
-              error={loadError}
-              onRetry={isTransientError(loadError) ? () => load() : undefined}
+      <ScrollEdge enabled={nativeEdge} active={scrolled}>
+        <Animated.ScrollView
+          ref={avatarCollapse.scrollRef}
+          testID="person-profile"
+          onScroll={avatarCollapse.onScroll}
+          onTouchStart={avatarCollapse.onScrollBeginDrag}
+          onContentSizeChange={avatarCollapse.onContentSizeChange}
+          scrollEventThrottle={16}
+          contentInsetAdjustmentBehavior="never"
+          style={{ flex: 1 }}
+          contentContainerStyle={{
+            flexGrow: 1,
+            gap: 24,
+            // A short profile still scrolls to the collapsed avatar (#935).
+            minHeight: shown ? avatarCollapse.contentMinHeight : undefined,
+            // On the content, not the scroll view: the hero is absolute and so spans the full width,
+            // under the side column, while the rows stay clear of it.
+            paddingBottom: Math.max(40, tabBarBottomInset + 24),
+            paddingLeft: side.left,
+            paddingRight: side.right,
+            paddingTop: insets.top + (usesCustomAndroidHeader ? 64 : 52),
+          }}
+          refreshControl={
+            <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
+          }
+        >
+          {shown ? (
+            <ImageHero
+              uri={shown.photoUrl}
+              dark={dark}
+              fallback={noPhotoTint}
+              overscroll={avatarCollapse.overscroll}
+              testID="person-hero"
             />
           ) : null}
-          {state.status === "missing" ? (
-            <EmptyState icon="person.crop.circle" title={t("directoryPersonNotFound")} />
-          ) : !shown ? (
-            state.status === "error" ? (
+          <View style={{ gap: 24, ...readable.content }}>
+            {loadError && state.status === "ready" ? (
               <RequestFeedback
-                error={state.error}
-                onRetry={isTransientError(state.error) ? () => load() : undefined}
+                error={loadError}
+                onRetry={isTransientError(loadError) ? () => load() : undefined}
               />
+            ) : null}
+            {state.status === "missing" ? (
+              <EmptyState icon="person.crop.circle" title={t("directoryPersonNotFound")} />
+            ) : !shown ? (
+              state.status === "error" ? (
+                <RequestFeedback
+                  error={state.error}
+                  onRetry={isTransientError(state.error) ? () => load() : undefined}
+                />
+              ) : (
+                // Opened without a list behind it (a deep link): the page's shape, not a spinner.
+                <SkeletonGroup testID="person-profile-skeleton">
+                  <SkeletonProfileHeader size={avatarSize} />
+                  <SkeletonSection rows={3} />
+                  <SkeletonSection title rows={2} />
+                </SkeletonGroup>
+              )
             ) : (
-              // Opened without a list behind it (a deep link): the page's shape, not a spinner.
-              <SkeletonGroup testID="person-profile-skeleton">
-                <SkeletonProfileHeader size={avatarSize} />
-                <SkeletonSection rows={3} />
-                <SkeletonSection title rows={2} />
-              </SkeletonGroup>
-            )
-          ) : (
-            <>
-              <ProfileCard
-                placeholder={
-                  person ? undefined : state.status === "error" ? (
-                    // Keep the header the list gave us; only the rest failed.
-                    <RequestFeedback
-                      error={state.error}
-                      message={t("profileRestError")}
-                      onRetry={isTransientError(state.error) ? () => load() : undefined}
-                    />
-                  ) : (
-                    <SkeletonGroup testID="person-profile-skeleton">
-                      <SkeletonSection rows={3} />
-                      <SkeletonSection title rows={2} />
-                    </SkeletonGroup>
-                  )
-                }
-                revealBody
-                beforeCategories={
-                  person &&
-                  helper?.affiliation &&
-                  !(person.enterprises ?? []).some(
-                    (company) => company.name === helper.affiliation,
-                  ) ? (
-                    <HelperCompany helper={helper} />
-                  ) : undefined
-                }
-                afterName={helper ? <HelperPresence helper={helper} /> : undefined}
-                data={shown}
-                nameColor={nameColor}
-                onImageHero={Boolean(shown?.photoUrl)}
-                onNameLayout={(event: LayoutChangeEvent) => {
-                  avatarCollapse.onNameLayout(event);
-                  const { y, height } = event.nativeEvent.layout;
-                  // Content starts 8 pt below the bar; the name is under it once its bottom edge passes.
-                  setNameBottom(y + height + 8);
-                }}
-                avatar={
-                  <ProfileAvatarCollapseAnchor controller={avatarCollapse} size={avatarSize}>
-                    <Link.AppleZoomTarget>
-                      <PersonAvatar
-                        userId={shown.userId}
-                        size={avatarSize}
-                        name={shown.displayName}
-                        uri={shown.photoUrl}
+              <>
+                <ProfileCard
+                  placeholder={
+                    person ? undefined : state.status === "error" ? (
+                      // Keep the header the list gave us; only the rest failed.
+                      <RequestFeedback
+                        error={state.error}
+                        message={t("profileRestError")}
+                        onRetry={isTransientError(state.error) ? () => load() : undefined}
                       />
-                    </Link.AppleZoomTarget>
-                  </ProfileAvatarCollapseAnchor>
-                }
-                cv={
-                  person?.cvUrl && showCv
-                    ? {
-                        busy: cv.opening,
-                        onPress: () => {
-                          if (person.cvUrl) cv.open(person.displayName, person.cvUrl);
-                        },
-                      }
-                    : undefined
-                }
-                actions={
-                  entry ? (
-                    <View style={{ flexDirection: "row", gap: 10 }}>
-                      <QuickAction
-                        icon={entry.starred ? "star.fill" : "star"}
-                        iconTint={entry.starred ? colors.warning : colors.accent}
-                        label={t(entry.starred ? "diaryUnfavourite" : "diaryFavourite")}
-                        title={t("diaryFavourite")}
-                        selected={entry.starred}
-                        iconNode={<FavouriteStar on={entry.starred} size={22} />}
-                        busy={busy === "star"}
-                        onPress={() => preview || patch({ starred: !entry.starred }, "star")}
+                    ) : (
+                      <SkeletonGroup testID="person-profile-skeleton">
+                        <SkeletonSection rows={3} />
+                        <SkeletonSection title rows={2} />
+                      </SkeletonGroup>
+                    )
+                  }
+                  revealBody
+                  beforeCategories={
+                    person &&
+                    helper?.affiliation &&
+                    !(person.enterprises ?? []).some(
+                      (company) => company.name === helper.affiliation,
+                    ) ? (
+                      <HelperCompany helper={helper} />
+                    ) : undefined
+                  }
+                  afterName={helper ? <HelperPresence helper={helper} /> : undefined}
+                  data={shown}
+                  nameColor={nameColor}
+                  onImageHero={Boolean(shown?.photoUrl)}
+                  onNameLayout={avatarCollapse.onNameLayout}
+                  nameRowRef={nameRef}
+                  nameRowStyle={nameFade}
+                  avatar={
+                    <ProfileAvatarCollapseAnchor controller={avatarCollapse} size={avatarSize}>
+                      <Link.AppleZoomTarget>
+                        <PersonAvatar
+                          userId={shown.userId}
+                          size={avatarSize}
+                          name={shown.displayName}
+                          uri={shown.photoUrl}
+                        />
+                      </Link.AppleZoomTarget>
+                    </ProfileAvatarCollapseAnchor>
+                  }
+                  cv={
+                    person?.cvUrl && showCv
+                      ? {
+                          busy: cv.opening,
+                          onPress: () => {
+                            if (person.cvUrl) cv.open(person.displayName, person.cvUrl);
+                          },
+                        }
+                      : undefined
+                  }
+                  actions={
+                    entry ? (
+                      <View style={{ flexDirection: "row", gap: 10 }}>
+                        <QuickAction
+                          icon={entry.starred ? "star.fill" : "star"}
+                          iconTint={entry.starred ? colors.warning : colors.accent}
+                          label={t(entry.starred ? "diaryUnfavourite" : "diaryFavourite")}
+                          title={t("diaryFavourite")}
+                          selected={entry.starred}
+                          iconNode={<FavouriteStar on={entry.starred} size={22} />}
+                          busy={busy === "star"}
+                          onPress={() => preview || patch({ starred: !entry.starred }, "star")}
+                        />
+                        {/* With a note, its section below shows it; the tile edits it. */}
+                        <QuickAction
+                          icon="note.text"
+                          label={t(entry.note ? "diaryEditNote" : "diaryNote")}
+                          title={t(entry.note ? "diaryEditNote" : "diaryNote")}
+                          busy={busy === "note"}
+                          onPress={() => preview || setEditingNote(true)}
+                        />
+                      </View>
+                    ) : undefined
+                  }
+                  afterBio={
+                    <>
+                      {entry?.note ? (
+                        <Section title={t("diaryNote")}>
+                          <NoteRow
+                            note={entry.note}
+                            hint={t("diaryEditNote")}
+                            onPress={() => setEditingNote(true)}
+                          />
+                        </Section>
+                      ) : null}
+                      {(person?.enterprises ?? []).length > 0 ? (
+                        <ProfileRows
+                          kind="sponsor"
+                          items={(person?.enterprises ?? []).map((company) => ({
+                            key: String(company.id),
+                            name: company.name,
+                            uri: company.logoUrl,
+                            href: `/companies/${company.id}`,
+                          }))}
+                        />
+                      ) : null}
+
+                      <ActivityLinkSection
+                        title={t(
+                          (person?.activities?.length ?? 0) === 1 ? "personTalk" : "personTalks",
+                        )}
+                        items={person?.activities ?? []}
                       />
-                      {/* With a note, its section below shows it; the tile edits it. */}
-                      <QuickAction
-                        icon="note.text"
-                        label={t(entry.note ? "diaryEditNote" : "diaryNote")}
-                        title={t(entry.note ? "diaryEditNote" : "diaryNote")}
-                        busy={busy === "note"}
-                        onPress={() => preview || setEditingNote(true)}
+
+                      {/* A helper's hours are why you opened them: above projects and talks. */}
+                      {helper ? (
+                        <View style={{ gap: space.xs }}>
+                          <SectionTitle>{t("helpSchedule")}</SectionTitle>
+                          <Section
+                            footer={
+                              helper.availability.length > 0 ? t("helpScheduleNote") : undefined
+                            }
+                          >
+                            {helper.challenges.length > 0 ? (
+                              <InfoRow
+                                label={t("helpChallengeAlerts")}
+                                value={helper.challenges
+                                  .map((challenge) => challenge.name)
+                                  .join(", ")}
+                              />
+                            ) : null}
+                            {helper.scheduledNow ? (
+                              <>
+                                {helper.challenges.length > 0 ? <Separator inset={16} /> : null}
+                                <Text style={{ ...type.subhead, color: colors.label, padding: 16 }}>
+                                  {t("helpScheduledNow")}
+                                </Text>
+                              </>
+                            ) : null}
+                            {helper.challenges.length > 0 || helper.scheduledNow ? (
+                              <Separator inset={16} />
+                            ) : null}
+                            {helper.availability.length > 0 ? (
+                              <AvailabilityOverview
+                                days={overviewDays(helper.availability, language)}
+                                intervals={helper.availability}
+                                language={language}
+                              />
+                            ) : (
+                              <Text
+                                style={{
+                                  ...type.subhead,
+                                  color: colors.secondaryLabel,
+                                  padding: 16,
+                                }}
+                              >
+                                {t("helpScheduleEmpty")}
+                              </Text>
+                            )}
+                          </Section>
+                        </View>
+                      ) : null}
+                    </>
+                  }
+                />
+
+                {person ? (
+                  <RevealView>
+                    <View>
+                      {entry ? (
+                        <QuietAction
+                          label={t("diaryRemoveFromDiary")}
+                          busy={busy === "remove"}
+                          disabled={busy !== null}
+                          onPress={() => preview || confirmRemove()}
+                        />
+                      ) : null}
+                      <QuietAction
+                        label={t("reportContent")}
+                        onPress={() => preview || reportContent({ userId: person.userId }, t)}
                       />
                     </View>
-                  ) : undefined
-                }
-                afterBio={
-                  <>
-                    {entry?.note ? (
-                      <Section title={t("diaryNote")}>
-                        <NoteRow
-                          note={entry.note}
-                          hint={t("diaryEditNote")}
-                          onPress={() => setEditingNote(true)}
-                        />
-                      </Section>
-                    ) : null}
-                    {(person?.enterprises ?? []).length > 0 ? (
-                      <ProfileRows
-                        kind="sponsor"
-                        items={(person?.enterprises ?? []).map((company) => ({
-                          key: String(company.id),
-                          name: company.name,
-                          uri: company.logoUrl,
-                          href: `/companies/${company.id}`,
-                        }))}
-                      />
-                    ) : null}
-
-                    <ActivityLinkSection
-                      title={t(
-                        (person?.activities?.length ?? 0) === 1 ? "personTalk" : "personTalks",
-                      )}
-                      items={person?.activities ?? []}
-                    />
-
-                    {/* A helper's hours are why you opened them: above projects and talks. */}
-                    {helper ? (
-                      <View style={{ gap: space.xs }}>
-                        <SectionTitle>{t("helpSchedule")}</SectionTitle>
-                        <Section
-                          footer={
-                            helper.availability.length > 0 ? t("helpScheduleNote") : undefined
-                          }
-                        >
-                          {helper.challenges.length > 0 ? (
-                            <InfoRow
-                              label={t("helpChallengeAlerts")}
-                              value={helper.challenges
-                                .map((challenge) => challenge.name)
-                                .join(", ")}
-                            />
-                          ) : null}
-                          {helper.scheduledNow ? (
-                            <>
-                              {helper.challenges.length > 0 ? <Separator inset={16} /> : null}
-                              <Text style={{ ...type.subhead, color: colors.label, padding: 16 }}>
-                                {t("helpScheduledNow")}
-                              </Text>
-                            </>
-                          ) : null}
-                          {helper.challenges.length > 0 || helper.scheduledNow ? (
-                            <Separator inset={16} />
-                          ) : null}
-                          {helper.availability.length > 0 ? (
-                            <AvailabilityOverview
-                              days={overviewDays(helper.availability, language)}
-                              intervals={helper.availability}
-                              language={language}
-                            />
-                          ) : (
-                            <Text
-                              style={{ ...type.subhead, color: colors.secondaryLabel, padding: 16 }}
-                            >
-                              {t("helpScheduleEmpty")}
-                            </Text>
-                          )}
-                        </Section>
-                      </View>
-                    ) : null}
-                  </>
-                }
-              />
-
-              {person ? (
-                <RevealView>
-                  <View>
-                    {entry ? (
-                      <QuietAction
-                        label={t("diaryRemoveFromDiary")}
-                        busy={busy === "remove"}
-                        disabled={busy !== null}
-                        onPress={() => preview || confirmRemove()}
-                      />
-                    ) : null}
-                    <QuietAction
-                      label={t("reportContent")}
-                      onPress={() => preview || reportContent({ userId: person.userId }, t)}
-                    />
-                  </View>
-                </RevealView>
-              ) : null}
-            </>
-          )}
-        </View>
-      </Animated.ScrollView>
+                  </RevealView>
+                ) : null}
+              </>
+            )}
+          </View>
+        </Animated.ScrollView>
+      </ScrollEdge>
       {shown ? (
         <ProfileAvatarCollapse
           userId={shown.userId}
@@ -595,8 +607,10 @@ export function PersonProfileScreen({
         />
       ) : null}
       {scrolled && shown ? (
-        <FloatingTitle
-          title={titleShown ? shown.displayName : null}
+        <ScrollBarTitle
+          nativeEdge={nativeEdge}
+          progress={titleProgress}
+          title={shown.displayName}
           end={roleName ? 112 : 16}
           backdrop={<ImageBackdrop uri={shown.photoUrl} dark={dark} fallback={noPhotoTint} />}
         />

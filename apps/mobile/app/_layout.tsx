@@ -14,6 +14,7 @@ import "react-native-reanimated";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
 import { AlertHost } from "@/components/alert-host";
 import { AppBackGesture } from "@/components/app-back-gesture";
+import { ErrorToastHost } from "@/components/error-toast-host";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { MaintenanceScreen } from "@/components/maintenance-screen";
 import { PendingRemovalScreen } from "@/components/pending-removal-screen";
@@ -108,6 +109,7 @@ export default function RootLayout() {
         <ApiModeProvider>
           <RootLayoutSession />
           <SignInReveal />
+          <ErrorToastHost />
           <AlertHost />
         </ApiModeProvider>
       </LocaleProvider>

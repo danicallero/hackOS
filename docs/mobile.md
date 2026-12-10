@@ -39,7 +39,7 @@ there. Device coverage drives accreditation, meals, and recordable activities
 through stable IDs from `@hackos/shared/ui-test-ids`; ordinary CI remains on
 the hardware-free native screen suite.
 
-**Help desk look.** Like Schedule, its tab pages keep the plain page background. Only an opened request takes the help desk's wash (the talk-category mesh, green once resolved, grey-blue once cancelled, via `HelpPage tinted`). The title is the fixed Help request (the native title is empty); once it has scrolled away it moves into the bar as a compact title with the state beneath, clear of the action pill, which then gathers the tile actions on iOS 26. Text on the wash uses the label colour and every state mark is drawn in it, since the warning, success and secondary hues fail contrast there, including under the hero mesh (`test/ui/help-contrast.test.ts`). The hero carries no absolute dates: History always lists Asked, Claimed and Resolved or Canceled once each, and a claim and a resolution at the same moment read as one line. The requests home keeps the shared `FilterMenu` (sort, status, challenge) in the header toolbar on every tab, tinted when a filter or order is applied, always enabled and identical on every tab (the options differ, the button does not); all views stay loaded so a tab switch swaps rows already in memory, and lists and the detail show skeletons of the real geometry while loading. Rows carry no lifebuoy mark: the state symbol and label, with `#N` after it while queued, then the place or challenge. The detail reads the fixed title, the state with `Asked 12 min ago`, the action tiles, the Description (the whole request text once, markdown, clamped at 10 lines with More), facts (location, challenge, labelled Position, categories), requester and helper rows of the same anatomy, then History with absolute dates. List rows use the text itself as a two-line clamped snippet. The compact bar title ends before the action pill: `toolbarInset` counts its icons and takes the labelled button's width from a hidden measured Text.
+**Help desk look.** Like Schedule, its tab pages keep the plain page background. Only an opened request takes the help desk's wash (the talk-category blue mesh while waiting, green once resolved, a calm red once canceled, via `HelpPage tinted`), with the state as the hero's large faint mark near the top, drifting slightly like the signed-out mark (hourglass while waiting, party popper once resolved, cross once canceled; never on list rows). The title is the fixed Help request (the native title is empty); once it has scrolled away it moves into the bar as a compact title with the state beneath, clear of the action pill, which then gathers the tile actions on iOS 26. Text on the wash uses the label colour and every state mark is drawn in it, since the warning, success and secondary hues fail contrast there, including under the hero mesh (`test/ui/help-contrast.test.ts`). The hero carries no absolute dates: History always lists Asked, Claimed and Resolved or Canceled once each, and a claim and a resolution at the same moment read as one line. The requests home keeps the shared `FilterMenu` (sort, status, challenge) in the header toolbar on every tab, tinted when a filter or order is applied, always enabled and identical on every tab (the options differ, the button does not); all views stay loaded so a tab switch swaps rows already in memory, and lists and the detail show skeletons of the real geometry while loading. Rows carry no lifebuoy mark: the state symbol and label, with `#N` after it while queued, then the place or challenge. The detail reads the fixed title, the state, the action tiles, the Description (the whole request text once, markdown, clamped at 10 lines with More), facts (location, challenge, labelled Position, categories), requester and helper rows of the same anatomy, then History with absolute dates. List rows use the text itself as a two-line clamped snippet. On iOS 26 the top edge is the system's soft scroll edge (`ScrollEdge`, as Schedule; no custom blur band), with the compact title revealed by scroll offset (`useScrollTitleReveal`, `ScrollBarTitle`, `useLargeTitleFade` in `floating-title.tsx`: the large title fades out before the bar's rises, un-blurring, into place); Android and older iOS keep `TopEdgeBlur`. The compact bar title ends before the action pill: `toolbarInset` counts its icons and takes the labelled button's width from a hidden measured Text.
 once it scrolls away (`FloatingTitle`, as the company and project pages), a single status line
 (symbol, state, queue position, and the moment only while the history has one entry), and
 open sections with hairlines (Location, Challenge, Categories, People, History) in the label ink instead of cards. The request creator is the activity creator's rising card (`HelpFormCard`, transparent-modal route `help-desk/new-request`). Live and closed requests are separate sections.
@@ -418,6 +418,17 @@ is reserved for placeholders, disabled content and non-text decoration. Text
 on tinted surfaces uses the corresponding `on…Surface` foreground token.
 Fixed navigation titles and live-camera overlays retain the shared chrome cap
 and navigation labels shrink to fit.
+
+Failed actions (save, send, cancel, delete, join) report through
+`showError(message | { message, onRetry? })` from `lib/error-toast.ts`; the
+`ErrorToastHost` mounted in `app/_layout.tsx`, in `SheetModal` and in
+`FormModalShell` draws it (the most recently mounted host wins, since a native
+modal covers the root one). The pill is tinted Liquid Glass red with the opaque
+`colors.destructiveFill` as fallback, leaves after 5 s, or 8 s with an action,
+pauses while touched, and a tap or swipe up dismisses it. `showFailure(cause,
+message, retry)` adds Retry only for transient failures (network, timeout, 429,
+5xx; R038). A screen that fails to load keeps its inline `RequestFeedback` with
+retry; a toast is never the only record of a load failure.
 
 Responsive layout: `theme/layout.ts` (size-class gutters, readable widths),
 `theme/layout-screens.ts` (scanner/operator column, stat block and action
@@ -1353,6 +1364,12 @@ they are not device screenshots or proof of native toolbar behavior.
   (`lib/coach-mark.ts`). Sign-out clears it (`lib/auth-client.ts`), so the next
   sign-in sees it once more. The scrim, arrow and callout fade in staggered after
   a short delay and the ring pulses; reduced motion shows them static.
+- **Detail bar title (H19).** The project viewer and editor drive the compact bar
+  title from the scroll offset (`useScrollTitleReveal` and `ScrollBarTitle` in
+  `components/floating-title.tsx`, shared with the help request detail): it rises
+  and fades in 1:1 with the finger as the large name leaves, and reverses on the
+  way back. Android draws the page's own wash instead of a blur; reduced motion
+  keeps the fade and drops the rise.
 
 ### Event diary (#935)
 
@@ -3368,3 +3385,5 @@ icon is blank on Android (`test/android-symbol-coverage.test.ts`).
 On Android a person profile hides the native bar: the floating circle is its only back control, and the top band turns opaque once the name scrolls under it (H55, H63).
 
 Request help (H64): a request with no category or challenge reads as Unspecified, and tapping the chosen challenge again clears it. With a request already open or claimed, the toolbar action shows an alert that leads to it instead of opening the form.
+
+Detail screens with a large in-page title (challenge, company, person, activity, help request, project) share one scroll-revealed bar title: `useScrollTitleReveal`/`titleReveal` time it by the large NAME alone (progress 0 until the name's centre reaches the bar title's centre, 1 one name-height later), `useLargeTitleFade` fades the name out as it takes over, and `ScrollBarTitle` draws the bar title. On iOS 26 `ScrollEdge` (`components/scroll-edge.tsx`) enables the system's soft top edge only once scrolled (`active`), so nothing is blurred at rest; Android and older iOS draw `TopEdgeBlur strong` with its strength following the progress. Creator sheets keep `TopEdgeBlur firm` unchanged.

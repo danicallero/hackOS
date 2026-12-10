@@ -2,8 +2,10 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { type ComponentProps, type ReactNode, useContext, useRef, useState } from "react";
 import { Alert, type LayoutChangeEvent, Platform, StyleSheet, Text, View } from "react-native";
+import Animated from "react-native-reanimated";
 import { washSurface } from "@/components/activity-hero";
 import { type MenuAction, MenuView } from "@/components/app-menu";
+import { useLargeTitleFade } from "@/components/floating-title";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { ActionButton } from "@/components/native-ui";
 import { RowList, SectionTitle } from "@/components/page-section";
@@ -16,7 +18,6 @@ import { confirmDestructive } from "@/lib/alert";
 import { ApiError } from "@/lib/api";
 import type { DirectoryEntry } from "@/lib/directory";
 import {
-  askedLabel,
   type HelpRequest,
   helpMutation,
   type MeetingMode,
@@ -31,7 +32,7 @@ import { noTextShadow } from "@/theme/android-header";
 import { MarkdownText } from "./markdown-text";
 import { HelpInput, HelpPage } from "./primitives";
 import { HELP_STATUS } from "./rows";
-import { HelpFade, HelpScrollContext } from "./surface";
+import { HelpScrollContext } from "./surface";
 
 type Action = "claim" | "release" | "resolve" | "cancel";
 
@@ -52,7 +53,6 @@ export function HelpRequestScreen() {
   const request = result.data;
   // Android has no text prompt: "Meet elsewhere" opens an inline field instead.
   const [meetDraft, setMeetDraft] = useState<string | null>(null);
-  const [titleAt, setTitleAt] = useState(120);
   const [busy, setBusy] = useState<Action | null>(null);
   const [error, setError] = useState<Error | null>(null);
 
@@ -202,7 +202,6 @@ export function HelpRequestScreen() {
           : []),
       ]
     : [];
-  const asked = request ? askedLabel(request.createdAt, language, t) : "";
   const helper = request?.claim?.helper ?? null;
   const prominent = request?.viewer.canClaim || request?.viewer.canResolve;
   const pillTiles = status?.closed ? [] : tiles;
@@ -230,7 +229,6 @@ export function HelpRequestScreen() {
       floatingTitle={{
         title: t("helpRequestTitle"),
         subtitle: status ? t(status.label) : undefined,
-        at: titleAt,
         // Room for the bar's action pill, so the title ends before it.
         end: glass
           ? toolbarInset({ icons: pillTiles.length, labelWidth: prominent ? labelWidth : 0 })
@@ -262,17 +260,9 @@ export function HelpRequestScreen() {
       ) : null}
       {request && status ? (
         <>
-          <HelpHeadFade
-            onLayout={({ nativeEvent: { layout } }) => setTitleAt(layout.y + layout.height)}
-          >
-            <Text accessibilityRole="header" style={{ ...type.title, color: colors.label }}>
-              {t("helpRequestTitle")}
-            </Text>
-            <View
-              accessible
-              accessibilityLabel={`${t(status.label)}, ${asked}`}
-              style={{ gap: space.hair }}
-            >
+          <HelpHeadFade>
+            <HelpTitleText>{t("helpRequestTitle")}</HelpTitleText>
+            <View accessible accessibilityLabel={t(status.label)} style={{ gap: space.hair }}>
               <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
                 <SymbolView
                   name={status.icon}
@@ -284,7 +274,6 @@ export function HelpRequestScreen() {
                   {t(status.label)}
                 </Text>
               </View>
-              <Text style={[noTextShadow, { ...type.subhead, color: colors.label }]}>{asked}</Text>
             </View>
           </HelpHeadFade>
 
@@ -588,21 +577,20 @@ function FactRow({
   );
 }
 
-/** The title block, gone by the time the bar shows its compact title: never both at once. */
-function HelpHeadFade({
-  children,
-  onLayout,
-}: {
-  children: ReactNode;
-  onLayout: (e: LayoutChangeEvent) => void;
-}) {
-  const { titleShown } = useContext(HelpScrollContext);
+/** The title block: fades out by the same scroll value the bar's title fades in by, never both. */
+function HelpHeadFade({ children }: { children: ReactNode }) {
+  const { progress } = useContext(HelpScrollContext);
+  const fade = useLargeTitleFade(progress);
+  return <Animated.View style={[{ gap: space.sm }, fade]}>{children}</Animated.View>;
+}
+
+/** The large title's text: the page measures it on screen to time the bar's title. */
+function HelpTitleText({ children }: { children: ReactNode }) {
+  const { nameRef } = useContext(HelpScrollContext);
   return (
-    <HelpFade hidden={titleShown} style={{ gap: space.sm }}>
-      <View onLayout={onLayout} style={{ gap: space.sm }}>
-        {children}
-      </View>
-    </HelpFade>
+    <Text accessibilityRole="header" ref={nameRef} style={{ ...type.title, color: colors.label }}>
+      {children}
+    </Text>
   );
 }
 

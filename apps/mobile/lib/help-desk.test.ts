@@ -5,7 +5,6 @@ import helpDeskGl from "@hackos/shared/locales/gl/mobile.json";
 import { apiFetch } from "./api";
 import { setEventTimeZone } from "./event-time";
 import {
-  askedLabel,
   canBrowseHelpDesk,
   clockRange,
   dayPieces,
@@ -222,19 +221,8 @@ describe("request queue sort and filter", () => {
   });
 });
 
-describe("askedLabel and toolbarInset (H64)", () => {
-  const t = (key: string, vars?: Record<string, string>) =>
-    vars ? `${key}:${Object.values(vars).join()}` : key;
-  const at = (minutes: number) =>
-    new Date(Date.parse("2026-11-27T12:00:00Z") - minutes * 60_000).toISOString();
-  const now = Date.parse("2026-11-27T12:00:00Z");
-  it("labels the age as relative, never a bare time", () => {
-    expect(askedLabel(at(0), "en", t, now)).toBe("helpAskedNow");
-    expect(askedLabel(at(12), "en", t, now)).toBe("helpAskedMinutes:12");
-    expect(askedLabel(at(180), "en", t, now)).toBe("helpAskedHours:3");
-    expect(askedLabel(at(3000), "en", t, now)).toMatch(/^helpAskedOn:/);
-  });
-  it("grows with each icon and the measured label, and is the page edge when there is none", () => {
+describe("toolbarInset (H64)", () => {
+  it("grows with each icon and the measured label", () => {
     expect(toolbarInset({ icons: 0, labelWidth: 0 })).toBeLessThan(
       toolbarInset({ icons: 1, labelWidth: 0 }),
     );

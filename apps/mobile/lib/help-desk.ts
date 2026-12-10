@@ -2,7 +2,6 @@ import { wallClockToInstant } from "@hackos/shared/event-time";
 import type { AvailabilityInterval, HelperCard, HelpRequest } from "@hackos/shared/help-desk";
 import { apiFetch } from "./api";
 import { eventDayKey, formatEventTime, getEventTimeZone } from "./event-time";
-import type { MessageKey } from "./i18n";
 import { canUseHelpDesk } from "./tabs";
 
 export type {
@@ -81,20 +80,6 @@ export function shortMoment(value: string, language: string, now = Date.now()): 
   return eventDayKey(value) === eventDayKey(now)
     ? formatEventTime(value, language, CLOCK)
     : formatEventTime(value, language, { ...DAY, ...CLOCK });
-}
-
-/** "Asked 12 min ago": always labelled, absolute only once the relative form stops being useful. */
-export function askedLabel(
-  value: string,
-  language: string,
-  t: (key: MessageKey, vars?: Record<string, string>) => string,
-  now = Date.now(),
-): string {
-  const minutes = Math.floor(Math.max(0, now - Date.parse(value)) / 60_000);
-  if (minutes < 1) return t("helpAskedNow");
-  if (minutes < 60) return t("helpAskedMinutes", { count: String(minutes) });
-  if (minutes < 24 * 60) return t("helpAskedHours", { count: String(Math.floor(minutes / 60)) });
-  return t("helpAskedOn", { date: shortMoment(value, language, now) });
 }
 
 /** One native toolbar icon button and the gap before the page edge: system metrics, not text. */

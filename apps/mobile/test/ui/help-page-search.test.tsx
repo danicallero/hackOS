@@ -1,5 +1,6 @@
-import { render, screen } from "@testing-library/react-native";
+import { screen } from "@testing-library/react-native";
 import { Text } from "react-native";
+import { renderMobile } from "./render";
 
 const mockSetOptions = jest.fn();
 let mockGlass = false;
@@ -78,7 +79,7 @@ describe("help desk search surface", () => {
 
   it("iOS: native header search only, no inline field", async () => {
     setOs("ios");
-    await render(
+    await renderMobile(
       <HelpPage title="Helpers" search={search}>
         <Text>body</Text>
       </HelpPage>,
@@ -92,7 +93,7 @@ describe("help desk search surface", () => {
 
   it("Android: one inline field, no native header search", async () => {
     setOs("android");
-    await render(
+    await renderMobile(
       <HelpPage title="Helpers" search={search}>
         <Text>body</Text>
       </HelpPage>,
@@ -103,7 +104,7 @@ describe("help desk search surface", () => {
 
   it("renders no search when the screen has none", async () => {
     setOs("android");
-    await render(
+    await renderMobile(
       <HelpPage title="Helpers">
         <Text>body</Text>
       </HelpPage>,
@@ -114,7 +115,7 @@ describe("help desk search surface", () => {
   it("glass: a pushed page with a fixed title gets the fixed header and native search from ONE options call", async () => {
     setOs("ios");
     mockGlass = true;
-    await render(
+    await renderMobile(
       <HelpPage title="Helpers" fixedTitle search={search}>
         <Text>body</Text>
       </HelpPage>,
@@ -135,7 +136,7 @@ describe("help desk search surface", () => {
   it("glass: a tab root with a fixed title hides the back item", async () => {
     setOs("ios");
     mockGlass = true;
-    await render(
+    await renderMobile(
       <HelpPage title="Help desk" fixedTitle showBack={false}>
         <Text>body</Text>
       </HelpPage>,
@@ -146,7 +147,7 @@ describe("help desk search surface", () => {
 
   it("lists dismiss the keyboard on drag", async () => {
     setOs("ios");
-    await render(
+    await renderMobile(
       <HelpPage title="Helpers" search={search}>
         <Text>body</Text>
       </HelpPage>,
