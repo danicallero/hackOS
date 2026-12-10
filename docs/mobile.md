@@ -1468,7 +1468,8 @@ Android and cold links float a glass back button.
 Company rows on person profiles also receive the negative logo and use it in dark mode.
 Sponsor tiles without a negative variant keep the positive artwork on a white ground.
 `PersonAvatar` reuses `useImageBleed` to render edge-touching logos at 84%;
-logos with built-in margin keep their full size. Person photos remain cropped circles.
+logos with built-in margin keep their full size. Vector SVGs whose edges cannot be
+measured and images still being analyzed receive the same inset. Person photos remain cropped circles.
 
 **Image tint (H44, H48).** `lib/image-tint.ts` keeps an in-memory color per
 image URL. `PersonAvatar` calls `prefetchImageTint(uri)` for every logo and
