@@ -138,21 +138,10 @@ export function HelpDeskScreen() {
     (status) => view === "mine" || status !== "cancelled",
   );
   const filtering = statuses.length > 0 || challengeIds.length > 0 || mineOnly;
-  // A submenu names what is chosen inside it, so a closed menu still shows an active filter.
-  const named = (name: string, labels: string[]) =>
-    labels.length === 0 ? name : `${name}: ${labels.length === 1 ? labels[0] : labels.length}`;
-  const statusMenu = named(
-    t("helpFilterStatus"),
-    statusKeys
-      .filter((status) => statuses.includes(status))
-      .map((status) => t(HELP_STATUS[status].label)),
-  );
-  const challengeMenu = named(
-    t("helpChallenge"),
-    challenges
-      .filter((challenge) => challengeIds.includes(challenge.id))
-      .map((challenge) => challenge.name),
-  );
+  // A count keeps the label on one line while still showing that a filter is active.
+  const counted = (name: string, count: number) => (count > 0 ? `${name} (${count})` : name);
+  const statusMenu = counted(t("helpFilterStatus"), statuses.length);
+  const challengeMenu = counted(t("helpChallenge"), challengeIds.length);
   const customized = filtering || groupBy !== "status";
   const entries: (FilterMenuProps["items"][number] & { onPress: () => void })[] = [
     ...sortLabels.map(([value, key]) => ({
