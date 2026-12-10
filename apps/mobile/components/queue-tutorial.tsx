@@ -15,9 +15,9 @@ import { ActivityBackdrop } from "@/components/activity-hero";
 import { AuthLink } from "@/components/auth-ui";
 import { DriftingSymbol } from "@/components/drifting-symbol";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
-import { LiquidDockRow } from "@/components/liquid-dock-row";
 import { ActionTile, ActionTiles } from "@/components/project-ui";
 import { QueueMark, type QueueMarks, QueueRow } from "@/components/queue-row";
+import { StepNavigationRow } from "@/components/step-navigation-row";
 import type { SymbolViewProps } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -146,7 +146,6 @@ export function QueueTutorial({ visible, onDismiss }: { visible: boolean; onDism
   const reduced = useReducedMotion();
   const { width } = useWindowDimensions();
   const direction = useSharedValue(1);
-  const split = useSharedValue(0);
   const [index, setIndex] = useState(0);
   const [forward, setForward] = useState(true);
   useEffect(() => {
@@ -357,8 +356,7 @@ export function QueueTutorial({ visible, onDismiss }: { visible: boolean; onDism
               <AuthLink role="button" label={t("queueHowItWorksSkip")} onPress={onDismiss} />
             </InkContext.Provider>
           )}
-          <LiquidDockRow
-            split={split}
+          <StepNavigationRow
             back={
               index > 0
                 ? {
