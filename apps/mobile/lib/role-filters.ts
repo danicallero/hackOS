@@ -38,6 +38,7 @@ const KNOWN_ROLE_ICONS: Partial<Record<string, RoleFilterIcon>> = {
   organizer: "list.clipboard",
   mentor: "graduationcap",
   participant: "terminal",
+  hacker: "terminal",
 };
 
 export function iconForRole(role: string | null): RoleFilterIcon {
