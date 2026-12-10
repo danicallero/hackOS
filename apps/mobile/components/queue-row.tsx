@@ -159,7 +159,7 @@ export const QueueRow = memo(function QueueRow({
   const etaLine = eta && (item.etaMinutes ?? 0) > 0 ? t("queueEtaLine", { eta }) : eta;
   const rooms = item.rooms.map((room) => room.name).join(", ");
   const roomsLine =
-    step === "waiting" && rooms
+    queued && rooms
       ? t(item.rooms.length === 1 ? "queuePresentInOne" : "queuePresentInMany", { rooms })
       : null;
   const card = QUEUE_CARD_STEPS.includes(step);

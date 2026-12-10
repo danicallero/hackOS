@@ -1072,13 +1072,13 @@ they are not device screenshots or proof of native toolbar behavior.
   figure, tabular numerals, one line; the size is fixed per digit count and never shrinks to fit) over its "Position"
   caption (or the done symbol), then the project (`headline`) over the challenge (`subhead`
   secondary) with the state capsule at the row's top right, the "Est. wait ~10 min" line (`etaMinutes`) under them in the text column, the
-  Get ready instruction, and for a waiting team the rooms it could present in ("Presents in 2.4",
+  Coming up soon instruction, and for a waiting or pre-called team the rooms it could present in ("Presents in 2.4",
   "Possible rooms: 2.0, 2.1, 2.4"). A done row recedes and carries no capsule. Loading shows skeleton
   rows with the row's geometry; a successful empty read shows the empty state.
   The ladder lives in `lib/queue-ladder.ts` (`queueStepOf`) and maps every `queue_status`
   to exactly one step, with the same name, symbol and colour in the list, the accessibility label
-  and the tutorial: Waiting (`waiting`, nothing to do), Get ready (`waiting` after the
-  `user.queue.precall` push, do not go to the room yet), Go to the door (`called`, wait outside
+  and the tutorial: Waiting (`waiting`, no need to stay near the door), Coming up soon (`waiting` after the
+  `user.queue.precall` push, optional preparation but do not go to the room yet), Go to the door (`called`, wait outside
   the room, do not enter), Your turn (`called` after the `user.notification` push of type
   `notify_enter`, "Enter ROOM now"), Presenting (`in_room`, `presenting`) and Done (`completed`,
   `no_show`, `disqualified`, `cancelled`). `returned_to_queue` and `skipped` keep the Waiting step.
