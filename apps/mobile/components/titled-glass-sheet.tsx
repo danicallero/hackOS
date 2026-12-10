@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ScrollView, Text, View } from "react-native";
+import { SheetModal } from "@/components/app-sheet";
 import { GlassView } from "@/components/glass-view";
 import { NativeFormSheet } from "@/components/native-form-sheet";
 import { LegacyHeaderIconButton } from "@/components/native-ui";
@@ -23,60 +24,59 @@ export function TitledGlassSheet({
   children: ReactNode;
 }) {
   const { t } = useLocale();
-  return (
-    <NativeFormSheet
-      route="/glass-sheet"
-      onClose={onClose}
-      content={
-        <>
-          <ScrollView
-            contentContainerStyle={{ gap: space.xxl, padding: space.xl, paddingTop: TITLE_BAND }}
-            contentInsetAdjustmentBehavior="never"
-            style={{ flex: 1 }}
-          >
-            {children}
-          </ScrollView>
-          <TopEdgeBlur height={TITLE_BAND + space.lg} />
-          <Text
-            accessibilityRole="header"
-            style={[
-              type.headline,
-              {
-                color: colors.label,
-                left: 0,
-                position: "absolute",
-                right: 0,
-                textAlign: "center",
-                top: space.xxl,
-                zIndex: 6,
-              },
-            ]}
-          >
-            {title}
-          </Text>
-          <View
-            style={{
-              left: CONTROL_INSET,
-              position: "absolute",
-              top: CONTROL_INSET - space.xxs,
-              zIndex: 7,
-            }}
-          >
-            <GlassView
-              colorScheme="auto"
-              glassEffectStyle="regular"
-              isInteractive
-              style={{ borderRadius: radius.full, height: 44, width: 44 }}
-            >
-              <LegacyHeaderIconButton
-                accessibilityLabel={t("close")}
-                icon="xmark"
-                onPress={onClose}
-              />
-            </GlassView>
-          </View>
-        </>
-      }
-    />
+  const content = (
+    <>
+      <ScrollView
+        contentContainerStyle={{ gap: space.xxl, padding: space.xl, paddingTop: TITLE_BAND }}
+        contentInsetAdjustmentBehavior="never"
+        style={{ flex: 1 }}
+      >
+        {children}
+      </ScrollView>
+      <TopEdgeBlur height={TITLE_BAND + space.lg} />
+      <Text
+        accessibilityRole="header"
+        style={[
+          type.headline,
+          {
+            color: colors.label,
+            left: 0,
+            position: "absolute",
+            right: 0,
+            textAlign: "center",
+            top: space.xxl,
+            zIndex: 6,
+          },
+        ]}
+      >
+        {title}
+      </Text>
+      <View
+        style={{
+          left: CONTROL_INSET,
+          position: "absolute",
+          top: CONTROL_INSET - space.xxs,
+          zIndex: 7,
+        }}
+      >
+        <GlassView
+          colorScheme="auto"
+          glassEffectStyle="regular"
+          isInteractive
+          style={{ borderRadius: radius.full, height: 44, width: 44 }}
+        >
+          <LegacyHeaderIconButton accessibilityLabel={t("close")} icon="xmark" onPress={onClose} />
+        </GlassView>
+      </View>
+    </>
   );
+  // Android has no native formSheet detents: the sheet rests at half height and drags to full.
+  if (process.env.EXPO_OS === "android") {
+    return (
+      <SheetModal animationType="slide" onRequestClose={onClose} resizable visible>
+        <View style={{ backgroundColor: colors.background, flex: 1 }}>{content}</View>
+      </SheetModal>
+    );
+  }
+  return <NativeFormSheet route="/glass-sheet" onClose={onClose} content={content} />;
 }

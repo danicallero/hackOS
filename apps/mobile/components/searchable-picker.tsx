@@ -238,6 +238,13 @@ export function SearchablePickerSheet({
       headerShadowVisible: false,
       // The bar follows the system appearance, so its title needs the dark wash's ink.
       ...(ink.sheetTint ? { headerTitleStyle: { color: ink.label as string } } : null),
+      // Android's bar paints its own surface: the sheet's wash, so the title never sits on white.
+      ...(process.env.EXPO_OS === "android"
+        ? {
+            headerTransparent: false,
+            headerStyle: { backgroundColor: ink.sheetTint ?? colors.background },
+          }
+        : null),
       headerLeft:
         glass || hideClose
           ? undefined

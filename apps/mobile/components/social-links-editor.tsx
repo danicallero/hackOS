@@ -376,7 +376,11 @@ export function SocialLinksEditor({
             style={rowStyle}
           >
             <View style={{ alignItems: "center", width: SOCIAL_TILE_SIZE }}>
-              <SymbolView name="plus.circle.fill" size={24} tintColor={colors.success} />
+              <SymbolView
+                name="plus.circle.fill"
+                size={24}
+                tintColor={ink.scheme === "dark" ? colors.successOnBackdrop : colors.success}
+              />
             </View>
             <Text style={{ ...type.body, color: ink.label }}>{t("networkingLinkAdd")}</Text>
           </PressableFeedback>

@@ -1,17 +1,10 @@
 import { useRouter } from "expo-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import {
-  LayoutAnimation,
-  ScrollView,
-  Text,
-  useWindowDimensions,
-  View,
-  type ViewStyle,
-} from "react-native";
+import { LayoutAnimation, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
-import { SheetModal } from "@/components/app-sheet";
+import { SheetModal, SheetScrollView } from "@/components/app-sheet";
 import {
   AVATAR,
   EntityAvatar,
@@ -448,15 +441,22 @@ function EntityPickerRoute(props: PickerSheetProps) {
 function EntityPickerModal(props: PickerSheetProps) {
   const { t } = useLocale();
   const insets = useSafeAreaInsets();
+  const ink = useInk();
   const [query, setQuery] = useState("");
   return (
-    <SheetModal animationType="slide" onRequestClose={props.onClose} visible>
-      <View style={{ backgroundColor: colors.background, flex: 1 }}>
+    <SheetModal
+      animationType="slide"
+      onRequestClose={props.onClose}
+      resizable
+      tint={ink.sheetTint}
+      visible
+    >
+      <View style={{ backgroundColor: ink.sheetTint ?? colors.background, flex: 1 }}>
         <View style={{ height: 68, justifyContent: "center", paddingHorizontal: 76 }}>
           <Text
             accessibilityRole="header"
             numberOfLines={1}
-            style={{ ...type.headline, color: colors.label, textAlign: "center" }}
+            style={{ ...type.headline, color: ink.label, textAlign: "center" }}
           >
             {props.title}
           </Text>
@@ -468,7 +468,7 @@ function EntityPickerModal(props: PickerSheetProps) {
           accessibilityLabel={t("close")}
           onPress={props.onClose}
         />
-        <ScrollView
+        <SheetScrollView
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
@@ -479,7 +479,7 @@ function EntityPickerModal(props: PickerSheetProps) {
         >
           <SearchField placeholder={props.searchPlaceholder} value={query} onChange={setQuery} />
           <SearchedChoices {...props} query={query} onClearQuery={() => setQuery("")} />
-        </ScrollView>
+        </SheetScrollView>
       </View>
     </SheetModal>
   );

@@ -1,7 +1,6 @@
 import mockhelpDeskEn from "@hackos/shared/locales/en/mobile.json";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import {
-  Alert,
   Pressable as MockPressable,
   Text as MockText,
   TextInput as MockTextInput,
@@ -30,8 +29,10 @@ jest.mock("@/components/glass-view", () => ({ isRealLiquidGlassAvailable: () => 
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/components/pressable-feedback", () => ({ PressableFeedback: () => null }));
 const mockAlert = jest.fn();
+const mockPrompt = jest.fn();
 jest.mock("@/lib/alert", () => ({
   alert: (...args: unknown[]) => mockAlert(...args),
+  promptAlert: (...args: unknown[]) => mockPrompt(...args),
   confirmDestructive: jest.fn(),
 }));
 jest.mock("@/components/app-menu", () => ({
@@ -168,6 +169,24 @@ jest.mock("@/components/segmented-control", () => ({
   ),
 }));
 jest.mock("@/components/native-ui", () => ({
+  AndroidHeaderButton: ({
+    menu = [],
+    onSelect,
+  }: {
+    menu?: { id: string; label: string }[];
+    onSelect?: (id: string) => void;
+  }) => (
+    <MockView>
+      {menu.map((item) => (
+        <MockPressable
+          key={item.id}
+          accessibilityRole="menuitem"
+          accessibilityLabel={item.label}
+          onPress={() => onSelect?.(item.id)}
+        />
+      ))}
+    </MockView>
+  ),
   EmptyState: ({ title, action }: { title: string; action?: React.ReactNode }) => (
     <MockView>
       <MockText>{title}</MockText>
@@ -226,11 +245,14 @@ jest.mock("@/components/help-desk/primitives", () => ({
   HelpPage: ({
     children,
     action,
+    trailing,
   }: {
     children: React.ReactNode;
     action?: { label: string; onPress: () => void; disabled?: boolean };
+    trailing?: React.ReactNode;
   }) => (
     <MockView>
+      {trailing}
       {action ? (
         <MockPressable
           accessibilityRole="button"
@@ -352,10 +374,9 @@ it("claims with the selected meeting location and blocks duplicate taps while pe
       finish = resolve;
     }),
   );
-  const prompt = jest.spyOn(Alert, "prompt").mockImplementation(() => {});
   await render(<HelpRequestScreen />);
   await fireEvent.press(screen.getByLabelText(mockhelpDeskEn.helpMeetElsewhere));
-  const buttons = prompt.mock.calls[0][2] as { onPress?: (value?: string) => void }[];
+  const buttons = mockPrompt.mock.calls[0][1] as { onPress?: (value: string) => void }[];
   await act(async () => {
     buttons[1].onPress?.("Sponsor stand");
     buttons[1].onPress?.("Sponsor stand");

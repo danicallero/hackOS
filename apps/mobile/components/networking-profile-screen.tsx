@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityBackdrop } from "@/components/activity-hero";
 import { useCvViewer } from "@/components/cv-viewer";
 import { DriftingSymbol } from "@/components/drifting-symbol";
-import { BACKDROP_INK, InkContext, PAGE_INK } from "@/components/form-ink";
+import { BACKDROP_INK, HeaderBackdropContext, InkContext, PAGE_INK } from "@/components/form-ink";
 import { IMMERSIVE_HEADER_BAND, ImmersiveHeader } from "@/components/form-modal-sections";
 import { GlassView } from "@/components/glass-view";
 import { HelperProfileSection } from "@/components/help-desk/helper-profile-section";
@@ -488,13 +488,17 @@ export default function NetworkingProfileScreen() {
             />
           ) : null}
         </ScrollView>
-        <ImmersiveHeader
-          grabber={false}
-          ink={BACKDROP_INK}
-          title={t("networkingTitle")}
-          top={insets.top}
-        />
-        {profile && draft && stored ? <TopEdgeBlur dark edge="bottom" height={shareBand} /> : null}
+        <HeaderBackdropContext.Provider value={<ActivityBackdrop dark type="workshop" vivid />}>
+          <ImmersiveHeader
+            grabber={false}
+            ink={BACKDROP_INK}
+            title={t("networkingTitle")}
+            top={insets.top}
+          />
+        </HeaderBackdropContext.Provider>
+        {profile && draft && stored && process.env.EXPO_OS !== "android" ? (
+          <TopEdgeBlur dark edge="bottom" height={shareBand} />
+        ) : null}
         {profile && draft && stored ? (
           <View
             pointerEvents="box-none"
@@ -713,6 +717,7 @@ export default function NetworkingProfileScreen() {
         <FloatingGlassButton
           top={insets.top}
           side="left"
+          colorScheme="dark"
           icon="xmark"
           tintColor={colors.onBackdrop}
           accessibilityLabel={t("cancel")}
@@ -722,6 +727,7 @@ export default function NetworkingProfileScreen() {
         <FloatingGlassButton
           top={insets.top}
           side="right"
+          colorScheme="dark"
           icon="checkmark"
           tintColor={colors.onBackdrop}
           accessibilityLabel={t("save")}

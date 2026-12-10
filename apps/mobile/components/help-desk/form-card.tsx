@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityBackdrop, ActivityHero } from "@/components/activity-hero";
 import { ErrorToast, type FormError } from "@/components/error-toast";
-import { BACKDROP_INK } from "@/components/form-ink";
+import { BACKDROP_INK, HeaderBackdropContext } from "@/components/form-ink";
 import { IMMERSIVE_HEADER_BAND, ImmersiveHeader } from "@/components/form-modal-sections";
 import { FloatingGlassButton } from "@/components/native-ui";
 import { RisingCard } from "@/components/rising-card";
@@ -76,7 +76,11 @@ export function HelpFormCard({
           >
             <HelpGlassInk>{children}</HelpGlassInk>
           </ScrollView>
-          <ImmersiveHeader ink={BACKDROP_INK} title={title} top={chromeTop} />
+          <HeaderBackdropContext.Provider
+            value={<ActivityBackdrop dark rich type={HELP_DESK_TINT} />}
+          >
+            <ImmersiveHeader ink={BACKDROP_INK} title={title} top={chromeTop} />
+          </HeaderBackdropContext.Provider>
           <FloatingGlassButton
             accessibilityLabel={t("cancel")}
             colorScheme="dark"

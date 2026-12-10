@@ -154,7 +154,8 @@ export function HelpDeskScreen() {
       id: `sort:${value}`,
       label: t(key),
       icon: SORT_ICON[value ?? "queue"],
-      section: t("helpSort"),
+      submenu: t("helpSort"),
+      submenuIcon: "arrow.up.arrow.down" as const,
       selected: sort === value,
       onPress: () => update({ sort: value }),
     })),
@@ -166,17 +167,6 @@ export function HelpDeskScreen() {
       selected: !filtering,
       onPress: () => update({ statuses: [], challengeIds: [], mineOnly: false }),
     },
-    ...statusKeys.map((status) => ({
-      id: `status:${status}`,
-      label: t(HELP_STATUS[status].label),
-      icon: HELP_STATUS[status].icon,
-      section: t("scheduleFilter"),
-      submenu: t("helpFilterStatus"),
-      submenuIcon: "hourglass" as const,
-      marksSelection: true,
-      selected: statuses.includes(status),
-      onPress: () => update({ statuses: toggle(statuses, status) }),
-    })),
     ...(view === "help"
       ? [
           {
@@ -189,6 +179,17 @@ export function HelpDeskScreen() {
           },
         ]
       : []),
+    ...statusKeys.map((status) => ({
+      id: `status:${status}`,
+      label: t(HELP_STATUS[status].label),
+      icon: HELP_STATUS[status].icon,
+      section: t("scheduleFilter"),
+      submenu: t("helpFilterStatus"),
+      submenuIcon: "hourglass" as const,
+      marksSelection: true,
+      selected: statuses.includes(status),
+      onPress: () => update({ statuses: toggle(statuses, status) }),
+    })),
     ...challenges.map((challenge) => ({
       id: `challenge:${challenge.id}`,
       label: challenge.name,

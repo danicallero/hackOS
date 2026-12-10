@@ -12,7 +12,6 @@ import {
 let mockData: unknown[] | null = [];
 let mockLoading = false;
 const mockPush = jest.fn();
-const mockOpen = jest.fn();
 jest.mock("expo-router", () => ({
   useFocusEffect: () => {},
   useNavigation: () => ({ getState: () => ({ index: 1 }) }),
@@ -87,16 +86,16 @@ describe("My queue (H29, H30, H31, H38)", () => {
   });
 
   it("opens the tutorial only when help is requested", async () => {
-    const view = await renderMobile(<QueueScreen contentTopInset={0} onOpen={mockOpen} />);
+    const view = await renderMobile(<QueueScreen contentTopInset={0} />);
     expect(screen.queryByText("Present to the judges")).toBeNull();
     await view.unmount();
-    await renderMobile(<QueueScreen contentTopInset={0} helpRequest={1} onOpen={mockOpen} />);
+    await renderMobile(<QueueScreen contentTopInset={0} helpRequest={1} />);
     expect(screen.getByText("Present to the judges")).toBeTruthy();
   });
 
   it("leads with the position, the project and its challenge, and labels the wait an estimate", async () => {
     mockData = [entry(3, "waiting")];
-    await renderMobile(<QueueScreen contentTopInset={0} onOpen={mockOpen} />);
+    await renderMobile(<QueueScreen contentTopInset={0} />);
     expect(screen.getByText("3")).toBeTruthy();
     expect(screen.getByText("Project 3")).toBeTruthy();
     expect(screen.getByText("Challenge 3")).toBeTruthy();
@@ -112,7 +111,7 @@ describe("My queue (H29, H30, H31, H38)", () => {
       entry(3, "called", { room: room(9, "Room 2.4") }),
       entry(4, "waiting"),
     ];
-    await renderMobile(<QueueScreen contentTopInset={0} onOpen={mockOpen} />);
+    await renderMobile(<QueueScreen contentTopInset={0} />);
     expect(screen.getByText("Go to the door")).toBeTruthy();
     expect(screen.getByText("Room 2.4")).toBeTruthy();
     expect(screen.getByText("Floor 2")).toBeTruthy();
@@ -126,7 +125,7 @@ describe("My queue (H29, H30, H31, H38)", () => {
 
   it("makes the room the card's largest text, then the challenge, then the project", async () => {
     mockData = [entry(1, "called", { room: room(9, "Room 2.4") })];
-    await renderMobile(<QueueScreen contentTopInset={0} onOpen={mockOpen} />);
+    await renderMobile(<QueueScreen contentTopInset={0} />);
     const size = (text: string) =>
       (StyleSheet.flatten(screen.getByText(text).props.style) as TextStyle).fontSize ?? 0;
     expect(size("Room 2.4")).toBeGreaterThan(size("Challenge 1"));
@@ -136,7 +135,7 @@ describe("My queue (H29, H30, H31, H38)", () => {
 
   it("names a single possible room as where the team will present", async () => {
     mockData = [entry(1, "waiting")];
-    await renderMobile(<QueueScreen contentTopInset={0} onOpen={mockOpen} />);
+    await renderMobile(<QueueScreen contentTopInset={0} />);
     expect(screen.getByText("Presents in 2.4")).toBeTruthy();
   });
 
@@ -146,13 +145,13 @@ describe("My queue (H29, H30, H31, H38)", () => {
       entry(1, "waiting", { rooms, challengeTitle: "Shared" }),
       entry(2, "waiting", { rooms, challengeTitle: "Shared" }),
     ];
-    await renderMobile(<QueueScreen contentTopInset={0} onOpen={mockOpen} />);
+    await renderMobile(<QueueScreen contentTopInset={0} />);
     expect(screen.getAllByText("Possible rooms: 2.0, 2.1, 2.4")).toHaveLength(2);
   });
 
   it("every entry shows its position in the same fixed column", async () => {
     mockData = [entry(1, "waiting"), entry(2, "waiting")];
-    await renderMobile(<QueueScreen contentTopInset={0} onOpen={mockOpen} />);
+    await renderMobile(<QueueScreen contentTopInset={0} />);
     expect(screen.getByText("1")).toBeTruthy();
     expect(screen.getByText("2")).toBeTruthy();
   });
@@ -161,7 +160,7 @@ describe("My queue (H29, H30, H31, H38)", () => {
     mockData = [1, 2, 10, 20, 100, 1000].map((position, index) =>
       entry(index + 1, "waiting", { position }),
     );
-    await renderMobile(<QueueScreen contentTopInset={0} onOpen={mockOpen} />);
+    await renderMobile(<QueueScreen contentTopInset={0} />);
     const figures = screen.getAllByTestId("queue-position");
     const flat = (node: { props: Record<string, unknown> }): ViewStyle & TextStyle =>
       StyleSheet.flatten(node.props.style as StyleProp<ViewStyle & TextStyle>);
@@ -181,7 +180,7 @@ describe("My queue (H29, H30, H31, H38)", () => {
   it("pins the figure and caption sizes by digit count, with no shrink-to-fit", async () => {
     const positions = [1, 2, 10, 100, 1000];
     mockData = positions.map((position, index) => entry(index + 1, "waiting", { position }));
-    await renderMobile(<QueueScreen contentTopInset={0} onOpen={mockOpen} />);
+    await renderMobile(<QueueScreen contentTopInset={0} />);
     const figures = screen.getAllByTestId("queue-position");
     const captions = screen.getAllByText("Position");
     expect(figures).toHaveLength(5);
@@ -199,7 +198,7 @@ describe("My queue (H29, H30, H31, H38)", () => {
 
   it("keeps the lead column identical for a position and for a state symbol", async () => {
     mockData = [entry(1, "waiting"), entry(2, "completed")];
-    await renderMobile(<QueueScreen contentTopInset={0} onOpen={mockOpen} />);
+    await renderMobile(<QueueScreen contentTopInset={0} />);
     const widths = screen
       .getAllByTestId("queue-lead")
       .map((lead) => StyleSheet.flatten(lead.props.style as StyleProp<ViewStyle>).width);
@@ -207,31 +206,23 @@ describe("My queue (H29, H30, H31, H38)", () => {
     expect(new Set(widths).size).toBe(1);
   });
 
-  it("opens the project from its row", async () => {
-    mockData = [entry(1, "waiting")];
-    const user = userEvent.setup();
-    await renderMobile(<QueueScreen contentTopInset={0} onOpen={mockOpen} />);
-    await user.press(screen.getByText("Project 1"));
-    expect(mockOpen).toHaveBeenCalledWith(expect.objectContaining({ repoId: 101 }));
-  });
-
   it("tells a team being presented where it is", async () => {
     mockData = [entry(1, "presenting", { room: room(1, "2.4") })];
-    await renderMobile(<QueueScreen contentTopInset={0} onOpen={mockOpen} />);
+    await renderMobile(<QueueScreen contentTopInset={0} />);
     expect(screen.getByText("Presenting")).toBeTruthy();
     expect(screen.getByText("2.4")).toBeTruthy();
     expect(screen.queryByTestId("queue-position")).toBeNull();
   });
 
   it("explains an empty queue", async () => {
-    await renderMobile(<QueueScreen contentTopInset={0} onOpen={mockOpen} />);
+    await renderMobile(<QueueScreen contentTopInset={0} />);
     expect(screen.getByText("Not in a queue")).toBeTruthy();
   });
 
   it("holds the place of the cards while loading", async () => {
     mockData = null;
     mockLoading = true;
-    await renderMobile(<QueueScreen contentTopInset={0} onOpen={mockOpen} />);
+    await renderMobile(<QueueScreen contentTopInset={0} />);
     expect(screen.getByTestId("queue-skeleton")).toBeTruthy();
     expect(screen.queryByText("Not in a queue")).toBeNull();
   });
@@ -375,15 +366,6 @@ describe("queue reveal (H38, H28)", () => {
     expect(title.height).toBe(44);
     expect(title.left).toBe(16);
     expect(screen.getByText("My queue")).toBeTruthy();
-  });
-
-  it("closes the overlay before opening a project from a row", async () => {
-    mockData = [entry(1, "waiting")];
-    const controller = reveal(true);
-    await renderMobile(<QueueReveal reveal={controller} />);
-    await userEvent.setup().press(screen.getByText("Project 1"));
-    expect(controller.close).toHaveBeenCalled();
-    expect(mockPush).toHaveBeenCalledWith("/projects/101");
   });
 
   it("renders nothing while closed", async () => {

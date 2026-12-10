@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import type { ColorValue } from "react-native";
 import { colors } from "@/theme";
 
@@ -42,3 +42,9 @@ export const BACKDROP_INK: Ink = {
 
 export const InkContext = createContext<Ink>(PAGE_INK);
 export const useInk = () => useContext(InkContext);
+
+/**
+ * The wash painted behind a whole-screen card. Android has no blur, so the card's title band is
+ * this same wash, fading out, rather than a black rectangle over it.
+ */
+export const HeaderBackdropContext = createContext<ReactNode>(null);

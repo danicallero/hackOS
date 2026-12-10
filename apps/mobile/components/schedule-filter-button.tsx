@@ -4,8 +4,8 @@ import { activityKindSymbol, scheduleTypeLabel } from "@/lib/schedule";
 import type { ScheduleListPrefs, ScheduleSort } from "@/lib/schedule-list-prefs";
 
 const SORT_FIELDS = [
-  ["time", "scheduleSortTime", "clock"],
-  ["title", "scheduleSortTitle", "textformat"],
+  ["time", "scheduleSortTime"],
+  ["title", "scheduleSortTitle"],
 ] as const;
 const SORT_DIRECTIONS = [
   ["asc", "peopleSortAsc", "arrow.up"],
@@ -28,16 +28,13 @@ export function useScheduleFilterMenu({
   const filtering = prefs.kinds.length > 0 || prefs.scannableOnly;
   const active = filtering || prefs.sort !== "time:asc";
   const items: FilterMenuProps["items"] = [
-    ...SORT_FIELDS.flatMap(([field, fieldKey, fieldIcon]) =>
+    ...SORT_FIELDS.flatMap(([field, fieldKey]) =>
       SORT_DIRECTIONS.map(([direction, directionKey, icon]) => ({
         id: `sort:${field}:${direction}`,
-        label: t(directionKey),
+        label: `${t(fieldKey)}, ${t(directionKey).toLowerCase()}`,
         icon,
-        section: t("helpSort"),
-        submenu: t(fieldKey),
-        submenuIcon: prefs.sort.startsWith(field)
-          ? SORT_DIRECTIONS.find(([value]) => prefs.sort.endsWith(value))?.[2]
-          : fieldIcon,
+        submenu: t("helpSort"),
+        submenuIcon: "arrow.up.arrow.down" as const,
         closes: true,
         selected: prefs.sort === `${field}:${direction}`,
       })),
