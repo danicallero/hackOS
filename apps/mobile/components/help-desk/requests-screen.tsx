@@ -33,18 +33,19 @@ import { HelpRowsSkeleton } from "./row-skeleton";
 import { GroupHeader, HELP_STATUS, RequestRow } from "./rows";
 
 /**
- * Server-backed request list: the caller's own requests, the helper inbox or their claims.
+ * Server-backed request list: the caller's own requests, or the helper view where requests
+ * assigned to the caller lead the ones still waiting for a helper.
  * The owner loads the resource so its pull-to-refresh and the list share one request.
  */
 export function HelpRequestList({
-  path,
+  own,
   resource,
   filters = { statuses: [], challengeIds: [] },
   sort = null,
   onClearFilters,
 }: {
-  path: string;
-  resource: HelpResource<{ requests: HelpRequest[] }>;
+  own: boolean;
+  resource: Pick<HelpResource<{ requests: HelpRequest[] }>, "data" | "loading" | "error" | "load">;
   filters?: RequestFilters;
   sort?: RequestSort | null;
   onClearFilters?: () => void;
@@ -56,7 +57,8 @@ export function HelpRequestList({
   const requests = all ? sortRequests(filterRequests(all, filters), sort) : undefined;
   const live = requests?.filter((request) => !HELP_STATUS[request.status].closed) ?? [];
   const closed = requests?.filter((request) => HELP_STATUS[request.status].closed) ?? [];
-  const own = path === "/api/helpdesk/requests/mine";
+  const assigned = live.filter((request) => request.status === "claimed");
+  const available = live.filter((request) => request.status !== "claimed");
   const group = (items: HelpRequest[], title: string) => (
     <View key={title}>
       <GroupHeader title={title} count={items.length} />
@@ -93,7 +95,16 @@ export function HelpRequestList({
           <EmptyState icon="hand.raised" title={t("helpNoRequests")} />
         )
       ) : null}
-      {live.length ? group(live, t("helpActiveSection")) : null}
+      {own ? (
+        live.length ? (
+          group(live, t("helpActiveSection"))
+        ) : null
+      ) : (
+        <>
+          {assigned.length ? group(assigned, t("helpAssignedSection")) : null}
+          {available.length ? group(available, t("helpAvailableSection")) : null}
+        </>
+      )}
       {closed.length ? group(closed, t("helpClosedSection")) : null}
     </View>
   );

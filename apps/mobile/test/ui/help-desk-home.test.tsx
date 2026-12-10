@@ -56,8 +56,8 @@ jest.mock("@/components/segmented-control", () => ({
   ),
 }));
 jest.mock("@/components/help-desk/requests-screen", () => ({
-  HelpRequestList: ({ path, sort }: { path: string; sort: string | null }) => (
-    <MockText>{`list:${path}:${sort}`}</MockText>
+  HelpRequestList: ({ own, sort }: { own: boolean; sort: string | null }) => (
+    <MockText>{`list:${own ? "mine" : "help"}:${sort}`}</MockText>
   ),
 }));
 jest.mock("@/components/help-desk/primitives", () => ({
@@ -127,7 +127,7 @@ describe("Help desk tab root (H64-H67)", () => {
   it("defaults a participant to own and team requests with request actions", async () => {
     mockCaps = ["helpdesk:request"];
     await render(<HelpDeskScreen />);
-    expect(screen.getByText("list:/api/helpdesk/requests/mine:newest")).toBeTruthy();
+    expect(screen.getByText("list:mine:newest")).toBeTruthy();
     expect(screen.queryByRole("tab")).toBeNull();
     // Request help is the trailing toolbar action, not a row of the options list.
     expect(screen.queryByText("helpRequest")).toBeNull();
@@ -151,25 +151,25 @@ describe("Help desk tab root (H64-H67)", () => {
       params: { id: 4 },
     });
   });
-  it("defaults a helper to the open inbox and offers claims and the helper profile", async () => {
+  it("defaults a helper to the merged help view and offers the helper profile", async () => {
     mockCaps = ["helpdesk:offer"];
     mockEligible = true;
     await render(<HelpDeskScreen />);
-    expect(screen.getByText("list:/api/helpdesk/inbox?scope=open:null")).toBeTruthy();
-    expect(screen.getByText("helpMyClaims")).toBeTruthy();
+    expect(screen.getByText("list:help:null")).toBeTruthy();
+    expect(screen.queryByRole("tab")).toBeNull();
     expect(screen.queryByLabelText("helpRequest")).toBeNull();
     await fireEvent.press(screen.getByText("helpMyProfile"));
     expect(mockPush).toHaveBeenCalledWith("/helper-profile");
   });
-  it("lets a person with both capabilities switch between every list", async () => {
+  it("lets a person with both capabilities switch between helping and their requests", async () => {
     mockCaps = ["helpdesk:request", "helpdesk:offer"];
     mockEligible = true;
     await render(<HelpDeskScreen />);
-    expect(screen.getByText("list:/api/helpdesk/requests/mine:newest")).toBeTruthy();
-    await fireEvent.press(screen.getByText("helpAllRequests"));
-    expect(screen.getByText("list:/api/helpdesk/inbox?scope=open:null")).toBeTruthy();
-    await fireEvent.press(screen.getByText("helpMyClaims"));
-    expect(screen.getByText("list:/api/helpdesk/inbox?scope=mine:newest")).toBeTruthy();
+    expect(screen.getByText("list:help:null")).toBeTruthy();
+    await fireEvent.press(screen.getByText("helpMine"));
+    expect(screen.getByText("list:mine:newest")).toBeTruthy();
+    await fireEvent.press(screen.getByText("helpViewHelp"));
+    expect(screen.getByText("list:help:null")).toBeTruthy();
   });
   it("shows coverage-only users the directory and coverage without request or helper actions", async () => {
     mockCaps = ["helpdesk:coverage"];
@@ -194,12 +194,15 @@ describe("Help desk tab root (H64-H67)", () => {
     mockEligible = true;
     mockOwn = [{ id: 1, status: "open" }];
     const view = await render(<HelpDeskScreen />);
+    expect(screen.getByText("selected:sort:null")).toBeTruthy();
+    await fireEvent.press(screen.getByText("helpMine"));
     expect(screen.getByText("selected:sort:newest")).toBeTruthy();
     expect(screen.queryByLabelText("sort:null")).toBeNull();
     await fireEvent.press(screen.getByLabelText("sort:oldest"));
-    expect(screen.getByText("list:/api/helpdesk/requests/mine:oldest")).toBeTruthy();
+    expect(screen.getByText("list:mine:oldest")).toBeTruthy();
     await view.unmount();
     await render(<HelpDeskScreen />);
+    await fireEvent.press(screen.getByText("helpMine"));
     expect(screen.getByText("selected:sort:oldest")).toBeTruthy();
     await fireEvent.press(screen.getByLabelText("clear"));
     expect(screen.getByText("selected:sort:newest")).toBeTruthy();
@@ -230,12 +233,12 @@ describe("Help desk tab root (H64-H67)", () => {
       expect(screen.getByText("filter:enabled:false")).toBeTruthy();
     }
   });
-  it("starts the open queue in queue order", async () => {
+  it("starts the help view in queue order with the queue's statuses, never cancelled", async () => {
     mockCaps = ["helpdesk:offer"];
     mockEligible = true;
     mockOwn = [{ id: 1, status: "open" }];
     await render(<HelpDeskScreen />);
     expect(screen.getByText("selected:sort:null")).toBeTruthy();
-    expect(screen.queryByLabelText("status:open")).toBeNull();
+    expect(screen.queryByLabelText("status:cancelled")).toBeNull();
   });
 });

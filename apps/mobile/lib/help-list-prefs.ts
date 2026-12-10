@@ -1,7 +1,7 @@
 import { useReducer } from "react";
 import type { HelpRequest, RequestSort } from "./help-desk";
 
-export type HelpListView = "mine" | "open" | "claims";
+export type HelpListView = "mine" | "help";
 
 export interface HelpListPrefs {
   /** Null keeps the server's first-come queue order. */
@@ -10,9 +10,9 @@ export interface HelpListPrefs {
   challengeIds: number[];
 }
 
-/** The open queue starts in its own order; the lists of one's own requests start newest first. */
+/** The help view starts in the queue's own order; one's own requests start newest first. */
 export function defaultHelpListPrefs(view: HelpListView): HelpListPrefs {
-  return { sort: view === "open" ? null : "newest", statuses: [], challengeIds: [] };
+  return { sort: view === "help" ? null : "newest", statuses: [], challengeIds: [] };
 }
 
 // Module scope: a choice lasts for the session, across leaving and reopening the help desk.

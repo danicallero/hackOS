@@ -1,6 +1,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { View } from "react-native";
 import type { FilterMenuProps } from "@/components/filter-menu";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -22,21 +22,19 @@ import { HELP_STATUS } from "./rows";
 /** The segmented control: 44 pt segments inside a 2 pt frame. */
 const SWITCHER_HEIGHT = 48;
 
-type RequestView = "mine" | "open" | "claims";
-const VIEW_PATH: Record<RequestView, string> = {
-  mine: "/api/helpdesk/requests/mine",
-  open: "/api/helpdesk/inbox?scope=open",
-  claims: "/api/helpdesk/inbox?scope=mine",
-};
+type RequestView = "help" | "mine";
+const MINE_PATH = "/api/helpdesk/requests/mine";
+const OPEN_PATH = "/api/helpdesk/inbox?scope=open";
+const CLAIMS_PATH = "/api/helpdesk/inbox?scope=mine";
 const VIEW_LABEL: Record<RequestView, MessageKey> = {
+  help: "helpViewHelp",
   mine: "helpMine",
-  open: "helpAllRequests",
-  claims: "helpMyClaims",
 };
 
 /**
- * H64-H67: Help desk tab root. Participants land on their own requests,
- * helpers on the open inbox; people holding both switch between the views.
+ * H64-H67: Help desk tab root. Participants land on their own requests; helpers land on where
+ * they can help (their assignments, then the open queue); people holding both switch between
+ * the two, helping first.
  * Request help is the trailing toolbar action; directory, coverage and helper
  * setup are one labeled group above the requests, whose live and closed
  * entries sit in their own sections.
@@ -52,24 +50,35 @@ export function HelpDeskScreen() {
   const hours = useHelpSchedule(allowed && canRequest);
   const helper = has(capabilities, CAPABILITIES.HELPDESK_OFFER) && profile.data?.eligible === true;
   const views: RequestView[] = [
+    ...(helper ? (["help"] as const) : []),
     ...(canRequest ? (["mine"] as const) : []),
-    ...(helper ? (["open", "claims"] as const) : []),
   ];
   const [chosen, setChosen] = useState<RequestView | null>(null);
   const view = chosen && views.includes(chosen) ? chosen : views[0];
   const canCover = has(capabilities, CAPABILITIES.HELPDESK_COVERAGE);
   // Every view stays loaded while the person switches between them, so a tab change swaps rows
   // already in memory instead of blanking the list.
-  const lists = {
-    mine: useHelpResource<{ requests: HelpRequest[] }>(
-      allowed && canRequest ? VIEW_PATH.mine : null,
-    ),
-    open: useHelpResource<{ requests: HelpRequest[] }>(allowed && helper ? VIEW_PATH.open : null),
-    claims: useHelpResource<{ requests: HelpRequest[] }>(
-      allowed && helper ? VIEW_PATH.claims : null,
-    ),
-  };
-  const list = lists[view ?? "mine"];
+  const mine = useHelpResource<{ requests: HelpRequest[] }>(
+    allowed && canRequest ? MINE_PATH : null,
+  );
+  const open = useHelpResource<{ requests: HelpRequest[] }>(allowed && helper ? OPEN_PATH : null);
+  const claims = useHelpResource<{ requests: HelpRequest[] }>(
+    allowed && helper ? CLAIMS_PATH : null,
+  );
+  // Assignments first so an equal sort keeps what the helper already owes ahead of the queue.
+  const helping = useMemo(
+    () => ({
+      data:
+        open.data || claims.data
+          ? { requests: [...(claims.data?.requests ?? []), ...(open.data?.requests ?? [])] }
+          : null,
+      loading: open.loading || claims.loading,
+      error: claims.error ?? open.error,
+      load: () => Promise.all([open.load(), claims.load()]).then(() => {}),
+    }),
+    [open, claims],
+  );
+  const list = view === "help" ? helping : mine;
   // The helper's views join once their eligibility answers: keep the switcher's room meanwhile.
   const switcherPending =
     canRequest &&
@@ -117,14 +126,13 @@ export function HelpDeskScreen() {
   ].sort((a, b) => a.name.localeCompare(b.name));
   // Only the open queue has a position to order by: its null sort is that first-come order.
   const sortLabels: [RequestSort | null, MessageKey][] = [
-    ...(view === "open" ? [[null, "helpSortQueue"] as [null, MessageKey]] : []),
+    ...(view === "help" ? [[null, "helpSortQueue"] as [null, MessageKey]] : []),
     ["newest", "helpSortNewest"],
     ["oldest", "helpSortOldest"],
     ["challenge", "helpSortChallenge"],
   ];
   const statusKeys = (Object.keys(HELP_STATUS) as HelpRequest["status"][]).filter(
-    (status) =>
-      view === "mine" || (view === "claims" && (status === "claimed" || status === "resolved")),
+    (status) => view === "mine" || status !== "cancelled",
   );
   const filtering = statuses.length > 0 || challengeIds.length > 0;
   const entries: (FilterMenuProps["items"][number] & { onPress: () => void })[] = [
@@ -158,7 +166,7 @@ export function HelpDeskScreen() {
   ];
   // H64: one active request per person, so the form is not opened to be refused on send.
   const newRequest = () => {
-    const active = lists.mine.data?.requests.find(
+    const active = mine.data?.requests.find(
       (request) => request.status === "open" || request.status === "claimed",
     );
     if (!active) {
@@ -198,12 +206,7 @@ export function HelpDeskScreen() {
           : undefined
       }
       refresh={() =>
-        Promise.all([
-          profile.load(),
-          lists.mine.load(),
-          lists.open.load(),
-          lists.claims.load(),
-        ]).then(() => {})
+        Promise.all([profile.load(), mine.load(), open.load(), claims.load()]).then(() => {})
       }
       action={
         allowed && canRequest
@@ -236,9 +239,9 @@ export function HelpDeskScreen() {
           <View style={{ gap: space.md }}>
             {view ? (
               <HelpRequestList
-                path={VIEW_PATH[view]}
+                own={view === "mine"}
                 resource={list}
-                filters={{ statuses: view === "open" ? [] : statuses, challengeIds }}
+                filters={{ statuses, challengeIds }}
                 sort={sort}
                 onClearFilters={reset}
               />
