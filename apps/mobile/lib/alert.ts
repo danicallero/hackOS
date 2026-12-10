@@ -12,6 +12,8 @@ export interface AlertRequest {
   message?: string;
   buttons: AlertButton[];
   options?: AlertOptions;
+  /** A one-line text field above the buttons; its text reaches the pressed button. */
+  input?: { placeholder?: string };
 }
 
 let nextId = 1;
@@ -31,6 +33,42 @@ export function alert(...args: Parameters<typeof Alert.alert>): void {
   queue = [
     ...queue,
     { id: nextId++, title, message, buttons: buttons ?? [{ text: "OK" }], options },
+  ];
+  emit();
+}
+
+/** UIKit's plain-text `Alert.prompt` on iOS; the same dialog with a field drawn by `AlertHost` on Android. */
+export function promptAlert(
+  title: string,
+  buttons: { text: string; style?: "cancel"; onPress?: (value: string) => void }[],
+  placeholder?: string,
+): void {
+  if (Platform.OS === "ios") {
+    Alert.prompt(
+      title,
+      undefined,
+      buttons.map((button) => ({
+        text: button.text,
+        style: button.style,
+        isPreferred: button.style !== "cancel",
+        onPress: (value?: string) => button.onPress?.(value ?? ""),
+      })),
+      "plain-text",
+    );
+    return;
+  }
+  queue = [
+    ...queue,
+    {
+      id: nextId++,
+      title,
+      buttons: buttons.map((button) => ({
+        text: button.text,
+        style: button.style,
+        onPress: (value?: unknown) => button.onPress?.(typeof value === "string" ? value : ""),
+      })) as AlertButton[],
+      input: { placeholder },
+    },
   ];
   emit();
 }

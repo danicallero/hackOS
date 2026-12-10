@@ -272,7 +272,7 @@ export function RevealOverlay({
                 <View testID={`${testID}-reveal`} style={{ flex: 1 }}>
                   <StatusBar style={dark ? "light" : "auto"} />
                   {children(chrome.walletContentTop)}
-                  <AndroidStatusBarScrim />
+                  <AndroidStatusBarScrim color={dark ? colors.stage : colors.background} />
                 </View>
               </AdaptiveFrame>
             </Animated.View>

@@ -1,12 +1,18 @@
 import { Stack } from "expo-router/stack";
-import { type ReactNode, type Ref, useState } from "react";
+import { type ReactNode, type Ref, useContext, useState } from "react";
 import { ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
-import { SheetModal } from "@/components/app-sheet";
+import { SheetGrabberDrawnContext, SheetModal } from "@/components/app-sheet";
 import { ErrorToastHost } from "@/components/error-toast-host";
-import { BACKDROP_INK, type Ink, InkContext, useInk } from "@/components/form-ink";
+import {
+  BACKDROP_INK,
+  HeaderBackdropContext,
+  type Ink,
+  InkContext,
+  useInk,
+} from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { NativeFormSheet, useSheetDismiss } from "@/components/native-form-sheet";
 import { FloatingGlassButton } from "@/components/native-ui";
@@ -148,10 +154,12 @@ export function FormModalShell({
 
   // A native sheet sizes itself from a scroll view at the root, so only the card wraps it.
   const content = immersive ? (
-    <View style={{ flex: 1 }}>
-      {ambient}
-      <View style={StyleSheet.absoluteFill}>{form}</View>
-    </View>
+    <HeaderBackdropContext.Provider value={ambient}>
+      <View style={{ flex: 1 }}>
+        {ambient}
+        <View style={StyleSheet.absoluteFill}>{form}</View>
+      </View>
+    </HeaderBackdropContext.Provider>
   ) : (
     form
   );
@@ -166,7 +174,12 @@ export function FormModalShell({
     ) : null;
   }
   return (
-    <SheetModal animationType="slide" onRequestClose={onClose} visible={visible}>
+    <SheetModal
+      animationType="slide"
+      fullScreen={immersive}
+      onRequestClose={onClose}
+      visible={visible}
+    >
       <GestureHandlerRootView style={{ flex: 1 }}>
         <AdaptiveFrame>{content}</AdaptiveFrame>
       </GestureHandlerRootView>
@@ -221,16 +234,18 @@ export function ImmersiveHeader({
 }) {
   const side = useSideInsets();
   const band = top + IMMERSIVE_HEADER_BAND;
+  const backdrop = useContext(HeaderBackdropContext);
+  const grabberDrawn = useContext(SheetGrabberDrawnContext);
   const frame = immersiveHeaderFrame(side);
   return (
     <>
-      <TopEdgeBlur dark firm height={band} />
+      <TopEdgeBlur dark firm height={band} backdrop={backdrop} />
       <CardDragArea>
         <View
           collapsable={false}
           style={{ height: top + 44, position: "absolute", top: 0, zIndex: 6, ...frame.band }}
         >
-          {grabber ? (
+          {grabber && !grabberDrawn ? (
             <View
               style={{
                 alignSelf: "center",

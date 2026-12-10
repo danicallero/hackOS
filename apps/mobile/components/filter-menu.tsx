@@ -41,7 +41,11 @@ export function FilterMenu({
     <View style={{ width: 48, height: 48 }}>
       <AndroidFilterMenu
         accessibilityLabel={accessibilityLabel}
-        items={items}
+        items={items.map((item) => ({
+          ...item,
+          icon: typeof item.icon === "string" ? item.icon : undefined,
+          submenuIcon: typeof item.submenuIcon === "string" ? item.submenuIcon : undefined,
+        }))}
         onSelect={onSelect}
         closeOnSelect={false}
       >

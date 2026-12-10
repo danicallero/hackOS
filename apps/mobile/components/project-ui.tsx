@@ -258,7 +258,7 @@ export function CircleButton({
   filled = false,
   size = 44,
 }: {
-  icon: "xmark" | "checkmark" | "plus" | "hand.raised" | "gearshape";
+  icon: SymbolViewProps["name"];
   label: string;
   onPress: () => void;
   disabled?: boolean;

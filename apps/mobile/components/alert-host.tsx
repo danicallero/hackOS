@@ -1,5 +1,5 @@
-import { Fragment, useSyncExternalStore } from "react";
-import { type AlertButton, Modal, Pressable, Text, View } from "react-native";
+import { Fragment, useState, useSyncExternalStore } from "react";
+import { type AlertButton, Modal, Pressable, Text, TextInput, View } from "react-native";
 import Animated, { FadeIn, FadeOut, ZoomIn } from "react-native-reanimated";
 import { type AlertRequest, currentAlert, dismissAlert, subscribeAlerts } from "@/lib/alert";
 import { colors, motion, radius, space, type } from "@/theme";
@@ -73,9 +73,12 @@ function AlertCard({ request }: { request: AlertRequest }) {
     : [...ordered].sort((a, b) => Number(a.style === "cancel") - Number(b.style === "cancel"));
   const cancel = request.buttons.find((button) => button.style === "cancel");
 
+  const [draft, setDraft] = useState("");
   const answer = (button?: AlertButton) => {
     dismissAlert(request.id);
-    button?.onPress?.();
+    (button?.onPress as ((value?: string) => void) | undefined)?.(
+      request.input ? draft : undefined,
+    );
   };
   // Android's Alert is dismissible only when asked; back falls back to Cancel.
   const dismiss = () => {
@@ -123,6 +126,29 @@ function AlertCard({ request }: { request: AlertRequest }) {
               <Text style={[type.footnote, centered()]}>{request.message}</Text>
             ) : null}
           </View>
+          {request.input ? (
+            <TextInput
+              autoFocus
+              maxLength={120}
+              onChangeText={setDraft}
+              placeholder={request.input.placeholder}
+              placeholderTextColor={colors.tertiaryLabel}
+              returnKeyType="done"
+              style={{
+                ...type.body,
+                backgroundColor: colors.background,
+                borderColor: colors.separator,
+                borderRadius: radius.control,
+                borderWidth: 0.5,
+                color: colors.label,
+                marginBottom: space.lg,
+                marginHorizontal: space.lg,
+                paddingHorizontal: space.md,
+                paddingVertical: space.sm,
+              }}
+              value={draft}
+            />
+          ) : null}
           <Divider />
           <View style={{ flexDirection: horizontal ? "row" : "column" }}>
             {buttons.map((button, index) => (

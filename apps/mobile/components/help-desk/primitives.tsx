@@ -13,7 +13,7 @@ import {
   useState,
 } from "react";
 import { Platform, ScrollView, Text, TextInput, View } from "react-native";
-import { type MenuAction, MenuView } from "@/components/app-menu";
+import { MenuPopover, useMenuPopover } from "@/components/app-menu";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
 import { ScrollBarTitle, useBarCentreY, useNameReveal } from "@/components/floating-title";
@@ -23,7 +23,7 @@ import { EntryBackToolbar } from "@/components/header-back-button";
 import { CircleButton, NavRow } from "@/components/project-ui";
 import { ScrollEdge } from "@/components/scroll-edge";
 import { SearchField } from "@/components/searchable-picker";
-import type { SymbolView } from "@/components/symbol";
+import type { SymbolView, SymbolViewProps } from "@/components/symbol";
 import { useBarTitleOptions } from "@/lib/bar-title";
 import { seedChallengeSelection, useChallengeSelection } from "@/lib/help-challenge-selection";
 import type { HelpChallenge, HelpTopic } from "@/lib/help-desk";
@@ -59,6 +59,7 @@ export interface HelpFilterMenu {
     submenu?: string;
     submenuIcon?: ComponentProps<typeof SymbolView>["name"];
     marksSelection?: boolean;
+    groupStart?: boolean;
     onPress: () => void;
   }[];
 }
@@ -91,6 +92,7 @@ export function HelpPage({
   showBack = true,
   action,
   menu,
+  trailing,
   filter,
   filterMenu,
   search,
@@ -121,6 +123,8 @@ export function HelpPage({
   action?: HelpPageAction;
   /** Destinations as a native menu in the bar: for the people who have them. */
   menu?: HelpPageMenu;
+  /** Android: the page's prominent labelled action in the bar, which iOS draws as a toolbar button. */
+  trailing?: ReactNode;
   /** A persistent filter menu (Schedule's `FilterMenu`) beside the search. */
   filter?: ReactNode;
   filterMenu?: HelpFilterMenu;
@@ -201,7 +205,8 @@ export function HelpPage({
                 />
               ) : undefined
             }
-            contentContainerStyle={{ paddingTop: barTop }}
+            // A tinted page lets its wash run under the bar; only the content starts below it.
+            contentContainerStyle={{ paddingTop: tinted ? 0 : barTop }}
             onScroll={
               floatingTitle
                 ? (event) => {
@@ -220,7 +225,7 @@ export function HelpPage({
                 ...layout.content,
                 gap: space.xxl,
                 paddingBottom: bottom + space.xxxl,
-                paddingTop: space.lg,
+                paddingTop: space.lg + (tinted ? barTop : 0),
               }}
             >
               <HelpInk tinted={tinted}>
@@ -254,6 +259,10 @@ export function HelpPage({
               // Android draws its glass back circle as `headerLeft` instead (H55).
               headerBackVisible: process.env.EXPO_OS === "ios" && showBack,
               headerTransparent: true,
+              // Android's default bar paints the page colour, a band above a tinted wash.
+              ...(process.env.EXPO_OS === "android"
+                ? { headerStyle: { backgroundColor: "transparent" } }
+                : null),
               headerShadowVisible: false,
               headerLargeTitleShadowVisible: false,
               headerBlurEffect: "none",
@@ -272,32 +281,13 @@ export function HelpPage({
                     },
                   }
                 : {}),
-              ...((action || menu || filter || filterMenu) && !glass
+              ...((action || menu || filter || filterMenu || trailing) && !glass
                 ? {
                     headerRight: () => (
                       <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
                         {filter}
                         {filterMenu ? <HelpFilterControl filterMenu={filterMenu} /> : null}
-                        {menu ? (
-                          <MenuView
-                            actions={menu.items.map(({ id, title, icon }) => ({
-                              id,
-                              title,
-                              image: icon as MenuAction["image"],
-                            }))}
-                            shouldOpenOnLongPress={false}
-                            onPressAction={({ nativeEvent }) =>
-                              menu.items.find((item) => item.id === nativeEvent.event)?.onPress()
-                            }
-                          >
-                            <CircleButton
-                              icon="gearshape"
-                              label={menu.label}
-                              size={48}
-                              onPress={() => {}}
-                            />
-                          </MenuView>
-                        ) : null}
+                        {menu ? <HelpMenuButton menu={menu} /> : null}
                         {action ? (
                           <CircleButton
                             icon={action.icon}
@@ -307,6 +297,7 @@ export function HelpPage({
                             onPress={action.onPress}
                           />
                         ) : null}
+                        {trailing}
                       </View>
                     ),
                   }
@@ -530,8 +521,46 @@ function HelpFilterControl({ filterMenu }: { filterMenu: HelpFilterMenu }) {
         submenu: item.submenu,
         submenuIcon: item.submenuIcon,
         marksSelection: item.marksSelection,
+        groupStart: item.groupStart,
       }))}
       onSelect={(id) => filterMenu.items.find((item) => item.id === id)?.onPress()}
     />
+  );
+}
+
+/** Android's trailing destinations menu: the circle itself opens the popover. */
+function HelpMenuButton({ menu }: { menu: HelpPageMenu }) {
+  const { trigger, visible, anchor, open, close } = useMenuPopover();
+  const only = menu.items.length === 1 ? menu.items[0] : undefined;
+  if (only) {
+    return (
+      <CircleButton
+        icon={only.icon as SymbolViewProps["name"]}
+        label={only.title}
+        size={48}
+        onPress={only.onPress}
+      />
+    );
+  }
+  return (
+    <>
+      <View ref={trigger} collapsable={false}>
+        <CircleButton icon="ellipsis" label={menu.label} size={48} onPress={open} />
+      </View>
+      <MenuPopover
+        visible={visible}
+        anchor={anchor}
+        items={menu.items.map(({ id, title, icon }) => ({
+          id,
+          label: title,
+          icon: typeof icon === "string" ? icon : undefined,
+        }))}
+        onSelect={(id) => {
+          close();
+          menu.items.find((item) => item.id === id)?.onPress();
+        }}
+        onClose={close}
+      />
+    </>
   );
 }

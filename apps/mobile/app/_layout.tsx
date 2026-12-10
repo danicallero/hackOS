@@ -5,7 +5,7 @@ import { DarkTheme, DefaultTheme, ThemeProvider } from "expo-router/react-naviga
 import { Stack } from "expo-router/stack";
 import * as SplashScreen from "expo-splash-screen";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { InteractionManager, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SignInReveal } from "@/components/sign-in-reveal";
@@ -42,6 +42,10 @@ import {
   NOTIFICATION_ONBOARDING_PATH,
   shouldPresentNotificationOnboarding,
 } from "@/lib/notification-onboarding";
+import {
+  setNotificationPermissionGate,
+  useNotificationPermissionGate,
+} from "@/lib/notification-permission-gate";
 import { setupNotificationListeners } from "@/lib/notifications-setup";
 import {
   journeySteps,
@@ -296,16 +300,31 @@ function LocalReminders({ authenticated }: { authenticated: boolean }) {
   return null;
 }
 
-/** Best-effort Expo push token registration once an eligible user signs in. */
+/** Time for the app's opening animation to finish before the system asks for permission. */
+const PERMISSION_PROMPT_DELAY_MS = 1800;
+
+/**
+ * Best-effort Expo push token registration once an eligible user signs in. A device that
+ * already allowed notifications registers at once; one that has not is asked only after the
+ * opening animation, and never here while the onboarding journey will ask in its own step.
+ */
 function PushRegistration({ authenticated }: { authenticated: boolean }) {
   const { me } = useMeContext();
+  const gate = useNotificationPermissionGate();
   useEffect(() => {
-    if (authenticated && me?.hasEventAccess && me.id) {
-      registerForPushNotifications(me.id).catch(() => {
+    if (!authenticated || !me?.hasEventAccess || !me.id || gate === "unknown") return;
+    const userId = me.id;
+    const register = (prompt: boolean) =>
+      registerForPushNotifications(userId, { prompt }).catch(() => {
         // Permission denial and simulators without push must not block the app.
       });
-    }
-  }, [authenticated, me?.hasEventAccess, me?.id]);
+    void register(false);
+    if (gate !== "free") return;
+    const timer = setTimeout(() => {
+      InteractionManager.runAfterInteractions(() => void register(true));
+    }, PERMISSION_PROMPT_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [authenticated, me?.hasEventAccess, me?.id, gate]);
   return null;
 }
 
@@ -422,6 +441,14 @@ function OnboardingPrompts({
   }, [entitled, meId]);
 
   const steps = journeySteps(journey === "failed" ? null : journey, me, local);
+  const journeyRead = journey !== null;
+  const asksNotifications = steps.includes("notifications");
+  useEffect(() => {
+    if (!entitled) return;
+    setNotificationPermissionGate(
+      !journeyRead ? "unknown" : asksNotifications ? "onboarding" : "free",
+    );
+  }, [entitled, journeyRead, asksNotifications]);
   const present =
     authenticated &&
     shouldPresentOnboarding({

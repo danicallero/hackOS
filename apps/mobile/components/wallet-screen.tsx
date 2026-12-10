@@ -17,6 +17,7 @@ import Animated, {
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { ActionButton, EmptyState, InfoRow, Section, Separator } from "@/components/native-ui";
 import { NetworkingInvite } from "@/components/networking-invite";
+import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RevealQr } from "@/components/reveal-qr";
 import { SegmentedControl } from "@/components/segmented-control";
@@ -320,7 +321,10 @@ export default function WalletScreen({
     };
     let action = null;
     if (value && (showAppleWalletButton || Platform.OS === "android")) {
-      action = (
+      const downloadFile = () => {
+        if (!actionBusy) void runAction(() => downloadPkpass(purpose), `wallet:${purpose}`);
+      };
+      const walletButton = (
         <RNWalletView
           buttonStyle={ButtonStyle.BLACK}
           buttonType={ButtonType.PRIMARY}
@@ -331,6 +335,24 @@ export default function WalletScreen({
           ]}
         />
       );
+      action =
+        Platform.OS === "android" ? (
+          <View style={{ alignItems: "center", gap: 8 }}>
+            {walletButton}
+            <PressableFeedback
+              accessibilityRole="button"
+              disabled={actionBusy}
+              onPress={downloadFile}
+              style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 16 }}
+            >
+              <Text style={{ ...type.subhead, color: colors.onBackdrop, fontWeight: "600" }}>
+                {t("walletDownloadPkpass")}
+              </Text>
+            </PressableFeedback>
+          </View>
+        ) : (
+          walletButton
+        );
     } else if (value && showAppleWalletFileHandoff) {
       action = (
         <ActionButton
