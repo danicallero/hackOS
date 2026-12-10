@@ -57,4 +57,23 @@ describe("HeaderInsetSectionList", () => {
     });
     expect(scrollTo).toHaveBeenCalledWith({ x: 0, y: -96, animated: false });
   });
+
+  it("restores an inset UIKit reports smaller than the bar, once per loss (H45)", async () => {
+    const { ref } = await mount(96);
+    const scrollTo = jest.fn();
+    jest
+      .spyOn(ref.current as SectionList<string, { data: string[] }>, "getScrollResponder")
+      .mockReturnValue({ scrollTo } as never);
+    const lost = {
+      nativeEvent: { contentOffset: { x: 0, y: 0 }, contentInset: { top: 0 } },
+    } as never;
+    await act(async () => ref.current?.props.onScroll?.(lost));
+    await act(async () => {
+      jest.advanceTimersByTime(50);
+    });
+    expect((ref.current?.props.contentInset as { top: number } | undefined)?.top).toBeGreaterThan(
+      96,
+    );
+    expect(scrollTo).toHaveBeenCalledWith({ x: 0, y: -96, animated: false });
+  });
 });
