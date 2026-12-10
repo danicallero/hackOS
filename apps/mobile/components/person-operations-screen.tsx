@@ -15,7 +15,7 @@ import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
 import { BadgeLinkActions } from "@/components/badge-link-actions";
 import { BadgeReplacementDialog } from "@/components/badge-replacement-dialog";
 import { InkContext, PAGE_INK } from "@/components/form-ink";
-import { EmptyState, InfoRow, Section, Separator, StatusPill } from "@/components/native-ui";
+import { EmptyState, InfoRow, Section, Separator } from "@/components/native-ui";
 import { NfcReader } from "@/components/nfc-reader";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PersonProfileShell, profileWidths } from "@/components/person-profile-shell";
@@ -26,7 +26,7 @@ import { QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScannerCodeEntry } from "@/components/scanner-code-entry";
 import { SideBleed } from "@/components/side-bleed";
-import { SymbolView } from "@/components/symbol";
+import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useColorScheme } from "@/components/useColorScheme";
 import { alert } from "@/lib/alert";
@@ -39,7 +39,7 @@ import { useMeContext } from "@/lib/me-context";
 import { transparentDetailHeaderOptions } from "@/lib/navigation";
 import type { PresenceDivergence } from "@/lib/presence-timeline";
 import { personSeed } from "@/lib/profile-seed";
-import { roleDisplayName } from "@/lib/role-filters";
+import { iconForRole, roleDisplayName } from "@/lib/role-filters";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { scanOutcomeHaptic } from "@/lib/scan-haptics";
 import { enqueueLocalScan, findPersonById, pendingScans } from "@/lib/scanner-db";
@@ -145,19 +145,64 @@ type PersonLoadState = "loading" | "ready" | "missing" | "error";
 function personRolePill(
   person: ScannerPerson,
   t: ReturnType<typeof useLocale>["t"],
-): { label: string; tone: "accent" | "warning" } | null {
+): { icon: SymbolViewProps["name"]; label: string; tone: "accent" | "warning" } | null {
   const normalizedRole = person.role?.toLocaleLowerCase() ?? null;
-  if (!person.eventAccess) return { label: t("scannerNoEventAccess"), tone: "warning" };
+  if (!person.eventAccess)
+    return {
+      icon: "exclamationmark.circle.fill",
+      label: t("scannerNoEventAccess"),
+      tone: "warning",
+    };
   if (person.hasCapabilities || person.isEnterpriseJudge) {
-    return { label: roleDisplayName(person.role, t), tone: "accent" };
+    return {
+      icon: iconForRole(person.role),
+      label: roleDisplayName(person.role, t),
+      tone: "accent",
+    };
   }
   if (normalizedRole === "sponsor" || normalizedRole === "mentor") {
-    return { label: person.role as string, tone: "accent" };
+    return { icon: iconForRole(person.role), label: person.role as string, tone: "accent" };
   }
   // Participant, a custom attendee role, or no visible role at all.
   return normalizedRole === "participant" && person.confirmed
     ? null
-    : { label: roleDisplayName(person.role, t), tone: "accent" };
+    : { icon: iconForRole(person.role), label: roleDisplayName(person.role, t), tone: "accent" };
+}
+
+/** The role badge: the role's symbol and name on a tinted capsule, larger than a list chip. */
+function RolePill({
+  icon,
+  label,
+  tone,
+}: {
+  icon: SymbolViewProps["name"];
+  label: string;
+  tone: "accent" | "warning";
+}) {
+  const foreground = tone === "warning" ? colors.onWarningSurface : colors.onAccentSurface;
+  return (
+    <View
+      style={{
+        alignItems: "center",
+        backgroundColor: tone === "warning" ? colors.warningSurface : colors.accentSurface,
+        borderCurve: "continuous",
+        borderRadius: radius.full,
+        flexDirection: "row",
+        gap: 6,
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+      }}
+    >
+      <SymbolView accessible={false} name={icon} size={15} tintColor={foreground} />
+      <Text
+        numberOfLines={1}
+        selectable
+        style={{ color: foreground, fontSize: type.subhead.fontSize, fontWeight: "700" }}
+      >
+        {label}
+      </Text>
+    </View>
+  );
 }
 
 /**
@@ -1100,7 +1145,7 @@ export function PersonOperationsScreen({
             {rolePill && (sideRegion.edge || embedded) ? (
               // The overlay below would cover the name beside a side column.
               <View style={{ alignSelf: "center", marginTop: 6 }}>
-                <StatusPill tone={rolePill.tone}>{rolePill.label}</StatusPill>
+                <RolePill {...rolePill} />
               </View>
             ) : null}
           </View>
@@ -1227,7 +1272,7 @@ export function PersonOperationsScreen({
             top: insets.top + 6,
           }}
         >
-          <StatusPill tone={rolePill.tone}>{rolePill.label}</StatusPill>
+          <RolePill {...rolePill} />
         </View>
       ) : null}
       <BadgeReplacementDialog

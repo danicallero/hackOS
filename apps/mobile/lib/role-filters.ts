@@ -22,7 +22,7 @@ export type RoleFilterIcon =
   | "checkmark.seal"
   | "briefcase"
   | "list.clipboard"
-  | "chevron.left.forwardslash.chevron.right"
+  | "terminal"
   | "graduationcap";
 
 export interface RoleFilterOption {
@@ -37,10 +37,10 @@ const KNOWN_ROLE_ICONS: Partial<Record<string, RoleFilterIcon>> = {
   sponsor: "briefcase",
   organizer: "list.clipboard",
   mentor: "graduationcap",
-  participant: "chevron.left.forwardslash.chevron.right",
+  participant: "terminal",
 };
 
-function iconForRole(role: string | null): RoleFilterIcon {
+export function iconForRole(role: string | null): RoleFilterIcon {
   if (role == null) return "person";
   return KNOWN_ROLE_ICONS[role.toLocaleLowerCase()] ?? "checkmark.seal";
 }
