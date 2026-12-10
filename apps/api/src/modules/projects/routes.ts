@@ -4,6 +4,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { requireAuth, requireCapability } from "../../lib/capabilities.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
+import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
 import type { RouteAccessPolicy } from "../../lib/route-policy.js";
 import {
   repositoryScopeFor,
@@ -399,13 +400,17 @@ export function registerProjectRoutes(app: FastifyInstance): void {
     "/api/me/projects/:id/invites",
     {
       ...access({ kind: "authenticated" }),
-      preHandler: [requireAuth, idempotencyGuard],
+      preHandler: [
+        requireAuth,
+        idempotencyGuard,
+        rateLimitGuard("project-invite", { windowSeconds: 600, max: 10 }, keyByUser),
+      ],
       schema: {
         params: repoIdParamsSchema,
         body: inviteProjectMemberBodySchema,
         summary: "Invite a teammate to my project (H19/H20).",
         description:
-          "Only an active member may invite; the invitee must have an account and be an admitted participant, and must not already be an active member of this project. Send either `email` or `userId`; a `userId` must belong to one of the caller's event-diary contacts (people whose badge they scanned) and otherwise answers 404 like an unknown email. Creates a pending invite (submissions.status='invited') and notifies the invitee; idempotent for a repeat invite to the same person. 403 outside the hacking window.",
+          "Only an active member may invite; the invitee must have an account and be an admitted participant, and must not already be an active member of this project. Send either `email` or `userId`; a `userId` must belong to one of the caller's event-diary contacts (people whose badge they scanned) and otherwise answers 404 like an unknown email. Creates a pending invite (submissions.status='invited') and notifies the invitee; Idempotency-key replays are safe. Limited to 10 attempts per inviter per 10 minutes and one per recipient per minute; 429 includes retryAfterSeconds. 403 outside the hacking window.",
       },
     },
     async (req) => inviteProjectMember(req.userId as number, req.params.id, req.body),

@@ -388,7 +388,20 @@ it("uses server-provided action permissions and displays team meeting instructio
   await render(<HelpRequestScreen />);
   expect(screen.queryByLabelText(mockhelpDeskEn.helpOnWay)).toBeNull();
   expect(screen.getByText(/Meet at Mentor corner/)).toBeTruthy();
-  expect(screen.getByLabelText("Mark resolved")).toBeTruthy();
+  expect(screen.getByLabelText(mockhelpDeskEn.confirm)).toBeTruthy();
+});
+it("only resolves a help request after confirmation (H66)", async () => {
+  mockRequest = {
+    ...mockRequest,
+    status: "claimed",
+    viewer: { ...mockRequest.viewer, canClaim: false, canResolve: true },
+  };
+  mockMutate.mockResolvedValue({ ...mockRequest, status: "resolved" });
+  await render(<HelpRequestScreen />);
+
+  expect(mockMutate).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByLabelText(mockhelpDeskEn.confirm));
+  expect(mockMutate).toHaveBeenCalledWith("/api/helpdesk/requests/41/resolve", undefined);
 });
 it("collapses equal claimed and resolved moments and gives the meeting its own section (H64)", async () => {
   mockRequest = {

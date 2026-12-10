@@ -67,6 +67,8 @@ export function parseNativeProject(value: unknown): NativeProject {
 }
 
 export interface ProjectFile {
+  /** Local preview while the uploaded answer is being saved. */
+  previewUri?: string;
   objectKey: string;
   url: string;
   thumbnailUrl?: string | null;

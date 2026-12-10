@@ -88,6 +88,7 @@ export function ProjectChallengesScreen() {
   ];
   return (
     <SearchablePickerSheet
+      glassBackground
       title={t("projectChallenges")}
       searchPlaceholder={t("projectSearchChallenges")}
       query={query}

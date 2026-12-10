@@ -7,7 +7,12 @@ const mockBack = jest.fn();
 const mockReplace = jest.fn();
 const mockSetOptions = jest.fn();
 jest.mock("react-native-screens/experimental", () => ({
-  ScrollViewMarker: ({ children }: { children: unknown }) => children,
+  ScrollViewMarker: ({ children }: { children: unknown }) => {
+    const React = jest.requireActual("react");
+    if (React.Children.count(children) !== 1)
+      throw new Error("ScrollViewMarker requires one child");
+    return children;
+  },
 }));
 jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#171717" }) }));
 jest.mock("@/lib/server-events", () => ({ subscribeToServerEvent: () => () => {} }));
@@ -138,7 +143,10 @@ jest.mock("expo-file-system", () => ({
   },
 }));
 jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ language: "en", t: (key: string) => key }) }));
-jest.mock("@/lib/env", () => ({ API_URL: "https://api.test" }));
+jest.mock("@/lib/env", () => ({
+  API_URL: "https://api.test",
+  EVENT_WEBSITE_URL: "https://event.test",
+}));
 
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
@@ -273,7 +281,7 @@ it("creates a project from the creator: Create stays disabled until the name is 
   await renderMobile(<NewProjectModal visible onClose={jest.fn()} onCreated={onCreated} />);
   const create = () => screen.getByLabelText("save");
   expect(create().props.accessibilityState.disabled).toBe(true);
-  expect(screen.getByLabelText("projectName").props.autoFocus).toBe(true);
+  expect(screen.getByLabelText("projectName").props.autoFocus).not.toBe(true);
   await fireEvent.changeText(screen.getByLabelText("projectName"), "  ");
   expect(create().props.accessibilityState.disabled).toBe(true);
   await fireEvent.changeText(screen.getByLabelText("projectName"), "Rover");
@@ -439,6 +447,22 @@ it("edits shared organizer-defined questions without enforcing required fields o
   expect(change).toHaveBeenCalledWith("story", "Built a rover");
 });
 
+it("shows where to enter an empty project answer (H16)", async () => {
+  await renderMobile(
+    <DynamicForm
+      template={
+        [
+          { key: "demo", kind: "text", label: { en: "Project demo", es: "Demo", gl: "Demo" } },
+        ] as NativeProject["template"]
+      }
+      sections={[]}
+      responses={{}}
+      onChange={jest.fn()}
+    />,
+  );
+  expect(screen.getByLabelText("Project demo").props.placeholder).toBe("formAnswerPlaceholder");
+});
+
 it("locks participant edits and offers no submission when the server closes editing (H17/H20)", async () => {
   mockApi.mockResolvedValue([]);
   await renderMobile(
@@ -553,7 +577,7 @@ it("uploads an Expo File part and explains a server size rejection (H16)", async
 
 it("opens the challenge picker from the editor and disables it when closed (H17/H21)", async () => {
   mockApi.mockResolvedValue({});
-  await renderMobile(
+  const view = await renderMobile(
     <ProjectEditor
       reload={async () => {}}
       project={{
@@ -569,12 +593,11 @@ it("opens the challenge picker from the editor and disables it when closed (H17/
     pathname: "/projects/challenges",
     params: { id: "5" },
   });
+  await view.unmount();
   await renderMobile(
     <ProjectEditor reload={async () => {}} project={{ ...project, canEdit: false }} />,
   );
-  expect(
-    screen.getByRole("button", { name: "projectAddChallenge" }).props.accessibilityState.disabled,
-  ).toBe(true);
+  expect(screen.queryByRole("button", { name: "projectAddChallenge" })).toBeNull();
 });
 
 const manyChallenges = Array.from({ length: 14 }, (_, index) => ({
@@ -638,6 +661,37 @@ it("locks the picker when the server closes editing (H17/H21)", async () => {
   expect(row.props.accessibilityState.disabled).toBe(true);
 });
 
+it("keeps an empty gallery still (H18)", async () => {
+  settle({
+    "/api/public/projects?page=1&pageSize=20&search=": {
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize: 20,
+    },
+  });
+  await renderMobile(<ProjectGalleryScreen />);
+  expect(await screen.findByText("projectNoGallery")).toBeTruthy();
+  expect(screen.getByTestId("gallery-list").props.scrollEnabled).toBe(false);
+});
+
+it("gives the iOS project scroll marker one child (H18)", async () => {
+  const previous = process.env.EXPO_OS;
+  process.env.EXPO_OS = "ios";
+  try {
+    await renderMobile(<ProjectReadView project={project} />);
+    expect(screen.getAllByText(project.name).length).toBeGreaterThan(0);
+  } finally {
+    if (previous === undefined) delete process.env.EXPO_OS;
+    else process.env.EXPO_OS = previous;
+  }
+});
+
+it("opens the project creator without focusing off-screen content (H19)", async () => {
+  await renderMobile(<NewProjectModal visible onClose={jest.fn()} onCreated={jest.fn()} />);
+  expect(screen.getByLabelText("projectName").props.autoFocus).not.toBe(true);
+});
+
 it("marks only the gallery projects whose projection carries winners (H18/H60)", async () => {
   settle({
     "/api/public/projects?page=1&pageSize=20&search=": {
@@ -653,6 +707,32 @@ it("marks only the gallery projects whose projection carries winners (H18/H60)",
   await renderMobile(<ProjectGalleryScreen />);
   expect(await screen.findByText("projectShortWon")).toBeTruthy();
   expect(screen.getAllByText(/projectShortWon/)).toHaveLength(1);
+});
+
+it("lists projects without grouping them under their first challenge (H18)", async () => {
+  settle({
+    "/api/public/projects?page=1&pageSize=20&search=": {
+      items: [
+        {
+          ...project,
+          name: "First project",
+          challenges: [
+            { id: 1, title: "FOSS" },
+            { id: 2, title: "Root 2" },
+          ],
+        },
+        { ...project, id: 6, name: "Second project", challenges: [{ id: 2, title: "Root 2" }] },
+      ],
+      total: 2,
+      page: 1,
+      pageSize: 20,
+    },
+  });
+  await renderMobile(<ProjectGalleryScreen />);
+  expect(await screen.findByText("First project")).toBeTruthy();
+  expect(screen.getByText("Second project")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "FOSS" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Root 2" })).toBeNull();
 });
 
 it("gives the gallery the common large title with a soft scroll edge, not a hard cut (H18)", async () => {
@@ -703,6 +783,27 @@ it("opens the gallery filtered to the linked challenge and sends every chosen ch
   await renderMobile(<ProjectGalleryScreen />);
   expect(await screen.findByText("Filtered")).toBeTruthy();
   expect(screen.queryByText("projectAllChallenges")).toBeNull();
+});
+
+it("clears the challenge filter from an empty gallery (H18)", async () => {
+  mockParams = { challengeId: "9" };
+  settle({
+    "/api/public/projects?page=1&pageSize=20&search=&challengeId=9": {
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize: 20,
+    },
+    "/api/public/projects?page=1&pageSize=20&search=": {
+      items: [{ ...project, name: "Available project" }],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    },
+  });
+  await renderMobile(<ProjectGalleryScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "scheduleFilterClear" }));
+  expect(await screen.findByText("Available project")).toBeTruthy();
 });
 
 it("matches several chosen challenges against each project when the API filters by one (H18)", async () => {
@@ -795,7 +896,7 @@ it("invites several teammates: each valid email becomes a row, confirm sends the
   await renderMobile(<InviteTeammatesScreen />);
   const confirm = () => mockSetOptions.mock.calls.at(-1)?.[0].headerRight();
   expect(confirm().props.disabled).toBe(true);
-  expect(screen.getByLabelText("projectEmail").props.autoFocus).toBe(true);
+  expect(screen.getByLabelText("projectEmail").props.autoFocus).not.toBe(true);
   await fireEvent.changeText(screen.getByLabelText("projectEmail"), "nope");
   expect(screen.getByRole("button", { name: "add" }).props.accessibilityState.disabled).toBe(true);
   await fireEvent.changeText(screen.getByLabelText("projectEmail"), "leo@example.com");
@@ -891,9 +992,12 @@ it("suggests diary contacts and invites them by account (H19)", async () => {
     return Promise.resolve({});
   });
   await renderMobile(<InviteTeammatesScreen />);
-  // Ana is already on the team; only Leo is suggested.
+  // Ana is already on the team, so she remains visible but cannot be invited again.
   expect(await screen.findByText("Leo")).toBeTruthy();
-  expect(screen.queryByText("Ana")).toBeNull();
+  expect(
+    screen.getByRole("button", { name: "Ana, projectContactAlreadyMember" }).props
+      .accessibilityState.disabled,
+  ).toBe(true);
   await fireEvent.press(screen.getByRole("button", { name: "Leo" }));
   await act(async () => {
     mockSetOptions.mock.calls.at(-1)?.[0].headerRight().props.onPress();
@@ -902,6 +1006,21 @@ it("suggests diary contacts and invites them by account (H19)", async () => {
     "/api/me/projects/5/invites",
     expect.objectContaining({ method: "POST", body: JSON.stringify({ userId: 8 }) }),
   );
+});
+
+it("shows contacts without waiting for the project details request (H19)", async () => {
+  mockApi.mockImplementation((path: string) => {
+    if (path === "/api/me/diary")
+      return Promise.resolve({
+        items: [
+          { id: 2, kind: "person", person: { userId: 8, displayName: "Leo", photoUrl: null } },
+        ],
+      });
+    if (path === "/api/me/projects/5") return new Promise(() => {});
+    return Promise.resolve({});
+  });
+  await renderMobile(<InviteTeammatesScreen />);
+  expect(await screen.findByRole("button", { name: "Leo" })).toBeTruthy();
 });
 
 it("opens a challenge's public brief instead of the gallery (H45)", async () => {
@@ -1011,6 +1130,7 @@ it("uploads picked photos one by one and saves them after the editor closes (H16
   );
   await fireEvent.press(await screen.findByRole("button", { name: "projectAddPhotos" }));
   await waitFor(() => expect(uploads).toBe(2));
+  expect(await screen.findByRole("imagebutton", { name: "Photos, p1.jpg" })).toBeTruthy();
   // Leave while the second photo is still uploading.
   await rerender(<View />);
   await act(async () => {

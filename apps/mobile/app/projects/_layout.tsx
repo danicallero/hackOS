@@ -4,7 +4,12 @@ import { Platform } from "react-native";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderBackButton, hasScreenBelow } from "@/components/header-back-button";
 import { useLocale } from "@/lib/i18n";
-import { safeBack, sheetPresentation, useTabStackScreenOptions } from "@/lib/navigation";
+import {
+  glassSheetOptions,
+  safeBack,
+  sheetPresentation,
+  useTabStackScreenOptions,
+} from "@/lib/navigation";
 import { colors } from "@/theme/colors";
 export default function ProjectsLayout() {
   const router = useRouter();
@@ -56,11 +61,7 @@ export default function ProjectsLayout() {
         name="challenges"
         options={{
           headerBlurEffect: "none",
-          headerShadowVisible: false,
-          // An opaque bar would paint over the sheet's grabber: stay transparent, page color behind.
-          contentStyle: { backgroundColor: colors.background },
-          headerTransparent: true,
-          ...sheetPresentation,
+          ...glassSheetOptions({ backgroundColor: colors.background }),
           title: t("projectChallenges"),
         }}
       />
@@ -79,11 +80,7 @@ export default function ProjectsLayout() {
       <Stack.Screen
         name="invite"
         options={{
-          contentStyle: { backgroundColor: colors.surface },
-          headerBlurEffect: "none",
-          headerShadowVisible: false,
-          headerTransparent: true,
-          ...sheetPresentation,
+          ...glassSheetOptions({ backgroundColor: colors.surface }),
           title: t("projectInvite"),
         }}
       />

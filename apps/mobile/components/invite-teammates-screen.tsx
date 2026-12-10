@@ -2,6 +2,7 @@ import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { EntityChoices } from "@/components/entity-choices";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderLeading } from "@/components/header-leading";
 import { Section, Separator } from "@/components/native-ui";
@@ -45,27 +46,27 @@ export function InviteTeammatesScreen() {
   const [recipients, setRecipients] = useState<Recipient[]>([]);
   const [busy, setBusy] = useState(false);
   const [contacts, setContacts] = useState<DiaryPerson[]>([]);
+  const [memberStatus, setMemberStatus] = useState<Record<number, "active" | "invited">>({});
   const [contactsLoading, setContactsLoading] = useState(true);
   const [contactsError, setContactsError] = useState<Error | null>(null);
   const loadContacts = useCallback(async () => {
     setContactsLoading(true);
     // Suggestions are optional: a failed read leaves the email field as is.
-    await Promise.all([
-      apiFetch<{ items: DiaryEntry[] }>("/api/me/diary"),
-      apiFetch<NativeProject>(`/api/me/projects/${id}`).catch(() => null),
-    ])
-      .then(([diary, project]) => {
+    void apiFetch<NativeProject>(`/api/me/projects/${id}`)
+      .then((project) => {
+        const statuses: Record<number, "active" | "invited"> = {};
+        for (const member of project.members) {
+          if (member.status === "active" || member.status === "invited") {
+            statuses[member.userId] = member.status;
+          }
+        }
+        setMemberStatus(statuses);
+      })
+      .catch(() => {});
+    await apiFetch<{ items: DiaryEntry[] }>("/api/me/diary")
+      .then((diary) => {
         setContactsError(null);
-        const members = new Set(
-          (project?.members ?? [])
-            .filter((member) => member.status !== "declined")
-            .map((member) => member.userId),
-        );
-        setContacts(
-          (diary?.items ?? []).flatMap((entry) =>
-            entry.person && !members.has(entry.person.userId) ? [entry.person] : [],
-          ),
-        );
+        setContacts((diary?.items ?? []).flatMap((entry) => (entry.person ? [entry.person] : [])));
       })
       .catch((cause) => setContactsError(cause instanceof Error ? cause : new Error(String(cause))))
       .finally(() => setContactsLoading(false));
@@ -182,8 +183,47 @@ export function InviteTeammatesScreen() {
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: 24 }}
-        style={{ backgroundColor: colors.surface }}
+        style={{ backgroundColor: glass ? "transparent" : colors.surface }}
       >
+        {suggestions.length > 0 ? (
+          <View style={{ paddingHorizontal: 16, paddingTop: 16 }}>
+            <EntityChoices
+              query=""
+              options={suggestions.map((person) => ({
+                key: String(person.userId),
+                kind: "person",
+                name: person.displayName,
+                detail:
+                  memberStatus[person.userId] === "active"
+                    ? t("projectContactAlreadyMember")
+                    : memberStatus[person.userId] === "invited"
+                      ? t("projectContactAlreadyInvited")
+                      : person.headline,
+                locked: Boolean(memberStatus[person.userId]),
+                userId: person.userId,
+                photoUrl: person.photoUrl,
+                section: t("projectContacts"),
+              }))}
+              selected={recipients.flatMap((item) =>
+                item.contact
+                  ? [
+                      {
+                        key: String(item.contact.userId),
+                        kind: "person" as const,
+                        name: item.contact.displayName,
+                        section: t("projectContacts"),
+                      },
+                    ]
+                  : [],
+              )}
+              disabled={busy}
+              onToggle={({ key }) => {
+                const person = contacts.find((item) => String(item.userId) === key);
+                if (person) toggleContact(person);
+              }}
+            />
+          </View>
+        ) : null}
         <View
           style={{
             alignItems: "center",
@@ -203,7 +243,6 @@ export function InviteTeammatesScreen() {
             autoCapitalize="none"
             autoComplete="email"
             autoCorrect={false}
-            autoFocus
             editable={!busy}
             keyboardType="email-address"
             onChangeText={setDraft}
@@ -279,68 +318,6 @@ export function InviteTeammatesScreen() {
                   </View>
                 </View>
               ))}
-            </Section>
-          </View>
-        ) : null}
-        {suggestions.length > 0 ? (
-          <View style={{ paddingHorizontal: 16, paddingTop: recipients.length ? 0 : 16 }}>
-            <Section title={t("projectContacts")}>
-              {suggestions.map((person, index) => {
-                const selected = recipients.some((item) => item.contact?.userId === person.userId);
-                return (
-                  <View key={person.userId}>
-                    {index > 0 ? <Separator inset={64} /> : null}
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={person.displayName}
-                      accessibilityState={{ selected, disabled: busy }}
-                      disabled={busy}
-                      onPress={() => toggleContact(person)}
-                      style={({ pressed }) => ({
-                        alignItems: "center",
-                        backgroundColor: pressed ? colors.elevatedSurface : "transparent",
-                        flexDirection: "row",
-                        gap: 12,
-                        minHeight: 56,
-                        paddingHorizontal: 16,
-                        paddingVertical: 8,
-                      })}
-                    >
-                      <PersonAvatar
-                        userId={person.userId}
-                        size={36}
-                        name={person.displayName}
-                        uri={person.photoUrl}
-                      />
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <Text style={{ color: colors.label, fontSize: type.body.fontSize }}>
-                          {person.displayName}
-                        </Text>
-                        {person.headline ? (
-                          <Text
-                            numberOfLines={1}
-                            style={{
-                              color: colors.secondaryLabel,
-                              fontSize: type.compact.fontSize,
-                            }}
-                          >
-                            {person.headline}
-                          </Text>
-                        ) : null}
-                      </View>
-                      {selected ? (
-                        <SymbolView
-                          name="checkmark"
-                          tintColor={colors.accent}
-                          size={17}
-                          weight="semibold"
-                          accessible={false}
-                        />
-                      ) : null}
-                    </Pressable>
-                  </View>
-                );
-              })}
             </Section>
           </View>
         ) : null}

@@ -85,7 +85,9 @@ export function LiquidDockRow({
   };
   const shape = useAnimatedProps(() => ({ d: drop(start(), width, split.value) }));
   const restSecond = apart ? SPLIT : 0;
-  const restPrimary = restSecond + (secondary ? ASIDE + GAP : 0);
+  // Keep the touch target and its label centred in the moving capsule, including
+  // while the back or secondary button separates from it.
+  const primaryPosition = useAnimatedStyle(() => ({ left: start() }));
   const second = useAnimatedStyle(() => ({
     opacity: aside.value,
     transform: [{ translateX: Math.max(0, split.value * SPLIT) - restSecond }],
@@ -136,41 +138,45 @@ export function LiquidDockRow({
           </Animated.View>
         </View>
       ) : null}
-      <PressableFeedback
-        accessibilityLabel={primary.label}
-        accessibilityRole="button"
-        accessibilityState={{ busy: primary.busy }}
-        disabled={primary.disabled || primary.busy}
-        feedback="opacity"
-        haptic="light"
-        onPress={primary.onPress}
-        style={{
-          alignItems: "center",
-          bottom: 0,
-          justifyContent: "center",
-          left: restPrimary,
-          paddingHorizontal: space.xl,
-          position: "absolute",
-          right: 0,
-          top: 0,
-        }}
+      <Animated.View
+        style={[{ bottom: 0, position: "absolute", right: 0, top: 0 }, primaryPosition]}
       >
-        {primary.busy ? (
-          <View style={{ left: space.xl, position: "absolute" }}>
-            <AppActivityIndicator color={ink} />
-          </View>
-        ) : null}
-        <Text
-          numberOfLines={1}
+        <PressableFeedback
+          accessibilityLabel={primary.label}
+          accessibilityRole="button"
+          accessibilityState={{ busy: primary.busy }}
+          disabled={primary.disabled || primary.busy}
+          feedback="opacity"
+          haptic="light"
+          onPress={primary.onPress}
           style={{
-            color: ink,
-            fontSize: type.callout.fontSize,
-            fontWeight: "700",
+            alignItems: "center",
+            bottom: 0,
+            justifyContent: "center",
+            left: 0,
+            paddingHorizontal: space.xl,
+            position: "absolute",
+            right: 0,
+            top: 0,
           }}
         >
-          {primary.label}
-        </Text>
-      </PressableFeedback>
+          {primary.busy ? (
+            <View style={{ left: space.xl, position: "absolute" }}>
+              <AppActivityIndicator color={ink} />
+            </View>
+          ) : null}
+          <Text
+            numberOfLines={1}
+            style={{
+              color: ink,
+              fontSize: type.callout.fontSize,
+              fontWeight: "700",
+            }}
+          >
+            {primary.label}
+          </Text>
+        </PressableFeedback>
+      </Animated.View>
       {back ? (
         <Animated.View style={[{ left: 0, position: "absolute", top: 0 }, arrow]}>
           <PressableFeedback

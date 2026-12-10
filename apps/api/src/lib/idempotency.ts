@@ -221,7 +221,7 @@ export async function idempotencyOnSend(
   payload: unknown,
 ): Promise<unknown> {
   if (req.idempotency && !req.idempotency.replayed) {
-    if (reply.statusCode >= 500) {
+    if (reply.statusCode >= 500 || reply.statusCode === 429) {
       if (req.idempotency.preserveOnFailure) {
         // H54 is different from ordinary mutations: a storage/DB failure has
         // already committed removal_pending and revoked access. Keep a
@@ -235,7 +235,7 @@ export async function idempotencyOnSend(
           [req.idempotency.key, req.idempotency.scope],
         );
       } else {
-        // A 5xx is a transient failure, not a stable client-visible outcome
+        // A 5xx or rate-limit response is transient, not a stable outcome
         // (issue #534) — persisting it would replay the same error forever,
         // and mobile's offline scan queue reuses the scan id as the key, so
         // this is exactly the H22/H25/H26 recovery path. Release the

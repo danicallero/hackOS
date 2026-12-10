@@ -45,7 +45,7 @@ import { useAnimatedPaneWidth } from "@/lib/use-animated-pane-width";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { listDetailLayout } from "@/lib/window-size";
-import { colors, MIN_TARGET, space, type } from "@/theme";
+import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 /** H18: a gallery that is not open yet is a date, not a permission error. */
@@ -69,32 +69,6 @@ interface GallerySnapshot {
   total: number;
   loaded: number;
   at: number;
-}
-
-function groupByChallenge(projects: NativeProject[], group: boolean) {
-  if (!group) return [{ key: "all", challenge: null, items: projects }];
-  const order: number[] = [];
-  const byChallenge = new Map<number, { title: string; items: NativeProject[] }>();
-  const loose: NativeProject[] = [];
-  for (const project of projects) {
-    const first = project.challenges[0];
-    if (!first) {
-      loose.push(project);
-      continue;
-    }
-    const entry = byChallenge.get(first.id) ?? { title: first.title, items: [] };
-    if (!byChallenge.has(first.id)) order.push(first.id);
-    entry.items.push(project);
-    byChallenge.set(first.id, entry);
-  }
-  return [
-    ...order.map((id) => ({
-      key: String(id),
-      challenge: { id, title: byChallenge.get(id)?.title ?? "" },
-      items: byChallenge.get(id)?.items ?? [],
-    })),
-    ...(loose.length ? [{ key: "loose", challenge: null, items: loose }] : []),
-  ];
 }
 
 /** A large cover in the featured row: the project's face, its name and what it won. */
@@ -216,14 +190,14 @@ export function ProjectGalleryScreen() {
   const generation = useRef(0);
   const glassAvailable = isRealLiquidGlassAvailable();
   const filterItems: FilterMenuProps["items"] = [
+    ...(challengeIds.length > 0
+      ? [{ id: "all", label: t("scheduleFilterClear"), selected: false }]
+      : []),
     ...challenges.map((item) => ({
       id: String(item.id),
       label: item.title,
       selected: challengeIds.includes(item.id),
     })),
-    ...(challengeIds.length > 0
-      ? [{ id: "all", label: t("projectAllChallenges"), selected: false }]
-      : []),
   ];
   const selectChallenge = (id: string) =>
     setChallengeIds((current) =>
@@ -403,10 +377,9 @@ export function ProjectGalleryScreen() {
     [router, twoPane],
   );
   const closed = galleryClosedNotice(error, t, language);
-  // Unfiltered, the page is discovery: winners first, then one section per challenge.
+  // Unfiltered, the page highlights winners before the project list.
   const unfiltered = !search.trim() && challengeIds.length === 0;
   const winners = unfiltered ? projects.filter((project) => project.winners?.length) : [];
-  const sections = groupByChallenge(projects, unfiltered);
   const showDetailPane = twoPane && projects.length > 0;
   const { companies } = useChallengeCompanies(
     projects.flatMap((project) => project.challenges.slice(0, 1).map((challenge) => challenge.id)),
@@ -444,6 +417,8 @@ export function ProjectGalleryScreen() {
           style={[{ flex: showDetailPane ? 0 : 1 }, showDetailPane ? listPaneStyle : null]}
         >
           <ScrollView
+            testID="gallery-list"
+            scrollEnabled={!empty}
             contentInsetAdjustmentBehavior="automatic"
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{
@@ -451,15 +426,13 @@ export function ProjectGalleryScreen() {
               // Beside a detail, the pane is the column; alone, the readable column.
               ...(showDetailPane ? { paddingHorizontal: 16 } : readable.content),
               gap: 20,
-              paddingBottom: empty ? 96 : 32,
+              paddingBottom: empty ? 288 : 32,
               flexGrow: 1,
-              // Center an empty state; a status notice stays at the top under the title.
-              justifyContent: empty && !error ? "center" : undefined,
+              // Keep empty and not-yet-open states centered; errors stay near the title.
+              justifyContent: empty && (!error || closed) ? "center" : undefined,
             }}
           >
-            {closed ? (
-              <EmptyState icon="clock" title={closed} />
-            ) : error ? (
+            {error && !closed ? (
               <RequestFeedback
                 error={error}
                 onRetry={
@@ -467,15 +440,38 @@ export function ProjectGalleryScreen() {
                 }
               />
             ) : null}
-            {!loading && !error && projects.length === 0 ? (
-              <EmptyState
-                icon="hammer"
-                title={t(
-                  search.trim() || challengeIds.length > 0
-                    ? "scannerNoResults"
-                    : "projectNoGallery",
-                )}
-              />
+            {closed || (!loading && !error && projects.length === 0) ? (
+              <View style={{ alignItems: "center", gap: space.md, paddingHorizontal: space.xl }}>
+                <SymbolView
+                  accessible={false}
+                  name={
+                    closed
+                      ? "clock"
+                      : search.trim() || challengeIds.length > 0
+                        ? "magnifyingglass"
+                        : "hammer"
+                  }
+                  size={36}
+                  tintColor={colors.secondaryLabel}
+                />
+                <Text
+                  accessibilityRole="header"
+                  style={[type.title3, { color: colors.label, textAlign: "center" }]}
+                >
+                  {closed ??
+                    t(
+                      search.trim() || challengeIds.length > 0
+                        ? "scannerNoResults"
+                        : "projectNoGallery",
+                    )}
+                </Text>
+                {!closed && challengeIds.length > 0 ? (
+                  <ActionButton
+                    label={t("scheduleFilterClear")}
+                    onPress={() => setChallengeIds([])}
+                  />
+                ) : null}
+              </View>
             ) : null}
             {winners.length > 0 ? (
               <View style={{ gap: space.sm }}>
@@ -491,51 +487,19 @@ export function ProjectGalleryScreen() {
                 </ScrollView>
               </View>
             ) : null}
-            {sections.map((section) => (
-              <View key={section.key} style={{ gap: space.xs }}>
-                {section.challenge ? (
-                  <PressableFeedback
-                    feedback="opacity"
-                    accessibilityRole="button"
-                    accessibilityLabel={section.challenge.title}
-                    onPress={() => setChallengeIds([section.challenge.id])}
-                    style={{
-                      alignItems: "center",
-                      flexDirection: "row",
-                      gap: space.xs,
-                      minHeight: MIN_TARGET,
-                    }}
-                  >
-                    <Text
-                      numberOfLines={1}
-                      style={[type.title3, { color: colors.label, flexShrink: 1 }]}
-                    >
-                      {section.challenge.title}
-                    </Text>
-                    <SymbolView
-                      accessible={false}
-                      name="chevron.right"
-                      size={14}
-                      weight="semibold"
-                      tintColor={colors.secondaryLabel}
-                    />
-                  </PressableFeedback>
-                ) : null}
-                <View>
-                  {section.items.map((project, index) => (
-                    <GalleryRow
-                      key={project.id}
-                      project={project}
-                      sponsor={
-                        project.challenges[0] ? companies.get(project.challenges[0].id) : null
-                      }
-                      separated={index > 0}
-                      onOpen={openProject}
-                    />
-                  ))}
-                </View>
+            {projects.length > 0 ? (
+              <View>
+                {projects.map((project, index) => (
+                  <GalleryRow
+                    key={project.id}
+                    project={project}
+                    sponsor={project.challenges[0] ? companies.get(project.challenges[0].id) : null}
+                    separated={index > 0}
+                    onOpen={openProject}
+                  />
+                ))}
               </View>
-            ))}
+            ) : null}
             {loading && projects.length === 0 && !error ? (
               <ProjectRowsSkeleton />
             ) : loading ? (

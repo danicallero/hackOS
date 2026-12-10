@@ -314,6 +314,7 @@ export function MyProjectsScreen() {
         ) : null}
         {projects?.length === 0 && !error ? (
           <EmptyState
+            bare
             icon="hammer"
             title={t("projectNoProjects")}
             description={!canCreate ? t("projectLocked") : undefined}

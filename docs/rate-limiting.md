@@ -17,8 +17,9 @@ API replica — the concrete requirement behind this whole issue.
 `rateLimitGuard(bucket, rule, keyOf)` wraps it as a Fastify preHandler that
 throws `TooManyRequestsError` (429, `retry-after` header) on rejection —
 composed into a route's `preHandler` array exactly like `idempotencyGuard` or
-a capability check, and ordered **first** so an abusive caller is rejected
-before any auth/DB work runs.
+a capability check. IP-keyed guards can run first; authenticated user-keyed
+guards run after authentication. Project invitation replays also run the
+idempotency guard first so a successful retry does not spend the invitation budget.
 
 Better Auth's own built-in rate limiter (covering every `/api/auth/*` path)
 is pointed at the same Valkey instance via a small adapter
@@ -47,6 +48,12 @@ whether the route is Better Auth's own or this app's.
 | meal-batch | `POST /api/activities/:id/meal-scans/batch` | 60/min (default), per **request** (each carries up to 100 scans) | staff user id | `RATE_LIMIT_MEAL_BATCH_MAX`, `RATE_LIMIT_MEAL_BATCH_WINDOW_SECONDS` |
 | snapshot | `GET /api/scanner/snapshot` | 20/min (default) | staff user id | `RATE_LIMIT_SNAPSHOT_MAX`, `RATE_LIMIT_SNAPSHOT_WINDOW_SECONDS` |
 | diary-scan | `POST /api/me/diary/scan` | 20/min | authenticated user id | fixed — caps badge UID enumeration through the attendee event diary (#935, [`diary.md`](./diary.md)) |
+| project invitation | `POST /api/me/projects/:id/invites` | 10 attempts/10min; one invitation per recipient/min | inviter; inviter and resolved recipient | fixed — successful idempotent replays do not consume the budget |
+
+Project invitation attempts count even when the recipient is invalid. The
+recipient cooldown uses the resolved account ID, so email and diary-contact ID
+requests share it across projects. A 429 includes `Retry-After`; it is not
+stored as an idempotent outcome, so the same key can be retried after expiry.
 
 **resend-verification latency floor.** Without a session,
 `better-auth@1.6.23` (`dist/api/routes/email-verification.mjs`,

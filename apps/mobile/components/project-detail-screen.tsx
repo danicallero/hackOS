@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScrollViewMarker } from "react-native-screens/experimental";
 import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
 import { AppRefreshControl } from "@/components/app-refresh-control";
+import { CopyLinkButton } from "@/components/copy-link-button";
 import { DynamicForm } from "@/components/dynamic-form";
 import {
   ScrollBarTitle,
@@ -270,126 +271,132 @@ export function ProjectReadView({
   const { progress, ref: nameRef, update: revealTitle } = useNameReveal(useBarCentreY());
   const largeTitle = useLargeTitleFade(progress);
   return (
-    <ScrollEdgeMarker hideEdges={titleHeader}>
-      <ScrollView
-        onScroll={() => revealTitle()}
-        scrollEventThrottle={16}
-        refreshControl={
-          onRefresh ? (
-            <AppRefreshControl
-              refreshing={refreshing}
-              onRefresh={() => {
+    <>
+      <ScrollEdgeMarker hideEdges={titleHeader}>
+        <ScrollView
+          onScroll={() => revealTitle()}
+          scrollEventThrottle={16}
+          refreshControl={
+            onRefresh ? (
+              <AppRefreshControl
+                refreshing={refreshing}
+                onRefresh={() => {
+                  setRefreshing(true);
+                  void onRefresh()
+                    .then(() => setRefreshError(null))
+                    .catch((cause) =>
+                      setRefreshError(cause instanceof Error ? cause : new Error(String(cause))),
+                    )
+                    .finally(() => setRefreshing(false));
+                }}
+              />
+            ) : undefined
+          }
+          contentInsetAdjustmentBehavior={titleHeader ? "never" : "automatic"}
+          contentContainerStyle={{
+            gap: 24,
+            paddingVertical: 16,
+            ...readable.content,
+            paddingBottom: 32,
+            paddingTop: titleHeader ? Math.max(16, headerHeight - 52) : 16,
+          }}
+          style={{ backgroundColor: colors.background }}
+        >
+          <ProjectHero {...projectHero} tone={projectStateOf(project).tone} />
+          {refreshError ? (
+            <RequestFeedback
+              error={refreshError}
+              onRetry={() => {
+                if (!onRefresh || refreshing) return;
                 setRefreshing(true);
                 void onRefresh()
                   .then(() => setRefreshError(null))
-                  .catch((cause) =>
-                    setRefreshError(cause instanceof Error ? cause : new Error(String(cause))),
-                  )
+                  .catch((cause) => setRefreshError(cause as Error))
                   .finally(() => setRefreshing(false));
               }}
             />
-          ) : undefined
-        }
-        contentInsetAdjustmentBehavior={titleHeader ? "never" : "automatic"}
-        contentContainerStyle={{
-          gap: 24,
-          paddingVertical: 16,
-          ...readable.content,
-          paddingBottom: 32,
-          paddingTop: titleHeader ? Math.max(16, headerHeight - 52) : 16,
-        }}
-        style={{ backgroundColor: colors.background }}
-      >
-        <ProjectHero {...projectHero} tone={projectStateOf(project).tone} />
-        {refreshError ? (
-          <RequestFeedback
-            error={refreshError}
-            onRetry={() => {
-              if (!onRefresh || refreshing) return;
-              setRefreshing(true);
-              void onRefresh()
-                .then(() => setRefreshError(null))
-                .catch((cause) => setRefreshError(cause as Error))
-                .finally(() => setRefreshing(false));
-            }}
+          ) : null}
+          <Animated.Text
+            accessibilityRole="header"
+            ref={nameRef}
+            style={[{ color: projectHero.foreground ?? colors.label, ...SCREEN_TITLE }, largeTitle]}
+          >
+            {project.name}
+          </Animated.Text>
+          <StateMark
+            label={t(projectStateOf(project).key)}
+            tone={projectStateOf(project).tone}
+            size="subhead"
           />
-        ) : null}
-        <Animated.Text
-          accessibilityRole="header"
-          ref={nameRef}
-          style={[{ color: projectHero.foreground ?? colors.label, ...SCREEN_TITLE }, largeTitle]}
-        >
-          {project.name}
-        </Animated.Text>
-        <StateMark
-          label={t(projectStateOf(project).key)}
-          tone={projectStateOf(project).tone}
-          size="subhead"
-        />
-        {project.members.length > 1 ? <TeamStack members={project.members} /> : null}
-        <ActionTiles>
-          {project.isMember ? (
-            <ActionTile
-              primary
-              icon="pencil"
-              label={t("edit")}
-              onPress={() => router.push(`/projects/${project.id}`)}
+          {project.members.length > 1 ? <TeamStack members={project.members} /> : null}
+          <ActionTiles>
+            {project.isMember ? (
+              <ActionTile
+                primary
+                icon="pencil"
+                label={t("edit")}
+                onPress={() => router.push(`/projects/${project.id}`)}
+              />
+            ) : null}
+            {project.githubUrl ? (
+              <ActionTile
+                primary={!project.isMember}
+                icon="link"
+                leading={
+                  <SocialGlyph
+                    kind="github"
+                    size={22}
+                    color={(project.isMember ? colors.label : colors.background) as string}
+                  />
+                }
+                label="GitHub"
+                onPress={() => void WebBrowser.openBrowserAsync(project.githubUrl as string)}
+              />
+            ) : null}
+            {project.isMember ? null : (
+              <ActionTile
+                icon="flag"
+                label={t("reportContent")}
+                onPress={() => reportContent({ projectId: project.id }, t)}
+              />
+            )}
+            <CopyLinkButton
+              projectId={project.id}
+              submitted={project.submissionStatus === "submitted"}
             />
+          </ActionTiles>
+          {showEdition && project.edition ? (
+            <OpenSection>
+              <InfoRow icon="calendar" label={t("projectEdition")} value={project.edition.name} />
+            </OpenSection>
           ) : null}
-          {project.githubUrl ? (
-            <ActionTile
-              primary={!project.isMember}
-              icon="link"
-              leading={
-                <SocialGlyph
-                  kind="github"
-                  size={22}
-                  color={(project.isMember ? colors.label : colors.background) as string}
-                />
-              }
-              label="GitHub"
-              onPress={() => void WebBrowser.openBrowserAsync(project.githubUrl as string)}
-            />
+          {project.winners?.length ? (
+            <OpenSection>
+              {project.winners.map((winner, index) => (
+                <View key={`${winner.challengeId}:${winner.rank}`}>
+                  {index > 0 ? <Separator trailingInset={space.lg} /> : null}
+                  <InfoRow
+                    icon="trophy.fill"
+                    label={t("projectWinner")}
+                    value={winner.challengeTitle ?? String(winner.rank)}
+                  />
+                </View>
+              ))}
+            </OpenSection>
           ) : null}
-          {project.isMember ? null : (
-            <ActionTile
-              icon="flag"
-              label={t("reportContent")}
-              onPress={() => reportContent({ projectId: project.id }, t)}
-            />
-          )}
-        </ActionTiles>
-        {showEdition && project.edition ? (
-          <OpenSection>
-            <InfoRow icon="calendar" label={t("projectEdition")} value={project.edition.name} />
+          <DynamicForm
+            template={project.template}
+            sections={project.sections}
+            responses={project.responses}
+            readOnly
+            files={project.files}
+          />
+          <OpenSection title={t("projectTeam")}>
+            <ProjectMembers project={project} />
           </OpenSection>
-        ) : null}
-        {project.winners?.length ? (
-          <OpenSection>
-            {project.winners.map((winner, index) => (
-              <View key={`${winner.challengeId}:${winner.rank}`}>
-                {index > 0 ? <Separator trailingInset={space.lg} /> : null}
-                <InfoRow
-                  icon="trophy.fill"
-                  label={t("projectWinner")}
-                  value={winner.challengeTitle ?? String(winner.rank)}
-                />
-              </View>
-            ))}
-          </OpenSection>
-        ) : null}
-        <DynamicForm
-          template={project.template}
-          sections={project.sections}
-          responses={project.responses}
-          readOnly
-          files={project.files}
-        />
-        <OpenSection title={t("projectTeam")}>
-          <ProjectMembers project={project} />
-        </OpenSection>
-        <ChallengeStates project={project} chosen={project.challenges} />
-      </ScrollView>
+          <ChallengeStates project={project} chosen={project.challenges} />
+        </ScrollView>
+      </ScrollEdgeMarker>
       {!titleHeader ? (
         <ScrollBarTitle
           progress={progress}
@@ -399,7 +406,7 @@ export function ProjectReadView({
           backdrop={<ProjectBackdrop uri={projectHero.uri} tone={projectStateOf(project).tone} />}
         />
       ) : null}
-    </ScrollEdgeMarker>
+    </>
   );
 }
 
@@ -791,7 +798,7 @@ export function ProjectEditor({
                 throw new Error(t("projectTooLarge"));
               throw cause;
             }
-            setFiles((existing) => [...existing, result]);
+            setFiles((existing) => [...existing, { ...result, previewUri: part.uri }]);
             // Saved even if the editor has closed meanwhile (see useProjectDraft).
             draft.change(
               field.key,
@@ -855,9 +862,7 @@ export function ProjectEditor({
                 >
                   <StateMark label={t(state.key)} tone={state.tone} size="subhead" />
                   {canEdit ? (
-                    <Text style={[type.footnote, { color: colors.label }]}>
-                      {saveCaption.label}
-                    </Text>
+                    <LockedMark label={saveCaption.label} showLock={false} />
                   ) : (
                     <LockedMark label={saveCaption.label} />
                   )}
@@ -925,29 +930,37 @@ export function ProjectEditor({
                     }
                   />
                 ) : null}
-                <ActionTile
-                  icon="trophy"
-                  label={t("projectChallenges")}
-                  accessibilityLabel={t("projectAddChallenge")}
-                  disabled={!canEdit}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/projects/challenges",
-                      params: { id: String(project.id) },
-                    })
-                  }
-                />
-                <ActionTile
-                  icon="person.badge.plus"
-                  label={t("projectTeam")}
-                  accessibilityLabel={t("projectInvite")}
-                  disabled={!canEdit || project.canInvite === false}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/projects/invite",
-                      params: { id: String(project.id) },
-                    })
-                  }
+                {canEdit ? (
+                  <>
+                    <ActionTile
+                      icon="trophy"
+                      label={t("projectChallenges")}
+                      accessibilityLabel={t("projectAddChallenge")}
+                      disabled={!canEdit}
+                      onPress={() =>
+                        router.push({
+                          pathname: "/projects/challenges",
+                          params: { id: String(project.id) },
+                        })
+                      }
+                    />
+                    <ActionTile
+                      icon="person.badge.plus"
+                      label={t("projectTeam")}
+                      accessibilityLabel={t("projectInvite")}
+                      disabled={!canEdit || project.canInvite === false}
+                      onPress={() =>
+                        router.push({
+                          pathname: "/projects/invite",
+                          params: { id: String(project.id) },
+                        })
+                      }
+                    />
+                  </>
+                ) : null}
+                <CopyLinkButton
+                  projectId={project.id}
+                  submitted={project.submissionStatus === "submitted"}
                 />
               </ActionTiles>
               <DynamicForm
