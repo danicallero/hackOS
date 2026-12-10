@@ -820,8 +820,9 @@ they are not device screenshots or proof of native toolbar behavior.
   content and attach `UIScrollEdgeElementContainerInteraction` to extend the
   existing soft edge behind it. Putting the protected label inside the source
   scroll content blurs the date itself; registering every inline date extends
-  the effect down the entire page. KVO follows native scroll offsets and
-  releases the overlay when the next sticky header pushes it out. No second
+  the effect down the entire page. KVO follows native scroll offsets; the pinned state and the push-out by the next
+  date come from layout positions, not from React Native's sticky transform,
+  which lands frames late and left dates over cards or under the bar. No second
   frosted material is painted. Android and older builds retain the ordinary
   section header. Rebuild the native client after changing this module.
   Apple documents custom edge containers in
