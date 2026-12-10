@@ -277,13 +277,13 @@ describe("queue tutorial (H38)", () => {
     await renderMobile(<QueueTutorial visible onDismiss={jest.fn()} />);
     await next(user);
     expect(screen.getAllByText("Waiting")).toHaveLength(2);
-    expect(screen.getByText(/You don’t need to stay near the door/)).toBeTruthy();
+    expect(screen.getByText(/No need to wait by the door/)).toBeTruthy();
     expect(screen.getByText("Position")).toBeTruthy();
     expect(screen.getByText("Est. wait ~20 min")).toBeTruthy();
     expect(screen.getByText("Possible rooms: Room 2.4, Room 2.0")).toBeTruthy();
     for (const n of ["1", "2", "3"])
       expect(screen.getAllByText(n).length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText(/Estimated time until you need to go to the door/)).toBeTruthy();
+    expect(screen.getByText(/Estimated time until you go to the door/)).toBeTruthy();
     expect(screen.getByText(/any of these rooms/)).toBeTruthy();
   });
 
@@ -296,7 +296,7 @@ describe("queue tutorial (H38)", () => {
 
     await next(user);
     await next(user);
-    expect(screen.getByText(/There’s nothing you have to do yet/)).toBeTruthy();
+    expect(screen.getByText(/Soon you’ll wait outside a room/)).toBeTruthy();
     expect(screen.getAllByText("Coming up soon")).toHaveLength(2);
     expect(screen.getByText("Possible rooms: Room 2.4, Room 2.0")).toBeTruthy();
 

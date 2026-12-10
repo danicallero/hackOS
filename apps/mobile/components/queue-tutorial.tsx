@@ -306,6 +306,7 @@ export function QueueTutorial({ visible, onDismiss }: { visible: boolean; onDism
                   <QueueRow
                     item={sampleQueueEntry(step)}
                     step={step}
+                    hideHint={step === "getReady"}
                     marks={step === "waiting" ? WAITING_MARKS : undefined}
                   />
                 )}

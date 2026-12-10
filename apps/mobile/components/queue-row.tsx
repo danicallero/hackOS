@@ -144,12 +144,14 @@ export const QueueRow = memo(function QueueRow({
   item,
   step,
   marks,
+  hideHint = false,
   onPress,
 }: {
   item: QueueEntry;
   step: QueueStep;
   /** Set by the tutorial only, to number the facts its notes explain. */
   marks?: QueueMarks;
+  hideHint?: boolean;
   onPress?: () => void;
 }) {
   const { t } = useLocale();
@@ -164,7 +166,7 @@ export const QueueRow = memo(function QueueRow({
       : null;
   const card = QUEUE_CARD_STEPS.includes(step);
   const action = card ? cardAction(step, t) : null;
-  const hint = step === "getReady" ? t("queueStepGetReadyHint") : null;
+  const hint = step === "getReady" && !hideHint ? t("queueStepGetReadyHint") : null;
   const label = [
     t(QUEUE_STEP_NAME[step]),
     item.repoName,
