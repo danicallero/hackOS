@@ -120,11 +120,29 @@ export function auditActorLabel(
   return fullName || row.actor_email || null;
 }
 
+const ONBOARDING_STEP_LABELS: Record<string, Parameters<Translate>[0]> = {
+  welcome: "onboardingStepWelcome",
+  profile: "onboardingStepProfile",
+  dietary: "onboardingStepDietary",
+  networking: "onboardingStepNetworking",
+  mentor: "onboardingStepMentor",
+  rsvp: "onboardingStepRsvp",
+  notifications: "onboardingStepNotifications",
+  share: "onboardingStepShare",
+  completion: "onboardingStepCompletion",
+};
+
+function onboardingStepLabel(step: string, t: Translate): string {
+  const key = ONBOARDING_STEP_LABELS[step];
+  return key ? t(key) : humanizeAction(step);
+}
+
 /** H53: known operational fields use the same copy as the review UI. */
 export function getAuditFieldLabel(field: string, t: Translate): string {
   if (field.startsWith("capabilities."))
     return capabilityDescription(field.slice("capabilities.".length), t) || humanizeAction(field);
   if (field === "capabilities") return t("permissions");
+  if (field.startsWith("steps.")) return onboardingStepLabel(field.slice("steps.".length), t);
   if (field === "status") return t("colStatus");
   if (["userId", "user_id", "subjectUserId", "subject_user_id"].includes(field))
     return getAuditEntityLabel("user", t);
@@ -153,6 +171,15 @@ export function getAuditValueLabel(
       inherit: "panelAccessInherit",
     };
     if (labels[value.toLowerCase()]) return t(labels[value.toLowerCase()]);
+  }
+  if (field.startsWith("steps.") && typeof value === "string") {
+    const labels: Record<string, Parameters<Translate>[0]> = {
+      completed: "auditStepCompleted",
+      skipped: "auditStepDeclined",
+      deferred: "auditStepDeferred",
+      declined: "auditStepDeclined",
+    };
+    if (labels[value]) return t(labels[value]);
   }
   if (entityType === "application_response" && field === "status" && typeof value === "string")
     return applicationStatusLabel(value, t);

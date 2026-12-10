@@ -191,7 +191,12 @@ export default function AuditEntryPage() {
             <>
               <ul className="list-inside list-disc text-sm">
                 {changedFields.map((field) => (
-                  <li key={field}>{getAuditFieldLabel(field, t)}</li>
+                  <li key={field}>
+                    {getAuditFieldLabel(
+                      row.entity_type === "onboarding_step_state" ? `steps.${field}` : field,
+                      t,
+                    )}
+                  </li>
                 ))}
               </ul>
               <p className="text-muted-foreground text-xs">{t("auditPrivateContentOmitted")}</p>
@@ -215,7 +220,7 @@ export default function AuditEntryPage() {
                 <tbody>
                   {diff.map((d) => (
                     <tr key={d.key} className="border-border border-t">
-                      <td className="p-2 font-mono text-xs">{getAuditFieldLabel(d.key, t)}</td>
+                      <td className="p-2">{getAuditFieldLabel(d.key, t)}</td>
                       <td className="p-2 wrap-break-word">
                         {getAuditValueLabel(d.before, d.key, row.entity_type, t)}
                       </td>
