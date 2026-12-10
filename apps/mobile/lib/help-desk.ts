@@ -308,7 +308,7 @@ export function slotInterval(
   return { startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString() };
 }
 
-export type RequestSort = "newest" | "oldest" | "challenge";
+export type RequestSort = "newest" | "oldest";
 
 /** The queue filters: states and challenges, both empty meaning everything. */
 export interface RequestFilters {
@@ -336,13 +336,6 @@ export function sortRequests(requests: HelpRequest[], sort: RequestSort | null):
   const created = (request: HelpRequest) => Date.parse(request.createdAt);
   return [...requests].sort((a, b) => {
     if (sort === "oldest") return created(a) - created(b);
-    if (sort === "challenge") {
-      if (!a.challenge || !b.challenge) {
-        if (a.challenge === b.challenge) return created(b) - created(a);
-        return a.challenge ? -1 : 1;
-      }
-      return a.challenge.name.localeCompare(b.challenge.name) || created(b) - created(a);
-    }
     return created(b) - created(a);
   });
 }

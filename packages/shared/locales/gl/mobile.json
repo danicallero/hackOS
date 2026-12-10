@@ -1295,10 +1295,11 @@
   "helpSortNewest": "Máis recentes",
   "helpSortOldest": "Máis antigas",
   "helpSortQueue": "Orde de chegada",
-  "helpSortChallenge": "Por reto",
+  "helpGroup": "Agrupar",
+  "helpGroupStatus": "Por estado",
+  "helpGroupChallenge": "Por reto",
   "helpFilterStatus": "Estado",
   "helpFilterMineOnly": "Só as miñas",
-  "helpFilterShow": "Amosar",
   "helpPosition": "Posición",
   "networkingPreviewExit": "Saír da vista previa"
 }

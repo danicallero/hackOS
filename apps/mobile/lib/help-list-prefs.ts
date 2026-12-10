@@ -10,6 +10,8 @@ export interface HelpListPrefs {
   challengeIds: number[];
   /** Help view only: hide what other helpers took or closed. */
   mineOnly: boolean;
+  /** Sections: by state (live, then closed) or by challenge. */
+  groupBy: "status" | "challenge";
 }
 
 /** The help view starts in the queue's own order; one's own requests start newest first. */
@@ -19,6 +21,7 @@ export function defaultHelpListPrefs(view: HelpListView): HelpListPrefs {
     statuses: [],
     challengeIds: [],
     mineOnly: false,
+    groupBy: "status",
   };
 }
 

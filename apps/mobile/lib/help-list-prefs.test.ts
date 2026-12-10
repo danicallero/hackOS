@@ -20,12 +20,13 @@ describe("help list session preferences", () => {
       statuses: [],
       challengeIds: [3],
       mineOnly: false,
+      groupBy: "status",
     });
     expect(readHelpListPrefs("mine")).toEqual(defaultHelpListPrefs("mine"));
   });
 
   it("returns to the defaults on reset", () => {
-    writeHelpListPrefs("mine", { sort: "challenge", statuses: ["resolved"] });
+    writeHelpListPrefs("mine", { groupBy: "challenge", statuses: ["resolved"] });
     resetHelpListPrefs("mine");
     expect(readHelpListPrefs("mine")).toEqual(defaultHelpListPrefs("mine"));
   });

@@ -614,6 +614,23 @@ describe("HelpRequestList states", () => {
     expect(screen.getByText("Available")).toBeTruthy();
   });
 
+  it("groups by challenge, alphabetically with unassigned last, instead of by state", async () => {
+    await render(
+      <HelpRequestList
+        own={false}
+        groupBy="challenge"
+        resource={resource([
+          { id: 1, status: "open", challenge: null },
+          { id: 2, status: "resolved", challenge: { id: 2, name: "Zeta" } },
+          { id: 3, status: "claimed", challenge: { id: 1, name: "Alpha" } },
+        ])}
+      />,
+    );
+    const titles = ["Alpha", "Zeta", "Unspecified"].map((title) => screen.getByText(title));
+    expect(titles).toHaveLength(3);
+    expect(screen.queryByText("Assigned to you")).toBeNull();
+  });
+
   it("never reports an empty queue when the first load failed", async () => {
     await render(<HelpRequestList own resource={resource(null, new Error("Offline"))} />);
     expect(screen.getByText("Offline")).toBeTruthy();

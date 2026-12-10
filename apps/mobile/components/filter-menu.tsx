@@ -11,10 +11,8 @@ export interface FilterMenuProps {
     icon?: SymbolViewProps["name"];
     selected: boolean;
     section?: string;
-    /** Single choice among the section's rows, drawn as Photos' icon palette on iOS. */
-    choice?: boolean;
-    /** The section collapses into a submenu so a long list does not stretch the menu. */
-    nested?: boolean;
+    /** Rows sharing a name collapse into one submenu of their section on iOS. */
+    submenu?: string;
   }>;
   colorScheme?: GlassViewProps["colorScheme"];
   /** Use the surrounding native toolbar background instead of adding another surface. */

@@ -22,11 +22,10 @@ import { HELP_STATUS } from "./rows";
 /** The segmented control: 44 pt segments inside a 2 pt frame. */
 const SWITCHER_HEIGHT = 48;
 
+/** Only the two directions get a symbol: a list or flag would not say what the order is. */
 const SORT_ICON = {
-  queue: "list.number",
   newest: "arrow.down",
   oldest: "arrow.up",
-  challenge: "flag",
 } as const;
 
 type RequestView = "help" | "mine";
@@ -119,7 +118,7 @@ export function HelpDeskScreen() {
       : []),
   ];
   const { prefs, update, reset } = useHelpListPrefs(view);
-  const { sort, statuses, challengeIds, mineOnly } = prefs;
+  const { sort, statuses, challengeIds, mineOnly, groupBy } = prefs;
   const toggle = <T,>(list: T[], value: T) =>
     list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
   const challenges = [
@@ -134,28 +133,34 @@ export function HelpDeskScreen() {
     ...(view === "help" ? [[null, "helpSortQueue"] as [null, MessageKey]] : []),
     ["newest", "helpSortNewest"],
     ["oldest", "helpSortOldest"],
-    ["challenge", "helpSortChallenge"],
   ];
   const statusKeys = (Object.keys(HELP_STATUS) as HelpRequest["status"][]).filter(
     (status) => view === "mine" || status !== "cancelled",
   );
   const filtering = statuses.length > 0 || challengeIds.length > 0 || mineOnly;
+  const customized = filtering || groupBy !== "status";
   const entries: (FilterMenuProps["items"][number] & { onPress: () => void })[] = [
     ...sortLabels.map(([value, key]) => ({
       id: `sort:${value}`,
       label: t(key),
-      icon: SORT_ICON[value ?? "queue"],
+      icon: value === "newest" || value === "oldest" ? SORT_ICON[value] : undefined,
       section: t("helpSort"),
-      choice: true,
       selected: sort === value,
       onPress: () => update({ sort: value }),
+    })),
+    ...(["status", "challenge"] as const).map((value) => ({
+      id: `group:${value}`,
+      label: t(value === "status" ? "helpGroupStatus" : "helpGroupChallenge"),
+      section: t("helpGroup"),
+      selected: groupBy === value,
+      onPress: () => update({ groupBy: value }),
     })),
     ...statusKeys.map((status) => ({
       id: `status:${status}`,
       label: t(HELP_STATUS[status].label),
       icon: HELP_STATUS[status].icon,
-      section: t("helpFilterStatus"),
-      nested: true,
+      section: t("scheduleFilter"),
+      submenu: t("helpFilterStatus"),
       selected: statuses.includes(status),
       onPress: () => update({ statuses: toggle(statuses, status) }),
     })),
@@ -165,7 +170,7 @@ export function HelpDeskScreen() {
             id: "mineOnly",
             label: t("helpFilterMineOnly"),
             icon: "person" as const,
-            section: t("helpFilterShow"),
+            section: t("scheduleFilter"),
             selected: mineOnly,
             onPress: () => update({ mineOnly: !mineOnly }),
           },
@@ -175,12 +180,12 @@ export function HelpDeskScreen() {
       id: `challenge:${challenge.id}`,
       label: challenge.name,
       icon: "flag" as const,
-      section: t("helpChallenge"),
-      nested: true,
+      section: t("scheduleFilter"),
+      submenu: t("helpChallenge"),
       selected: challengeIds.includes(challenge.id),
       onPress: () => update({ challengeIds: toggle(challengeIds, challenge.id) }),
     })),
-    ...(filtering || sort !== defaultHelpListPrefs(view ?? "mine").sort
+    ...(customized || sort !== defaultHelpListPrefs(view ?? "mine").sort
       ? [{ id: "clear", label: t("scheduleFilterClear"), selected: false, onPress: reset }]
       : []),
   ];
@@ -213,19 +218,16 @@ export function HelpDeskScreen() {
         allowed
           ? {
               label: t("scheduleFilter"),
-              active: filtering || sort !== defaultHelpListPrefs(view ?? "mine").sort,
-              items: entries.map(
-                ({ id, label, icon, section, selected, choice, nested, onPress }) => ({
-                  id,
-                  title: label,
-                  icon,
-                  section,
-                  selected,
-                  choice,
-                  nested,
-                  onPress,
-                }),
-              ),
+              active: customized || sort !== defaultHelpListPrefs(view ?? "mine").sort,
+              items: entries.map(({ id, label, icon, section, selected, submenu, onPress }) => ({
+                id,
+                title: label,
+                icon,
+                section,
+                selected,
+                submenu,
+                onPress,
+              })),
             }
           : undefined
       }
@@ -267,6 +269,7 @@ export function HelpDeskScreen() {
                 resource={list}
                 filters={{ statuses, challengeIds, handledBy: mineOnly ? me?.id : null }}
                 sort={sort}
+                groupBy={groupBy}
                 onClearFilters={reset}
               />
             ) : null}

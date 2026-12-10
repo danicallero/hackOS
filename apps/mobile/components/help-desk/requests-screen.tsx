@@ -42,12 +42,14 @@ export function HelpRequestList({
   resource,
   filters = { statuses: [], challengeIds: [] },
   sort = null,
+  groupBy = "status",
   onClearFilters,
 }: {
   own: boolean;
   resource: Pick<HelpResource<{ requests: HelpRequest[] }>, "data" | "loading" | "error" | "load">;
   filters?: RequestFilters;
   sort?: RequestSort | null;
+  groupBy?: "status" | "challenge";
   onClearFilters?: () => void;
 }) {
   const router = useRouter();
@@ -57,6 +59,16 @@ export function HelpRequestList({
   const requests = all ? sortRequests(filterRequests(all, filters), sort) : undefined;
   const live = requests?.filter((request) => !HELP_STATUS[request.status].closed) ?? [];
   const closed = requests?.filter((request) => HELP_STATUS[request.status].closed) ?? [];
+  // Challenges alphabetically, requests without one last; each keeps the chosen order.
+  const byChallenge = [
+    ...(requests ?? []).reduce((groups, request) => {
+      const title = request.challenge?.name ?? t("helpNoChallenge");
+      groups.set(title, [...(groups.get(title) ?? []), request]);
+      return groups;
+    }, new Map<string, HelpRequest[]>()),
+  ]
+    .map(([title, items]) => ({ title, items, none: title === t("helpNoChallenge") }))
+    .sort((a, b) => Number(a.none) - Number(b.none) || a.title.localeCompare(b.title));
   const assigned = live.filter((request) => request.status === "claimed");
   const available = live.filter((request) => request.status !== "claimed");
   const group = (items: HelpRequest[], title: string) => (
@@ -95,7 +107,9 @@ export function HelpRequestList({
           <EmptyState icon="hand.raised" title={t("helpNoRequests")} />
         )
       ) : null}
-      {own ? (
+      {groupBy === "challenge" ? (
+        byChallenge.map(({ title, items }) => group(items, title))
+      ) : own ? (
         live.length ? (
           group(live, t("helpActiveSection"))
         ) : null
@@ -105,7 +119,7 @@ export function HelpRequestList({
           {available.length ? group(available, t("helpAvailableSection")) : null}
         </>
       )}
-      {closed.length ? group(closed, t("helpClosedSection")) : null}
+      {groupBy === "status" && closed.length ? group(closed, t("helpClosedSection")) : null}
     </View>
   );
 }

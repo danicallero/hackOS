@@ -1994,7 +1994,7 @@ their own requests (`/api/helpdesk/requests/mine`); eligible helpers default to
 the Help view, which merges every claimed or resolved request of the edition
 (`inbox?scope=team`, whoever claimed it) and the open queue (`inbox?scope=open`)
 into Assigned, Available and Closed sections, with a filter to show only what the
-viewer claimed or closed (the web help desk mirrors it with a Handled by filter);
+viewer claimed or closed (the web help desk mirrors it with a Handled by filter). The bar menu has three groups: Sort (queue arrival, newest, oldest), Group (by state, by challenge) and Filter (only mine, plus State and Challenge submenus);
 people with both get a two-segment control, Help first, then My requests. A request row is the My Projects row
 (`ProjectRow`): the ask in two lines at most, then one meta line that opens with the state
 as a symbol and plain coloured text (waiting, claimed, resolved, canceled; shown once, never

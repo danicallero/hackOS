@@ -206,11 +206,10 @@ describe("request queue sort and filter", () => {
     request(3, "2027-02-20T10:00:00Z", "claimed", [1, "Accessibility"]),
   ];
   const ids = (requests: { id: number }[]) => requests.map((item) => item.id);
-  it("sorts newest, oldest and by challenge with unassigned last, and keeps server order by default", () => {
+  it("sorts newest and oldest, and keeps server order by default", () => {
     expect(ids(sortRequests(list, null))).toEqual([1, 2, 3]);
     expect(ids(sortRequests(list, "newest"))).toEqual([2, 3, 1]);
     expect(ids(sortRequests(list, "oldest"))).toEqual([1, 3, 2]);
-    expect(ids(sortRequests(list, "challenge"))).toEqual([3, 1, 2]);
   });
   it("filters by status and challenge together", () => {
     expect(ids(filterRequests(list, { statuses: ["open", "claimed"], challengeIds: [] }))).toEqual([
