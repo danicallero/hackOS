@@ -46,3 +46,16 @@ it("expands newly recorded broadcast translations into readable field values (H5
     { key: "translations.en.title", status: "added", before: undefined, after: "Welcome" },
   ]);
 });
+
+it("lists onboarding decisions per step, with a row only for steps that changed (H53)", () => {
+  const before = { steps: [{ step: "networking", status: "deferred" }] };
+  const after = {
+    steps: [
+      { step: "networking", status: "deferred" },
+      { step: "share", status: "completed" },
+    ],
+  };
+  expect(diffAuditSnapshot(before, after)).toEqual([
+    { key: "steps.share", status: "added", before: undefined, after: "completed" },
+  ]);
+});
