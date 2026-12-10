@@ -1310,5 +1310,7 @@
   "peopleGroupRole": "Rol",
   "peopleGroupNone": "Sen agrupar",
   "peopleFilterRole": "Rol",
-  "peopleFilterEventAccess": "Con praza"
+  "peopleFilterEventAccess": "Con praza",
+  "scheduleSortTime": "Hora",
+  "scheduleSortTitle": "Título"
 }

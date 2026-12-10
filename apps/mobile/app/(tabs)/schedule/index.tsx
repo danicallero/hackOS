@@ -96,6 +96,7 @@ import {
   updateScheduleItem,
   upsertScheduleItem,
 } from "@/lib/schedule";
+import { useScheduleListPrefs } from "@/lib/schedule-list-prefs";
 import { fixedScrollHeaderOptions, screenTitleElement } from "@/lib/screen-header-options";
 import { showFailure } from "@/lib/show-failure";
 import { markFirstScreenReady } from "@/lib/sign-in-reveal";
@@ -244,8 +245,8 @@ export default function ScheduleScreen() {
     if (!loading) markFirstScreenReady();
   }, [loading]);
 
-  const [selectedKinds, setSelectedKinds] = useState<string[]>([]);
-  const [scannableOnly, setScannableOnly] = useState(false);
+  const { prefs: listPrefs, update: updateListPrefs } = useScheduleListPrefs();
+  const { kinds: selectedKinds, scannableOnly } = listPrefs;
   const canScan = canScanActivities(me?.capabilities ?? []);
   const [searchQuery, setSearchQuery] = useState("");
   const [legacySearchOpen, setLegacySearchOpen] = useState(false);
@@ -366,16 +367,26 @@ export default function ScheduleScreen() {
   const todayKey = useMemo(() => eventDayKey(now, eventZone), [now, eventZone]);
 
   const sections = useMemo<ScheduleSection[]>(() => {
+    const { sort } = listPrefs;
+    const direction = sort.endsWith("desc") ? -1 : 1;
+    const ordered = [...filteredItems].sort((a, b) =>
+      sort.startsWith("title")
+        ? direction * a.title.localeCompare(b.title, language)
+        : direction * (safeTimestamp(a.startsAt) - safeTimestamp(b.startsAt)),
+    );
     const grouped = new Map<string, ScheduleItem[]>();
-    for (const item of [...filteredItems].sort(
-      (a, b) => safeTimestamp(a.startsAt) - safeTimestamp(b.startsAt),
-    )) {
+    for (const item of ordered) {
       const key = eventDayKey(item.startsAt, eventZone);
       grouped.set(key, [...(grouped.get(key) ?? []), item]);
     }
-    return [...grouped.entries()].map(([key, dayItems]) => {
+    const days = [...grouped.entries()].sort(
+      ([a], [b]) => (sort === "time:desc" ? -1 : 1) * a.localeCompare(b),
+    );
+    return days.map(([key, dayItems]) => {
+      // The "now" line only reads right while the day runs forward in time.
+      const chronological = sort === "time:asc";
       const activeItemIndex =
-        key === todayKey
+        chronological && key === todayKey
           ? dayItems.findIndex(
               (item) => safeTimestamp(item.startsAt) <= now && safeTimestamp(item.endsAt) >= now,
             )
@@ -385,7 +396,7 @@ export default function ScheduleScreen() {
         kind: "item" as const,
         active: Platform.OS !== "web" && index === activeItemIndex,
       }));
-      if (key === todayKey && activeItemIndex === -1) {
+      if (chronological && key === todayKey && activeItemIndex === -1) {
         const markerIndex = dayItems.findIndex((item) => safeTimestamp(item.startsAt) > now);
         const insertAt = markerIndex === -1 ? rows.length : markerIndex;
         rows.splice(insertAt, 0, { kind: "now", id: "now-marker" });
@@ -404,7 +415,7 @@ export default function ScheduleScreen() {
             : null;
       return { key, data: rows, title: relative ? `${relative}, ${date}` : date };
     });
-  }, [filteredItems, language, now, todayKey, eventZone, t]);
+  }, [filteredItems, language, listPrefs, now, todayKey, eventZone, t]);
 
   // Jumps straight to "what's happening now" (or the marker between cards)
   // instead of opening at the beginning of a multi-day schedule. Reused below
@@ -505,13 +516,6 @@ export default function ScheduleScreen() {
     setRefreshing(false);
   }
 
-  function toggleKind(kind: string) {
-    void haptic("selection");
-    setSelectedKinds((current) =>
-      current.includes(kind) ? current.filter((k) => k !== kind) : [...current, kind],
-    );
-  }
-
   async function deleteEntry(item: ScheduleItem) {
     try {
       await deleteScheduleItem(item.id);
@@ -566,15 +570,9 @@ export default function ScheduleScreen() {
 
   const scheduleFilter = useScheduleFilterMenu({
     kinds,
-    selectedKinds,
-    onToggleKind: toggleKind,
-    scannableOnly,
+    prefs: listPrefs,
+    onChange: updateListPrefs,
     showScannable: canScan,
-    onToggleScannable: () => setScannableOnly((value) => !value),
-    onClear: () => {
-      setSelectedKinds([]);
-      setScannableOnly(false);
-    },
   });
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -798,7 +796,7 @@ export default function ScheduleScreen() {
                 >
                   <HeaderInsetSectionList
                     // A filtered list starts over: kept, its sticky date stays where the old content put it.
-                    key={`${selectedKinds.join()}:${scannableOnly}`}
+                    key={`${selectedKinds.join()}:${scannableOnly}:${listPrefs.sort}`}
                     ref={listRef}
                     sections={sections}
                     keyExtractor={(row) => (row.kind === "now" ? row.id : String(row.id))}
@@ -848,10 +846,7 @@ export default function ScheduleScreen() {
                         <NoResultsState
                           onClear={
                             selectedKinds.length > 0 || scannableOnly
-                              ? () => {
-                                  setSelectedKinds([]);
-                                  setScannableOnly(false);
-                                }
+                              ? () => updateListPrefs({ kinds: [], scannableOnly: false })
                               : undefined
                           }
                         />

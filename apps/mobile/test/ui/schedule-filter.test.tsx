@@ -1,5 +1,6 @@
 import { fireEvent, screen } from "@testing-library/react-native";
 import { ScheduleFilterButton } from "@/components/schedule-filter-button";
+import type { ScheduleListPrefs } from "@/lib/schedule-list-prefs";
 import { renderMobile } from "./render";
 
 jest.mock("@/lib/api", () => ({ apiFetch: jest.fn() }));
@@ -33,36 +34,40 @@ jest.mock("@/components/filter-menu", () => ({
   },
 }));
 
-const onToggleKind = jest.fn();
-const onClear = jest.fn();
+const onChange = jest.fn();
 const props = {
   kinds: ["meal", "other"],
-  selectedKinds: ["meal"],
-  onToggleKind,
-  scannableOnly: false,
+  prefs: { sort: "time:asc", kinds: ["meal"], scannableOnly: false } satisfies ScheduleListPrefs,
+  onChange,
   showScannable: true,
-  onToggleScannable: jest.fn(),
-  onClear,
 };
 beforeEach(() => jest.clearAllMocks());
 
-it("preserves each kind selection and clears it", async () => {
+it("preserves each kind selection and toggles it", async () => {
   await renderMobile(<ScheduleFilterButton {...props} />);
   expect(screen.getByLabelText("kind:meal").props.accessibilityState.selected).toBe(true);
   expect(screen.getByLabelText("kind:other").props.accessibilityState.selected).toBe(false);
   await fireEvent.press(screen.getByLabelText("kind:other"));
-  expect(onToggleKind).toHaveBeenCalledWith("other");
-  await fireEvent.press(screen.getByLabelText("clear"));
-  expect(onClear).toHaveBeenCalledTimes(1);
+  expect(onChange).toHaveBeenCalledWith({ kinds: ["meal", "other"] });
+  await fireEvent.press(screen.getByLabelText("kind:meal"));
+  expect(onChange).toHaveBeenCalledWith({ kinds: [] });
 });
 
-it("omits reset when no filters are selected", async () => {
-  await renderMobile(<ScheduleFilterButton {...props} selectedKinds={[]} />);
-  expect(screen.queryByLabelText("clear")).toBeNull();
+it("marks All only while nothing is filtered, and All clears the filters", async () => {
+  await renderMobile(<ScheduleFilterButton {...props} />);
+  expect(screen.getByLabelText("all").props.accessibilityState.selected).toBe(false);
+  await fireEvent.press(screen.getByLabelText("all"));
+  expect(onChange).toHaveBeenCalledWith({ kinds: [], scannableOnly: false });
 });
 
 it("toggles the scannable filter", async () => {
   await renderMobile(<ScheduleFilterButton {...props} />);
   await fireEvent.press(screen.getByLabelText("scannable"));
-  expect(props.onToggleScannable).toHaveBeenCalledTimes(1);
+  expect(onChange).toHaveBeenCalledWith({ scannableOnly: true });
+});
+
+it("changes the sort", async () => {
+  await renderMobile(<ScheduleFilterButton {...props} />);
+  await fireEvent.press(screen.getByLabelText("sort:title:desc"));
+  expect(onChange).toHaveBeenCalledWith({ sort: "title:desc" });
 });

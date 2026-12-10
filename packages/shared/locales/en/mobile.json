@@ -1310,5 +1310,7 @@
   "peopleGroupRole": "Role",
   "peopleGroupNone": "Ungrouped",
   "peopleFilterRole": "Role",
-  "peopleFilterEventAccess": "With a spot"
+  "peopleFilterEventAccess": "With a spot",
+  "scheduleSortTime": "Time",
+  "scheduleSortTitle": "Title"
 }

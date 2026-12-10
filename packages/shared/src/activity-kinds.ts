@@ -32,7 +32,7 @@ const KINDS = {
   activity: { symbol: "sparkles", scan: "activity" },
   meal: { symbol: "fork.knife", scan: "meal" },
   games: { symbol: "gamecontroller", scan: "activity" },
-  workshop: { symbol: "mic", scan: "activity" },
+  workshop: { symbol: "wrench.and.screwdriver", scan: "activity" },
   talk: { symbol: "mic", scan: "activity" },
   ceremony: { symbol: "party.popper", scan: "activity" },
   deadline: { symbol: "flag", scan: "activity" },

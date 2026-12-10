@@ -129,6 +129,7 @@ const ANDROID_SYMBOL_NAMES = {
   mappin: "location_on",
   "megaphone.fill": "campaign",
   mic: "mic",
+  "wrench.and.screwdriver": "build",
   "note.text": "description",
   "number.circle": "pin",
   "party.popper": "celebration",
