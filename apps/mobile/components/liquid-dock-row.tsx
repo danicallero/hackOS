@@ -9,13 +9,14 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from "react-native-reanimated";
-import Svg, { Path } from "react-native-svg";
+import Svg, { Path, Text as SvgText } from "react-native-svg";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { colors, space, type } from "@/theme";
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
+const AnimatedSvgText = Animated.createAnimatedComponent(SvgText);
 
 const HEIGHT = 54;
 const RADIUS = HEIGHT / 2;
@@ -87,12 +88,13 @@ export function LiquidDockRow({
     );
   };
   const shape = useAnimatedProps(() => ({ d: drop(start(), width, split.value) }));
+  const labelPosition = useAnimatedProps(() => ({ x: (width + start()) / 2 }));
   const restSecond = apart ? SPLIT : 0;
   // Keep the touch target and its label centred in the moving capsule, including
   // while the back or secondary button separates from it.
-  const primaryPosition = useAnimatedStyle(() => ({ left: start() }));
-  const primaryLabelPosition = useAnimatedStyle(() => ({
-    transform: [{ translateX: start() / 2 }],
+  const primaryPosition = useAnimatedStyle(() => ({
+    left: start(),
+    width: Math.max(0, width - start()),
   }));
   const second = useAnimatedStyle(() => ({
     opacity: aside.value,
@@ -106,8 +108,19 @@ export function LiquidDockRow({
   return (
     <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={{ height: HEIGHT }}>
       {width > 0 ? (
-        <Svg width={width} height={HEIGHT} style={StyleSheet.absoluteFill}>
+        <Svg pointerEvents="none" width={width} height={HEIGHT} style={StyleSheet.absoluteFill}>
           <AnimatedPath animatedProps={shape} fill={colors.onBackdrop as string} />
+          <AnimatedSvgText
+            animatedProps={labelPosition}
+            y={RADIUS}
+            alignmentBaseline="central"
+            textAnchor="middle"
+            fill={ink as string}
+            fontSize={type.callout.fontSize}
+            fontWeight="700"
+          >
+            {primary.label}
+          </AnimatedSvgText>
         </Svg>
       ) : null}
       {secondary ? (
@@ -144,9 +157,7 @@ export function LiquidDockRow({
           </Animated.View>
         </View>
       ) : null}
-      <Animated.View
-        style={[{ bottom: 0, position: "absolute", right: 0, top: 0 }, primaryPosition]}
-      >
+      <Animated.View style={[{ height: HEIGHT, position: "absolute", top: 0 }, primaryPosition]}>
         <PressableFeedback
           accessibilityLabel={primary.label}
           accessibilityRole="button"
@@ -157,13 +168,9 @@ export function LiquidDockRow({
           onPress={primary.onPress}
           style={{
             alignItems: "center",
-            bottom: 0,
+            flex: 1,
             justifyContent: "center",
-            left: 0,
             paddingHorizontal: space.xl,
-            position: "absolute",
-            right: 0,
-            top: 0,
           }}
         >
           {primary.busy ? (
@@ -172,21 +179,6 @@ export function LiquidDockRow({
             </View>
           ) : null}
         </PressableFeedback>
-      </Animated.View>
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          StyleSheet.absoluteFill,
-          { alignItems: "center", justifyContent: "center" },
-          primaryLabelPosition,
-        ]}
-      >
-        <Text
-          numberOfLines={1}
-          style={{ color: ink, fontSize: type.callout.fontSize, fontWeight: "700" }}
-        >
-          {primary.label}
-        </Text>
       </Animated.View>
       {back ? (
         <Animated.View style={[{ left: 0, position: "absolute", top: 0 }, arrow]}>
