@@ -56,6 +56,7 @@ export interface HelpFilterMenu {
     selected?: boolean;
     section?: string;
     submenu?: string;
+    marksSelection?: boolean;
     onPress: () => void;
   }[];
 }
@@ -524,6 +525,7 @@ function HelpFilterControl({ filterMenu }: { filterMenu: HelpFilterMenu }) {
         selected: !!item.selected,
         section: item.section,
         submenu: item.submenu,
+        marksSelection: item.marksSelection,
       }))}
       onSelect={(id) => filterMenu.items.find((item) => item.id === id)?.onPress()}
     />

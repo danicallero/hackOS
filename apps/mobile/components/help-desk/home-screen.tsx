@@ -23,7 +23,7 @@ import { HELP_STATUS } from "./rows";
 const SWITCHER_HEIGHT = 48;
 
 const SORT_ICON = {
-  queue: "person.2",
+  queue: "person.3.sequence",
   newest: "arrow.down",
   oldest: "arrow.up",
 } as const;
@@ -138,12 +138,7 @@ export function HelpDeskScreen() {
     (status) => view === "mine" || status !== "cancelled",
   );
   const filtering = statuses.length > 0 || challengeIds.length > 0 || mineOnly;
-  // The mark is part of the label text: a symbol appearing with the first choice rebuilds the
-  // native submenu and closes it under the finger.
-  const marked = (name: string, count: number) =>
-    count === 0 ? name : count === 1 ? `\u2713 ${name}` : `\u2713 ${name} +${count - 1}`;
-  const statusMenu = marked(t("helpFilterStatus"), statuses.length);
-  const challengeMenu = marked(t("helpChallenge"), challengeIds.length);
+  // The menu puts a checkmark beside a submenu with a choice on.
   const customized = filtering || groupBy !== "status";
   const entries: (FilterMenuProps["items"][number] & { onPress: () => void })[] = [
     ...sortLabels.map(([value, key]) => ({
@@ -167,7 +162,8 @@ export function HelpDeskScreen() {
       label: t(HELP_STATUS[status].label),
       icon: HELP_STATUS[status].icon,
       section: t("scheduleFilter"),
-      submenu: statusMenu,
+      submenu: t("helpFilterStatus"),
+      marksSelection: true,
       selected: statuses.includes(status),
       onPress: () => update({ statuses: toggle(statuses, status) }),
     })),
@@ -186,16 +182,18 @@ export function HelpDeskScreen() {
     ...challenges.map((challenge) => ({
       id: `challenge:${challenge.id}`,
       label: challenge.name,
-      icon: "flag" as const,
+      icon: "trophy" as const,
       section: t("scheduleFilter"),
-      submenu: challengeMenu,
+      submenu: t("helpChallenge"),
+      marksSelection: true,
       selected: challengeIds.includes(challenge.id),
       onPress: () => update({ challengeIds: toggle(challengeIds, challenge.id) }),
     })),
     ...(["status", "challenge"] as const).map((value) => ({
       id: `group:${value}`,
       label: t(value === "status" ? "helpGroupStatus" : "helpGroupChallenge"),
-      submenu: `${t("helpGroup")}: ${t(groupBy === "status" ? "helpGroupStatus" : "helpGroupChallenge")}`,
+      icon: value === "status" ? ("hourglass" as const) : ("trophy" as const),
+      section: t("helpGroup"),
       selected: groupBy === value,
       onPress: () => update({ groupBy: value }),
     })),
@@ -230,15 +228,17 @@ export function HelpDeskScreen() {
           ? {
               label: t("scheduleFilter"),
               active: customized || sort !== defaultHelpListPrefs(view ?? "mine").sort,
-              items: entries.map(({ id, label, icon, section, selected, submenu, onPress }) => ({
-                id,
-                title: label,
-                icon,
-                section,
-                selected,
-                submenu,
-                onPress,
-              })),
+              items: entries.map(
+                ({ id, label, icon, section, selected, submenu, marksSelection, onPress }) => ({
+                  id,
+                  title: label,
+                  icon,
+                  section,
+                  selected,
+                  submenu,
+                  onPress,
+                }),
+              ),
             }
           : undefined
       }

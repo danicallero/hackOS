@@ -133,6 +133,7 @@ const ANDROID_SYMBOL_NAMES = {
   pencil: "edit",
   person: "person",
   "person.2": "group",
+  "person.3.sequence": "groups",
   "person.2.fill": "groups",
   "person.2.crop.square.stack": "contacts",
   "person.2.crop.square.stack.fill": "contacts",

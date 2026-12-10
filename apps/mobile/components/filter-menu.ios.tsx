@@ -41,7 +41,15 @@ export function FilterMenu({
     return [
       ...renderItems(rows.filter((item) => !item.submenu)),
       ...names.map((name) => (
-        <Menu key={rows.find((item) => item.submenu === name)?.id} label={name}>
+        <Menu
+          key={rows.find((item) => item.submenu === name)?.id}
+          label={name}
+          systemImage={
+            rows.some((item) => item.submenu === name && item.marksSelection && item.selected)
+              ? "checkmark"
+              : undefined
+          }
+        >
           {renderItems(rows.filter((item) => item.submenu === name))}
         </Menu>
       )),
