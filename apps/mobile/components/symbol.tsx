@@ -51,7 +51,6 @@ const ANDROID_SYMBOL_NAMES = {
   "bell.slash": "notifications_off",
   briefcase: "work",
   "list.clipboard": "assignment",
-  terminal: "terminal",
   graduationcap: "school",
   calendar: "calendar_month",
   "calendar.badge.clock": "event_upcoming",
