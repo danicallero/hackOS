@@ -18,10 +18,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
 import {
+  nameReveal,
   ScrollBarTitle,
   useBarCentreY,
   useLargeTitleFade,
-  useNameReveal,
 } from "@/components/floating-title";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EntryBackToolbar } from "@/components/header-back-button";
@@ -125,12 +125,9 @@ export function PeopleDirectoryScreen({
   const [refreshing, setRefreshing] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [topIndex, setTopIndex] = useState(0);
-  const {
-    progress: titleProgress,
-    ref: nameRef,
-    update: revealTitle,
-    // Taking over while the name is still a line below the bar keeps the group visible as it scrolls up.
-  } = useNameReveal(useBarCentreY() + REVEAL_LEAD);
+  const titleProgress = useSharedValue(0);
+  const titleLayout = useRef({ height: 0, y: 0 });
+  const barCentreY = useBarCentreY();
   const nameFade = useLargeTitleFade(titleProgress);
   const glassAvailable = isRealLiquidGlassAvailable();
   const androidTopInset = useAndroidTopInset();
@@ -533,7 +530,15 @@ export function PeopleDirectoryScreen({
         ? {
             onScroll: (event: { nativeEvent: { contentOffset: { y: number } } }) => {
               setScrolled(event.nativeEvent.contentOffset.y > 8);
-              revealTitle();
+              // Offset 0 is the top of the list below the bar, so the name sits `y - offset` from there.
+              const { height, y } = titleLayout.current;
+              titleProgress.set(
+                nameReveal(
+                  y + height / 2 - event.nativeEvent.contentOffset.y,
+                  height,
+                  barCentreY + REVEAL_LEAD,
+                ),
+              );
             },
             onViewableItemsChanged: onViewable,
             scrollEventThrottle: 16,
@@ -575,7 +580,12 @@ export function PeopleDirectoryScreen({
             {showInlineListTitle ? (
               <Animated.Text
                 accessibilityRole="header"
-                ref={nameRef}
+                onLayout={({ nativeEvent }) => {
+                  titleLayout.current = {
+                    height: nativeEvent.layout.height,
+                    y: nativeEvent.layout.y + 8,
+                  };
+                }}
                 style={[
                   {
                     color: colors.label,
