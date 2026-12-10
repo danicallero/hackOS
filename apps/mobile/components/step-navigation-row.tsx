@@ -61,7 +61,6 @@ export function StepNavigationRow({
           }}
         >
           <Text
-            adjustsFontSizeToFit
             numberOfLines={1}
             style={{ color: colors.onBackdrop, fontSize: type.subhead.fontSize, fontWeight: "600" }}
           >
@@ -94,7 +93,6 @@ export function StepNavigationRow({
           </View>
         ) : null}
         <Text
-          adjustsFontSizeToFit
           numberOfLines={1}
           style={{ color: ink, fontSize: type.callout.fontSize, fontWeight: "700" }}
         >
