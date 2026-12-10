@@ -1234,7 +1234,7 @@ export function PersonOperationsScreen({
             justifyContent: "center",
             position: "absolute",
             right: 16,
-            top: insets.top + 6,
+            top: insets.top,
           }}
         >
           <RolePill {...rolePill} />

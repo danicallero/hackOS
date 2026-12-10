@@ -315,9 +315,11 @@ export function PersonProfileScreen({
   const shown =
     person ??
     (seed && (state.status === "loading" || state.status === "error") ? seedEntry(seed) : null);
-  // H61: only the help desk shows a helper's role; the seed carries it until the helper loads.
+  // The loaded profile carries the role; the seed stands in for it until the helper loads (H61).
   const roleName =
-    helper?.visibleRoleName ?? (person || source !== "helpDesk" ? null : seed?.roleName);
+    helper?.visibleRoleName ??
+    person?.roleName ??
+    (person || source !== "helpDesk" ? null : seed?.roleName);
   // H44/H48: the photo's colors, or the same color as the assigned mascot.
   const noPhotoTint = mascotBackgroundRgb(shown?.userId, shown?.displayName);
   const nameColor = useImageHeroForeground(shown?.photoUrl, dark, noPhotoTint);

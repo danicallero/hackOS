@@ -678,7 +678,7 @@
   "roleParticipants": "Participants",
   "scannerNoAcceptedPlace": "No accepted place",
   "scannerPlaceUnconfirmed": "Place not confirmed",
-  "scannerNoEventAccess": "No event access",
+  "scannerNoEventAccess": "No spot",
   "scannerUnknownQr": "This code or badge is not recognized",
   "scannerBadgeRevoked": "This badge is revoked",
   "scannerBadgeUnknown": "Badge not recognized",

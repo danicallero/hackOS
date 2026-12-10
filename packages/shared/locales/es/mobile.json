@@ -678,7 +678,7 @@
   "roleParticipants": "Participantes",
   "scannerNoAcceptedPlace": "Sin plaza aceptada",
   "scannerPlaceUnconfirmed": "Plaza sin confirmar",
-  "scannerNoEventAccess": "Sin acceso al evento",
+  "scannerNoEventAccess": "Sin plaza",
   "scannerUnknownQr": "No se reconoce este código o acreditación",
   "scannerBadgeRevoked": "Esta acreditación está revocada",
   "scannerBadgeUnknown": "Acreditación no reconocida",
