@@ -17,6 +17,12 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { FilterMenu } from "@/components/filter-menu";
+import {
+  ScrollBarTitle,
+  useBarCentreY,
+  useLargeTitleFade,
+  useNameReveal,
+} from "@/components/floating-title";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EntryBackToolbar } from "@/components/header-back-button";
 import { GroupHeader } from "@/components/help-desk/rows";
@@ -29,12 +35,13 @@ import {
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { OfflineNotice } from "@/components/status-notice";
 import { SymbolView } from "@/components/symbol";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { prefetchImageTint } from "@/lib/image-tint";
 import { emitManualActivityScan } from "@/lib/manual-activity-scan";
-import { safeBack } from "@/lib/navigation";
+import { safeBack, transparentDetailHeaderOptions } from "@/lib/navigation";
 import { filterMenuBarItem, withBarGaps } from "@/lib/pane-header-items";
 import { type PeopleSort, usePeopleListPrefs } from "@/lib/people-list-prefs";
 import { seedPeople } from "@/lib/profile-seed";
@@ -47,7 +54,6 @@ import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { collapseProgress } from "@/lib/scan-pane";
 import { listScannerPeople } from "@/lib/scanner-db";
 import type { ScannerPerson } from "@/lib/scanner-types";
-import { isPadIdiom } from "@/lib/tabs";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { useNavigationOnce } from "@/lib/use-navigation-once";
@@ -67,6 +73,9 @@ const SORT_DIRECTIONS = [
 ] as const satisfies readonly (readonly [string, MessageKey, string])[];
 
 type DirectoryRow = ScannerPerson | { header: string; count: number };
+
+const REVEAL_LEAD = 40;
+const VIEWABILITY = { itemVisiblePercentThreshold: 50 };
 
 const isHeaderRow = (row: DirectoryRow | undefined): boolean => !!row && "header" in row;
 
@@ -114,7 +123,15 @@ export function PeopleDirectoryScreen({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const usesListTitle = isPadIdiom();
+  const [scrolled, setScrolled] = useState(false);
+  const [topIndex, setTopIndex] = useState(0);
+  const {
+    progress: titleProgress,
+    ref: nameRef,
+    update: revealTitle,
+    // Taking over while the name is still a line below the bar keeps the group visible as it scrolls up.
+  } = useNameReveal(useBarCentreY() + REVEAL_LEAD);
+  const nameFade = useLargeTitleFade(titleProgress);
   const glassAvailable = isRealLiquidGlassAvailable();
   const androidTopInset = useAndroidTopInset();
   const legacyTopInset = process.env.EXPO_OS === "ios" ? insets.top : androidTopInset;
@@ -122,7 +139,8 @@ export function PeopleDirectoryScreen({
   // title fades in.
   // Exactly one title: in the pane's native stack the bar's large title (collapsing into the
   // inline one) is the only provider, so no list-header title is drawn there.
-  const showInlineListTitle = !nativeHeader && (embedded || (usesListTitle && glassAvailable));
+  const showInlineListTitle = !nativeHeader && (embedded || glassAvailable);
+  const nativeEdge = hasNativeScrollEdge();
   const ownHeader = !nativeHeader && (embedded || !glassAvailable);
   const tabBarBottomInset = useRouterTabBarScrollBottomInset();
   const listRef = useRef<FlatList<DirectoryRow>>(null);
@@ -330,20 +348,14 @@ export function PeopleDirectoryScreen({
       navigation.setOptions({ headerShown: false });
       return;
     }
+    // The title and its role subtitle are drawn over the transparent bar (`ScrollBarTitle`), as on
+    // the challenge page, so the native large title stays off.
     navigation.setOptions({
-      // Both entry points open the same people directory. Keep the screen
-      // title stable; the search field already explains the available action.
-      title: usesListTitle ? "" : t("scannerPeople"),
-      // Large titles are an iOS-only presentation; the transparent native
-      // header lets the list use UIKit's automatic inset and collapse the
-      // title without painting a layer over it.
-      headerLargeTitle: process.env.EXPO_OS === "ios" && !usesListTitle,
-      headerTransparent: true,
-      headerShadowVisible: false,
+      ...transparentDetailHeaderOptions,
       headerSearchBarOptions: {
         placeholder: t("scannerPeopleSearchPlaceholder"),
         autoCapitalize: "none",
-        hideWhenScrolling: true,
+        hideWhenScrolling: false,
         allowToolbarIntegration: false,
         // iOS 26 otherwise expands this into a full field on regular-width
         // iPads whenever UIKit decides there is enough trailing space.
@@ -352,16 +364,7 @@ export function PeopleDirectoryScreen({
       },
       headerRight: undefined,
     });
-  }, [
-    backLabel,
-    embedded,
-    filterBarItem,
-    glassAvailable,
-    nativeHeader,
-    navigation,
-    t,
-    usesListTitle,
-  ]);
+  }, [backLabel, embedded, filterBarItem, glassAvailable, nativeHeader, navigation, t]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().replace(/\s+/g, " ").toLocaleLowerCase();
@@ -410,6 +413,20 @@ export function PeopleDirectoryScreen({
       ...members(role),
     ]);
   }, [filtered, groupByRole, sort, t]);
+
+  const groupSubtitle = useMemo(() => {
+    if (!groupByRole) return undefined;
+    for (let index = Math.min(topIndex, rows.length - 1); index >= 0; index--) {
+      const row = rows[index];
+      if (row && isHeaderRow(row)) {
+        return `${(row as { header: string }).header} / ${(row as { count: number }).count}`;
+      }
+    }
+    return undefined;
+  }, [groupByRole, rows, topIndex]);
+  const onViewable = useRef(({ viewableItems }: { viewableItems: { index: number | null }[] }) => {
+    setTopIndex(viewableItems[0]?.index ?? 0);
+  }).current;
 
   const beginNavigation = useNavigationOnce();
   const openPerson = useCallback(
@@ -512,6 +529,17 @@ export function PeopleDirectoryScreen({
       {...trueTop.scrollProps}
       contentInsetAdjustmentBehavior={embedded && !nativeHeader ? "never" : "automatic"}
       style={{ backgroundColor: colors.background, flex: 1 }}
+      {...(!embedded && !nativeHeader && glassAvailable
+        ? {
+            onScroll: (event: { nativeEvent: { contentOffset: { y: number } } }) => {
+              setScrolled(event.nativeEvent.contentOffset.y > 8);
+              revealTitle();
+            },
+            onViewableItemsChanged: onViewable,
+            scrollEventThrottle: 16,
+            viewabilityConfig: VIEWABILITY,
+          }
+        : null)}
       {...(embedded && !nativeHeader
         ? {
             keyboardDismissMode: "on-drag" as const,
@@ -536,7 +564,8 @@ export function PeopleDirectoryScreen({
       initialNumToRender={12}
       maxToRenderPerBatch={8}
       windowSize={7}
-      removeClippedSubviews
+      // A clipped header cannot be measured, so the bar title would never take over from it.
+      removeClippedSubviews={embedded || nativeHeader || !glassAvailable}
       refreshControl={
         <AppRefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
       }
@@ -544,15 +573,21 @@ export function PeopleDirectoryScreen({
         showInlineListTitle || (loadError && directory.length > 0) || syncError ? (
           <View style={{ gap: 16, paddingBottom: showInlineListTitle ? 16 : 0, paddingTop: 8 }}>
             {showInlineListTitle ? (
-              <Text
-                style={{
-                  color: colors.label,
-                  fontSize: type.largeTitle.fontSize,
-                  fontWeight: "700",
-                }}
+              <Animated.Text
+                accessibilityRole="header"
+                ref={nameRef}
+                style={[
+                  {
+                    color: colors.label,
+                    fontSize: type.largeTitle.fontSize,
+                    fontWeight: "700",
+                    paddingHorizontal: listColumn.paddingHorizontal,
+                  },
+                  nameFade,
+                ]}
               >
                 {t("scannerPeople")}
-              </Text>
+              </Animated.Text>
             ) : null}
             {loadError && directory.length > 0 ? (
               <RequestFeedback
@@ -600,13 +635,25 @@ export function PeopleDirectoryScreen({
   if (nativeHeader) return list;
   if (glassAvailable && !embedded)
     return (
-      <>
-        {list}
+      <View style={{ backgroundColor: colors.background, flex: 1 }}>
+        <ScrollEdge enabled={nativeEdge} active={scrolled}>
+          {list}
+        </ScrollEdge>
         <EntryBackToolbar fallback="/(tabs)/others/account" />
         <Stack.Toolbar placement="right">
           <Stack.Toolbar.View hidesSharedBackground>{filterMenu}</Stack.Toolbar.View>
         </Stack.Toolbar>
-      </>
+        {scrolled ? (
+          <ScrollBarTitle
+            end={listColumn.paddingHorizontal + 96}
+            nativeEdge={nativeEdge}
+            progress={titleProgress}
+            subtitle={groupSubtitle}
+            title={t("scannerPeople")}
+            backdrop={null}
+          />
+        ) : null}
+      </View>
     );
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>
