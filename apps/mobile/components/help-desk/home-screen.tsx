@@ -138,10 +138,13 @@ export function HelpDeskScreen() {
     (status) => view === "mine" || status !== "cancelled",
   );
   const filtering = statuses.length > 0 || challengeIds.length > 0 || mineOnly;
-  // A count keeps the label on one line while still showing that a filter is active.
-  const counted = (name: string, count: number) => (count > 0 ? `${name} (${count})` : name);
+  // The submenu shows the filtered state's symbol, and "+n" for each further one.
+  const counted = (name: string, count: number) => (count > 1 ? `${name} +${count - 1}` : name);
   const statusMenu = counted(t("helpFilterStatus"), statuses.length);
   const challengeMenu = counted(t("helpChallenge"), challengeIds.length);
+  const firstStatus = statusKeys.find((status) => statuses.includes(status));
+  const statusMenuIcon = firstStatus ? HELP_STATUS[firstStatus].icon : undefined;
+  const challengeMenuIcon = challengeIds.length > 0 ? ("flag" as const) : undefined;
   const customized = filtering || groupBy !== "status";
   const entries: (FilterMenuProps["items"][number] & { onPress: () => void })[] = [
     ...sortLabels.map(([value, key]) => ({
@@ -166,6 +169,7 @@ export function HelpDeskScreen() {
       icon: HELP_STATUS[status].icon,
       section: t("scheduleFilter"),
       submenu: statusMenu,
+      submenuIcon: statusMenuIcon,
       selected: statuses.includes(status),
       onPress: () => update({ statuses: toggle(statuses, status) }),
     })),
@@ -187,6 +191,7 @@ export function HelpDeskScreen() {
       icon: "flag" as const,
       section: t("scheduleFilter"),
       submenu: challengeMenu,
+      submenuIcon: challengeMenuIcon,
       selected: challengeIds.includes(challenge.id),
       onPress: () => update({ challengeIds: toggle(challengeIds, challenge.id) }),
     })),
@@ -228,15 +233,18 @@ export function HelpDeskScreen() {
           ? {
               label: t("scheduleFilter"),
               active: customized || sort !== defaultHelpListPrefs(view ?? "mine").sort,
-              items: entries.map(({ id, label, icon, section, selected, submenu, onPress }) => ({
-                id,
-                title: label,
-                icon,
-                section,
-                selected,
-                submenu,
-                onPress,
-              })),
+              items: entries.map(
+                ({ id, label, icon, section, selected, submenu, submenuIcon, onPress }) => ({
+                  id,
+                  title: label,
+                  icon,
+                  section,
+                  selected,
+                  submenu,
+                  submenuIcon,
+                  onPress,
+                }),
+              ),
             }
           : undefined
       }
