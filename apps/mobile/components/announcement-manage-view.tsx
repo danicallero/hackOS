@@ -20,6 +20,7 @@ import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { isTransientError } from "@/lib/offline-error";
+import { showFailure } from "@/lib/show-failure";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { colors, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
@@ -135,8 +136,8 @@ export function ManageAnnouncementsView({
     try {
       await deleteAnnouncement(item.id);
       await load();
-    } catch {
-      alert(t("announcementDeleteError"));
+    } catch (cause) {
+      showFailure(cause, t("announcementDeleteError"), () => void removeEntry(item));
     }
   }
 

@@ -1,6 +1,14 @@
 import { useRouter } from "expo-router";
-import type { ReactNode } from "react";
-import { type LayoutChangeEvent, Text, TextInput, View } from "react-native";
+import type { ReactNode, Ref } from "react";
+import {
+  type LayoutChangeEvent,
+  type StyleProp,
+  Text,
+  TextInput,
+  View,
+  type ViewStyle,
+} from "react-native";
+import Animated, { type AnimatedStyle } from "react-native-reanimated";
 import { ChallengeRow, useChallengeCompanies } from "@/components/challenge-rows";
 import { useInk } from "@/components/form-ink";
 import { Section, Separator } from "@/components/native-ui";
@@ -77,6 +85,8 @@ export function ProfileCard({
   nameColor,
   onImageHero = false,
   onNameLayout,
+  nameRowRef,
+  nameRowStyle,
   edit,
   placeholder,
   revealBody = false,
@@ -100,6 +110,9 @@ export function ProfileCard({
   /** Name color over a tinted hero; defaults to the label color. */
   nameColor?: string;
   onNameLayout?: (event: LayoutChangeEvent) => void;
+  /** The name line alone, without the headline and location below it: measured for the bar title and faded with it. */
+  nameRowRef?: Ref<View>;
+  nameRowStyle?: AnimatedStyle<StyleProp<ViewStyle>>;
   edit?: ProfileCardEdit;
   /** A reader's CV button, beside the person's networks. */
   cv?: { busy: boolean; onPress: () => void };
@@ -210,7 +223,10 @@ export function ProfileCard({
       ) : null}
       {avatar}
       <View onLayout={onNameLayout} style={{ alignItems: "center", gap: 4, paddingHorizontal: 8 }}>
-        <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
+        <Animated.View
+          ref={nameRowRef}
+          style={[{ alignItems: "center", flexDirection: "row", gap: 10 }, nameRowStyle]}
+        >
           <Text
             selectable
             accessibilityRole="header"
@@ -230,7 +246,7 @@ export function ProfileCard({
               onChange={edit.onSurnameShared}
             />
           ) : null}
-        </View>
+        </Animated.View>
         {edit ? (
           <TextInput
             accessibilityLabel={t("networkingHeadline")}

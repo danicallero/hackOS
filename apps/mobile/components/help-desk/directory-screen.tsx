@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { View } from "react-native";
 import { FilterMenu } from "@/components/filter-menu";
-import { EmptyState, Section, Separator } from "@/components/native-ui";
+import { EmptyState } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { canBrowseHelpDesk, filterHelpers, type HelperCard } from "@/lib/help-desk";
@@ -9,8 +8,10 @@ import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { seedPeople } from "@/lib/profile-seed";
 import { useHelpResource } from "@/lib/use-help-resource";
+import { AvatarStack } from "./avatar-stack";
 import { HelpPage, HelpText } from "./primitives";
-import { HelperRow } from "./rows";
+import { HelpRowsSkeleton } from "./row-skeleton";
+import { HelperRow, HelpGroup } from "./rows";
 
 /** H63: published helpers, searchable by name or category, available ones first (server order). */
 export function HelpersScreen() {
@@ -94,11 +95,8 @@ export function HelpersScreen() {
         <HelpText>{t("helpNoAccess")}</HelpText>
       ) : (
         <>
-          <RequestFeedback
-            loading={result.loading && !result.data}
-            error={result.error}
-            onRetry={() => void result.load()}
-          />
+          {result.loading && !result.data ? <HelpRowsSkeleton /> : null}
+          <RequestFeedback error={result.error} onRetry={() => void result.load()} />
           {helpers?.length === 0 ? (
             all.length > 0 ? (
               <NoResultsState
@@ -115,22 +113,35 @@ export function HelpersScreen() {
               <EmptyState icon="person.2" title={t("helpNoHelpers")} />
             )
           ) : null}
-          {helpers?.length ? (
-            <Section>
-              {helpers.map((helper, index) => (
-                <View key={helper.userId}>
-                  {index > 0 ? <Separator inset={76} /> : null}
-                  <HelperRow
-                    helper={helper}
-                    href={{
-                      pathname: "/help-desk/helper/[id]",
-                      params: { id: helper.userId },
-                    }}
+          {[
+            { title: t("helpInside"), items: helpers?.filter((helper) => helper.present) ?? [] },
+            { title: t("helpOutside"), items: helpers?.filter((helper) => !helper.present) ?? [] },
+          ].map((group) =>
+            group.items.length ? (
+              <HelpGroup
+                key={group.title}
+                title={group.title}
+                count={group.items.length}
+                trailing={
+                  <AvatarStack
+                    people={group.items.map((helper) => ({
+                      userId: helper.userId,
+                      name: helper.displayName,
+                      photoUrl: helper.photoUrl,
+                    }))}
                   />
-                </View>
-              ))}
-            </Section>
-          ) : null}
+                }
+              >
+                {group.items.map((helper) => (
+                  <HelperRow
+                    key={helper.userId}
+                    helper={helper}
+                    href={{ pathname: "/help-desk/helper/[id]", params: { id: helper.userId } }}
+                  />
+                ))}
+              </HelpGroup>
+            ) : null,
+          )}
         </>
       )}
     </HelpPage>

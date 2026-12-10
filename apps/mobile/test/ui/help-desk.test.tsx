@@ -122,12 +122,23 @@ jest.mock("@/components/status-notice", () => ({
 jest.mock("@/theme", () => ({
   colors: new Proxy({}, { get: () => "#000" }),
   space: new Proxy({}, { get: () => 8 }),
+  radius: new Proxy({}, { get: () => 8 }),
   type: new Proxy({}, { get: () => ({}) }),
 }));
-jest.mock("@/components/person-avatar", () => ({ PersonAvatar: () => null }));
+jest.mock("@/components/floating-title", () => ({ useLargeTitleFade: () => ({}) }));
+jest.mock("@/components/person-avatar", () => ({
+  PersonAvatar: ({ name, uri }: { name?: string; uri?: string | null }) => (
+    <MockText>{`avatar:${name}:${uri ?? "none"}`}</MockText>
+  ),
+}));
 jest.mock("@/components/help-desk/rows", () => ({
   HELP_STATUS: new Proxy({}, { get: () => ({ label: "helpOpen", symbol: "circle" }) }),
   RequestRow: () => null,
+  StatusMark: () => null,
+  StatusBadge: () => null,
+  requestOwner: () => "Ada",
+  REQUEST_ROW_INSET: 64,
+  statusMoment: (request: { createdAt: string }) => request.createdAt,
   HelperRow: () => null,
 }));
 jest.mock("@/components/segmented-control", () => ({
@@ -239,19 +250,64 @@ jest.mock("@/components/help-desk/primitives", () => ({
     value: string;
     onChange: (value: string) => void;
   }) => <MockTextInput accessibilityLabel={label} value={value} onChangeText={onChange} />,
-  // The real fields open picker sheets; here the challenge is one tap.
-  TopicField: () => null,
-  ChallengeField: ({
+  // The real pickers open sheets; here the challenge is one tap.
+  useTopicPicker: () => ({ open: () => {} }),
+  useChallengePicker: ({
     onChange,
   }: {
     onChange: (challenge: { id: number; name: string }) => void;
+  }) => ({ open: () => onChange({ id: 5, name: "Best API" }) }),
+}));
+jest.mock("@/components/help-desk/form-card", () => ({
+  HelpFormCard: ({
+    children,
+    saveLabel,
+    saveDisabled,
+    onSave,
+  }: {
+    children: React.ReactNode;
+    saveLabel: string;
+    saveDisabled: boolean;
+    onSave: () => void;
+  }) => (
+    <MockView>
+      <MockPressable
+        accessibilityRole="button"
+        accessibilityLabel={saveLabel}
+        disabled={saveDisabled}
+        onPress={onSave}
+      />
+      {children}
+    </MockView>
+  ),
+}));
+jest.mock("@/components/schedule-form-parts", () => ({
+  GlassSection: ({ children }: { children: React.ReactNode }) => <MockView>{children}</MockView>,
+  OptionRow: ({ label, onPress }: { label: string; onPress?: () => void }) => (
+    <MockPressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} />
+  ),
+  SwitchRow: ({
+    label,
+    value,
+    onChange,
+    disabled,
+  }: {
+    label: string;
+    value: boolean;
+    onChange: (value: boolean) => void;
+    disabled?: boolean;
   }) => (
     <MockPressable
-      accessibilityRole="button"
-      accessibilityLabel="Challenge"
-      onPress={() => onChange({ id: 5, name: "Best API" })}
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: value }}
+      disabled={disabled}
+      onPress={() => onChange(!value)}
     />
   ),
+}));
+jest.mock("@/components/form-ink", () => ({
+  BACKDROP_INK: new Proxy({}, { get: () => "#fff" }),
 }));
 
 beforeEach(() => {
@@ -334,6 +390,24 @@ it("uses server-provided action permissions and displays team meeting instructio
   expect(screen.getByText(/Meet at Mentor corner/)).toBeTruthy();
   expect(screen.getByLabelText("Mark resolved")).toBeTruthy();
 });
+it("collapses equal claimed and resolved moments and gives the meeting its own section (H64)", async () => {
+  mockRequest = {
+    ...mockRequest,
+    status: "resolved",
+    resolvedAt: "2027-02-20T09:00:00Z",
+    claim: {
+      helper: null,
+      mode: "meet_at",
+      meetingLocation: "Mentor corner",
+      claimedAt: "2027-02-20T09:00:00Z",
+    },
+    viewer: { ...mockRequest.viewer, canClaim: false, canResolve: false },
+  };
+  await render(<HelpRequestScreen />);
+  expect(screen.getByText("Claimed and resolved")).toBeTruthy();
+  expect(screen.queryByText("Resolved", { exact: true })).toBeNull();
+  expect(screen.getByText("Meeting point")).toBeTruthy();
+});
 it("submits a request with no topic as unspecified (H64/H65)", async () => {
   mockMutate.mockResolvedValue({ ...mockRequest, id: 42 });
   await render(<NewHelpRequestScreen />);
@@ -371,11 +445,53 @@ it("blocks sending while the help desk is closed and says so (H64)", async () =>
   mockOverrides = {};
 });
 
+it("shows the requester's photo from the directory entry, else the photo route (H64)", async () => {
+  await render(<HelpRequestScreen />);
+  expect(screen.getByText("avatar:Ada:/api/users/7/photo")).toBeTruthy();
+});
+
+it("shows the requester once, as a person row, without a second photo beside the title (H64)", async () => {
+  mockRequest = {
+    ...mockRequest,
+    requesterProfile: {
+      userId: 7,
+      displayName: "Ada",
+      photoUrl: "/api/users/7/photo?v=2",
+      headline: "Builder",
+    },
+  } as HelpRequest;
+  await render(<HelpRequestScreen />);
+  // The requester row is a pressable, mocked out here: no avatar may remain beside the title.
+  expect(screen.queryAllByText(/^avatar:/)).toHaveLength(0);
+});
+
+describe("request title and Description (H64)", () => {
+  const long = `Build fails on CI 🚀. See https://example.com/logs?id=1 for more.\n\n${"detail ".repeat(60)}`;
+  it("the title is always Help request and a short text appears once, in Description", async () => {
+    mockRequest = { ...mockRequest, description: "Help!" };
+    await render(<HelpRequestScreen />);
+    expect(screen.getByText(mockhelpDeskEn.helpRequestTitle)).toBeTruthy();
+    expect(screen.getByText(mockhelpDeskEn.helpDescription)).toBeTruthy();
+    expect(screen.getAllByText("Help!")).toHaveLength(1);
+  });
+  it("a long multi-paragraph request is shown whole, once, in Description", async () => {
+    mockRequest = { ...mockRequest, description: long };
+    await render(<HelpRequestScreen />);
+    expect(screen.getByText(long.trim())).toBeTruthy();
+    expect(screen.getAllByText(/Build fails on CI/)).toHaveLength(1);
+  });
+  it("a request without text has no Description section", async () => {
+    mockRequest = { ...mockRequest, description: "" };
+    await render(<HelpRequestScreen />);
+    expect(screen.queryByText(mockhelpDeskEn.helpDescription)).toBeNull();
+  });
+});
+
 it("shows the challenge and sponsor preference on the request (H65)", async () => {
   mockRequest = { ...mockRequest, challenge: { id: 5, name: "Best API" }, preferSponsor: true };
   await render(<HelpRequestScreen />);
-  expect(screen.getByText("Challenge: Best API")).toBeTruthy();
-  expect(screen.getByText("Prefer a sponsor: Yes")).toBeTruthy();
+  expect(screen.getByLabelText("Challenge, Best API")).toBeTruthy();
+  expect(screen.getByLabelText("Prefer a sponsor, Yes")).toBeTruthy();
 });
 
 it("edits an open request after confirming it moves to the end of the queue (H64)", async () => {
@@ -456,7 +572,7 @@ describe("HelpRequestList states", () => {
     await render(
       <HelpRequestList
         path="/p"
-        statuses={["resolved"]}
+        filters={{ statuses: ["resolved"], challengeIds: [] }}
         onClearFilters={onClear}
         resource={resource([{ id: 1, status: "open" }])}
       />,

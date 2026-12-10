@@ -35,6 +35,12 @@ import { type ActivityAction, ActivityActions } from "@/components/activity-acti
 import { ActivityBackdrop, ActivityHero, washSurface } from "@/components/activity-hero";
 import { ActivityStatus } from "@/components/activity-status";
 import { AppRefreshControl } from "@/components/app-refresh-control";
+import {
+  ScrollBarTitle,
+  useBarCentreY,
+  useLargeTitleFade,
+  useNameReveal,
+} from "@/components/floating-title";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { MarkdownText } from "@/components/markdown-text";
 import { EmptyState } from "@/components/native-ui";
@@ -48,11 +54,11 @@ import {
   scheduleItemToForm,
   scheduleItemToTranslations,
 } from "@/components/schedule-form-modal";
+import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { SideBleed } from "@/components/side-bleed";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { SymbolView } from "@/components/symbol";
 import { TitledGlassSheet } from "@/components/titled-glass-sheet";
-import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { planActivityActions } from "@/lib/activity-action-plan";
 import { addActivityToCalendar } from "@/lib/activity-calendar";
 import { eventZoneHint, formatEventTime, useEventTimeZone } from "@/lib/event-time";
@@ -164,9 +170,20 @@ export function ScheduleDetailScreen({
   // iOS draws the large title in the content and the compact one in the bar once it scrolls under.
   const [titleBottom, setTitleBottom] = useState<number | null>(null);
   const [titleShown, setTitleShown] = useState(false);
+  const {
+    progress: titleProgress,
+    ref: nameRef,
+    update: revealTitle,
+    shown: nameShown,
+  } = useNameReveal(useBarCentreY());
+  const nameFade = useLargeTitleFade(titleProgress);
+  const nativeEdge = hasNativeScrollEdge();
   const nativePane = embedded && nativePaneProp;
   const [paneBarHeight, setPaneBarHeight] = useState(0);
   // Where the content starts under the bar: the pane's own bar, or the route's native one.
+  useEffect(() => {
+    if (!nativePane && !embedded) setTitleShown(nameShown);
+  }, [nameShown, nativePane, embedded]);
   const topBand = nativePane ? paneBarHeight : insets.top + 44;
   const largeTitleInContent = !embedded || nativePane;
   // The reminder starts as the page's own action and moves into the bar once it scrolls away.
@@ -522,202 +539,212 @@ export function ScheduleDetailScreen({
           <ActivityBackdrop dark={dark} type={detailItem.type} />
         </SideBleed>
       ) : null}
-      <ScrollView
-        testID="schedule-detail-scroll"
-        contentInsetAdjustmentBehavior="never"
-        onScroll={(event) => {
-          const offset = event.nativeEvent.contentOffset.y;
-          if (nativePane) heroScroll.value = offset;
-          if (embedded && !nativePane) onScrollOffset?.(offset);
-          else {
-            // As the large title's own text leaves, not the padding under it.
-            // The title block is measured inside the content, below the bar's own padding.
-            if (titleBottom !== null) {
-              const crossed =
-                (nativePane ? offset : offset + topBand) - (titleBottom - TITLE_PADDING);
-              // Hysteresis: a scroll hovering at the threshold must not flip the bar items back and forth.
-              if (crossed > 0) setTitleShown(true);
-              else if (crossed < -TITLE_HYSTERESIS) setTitleShown(false);
+      <ScrollEdge enabled={nativeEdge && !embedded}>
+        <ScrollView
+          testID="schedule-detail-scroll"
+          contentInsetAdjustmentBehavior="never"
+          onScroll={(event) => {
+            const offset = event.nativeEvent.contentOffset.y;
+            if (nativePane) heroScroll.value = offset;
+            if (embedded && !nativePane) onScrollOffset?.(offset);
+            else {
+              // As the large title's own text leaves, not the padding under it.
+              // The title block is measured inside the content, below the bar's own padding.
+              if (!nativePane) {
+                revealTitle();
+              } else if (titleBottom !== null) {
+                const crossed =
+                  (nativePane ? offset : offset + topBand) - (titleBottom - TITLE_PADDING);
+                // Hysteresis: a scroll hovering at the threshold must not flip the bar items back and forth.
+                if (crossed > 0) setTitleShown(true);
+                else if (crossed < -TITLE_HYSTERESIS) setTitleShown(false);
+              }
             }
+          }}
+          scrollEventThrottle={16}
+          refreshControl={
+            <AppRefreshControl onRefresh={() => void onRefresh()} refreshing={refreshing} />
           }
-        }}
-        scrollEventThrottle={16}
-        refreshControl={
-          <AppRefreshControl onRefresh={() => void onRefresh()} refreshing={refreshing} />
-        }
-        contentContainerStyle={{
-          flexGrow: 1,
-          paddingBottom: Math.max(40, tabBarBottomInset + 24),
-          // Embedded in the two-pane layout the pane already bounds the column.
-          ...(nativePane
-            ? { paddingRight: bleedPadding }
-            : embedded
-              ? { paddingRight: side.right + 48 }
-              : { paddingLeft: side.left, paddingRight: side.right }),
-          paddingTop: nativePane ? topBand : embedded ? topInset + 8 : insets.top + 44,
-        }}
-        // The pane borders the system's side column: its wash and mark run under it.
-        style={{ flex: 1, marginRight: embedded && !nativePane ? -(side.right + 48) : 0 }}
-      >
-        {detailItem && !nativePane ? <ActivityHero dark={dark} type={detailItem.type} /> : null}
-        {/* The wash and its mark belong to the whole pane; only the text is bounded. */}
-        <View
-          style={
-            embedded
-              ? {
-                  alignSelf: "flex-start",
-                  maxWidth: columnMaxWidth,
-                  paddingHorizontal: CONTENT_PADDING,
-                  width: "100%",
-                }
-              : readable.content
-          }
+          contentContainerStyle={{
+            flexGrow: 1,
+            paddingBottom: Math.max(40, tabBarBottomInset + 24),
+            // Embedded in the two-pane layout the pane already bounds the column.
+            ...(nativePane
+              ? { paddingRight: bleedPadding }
+              : embedded
+                ? { paddingRight: side.right + 48 }
+                : { paddingLeft: side.left, paddingRight: side.right }),
+            paddingTop: nativePane ? topBand : embedded ? topInset + 8 : insets.top + 44,
+          }}
+          // The pane borders the system's side column: its wash and mark run under it.
+          style={{ flex: 1, marginRight: embedded && !nativePane ? -(side.right + 48) : 0 }}
         >
+          {detailItem && !nativePane ? <ActivityHero dark={dark} type={detailItem.type} /> : null}
+          {/* The wash and its mark belong to the whole pane; only the text is bounded. */}
           <View
-            // A native pane starts just under its own bar; the phone's hero padding would leave a band.
-            style={{
-              paddingBottom: TITLE_PADDING,
-              paddingTop: nativePane ? space.sm : space.xxl * 2,
-            }}
-            onLayout={(event) => {
-              const { y, height } = event.nativeEvent.layout;
-              setTitleBottom(y + height);
-            }}
+            style={
+              embedded
+                ? {
+                    alignSelf: "flex-start",
+                    maxWidth: columnMaxWidth,
+                    paddingHorizontal: CONTENT_PADDING,
+                    width: "100%",
+                  }
+                : readable.content
+            }
           >
-            <View style={{ gap: space.xxs }}>
-              {detailItem?.type ? (
-                <Text style={[noTextShadow, type.subhead, { color: colors.secondaryLabel }]}>
-                  {scheduleTypeLabel(detailItem.type, t)}
-                </Text>
+            <View
+              // A native pane starts just under its own bar; the phone's hero padding would leave a band.
+              style={{
+                paddingBottom: TITLE_PADDING,
+                paddingTop: nativePane ? space.sm : space.xxl * 2,
+              }}
+              onLayout={(event) => {
+                const { y, height } = event.nativeEvent.layout;
+                setTitleBottom(y + height);
+              }}
+            >
+              <View style={{ gap: space.xxs }}>
+                {detailItem?.type ? (
+                  <Text style={[noTextShadow, type.subhead, { color: colors.secondaryLabel }]}>
+                    {scheduleTypeLabel(detailItem.type, t)}
+                  </Text>
+                ) : null}
+                {largeTitleInContent ? (
+                  <Animated.Text
+                    accessibilityRole="header"
+                    ref={nameRef}
+                    style={[type.largeTitle, { color: colors.label }, nativePane ? null : nameFade]}
+                  >
+                    {shownTitle}
+                  </Animated.Text>
+                ) : null}
+              </View>
+            </View>
+            <View style={{ gap: 8 }}>
+              <StaleDataBanner updatedAt={staleSince} />
+              {adminError && (editing || !adminItem) && canReadFull ? (
+                <RequestFeedback error={adminError} onRetry={() => void loadAdmin()} />
               ) : null}
-              {largeTitleInContent ? (
-                <Text accessibilityRole="header" style={[type.largeTitle, { color: colors.label }]}>
-                  {shownTitle}
-                </Text>
+              {notifications.error ? (
+                <RequestFeedback
+                  error={notifications.error}
+                  message={t("scheduleReminderError")}
+                  onRetry={notifications.retry}
+                />
               ) : null}
             </View>
-          </View>
-          <View style={{ gap: 8 }}>
-            <StaleDataBanner updatedAt={staleSince} />
-            {adminError && (editing || !adminItem) && canReadFull ? (
-              <RequestFeedback error={adminError} onRetry={() => void loadAdmin()} />
-            ) : null}
-            {notifications.error ? (
-              <RequestFeedback
-                error={notifications.error}
-                message={t("scheduleReminderError")}
-                onRetry={notifications.retry}
-              />
-            ) : null}
-          </View>
 
-          {!item ? (
-            loading && !data ? (
-              <RequestFeedback loading />
-            ) : error && !data ? (
-              <RequestFeedback error={error} onRetry={() => void load()} />
+            {!item ? (
+              loading && !data ? (
+                <RequestFeedback loading />
+              ) : error && !data ? (
+                <RequestFeedback error={error} onRetry={() => void load()} />
+              ) : (
+                <EmptyState
+                  icon="calendar.badge.exclamationmark"
+                  title={t("scheduleDetails")}
+                  description={t("scheduleItemUnavailable")}
+                />
+              )
             ) : (
-              <EmptyState
-                icon="calendar.badge.exclamationmark"
-                title={t("scheduleDetails")}
-                description={t("scheduleItemUnavailable")}
-              />
-            )
-          ) : (
-            <View style={{ gap: 24 }}>
-              <View>
-                {companyItems.length === 1 ? (
-                  <ProfileRows compact kind="sponsor" items={companyItems} />
-                ) : null}
-                {startsAt && endsAt && date ? (
-                  <View
-                    accessible
-                    accessibilityLabel={[t("scheduleDate"), date, time, status]
-                      .filter(Boolean)
-                      .join(", ")}
-                    style={{ gap: space.xxs, paddingBottom: space.sm }}
-                  >
-                    <Text style={[noTextShadow, type.headline, { color: colors.secondaryLabel }]}>
-                      {date}
-                    </Text>
-                    <View style={{ alignItems: "baseline", flexDirection: "row", gap: space.sm }}>
-                      <Text
-                        selectable
-                        style={[
-                          noTextShadow,
-                          type.title3,
-                          {
-                            color: colors.label,
-                            fontVariant: ["tabular-nums"],
-                            fontWeight: "700",
-                          },
-                        ]}
-                      >
-                        {formatEventTime(startsAt, language, clock, eventZone)}
+              <View style={{ gap: 24 }}>
+                <View>
+                  {companyItems.length === 1 ? (
+                    <ProfileRows compact kind="sponsor" items={companyItems} />
+                  ) : null}
+                  {startsAt && endsAt && date ? (
+                    <View
+                      accessible
+                      accessibilityLabel={[t("scheduleDate"), date, time, status]
+                        .filter(Boolean)
+                        .join(", ")}
+                      style={{ gap: space.xxs, paddingBottom: space.sm }}
+                    >
+                      <Text style={[noTextShadow, type.headline, { color: colors.secondaryLabel }]}>
+                        {date}
                       </Text>
-                      <Text
-                        selectable
-                        style={[
-                          noTextShadow,
-                          type.body,
-                          { color: colors.secondaryLabel, fontVariant: ["tabular-nums"] },
-                        ]}
-                      >
-                        {`– ${formatEventTime(endsAt, language, clock, eventZone)}`}
-                      </Text>
+                      <View style={{ alignItems: "baseline", flexDirection: "row", gap: space.sm }}>
+                        <Text
+                          selectable
+                          style={[
+                            noTextShadow,
+                            type.title3,
+                            {
+                              color: colors.label,
+                              fontVariant: ["tabular-nums"],
+                              fontWeight: "700",
+                            },
+                          ]}
+                        >
+                          {formatEventTime(startsAt, language, clock, eventZone)}
+                        </Text>
+                        <Text
+                          selectable
+                          style={[
+                            noTextShadow,
+                            type.body,
+                            { color: colors.secondaryLabel, fontVariant: ["tabular-nums"] },
+                          ]}
+                        >
+                          {`– ${formatEventTime(endsAt, language, clock, eventZone)}`}
+                        </Text>
+                      </View>
+                      {live ? <ActivityStatus {...live} /> : null}
+                      {zoneHint ? (
+                        <Text
+                          style={[noTextShadow, type.caption, { color: colors.secondaryLabel }]}
+                        >
+                          {zoneHint}
+                        </Text>
+                      ) : null}
                     </View>
-                    {live ? <ActivityStatus {...live} /> : null}
-                    {zoneHint ? (
-                      <Text style={[noTextShadow, type.caption, { color: colors.secondaryLabel }]}>
-                        {zoneHint}
-                      </Text>
-                    ) : null}
+                  ) : null}
+                </View>
+
+                <ActivityActions actions={actions} />
+
+                {item.location ? (
+                  <LocationSection heading={t("scheduleLocation")} location={item.location} />
+                ) : null}
+
+                {detailItem?.description ? (
+                  <View style={{ gap: 10 }}>
+                    <SectionTitle>{t("scheduleDescription")}</SectionTitle>
+                    <MarkdownText>{detailItem.description}</MarkdownText>
+                  </View>
+                ) : null}
+
+                {(detailItem?.speakers ?? []).length > 0 ? (
+                  <View style={{ gap: space.xs }}>
+                    <SectionTitle>{t("scheduleSpeakers")}</SectionTitle>
+                    <ProfileRows
+                      items={(detailItem?.speakers ?? []).map((speaker) => ({
+                        key: String(speaker.userId),
+                        userId: speaker.userId,
+                        name: speaker.name,
+                        firstName: speaker.firstName,
+                        surname: speaker.surname,
+                        uri: speaker.avatarUrl,
+                        subtitle:
+                          speaker.enterprises.map((company) => company.name).join(" · ") || null,
+                        href: `/people/${speaker.userId}`,
+                      }))}
+                    />
+                  </View>
+                ) : null}
+
+                {companyItems.length > 1 ? (
+                  <View style={{ gap: space.xs }}>
+                    <SectionTitle>{t("scheduleCompanies")}</SectionTitle>
+                    <ProfileRows kind="sponsor" items={companyItems} />
                   </View>
                 ) : null}
               </View>
-
-              <ActivityActions actions={actions} />
-
-              {item.location ? (
-                <LocationSection heading={t("scheduleLocation")} location={item.location} />
-              ) : null}
-
-              {detailItem?.description ? (
-                <View style={{ gap: 10 }}>
-                  <SectionTitle>{t("scheduleDescription")}</SectionTitle>
-                  <MarkdownText>{detailItem.description}</MarkdownText>
-                </View>
-              ) : null}
-
-              {(detailItem?.speakers ?? []).length > 0 ? (
-                <View style={{ gap: space.xs }}>
-                  <SectionTitle>{t("scheduleSpeakers")}</SectionTitle>
-                  <ProfileRows
-                    items={(detailItem?.speakers ?? []).map((speaker) => ({
-                      key: String(speaker.userId),
-                      userId: speaker.userId,
-                      name: speaker.name,
-                      firstName: speaker.firstName,
-                      surname: speaker.surname,
-                      uri: speaker.avatarUrl,
-                      subtitle:
-                        speaker.enterprises.map((company) => company.name).join(" · ") || null,
-                      href: `/people/${speaker.userId}`,
-                    }))}
-                  />
-                </View>
-              ) : null}
-
-              {companyItems.length > 1 ? (
-                <View style={{ gap: space.xs }}>
-                  <SectionTitle>{t("scheduleCompanies")}</SectionTitle>
-                  <ProfileRows kind="sponsor" items={companyItems} />
-                </View>
-              ) : null}
-            </View>
-          )}
-        </View>
-      </ScrollView>
+            )}
+          </View>
+        </ScrollView>
+      </ScrollEdge>
     </>
   );
 
@@ -725,14 +752,6 @@ export function ScheduleDetailScreen({
     <>
       {!embedded ? (
         <>
-          {titleShown ? (
-            <TopEdgeBlur
-              height={insets.top + 44 + space.xxl}
-              backdrop={
-                detailItem ? <ActivityBackdrop dark={dark} type={detailItem.type} /> : undefined
-              }
-            />
-          ) : null}
           {router.canGoBack() ? null : (
             // A cold deep link has no history, so the native bar has no back to show.
             <Stack.Toolbar placement="left">
@@ -764,33 +783,14 @@ export function ScheduleDetailScreen({
           </Stack.Toolbar>
         </>
       ) : null}
-      {!embedded && titleShown ? (
-        <Animated.View
-          entering={FadeInDown.duration(motion.duration.base).withInitialValues({
-            transform: [{ translateY: space.sm }],
-          })}
-          exiting={FadeOut.duration(motion.duration.fast)}
-          pointerEvents="none"
-          style={{
-            alignItems: "flex-start",
-            height: 44,
-            justifyContent: "center",
-            left: titleStart,
-            position: "absolute",
-            right: titleEnd,
-            top: insets.top,
-            zIndex: 5,
-          }}
-        >
-          <Text
-            accessibilityRole="header"
-            ellipsizeMode="tail"
-            numberOfLines={1}
-            style={{ ...type.body, color: colors.label, fontWeight: "600" }}
-          >
-            {shownTitle}
-          </Text>
-        </Animated.View>
+      {!embedded && titleShown && detailItem ? (
+        <ScrollBarTitle
+          nativeEdge={nativeEdge}
+          progress={titleProgress}
+          title={shownTitle}
+          end={titleEnd}
+          backdrop={<ActivityBackdrop dark={dark} type={detailItem.type} />}
+        />
       ) : null}
       {nativePane ? <PaneBarHeight onChange={setPaneBarHeight} /> : null}
       {nativePane ? (

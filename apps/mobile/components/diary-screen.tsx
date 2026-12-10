@@ -51,6 +51,7 @@ import { seedPeople } from "@/lib/profile-seed";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { scannerFetch } from "@/lib/scanner-request";
 import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
+import { showFailure } from "@/lib/show-failure";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { useNavigationOnce } from "@/lib/use-navigation-once";
@@ -383,9 +384,9 @@ export function DiaryScreen() {
     setBusyKeys((current) => new Set(current).add(key));
     try {
       await action();
-    } catch {
+    } catch (cause) {
       void haptic("error");
-      alert(t("tabDiary"), t("diaryActionError"));
+      showFailure(cause, t("diaryActionError"), () => void mutate(key, action));
     } finally {
       setBusyKeys((current) => {
         const next = new Set(current);

@@ -39,6 +39,11 @@ there. Device coverage drives accreditation, meals, and recordable activities
 through stable IDs from `@hackos/shared/ui-test-ids`; ordinary CI remains on
 the hardware-free native screen suite.
 
+**Help desk look.** Like Schedule, its tab pages keep the plain page background. Only an opened request takes the help desk's wash (the talk-category blue mesh while waiting, green once resolved, a calm red once canceled, via `HelpPage tinted`), with the state as the hero's large faint mark near the top, drifting slightly like the signed-out mark (hourglass while waiting, party popper once resolved, cross once canceled; never on list rows). The title is the fixed Help request (the native title is empty); once it has scrolled away it moves into the bar as a compact title with the state beneath, clear of the action pill, which then gathers the tile actions on iOS 26. Text on the wash uses the label colour and every state mark is drawn in it, since the warning, success and secondary hues fail contrast there, including under the hero mesh (`test/ui/help-contrast.test.ts`). The hero carries no absolute dates: History always lists Asked, Claimed and Resolved or Canceled once each, and a claim and a resolution at the same moment read as one line. The requests home keeps the shared `FilterMenu` (sort, status, challenge) in the header toolbar on every tab, tinted when a filter or order is applied, always enabled and identical on every tab (the options differ, the button does not); all views stay loaded so a tab switch swaps rows already in memory, and lists and the detail show skeletons of the real geometry while loading. Rows carry no lifebuoy mark: the state symbol and label, with `#N` after it while queued, then the place or challenge. The detail reads the fixed title, the state, the action tiles, the Description (the whole request text once, markdown, clamped at 10 lines with More), facts (location, challenge, labelled Position, categories), requester and helper rows of the same anatomy, then History with absolute dates. List rows use the text itself as a two-line clamped snippet. On iOS 26 the top edge is the system's soft scroll edge (`ScrollEdge`, as Schedule; no custom blur band), with the compact title revealed by scroll offset (`useScrollTitleReveal`, `ScrollBarTitle`, `useLargeTitleFade` in `floating-title.tsx`: the large title fades out before the bar's rises, un-blurring, into place); Android and older iOS keep `TopEdgeBlur`. The compact bar title ends before the action pill: `toolbarInset` counts its icons and takes the labelled button's width from a hidden measured Text.
+once it scrolls away (`FloatingTitle`, as the company and project pages), a single status line
+(symbol, state, queue position, and the moment only while the history has one entry), and
+open sections with hairlines (Location, Challenge, Categories, People, History) in the label ink instead of cards. The request creator is the activity creator's rising card (`HelpFormCard`, transparent-modal route `help-desk/new-request`). Live and closed requests are separate sections.
+
 **Profile and RSVP layout.** Standalone profiles, Help desk requests and Account settings
 open above the tabs and use the screen's own safe area. Helper affiliations already represented by a linked company
 are shown once. The next-entry dietary/RSVP sheet keeps its title and actions
@@ -414,6 +419,17 @@ on tinted surfaces uses the corresponding `on…Surface` foreground token.
 Fixed navigation titles and live-camera overlays retain the shared chrome cap
 and navigation labels shrink to fit.
 
+Failed actions (save, send, cancel, delete, join) report through
+`showError(message | { message, onRetry? })` from `lib/error-toast.ts`; the
+`ErrorToastHost` mounted in `app/_layout.tsx`, in `SheetModal` and in
+`FormModalShell` draws it (the most recently mounted host wins, since a native
+modal covers the root one). The pill is tinted Liquid Glass red with the opaque
+`colors.destructiveFill` as fallback, leaves after 5 s, or 8 s with an action,
+pauses while touched, and a tap or swipe up dismisses it. `showFailure(cause,
+message, retry)` adds Retry only for transient failures (network, timeout, 429,
+5xx; R038). A screen that fails to load keeps its inline `RequestFeedback` with
+retry; a toast is never the only record of a load failure.
+
 Responsive layout: `theme/layout.ts` (size-class gutters, readable widths),
 `theme/layout-screens.ts` (scanner/operator column, stat block and action
 layouts), `theme/layout-participant.ts` (`useParticipantLayout`: centered
@@ -691,19 +707,22 @@ Mobile filter triggers draw one background: standalone `FilterMenu` owns its cir
 
 The existing personal `queue` tab and overflow route now open **My Projects**,
 a native stack (`app/(tabs)/queue/`): the list with a native large title, **New
-project** (`/queue/new`, a modal sheet with Cancel / Create in the header, the
-name field focused, Create disabled until valid or when the server's
-`canCreate` is false; successful creation atomically replaces the sheet with
-the project editor, avoiding a native dismissal/push race) and the **Invitations** inbox (`/queue/invites`: inviter
+project** (`NewProjectModal`, the rising creator card of the activity creator:
+colour wash, a glass row for the name focused on open, Cancel / Create floating
+at its corners, Create disabled until the name is valid; the card is offered
+only when the server's `canCreate` is true, and a successful creation replaces
+it with the project editor, avoiding a native dismissal/push race) and the **Invitations** inbox (`/queue/invites`: inviter
 and project per row, Decline / Accept glass buttons, the row leaves at once and
-returns with the server's reason on failure). The list shows every project as a
-grouped row with its draft/submitted state and a queue brief per challenge
-(position, wait, called, presenting) from `/api/queue/me`; an Invitations glass
-button appears above it only while invitations are pending. The live queue
-view is retained at `/projects/queue`, with its tutorial, pre-call
+returns with the server's reason on failure). The list shows every project as an
+open row (hairlines, no card) with its first photo, a state marker (draft,
+submitted or winner) and one status line per challenge in the queue (position
+and wait, called, presenting) from `/api/queue/me`; an Invitations row appears
+above it only while invitations are pending, and the Gallery link sits below. The live queue
+view opens from the queue button over My Projects (`QueueReveal`), with its tutorial, pre-call
 notifications, SSE updates and polling. `/projects/:id` is the submission
-screen: the name field (its footer shows the save state and, when the server
-provides `submissionsCloseAt`, the deadline), grouped form sections, challenge
+screen: a state marker and the save state above the name field (the deadline row
+follows it when the server provides `submissionsCloseAt`), grouped form
+sections, a Judging section with each presentation's queue status, challenge
 rows, team with an Invite row, and a floating Submit / Resubmit glass button. A frozen submitted project (`canWithdraw`, inside the submission window) shows a **Withdraw submission** glass button instead, with a confirmation, which calls `POST /api/me/projects/:id/withdraw-submission`; the project becomes a draft again and leaves the gallery and queue until it is submitted again (H20, H21). Staff return and manual repositories stay web-only.
 A **GitHub** section links the project to a repository through the GitHub App (the system browser returns via `hackos://github-callback`, see [github-activity](./github-activity.md)), unlinks it, and the read view shows the repository link; commit and pull-request counts stay web-only (H18).
 Queue context lives on My Projects and the queue screen, not in the editor. Leaving a team uses the authenticated
@@ -748,7 +767,7 @@ Before the gallery opens (`project_gallery_opens_at`, unset = closed) the API
 answers 403 with `details.reason` `gallery_closed` (and `opensAt`) or
 `gallery_audience`; the gallery shows "The gallery opens …" / "The gallery
 isn't open yet" instead of a permission error. Project staff (PROJECTS_READ)
-browse it at any time. Search and challenge filters are paginated; outdated responses cannot replace
+browse it at any time. Search and challenge filters are paginated (the challenge filter is Schedule's native `FilterMenu`, a constant toolbar item that never waits on the catalogue to appear); outdated responses cannot replace
 a newer filter result. The gallery listens to the `domain:projects`, `domain:directory` and
 `public-content` streams: any signal schedules one quiet refresh after a random
 0–3 s delay (re-reading the pages already shown), and a 60 s poll runs only while one of
@@ -1031,27 +1050,65 @@ they are not device screenshots or proof of native toolbar behavior.
   called, in a room, presenting or completed in the same shared queue. My queue
   refreshes when the tab regains focus and keeps its last response on the device
   (`cacheFirst`), shown under the quiet "Offline mode" line when the server does
-  not answer; My Projects shares that cache entry. On a phone its header is the
-  compact translucent title used by Open-source licenses. On the first visit to My queue for each
-  account, the app shows a
-  persisted native tutorial explaining the three participant-facing stages:
-  get ready (do not go to the room), wait outside the door, and enter only
-  after the explicit entry notice or staff instruction. The tutorial shows one
-  stage at a time with Back/Next controls; participants can skip it and reopen
-  it from the queue screen's "How the queue works" card at any time. The title
-  and subtitle stay anchored at the safe-area top, while the centered active
-  stage gets the available space and the centered Skip action sits above the
-  fixed footer buttons without a divider. The measured body only becomes
-  scrollable when a smaller screen, taller stage, or Dynamic Type needs it;
-  stage changes use a short directional fade, reduced to an opacity-only
-  crossfade when Reduce Motion is enabled. Completion is stored in
-  account-scoped SecureStore and does not change the queue state machine.
+  not answer; My Projects shares that cache entry. My queue is not a route: it opens out of its
+  button in My Projects' bar over the whole display, exactly like the wallet (`RevealOverlay` in
+  `components/reveal-overlay.tsx`, shared by `WalletReveal` and `QueueReveal`): a card grows from the
+  button, and the page closes with the close circle, the system back on Android, or a pull down or
+  sideways while the list rests at its top (the list does not bounce nor pull to refresh, since
+  the queue is live over SSE). Closing lands on My Projects, which never left. There is no native
+  bar: "My queue" is a fixed title on the circles' line at the left, the help and close circles
+  trail (help, then close right-most), and the list scrolls under a soft `TopEdgeBlur` that has
+  nothing under it at rest. Opening a project from a row closes the overlay first. `components/my-queue-screen.tsx` draws one `QueueRow` (`components/queue-row.tsx`)
+  per project and challenge, sorted by the ladder below, then by position. A step at the room
+  (Your turn, Go to the door, Presenting) is one card on the neutral page, first in the list: the
+  room in `type.title` with its floor under it, the state capsule at the top right, one short
+  instruction line with a symbol ("Wait outside. Do not enter yet.", "Enter now"), then the
+  challenge (`headline`, who is calling) and the project (`caption`), each clamped to two lines.
+  Only the capsule's symbol breathes on the two door steps (static under Reduce Motion). The rest are hairline rows
+  (`RowList`) with one anatomy: a fixed 72 pt lead column holding the position (`type.largeTitle`
+  figure, tabular numerals, one line; the size is fixed per digit count and never shrinks to fit) over its "Position"
+  caption (or the done symbol), then the project (`headline`) over the challenge (`subhead`
+  secondary) with the state capsule at the row's top right, the "Est. wait ~10 min" line (`etaMinutes`) under them in the text column, the
+  Get ready instruction, and for a waiting team the rooms it could present in ("Presents in 2.4",
+  "Possible rooms: 2.0, 2.1, 2.4"). A done row recedes and carries no capsule. Loading shows skeleton
+  rows with the row's geometry; a successful empty read shows the empty state.
+  The ladder lives in `lib/queue-ladder.ts` (`queueStepOf`) and maps every `queue_status`
+  to exactly one step, with the same name, symbol and colour in the list, the accessibility label
+  and the tutorial: Waiting (`waiting`, nothing to do), Get ready (`waiting` after the
+  `user.queue.precall` push, do not go to the room yet), Go to the door (`called`, wait outside
+  the room, do not enter), Your turn (`called` after the `user.notification` push of type
+  `notify_enter`, "Enter ROOM now"), Presenting (`in_room`, `presenting`) and Done (`completed`,
+  `no_show`, `disqualified`, `cancelled`). `returned_to_queue` and `skipped` keep the Waiting step.
+  The
+  pre-call and enter signals are session pushes: the read model carries neither, so a row
+  reopened after the app was closed shows the door step until the status changes. On the first
+  visit for each account the app shows a persisted tutorial in the onboarding's format (Back/Next,
+  Skip, `LiquidDockRow`): Present your project (the project screen's real `ActionTile`s, Submit and
+  Challenges: the team joins the queue of every challenge set on the project), Waiting (nothing to
+  do; a push says when the team is close; the real row with its position, estimated wait and
+  possible rooms numbered by `QueueMark` and explained in a note below: the estimate is the time
+  until the team must go up to the door, not until it presents, since the door can add 5 to 10
+  minutes; an average that changes with each room's pace; one room means that room, several mean
+  any of them), Get ready (soon, not necessarily next: prepare the demo and services), Go to the
+  door (the real card; wait outside, possibly 5 to 10 minutes; do not knock or enter, keep quiet;
+  several teams can wait at one door, and a team waiting at one is not called into another
+  challenge, the H30 guard in `apps/api/src/modules/queue/guard.ts`) and Your turn (enter on the
+  push or when someone from the room calls). Every mockup is the very same `QueueRow` with sample
+  data from `sampleQueueEntry`; a test asserts it renders each ladder step. The help circle
+  reopens it. Completion is stored in account-scoped SecureStore and does not change the queue
+  state machine.
   The inbox (`components/alerts-screen.tsx`, presented as a modal sheet from
-  the Schedule bell at `schedule/alerts`) pages past the initial 20 messages on
-  demand. A row swipes left to delete (after native confirmation) and right to
+  the Schedule bell at `schedule/alerts`) pages past the initial 20 notifications on
+  demand. The sheet is the activity creator's glass sheet (`glassSheetOptions` in `lib/navigation.ts`, also used by
+  the help desk pickers; the inbox passes `fullHeight`, one full-height stop so it is open or dismissed): on Liquid Glass the content paints no background, so the system material
+  reaches the top of the screen and the rows sit on it; elsewhere the page colour backs it. Rows stay
+  opaque so a swipe's actions never show through them. Rows are `SwipeActionRow`
+  (`components/swipe-action-row.tsx`, shared with the entity picker's chosen rows): the action's colour grows
+  with the drag so nothing is drawn at rest, one row stays open at a time, and both actions are VoiceOver
+  custom actions. A row swipes left to delete (after native confirmation) and right to
   mark read/unread (`POST /api/me/notifications/:id/unread`). The sheet header
-  has an inline centered title (20pt bold) on the screen background with no
-  hairline, close (X) alone on the left and the unread-only envelope-badge filter next
+  has an inline centered title ("Notifications") on a transparent bar (`helpSheetOptions`,
+  soft scroll edge), with close (X) alone on the left and the unread-only envelope-badge filter next
   to the gear on the right (`Stack.Toolbar` on Liquid Glass,
   `headerLeft`/`headerRight` elsewhere). Settings are not in the sheet: the
   gear dismisses it and opens `others/account?highlight=notifications&highlightAt=<nonce>` (fresh per tap, so every tap replays from the top), which
@@ -1159,7 +1216,7 @@ they are not device screenshots or proof of native toolbar behavior.
   `isRealLiquidGlassAvailable()` (`components/glass-view.tsx`): on iOS 26+ it's
   a real native header (`app/(tabs)/schedule/_layout.tsx` gives this tab its
   own Stack so `navigation.setOptions` can drive one) with a compact
-  left-aligned title, `Stack.Toolbar.Button` pair for the Alerts bell (unread
+  left-aligned title, `Stack.Toolbar.Button` pair for the Notifications bell (unread
   count badge, `lib/use-unread-notifications.ts`) and the filter —
   real adjacent `UIBarButtonItem`s the OS groups into one Liquid Glass capsule
   on its own, no manual divider or shadow to get wrong — and Apple's own
@@ -1290,6 +1347,29 @@ they are not device screenshots or proof of native toolbar behavior.
   - **Description** renders Markdown (`components/markdown-text.tsx`); only
     web and mail links open.
   - **Staff info** opens a two-stop glass sheet (`app/glass-sheet.tsx`).
+
+- **Rows and coach mark (H19-H21, H29).** A project row is a 72pt thumb (photo,
+  else the first challenge's sponsor logo on a flat tile, else a name-seeded mesh)
+  with a state capsule straddling its bottom edge (`Sent`, `Draft`, `Won`; a
+  sibling of the clipped picture, with a 3pt page-colour ring), then the name,
+  every challenge comma-separated and one symbol-led entry per queue (`Door: 2.4`,
+  `Position 1: ~10 min`), each line ending in an ellipsis. The detail screen's
+  challenge rows spell the state out and join `/api/queue/me` by challenge id.
+  The first time a device has an open queue entry, `components/coach-mark.tsx`
+  dims the tab (a darker `coachScrim` with a circular spotlight) and points at
+  the My queue button (measured with `measureInWindow` or
+  `FoldRegion.barItemFrame` for the native toolbar item). Tapping the scrim hides
+  it for that visit only; it returns each time the tab is shown until My queue is
+  opened by any path, which stores the seen flag in SecureStore
+  (`lib/coach-mark.ts`). Sign-out clears it (`lib/auth-client.ts`), so the next
+  sign-in sees it once more. The scrim, arrow and callout fade in staggered after
+  a short delay and the ring pulses; reduced motion shows them static.
+- **Detail bar title (H19).** The project viewer and editor drive the compact bar
+  title from the scroll offset (`useScrollTitleReveal` and `ScrollBarTitle` in
+  `components/floating-title.tsx`, shared with the help request detail): it rises
+  and fades in 1:1 with the finger as the large name leaves, and reverses on the
+  way back. Android draws the page's own wash instead of a blur; reduced motion
+  keeps the fade and drops the rise.
 
 ### Event diary (#935)
 
@@ -1899,7 +1979,7 @@ behind Others. Routes: the tab owns a Stack at `app/(tabs)/help-desk/`
 `coverage`); `app/(tabs)/others/help-desk.tsx` is the Others-menu pseudo-tab
 rendering the same root. Pressing the tab (also via the rail, scrub and
 keyboard shortcut paths) navigates to the root, like Account.
-The public profile editor (`app/networking-profile.tsx`) has one Help desk row
+The public profile editor (`app/networking-profile.tsx`; its preview has an Exit preview button back to the editor) has one Help desk row
 (On / Off = published) that opens `app/helper-profile.tsx`, the help desk
 settings page; the editor re-reads the profile when it regains focus because
 publishing also shares it. The same page serves an accepted mentor without
@@ -1911,8 +1991,16 @@ access gate lets only that route and `app/help-topics.tsx` through
 **Root (`components/help-desk/home-screen.tsx`).** Participants default to
 their own requests (`/api/helpdesk/requests/mine`); eligible helpers
 default to the open inbox (`inbox?scope=open`) with My claims; people with both
-get a segmented control over all three lists. Request rows show the ask, who and
-where, categories and a status pill; an empty list uses the shared empty state.
+get a segmented control over all three lists. A request row is the My Projects row
+(`ProjectRow`): the ask in two lines at most, then one meta line that opens with the state
+as a symbol and plain coloured text (waiting, claimed, resolved, canceled; shown once, never
+as a capsule or a second leading icon), then the queue position or the moment it reached that
+state, then the challenge (own requests) or the location (others', led by the requester's
+photo). Every state uses that same row, in Active, Closed and the helper queue. One grey text
+menu under the switch (`RequestFilterMenu`, the gallery's challenge-filter pattern) orders the
+list (queue order for the open queue, newest, oldest, by challenge) and filters by state and
+challenge; the choice is kept for the session per list (`lib/help-list-prefs.ts`). An empty
+list uses the shared empty state.
 Support team, My support profile (opens the help desk settings page) and Support coverage follow as one
 grouped list, each gated by capability; a gear menu (Coverage, My support profile) sits left of the Request help
 button, which is the trailing toolbar button (`hand.raised`, `helpdesk:request` only; a native toolbar item, so it joins the system column on foldables like other trailing actions); coverage-only accounts see no request or
@@ -3297,3 +3385,5 @@ icon is blank on Android (`test/android-symbol-coverage.test.ts`).
 On Android a person profile hides the native bar: the floating circle is its only back control, and the top band turns opaque once the name scrolls under it (H55, H63).
 
 Request help (H64): a request with no category or challenge reads as Unspecified, and tapping the chosen challenge again clears it. With a request already open or claimed, the toolbar action shows an alert that leads to it instead of opening the form.
+
+Detail screens with a large in-page title (challenge, company, person, activity, help request, project) share one scroll-revealed bar title: `useScrollTitleReveal`/`titleReveal` time it by the large NAME alone (progress 0 until the name's centre reaches the bar title's centre, 1 one name-height later), `useLargeTitleFade` fades the name out as it takes over, and `ScrollBarTitle` draws the bar title. On iOS 26 `ScrollEdge` (`components/scroll-edge.tsx`) enables the system's soft top edge only once scrolled (`active`), so nothing is blurred at rest; Android and older iOS draw `TopEdgeBlur strong` with its strength following the progress. Creator sheets keep `TopEdgeBlur firm` unchanged.

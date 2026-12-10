@@ -2,6 +2,7 @@ import type { Href, ImperativeRouter } from "expo-router";
 import { createElement, useMemo } from "react";
 import { Platform } from "react-native";
 import { AndroidStackBack } from "@/components/android-stack-back";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { useSideRegion } from "@/lib/side-region";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors } from "@/theme/colors";
@@ -102,6 +103,35 @@ export const helpSheetOptions = {
   ...sheetPresentation,
   scrollEdgeEffects: { top: "soft" },
 } as const;
+
+/**
+ * The activity creator's glass sheet (audience, publishing, pickers): a resizable formSheet whose
+ * content paints no background of its own on Liquid Glass, so the system material reaches the top
+ * of the screen. `contentStyle` is the page background everywhere else. `fullHeight` opens
+ * straight to the top with no half-height stop.
+ */
+export function glassSheetOptions(
+  contentStyle: object,
+  { fullHeight = false }: { fullHeight?: boolean } = {},
+) {
+  return {
+    ...helpSheetOptions,
+    contentStyle: [
+      contentStyle,
+      isRealLiquidGlassAvailable() ? { backgroundColor: "transparent" } : null,
+    ],
+    ...(process.env.EXPO_OS === "ios"
+      ? {
+          // One stop at the top: the sheet is either open or dismissed. Detent 1 would make iOS draw
+          // the sheet opaque; 0.95 keeps the glass material, as in the creator's panel.
+          sheetAllowedDetents: fullHeight ? [0.95] : [0.6, 0.95],
+          ...(fullHeight
+            ? { sheetInitialDetentIndex: 0, sheetExpandsWhenScrolledToEdge: false }
+            : null),
+        }
+      : null),
+  };
+}
 
 /**
  * Keep the native stack back action while removing the app-bar surface and

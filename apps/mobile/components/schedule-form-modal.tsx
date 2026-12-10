@@ -47,6 +47,7 @@ import {
 } from "@/components/schedule-links-fields";
 import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
+import { showError as toastFailure } from "@/lib/error-toast";
 import { eventDayKey } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { plainPreview } from "@/lib/markdown-edit";
@@ -614,7 +615,7 @@ export function ScheduleFormModal({
           });
         } catch {
           await onSaved?.(saved);
-          alert(t("scheduleRsvpSaveError"));
+          toastFailure(t("scheduleRsvpSaveError"));
           return;
         }
       }
@@ -625,7 +626,7 @@ export function ScheduleFormModal({
           // The entry exists now: retrying from this form would create it again.
           // Close it on the saved entry and say what is missing.
           await onSaved?.(saved);
-          alert(t("mobileStatesScheduleTranslationsError"));
+          toastFailure(t("mobileStatesScheduleTranslationsError"));
           return;
         }
       }

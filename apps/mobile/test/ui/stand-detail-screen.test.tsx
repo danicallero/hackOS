@@ -9,6 +9,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { Alert, type AlertButton } from "react-native";
 import { StandDetailScreen } from "@/components/stand-detail-screen";
 import { ApiError, apiFetch } from "@/lib/api";
+import { currentError, resetErrorToast } from "@/lib/error-toast";
 import type { StandSummary, StandTag } from "@/lib/stands";
 import { renderMobile } from "./render";
 
@@ -123,6 +124,7 @@ async function confirmAlert() {
 }
 
 beforeEach(() => {
+  resetErrorToast();
   mockTap = { uid: "04A1B2C3D4E5F6", claimFailed: false };
   mockReads.length = 0;
   mockNfcStatus = "supported";
@@ -181,9 +183,7 @@ describe("StandDetailScreen (#935)", () => {
     mutation = () => Promise.reject(new Error("boom"));
     await renderMobile(<StandDetailScreen />);
     await fireEvent(await screen.findByLabelText("standsScannableFor:Acme"), "valueChange", false);
-    await waitFor(() =>
-      expect(Alert.alert).toHaveBeenCalledWith("standsTitle", "standsScannableFailed"),
-    );
+    await waitFor(() => expect(currentError()?.message).toBe("standsScannableFailed"));
     expect(screen.getByLabelText("standsScannableFor:Acme").props.value).toBe(true);
   });
 
@@ -223,9 +223,7 @@ describe("StandDetailScreen (#935)", () => {
       nativeEvent: { actionName: "remove" },
     });
     await confirmAlert();
-    await waitFor(() =>
-      expect(Alert.alert).toHaveBeenLastCalledWith("standsRemoveTag", "standsRemoveTagFailed"),
-    );
+    await waitFor(() => expect(currentError()?.message).toBe("standsRemoveTagFailed"));
     expect(screen.getByLabelText("STAND-ABC")).toBeTruthy();
   });
 

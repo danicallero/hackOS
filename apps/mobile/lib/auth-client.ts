@@ -3,6 +3,7 @@ import { REQUEST_TIMEOUT_MS } from "@hackos/shared/request-timeout";
 import { inferAdditionalFields } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import * as SecureStore from "expo-secure-store";
+import { resetCoachMarks } from "@/lib/coach-mark";
 import type { ApiMode } from "./api-mode";
 import { clientHeaders } from "./client-build";
 import { resetViewedEdition } from "./edition";
@@ -107,6 +108,7 @@ async function clearStoredSession(): Promise<void> {
     await Promise.all([
       clearSecureStoreSessionKey(sessionCookieKey()),
       clearSecureStoreSessionKey(sessionDataKey()),
+      resetCoachMarks(),
     ]);
   } catch {
     // Swallowed — see deleteStoredKey.

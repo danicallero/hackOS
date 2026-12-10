@@ -88,7 +88,11 @@ export function LiquidDockRow({
   // label centred on the whole row on some steps while the drop had already moved.
   const restSecond = apart ? SPLIT : 0;
   const restPrimary = restSecond + (secondary ? ASIDE + GAP : 0);
-  const capsule = useAnimatedStyle(() => ({ transform: [{ translateX: start() - restPrimary }] }));
+  // The box keeps its resting width while the drop narrows, so only half the drop's shift keeps
+  // the label centred on it.
+  const capsule = useAnimatedStyle(() => ({
+    transform: [{ translateX: (start() - restPrimary) / 2 }],
+  }));
   const second = useAnimatedStyle(() => ({
     opacity: aside.value,
     transform: [{ translateX: Math.max(0, split.value * SPLIT) - restSecond }],

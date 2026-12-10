@@ -5,6 +5,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AdaptiveFrame } from "@/components/adaptive-frame";
 import { SheetModal } from "@/components/app-sheet";
+import { ErrorToastHost } from "@/components/error-toast-host";
 import { BACKDROP_INK, type Ink, InkContext, useInk } from "@/components/form-ink";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { NativeFormSheet, useSheetDismiss } from "@/components/native-form-sheet";
@@ -141,6 +142,7 @@ export function FormModalShell({
         </>
       )}
       {notice?.(chromeTop + 44 + 12)}
+      <ErrorToastHost top={chromeTop + 44 + 12} />
     </>
   );
 

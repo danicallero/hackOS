@@ -2,19 +2,13 @@ import { useRouter } from "expo-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   LayoutAnimation,
-  Pressable,
   ScrollView,
   Text,
   useWindowDimensions,
   View,
   type ViewStyle,
 } from "react-native";
-import Swipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
-import Animated, {
-  type SharedValue,
-  useAnimatedStyle,
-  useReducedMotion,
-} from "react-native-reanimated";
+import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { SheetModal } from "@/components/app-sheet";
@@ -32,6 +26,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SearchablePickerSheet, SearchField } from "@/components/searchable-picker";
 import { SortableList } from "@/components/sortable-list";
+import { SwipeActionRow } from "@/components/swipe-action-row";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
 import { colors, radius, space, type } from "@/theme";
@@ -100,59 +95,7 @@ function EntityText({ entity }: { entity: PickerEntity }) {
   );
 }
 
-const REMOVE_ACTION_WIDTH = 88;
-
 const ROW_CHANGE = LayoutAnimation.create(260, "easeInEaseOut", "opacity");
-
-/** Only one row stays swiped open, as in UIKit's lists. */
-let openRow: SwipeableMethods | null = null;
-
-/**
- * The red grows with the swipe, so it only ever fills what the row has uncovered, and a row
- * without a fill never shows it through its text.
- */
-function RemoveAction({
-  translation,
-  label,
-  onPress,
-}: {
-  translation: SharedValue<number>;
-  label: string;
-  onPress: () => void;
-}) {
-  const revealed = useAnimatedStyle(() => ({ width: Math.max(0, -translation.value) }));
-  return (
-    <View style={{ width: REMOVE_ACTION_WIDTH }}>
-      <Animated.View
-        style={[
-          {
-            backgroundColor: colors.destructive,
-            bottom: 0,
-            overflow: "hidden",
-            position: "absolute",
-            right: 0,
-            top: 0,
-          },
-          revealed,
-        ]}
-      >
-        <Pressable
-          accessibilityLabel={label}
-          accessibilityRole="button"
-          onPress={onPress}
-          style={{ alignItems: "center", flex: 1, justifyContent: "center" }}
-        >
-          <SymbolView
-            accessible={false}
-            name="trash.fill"
-            size={22}
-            tintColor={colors.accentText}
-          />
-        </Pressable>
-      </Animated.View>
-    </View>
-  );
-}
 
 /** Swiping a chosen row left uncovers its remove button. */
 function SwipeToRemove({
@@ -170,42 +113,29 @@ function SwipeToRemove({
   contentStyle?: ViewStyle;
   children: ReactNode;
 }) {
-  const swipeable = useRef<SwipeableMethods>(null);
   const { row } = useInk();
   return (
-    <Swipeable
-      ref={swipeable}
+    <SwipeActionRow
       enabled={!disabled}
-      containerStyle={{ width: "100%" }}
-      friction={1}
-      overshootRight={false}
-      rightThreshold={REMOVE_ACTION_WIDTH / 2}
-      onSwipeableOpenStartDrag={() => {
-        if (openRow !== swipeable.current) openRow?.close();
-        openRow = swipeable.current;
+      accessibilityLabel={name}
+      // Left open, so the row leaves from where it is instead of springing back first.
+      trailing={{
+        icon: "trash.fill",
+        label,
+        name: "delete",
+        color: colors.destructive,
+        onPress: onRemove,
       }}
-      renderRightActions={(_, translation) => (
-        <RemoveAction
-          translation={translation}
-          label={label}
-          // Left open, so the row leaves from where it is instead of springing back first.
-          onPress={onRemove}
-        />
-      )}
+      contentStyle={{
+        alignItems: "center",
+        backgroundColor: row,
+        flexDirection: "row",
+        gap: space.md,
+        ...contentStyle,
+      }}
     >
-      <View
-        accessible
-        accessibilityLabel={name}
-        accessibilityActions={[{ name: "delete", label }]}
-        onAccessibilityAction={() => onRemove()}
-        style={[
-          { alignItems: "center", backgroundColor: row, flexDirection: "row", gap: space.md },
-          contentStyle,
-        ]}
-      >
-        {children}
-      </View>
-    </Swipeable>
+      {children}
+    </SwipeActionRow>
   );
 }
 

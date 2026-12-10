@@ -167,10 +167,14 @@ export function PressableFeedback({
           disabled ? { opacity: pressedTokens.disabledOpacity } : null,
           style,
           // Highlight wins over a caller background so surface rows still react.
-          feedback === "row" && pointerState.hovered && !pressed
-            ? { backgroundColor: colors.hover }
+          // Translucent, so a row over a wash keeps the wash instead of a opaque bar.
+          feedback === "row" && (pressed || (pointerState.hovered && !pressed))
+            ? {
+                backgroundColor: colors.hover,
+                borderCurve: "continuous",
+                borderRadius: radius.control,
+              }
             : null,
-          feedback === "row" && pressed ? { backgroundColor: colors.elevatedSurface } : null,
         ]}
       >
         {children}

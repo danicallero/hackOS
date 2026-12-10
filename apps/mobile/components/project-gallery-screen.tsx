@@ -2,8 +2,9 @@ import { SSE_TOPICS } from "@hackos/shared/events";
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Platform, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
+import { useChallengeCompanies } from "@/components/challenge-rows";
 import { FilterMenu, type FilterMenuProps } from "@/components/filter-menu";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { EntryBackToolbar } from "@/components/header-back-button";
@@ -12,12 +13,20 @@ import {
   EmptyState,
   LegacyBackButton,
   LegacyScreenHeader,
-  Section,
   Separator,
 } from "@/components/native-ui";
+import { SectionTitle } from "@/components/page-section";
+import { PressableFeedback } from "@/components/pressable-feedback";
+import { ProjectCover } from "@/components/project-cover";
 import { ProjectDetailScreen } from "@/components/project-detail-screen";
-import { NavRow } from "@/components/project-ui";
+import {
+  firstPhotoUri,
+  ProjectRow,
+  ProjectRowsSkeleton,
+  ProjectThumb,
+} from "@/components/project-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { SymbolView } from "@/components/symbol";
 import { ApiError, apiFetch } from "@/lib/api";
 import { formatEventTime } from "@/lib/event-time";
 import { useBookCrease } from "@/lib/fold-region";
@@ -36,7 +45,7 @@ import { useAnimatedPaneWidth } from "@/lib/use-animated-pane-width";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { listDetailLayout } from "@/lib/window-size";
-import { colors } from "@/theme";
+import { colors, MIN_TARGET, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 /** H18: a gallery that is not open yet is a date, not a permission error. */
@@ -62,29 +71,103 @@ interface GallerySnapshot {
   at: number;
 }
 
+function groupByChallenge(projects: NativeProject[], group: boolean) {
+  if (!group) return [{ key: "all", challenge: null, items: projects }];
+  const order: number[] = [];
+  const byChallenge = new Map<number, { title: string; items: NativeProject[] }>();
+  const loose: NativeProject[] = [];
+  for (const project of projects) {
+    const first = project.challenges[0];
+    if (!first) {
+      loose.push(project);
+      continue;
+    }
+    const entry = byChallenge.get(first.id) ?? { title: first.title, items: [] };
+    if (!byChallenge.has(first.id)) order.push(first.id);
+    entry.items.push(project);
+    byChallenge.set(first.id, entry);
+  }
+  return [
+    ...order.map((id) => ({
+      key: String(id),
+      challenge: { id, title: byChallenge.get(id)?.title ?? "" },
+      items: byChallenge.get(id)?.items ?? [],
+    })),
+    ...(loose.length ? [{ key: "loose", challenge: null, items: loose }] : []),
+  ];
+}
+
+/** A large cover in the featured row: the project's face, its name and what it won. */
+function FeaturedCard({
+  project,
+  onOpen,
+}: {
+  project: NativeProject;
+  onOpen: (id: number) => void;
+}) {
+  const win = project.winners?.[0];
+  return (
+    <PressableFeedback
+      feedback="opacity"
+      accessibilityRole="button"
+      accessibilityLabel={[project.name, win?.challengeTitle].filter(Boolean).join(", ")}
+      onPress={() => onOpen(project.id)}
+      style={{ gap: space.xs, width: 220 }}
+    >
+      <ProjectCover
+        name={project.name}
+        seed={project.challenges[0]?.title}
+        uri={firstPhotoUri(project.files)}
+        width={220}
+        height={132}
+      />
+      <Text numberOfLines={1} style={[type.headline, { color: colors.label }]}>
+        {project.name}
+      </Text>
+      {win?.challengeTitle ? (
+        <View style={{ alignItems: "center", flexDirection: "row", gap: space.xs }}>
+          <SymbolView name="trophy.fill" size={12} tintColor={colors.accent} accessible={false} />
+          <Text
+            numberOfLines={1}
+            style={[type.footnote, { color: colors.secondaryLabel, flexShrink: 1 }]}
+          >
+            {win.challengeTitle}
+          </Text>
+        </View>
+      ) : null}
+    </PressableFeedback>
+  );
+}
+
 const GalleryRow = memo(function GalleryRow({
   project,
+  sponsor,
   separated,
   onOpen,
 }: {
   project: NativeProject;
+  sponsor?: { logoUrl: string | null; logoNegativeUrl?: string | null } | null;
   separated: boolean;
   onOpen: (id: number) => void;
 }) {
   const { t } = useLocale();
   return (
     <View>
-      {separated ? <Separator /> : null}
-      <NavRow
-        title={project.name}
-        lines={[
-          ...(project.winners ?? []).map(
-            (winner) => `${t("projectWinner")} · ${winner.challengeTitle ?? winner.rank}`,
-          ),
-          ...(project.challenges.length
-            ? [project.challenges.map((challenge) => challenge.title).join(" · ")]
-            : []),
-        ]}
+      {separated ? <Separator inset={72 + space.md} /> : null}
+      <ProjectRow
+        name={project.name}
+        leading={
+          <ProjectThumb
+            name={project.name}
+            challengeTitle={project.challenges[0]?.title}
+            files={project.files}
+            sponsor={sponsor}
+            badge={
+              project.winners?.length ? { label: t("projectShortWon"), tone: "accent" } : undefined
+            }
+          />
+        }
+        subtitle={project.challenges.map((challenge) => challenge.title).join(", ") || undefined}
         onPress={() => onOpen(project.id)}
       />
     </View>
@@ -185,7 +268,7 @@ export function ProjectGalleryScreen() {
       scrollEdgeEffects: { top: "soft" },
       headerLargeTitleShadowVisible: false,
       headerShadowVisible: false,
-      headerRight: glassAvailable || challenges.length === 0 ? undefined : () => filter,
+      headerRight: glassAvailable ? undefined : () => filter,
       headerSearchBarOptions: {
         placeholder: t("projectSearch"),
         autoCapitalize: "none",
@@ -320,14 +403,21 @@ export function ProjectGalleryScreen() {
     [router, twoPane],
   );
   const closed = galleryClosedNotice(error, t, language);
+  // Unfiltered, the page is discovery: winners first, then one section per challenge.
+  const unfiltered = !search.trim() && challengeIds.length === 0;
+  const winners = unfiltered ? projects.filter((project) => project.winners?.length) : [];
+  const sections = groupByChallenge(projects, unfiltered);
   const showDetailPane = twoPane && projects.length > 0;
+  const { companies } = useChallengeCompanies(
+    projects.flatMap((project) => project.challenges.slice(0, 1).map((challenge) => challenge.id)),
+  );
   const empty = !loading && projects.length === 0;
   return (
     <>
       <EntryBackToolbar fallback="/(tabs)/queue" />
       {Platform.OS === "android" ? (
         <LegacyScreenHeader
-          actions={challenges.length > 0 ? filter : null}
+          actions={filter}
           cancelLabel={t("cancel")}
           leading={<LegacyBackButton onPress={() => safeBack(router, "/(tabs)/queue")} />}
           onCloseSearch={() => {
@@ -344,7 +434,7 @@ export function ProjectGalleryScreen() {
           topInset={androidTopInset}
         />
       ) : null}
-      {glassAvailable && challenges.length > 0 ? (
+      {glassAvailable ? (
         <Stack.Toolbar placement="right">
           <Stack.Toolbar.View hidesSharedBackground>{filter}</Stack.Toolbar.View>
         </Stack.Toolbar>
@@ -387,19 +477,70 @@ export function ProjectGalleryScreen() {
                 )}
               />
             ) : null}
-            {projects.length > 0 ? (
-              <Section>
-                {projects.map((project, index) => (
-                  <GalleryRow
-                    key={project.id}
-                    project={project}
-                    separated={index > 0}
-                    onOpen={openProject}
-                  />
-                ))}
-              </Section>
+            {winners.length > 0 ? (
+              <View style={{ gap: space.sm }}>
+                <SectionTitle>{t("galleryWinners")}</SectionTitle>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: space.md }}
+                >
+                  {winners.map((project) => (
+                    <FeaturedCard key={project.id} project={project} onOpen={openProject} />
+                  ))}
+                </ScrollView>
+              </View>
             ) : null}
-            {loading ? <RequestFeedback loading compact={projects.length > 0} /> : null}
+            {sections.map((section) => (
+              <View key={section.key} style={{ gap: space.xs }}>
+                {section.challenge ? (
+                  <PressableFeedback
+                    feedback="opacity"
+                    accessibilityRole="button"
+                    accessibilityLabel={section.challenge.title}
+                    onPress={() => setChallengeIds([section.challenge.id])}
+                    style={{
+                      alignItems: "center",
+                      flexDirection: "row",
+                      gap: space.xs,
+                      minHeight: MIN_TARGET,
+                    }}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      style={[type.title3, { color: colors.label, flexShrink: 1 }]}
+                    >
+                      {section.challenge.title}
+                    </Text>
+                    <SymbolView
+                      accessible={false}
+                      name="chevron.right"
+                      size={14}
+                      weight="semibold"
+                      tintColor={colors.secondaryLabel}
+                    />
+                  </PressableFeedback>
+                ) : null}
+                <View>
+                  {section.items.map((project, index) => (
+                    <GalleryRow
+                      key={project.id}
+                      project={project}
+                      sponsor={
+                        project.challenges[0] ? companies.get(project.challenges[0].id) : null
+                      }
+                      separated={index > 0}
+                      onOpen={openProject}
+                    />
+                  ))}
+                </View>
+              </View>
+            ))}
+            {loading && projects.length === 0 && !error ? (
+              <ProjectRowsSkeleton />
+            ) : loading ? (
+              <RequestFeedback loading compact />
+            ) : null}
             {loaded < total ? (
               <ActionButton
                 label={t("projectMore")}

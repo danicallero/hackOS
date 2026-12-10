@@ -4,6 +4,7 @@ import { ApiError } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import type { MessageKey } from "@/lib/i18n";
 import { projectMutation } from "@/lib/projects";
+import { showFailure } from "@/lib/show-failure";
 
 export type ReportReason = "inappropriate" | "harassment" | "spam" | "other";
 export type ReportTarget = { projectId: number } | { userId: number };
@@ -36,7 +37,7 @@ export function reportContent(target: ReportTarget, t: Translate): void {
       const limited =
         apiErrorReason(cause) === "open_report_limit" ||
         (cause instanceof ApiError && cause.status === 429);
-      alert(t(limited ? "reportTooMany" : "reportFailed"));
+      showFailure(cause, t(limited ? "reportTooMany" : "reportFailed"), () => void send(reason));
     }
   };
   if (Platform.OS === "ios") {
