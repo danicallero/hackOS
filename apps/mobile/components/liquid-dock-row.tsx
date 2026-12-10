@@ -112,6 +112,7 @@ export function LiquidDockRow({
           <AnimatedPath animatedProps={shape} fill={colors.onBackdrop as string} />
           <AnimatedSvgText
             animatedProps={labelPosition}
+            x={(width + (apart ? SPLIT : 0) + (secondary ? ASIDE + GAP : 0)) / 2}
             y={RADIUS}
             alignmentBaseline="central"
             textAnchor="middle"
