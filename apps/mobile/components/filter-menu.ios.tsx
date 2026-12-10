@@ -53,8 +53,10 @@ export function FilterMenu({
       )),
     ];
   };
-  const renderChoice = (rows: FilterMenuProps["items"]) => (
+  const renderChoice = (rows: FilterMenuProps["items"], title: string | undefined) => (
     <Picker
+      key={title ?? "choice"}
+      label={title}
       selection={rows.find((item) => item.selected)?.id}
       onSelectionChange={(id: string) => onSelect(id)}
       modifiers={[pickerStyle("palette"), menuActionDismissBehavior("disabled")]}
@@ -71,11 +73,8 @@ export function FilterMenu({
   );
   const renderSection = (section: (typeof sections)[number]) => {
     if (section.items.every((item) => item.choice)) {
-      return (
-        <Section key={section.title ?? "choice"} title={section.title}>
-          {renderChoice(section.items)}
-        </Section>
-      );
+      // Directly in the menu, not inside a Section: only there SwiftUI draws the palette as buttons.
+      return renderChoice(section.items, section.title);
     }
     return section.title ? (
       <Section key={section.title} title={section.title}>
