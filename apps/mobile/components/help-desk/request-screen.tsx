@@ -1,20 +1,20 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { type ComponentProps, type ReactNode, useContext, useRef, useState } from "react";
-import { Alert, type LayoutChangeEvent, Platform, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { washSurface } from "@/components/activity-hero";
-import { type MenuAction, MenuView } from "@/components/app-menu";
+import type { MenuAction } from "@/components/app-menu";
 import { useLargeTitleFade } from "@/components/floating-title";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { ActionButton } from "@/components/native-ui";
+import { AndroidHeaderButton } from "@/components/native-ui";
 import { RowList, SectionTitle } from "@/components/page-section";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { SymbolView } from "@/components/symbol";
-import { confirmDestructive } from "@/lib/alert";
+import { confirmDestructive, promptAlert } from "@/lib/alert";
 import { ApiError } from "@/lib/api";
 import type { DirectoryEntry } from "@/lib/directory";
 import {
@@ -30,7 +30,7 @@ import { useHelpResource } from "@/lib/use-help-resource";
 import { colors, radius, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
 import { MarkdownText } from "./markdown-text";
-import { HelpInput, HelpPage } from "./primitives";
+import { HelpPage } from "./primitives";
 import { HELP_STATUS } from "./rows";
 import { HelpScrollContext } from "./surface";
 
@@ -52,7 +52,6 @@ export function HelpRequestScreen() {
   const result = useHelpResource<HelpRequest & { requesterProfile?: DirectoryEntry | null }>(path);
   const request = result.data;
   // Android has no text prompt: "Meet elsewhere" opens an inline field instead.
-  const [meetDraft, setMeetDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState<Action | null>(null);
   const [error, setError] = useState<Error | null>(null);
 
@@ -74,7 +73,6 @@ export function HelpRequestScreen() {
             : undefined,
         ),
       );
-      setMeetDraft(null);
     } catch (cause) {
       const conflict =
         cause instanceof ApiError &&
@@ -96,25 +94,15 @@ export function HelpRequestScreen() {
   }
 
   function meetElsewhere() {
-    if (Platform.OS === "ios") {
-      Alert.prompt(
-        t("helpMeetingLocation"),
-        undefined,
-        [
-          { text: t("cancel"), style: "cancel" },
-          {
-            text: t("helpClaimShort"),
-            isPreferred: true,
-            onPress: (place?: string) => {
-              if (place?.trim()) void act("claim", "meet_at", place);
-            },
-          },
-        ],
-        "plain-text",
-      );
-      return;
-    }
-    setMeetDraft("");
+    promptAlert(t("helpMeetingLocation"), [
+      { text: t("cancel"), style: "cancel" },
+      {
+        text: t("helpClaimShort"),
+        onPress: (place) => {
+          if (place.trim()) void act("claim", "meet_at", place);
+        },
+      },
+    ]);
   }
 
   function resolve() {
@@ -239,6 +227,26 @@ export function HelpRequestScreen() {
           : undefined,
       }}
       refresh={() => result.load()}
+      trailing={
+        !glass && prominent ? (
+          <AndroidHeaderButton
+            label={request?.viewer.canClaim ? t("helpClaimShort") : t("helpResolveShort")}
+            busy={busy === (request?.viewer.canClaim ? "claim" : "resolve")}
+            disabled={!!busy}
+            menu={
+              request?.viewer.canClaim
+                ? claimActions.map((action) => ({
+                    id: action.id ?? "",
+                    label: action.title,
+                    icon: typeof action.image === "string" ? action.image : undefined,
+                    closes: true,
+                  }))
+                : [{ id: "confirm", label: t("confirm"), closes: true }]
+            }
+            onSelect={(id) => (request?.viewer.canClaim ? onClaimChoice(id) : resolve())}
+          />
+        ) : undefined
+      }
     >
       {result.loading && !request && !result.error ? <DetailSkeleton /> : null}
       <RequestFeedback error={result.error} onRetry={() => void result.load()} />
@@ -409,59 +417,6 @@ export function HelpRequestScreen() {
                 </Text>
               </View>
             </DetailSection>
-          ) : null}
-
-          {meetDraft !== null ? (
-            <DetailSection title={t("helpMeetingLocation")}>
-              <HelpInput
-                label={t("helpMeetingLocation")}
-                value={meetDraft}
-                onChange={setMeetDraft}
-                maxLength={120}
-                autoFocus
-                disabled={!!busy}
-              />
-            </DetailSection>
-          ) : null}
-
-          {!glass && (request.viewer.canClaim || request.viewer.canResolve) ? (
-            meetDraft !== null ? (
-              <ActionButton
-                label={t("helpClaim")}
-                variant="filled"
-                busy={busy === "claim"}
-                disabled={!!busy || !meetDraft.trim()}
-                onPress={() => void act("claim", "meet_at", meetDraft)}
-              />
-            ) : request.viewer.canClaim ? (
-              <MenuView
-                actions={claimActions}
-                shouldOpenOnLongPress={false}
-                onPressAction={({ nativeEvent }) => onClaimChoice(nativeEvent.event)}
-              >
-                <ActionButton
-                  label={t("helpClaim")}
-                  variant="filled"
-                  busy={busy === "claim"}
-                  disabled={!!busy}
-                  onPress={() => {}}
-                />
-              </MenuView>
-            ) : (
-              <MenuView
-                actions={[{ id: "confirm", title: t("confirm") }]}
-                shouldOpenOnLongPress={false}
-                onPressAction={resolve}
-              >
-                <ActionButton
-                  label={t("helpResolve")}
-                  variant="filled"
-                  busy={busy === "resolve"}
-                  disabled={!!busy}
-                  onPress={() => {}}
-                />
-              </MenuView>
-            )
           ) : null}
 
           <RequestFeedback error={error} message={error?.message} />

@@ -23,6 +23,7 @@ import { ImageHero, useImageHeroForeground } from "@/components/ambient-hero";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { CopyLinkButton } from "@/components/copy-link-button";
 import { DynamicForm } from "@/components/dynamic-form";
+import { FloatingBackButton } from "@/components/floating-back-button";
 import {
   ScrollBarTitle,
   useBarCentreY,
@@ -31,14 +32,7 @@ import {
 } from "@/components/floating-title";
 import { InkContext } from "@/components/form-ink";
 import { EntryBackToolbar } from "@/components/header-back-button";
-import {
-  ActionButton,
-  AndroidDetailHeader,
-  InfoRow,
-  Section,
-  Separator,
-  useAndroidDetailHeaderInset,
-} from "@/components/native-ui";
+import { ActionButton, InfoRow, Section, Separator } from "@/components/native-ui";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProjectGithubLink } from "@/components/project-github";
@@ -107,11 +101,9 @@ export function ProjectDetailScreen({
   const [error, setError] = useState<Error | null>(null);
   const [epoch, setEpoch] = useState(0);
   const navigation = useNavigation();
-  const { t: tr } = useLocale();
   const router = useRouter();
   // Android draws its own header (same as the activity detail) around the screen body.
   const androidHeader = process.env.EXPO_OS === "android" && !embedded;
-  const androidHeaderInset = useAndroidDetailHeaderInset();
   useLayoutEffect(() => {
     if (androidHeader) navigation.setOptions({ headerShown: false });
   }, [androidHeader, navigation]);
@@ -196,13 +188,18 @@ export function ProjectDetailScreen({
     );
   return (
     <>
-      <AndroidDetailHeader
-        title={project?.name ?? tr("projectFields")}
-        onBack={() => safeBack(router, gallery ? "/projects/gallery" : "/(tabs)/queue")}
+      <FloatingBackButton
+        onPress={() => safeBack(router, gallery ? "/projects/gallery" : "/(tabs)/queue")}
       />
-      <View style={{ flex: 1, paddingTop: androidHeaderInset }}>{body}</View>
+      <View style={{ flex: 1 }}>{body}</View>
     </>
   );
+}
+
+/** Android's page has no system bar: the wash runs under the status bar and this clears the floating back button. */
+function useAndroidBarClearance(): number {
+  const insets = useSafeAreaInsets();
+  return process.env.EXPO_OS === "android" ? insets.top + 44 : 0;
 }
 
 /**
@@ -270,6 +267,7 @@ export function ProjectReadView({
   const projectHero = useProjectHero(project.files);
   const { progress, ref: nameRef, update: revealTitle } = useNameReveal(useBarCentreY());
   const largeTitle = useLargeTitleFade(progress);
+  const barClearance = useAndroidBarClearance();
   return (
     <>
       <ScrollEdgeMarker hideEdges={titleHeader}>
@@ -298,7 +296,7 @@ export function ProjectReadView({
             paddingVertical: 16,
             ...readable.content,
             paddingBottom: 32,
-            paddingTop: titleHeader ? Math.max(16, headerHeight - 52) : 16,
+            paddingTop: titleHeader ? Math.max(16, headerHeight - 52) : barClearance + 16,
           }}
           style={{ backgroundColor: colors.background }}
         >
@@ -749,6 +747,7 @@ export function ProjectEditor({
   const [refreshing, setRefreshing] = useState(false);
   const { progress, ref: nameRef, update: revealTitle } = useNameReveal(useBarCentreY());
   const largeTitle = useLargeTitleFade(progress);
+  const barClearance = useAndroidBarClearance();
   async function pullRefresh() {
     setRefreshing(true);
     setError(null);
@@ -847,6 +846,7 @@ export function ProjectEditor({
             contentContainerStyle={{
               paddingVertical: 16,
               paddingBottom: Math.max(32, insets.bottom + 16),
+              paddingTop: barClearance + 16,
             }}
           >
             <ProjectHero {...projectHero} tone={state.tone} />

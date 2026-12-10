@@ -24,7 +24,7 @@ import Animated, {
   useReducedMotion,
 } from "react-native-reanimated";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
-import { MenuPopover, useMenuPopover } from "@/components/app-menu";
+import { MenuPopover, type MenuPopoverItem, useMenuPopover } from "@/components/app-menu";
 import { useInk } from "@/components/form-ink";
 import {
   GlassView,
@@ -918,7 +918,7 @@ export function AndroidFilterMenu({
   closeOnSelect = true,
 }: {
   accessibilityLabel: string;
-  items: Array<{ id: string; label: string; selected: boolean; section?: string }>;
+  items: MenuPopoverItem[];
   onSelect: (id: string) => void;
   children?: ReactNode;
   align?: "left" | "right";
@@ -958,7 +958,7 @@ export function AndroidFilterMenu({
         onClose={close}
         onSelect={(id) => {
           onSelect(id);
-          if (closeOnSelect) close();
+          if (closeOnSelect || items.find((item) => item.id === id)?.closes) close();
         }}
       />
     </>
@@ -1208,5 +1208,73 @@ export function EmptyState({
       ) : null}
       {action}
     </View>
+  );
+}
+
+/**
+ * The prominent labelled action of a page's bar on Android, where iOS draws a native toolbar
+ * button (Claim, Mark resolved): a filled pill that sits where the system's header actions do.
+ */
+export function AndroidHeaderButton({
+  label,
+  busy = false,
+  disabled = false,
+  menu,
+  onSelect,
+  onPress,
+}: {
+  label: string;
+  busy?: boolean;
+  disabled?: boolean;
+  /** Choices (or the confirmation) the press opens instead of acting at once. */
+  menu?: MenuPopoverItem[];
+  onSelect?: (id: string) => void;
+  onPress?: () => void;
+}) {
+  const { trigger, visible, anchor, open, close } = useMenuPopover();
+  return (
+    <>
+      <View ref={trigger} collapsable={false}>
+        <PressableFeedback
+          accessibilityLabel={label}
+          accessibilityRole="button"
+          accessibilityState={{ busy, disabled, expanded: menu ? visible : undefined }}
+          disabled={disabled || busy}
+          onPress={menu ? open : onPress}
+          style={{
+            alignItems: "center",
+            backgroundColor: colors.primaryAction,
+            borderRadius: radius.full,
+            justifyContent: "center",
+            minHeight: 44,
+            opacity: disabled ? 0.45 : 1,
+            paddingHorizontal: space.lg,
+          }}
+        >
+          {busy ? (
+            <AppActivityIndicator color={colors.primaryActionText} />
+          ) : (
+            <Text
+              numberOfLines={1}
+              style={{ ...type.callout, color: colors.primaryActionText, fontWeight: "600" }}
+            >
+              {label}
+            </Text>
+          )}
+        </PressableFeedback>
+      </View>
+      {menu ? (
+        <MenuPopover
+          visible={visible}
+          anchor={anchor}
+          items={menu}
+          onSelect={(id) => {
+            close();
+            onSelect?.(id);
+          }}
+          onClose={close}
+        />
+      ) : null}
+    </>
   );
 }

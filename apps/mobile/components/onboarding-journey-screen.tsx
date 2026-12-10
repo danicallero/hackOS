@@ -169,6 +169,10 @@ export default function OnboardingJourneyScreen() {
 
   const step = queue && index >= 0 ? queue[index] : null;
   const data = useStepData(queue, step);
+  // A step with phases of its own reports how far through them the person is.
+  const [phaseFraction, setPhaseFraction] = useState<number | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each step starts its bar over.
+  useEffect(() => setPhaseFraction(null), [step]);
   const [forward, setForward] = useState(true);
 
   function next() {
@@ -198,7 +202,10 @@ export default function OnboardingJourneyScreen() {
       : undefined,
     symbol: step ? ICONS[step] : ("sparkles" as const),
     title: step ? t(TITLES[step]) : t("onboardingTitle"),
-    progress: step && queue ? <Progress count={queue.length} index={index} /> : null,
+    progress:
+      step && queue ? (
+        <Progress count={queue.length} index={index} fraction={phaseFraction ?? 1} />
+      ) : null,
   };
 
   return (
@@ -223,29 +230,33 @@ export default function OnboardingJourneyScreen() {
       <InkContext.Provider value={BACKDROP_INK}>
         <SortableScrollLock.Provider value={setDragging}>
           <PageContext.Provider value={page}>
-            {!queue ? (
-              <StepPage
-                actions={
-                  <Dock links={[{ label: t("onboardingLater"), onPress: () => router.back() }]} />
-                }
-              >
-                <RequestFeedback loading={!error} error={error} onRetry={() => void load()} />
-              </StepPage>
-            ) : step ? (
-              <StepBody key={step} step={step} onDone={next} onLeave={() => router.back()} />
-            ) : (
-              <Intro
-                steps={queue}
-                onStart={() => (queue.length ? setIndex(0) : router.back())}
-                onLater={() => router.back()}
-              />
-            )}
+            <PhaseFractionContext.Provider value={setPhaseFraction}>
+              {!queue ? (
+                <StepPage
+                  actions={
+                    <Dock links={[{ label: t("onboardingLater"), onPress: () => router.back() }]} />
+                  }
+                >
+                  <RequestFeedback loading={!error} error={error} onRetry={() => void load()} />
+                </StepPage>
+              ) : step ? (
+                <StepBody key={step} step={step} onDone={next} onLeave={() => router.back()} />
+              ) : (
+                <Intro
+                  steps={queue}
+                  onStart={() => (queue.length ? setIndex(0) : router.back())}
+                  onLater={() => router.back()}
+                />
+              )}
+            </PhaseFractionContext.Provider>
           </PageContext.Provider>
         </SortableScrollLock.Provider>
       </InkContext.Provider>
     </View>
   );
 }
+
+const PhaseFractionContext = createContext<(fraction: number | null) => void>(() => {});
 
 const PageContext = createContext<{
   dragging: boolean;
@@ -286,7 +297,7 @@ function useStepData(queue: JourneyStep[] | null, step: JourneyStep | null) {
     void (async () => {
       if (!onNotifications && (await Notifications.getPermissionsAsync()).status !== "granted")
         return;
-      await registerForPushNotifications(meId).catch(() => undefined);
+      await registerForPushNotifications(meId, { prompt: onNotifications }).catch(() => undefined);
       await loadPreferences();
       setDeviceChecked(true);
     })();
@@ -422,30 +433,35 @@ function StepPage({
   );
 }
 
-function Progress({ count, index }: { count: number; index: number }) {
+function Progress({ count, index, fraction }: { count: number; index: number; fraction: number }) {
   const { t } = useLocale();
   return (
     <View
       accessibilityLabel={t("onboardingStepOf", { n: String(index + 1), total: String(count) })}
-      style={{ gap: space.sm }}
+      accessible
+      style={{ flexDirection: "row", gap: space.sm }}
     >
-      <Text style={{ ...type.footnote, color: BACKDROP_INK.secondaryLabel }}>
-        {t("onboardingStepOf", { n: String(index + 1), total: String(count) })}
-      </Text>
-      <View style={{ flexDirection: "row", gap: space.sm }}>
-        {Array.from({ length: count }, (_, position) => (
+      {Array.from({ length: count }, (_, position) => (
+        <View
+          // biome-ignore lint/suspicious/noArrayIndexKey: fixed-length segments, no reordering.
+          key={position}
+          style={{
+            backgroundColor: colors.onBackdropSeparator,
+            borderRadius: radius.full,
+            flex: 1,
+            height: 5,
+            overflow: "hidden",
+          }}
+        >
           <View
-            // biome-ignore lint/suspicious/noArrayIndexKey: fixed-length segments, no reordering.
-            key={position}
             style={{
-              backgroundColor: position <= index ? colors.onBackdrop : colors.onBackdropSeparator,
-              borderRadius: radius.full,
-              flex: 1,
+              backgroundColor: colors.onBackdrop,
               height: 5,
+              width: `${position < index ? 100 : position === index ? fraction * 100 : 0}%`,
             }}
           />
-        ))}
-      </View>
+        </View>
+      ))}
     </View>
   );
 }
@@ -956,6 +972,16 @@ function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => v
   useEffect(() => {
     if (ready && phase === null) setPhase(phoneAlerts ? "phone" : "email");
   }, [ready, phase, phoneAlerts]);
+  const reportPhase = useContext(PhaseFractionContext);
+  useEffect(() => {
+    if (phase === null) return;
+    const phases = [
+      ...(phoneAlerts ? ["phone"] : []),
+      ...(phoneAlerts && liveActivitiesAvailable ? ["live"] : []),
+      "email",
+    ];
+    reportPhase((phases.indexOf(phase) + 1) / phases.length);
+  }, [phase, phoneAlerts, liveActivitiesAvailable, reportPhase]);
   const labels = {
     queue: t("queueCalls"),
     schedule: t("notificationsActivityReminders"),

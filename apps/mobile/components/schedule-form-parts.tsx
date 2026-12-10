@@ -22,8 +22,8 @@ import {
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type MenuAction, MenuView } from "@/components/app-menu";
-import { SheetModal } from "@/components/app-sheet";
-import { BACKDROP_INK, InkContext, useInk } from "@/components/form-ink";
+import { SheetModal, useSheetScroll } from "@/components/app-sheet";
+import { BACKDROP_INK, HeaderBackdropContext, InkContext, useInk } from "@/components/form-ink";
 import { IMMERSIVE_HEADER_BAND, ImmersiveHeader } from "@/components/form-modal-sections";
 import { GlassView } from "@/components/glass-view";
 import { MarkdownText } from "@/components/markdown-text";
@@ -370,7 +370,7 @@ export function OptionSheet({
     return <NativeFormSheet route="/glass-sheet" content={body} onClose={onClose} />;
   }
   return (
-    <SheetModal animationType="slide" onRequestClose={onClose} visible>
+    <SheetModal animationType="slide" onRequestClose={onClose} resizable visible>
       <GestureHandlerRootView style={{ backgroundColor: colors.background, flex: 1 }}>
         {body}
       </GestureHandlerRootView>
@@ -466,15 +466,17 @@ export function EditorScreen({
 }) {
   const body = (
     <InkContext.Provider value={BACKDROP_INK}>
-      {ambient}
-      {children}
+      <HeaderBackdropContext.Provider value={ambient}>
+        {ambient}
+        {children}
+      </HeaderBackdropContext.Provider>
     </InkContext.Provider>
   );
   if (process.env.EXPO_OS === "ios") {
     return <NativeFormSheet route="/form-screen" content={body} onClose={onClose} />;
   }
   return (
-    <SheetModal animationType="slide" onRequestClose={onClose} visible>
+    <SheetModal animationType="slide" fullScreen onRequestClose={onClose} visible>
       <View style={{ backgroundColor: colors.background, flex: 1 }}>{body}</View>
     </SheetModal>
   );
@@ -500,11 +502,13 @@ function OptionSheetBody({
   const insets = useSafeAreaInsets();
   const confirmBottom = Math.max(space.lg, insets.bottom);
   const [dragging, setDragging] = useState(false);
+  const sheetScroll = useSheetScroll();
   return (
     // iOS's form sheet only sizes a scroll view that is its first native child, with at most one
     // sibling, and draws an empty sheet otherwise: no wrapper, one overlay for what is pinned.
     <>
       <ScrollView
+        {...sheetScroll}
         keyboardShouldPersistTaps="handled"
         scrollEnabled={!dragging}
         style={{ backgroundColor: tint, flex: 1 }}

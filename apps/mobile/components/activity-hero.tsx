@@ -5,6 +5,8 @@ import {
 } from "@hackos/shared/activity-kinds";
 import MaskedView from "@react-native-masked-view/masked-view";
 import { type ColorValue, DynamicColorIOS, Platform, StyleSheet, View } from "react-native";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import { useDrift } from "@/components/auth-backdrop";
 import { SymbolView } from "@/components/symbol";
 import { activityKindSymbol } from "@/lib/activity-kind-symbol";
 
@@ -104,6 +106,15 @@ export function ActivityHero({
   showSymbol?: boolean;
 }) {
   const [a, b, c] = MESH[toActivityKind(type) ?? DEFAULT_ACTIVITY_KIND];
+  const drift = useDrift();
+  const sway = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: drift.value * 14 },
+      { translateY: drift.value * 18 },
+      { rotate: `${drift.value * 4 - 14}deg` },
+      { scale: 1 + drift.value * 0.03 },
+    ],
+  }));
   const strength = dark ? 0.5 : 0.62;
   const blob = (rgb: string, size: number, at: string, alpha = strength) =>
     `radial-gradient(circle ${size}px at ${at}, rgba(${rgb}, ${alpha}) 0%, rgba(${rgb}, 0) 100%)`;
@@ -138,21 +149,14 @@ export function ActivityHero({
           ]}
         />
         {showSymbol ? (
-          <View
-            style={{
-              position: "absolute",
-              right: -8,
-              top: 360,
-              transform: [{ rotate: "-14deg" }],
-            }}
-          >
+          <Animated.View style={[{ position: "absolute", right: -8, top: 360 }, sway]}>
             <SymbolView
               accessible={false}
               name={activityKindSymbol(type)}
               size={300}
               tintColor={dark ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.45)"}
             />
-          </View>
+          </Animated.View>
         ) : null}
       </MaskedView>
     </View>

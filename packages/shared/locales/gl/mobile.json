@@ -1020,6 +1020,7 @@
   "challengePrizes": "Premios",
   "challengeCompany": "Empresa",
   "challengeProjects": "Proxectos",
+  "challengeOpenGallery": "Abrir galería",
   "challengeNotFound": "Reto non dispoñible",
   "projectSend": "Enviar",
   "scanReplayExpired": "Non se sincronizou en {days} días. Rexístrao manualmente.",

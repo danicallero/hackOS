@@ -1020,6 +1020,7 @@
   "challengePrizes": "Prizes",
   "challengeCompany": "Company",
   "challengeProjects": "Projects",
+  "challengeOpenGallery": "Open gallery",
   "challengeNotFound": "Challenge not available",
   "projectSend": "Send",
   "scanReplayExpired": "Not synced within {days} days. Log it manually.",

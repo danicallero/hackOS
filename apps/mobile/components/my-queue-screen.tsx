@@ -52,7 +52,6 @@ function without(set: Set<number>, id: number | undefined) {
 export default function QueueScreen({
   contentTopInset,
   helpRequest = 0,
-  onOpen,
   onAtTop,
   onHelpConsumed,
 }: {
@@ -61,7 +60,6 @@ export default function QueueScreen({
   /** A counter the overlay's help circle bumps to reopen the tutorial. */
   helpRequest?: number;
   onHelpConsumed?: () => void;
-  onOpen: (entry: QueueEntry) => void;
   /** Whether the list rests at its top, where a pull down closes the overlay instead of scrolling. */
   onAtTop?: (atTop: boolean) => void;
 }) {
@@ -148,7 +146,6 @@ export default function QueueScreen({
   );
   const cards = items.filter(({ step }) => QUEUE_CARD_STEPS.includes(step));
   const rows = items.filter(({ step }) => !QUEUE_CARD_STEPS.includes(step));
-  const open = (entry: QueueEntry) => () => onOpen(entry);
 
   const empty = data !== null && data.length === 0;
   return (
@@ -194,14 +191,14 @@ export default function QueueScreen({
         {cards.length > 0 ? (
           <View style={{ gap: space.md }}>
             {cards.map(({ entry, step }) => (
-              <QueueRow key={entry.entryId} item={entry} step={step} onPress={open(entry)} />
+              <QueueRow key={entry.entryId} item={entry} step={step} />
             ))}
           </View>
         ) : null}
         {rows.length > 0 ? (
           <RowList>
             {rows.map(({ entry, step }) => (
-              <QueueRow key={entry.entryId} item={entry} step={step} onPress={open(entry)} />
+              <QueueRow key={entry.entryId} item={entry} step={step} />
             ))}
           </RowList>
         ) : null}
@@ -220,18 +217,10 @@ export function QueueReveal({
   reveal: RevealController;
   toolbar?: { edge: "left" | "right"; trailing?: number };
 }) {
-  const router = useRouter();
+  const _router = useRouter();
   const { t } = useLocale();
   const [helpRequest, setHelpRequest] = useState(0);
   const [atTop, setAtTop] = useState(true);
-  const { close } = reveal;
-  const open = useCallback(
-    (entry: QueueEntry) => {
-      close();
-      router.push(`/projects/${entry.repoId}`);
-    },
-    [close, router],
-  );
   return (
     <RevealOverlay
       reveal={reveal}
@@ -255,7 +244,6 @@ export function QueueReveal({
           contentTopInset={contentTopInset}
           helpRequest={helpRequest}
           onHelpConsumed={() => setHelpRequest(0)}
-          onOpen={open}
           onAtTop={setAtTop}
         />
       )}

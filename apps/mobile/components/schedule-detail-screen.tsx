@@ -456,7 +456,12 @@ export function ScheduleDetailScreen({
     return [
       {
         ...base,
-        icon: staffItem ? "person.badge.key" : "person.crop.circle",
+        // Android's symbol table maps only the filled badge.
+        icon: staffItem
+          ? process.env.EXPO_OS === "android"
+            ? "person.badge.key.fill"
+            : "person.badge.key"
+          : "person.crop.circle",
         label: t(staffItem ? "scheduleStaffAction" : "scheduleContactAction"),
         onPress: () => setStaffOpen(true),
       },

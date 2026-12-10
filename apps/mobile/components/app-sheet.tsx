@@ -1,11 +1,16 @@
-import { type ComponentProps, type ReactNode, useRef } from "react";
+import { type ComponentProps, createContext, type ReactNode, useContext, useRef } from "react";
 import {
   Animated,
+  type GestureResponderEvent,
   KeyboardAvoidingView,
   Modal,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   PanResponder,
   Platform,
   Pressable,
+  ScrollView,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -16,6 +21,9 @@ type SheetModalProps = Omit<ComponentProps<typeof Modal>, "presentationStyle" | 
 
 /** Gap between the status bar and the sheet's top edge (UIKit shows the page behind). */
 const TOP_GAP = space.sm;
+
+/** True inside the Android sheet, which already draws the grabber. */
+export const SheetGrabberDrawnContext = createContext(false);
 
 /** The drag handle that signals a bottom card can be pulled down: 36 x 5 pt, 5 pt from the top. */
 export function SheetGrabber() {
@@ -42,7 +50,21 @@ export function SheetGrabber() {
  * below the status bar. Content is the sheet's own surface, so callers no
  * longer add the status-bar inset to their headers.
  */
-export function SheetModal({ children, onRequestClose, ...rest }: SheetModalProps) {
+export function SheetModal({
+  children,
+  fullScreen = false,
+  resizable = false,
+  tint,
+  onRequestClose,
+  ...rest
+}: SheetModalProps & {
+  /** Android: a whole-screen card rising from the bottom, status bar included, as iOS's form-screen. */
+  fullScreen?: boolean;
+  /** Android: opens to roughly half the screen and drags up to full height, as iOS's sheet detents. */
+  resizable?: boolean;
+  /** The sheet's own surface, where its content paints a wash instead of the page colour. */
+  tint?: string;
+}) {
   const insets = useSafeAreaInsets();
   if (Platform.OS !== "android") {
     return (
@@ -60,7 +82,9 @@ export function SheetModal({ children, onRequestClose, ...rest }: SheetModalProp
     );
   }
   // A sheet opened from another sheet reads a zero top inset from that sheet's own provider.
-  const top = Math.max(insets.top, initialWindowMetrics?.insets.top ?? 0) + TOP_GAP;
+  const top = fullScreen
+    ? 0
+    : Math.max(insets.top, initialWindowMetrics?.insets.top ?? 0) + TOP_GAP;
   return (
     <Modal
       animationType="slide"
@@ -75,67 +99,173 @@ export function SheetModal({ children, onRequestClose, ...rest }: SheetModalProp
           onPress={onRequestClose}
           style={{ bottom: 0, left: 0, position: "absolute", right: 0, top: 0 }}
         />
-        <PullDownSheet top={top} onDismiss={onRequestClose}>
-          <ErrorToastHost />
-          {children}
+        <PullDownSheet
+          top={top}
+          square={fullScreen}
+          resizable={resizable}
+          tint={tint}
+          onDismiss={onRequestClose}
+        >
+          <SheetGrabberDrawnContext.Provider value={!fullScreen}>
+            <ErrorToastHost />
+            {children}
+          </SheetGrabberDrawnContext.Provider>
         </PullDownSheet>
       </KeyboardAvoidingView>
     </Modal>
   );
 }
 
-/** Height of the sheet's header, the strip that drags it away. */
-const DRAG_ZONE = 72;
 const DISMISS_DISTANCE = 120;
 const DISMISS_VELOCITY = 0.8;
 
-/** H55: Android has no native sheet gesture, so pulling the header down closes the sheet. */
+/** The collapsed sheet's top edge, as a share of the window height. */
+const COLLAPSED_TOP = 0.42;
+/** Height of the handle strip a resizable sheet always grabs, above its header controls. */
+const HANDLE_ZONE = 32;
+
+type SheetScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
+const SheetScrollContext = createContext<SheetScroll | null>(null);
+
+/**
+ * Scroll props for a list inside a resizable sheet: scrolling it while the sheet rests at half
+ * height first grows the sheet to full height, as iOS's `sheetExpandsWhenScrolledToEdge`.
+ * Android's native scroll view claims the touch before any parent responder can, so the sheet
+ * follows the list's offset instead of intercepting the gesture.
+ */
+export function useSheetScroll() {
+  const onScroll = useContext(SheetScrollContext);
+  return onScroll ? { onScroll, scrollEventThrottle: 16 } : {};
+}
+
+/** A ScrollView that grows its resizable sheet when scrolled; a plain one elsewhere. */
+export function SheetScrollView(props: ComponentProps<typeof ScrollView>) {
+  return <ScrollView {...useSheetScroll()} {...props} />;
+}
+
+/**
+ * H55: Android has no native sheet gesture. The handle strip (and, on a whole-screen card, the
+ * status-bar strip above its controls) drags the sheet: it is its own view over the content,
+ * because a native ScrollView underneath would otherwise take the touch. A resizable sheet rests
+ * at half height, drags up to full height and down to dismiss; its bottom stays on the screen's
+ * edge, so a Confirm button or search field stays anchored there.
+ */
 function PullDownSheet({
   children,
   top,
+  square,
+  resizable,
+  tint,
   onDismiss,
 }: {
   children: ReactNode;
   top: number;
+  square: boolean;
+  resizable: boolean;
+  tint?: string;
   onDismiss?: SheetModalProps["onRequestClose"];
 }) {
+  const windowHeight = useWindowDimensions().height;
+  const insets = useSafeAreaInsets();
+  const collapsedTop = Math.max(top, windowHeight * COLLAPSED_TOP);
   const offset = useRef(new Animated.Value(0)).current;
+  const margin = useRef(new Animated.Value(resizable ? collapsedTop : top)).current;
+  const marginNow = useRef(resizable ? collapsedTop : top);
+  const gestureStart = useRef(marginNow.current);
   const dismiss = useRef(onDismiss);
   dismiss.current = onDismiss;
+  const edges = useRef({ top, collapsedTop });
+  edges.current = { top, collapsedTop };
   const settle = () =>
     Animated.spring(offset, { toValue: 0, useNativeDriver: true, bounciness: 0 }).start();
-  const pan = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_event, { moveY, dx, dy }) =>
-        dismiss.current !== undefined &&
-        moveY - dy < top + DRAG_ZONE &&
-        dy > 8 &&
-        dy > Math.abs(dx),
-      onPanResponderMove: (_event, { dy }) => offset.setValue(Math.max(0, dy)),
-      onPanResponderRelease: (event, { dy, vy }) => {
-        if (dy > DISMISS_DISTANCE || vy > DISMISS_VELOCITY) dismiss.current?.(event);
-        // Springs back even then: the owner may keep the sheet open while it saves.
+  const snapTo = (toValue: number) => {
+    marginNow.current = toValue;
+    Animated.spring(margin, { toValue, useNativeDriver: false, bounciness: 0 }).start();
+  };
+  const drag = {
+    onPanResponderGrant: () => {
+      gestureStart.current = marginNow.current;
+    },
+    onPanResponderMove: (_event: unknown, { dy }: { dy: number }) => {
+      if (resizable) margin.setValue(Math.max(edges.current.top, gestureStart.current + dy));
+      else offset.setValue(Math.max(0, dy));
+    },
+    onPanResponderRelease: (
+      event: GestureResponderEvent,
+      { dy, vy }: { dy: number; vy: number },
+    ) => {
+      if (!resizable) {
+        if (dy > DISMISS_DISTANCE || vy > DISMISS_VELOCITY) {
+          dismiss.current?.(event);
+          // Springing back now would lift the sheet before the modal slides it out; the owner
+          // may still keep it open (saving), so it returns only after the exit animation.
+          setTimeout(settle, 450);
+          return;
+        }
         settle();
-      },
-      onPanResponderTerminate: settle,
+        return;
+      }
+      const { top: expanded, collapsedTop: collapsed } = edges.current;
+      const at = Math.max(expanded, gestureStart.current + dy);
+      // Dragged past the half-height anchor, or flung down hard from anywhere, it is dismissed.
+      const pastCollapsed = at > collapsed + DISMISS_DISTANCE;
+      const flungDown = dy > 0 && vy > DISMISS_VELOCITY * 2;
+      const wasCollapsed = gestureStart.current >= collapsed - 1;
+      if (
+        pastCollapsed ||
+        flungDown ||
+        (wasCollapsed && (dy > DISMISS_DISTANCE || vy > DISMISS_VELOCITY))
+      ) {
+        dismiss.current?.(event);
+        setTimeout(() => snapTo(collapsed), 450);
+      } else if (dy < -24 || vy < -0.5 || (vy < 0.5 && at < (expanded + collapsed) / 2)) {
+        snapTo(expanded);
+      } else snapTo(collapsed);
+    },
+    onPanResponderTerminate: () => (resizable ? snapTo(marginNow.current) : settle()),
+  };
+  const handlePan = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
+      ...drag,
     }),
   ).current;
+  const onSheetScroll = useRef<SheetScroll>((event) => {
+    if (marginNow.current > edges.current.top + 1 && event.nativeEvent.contentOffset.y > 2) {
+      snapTo(edges.current.top);
+    }
+  }).current;
   return (
-    <Animated.View
-      {...pan.panHandlers}
-      style={{
-        backgroundColor: colors.background,
-        borderCurve: "continuous",
-        borderTopLeftRadius: radius.sheet,
-        borderTopRightRadius: radius.sheet,
-        flex: 1,
-        marginTop: top,
-        overflow: "hidden",
-        transform: [{ translateY: offset }],
-      }}
-    >
-      {children}
-      <SheetGrabber />
-    </Animated.View>
+    <SheetScrollContext.Provider value={resizable ? onSheetScroll : null}>
+      <Animated.View
+        style={{
+          backgroundColor: tint ?? colors.background,
+          borderCurve: "continuous",
+          borderTopLeftRadius: square ? 0 : radius.sheet,
+          borderTopRightRadius: square ? 0 : radius.sheet,
+          flex: 1,
+          marginTop: resizable ? margin : top,
+          overflow: "hidden",
+          // The native-driven offset and the JS-driven margin cannot share one animated node.
+          ...(resizable ? null : { transform: [{ translateY: offset }] }),
+        }}
+      >
+        {children}
+        {square ? null : <SheetGrabber />}
+        <View
+          {...handlePan.panHandlers}
+          collapsable={false}
+          style={{
+            height: square ? insets.top + 18 : HANDLE_ZONE,
+            left: 0,
+            position: "absolute",
+            right: 0,
+            top: 0,
+            zIndex: 20,
+          }}
+        />
+      </Animated.View>
+    </SheetScrollContext.Provider>
   );
 }

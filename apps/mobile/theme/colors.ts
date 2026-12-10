@@ -168,6 +168,12 @@ const SPECS = {
     android: () => schemeHex("#248a3d", "#30d158"),
     web: "#248a3d",
   },
+  /** Green marks on a dark colour wash, where the light-scheme success green sinks. */
+  successOnBackdrop: {
+    ios: () => Color.ios.systemGreen,
+    android: () => "#30d158",
+    web: "#30d158",
+  },
   /** State text on the plain page: the system hues are too light for 4.5:1 on a white background. */
   successText: {
     ios: () => iosDynamic("#1e6e32", "#30d158"),

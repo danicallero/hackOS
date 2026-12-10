@@ -151,7 +151,7 @@ export function ChallengeDetailBody({
       ) : null}
       {onOpenProjects && hasProjects ? (
         <PageSection title={t("challengeProjects")}>
-          <PageRow title={t("challengeProjects")} onPress={onOpenProjects} />
+          <PageRow title={t("challengeOpenGallery")} onPress={onOpenProjects} />
         </PageSection>
       ) : null}
     </>
