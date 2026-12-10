@@ -56,7 +56,7 @@ step. The intro lists the open steps as a timeline of icon, title and purpose.
 | `rsvp` | Per-activity attendance (catering RSVP component); only while the person has an open item to answer for their kind | complete, skip, defer |
 | `notifications` | First-run email choices (`NotificationChoices`, shared with the entry dialog) | complete, skip, defer |
 | `share` | `SocialSharing` card | complete, skip |
-| `completion` | Confetti and the closing line only when nothing is left open (nothing under `prefers-reduced-motion`), the entrance ticket QR with its Wallet buttons beside the mobile app (official store badges and a direct APK download, `APP_STORE_LINKS`), one button per step still open, a pointer to My profile | complete |
+| `completion` | Confetti and the closing line only when nothing is left open (nothing under `prefers-reduced-motion`), the entrance ticket QR with its Wallet buttons beside the mobile app (official store badges and a direct APK download, `APP_STORE_LINKS`; the account menu's "Get the app" submenu keeps the same links after onboarding), one button per step still open, a pointer to My profile | complete |
 
 - **Resumable.** The step shown is `?step=` when valid, otherwise the first
   pending step. After a decision the flow re-reads the server state and moves to
