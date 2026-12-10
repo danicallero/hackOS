@@ -1294,10 +1294,11 @@
   "helpSort": "Sort",
   "helpSortNewest": "Newest",
   "helpSortOldest": "Oldest",
-  "helpSortQueue": "Queue order",
+  "helpSortQueue": "Arrival order",
   "helpSortChallenge": "By challenge",
   "helpFilterStatus": "Status",
-  "helpFilterMineOnly": "Only assigned or closed by me",
+  "helpFilterMineOnly": "Only mine",
+  "helpFilterShow": "Show",
   "helpPosition": "Position",
   "networkingPreviewExit": "Exit preview"
 }

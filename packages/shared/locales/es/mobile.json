@@ -1294,10 +1294,11 @@
   "helpSort": "Ordenar",
   "helpSortNewest": "Más recientes",
   "helpSortOldest": "Más antiguas",
-  "helpSortQueue": "Orden de la cola",
+  "helpSortQueue": "Orden de llegada",
   "helpSortChallenge": "Por reto",
   "helpFilterStatus": "Estado",
-  "helpFilterMineOnly": "Solo asignadas o cerradas por mí",
+  "helpFilterMineOnly": "Solo las mías",
+  "helpFilterShow": "Mostrar",
   "helpPosition": "Posición",
   "networkingPreviewExit": "Salir de la vista previa"
 }

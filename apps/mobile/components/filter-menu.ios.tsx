@@ -1,5 +1,5 @@
-import { Host, Menu, RNHostView, Section, Toggle } from "@expo/ui/swift-ui";
-import { menuActionDismissBehavior } from "@expo/ui/swift-ui/modifiers";
+import { Host, Label, Menu, Picker, RNHostView, Section, Toggle } from "@expo/ui/swift-ui";
+import { menuActionDismissBehavior, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { View } from "react-native";
 import type { FilterMenuProps } from "@/components/filter-menu";
 import { GlassView } from "@/components/glass-view";
@@ -33,6 +33,44 @@ export function FilterMenu({
         modifiers={[menuActionDismissBehavior("disabled")]}
       />
     ));
+  const renderSection = (section: (typeof sections)[number]) => {
+    const choices = section.items.every((item) => item.choice);
+    if (choices) {
+      const selected = section.items.find((item) => item.selected);
+      return (
+        <Picker
+          key={section.title ?? "choice"}
+          label={section.title}
+          selection={selected?.id}
+          onSelectionChange={(id: string) => onSelect(id)}
+          modifiers={[pickerStyle("palette"), menuActionDismissBehavior("disabled")]}
+        >
+          {section.items.map((item) => (
+            <Label
+              key={item.id}
+              title={item.label}
+              systemImage={typeof item.icon === "string" ? item.icon : undefined}
+              modifiers={[tag(item.id)]}
+            />
+          ))}
+        </Picker>
+      );
+    }
+    if (section.items.every((item) => item.nested) && section.title) {
+      return (
+        <Menu key={section.title} label={section.title}>
+          {renderItems(section.items)}
+        </Menu>
+      );
+    }
+    return section.title ? (
+      <Section key={section.title} title={section.title}>
+        {renderItems(section.items)}
+      </Section>
+    ) : (
+      <Section key="ungrouped">{renderItems(section.items)}</Section>
+    );
+  };
   const content = (
     <View style={{ width: 48, height: 48 }}>
       <Host
@@ -64,15 +102,7 @@ export function FilterMenu({
             </RNHostView>
           }
         >
-          {sections.map((section) =>
-            section.title ? (
-              <Section key={section.title} title={section.title}>
-                {renderItems(section.items)}
-              </Section>
-            ) : (
-              <Section key="ungrouped">{renderItems(section.items)}</Section>
-            ),
-          )}
+          {sections.map(renderSection)}
         </Menu>
       </Host>
     </View>

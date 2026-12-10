@@ -37,6 +37,7 @@ const ANDROID_SYMBOL_NAMES = {
   viewfinder: "center_focus_weak",
   "arrow.clockwise": "refresh",
   "arrow.down": "arrow_downward",
+  "arrow.up": "arrow_upward",
   "arrow.down.circle": "arrow_circle_down",
   "arrow.left.to.line": "first_page",
   "arrow.right.to.line": "last_page",

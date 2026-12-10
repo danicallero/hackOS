@@ -22,6 +22,13 @@ import { HELP_STATUS } from "./rows";
 /** The segmented control: 44 pt segments inside a 2 pt frame. */
 const SWITCHER_HEIGHT = 48;
 
+const SORT_ICON = {
+  queue: "list.number",
+  newest: "arrow.down",
+  oldest: "arrow.up",
+  challenge: "flag",
+} as const;
+
 type RequestView = "help" | "mine";
 const MINE_PATH = "/api/helpdesk/requests/mine";
 const OPEN_PATH = "/api/helpdesk/inbox?scope=open";
@@ -137,8 +144,9 @@ export function HelpDeskScreen() {
     ...sortLabels.map(([value, key]) => ({
       id: `sort:${value}`,
       label: t(key),
-      icon: value === "challenge" ? ("flag" as const) : ("clock" as const),
+      icon: SORT_ICON[value ?? "queue"],
       section: t("helpSort"),
+      choice: true,
       selected: sort === value,
       onPress: () => update({ sort: value }),
     })),
@@ -147,6 +155,7 @@ export function HelpDeskScreen() {
       label: t(HELP_STATUS[status].label),
       icon: HELP_STATUS[status].icon,
       section: t("helpFilterStatus"),
+      nested: true,
       selected: statuses.includes(status),
       onPress: () => update({ statuses: toggle(statuses, status) }),
     })),
@@ -156,7 +165,7 @@ export function HelpDeskScreen() {
             id: "mineOnly",
             label: t("helpFilterMineOnly"),
             icon: "person" as const,
-            section: t("scheduleFilter"),
+            section: t("helpFilterShow"),
             selected: mineOnly,
             onPress: () => update({ mineOnly: !mineOnly }),
           },
@@ -167,6 +176,7 @@ export function HelpDeskScreen() {
       label: challenge.name,
       icon: "flag" as const,
       section: t("helpChallenge"),
+      nested: true,
       selected: challengeIds.includes(challenge.id),
       onPress: () => update({ challengeIds: toggle(challengeIds, challenge.id) }),
     })),
@@ -204,14 +214,18 @@ export function HelpDeskScreen() {
           ? {
               label: t("scheduleFilter"),
               active: filtering || sort !== defaultHelpListPrefs(view ?? "mine").sort,
-              items: entries.map(({ id, label, icon, section, selected, onPress }) => ({
-                id,
-                title: label,
-                icon,
-                section,
-                selected,
-                onPress,
-              })),
+              items: entries.map(
+                ({ id, label, icon, section, selected, choice, nested, onPress }) => ({
+                  id,
+                  title: label,
+                  icon,
+                  section,
+                  selected,
+                  choice,
+                  nested,
+                  onPress,
+                }),
+              ),
             }
           : undefined
       }
