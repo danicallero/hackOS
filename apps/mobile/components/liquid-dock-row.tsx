@@ -1,21 +1,17 @@
-import { useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { useEffect } from "react";
+import { Text, View } from "react-native";
 import Animated, {
   interpolate,
   type SharedValue,
-  useAnimatedProps,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withSpring,
 } from "react-native-reanimated";
-import Svg, { Path } from "react-native-svg";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { colors, space, type } from "@/theme";
-
-const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 const HEIGHT = 54;
 const RADIUS = HEIGHT / 2;
@@ -24,29 +20,6 @@ const GAP = 8;
 const SPLIT = HEIGHT + GAP;
 /** Width of the quieter second answer, between back and the main one. */
 const ASIDE = 104;
-/** Where the neck between the two starts to thin. */
-const PINCH_FROM = 24;
-const PINCH_TO = SPLIT - 2;
-
-function disc(x: number) {
-  "worklet";
-  return `M${x} ${RADIUS}a${RADIUS} ${RADIUS} 0 1 1 ${HEIGHT} 0a${RADIUS} ${RADIUS} 0 1 1 ${-HEIGHT} 0Z`;
-}
-
-/** The drop's outline for a capsule starting at `x`: the disc left behind, the capsule and the neck. */
-function drop(x: number, width: number, apart: number) {
-  "worklet";
-  const end = width - RADIUS;
-  let path = `M${x + RADIUS} 0H${end}a${RADIUS} ${RADIUS} 0 0 1 0 ${HEIGHT}H${x + RADIUS}a${RADIUS} ${RADIUS} 0 0 1 0 ${-HEIGHT}Z`;
-  if (apart < 0.01) return path;
-  path += disc(0);
-  const pinch = Math.max(0, (x - PINCH_FROM) / (PINCH_TO - PINCH_FROM));
-  if (pinch >= 1) return path;
-  const middle = (HEIGHT + x) / 2;
-  const waist = HEIGHT * pinch;
-  return `${path}M${RADIUS} 0Q${middle} ${waist} ${x + RADIUS} 0V${HEIGHT}Q${middle} ${HEIGHT - waist} ${RADIUS} ${HEIGHT}Z`;
-}
-
 /**
  * H4: "back" and the answer as one drop of liquid. The back button pinches off the capsule's left
  * end and flows back into it. `split` belongs to the screen, so the motion carries across steps.
@@ -63,7 +36,6 @@ export function LiquidDockRow({
   primary: { label: string; onPress: () => void; disabled?: boolean; busy?: boolean };
 }) {
   const reducedMotion = useReducedMotion();
-  const [width, setWidth] = useState(0);
   const apart = Boolean(back);
 
   useEffect(() => {
@@ -86,13 +58,18 @@ export function LiquidDockRow({
       Math.max(0, Math.min(1, aside.value)) * (ASIDE + GAP)
     );
   };
-  const shape = useAnimatedProps(() => ({ d: drop(start(), width, split.value) }));
   const restSecond = apart ? SPLIT : 0;
   // Keep the touch target and its label centred in the moving capsule, including
   // while the back or secondary button separates from it.
   const primaryPosition = useAnimatedStyle(() => ({
     left: start(),
-    width: Math.max(0, width - start()),
+  }));
+  const backBackground = useAnimatedStyle(() => ({
+    opacity: interpolate(split.value, [0, 0.15], [0, 1], "clamp"),
+  }));
+  const bridge = useAnimatedStyle(() => ({
+    opacity: interpolate(split.value, [0, 0.3, 0.95], [0, 1, 0], "clamp"),
+    transform: [{ scaleY: interpolate(split.value, [0, 1], [1, 0], "clamp") }],
   }));
   const second = useAnimatedStyle(() => ({
     opacity: aside.value,
@@ -104,12 +81,36 @@ export function LiquidDockRow({
   const ink = colors.onBackdropInverse;
 
   return (
-    <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={{ height: HEIGHT }}>
-      {width > 0 ? (
-        <Svg pointerEvents="none" width={width} height={HEIGHT} style={StyleSheet.absoluteFill}>
-          <AnimatedPath animatedProps={shape} fill={colors.onBackdrop as string} />
-        </Svg>
-      ) : null}
+    <View style={{ height: HEIGHT }}>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          {
+            position: "absolute",
+            left: 0,
+            top: 0,
+            width: HEIGHT,
+            height: HEIGHT,
+            borderRadius: RADIUS,
+            backgroundColor: colors.onBackdrop,
+          },
+          backBackground,
+        ]}
+      />
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          {
+            position: "absolute",
+            left: RADIUS,
+            top: 0,
+            width: SPLIT,
+            height: HEIGHT,
+            backgroundColor: colors.onBackdrop,
+          },
+          bridge,
+        ]}
+      />
       {secondary ? (
         <View style={{ left: restSecond, position: "absolute", top: 0, width: ASIDE }}>
           <Animated.View style={second}>
@@ -144,7 +145,18 @@ export function LiquidDockRow({
           </Animated.View>
         </View>
       ) : null}
-      <Animated.View style={[{ height: HEIGHT, position: "absolute", top: 0 }, primaryPosition]}>
+      <Animated.View
+        style={[
+          {
+            height: HEIGHT,
+            position: "absolute",
+            top: 0,
+            right: 0,
+            left: (apart ? SPLIT : 0) + (secondary ? ASIDE + GAP : 0),
+          },
+          primaryPosition,
+        ]}
+      >
         <PressableFeedback
           accessibilityLabel={primary.label}
           accessibilityRole="button"
