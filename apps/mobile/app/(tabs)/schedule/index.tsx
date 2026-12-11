@@ -62,6 +62,7 @@ import {
 } from "@/components/schedule-timeline";
 import { ScrollEdgeContainer } from "@/components/scroll-edge-container";
 import { SearchField } from "@/components/searchable-picker";
+import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { StaleDataBanner } from "@/components/stale-data-banner";
 import { SymbolView } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
@@ -235,7 +236,8 @@ export default function ScheduleScreen() {
   const { data, loading, error, staleSince, load, loadIfStale, setData } = useCachedApi(
     "schedule",
     fetchPublicSchedule,
-    { pollMs: SCHEDULE_POLL_MS, pollWhen: whileFocused },
+    // The stored agenda renders at once; the server read replaces it in place (H4).
+    { cacheFirst: true, pollMs: SCHEDULE_POLL_MS, pollWhen: whileFocused },
   );
   // Schedule edits arrive over the payload-free stream; the poll is only a
   // backup while that stream is disconnected.
@@ -882,7 +884,10 @@ export default function ScheduleScreen() {
                       }}
                       ListEmptyComponent={
                         loading ? (
-                          <RequestFeedback loading />
+                          <ScheduleSkeleton
+                            paddingHorizontal={listRowPadding}
+                            timeWidth={timeWidth}
+                          />
                         ) : error ? (
                           <RequestFeedback error={error} onRetry={() => void load()} />
                         ) : items.length > 0 ? (
@@ -1265,6 +1270,33 @@ const ScheduleSelectionContext = createContext<{
 
 /** Keeps localized 12-hour labels and their meridiem on one line. */
 const TIME_WIDTH = 62;
+
+/** Placeholder rows shaped like the timeline while no stored agenda exists to show. */
+function ScheduleSkeleton({
+  paddingHorizontal,
+  timeWidth,
+}: {
+  paddingHorizontal: number;
+  timeWidth: number;
+}) {
+  return (
+    <SkeletonGroup testID="schedule-skeleton">
+      {(["72%", "54%", "64%", "48%", "68%", "58%"] as const).map((width, index) => (
+        <View
+          // biome-ignore lint/suspicious/noArrayIndexKey: static placeholder rows
+          key={index}
+          style={{ flexDirection: "row", gap: 12, paddingHorizontal }}
+        >
+          <SkeletonBar width={timeWidth - 12} />
+          <View style={{ flex: 1, gap: 8 }}>
+            <SkeletonBar width={width} />
+            <SkeletonBar width="38%" height={13} />
+          </View>
+        </View>
+      ))}
+    </SkeletonGroup>
+  );
+}
 const BELL_SIZE = 44;
 const ROW_CHROME_WIDTH = TIME_WIDTH + TIMELINE_NODE + 2 * space.sm + 2 * space.md + BELL_SIZE;
 

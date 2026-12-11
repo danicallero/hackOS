@@ -28,7 +28,10 @@ jest.mock("./offline-cache", () => ({
 
 jest.mock("expo-network", () => ({
   addNetworkStateListener: jest.fn(() => ({ remove: () => {} })),
+  getNetworkStateAsync: jest.fn(() => Promise.resolve({ isConnected: true })),
 }));
+
+import * as Network from "expo-network";
 
 import { ApiError, apiFetch, getCurrentSessionCookie } from "./api";
 import { clearProfileSeeds, personSeed, seedPeople } from "./profile-seed";
@@ -269,6 +272,21 @@ describe("useMe offline fallback", () => {
     expect(result.current.me).toEqual({ id: 1, capabilities: ["accredit:scan"] });
     expect(result.current.offline).toBe(true);
     expect(result.current.staleSince).toBe("2025-12-01T00:00:00.000Z");
+  });
+
+  it("opens the cached profile on its own when the device has no connectivity", async () => {
+    mockCacheStore.set(profileCacheKeyForSession("session=staff-a"), {
+      data: { id: 1, capabilities: [] },
+      updatedAt: "2025-12-01T00:00:00.000Z",
+    });
+    (Network.getNetworkStateAsync as jest.Mock).mockResolvedValueOnce({ isConnected: false });
+    mockApiFetch.mockReturnValue(new Promise(() => {}));
+
+    const { result } = await renderHook(() => useMe(true));
+
+    await waitFor(() => expect(result.current.offline).toBe(true));
+    expect(result.current.me).toEqual({ id: 1, capabilities: [] });
+    expect(result.current.loading).toBe(false);
   });
 
   it("clears the cached profile on a confirmed 401 instead of falling back to it", async () => {

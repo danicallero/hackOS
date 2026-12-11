@@ -139,6 +139,21 @@ export function useMe(enabled = true) {
     setLoading(false);
   }, []);
 
+  // A launch with no connectivity opens the cached profile (and so the Schedule tab) at once:
+  // waiting for the profile request to time out strands the user on the restoring screen (H4, H54).
+  useEffect(() => {
+    if (!enabled || !offlineEntryAvailable) return;
+    let active = true;
+    void Network.getNetworkStateAsync()
+      .then((state) => {
+        if (active && state.isConnected === false && !hasData.current) void enterOffline();
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [enabled, offlineEntryAvailable, enterOffline]);
+
   const refetch = useCallback((): Promise<Me | null> => {
     if (!enabled) return Promise.resolve(null);
     if (inFlight.current) return inFlight.current;

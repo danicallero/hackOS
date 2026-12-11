@@ -702,7 +702,9 @@ only for its framework-neutral principles.
   Auth session has its own cached `/api/me` profile, a "Continue offline"
   action appears after a further short grace period and restores only that
   session-bound profile; it never searches or restores another account's
-  cache. A persistent recovery error still shows retry and one local
+  cache. When the device reports no connectivity at launch, `useMe` enters
+  that offline profile on its own, so the app opens straight onto the cached
+  Schedule without waiting for the request to time out. Schedule renders its stored agenda first and revalidates in place; devices with the activity-scan capability also refresh that stored agenda at launch and on every foreground, so the offline scanner stays reachable from the latest schedule. On iOS the silent queue/schedule-reminder wake (`content-available`, no new entitlement or native module) also refreshes it in the background. Without a stored agenda, Schedule shows timeline skeleton rows instead of a spinner. A persistent recovery error still shows retry and one local
   `Back to sign in` action.
 
 Mobile filter triggers draw one background: standalone `FilterMenu` owns its circular glass surface; native `Stack.Toolbar.View` callers hide the shared toolbar background, while Queue Operations uses `embedded` to let its native header item own the background.

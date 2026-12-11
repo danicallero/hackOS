@@ -5,7 +5,7 @@ import { DarkTheme, DefaultTheme, ThemeProvider } from "expo-router/react-naviga
 import { Stack } from "expo-router/stack";
 import * as SplashScreen from "expo-splash-screen";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { InteractionManager, Text, View } from "react-native";
+import { AppState, InteractionManager, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SignInReveal } from "@/components/sign-in-reveal";
@@ -63,6 +63,7 @@ import {
 } from "@/lib/profile-tasks";
 import { registerForPushNotifications } from "@/lib/push";
 import { useRouterTabBarInsets } from "@/lib/router-tabs-inset";
+import { refreshScheduleCache } from "@/lib/schedule";
 import { useOrientationPolicy } from "@/lib/screen-orientation";
 import { startPersonalEventStream, subscribeToServerEvent } from "@/lib/server-events";
 import { sideRegionForInsets } from "@/lib/side-region";
@@ -187,6 +188,7 @@ function RootLayoutSessionContents() {
       <LocalReminders authenticated={authenticated} />
       <LiveActivities authenticated={authenticated} />
       <WalletCacheWarmup authenticated={authenticated} />
+      <ScheduleCacheWarmup authenticated={authenticated} />
       <NotificationListeners />
       <MobileAccessGate authenticated={authenticated} helperAccess={helperAccess} />
       <PersonalEventStream authenticated={authenticated} />
@@ -348,6 +350,23 @@ function WalletCacheWarmup({ authenticated }: { authenticated: boolean }) {
     if (!authenticated || !me?.hasEventAccess) return;
     void warmWalletCache(me.id);
   }, [authenticated, me?.id, me?.hasEventAccess]);
+
+  return null;
+}
+
+/** Scan staff keep the latest agenda on device for the offline scanner entry (H23). */
+function ScheduleCacheWarmup({ authenticated }: { authenticated: boolean }) {
+  const { me, offline } = useMeContext();
+  const scanStaff = authenticated && !offline && canScanActivities(me?.capabilities ?? []);
+
+  useEffect(() => {
+    if (!scanStaff) return;
+    void refreshScheduleCache();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void refreshScheduleCache();
+    });
+    return () => subscription.remove();
+  }, [scanStaff]);
 
   return null;
 }

@@ -3,6 +3,7 @@ import { activityKindSymbol } from "@/lib/activity-kind-symbol";
 import { apiFetch } from "./api";
 import type { CompanyRef, ScheduleSpeaker } from "./company";
 import type { useLocale } from "./i18n";
+import { writeCachedValue } from "./offline-cache";
 import { durationMinutes } from "./presence-timeline";
 
 type Translate = ReturnType<typeof useLocale>["t"];
@@ -136,6 +137,18 @@ export async function saveScheduleTranslations(
 export async function fetchPublicSchedule(): Promise<ScheduleItem[]> {
   const response = await apiFetch<{ items: ScheduleItem[] }>("/api/public/activities");
   return response.items;
+}
+
+/**
+ * Scan staff open the offline scanner from the schedule, so a connected device
+ * always stores the latest agenda (H23). The schedule screen reads the same key.
+ */
+export async function refreshScheduleCache(): Promise<void> {
+  try {
+    await writeCachedValue("schedule", await fetchPublicSchedule());
+  } catch {
+    // A failed refresh keeps the stored agenda.
+  }
 }
 
 /** Full run-of-show, `SCHEDULE_READ` or `SCHEDULE_MANAGE` — includes drafts and staff-only fields. */
