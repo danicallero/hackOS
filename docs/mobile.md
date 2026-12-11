@@ -2006,11 +2006,12 @@ Closed; eligible helpers default to
 the Help view, which merges every claimed or resolved request of the edition
 (`inbox?scope=team`, whoever claimed it) and the open queue (`inbox?scope=open`)
 into four collapsible sections: **Claimed by you** (`claim.helper.userId ===
-me.id`), **Claimed** (claimed by other helpers), **Available** (`open`) and
-**Closed** (`resolved` / `cancelled`). Tapping any section heading (`GroupHeader`
-/ `HelpGroup`) toggles its rows while keeping its count visible; collapsed
-sections, sort, group-by and filter choices persist per view on the device
-(SecureStore `hackos.help-list-prefs`) and are cleared on sign-out. The bar
+me.id`), **Claimed by others** (claimed by other helpers), **Available**
+(`open`) and **Closed** (`resolved` / `cancelled`). Tapping any section heading
+(`GroupHeader` / `HelpGroup`) animates its rows open or closed while keeping its
+count visible (dividers appear between rows only, not above the first row);
+collapsed sections, sort, group-by and filter choices persist per view on the
+device (SecureStore `hackos.help-list-prefs`) and are cleared on sign-out. The bar
 menu has three groups: Sort (queue arrival, newest, oldest), Group (by state,
 by challenge) and Filter (All, plus State and Challenge submenus that name what
 is chosen inside them); people with both capabilities get a two-segment control, Help first, then My requests. A request row is the My Projects row

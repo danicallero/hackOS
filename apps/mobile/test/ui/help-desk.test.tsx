@@ -702,7 +702,7 @@ describe("HelpRequestList states", () => {
       />,
     );
     expect(screen.getByRole("button", { name: "Claimed by you, 1" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Claimed, 1" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Claimed by others, 1" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Available, 1" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Closed, 1" })).toBeTruthy();
     expect(screen.getByText("Mine")).toBeTruthy();
@@ -711,36 +711,42 @@ describe("HelpRequestList states", () => {
     expect(screen.getByText("Done")).toBeTruthy();
   });
 
-  it("collapses and expands Claimed without hiding viewer claims or open requests, and persists across refreshes", async () => {
+  it("collapses and expands Claimed by others without hiding viewer claims or open requests, and persists across refreshes", async () => {
     const items = [
       { id: 1, status: "claimed", description: "Mine", claim: { helper: { userId: 7 } } },
       { id: 2, status: "claimed", description: "Theirs", claim: { helper: { userId: 8 } } },
       { id: 3, status: "open", description: "Waiting" },
     ];
     const view = await render(<HelpRequestList own={false} resource={resource(items)} />);
-    const claimedHeader = screen.getByRole("button", { name: "Claimed, 1" });
+    const claimedHeader = screen.getByRole("button", { name: "Claimed by others, 1" });
     expect(claimedHeader.props.accessibilityState).toEqual({ expanded: true });
 
     await fireEvent.press(claimedHeader);
 
-    expect(screen.getByRole("button", { name: "Claimed, 1" }).props.accessibilityState).toEqual({
+    expect(
+      screen.getByRole("button", { name: "Claimed by others, 1" }).props.accessibilityState,
+    ).toEqual({
       expanded: false,
     });
-    expect(screen.getByText("Claimed / 1")).toBeTruthy();
+    expect(screen.getByText("Claimed by others / 1")).toBeTruthy();
     expect(screen.queryByText("Theirs")).toBeNull();
     expect(screen.getByText("Mine")).toBeTruthy();
     expect(screen.getByText("Waiting")).toBeTruthy();
 
     await view.unmount();
     await render(<HelpRequestList own={false} resource={resource(items)} />);
-    expect(screen.getByRole("button", { name: "Claimed, 1" }).props.accessibilityState).toEqual({
+    expect(
+      screen.getByRole("button", { name: "Claimed by others, 1" }).props.accessibilityState,
+    ).toEqual({
       expanded: false,
     });
     expect(screen.queryByText("Theirs")).toBeNull();
     expect(screen.getByText("Mine")).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole("button", { name: "Claimed, 1" }));
-    expect(screen.getByRole("button", { name: "Claimed, 1" }).props.accessibilityState).toEqual({
+    await fireEvent.press(screen.getByRole("button", { name: "Claimed by others, 1" }));
+    expect(
+      screen.getByRole("button", { name: "Claimed by others, 1" }).props.accessibilityState,
+    ).toEqual({
       expanded: true,
     });
     expect(screen.getByText("Theirs")).toBeTruthy();
@@ -763,7 +769,7 @@ describe("HelpRequestList states", () => {
     );
     expect(titles).toHaveLength(3);
     expect(screen.queryByText("Claimed by you")).toBeNull();
-    expect(screen.queryByText("Claimed")).toBeNull();
+    expect(screen.queryByText("Claimed by others")).toBeNull();
   });
 
   it("never reports an empty queue when the first load failed", async () => {

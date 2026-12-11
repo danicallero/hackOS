@@ -1,6 +1,24 @@
 import { type Href, Link } from "expo-router";
-import { Children, type ComponentProps, type ReactNode } from "react";
+import {
+  Children,
+  type ComponentProps,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { StyleSheet, Text, View } from "react-native";
+import Animated, {
+  cancelAnimation,
+  Easing,
+  FadeIn,
+  runOnJS,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import { Section } from "@/components/native-ui";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
@@ -9,7 +27,7 @@ import { SymbolView } from "@/components/symbol";
 import type { HelperCard, HelpRequest } from "@/lib/help-desk";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import type { StateTone } from "@/lib/projects";
-import { colors, radius, space, type } from "@/theme";
+import { colors, motion, radius, space, type } from "@/theme";
 
 /**
  * How a request's state reads wherever it appears: one symbol and one label, coloured by `tone`
@@ -218,6 +236,115 @@ export function HelperPresence({
   );
 }
 
+const COLLAPSE_EASING = Easing.bezier(0.25, 0.1, 0.25, 1);
+
+function GroupChevron({ expanded }: { expanded: boolean }) {
+  const reducedMotion = useReducedMotion();
+  const rotation = useSharedValue(expanded ? 90 : 0);
+  useEffect(() => {
+    const target = expanded ? 90 : 0;
+    rotation.value = reducedMotion
+      ? target
+      : withTiming(target, { duration: motion.duration.fast });
+  }, [expanded, reducedMotion, rotation]);
+  const style = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${rotation.value}deg` }],
+  }));
+  return (
+    <Animated.View style={style}>
+      <SymbolView
+        name="chevron.right"
+        tintColor={colors.secondaryLabel}
+        size={13}
+        weight="semibold"
+        accessible={false}
+      />
+    </Animated.View>
+  );
+}
+
+/** Smoothly opens and closes a section's rows while unmounting them once collapsed. */
+function CollapsibleBody({ expanded, children }: { expanded: boolean; children: ReactNode }) {
+  const reducedMotion = useReducedMotion();
+  const [mounted, setMounted] = useState(expanded);
+  const expandedRef = useRef(expanded);
+  expandedRef.current = expanded;
+  const measuredHeight = useSharedValue(0);
+  const isAnimating = useSharedValue(false);
+  const progress = useSharedValue(expanded ? 1 : 0);
+  const animToken = useRef(0);
+  const firstMount = useRef(true);
+
+  if (expanded && !mounted) {
+    setMounted(true);
+  }
+
+  const finishAnimation = useCallback((token: number, open: boolean) => {
+    if (token !== animToken.current) return;
+    if (!open && !expandedRef.current) setMounted(false);
+  }, []);
+
+  useEffect(() => {
+    if (firstMount.current) {
+      firstMount.current = false;
+      return;
+    }
+    const token = ++animToken.current;
+    const height = measuredHeight.value;
+    if (reducedMotion || height <= 0) {
+      cancelAnimation(progress);
+      isAnimating.value = false;
+      progress.value = expanded ? 1 : 0;
+      if (!expanded) setMounted(false);
+      return;
+    }
+    isAnimating.value = true;
+    progress.value = withTiming(
+      expanded ? 1 : 0,
+      { duration: motion.duration.base, easing: COLLAPSE_EASING },
+      (finished) => {
+        if (finished) {
+          isAnimating.value = false;
+          runOnJS(finishAnimation)(token, expanded);
+        }
+      },
+    );
+  }, [expanded, finishAnimation, isAnimating, measuredHeight, progress, reducedMotion]);
+
+  const containerStyle = useAnimatedStyle(() => {
+    if (!isAnimating.value || measuredHeight.value <= 0) {
+      return { opacity: 1 };
+    }
+    return {
+      height: progress.value * measuredHeight.value,
+      opacity: progress.value,
+      overflow: "hidden",
+    };
+  });
+
+  if (!mounted) return null;
+
+  return (
+    <Animated.View
+      entering={
+        !reducedMotion && !firstMount.current && measuredHeight.value <= 0
+          ? FadeIn.duration(motion.duration.base)
+          : undefined
+      }
+      style={containerStyle}
+    >
+      <View
+        onLayout={(event) => {
+          const next = event.nativeEvent.layout.height;
+          if (next > 0) measuredHeight.value = next;
+        }}
+      >
+        {children}
+      </View>
+    </Animated.View>
+  );
+}
+
 /** A group's heading as "Primary / count": the name in the label colour, the count in grey. */
 export function GroupHeader({
   title,
@@ -246,17 +373,7 @@ export function GroupHeader({
       {trailing || onToggle ? (
         <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
           {trailing}
-          {onToggle ? (
-            <View style={{ transform: [{ rotate: expanded ? "90deg" : "0deg" }] }}>
-              <SymbolView
-                name="chevron.right"
-                tintColor={colors.secondaryLabel}
-                size={13}
-                weight="semibold"
-                accessible={false}
-              />
-            </View>
-          ) : null}
+          {onToggle ? <GroupChevron expanded={!!expanded} /> : null}
         </View>
       ) : null}
     </>
@@ -308,6 +425,22 @@ export function HelpGroup({
   children: ReactNode;
 }) {
   const rows = Children.toArray(children);
+  const body = (
+    <View style={flush ? { marginHorizontal: -space.lg } : undefined}>
+      {rows.map((row, index) => (
+        <View
+          // biome-ignore lint/suspicious/noArrayIndexKey: toArray already keys the rows inside
+          key={index}
+          style={{
+            borderTopColor: colors.separator,
+            borderTopWidth: index > 0 ? StyleSheet.hairlineWidth : 0,
+          }}
+        >
+          {row}
+        </View>
+      ))}
+    </View>
+  );
   return (
     <View>
       {title ? (
@@ -319,22 +452,7 @@ export function HelpGroup({
           onToggle={onToggle}
         />
       ) : null}
-      {expanded ? (
-        <View style={flush ? { marginHorizontal: -space.lg } : undefined}>
-          {rows.map((row, index) => (
-            <View
-              // biome-ignore lint/suspicious/noArrayIndexKey: toArray already keys the rows inside
-              key={index}
-              style={{
-                borderTopColor: colors.separator,
-                borderTopWidth: index > 0 || !flush ? StyleSheet.hairlineWidth : 0,
-              }}
-            >
-              {row}
-            </View>
-          ))}
-        </View>
-      ) : null}
+      {onToggle ? <CollapsibleBody expanded={expanded}>{body}</CollapsibleBody> : body}
     </View>
   );
 }

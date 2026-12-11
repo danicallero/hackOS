@@ -35,7 +35,7 @@ import { HELP_STATUS, HelpGroup, RequestRow } from "./rows";
 
 /**
  * Server-backed request list: the caller's own requests (Active, Closed), or the helper view
- * split into Claimed by you, Claimed (by other helpers), Available (open) and Closed.
+ * split into Claimed by you, Claimed by others, Available (open) and Closed.
  * The owner loads the resource so its pull-to-refresh and the list share one request.
  */
 export function HelpRequestList({
@@ -140,7 +140,7 @@ export function HelpRequestList({
           {claimedByYou.length
             ? group("claimedByYou", claimedByYou, t("helpClaimedByYouSection"))
             : null}
-          {claimed.length ? group("claimed", claimed, t("helpClaimedSection")) : null}
+          {claimed.length ? group("claimed", claimed, t("helpClaimedByOthersSection")) : null}
           {available.length ? group("available", available, t("helpAvailableSection")) : null}
         </>
       )}

@@ -37,6 +37,20 @@ describe("help list session preferences", () => {
     expect(readHelpListPrefs("mine")).toEqual(defaultHelpListPrefs("mine"));
   });
 
+  it("preserves collapsed sections when only filters are cleared", () => {
+    writeHelpListPrefs("help", {
+      statuses: ["open"],
+      challengeIds: [2],
+      collapsed: ["claimed"],
+    });
+    writeHelpListPrefs("help", { statuses: [], challengeIds: [] });
+    expect(readHelpListPrefs("help")).toMatchObject({
+      statuses: [],
+      challengeIds: [],
+      collapsed: ["claimed"],
+    });
+  });
+
   it("returns to the defaults on reset", () => {
     writeHelpListPrefs("mine", {
       groupBy: "challenge",

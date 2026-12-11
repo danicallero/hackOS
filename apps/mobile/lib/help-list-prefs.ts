@@ -87,12 +87,14 @@ export function readHelpListPrefs(view: HelpListView): HelpListPrefs {
 export function writeHelpListPrefs(view: HelpListView, patch: Partial<HelpListPrefs>) {
   session.set(view, { ...readHelpListPrefs(view), ...patch });
   persist();
+  for (const listener of listeners) listener();
 }
 
 export function resetHelpListPrefs(view?: HelpListView) {
   if (view) session.delete(view);
   else session.clear();
   persist();
+  for (const listener of listeners) listener();
 }
 
 /** Signing out forgets the device's choices, like the other per-person hints. */
