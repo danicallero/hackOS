@@ -9,7 +9,6 @@ import {
   useState,
 } from "react";
 import {
-  Animated,
   Keyboard,
   Pressable,
   ScrollView,
@@ -33,6 +32,7 @@ import Reanimated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withSequence,
   withSpring,
   withTiming,
 } from "react-native-reanimated";
@@ -311,18 +311,19 @@ export function AuthHeader({
 /** The card the fields of one form share, ruled between rows. */
 function useRejectionShake(rejections: number) {
   const reducedMotion = useReducedMotion();
-  const [offset] = useState(() => new Animated.Value(0));
+  const offset = useSharedValue(0);
   useEffect(() => {
     if (!rejections) return;
     void haptic("error");
-    if (reducedMotion) return;
-    Animated.sequence(
-      [-14, 12, -9, 6, -3, 0].map((toValue) =>
-        Animated.timing(offset, { duration: 55, toValue, useNativeDriver: true }),
-      ),
-    ).start();
+    if (reducedMotion) {
+      offset.value = 0;
+      return;
+    }
+    offset.value = withSequence(
+      ...[-14, 12, -9, 6, -3, 0].map((toValue) => withTiming(toValue, { duration: 55 })),
+    );
   }, [rejections, offset, reducedMotion]);
-  return offset;
+  return useAnimatedStyle(() => ({ transform: [{ translateX: offset.value }] }));
 }
 
 const FIELD_TEXT_INSET = space.lg + 22 + space.md;
@@ -335,17 +336,19 @@ export function AuthFieldGroup({
   /** Each new rejection shakes the card, like a wrong passcode. */
   rejections?: number;
 }) {
-  const offset = useRejectionShake(rejections);
+  const shake = useRejectionShake(rejections);
   const ink = useInk();
   return (
-    <Animated.View
-      style={{
-        transform: [{ translateX: offset }],
-        backgroundColor: ink.card,
-        borderCurve: "continuous",
-        borderRadius: radius.container,
-        overflow: "hidden",
-      }}
+    <Reanimated.View
+      style={[
+        {
+          backgroundColor: ink.card,
+          borderCurve: "continuous",
+          borderRadius: radius.container,
+          overflow: "hidden",
+        },
+        shake,
+      ]}
     >
       {Children.toArray(children).map((child, index) => (
         <View key={(child as ReactElement).key}>
@@ -361,7 +364,7 @@ export function AuthFieldGroup({
           {child}
         </View>
       ))}
-    </Animated.View>
+    </Reanimated.View>
   );
 }
 
