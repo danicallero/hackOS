@@ -70,18 +70,28 @@ export function HelpDeskScreen() {
   const open = useHelpResource<{ requests: HelpRequest[] }>(allowed && helper ? OPEN_PATH : null);
   const claims = useHelpResource<{ requests: HelpRequest[] }>(allowed && helper ? TEAM_PATH : null);
   // Claimed ones first so an equal sort keeps the work in progress ahead of the queue.
-  const helping = useMemo(
-    () => ({
-      data:
-        open.data || claims.data
-          ? { requests: [...(claims.data?.requests ?? []), ...(open.data?.requests ?? [])] }
-          : null,
+  const helping = useMemo(() => {
+    if (!open.data && !claims.data) {
+      return {
+        data: null,
+        loading: open.loading || claims.loading,
+        error: claims.error ?? open.error,
+        load: () => Promise.all([open.load(), claims.load()]).then(() => {}),
+      };
+    }
+    const claimed = claims.data?.requests ?? [];
+    const seen = new Set(claimed.map((request) => request.id));
+    const merged = [
+      ...claimed,
+      ...(open.data?.requests ?? []).filter((request) => !seen.has(request.id)),
+    ];
+    return {
+      data: { requests: merged },
       loading: open.loading || claims.loading,
       error: claims.error ?? open.error,
       load: () => Promise.all([open.load(), claims.load()]).then(() => {}),
-    }),
-    [open, claims],
-  );
+    };
+  }, [open, claims]);
   const list = view === "help" ? helping : mine;
   // The helper's views join once their eligibility answers: keep the switcher's room meanwhile.
   const switcherPending =
@@ -117,8 +127,8 @@ export function HelpDeskScreen() {
         ]
       : []),
   ];
-  const { prefs, update, reset } = useHelpListPrefs(view);
-  const { sort, statuses, challengeIds, mineOnly, groupBy } = prefs;
+  const { prefs, update } = useHelpListPrefs(view);
+  const { sort, statuses, challengeIds, groupBy } = prefs;
   const toggle = <T,>(list: T[], value: T) =>
     list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
   const challenges = [
@@ -137,7 +147,7 @@ export function HelpDeskScreen() {
   const statusKeys = (Object.keys(HELP_STATUS) as HelpRequest["status"][]).filter(
     (status) => view === "mine" || status !== "cancelled",
   );
-  const filtering = statuses.length > 0 || challengeIds.length > 0 || mineOnly;
+  const filtering = statuses.length > 0 || challengeIds.length > 0;
   // The menu puts a checkmark beside a submenu with a choice on.
   const customized = filtering || groupBy !== "status";
   const entries: (FilterMenuProps["items"][number] & { onPress: () => void })[] = [
@@ -165,20 +175,8 @@ export function HelpDeskScreen() {
       icon: "square.grid.2x2" as const,
       section: t("scheduleFilter"),
       selected: !filtering,
-      onPress: () => update({ statuses: [], challengeIds: [], mineOnly: false }),
+      onPress: () => update({ statuses: [], challengeIds: [] }),
     },
-    ...(view === "help"
-      ? [
-          {
-            id: "mineOnly",
-            label: t("helpFilterMineOnly"),
-            icon: "person" as const,
-            section: t("scheduleFilter"),
-            selected: mineOnly,
-            onPress: () => update({ mineOnly: !mineOnly }),
-          },
-        ]
-      : []),
     ...statusKeys.map((status) => ({
       id: `status:${status}`,
       label: t(HELP_STATUS[status].label),
@@ -272,10 +270,10 @@ export function HelpDeskScreen() {
               <HelpRequestList
                 own={view === "mine"}
                 resource={list}
-                filters={{ statuses, challengeIds, handledBy: mineOnly ? me?.id : null }}
+                filters={{ statuses, challengeIds }}
                 sort={sort}
                 groupBy={groupBy}
-                onClearFilters={reset}
+                onClearFilters={() => update({ statuses: [], challengeIds: [] })}
               />
             ) : null}
           </View>
