@@ -136,10 +136,11 @@ export default function SignInScreen() {
       if (signInError) {
         const key = signInErrorKey(signInError);
         setError({ message: t(key) });
-        if (key === "incorrectCredentials") {
-          setRejected(true);
-          setRejections((count) => count + 1);
-        }
+        // H4: every refusal rejects the card with the same shake, so a wrong
+        // password reacts like a missing one. Only credentials redden the
+        // symbols, since a connection or verification failure isn't the field's.
+        setRejections((count) => count + 1);
+        if (key === "incorrectCredentials") setRejected(true);
         return;
       }
       startSignInReveal();

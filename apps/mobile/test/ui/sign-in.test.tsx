@@ -1,6 +1,7 @@
 import { UI_TEST_IDS } from "@hackos/shared/ui-test-ids";
 import { fireEvent, screen, userEvent, waitFor } from "@testing-library/react-native";
 import { Alert, TextInput } from "react-native";
+import * as Reanimated from "react-native-reanimated";
 import { setSignInEmailDraft } from "@/lib/sign-in-draft";
 
 const mockSearchParams: { accessDenied?: string } = {};
@@ -236,6 +237,40 @@ describe("native sign-in UI contract", () => {
 
     await waitFor(() => expect(screen.getByTestId(UI_TEST_IDS.auth.error)).toBeTruthy());
     expect(screen.getByTestId(UI_TEST_IDS.auth.error)).toHaveProp("accessibilityRole", "alert");
+  });
+
+  it("shakes the card and reddens both symbols when the credentials are refused (H4)", async () => {
+    mockSignInEmail.mockResolvedValue({ error: { status: 401 } });
+    const shake = jest.spyOn(Reanimated, "withSequence");
+    const user = userEvent.setup();
+    await renderMobile(<SignInScreen />);
+
+    const email = screen.getByTestId(UI_TEST_IDS.auth.email);
+    const password = screen.getByTestId(UI_TEST_IDS.auth.password);
+    await user.type(email, "person@example.com");
+    await user.type(password, "secret");
+    await user.press(screen.getByTestId(UI_TEST_IDS.auth.submit));
+
+    await waitFor(() => expect(shake).toHaveBeenCalled());
+    expect(email).toHaveProp("aria-invalid", true);
+    expect(password).toHaveProp("aria-invalid", true);
+    shake.mockRestore();
+  });
+
+  it("still rejects the card when a refusal is not a credential mismatch (H4)", async () => {
+    mockSignInEmail.mockResolvedValue({ error: { status: 500 } });
+    const shake = jest.spyOn(Reanimated, "withSequence");
+    const user = userEvent.setup();
+    await renderMobile(<SignInScreen />);
+
+    await user.type(screen.getByTestId(UI_TEST_IDS.auth.email), "person@example.com");
+    await user.type(screen.getByTestId(UI_TEST_IDS.auth.password), "secret");
+    await user.press(screen.getByTestId(UI_TEST_IDS.auth.submit));
+
+    await waitFor(() => expect(shake).toHaveBeenCalled());
+    // A server failure is not the field's fault: only the toast reports it.
+    expect(screen.getByTestId(UI_TEST_IDS.auth.email)).toHaveProp("aria-invalid", false);
+    shake.mockRestore();
   });
 
   it.each([
