@@ -11,6 +11,7 @@ jest.mock("./sync", () => ({
   registerLiveActivityDevice: jest.fn(async () => undefined),
   signOutLiveActivities: jest.fn(async () => undefined),
 }));
+jest.mock("@/lib/schedule", () => ({ refreshScheduleCache: jest.fn(async () => undefined) }));
 jest.mock("./host", () => ({ liveActivityHost: { platform: "ios" } }));
 jest.mock("./apply", () => ({ applyAndroidLiveUpdate: jest.fn() }));
 jest.mock("@/lib/server-events", () => ({ subscribeToServerEvent: () => () => undefined }));
@@ -18,6 +19,7 @@ jest.mock("@/lib/sign-out-events", () => ({ registerSignOutListener: () => () =>
 jest.mock("expo-notifications", () => ({ registerTaskAsync: jest.fn(async () => null) }));
 jest.mock("expo-task-manager", () => ({ defineTask: jest.fn() }));
 
+import { refreshScheduleCache } from "@/lib/schedule";
 import { handleBackgroundLiveActivityPush } from "./background-task";
 import { isLiveActivityPush, notifyLiveActivityPush, pushCategory } from "./push-refresh";
 import { reconcileLiveActivities } from "./sync";
@@ -91,6 +93,7 @@ describe("push-triggered Live Activity refresh (#966)", () => {
         true,
       );
       expect(reconcile).toHaveBeenCalledTimes(1);
+      expect(refreshScheduleCache).toHaveBeenCalledTimes(1);
 
       await expect(
         handleBackgroundLiveActivityPush({ body: { category: "project" } }),

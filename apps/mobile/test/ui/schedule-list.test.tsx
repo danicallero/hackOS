@@ -141,6 +141,12 @@ beforeEach(() => {
 });
 
 describe("schedule list (#374)", () => {
+  it("shows skeleton rows, not a spinner, while no stored agenda exists", async () => {
+    (apiFetch as jest.Mock).mockImplementation(() => new Promise(() => {}));
+    await renderMobile(<ScheduleScreen />);
+    expect(await screen.findByTestId("schedule-skeleton")).toBeTruthy();
+  });
+
   it("keeps repeated start times readable", async () => {
     mockApi([], [items[0], { ...items[1], startsAt: items[0].startsAt }]);
     await renderMobile(<ScheduleScreen />);
