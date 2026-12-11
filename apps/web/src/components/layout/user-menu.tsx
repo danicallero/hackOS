@@ -1,7 +1,11 @@
 "use client";
 
 import { shouldShowEditionSelector } from "@hackos/shared/editions";
+import { AndroidLogoIcon } from "@phosphor-icons/react/dist/csr/AndroidLogo";
+import { AppleLogoIcon } from "@phosphor-icons/react/dist/csr/AppleLogo";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
+import { DeviceMobileIcon } from "@phosphor-icons/react/dist/csr/DeviceMobile";
+import { GithubLogoIcon } from "@phosphor-icons/react/dist/csr/GithubLogo";
 import { MonitorIcon } from "@phosphor-icons/react/dist/csr/Monitor";
 import { MoonIcon } from "@phosphor-icons/react/dist/csr/Moon";
 import { SignOutIcon } from "@phosphor-icons/react/dist/csr/SignOut";
@@ -12,6 +16,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { UserAvatar } from "@/components/common/user-avatar";
+import { APP_STORE_LINKS } from "@/components/onboarding/onboarding-steps";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -109,6 +114,29 @@ export function UserMenu({ className }: { className?: string }) {
             <UserIcon aria-hidden="true" className="size-4" /> {t("profile")}
           </Link>
         </DropdownMenuItem>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>
+            <DeviceMobileIcon aria-hidden="true" className="size-4" /> {t("onboardingGetApp")}
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>
+            <DropdownMenuItem asChild>
+              <a href={APP_STORE_LINKS.ios} target="_blank" rel="noopener noreferrer">
+                <AppleLogoIcon aria-hidden="true" className="size-4" /> App Store
+              </a>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <a href={APP_STORE_LINKS.android} target="_blank" rel="noopener noreferrer">
+                <AndroidLogoIcon aria-hidden="true" className="size-4" /> Google Play
+              </a>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <a href={APP_STORE_LINKS.apk}>
+                <GithubLogoIcon aria-hidden="true" className="size-4" />{" "}
+                {t("onboardingDownloadApk")}
+              </a>
+            </DropdownMenuItem>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
         <DropdownMenuSub>
           <DropdownMenuSubTrigger>
             <TranslateIcon aria-hidden="true" className="size-4" /> {t("language")}
