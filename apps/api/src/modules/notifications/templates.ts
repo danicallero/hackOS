@@ -412,6 +412,9 @@ export function renderEmailTemplate(payload: EmailPayload, language: Language): 
     ...payload.vars,
   };
   if (templateName === "auth.invite") Object.assign(vars, inviteVars(vars, language));
+  if (templateName === "project.invite") {
+    vars.projectUrl = new URL("/my-project", config.WEB_URL).toString();
+  }
   const subject = translateEmail(`mail.${templateName}.subject`, language, vars);
   const heading = emailTemplateExists(`mail.${templateName}.heading`, language)
     ? translateEmail(`mail.${templateName}.heading`, language, vars)

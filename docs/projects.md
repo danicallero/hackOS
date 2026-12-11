@@ -140,7 +140,7 @@ each inviter has a limit of 10 attempts per 10 minutes and a one-minute
 cooldown per recipient across projects (429 responses include `Retry-After`).
 Successful idempotent replays do not consume the limit. The invitee answers with
 `POST /api/me/projects/:id/invites/accept|decline` and sees pending invitations
-at `GET /api/me/projects/invites`; `invitedBy` is the active inviter’s display
+at `GET /api/me/projects/invites`; invitation emails link to `/my-project` for the response. `invitedBy` is the active inviter’s display
 name (or null), never an internal user ID. Accepting locks the project and enforces
 `projectMaxTeamSize`. `PUT|DELETE /api/me/projects/:id/challenges/:challengeId`
 edit intended challenges; mandatory challenges are added automatically and
