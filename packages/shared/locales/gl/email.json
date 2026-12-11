@@ -50,7 +50,7 @@
     "project": {
       "invite": {
         "subject": "Convidáronte a unirte a {{projectName}}",
-        "body": "Ola,\n\n{{inviterName}} convidoute a unirte ao seu proxecto {{projectName}} en hackOS.\n\nAbre O meu proxecto para aceptar ou rexeitar o convite."
+        "body": "Ola,\n\n{{inviterName}} convidoute a unirte ao seu proxecto {{projectName}} en hackOS.\n\nAbre Os meus proxectos para aceptar ou rexeitar o convite.\n\n[Abrir Os meus proxectos]({{projectUrl}})"
       }
     },
     "queue": {
