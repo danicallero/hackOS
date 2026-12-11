@@ -235,7 +235,8 @@ export default function ScheduleScreen() {
   const { data, loading, error, staleSince, load, loadIfStale, setData } = useCachedApi(
     "schedule",
     fetchPublicSchedule,
-    { pollMs: SCHEDULE_POLL_MS, pollWhen: whileFocused },
+    // The stored agenda renders at once; the server read replaces it in place (H4).
+    { cacheFirst: true, pollMs: SCHEDULE_POLL_MS, pollWhen: whileFocused },
   );
   // Schedule edits arrive over the payload-free stream; the poll is only a
   // backup while that stream is disconnected.
