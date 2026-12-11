@@ -10,6 +10,7 @@ import { HelpRequestScreen } from "@/components/help-desk/request-screen";
 import { HelpRequestList, NewHelpRequestScreen } from "@/components/help-desk/requests-screen";
 import { ApiError } from "@/lib/api";
 import type { HelpRequest } from "@/lib/help-desk";
+import { resetHelpListPrefs } from "@/lib/help-list-prefs";
 
 const mockMutate = jest.fn();
 const mockReplace = jest.fn();
@@ -132,20 +133,86 @@ jest.mock("@/components/person-avatar", () => ({
     <MockText>{`avatar:${name}:${uri ?? "none"}`}</MockText>
   ),
 }));
-jest.mock("@/components/help-desk/rows", () => ({
-  HELP_STATUS: new Proxy({}, { get: () => ({ label: "helpOpen", symbol: "circle" }) }),
-  RequestRow: () => null,
-  GroupHeader: ({ title }: { title: string }) => {
-    const { Text } = jest.requireActual("react-native");
-    return <Text>{title}</Text>;
-  },
-  StatusMark: () => null,
-  StatusBadge: () => null,
-  requestOwner: () => "Ada",
-  REQUEST_ROW_INSET: 64,
-  statusMoment: (request: { createdAt: string }) => request.createdAt,
-  HelperRow: () => null,
-}));
+jest.mock("@/components/help-desk/rows", () => {
+  const { Pressable, Text, View } = jest.requireActual("react-native");
+  const GroupHeader = ({
+    title,
+    count,
+    expanded,
+    onToggle,
+  }: {
+    title: string;
+    count?: number;
+    expanded?: boolean;
+    onToggle?: () => void;
+  }) => {
+    const label = (
+      <Text>
+        {title}
+        {count === undefined ? null : <Text>{` / ${count}`}</Text>}
+      </Text>
+    );
+    return onToggle ? (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={count === undefined ? title : `${title}, ${count}`}
+        accessibilityState={{ expanded: !!expanded }}
+        onPress={onToggle}
+      >
+        {label}
+      </Pressable>
+    ) : (
+      label
+    );
+  };
+  return {
+    HELP_STATUS: new Proxy(
+      {},
+      {
+        get: (_, key) => ({
+          label: "helpOpen",
+          symbol: "circle",
+          closed: key === "resolved" || key === "cancelled",
+        }),
+      },
+    ),
+    RequestRow: ({ request }: { request: { id: number; description?: string } }) => (
+      <Text>{request.description ?? `request-${request.id}`}</Text>
+    ),
+    GroupHeader,
+    HelpGroup: ({
+      title,
+      count,
+      expanded = true,
+      onToggle,
+      children,
+    }: {
+      title?: string;
+      count?: number;
+      expanded?: boolean;
+      onToggle?: () => void;
+      children: React.ReactNode;
+    }) => (
+      <View>
+        {title ? (
+          <GroupHeader
+            title={title}
+            count={count}
+            expanded={onToggle ? expanded : undefined}
+            onToggle={onToggle}
+          />
+        ) : null}
+        {expanded ? children : null}
+      </View>
+    ),
+    StatusMark: () => null,
+    StatusBadge: () => null,
+    requestOwner: () => "Ada",
+    REQUEST_ROW_INSET: 64,
+    statusMoment: (request: { createdAt: string }) => request.createdAt,
+    HelperRow: () => null,
+  };
+});
 jest.mock("@/components/segmented-control", () => ({
   SegmentedControl: ({
     values,
@@ -338,6 +405,7 @@ jest.mock("@/components/form-ink", () => ({
 
 beforeEach(() => {
   jest.clearAllMocks();
+  resetHelpListPrefs();
   mockCaps = ["helpdesk:request"];
   mockRequest = {
     id: 41,
@@ -621,18 +689,61 @@ describe("HelpRequestList states", () => {
     expect(onClear).toHaveBeenCalledTimes(1);
   });
 
-  it("leads the helper view with assignments, then the waiting queue", async () => {
+  it("separates viewer claims, other helpers' claims, open queue and closed requests", async () => {
     await render(
       <HelpRequestList
         own={false}
         resource={resource([
-          { id: 1, status: "claimed" },
-          { id: 2, status: "open" },
+          { id: 1, status: "claimed", description: "Mine", claim: { helper: { userId: 7 } } },
+          { id: 2, status: "claimed", description: "Theirs", claim: { helper: { userId: 8 } } },
+          { id: 3, status: "open", description: "Waiting" },
+          { id: 4, status: "resolved", description: "Done", claim: { helper: { userId: 8 } } },
         ])}
       />,
     );
-    expect(screen.getByText("Assigned to you")).toBeTruthy();
-    expect(screen.getByText("Available")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Claimed by you, 1" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Claimed, 1" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Available, 1" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Closed, 1" })).toBeTruthy();
+    expect(screen.getByText("Mine")).toBeTruthy();
+    expect(screen.getByText("Theirs")).toBeTruthy();
+    expect(screen.getByText("Waiting")).toBeTruthy();
+    expect(screen.getByText("Done")).toBeTruthy();
+  });
+
+  it("collapses and expands Claimed without hiding viewer claims or open requests, and persists across refreshes", async () => {
+    const items = [
+      { id: 1, status: "claimed", description: "Mine", claim: { helper: { userId: 7 } } },
+      { id: 2, status: "claimed", description: "Theirs", claim: { helper: { userId: 8 } } },
+      { id: 3, status: "open", description: "Waiting" },
+    ];
+    const view = await render(<HelpRequestList own={false} resource={resource(items)} />);
+    const claimedHeader = screen.getByRole("button", { name: "Claimed, 1" });
+    expect(claimedHeader.props.accessibilityState).toEqual({ expanded: true });
+
+    await fireEvent.press(claimedHeader);
+
+    expect(screen.getByRole("button", { name: "Claimed, 1" }).props.accessibilityState).toEqual({
+      expanded: false,
+    });
+    expect(screen.getByText("Claimed / 1")).toBeTruthy();
+    expect(screen.queryByText("Theirs")).toBeNull();
+    expect(screen.getByText("Mine")).toBeTruthy();
+    expect(screen.getByText("Waiting")).toBeTruthy();
+
+    await view.unmount();
+    await render(<HelpRequestList own={false} resource={resource(items)} />);
+    expect(screen.getByRole("button", { name: "Claimed, 1" }).props.accessibilityState).toEqual({
+      expanded: false,
+    });
+    expect(screen.queryByText("Theirs")).toBeNull();
+    expect(screen.getByText("Mine")).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Claimed, 1" }));
+    expect(screen.getByRole("button", { name: "Claimed, 1" }).props.accessibilityState).toEqual({
+      expanded: true,
+    });
+    expect(screen.getByText("Theirs")).toBeTruthy();
   });
 
   it("groups by challenge, alphabetically with unassigned last, instead of by state", async () => {
@@ -647,9 +758,12 @@ describe("HelpRequestList states", () => {
         ])}
       />,
     );
-    const titles = ["Alpha", "Zeta", "Unspecified"].map((title) => screen.getByText(title));
+    const titles = ["Alpha", "Zeta", "Unspecified"].map((title) =>
+      screen.getByRole("button", { name: new RegExp(`^${title},`) }),
+    );
     expect(titles).toHaveLength(3);
-    expect(screen.queryByText("Assigned to you")).toBeNull();
+    expect(screen.queryByText("Claimed by you")).toBeNull();
+    expect(screen.queryByText("Claimed")).toBeNull();
   });
 
   it("never reports an empty queue when the first load failed", async () => {

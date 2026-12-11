@@ -211,17 +211,6 @@ describe("request queue sort and filter", () => {
     expect(ids(sortRequests(list, "newest"))).toEqual([2, 3, 1]);
     expect(ids(sortRequests(list, "oldest"))).toEqual([1, 3, 2]);
   });
-  it("shows only requests handled by the selected helper", () => {
-    const requests = [
-      { id: 1, status: "open", claim: null, challenge: null },
-      { id: 2, status: "resolved", claim: { helper: { userId: 7 } }, challenge: null },
-      { id: 3, status: "claimed", claim: { helper: { userId: 8 } }, challenge: null },
-      { id: 4, status: "claimed", claim: { helper: { userId: 7 } }, challenge: null },
-    ] as never;
-    expect(ids(filterRequests(requests, { statuses: [], challengeIds: [], handledBy: 7 }))).toEqual(
-      [2, 4],
-    );
-  });
   it("filters by status and challenge together", () => {
     expect(ids(filterRequests(list, { statuses: ["open", "claimed"], challengeIds: [] }))).toEqual([
       1, 3,

@@ -2001,12 +2001,19 @@ access gate lets only that route and `app/help-topics.tsx` through
 (`use-helper-preparation-access`).
 
 **Root (`components/help-desk/home-screen.tsx`).** Participants default to
-their own requests (`/api/helpdesk/requests/mine`); eligible helpers default to
+their own requests (`/api/helpdesk/requests/mine`) grouped into Active and
+Closed; eligible helpers default to
 the Help view, which merges every claimed or resolved request of the edition
 (`inbox?scope=team`, whoever claimed it) and the open queue (`inbox?scope=open`)
-into Assigned, Available and Closed sections, with a filter to show only what the
-viewer claimed or closed (the web help desk mirrors it with a Handled by filter). The bar menu has three groups: Sort (queue arrival, newest, oldest), Group (by state, by challenge) and Filter (All, claimed by me, plus State and Challenge submenus that name what is chosen inside them). Sort, group and filter choices persist per view on the device (SecureStore `hackos.help-list-prefs`) and are cleared on sign-out;
-people with both get a two-segment control, Help first, then My requests. A request row is the My Projects row
+into four collapsible sections: **Claimed by you** (`claim.helper.userId ===
+me.id`), **Claimed** (claimed by other helpers), **Available** (`open`) and
+**Closed** (`resolved` / `cancelled`). Tapping any section heading (`GroupHeader`
+/ `HelpGroup`) toggles its rows while keeping its count visible; collapsed
+sections, sort, group-by and filter choices persist per view on the device
+(SecureStore `hackos.help-list-prefs`) and are cleared on sign-out. The bar
+menu has three groups: Sort (queue arrival, newest, oldest), Group (by state,
+by challenge) and Filter (All, plus State and Challenge submenus that name what
+is chosen inside them); people with both capabilities get a two-segment control, Help first, then My requests. A request row is the My Projects row
 (`ProjectRow`): the ask in two lines at most, then one meta line that opens with the state
 as a symbol and plain coloured text (waiting, claimed, resolved, canceled; shown once, never
 as a capsule or a second leading icon), then the queue position or the moment it reached that

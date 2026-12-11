@@ -26,19 +26,23 @@ describe("help list session preferences", () => {
   });
 
   it("remembers a choice per list for the session", () => {
-    writeHelpListPrefs("help", { sort: "oldest", challengeIds: [3] });
+    writeHelpListPrefs("help", { sort: "oldest", challengeIds: [3], collapsed: ["claimed"] });
     expect(readHelpListPrefs("help")).toEqual({
       sort: "oldest",
       statuses: [],
       challengeIds: [3],
-      mineOnly: false,
+      collapsed: ["claimed"],
       groupBy: "status",
     });
     expect(readHelpListPrefs("mine")).toEqual(defaultHelpListPrefs("mine"));
   });
 
   it("returns to the defaults on reset", () => {
-    writeHelpListPrefs("mine", { groupBy: "challenge", statuses: ["resolved"] });
+    writeHelpListPrefs("mine", {
+      groupBy: "challenge",
+      statuses: ["resolved"],
+      collapsed: ["closed"],
+    });
     resetHelpListPrefs("mine");
     expect(readHelpListPrefs("mine")).toEqual(defaultHelpListPrefs("mine"));
   });
@@ -59,16 +63,30 @@ describe("help list preferences on the device", () => {
 
   it("saves each choice and restores it in a fresh launch", async () => {
     const first = launch();
-    first.writeHelpListPrefs("help", { sort: "oldest", mineOnly: true, groupBy: "challenge" });
+    first.writeHelpListPrefs("help", {
+      sort: "oldest",
+      collapsed: ["claimed", "closed"],
+      groupBy: "challenge",
+    });
     await new Promise((resolve) => setTimeout(resolve, 0));
     const second = launch();
     await second.hydrateHelpListPrefs();
     expect(second.readHelpListPrefs("help")).toMatchObject({
       sort: "oldest",
-      mineOnly: true,
+      collapsed: ["claimed", "closed"],
       groupBy: "challenge",
     });
     expect(second.readHelpListPrefs("mine")).toEqual(second.defaultHelpListPrefs("mine"));
+  });
+
+  it("ignores non-string collapsed entries from older or malformed saves", async () => {
+    mockStore.set(
+      "hackos.help-list-prefs",
+      JSON.stringify({ help: { collapsed: ["claimed", 42, null] } }),
+    );
+    const fresh = launch();
+    await fresh.hydrateHelpListPrefs();
+    expect(fresh.readHelpListPrefs("help").collapsed).toEqual(["claimed"]);
   });
 
   it("ignores an unreadable or malformed saved value", async () => {

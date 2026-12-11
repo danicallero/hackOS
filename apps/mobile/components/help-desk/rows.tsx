@@ -223,29 +223,67 @@ export function GroupHeader({
   title,
   count,
   trailing,
+  expanded,
+  onToggle,
 }: {
   title: string;
   count?: number;
   trailing?: ReactNode;
+  expanded?: boolean;
+  onToggle?: () => void;
 }) {
-  return (
-    <View
-      style={{
-        alignItems: "center",
-        flexDirection: "row",
-        justifyContent: "space-between",
-        paddingBottom: space.sm,
-      }}
-    >
-      <Text accessibilityRole="header" style={{ ...type.title3, color: colors.label }}>
+  const content = (
+    <>
+      <Text
+        accessibilityRole="header"
+        style={{ ...type.title3, color: colors.label, flexShrink: 1 }}
+      >
         {title}
         {count === undefined ? null : (
           <Text style={{ color: colors.secondaryLabel }}>{` / ${count}`}</Text>
         )}
       </Text>
-      {trailing}
-    </View>
+      {trailing || onToggle ? (
+        <View style={{ alignItems: "center", flexDirection: "row", gap: space.sm }}>
+          {trailing}
+          {onToggle ? (
+            <View style={{ transform: [{ rotate: expanded ? "90deg" : "0deg" }] }}>
+              <SymbolView
+                name="chevron.right"
+                tintColor={colors.secondaryLabel}
+                size={13}
+                weight="semibold"
+                accessible={false}
+              />
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+    </>
   );
+  const rowStyle = {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: space.sm,
+    justifyContent: "space-between",
+    paddingBottom: space.sm,
+  } as const;
+  if (onToggle) {
+    return (
+      <PressableFeedback
+        feedback="opacity"
+        accessibilityRole="button"
+        accessibilityLabel={count === undefined ? title : `${title}, ${count}`}
+        accessibilityState={{ expanded: !!expanded }}
+        hitSlop={space.sm}
+        onPress={onToggle}
+        style={rowStyle}
+      >
+        {content}
+      </PressableFeedback>
+    );
+  }
+  return <View style={rowStyle}>{content}</View>;
 }
 
 /**
@@ -257,32 +295,46 @@ export function HelpGroup({
   count,
   flush = false,
   trailing,
+  expanded = true,
+  onToggle,
   children,
 }: {
   title?: string;
   count?: number;
   flush?: boolean;
   trailing?: ReactNode;
+  expanded?: boolean;
+  onToggle?: () => void;
   children: ReactNode;
 }) {
   const rows = Children.toArray(children);
   return (
     <View>
-      {title ? <GroupHeader title={title} count={count} trailing={trailing} /> : null}
-      <View style={flush ? { marginHorizontal: -space.lg } : undefined}>
-        {rows.map((row, index) => (
-          <View
-            // biome-ignore lint/suspicious/noArrayIndexKey: toArray already keys the rows inside
-            key={index}
-            style={{
-              borderTopColor: colors.separator,
-              borderTopWidth: index > 0 || !flush ? StyleSheet.hairlineWidth : 0,
-            }}
-          >
-            {row}
-          </View>
-        ))}
-      </View>
+      {title ? (
+        <GroupHeader
+          title={title}
+          count={count}
+          trailing={trailing}
+          expanded={onToggle ? expanded : undefined}
+          onToggle={onToggle}
+        />
+      ) : null}
+      {expanded ? (
+        <View style={flush ? { marginHorizontal: -space.lg } : undefined}>
+          {rows.map((row, index) => (
+            <View
+              // biome-ignore lint/suspicious/noArrayIndexKey: toArray already keys the rows inside
+              key={index}
+              style={{
+                borderTopColor: colors.separator,
+                borderTopWidth: index > 0 || !flush ? StyleSheet.hairlineWidth : 0,
+              }}
+            >
+              {row}
+            </View>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }

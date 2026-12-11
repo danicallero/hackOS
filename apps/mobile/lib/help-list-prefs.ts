@@ -9,8 +9,8 @@ export interface HelpListPrefs {
   sort: RequestSort | null;
   statuses: HelpRequest["status"][];
   challengeIds: number[];
-  /** Help view only: hide what other helpers took or closed. */
-  mineOnly: boolean;
+  /** Collapsed section keys for this view. */
+  collapsed: string[];
   /** Sections: by state (live, then closed) or by challenge. */
   groupBy: "status" | "challenge";
 }
@@ -21,7 +21,7 @@ export function defaultHelpListPrefs(view: HelpListView): HelpListPrefs {
     sort: view === "help" ? null : "newest",
     statuses: [],
     challengeIds: [],
-    mineOnly: false,
+    collapsed: [],
     groupBy: "status",
   };
 }
@@ -46,7 +46,9 @@ function validPrefs(view: HelpListView, value: unknown): HelpListPrefs {
         : base.sort,
     statuses: Array.isArray(stored.statuses) ? stored.statuses : base.statuses,
     challengeIds: Array.isArray(stored.challengeIds) ? stored.challengeIds : base.challengeIds,
-    mineOnly: view === "help" && stored.mineOnly === true,
+    collapsed: Array.isArray(stored.collapsed)
+      ? stored.collapsed.filter((item): item is string => typeof item === "string")
+      : base.collapsed,
     groupBy: stored.groupBy === "challenge" ? "challenge" : "status",
   };
 }

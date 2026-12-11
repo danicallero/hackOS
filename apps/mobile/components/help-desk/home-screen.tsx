@@ -118,7 +118,7 @@ export function HelpDeskScreen() {
       : []),
   ];
   const { prefs, update, reset } = useHelpListPrefs(view);
-  const { sort, statuses, challengeIds, mineOnly, groupBy } = prefs;
+  const { sort, statuses, challengeIds, groupBy } = prefs;
   const toggle = <T,>(list: T[], value: T) =>
     list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
   const challenges = [
@@ -137,7 +137,7 @@ export function HelpDeskScreen() {
   const statusKeys = (Object.keys(HELP_STATUS) as HelpRequest["status"][]).filter(
     (status) => view === "mine" || status !== "cancelled",
   );
-  const filtering = statuses.length > 0 || challengeIds.length > 0 || mineOnly;
+  const filtering = statuses.length > 0 || challengeIds.length > 0;
   // The menu puts a checkmark beside a submenu with a choice on.
   const customized = filtering || groupBy !== "status";
   const entries: (FilterMenuProps["items"][number] & { onPress: () => void })[] = [
@@ -165,20 +165,8 @@ export function HelpDeskScreen() {
       icon: "square.grid.2x2" as const,
       section: t("scheduleFilter"),
       selected: !filtering,
-      onPress: () => update({ statuses: [], challengeIds: [], mineOnly: false }),
+      onPress: () => update({ statuses: [], challengeIds: [] }),
     },
-    ...(view === "help"
-      ? [
-          {
-            id: "mineOnly",
-            label: t("helpFilterMineOnly"),
-            icon: "person" as const,
-            section: t("scheduleFilter"),
-            selected: mineOnly,
-            onPress: () => update({ mineOnly: !mineOnly }),
-          },
-        ]
-      : []),
     ...statusKeys.map((status) => ({
       id: `status:${status}`,
       label: t(HELP_STATUS[status].label),
@@ -272,7 +260,7 @@ export function HelpDeskScreen() {
               <HelpRequestList
                 own={view === "mine"}
                 resource={list}
-                filters={{ statuses, challengeIds, handledBy: mineOnly ? me?.id : null }}
+                filters={{ statuses, challengeIds }}
                 sort={sort}
                 groupBy={groupBy}
                 onClearFilters={reset}

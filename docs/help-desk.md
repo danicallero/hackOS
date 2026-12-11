@@ -148,9 +148,13 @@ order (`queued_at`, then id); `viewer.notified` marks the ones routed to them.
 `scope=team` lists every claimed or resolved request of the edition whoever
 claimed it (claimed first, then most recent; a challenge-limited helper only
 sees their challenges plus their own claims), so all mentors see what is
-covered and what was closed; `scope=mine` stays the caller's own claims.
-Open requests carry `queuedAt` and `queuePosition` (1-based among all open
-requests).
+covered and what was closed; `scope=mine` stays the caller's own claims. On
+mobile, the helper status view splits `scope=team` + `scope=open` into four
+collapsible sections — **Claimed by you** (`claim.helper.userId === me.id`),
+**Claimed** (other helpers' claims), **Available** (`open`) and **Closed**
+(`resolved` / `cancelled`) — while web keeps one table with a "Handled by"
+filter. Open requests carry `queuedAt` and `queuePosition` (1-based among all
+open requests).
 
 **Editing (H64).** The requester can `PATCH` an open request
 (same fields and validation as creation). The row is locked `FOR UPDATE`, so a
