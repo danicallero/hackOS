@@ -1031,7 +1031,7 @@ Opening a response in an application updates `?response=<numeric ID>`; closing
 it removes that parameter. Reloads and external URL changes restore the selected
 response independently of the local table filters. A response link without a tab
 opens Review for reviewers. The modal's Copy response link action produces
-`/applications/:id?tab=review|outbox|sent&response=:responseId` based on the current
+`/applications/:id?tab=review|waitlist|outbox|sent&response=:responseId` based on the current
 status, including when opened from a user profile. Links grant no access: existing
 session and capability checks still apply, and a missing response shows an
 unavailable state. Neither answer values nor personal information enter these URLs.

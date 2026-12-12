@@ -88,13 +88,16 @@ export default function ApplicationDetailPage() {
   // Day-to-day work first; form and duplicates are settings behind the gear.
   const applicationTabs = [
     canReview ? "review" : null,
+    canReview ? "waitlist" : null,
     canSeeDecisions ? "outbox" : null,
     canSeeDecisions ? "sent" : null,
     canManage ? "builder" : null,
     canDecide ? "late" : null,
     canReview ? "duplicates" : null,
   ].filter(
-    (value): value is "builder" | "review" | "outbox" | "sent" | "late" | "duplicates" =>
+    (
+      value,
+    ): value is "builder" | "review" | "waitlist" | "outbox" | "sent" | "late" | "duplicates" =>
       value !== null,
   );
   // Access to this page already requires one of manage/review/decide (nav.ts),
@@ -219,6 +222,7 @@ export default function ApplicationDetailPage() {
   const scopeTabs = canSeeDecisions ? (
     <TabBar width="content" aria-label={t("applicationWorkspaces")}>
       {canReview && <TabsTrigger value="review">{t("review")}</TabsTrigger>}
+      {canReview && <TabsTrigger value="waitlist">{t("waitlist")}</TabsTrigger>}
       <TabsTrigger value="outbox">{t("workspaceOutbox")}</TabsTrigger>
       <TabsTrigger value="sent">{t("workspaceSentDecisions")}</TabsTrigger>
     </TabBar>
@@ -381,6 +385,22 @@ export default function ApplicationDetailPage() {
                 reviewHiddenFields={form?.review_hidden_fields ?? []}
                 onStandardViewSaved={loadForm}
                 workspace="review"
+                shared={sharedFilters}
+                scope={scopeTabs}
+              />
+            </TabsContent>
+          )}
+          {canReview && (
+            <TabsContent value="waitlist" className="pt-2">
+              <ResponsesTab
+                id={id}
+                template={form?.template ?? null}
+                sections={form?.sections ?? []}
+                askShirtSize={form?.ask_shirt_size ?? false}
+                askFoodIntolerances={form?.ask_food_intolerances ?? false}
+                reviewHiddenFields={form?.review_hidden_fields ?? []}
+                onStandardViewSaved={loadForm}
+                workspace="waitlist"
                 shared={sharedFilters}
                 scope={scopeTabs}
               />
