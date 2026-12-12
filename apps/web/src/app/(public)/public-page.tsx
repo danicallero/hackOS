@@ -314,19 +314,19 @@ function PublicPageContent({
         {upcomingSchedule.length ? (
           <ol className="mt-6 divide-y">
             {upcomingSchedule.map((item) => (
-              <li key={item.id} className="grid gap-1 py-4 sm:grid-cols-[12rem_1fr_auto] sm:gap-4">
-                <time className="text-muted-foreground text-sm tabular-nums">
-                  {dateTime(item.startsAt, event.timezone, language)}
-                </time>
-                <div>
-                  <h3 className="type-subheading">{item.title}</h3>
-                  {item.description && (
-                    <p className="text-muted-foreground text-pretty mt-1 text-sm">
-                      {item.description}
-                    </p>
+              <li key={item.id}>
+                <Link
+                  href={`/timetable?activity=${item.id}`}
+                  className="grid gap-1 rounded-sm py-4 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:grid-cols-[12rem_1fr_auto] sm:gap-4"
+                >
+                  <time className="text-muted-foreground text-sm tabular-nums">
+                    {dateTime(item.startsAt, event.timezone, language)}
+                  </time>
+                  <h3 className="type-subheading min-w-0 wrap-anywhere">{item.title}</h3>
+                  {item.location && (
+                    <p className="text-muted-foreground text-sm">{item.location}</p>
                   )}
-                </div>
-                {item.location && <p className="text-muted-foreground text-sm">{item.location}</p>}
+                </Link>
               </li>
             ))}
           </ol>
