@@ -702,7 +702,9 @@ only for its framework-neutral principles.
   Auth session has its own cached `/api/me` profile, a "Continue offline"
   action appears after a further short grace period and restores only that
   session-bound profile; it never searches or restores another account's
-  cache. A persistent recovery error still shows retry and one local
+  cache. When the device reports no connectivity at launch, `useMe` enters
+  that offline profile on its own, so the app opens straight onto the cached
+  Schedule without waiting for the request to time out. Schedule renders its stored agenda first and revalidates in place; devices with the activity-scan capability also refresh that stored agenda at launch and on every foreground, so the offline scanner stays reachable from the latest schedule. On iOS the silent queue/schedule-reminder wake (`content-available`, no new entitlement or native module) also refreshes it in the background. Without a stored agenda, Schedule shows timeline skeleton rows instead of a spinner. A persistent recovery error still shows retry and one local
   `Back to sign in` action.
 
 Mobile filter triggers draw one background: standalone `FilterMenu` owns its circular glass surface; native `Stack.Toolbar.View` callers hide the shared toolbar background, while Queue Operations uses `embedded` to let its native header item own the background.
@@ -2001,12 +2003,20 @@ access gate lets only that route and `app/help-topics.tsx` through
 (`use-helper-preparation-access`).
 
 **Root (`components/help-desk/home-screen.tsx`).** Participants default to
-their own requests (`/api/helpdesk/requests/mine`); eligible helpers default to
+their own requests (`/api/helpdesk/requests/mine`) grouped into Active and
+Closed; eligible helpers default to
 the Help view, which merges every claimed or resolved request of the edition
 (`inbox?scope=team`, whoever claimed it) and the open queue (`inbox?scope=open`)
-into Assigned, Available and Closed sections, with a filter to show only what the
-viewer claimed or closed (the web help desk mirrors it with a Handled by filter). The bar menu has three groups: Sort (queue arrival, newest, oldest), Group (by state, by challenge) and Filter (All, claimed by me, plus State and Challenge submenus that name what is chosen inside them). Sort, group and filter choices persist per view on the device (SecureStore `hackos.help-list-prefs`) and are cleared on sign-out;
-people with both get a two-segment control, Help first, then My requests. A request row is the My Projects row
+into four collapsible sections: **Claimed by you** (`claim.helper.userId ===
+me.id`), **Claimed by others** (claimed by other helpers), **Available**
+(`open`) and **Closed** (`resolved` / `cancelled`). Tapping any section heading
+(`GroupHeader` / `HelpGroup`) animates its rows open or closed while keeping its
+count visible (dividers appear between rows only, not above the first row);
+collapsed sections, sort, group-by and filter choices persist per view on the
+device (SecureStore `hackos.help-list-prefs`) and are cleared on sign-out. The bar
+menu has three groups: Sort (queue arrival, newest, oldest), Group (by state,
+by challenge) and Filter (All, plus State and Challenge submenus that name what
+is chosen inside them); people with both capabilities get a two-segment control, Help first, then My requests. A request row is the My Projects row
 (`ProjectRow`): the ask in two lines at most, then one meta line that opens with the state
 as a symbol and plain coloured text (waiting, claimed, resolved, canceled; shown once, never
 as a capsule or a second leading icon), then the queue position or the moment it reached that

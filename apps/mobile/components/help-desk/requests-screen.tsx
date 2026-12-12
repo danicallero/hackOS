@@ -1,7 +1,7 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { Text, TextInput, View } from "react-native";
 import { BACKDROP_INK } from "@/components/form-ink";
 import { EmptyState, Separator } from "@/components/native-ui";
 import { NoResultsState } from "@/components/no-results-state";
@@ -20,6 +20,7 @@ import {
   sortRequests,
   validHelpRequest,
 } from "@/lib/help-desk";
+import { useHelpListPrefs } from "@/lib/help-list-prefs";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { has } from "@/lib/tabs";
@@ -30,11 +31,11 @@ import { colors, space, type } from "@/theme";
 import { HelpFormCard } from "./form-card";
 import { useChallengePicker, useTopicPicker } from "./primitives";
 import { HelpRowsSkeleton } from "./row-skeleton";
-import { GroupHeader, HELP_STATUS, RequestRow } from "./rows";
+import { HELP_STATUS, HelpGroup, RequestRow } from "./rows";
 
 /**
- * Server-backed request list: the caller's own requests, or the helper view where requests
- * assigned to the caller lead the ones still waiting for a helper.
+ * Server-backed request list: the caller's own requests (Active, Closed), or the helper view
+ * split into Claimed by you, Claimed by others, Available (open) and Closed.
  * The owner loads the resource so its pull-to-refresh and the list share one request.
  */
 export function HelpRequestList({
@@ -54,6 +55,15 @@ export function HelpRequestList({
 }) {
   const router = useRouter();
   const { t } = useLocale();
+  const { me } = useMeContext();
+  const { prefs, update } = useHelpListPrefs(own ? "mine" : "help");
+  const collapsed = new Set(prefs.collapsed);
+  const toggleSection = (key: string) => {
+    const next = collapsed.has(key)
+      ? prefs.collapsed.filter((item) => item !== key)
+      : [...prefs.collapsed, key];
+    update({ collapsed: next });
+  };
   const result = resource;
   const all = result.data?.requests;
   const requests = all ? sortRequests(filterRequests(all, filters), sort) : undefined;
@@ -61,40 +71,52 @@ export function HelpRequestList({
   const closed = requests?.filter((request) => HELP_STATUS[request.status].closed) ?? [];
   // Challenges alphabetically, requests without one last; each keeps the chosen order.
   const byChallenge = [
-    ...(requests ?? []).reduce((groups, request) => {
-      const title = request.challenge?.name ?? t("helpNoChallenge");
-      groups.set(title, [...(groups.get(title) ?? []), request]);
-      return groups;
-    }, new Map<string, HelpRequest[]>()),
-  ]
-    .map(([title, items]) => ({ title, items, none: title === t("helpNoChallenge") }))
-    .sort((a, b) => Number(a.none) - Number(b.none) || a.title.localeCompare(b.title));
-  const assigned = live.filter((request) => request.status === "claimed");
-  const available = live.filter((request) => request.status !== "claimed");
-  const group = (items: HelpRequest[], title: string) => (
-    <View key={title}>
-      <GroupHeader title={title} count={items.length} />
+    ...(requests ?? [])
+      .reduce((groups, request) => {
+        const key = request.challenge ? `challenge:${request.challenge.id}` : "challenge:none";
+        const title = request.challenge?.name ?? t("helpNoChallenge");
+        const entry = groups.get(key);
+        if (entry) entry.items.push(request);
+        else groups.set(key, { key, title, items: [request], none: !request.challenge });
+        return groups;
+      }, new Map<string, { key: string; title: string; items: HelpRequest[]; none: boolean }>())
+      .values(),
+  ].sort((a, b) => Number(a.none) - Number(b.none) || a.title.localeCompare(b.title));
+  const viewerId = me?.id;
+  const claimedByYou = live.filter(
+    (request) =>
+      request.status === "claimed" &&
+      viewerId != null &&
+      request.claim?.helper?.userId === viewerId,
+  );
+  const claimed = live.filter(
+    (request) =>
+      request.status === "claimed" &&
+      (viewerId == null || request.claim?.helper?.userId !== viewerId),
+  );
+  const available = live.filter((request) => request.status === "open");
+  const group = (sectionKey: string, items: HelpRequest[], title: string) => (
+    <HelpGroup
+      key={sectionKey}
+      title={title}
+      count={items.length}
+      expanded={!collapsed.has(sectionKey)}
+      onToggle={() => toggleSection(sectionKey)}
+    >
       {items.map((request) => (
-        <View
+        <RequestRow
           key={request.id}
-          style={{
-            borderTopColor: colors.separator,
-            borderTopWidth: StyleSheet.hairlineWidth,
-          }}
-        >
-          <RequestRow
-            request={request}
-            own={own}
-            onPress={() =>
-              router.push({
-                pathname: "/help-desk/request/[id]",
-                params: { id: request.id },
-              })
-            }
-          />
-        </View>
+          request={request}
+          own={own}
+          onPress={() =>
+            router.push({
+              pathname: "/help-desk/request/[id]",
+              params: { id: request.id },
+            })
+          }
+        />
       ))}
-    </View>
+    </HelpGroup>
   );
   return (
     <View style={{ gap: space.xl }}>
@@ -108,18 +130,23 @@ export function HelpRequestList({
         )
       ) : null}
       {groupBy === "challenge" ? (
-        byChallenge.map(({ title, items }) => group(items, title))
+        byChallenge.map(({ key, title, items }) => group(key, items, title))
       ) : own ? (
         live.length ? (
-          group(live, t("helpActiveSection"))
+          group("active", live, t("helpActiveSection"))
         ) : null
       ) : (
         <>
-          {assigned.length ? group(assigned, t("helpAssignedSection")) : null}
-          {available.length ? group(available, t("helpAvailableSection")) : null}
+          {claimedByYou.length
+            ? group("claimedByYou", claimedByYou, t("helpClaimedByYouSection"))
+            : null}
+          {claimed.length ? group("claimed", claimed, t("helpClaimedByOthersSection")) : null}
+          {available.length ? group("available", available, t("helpAvailableSection")) : null}
         </>
       )}
-      {groupBy === "status" && closed.length ? group(closed, t("helpClosedSection")) : null}
+      {groupBy === "status" && closed.length
+        ? group("closed", closed, t("helpClosedSection"))
+        : null}
     </View>
   );
 }

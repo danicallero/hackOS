@@ -64,6 +64,22 @@ describe("layout", () => {
     "es",
     "gl",
     "en",
+  ] as const)("links project invitations to My Projects (%s)", (language) => {
+    const rendered = renderEmailTemplate(
+      { template: "project.invite", vars: { projectName: "Testing", inviterName: "Daniel" } },
+      language,
+    );
+    const url = new URL("/my-project", config.WEB_URL).toString();
+    expect(rendered.html).toContain(`href="${url}"`);
+    expect(rendered.html).toContain('class="email-btn"');
+    expect(rendered.text).toContain(url);
+    expect(rendered.text).not.toContain("{{");
+  });
+
+  it.each([
+    "es",
+    "gl",
+    "en",
   ] as const)("preserves names, deadline and both actions in acceptance and reminders (%s, H14/H15/H52)", (language) => {
     const confirmUrl = "https://event.test/applications/confirm#token=sample";
     const declineUrl = "https://event.test/applications/decline#token=sample";

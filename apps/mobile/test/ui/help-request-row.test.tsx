@@ -1,5 +1,6 @@
-import { render, screen } from "@testing-library/react-native";
-import { RequestRow } from "@/components/help-desk/rows";
+import { fireEvent, render, screen } from "@testing-library/react-native";
+import { StyleSheet, Text } from "react-native";
+import { GroupHeader, HelpGroup, RequestRow } from "@/components/help-desk/rows";
 import type { HelpRequest } from "@/lib/help-desk";
 
 jest.mock("@/lib/api", () => ({ apiFetch: jest.fn() }));
@@ -86,5 +87,78 @@ describe("help request row (H64)", () => {
     await render(<RequestRow request={request({})} onPress={() => {}} />);
     expect(screen.getByText("helpNotClaimed")).toBeTruthy();
     expect(screen.getByText("Hall B")).toBeTruthy();
+  });
+});
+
+describe("GroupHeader and HelpGroup", () => {
+  it("renders a plain header with count and no chevron when not collapsible", async () => {
+    await render(<GroupHeader title="Helpers" count={3} />);
+    expect(screen.getByRole("header")).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByText(/Helpers/)).toBeTruthy();
+    expect(screen.getByText(/\/ 3/)).toBeTruthy();
+    expect(symbols).not.toContain("chevron.right");
+  });
+
+  it("toggles rows on press, keeps the count visible, shows a chevron and exposes expanded", async () => {
+    const onToggle = jest.fn();
+    const { rerender } = await render(
+      <HelpGroup title="Claimed by others" count={2} expanded onToggle={onToggle}>
+        <Text>First row</Text>
+        <Text>Second row</Text>
+      </HelpGroup>,
+    );
+    const button = screen.getByRole("button", { name: "Claimed by others, 2" });
+    expect(button.props.accessibilityState).toMatchObject({ expanded: true });
+    expect(screen.getByText(/\/ 2/)).toBeTruthy();
+    expect(screen.getByText("First row")).toBeTruthy();
+    expect(screen.getByText("First row").parent?.props.style.borderTopWidth).toBe(0);
+    expect(screen.getByText("Second row").parent?.props.style.borderTopWidth).toBe(
+      StyleSheet.hairlineWidth,
+    );
+    expect(symbols).toContain("chevron.right");
+
+    await fireEvent.press(button);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+
+    await rerender(
+      <HelpGroup title="Claimed by others" count={2} expanded={false} onToggle={onToggle}>
+        <Text>First row</Text>
+        <Text>Second row</Text>
+      </HelpGroup>,
+    );
+    expect(
+      screen.getByRole("button", { name: "Claimed by others, 2" }).props.accessibilityState,
+    ).toMatchObject({
+      expanded: false,
+    });
+    expect(screen.getByText(/\/ 2/)).toBeTruthy();
+    expect(screen.queryByText("First row")).toBeNull();
+  });
+
+  it("stays collapsed when mounted collapsed and expands smoothly on toggle", async () => {
+    const { rerender } = await render(
+      <HelpGroup title="Claimed by others" count={1} expanded={false} onToggle={jest.fn()}>
+        <Text>Hidden row</Text>
+      </HelpGroup>,
+    );
+    expect(
+      screen.getByRole("button", { name: "Claimed by others, 1" }).props.accessibilityState,
+    ).toMatchObject({
+      expanded: false,
+    });
+    expect(screen.queryByText("Hidden row")).toBeNull();
+
+    await rerender(
+      <HelpGroup title="Claimed by others" count={1} expanded onToggle={jest.fn()}>
+        <Text>Hidden row</Text>
+      </HelpGroup>,
+    );
+    expect(
+      screen.getByRole("button", { name: "Claimed by others, 1" }).props.accessibilityState,
+    ).toMatchObject({
+      expanded: true,
+    });
+    expect(screen.getByText("Hidden row")).toBeTruthy();
   });
 });
