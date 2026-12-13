@@ -5,6 +5,7 @@ import { useState } from "react";
 import { IconButton } from "@/components/common/icon-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useLocale } from "@/lib/i18n";
 
 /** H69: speakers without an account, listed by name. */
@@ -26,9 +27,7 @@ export function GuestSpeakersField({
 
   return (
     <div className="space-y-2">
-      <label className="text-sm font-medium" htmlFor="guest-speaker-name">
-        {t("guestSpeakersLabel")}
-      </label>
+      <Label htmlFor="guest-speaker-name">{t("guestSpeakersLabel")}</Label>
       <div className="flex gap-2">
         <Input
           id="guest-speaker-name"

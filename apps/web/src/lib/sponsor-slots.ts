@@ -21,7 +21,7 @@ export interface SponsorSlot {
   location: string | null;
   claimedBy: { id: number; name: string } | null;
   /** Null when another company holds the slot (H68). */
-  content: (SlotText & { activityId: number | null }) | null;
+  content: (SlotText & { activityId: number | null; type: string | null }) | null;
 }
 
 export interface SponsorActivity extends SlotText {

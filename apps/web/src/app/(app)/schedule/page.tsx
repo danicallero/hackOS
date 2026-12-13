@@ -71,11 +71,20 @@ import { SponsorSlotsView } from "./sponsor-slots-view";
 import { useScheduleLoader } from "./use-schedule-loader";
 
 export default function SchedulePage() {
-  const { t, language } = useLocale();
+  const { t } = useLocale();
   const canEdit = useCan(CAPABILITIES.SCHEDULE_MANAGE);
   // schedule:manage implies read; read-only holders get the staff table.
   const canRead = useCan(CAPABILITIES.SCHEDULE_READ) || canEdit;
   const { me } = useSessionContext();
+
+  // H68: a company representative without the staff view works with the slots.
+  if (!canRead)
+    return me?.isSponsorRep ? <SponsorSlotsView /> : <AccessDenied ask={t("manageSchedule")} />;
+  return <ManageSchedule canEdit={canEdit} />;
+}
+
+function ManageSchedule({ canEdit }: { canEdit: boolean }) {
+  const { t, language } = useLocale();
 
   // Stale-while-revalidate: a remount paints the last schedule at once.
   const [items, setItems] = useState<PublicScheduleItem[] | null>(
@@ -116,7 +125,7 @@ export default function SchedulePage() {
   );
 
   const load = useScheduleLoader({
-    canRead,
+    canRead: true,
     t,
     setItems,
     setError,
@@ -326,10 +335,6 @@ export default function SchedulePage() {
       setEveryoneFilter(everyone);
     },
   });
-
-  // H68: a company representative without the staff view works with the slots.
-  if (!canRead)
-    return me?.isSponsorRep ? <SponsorSlotsView /> : <AccessDenied ask={t("manageSchedule")} />;
 
   const allSelected = filtered.length > 0 && filtered.every((item) => selectedIds.has(item.id));
 

@@ -14,8 +14,8 @@ import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useCallback } from "react";
 import { IconButton } from "@/components/common/icon-button";
+import { StatusDot } from "@/components/common/status-dot";
 import { ScheduleLinks } from "@/components/public/schedule-links";
-import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { useAudienceRoles } from "@/hooks/use-audience-roles";
@@ -383,11 +383,17 @@ export function ActivityRow({
               <p className="text-muted-foreground line-clamp-1 text-sm">{item.description}</p>
             )}
             <ScheduleLinks item={item} className="mt-1" />
-            {/* A listed holder already shows as a company mark above. */}
-            {item.sponsorSlot && !item.enterprises?.some((e) => e.id === item.claimedBy?.id) && (
-              <Badge variant="outline" className="mt-1 max-w-full truncate">
-                {item.claimedBy?.name ?? t("slotFree")}
-              </Badge>
+            {item.sponsorSlot && (
+              <StatusDot tone={item.claimedBy ? "success" : "warning"} className="mt-1 max-w-full">
+                {/* A listed holder is already named by its company mark above. */}
+                <span className="truncate">
+                  {!item.claimedBy
+                    ? t("slotUnclaimed")
+                    : item.enterprises?.some((e) => e.id === item.claimedBy?.id)
+                      ? t("slotTaken")
+                      : item.claimedBy.name}
+                </span>
+              </StatusDot>
             )}
           </button>
         );

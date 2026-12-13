@@ -53,7 +53,20 @@ representatives; others are listed by name (`guestSpeakers`).
 
 ## Web
 
-`/schedule` shows the staff table to `schedule:read`, with the slot switch in
-the item editor, holder or "free" on the row, release, and the claim limit.
-A sponsor representative without that capability sees the slots (other
-companies' only as time, place and holder) and their company's activities.
+`/schedule` shows the staff table to `schedule:read`: the slot switch in the
+item editor, "free slot" or the holder on the row, release in the editor, and
+the claim limit in the toolbar.
+
+A sponsor representative without that capability gets their own page on the
+same route:
+
+- **Your slots**: each held slot with its time, place and activity; write a new
+  activity (it takes the slot's category and is placed on save), choose or
+  change one, or release.
+- **Free and taken**: every other slot by day. Claim buttons disappear at the
+  claim limit; other companies' slots show only time, place and holder.
+- **Activities without a slot**: create, edit and delete.
+
+Machine translations of an activity are written only where the text they were
+made from still is, so a release or swap during translation never overwrites
+the organisation's text.

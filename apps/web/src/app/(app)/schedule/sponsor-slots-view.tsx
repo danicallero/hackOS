@@ -13,28 +13,25 @@ import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { PageSection, RowList } from "@/components/common/page-section";
+import { SectionCard } from "@/components/common/section-card";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { type SponsorActivity, type SponsorSlot, sponsorSlotsApi } from "@/lib/sponsor-slots";
 import { toast } from "@/lib/toast";
 import { SponsorActivityEditor } from "./sponsor-activity-editor";
+import { SponsorOpenSlots } from "./sponsor-open-slots";
+import { SponsorOwnSlot } from "./sponsor-own-slot";
 
 type Confirmation =
   | { kind: "release"; slot: SponsorSlot }
   | { kind: "delete"; activity: SponsorActivity };
+
+/** `slotId` places a new activity in that slot once saved. */
+type Editing = { activity: SponsorActivity } | { activity: null; slot?: SponsorSlot };
 
 /** H68/H69: a company's view of the schedule, its slots and its activities. */
 export function SponsorSlotsView() {
@@ -45,9 +42,10 @@ export function SponsorSlotsView() {
     [EVENTS.DATA_CHANGED],
     { resourceKey: ["sponsor-slots"] },
   );
-  const [editing, setEditing] = useState<SponsorActivity | "new" | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [busy, setBusy] = useState(false);
+  const [claiming, setClaiming] = useState<number | null>(null);
 
   async function run(action: () => Promise<unknown>, fallback: string, toastTitle: string) {
     setBusy(true);
@@ -56,16 +54,26 @@ export function SponsorSlotsView() {
     } catch (err) {
       toast.error(apiErrorText(err, t, fallback), toastTitle);
     } finally {
-      setBusy(false);
-      setConfirmation(null);
       refetch();
+      setBusy(false);
+      setClaiming(null);
+      setConfirmation(null);
     }
   }
 
+  function place(enterpriseId: number, slotId: number, activityId: number) {
+    return run(
+      () => sponsorSlotsApi.place(enterpriseId, slotId, activityId),
+      t("couldNotSaveScheduleItem"),
+      t("toastSaveActivity"),
+    );
+  }
+
   const transient = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
-  const when = (slot: SponsorSlot) =>
-    `${formatEventDate(slot.startsAt, language, "weekdayDayMonthText")}, ${formatEventDate(slot.startsAt, language, "clock")}–${formatEventDate(slot.endsAt, language, "clock")}`;
-  const held = data?.slots.filter((slot) => slot.claimedBy?.id === data.enterpriseId).length ?? 0;
+  const own = data?.slots.filter((slot) => slot.claimedBy?.id === data.enterpriseId) ?? [];
+  const others = data?.slots.filter((slot) => slot.claimedBy?.id !== data.enterpriseId) ?? [];
+  const unplaced = data?.activities.filter((activity) => activity.scheduleId === null) ?? [];
+  const canClaim = data !== undefined && data !== null && own.length < data.claimLimit;
 
   return (
     <PageLayout>
@@ -76,147 +84,145 @@ export function SponsorSlotsView() {
           onRetry={transient ? () => refetch() : undefined}
         />
       ) : !data ? (
-        <Skeleton className="h-40 w-full" />
+        <div className="space-y-4">
+          <Skeleton className="h-36 w-full" />
+          <Skeleton className="h-36 w-full" />
+        </div>
+      ) : data.slots.length === 0 && data.activities.length === 0 ? (
+        <EmptyState
+          title={t("sponsorNoSlots")}
+          action={
+            <Button variant="outline" onClick={() => setEditing({ activity: null })}>
+              <PlusIcon aria-hidden="true" className="size-4" />
+              {t("sponsorNewActivity")}
+            </Button>
+          }
+        />
       ) : (
-        <div className="space-y-8">
-          <PageSection title={t("sponsorSlotsHeld", { held, limit: data.claimLimit })}>
-            {data.slots.length === 0 ? (
-              <EmptyState title={t("sponsorNoSlots")} />
-            ) : (
-              <RowList>
-                {data.slots.map((slot) => {
-                  const mine = slot.claimedBy?.id === data.enterpriseId;
-                  const title =
-                    mine && slot.content?.activityId
-                      ? resolveScheduleText(slot.content, language).title
-                      : (slot.claimedBy?.name ??
-                        (slot.content
-                          ? resolveScheduleText(slot.content, language).title
-                          : t("slotFree")));
-                  return (
-                    <div key={slot.id} className="flex flex-wrap items-center gap-3 py-3">
-                      <div className="min-w-0 flex-1 basis-56">
-                        <p className="font-medium wrap-anywhere">{title}</p>
-                        <p className="text-muted-foreground text-sm">{when(slot)}</p>
-                        {slot.location && (
-                          <p className="text-muted-foreground text-sm">{slot.location}</p>
-                        )}
-                      </div>
-                      {mine ? (
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Select
-                            value={String(slot.content?.activityId ?? "")}
-                            disabled={busy}
-                            onValueChange={(id) =>
-                              void run(
-                                () => sponsorSlotsApi.place(data.enterpriseId, slot.id, Number(id)),
-                                t("couldNotSaveScheduleItem"),
-                                t("toastSaveActivity"),
-                              )
-                            }
-                          >
-                            <SelectTrigger className="w-56" aria-label={t("sponsorSlotActivity")}>
-                              <SelectValue placeholder={t("sponsorSlotPending")} />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {data.activities
-                                .filter((a) => a.scheduleId === null || a.scheduleId === slot.id)
-                                .map((a) => (
-                                  <SelectItem key={a.id} value={String(a.id)}>
-                                    {resolveScheduleText(a, language).title}
-                                  </SelectItem>
-                                ))}
-                            </SelectContent>
-                          </Select>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={busy}
-                            onClick={() => setConfirmation({ kind: "release", slot })}
-                          >
-                            {t("slotRelease")}
-                          </Button>
-                        </div>
-                      ) : slot.claimedBy ? null : (
-                        <Button
-                          size="sm"
-                          disabled={busy || held >= data.claimLimit}
-                          onClick={() =>
-                            void run(
-                              () => sponsorSlotsApi.claim(data.enterpriseId, slot.id),
-                              t("couldNotClaimSlot"),
-                              t("toastClaimSlot"),
-                            )
-                          }
-                        >
-                          {t("slotClaim")}
-                        </Button>
-                      )}
-                    </div>
-                  );
-                })}
-              </RowList>
-            )}
-          </PageSection>
+        <div className="space-y-10">
+          {data.slots.length > 0 && (
+            <SectionCard
+              variant="plain"
+              title={t("sponsorYourSlots")}
+              state={
+                <span className="type-meta text-muted-foreground tabular-nums">
+                  {t("slotsClaimedCount", { held: own.length, limit: data.claimLimit })}
+                </span>
+              }
+            >
+              {own.length === 0 ? (
+                <EmptyState inline title={t("sponsorNoneClaimed")} />
+              ) : (
+                own.map((slot) => (
+                  <SponsorOwnSlot
+                    key={slot.id}
+                    slot={slot}
+                    activity={data.activities.find((a) => a.scheduleId === slot.id)}
+                    unplaced={unplaced}
+                    busy={busy}
+                    onPlace={(activityId) => void place(data.enterpriseId, slot.id, activityId)}
+                    onNew={() => setEditing({ activity: null, slot })}
+                    onEdit={(activity) => setEditing({ activity })}
+                    onRelease={() => setConfirmation({ kind: "release", slot })}
+                  />
+                ))
+              )}
+            </SectionCard>
+          )}
 
-          <PageSection title={t("sponsorActivitiesTitle")}>
-            {data.activities.length > 0 && (
-              <RowList>
-                {data.activities.map((activity) => {
+          {others.length > 0 && (
+            <SectionCard
+              variant="plain"
+              title={t("sponsorOtherSlots")}
+              description={
+                !canClaim && others.some((slot) => !slot.claimedBy)
+                  ? t("slotLimitReached")
+                  : undefined
+              }
+            >
+              <SponsorOpenSlots
+                slots={others}
+                canClaim={canClaim}
+                claiming={claiming}
+                onClaim={(slot) => {
+                  setClaiming(slot.id);
+                  void run(
+                    async () => {
+                      await sponsorSlotsApi.claim(data.enterpriseId, slot.id);
+                      toast.success(t("slotClaimed"), { compactTitle: t("toastClaimSlot") });
+                    },
+                    t("couldNotClaimSlot"),
+                    t("toastClaimSlot"),
+                  );
+                }}
+              />
+            </SectionCard>
+          )}
+
+          <SectionCard
+            variant="plain"
+            title={t("sponsorUnplacedActivities")}
+            action={
+              <Button variant="outline" size="sm" onClick={() => setEditing({ activity: null })}>
+                <PlusIcon aria-hidden="true" className="size-4" />
+                {t("sponsorNewActivity")}
+              </Button>
+            }
+          >
+            {unplaced.length > 0 && (
+              <ul className="divide-y divide-border/60">
+                {unplaced.map((activity) => {
                   const { title } = resolveScheduleText(activity, language);
-                  const slot = data.slots.find((s) => s.id === activity.scheduleId);
                   return (
-                    <div key={activity.id} className="flex items-center gap-2 py-3">
+                    <li key={activity.id} className="flex items-center gap-1 py-2">
                       <div className="min-w-0 flex-1">
                         <p className="font-medium wrap-anywhere">{title}</p>
-                        <p className="text-muted-foreground text-sm">
-                          {[
-                            activity.type && scheduleTypeLabel(activity.type, t),
-                            slot && when(slot),
-                          ]
-                            .filter(Boolean)
-                            .join(", ")}
-                        </p>
+                        {activity.type && (
+                          <p className="text-muted-foreground text-sm">
+                            {scheduleTypeLabel(activity.type, t)}
+                          </p>
+                        )}
                       </div>
                       <IconButton
                         label={`${t("edit")}: ${title}`}
                         variant="ghost"
-                        onClick={() => setEditing(activity)}
+                        onClick={() => setEditing({ activity })}
                       >
                         <PencilSimpleIcon className="size-4" />
                       </IconButton>
-                      {activity.scheduleId === null && (
-                        <IconButton
-                          label={`${t("deleteAction")}: ${title}`}
-                          variant="ghost"
-                          onClick={() => setConfirmation({ kind: "delete", activity })}
-                        >
-                          <TrashIcon className="size-4" />
-                        </IconButton>
-                      )}
-                    </div>
+                      <IconButton
+                        label={`${t("deleteAction")}: ${title}`}
+                        variant="ghost"
+                        onClick={() => setConfirmation({ kind: "delete", activity })}
+                      >
+                        <TrashIcon className="size-4" />
+                      </IconButton>
+                    </li>
                   );
                 })}
-              </RowList>
+              </ul>
             )}
-            <Button variant="outline" size="sm" onClick={() => setEditing("new")}>
-              <PlusIcon aria-hidden="true" className="size-4" />
-              {t("sponsorNewActivity")}
-            </Button>
-          </PageSection>
+          </SectionCard>
         </div>
       )}
 
       {data && editing && (
         <SponsorActivityEditor
-          activity={editing === "new" ? null : editing}
+          activity={editing.activity}
+          defaultType={editing.activity ? null : (editing.slot?.content?.type ?? null)}
           representatives={data.representatives}
           onClose={() => setEditing(null)}
           onSave={async (input) => {
-            if (editing === "new") await sponsorSlotsApi.createActivity(data.enterpriseId, input);
-            else await sponsorSlotsApi.updateActivity(data.enterpriseId, editing.id, input);
+            if (editing.activity) {
+              await sponsorSlotsApi.updateActivity(data.enterpriseId, editing.activity.id, input);
+              setEditing(null);
+              refetch();
+              return;
+            }
+            const { id } = await sponsorSlotsApi.createActivity(data.enterpriseId, input);
             setEditing(null);
-            refetch();
+            if (editing.slot) await place(data.enterpriseId, editing.slot.id, id);
+            else refetch();
           }}
         />
       )}
@@ -225,7 +231,7 @@ export function SponsorSlotsView() {
         <AlertModal
           open
           onOpenChange={(open) => {
-            if (!open) setConfirmation(null);
+            if (!open && !busy) setConfirmation(null);
           }}
           title={
             confirmation.kind === "release"

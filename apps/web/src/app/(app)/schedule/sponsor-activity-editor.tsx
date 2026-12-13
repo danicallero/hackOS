@@ -28,11 +28,14 @@ const KINDS = ACTIVITY_KINDS.filter((kind) => !isMealActivityKind(kind));
 /** H69: the content a company writes; time and place belong to the slot. */
 export function SponsorActivityEditor({
   activity,
+  defaultType,
   representatives,
   onClose,
   onSave,
 }: {
   activity: SponsorActivity | null;
+  /** The category of the slot a new activity is written for. */
+  defaultType: string | null;
   representatives: { userId: number; name: string }[];
   onClose: () => void;
   onSave: (input: SponsorActivityInput) => Promise<void>;
@@ -41,7 +44,7 @@ export function SponsorActivityEditor({
   const [values, setValues] = useState<SponsorActivityInput>(() => ({
     title: activity?.title ?? "",
     description: activity?.description ?? "",
-    type: activity?.type ?? "talk",
+    type: activity?.type ?? defaultType ?? "talk",
     guestSpeakers: activity?.guestSpeakers ?? [],
     speakerUserIds: (activity?.speakers ?? []).map((s) => s.userId),
   }));

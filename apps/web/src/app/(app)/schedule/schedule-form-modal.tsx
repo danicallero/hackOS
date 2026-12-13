@@ -28,6 +28,7 @@ import { RsvpAudienceSelect } from "@/components/common/rsvp-audience-select";
 import { SectionCard } from "@/components/common/section-card";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { Spinner } from "@/components/common/spinner";
+import { StatusDot } from "@/components/common/status-dot";
 import { SubmitButton } from "@/components/common/submit-button";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
 import {
@@ -724,7 +725,9 @@ function SlotHolder({ name, onRelease }: { name: string; onRelease: () => Promis
   const [releasing, setReleasing] = useState(false);
   return (
     <div className="flex items-center justify-between gap-3">
-      <span className="min-w-0 truncate text-sm font-medium">{name}</span>
+      <StatusDot tone="success" className="min-w-0">
+        <span className="truncate">{name}</span>
+      </StatusDot>
       <Button type="button" size="sm" variant="outline" onClick={() => setConfirming(true)}>
         {t("slotRelease")}
       </Button>

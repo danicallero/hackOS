@@ -5,7 +5,12 @@ import { LocaleProvider } from "@/lib/i18n";
 import type { SponsorWorkspace } from "@/lib/sponsor-slots";
 import { SponsorSlotsView } from "./sponsor-slots-view";
 
-const slotsApi = vi.hoisted(() => ({ claim: vi.fn(), workspace: vi.fn() }));
+const slotsApi = vi.hoisted(() => ({
+  claim: vi.fn(),
+  createActivity: vi.fn(),
+  place: vi.fn(),
+  workspace: vi.fn(),
+}));
 const query = vi.hoisted(() => ({ data: null as unknown }));
 
 vi.mock("@/lib/session", () => ({ useMe: () => null }));
@@ -37,7 +42,7 @@ const workspace: SponsorWorkspace = {
       ...times,
       location: "Room 1",
       claimedBy: null,
-      content: { ...text, title: "Open talk", activityId: null },
+      content: { ...text, title: "Open talk", type: "talk", activityId: null },
     },
     { id: 11, ...times, location: "Room 2", claimedBy: { id: 2, name: "Globex" }, content: null },
   ],
@@ -67,7 +72,39 @@ describe("SponsorSlotsView (H68)", () => {
   });
 
   const buttons = (name: string) =>
-    [...container.querySelectorAll("button")].filter((b) => b.textContent === name);
+    [...document.body.querySelectorAll("button")].filter((b) => b.textContent === name);
+
+  const held = (activity: boolean): SponsorWorkspace => ({
+    ...workspace,
+    activities: activity
+      ? [
+          {
+            ...text,
+            id: 7,
+            scheduleId: 12,
+            title: "Our talk",
+            type: "talk",
+            guestSpeakers: ["Grace Guest"],
+            speakers: [],
+          },
+        ]
+      : [],
+    slots: [
+      ...workspace.slots,
+      {
+        id: 12,
+        ...times,
+        location: null,
+        claimedBy: { id: 1, name: "Acme" },
+        content: {
+          ...text,
+          title: "Sponsor workshop",
+          type: "workshop",
+          activityId: activity ? 7 : null,
+        },
+      },
+    ],
+  });
 
   it("offers a claim only on free slots and names other holders", async () => {
     act(() => root.render(view));
@@ -78,22 +115,37 @@ describe("SponsorSlotsView (H68)", () => {
     expect(slotsApi.claim).toHaveBeenCalledWith(1, 10);
   });
 
-  it("disables claiming once the company reached its limit", () => {
-    query.data = {
-      ...workspace,
-      slots: [
-        ...workspace.slots,
-        {
-          id: 12,
-          ...times,
-          location: null,
-          claimedBy: { id: 1, name: "Acme" },
-          content: { ...text, title: "Ours", activityId: null },
-        },
-      ],
-    };
+  it("stops offering claims at the limit and says why", () => {
+    query.data = held(true);
     act(() => root.render(view));
-    expect(buttons("Reservar")[0]?.disabled).toBe(true);
+    expect(buttons("Reservar")).toHaveLength(0);
+    expect(container.textContent).toContain("Libera uno de tus huecos");
+    expect(container.textContent).toContain("Our talk");
+    expect(container.textContent).toContain("Grace Guest");
     expect(buttons("Liberar")).toHaveLength(1);
+  });
+
+  it("places an activity written from a pending slot, in the slot's category", async () => {
+    query.data = held(false);
+    slotsApi.createActivity.mockResolvedValue({ id: 8 });
+    slotsApi.place.mockResolvedValue({ id: 12 });
+    act(() => root.render(view));
+
+    await act(async () => buttons("Nueva actividad")[0]?.click());
+    const title = document.querySelector<HTMLInputElement>("#activity-title");
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
+        title,
+        "Soldering",
+      );
+      title?.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => buttons("Guardar")[0]?.click());
+
+    expect(slotsApi.createActivity).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ title: "Soldering", type: "workshop" }),
+    );
+    expect(slotsApi.place).toHaveBeenCalledWith(1, 12, 8);
   });
 });
