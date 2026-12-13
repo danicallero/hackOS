@@ -22,6 +22,7 @@ import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
+import { loadAllPages } from "@/lib/load-all-pages";
 import { toast } from "@/lib/toast";
 
 interface ReviewRow {
@@ -41,6 +42,17 @@ interface ReviewRow {
 
 const ALL = "__all__";
 
+function loadAllReviews(query: Record<string, string>, signal: AbortSignal) {
+  return loadAllPages((page) =>
+    api
+      .get<{ reviews: ReviewRow[]; total: number }>("/api/queue/reviews", {
+        query: { ...query, ...page },
+        signal,
+      })
+      .then(({ reviews, total }) => ({ items: reviews, total })),
+  );
+}
+
 export default function ReviewsOverviewPage() {
   const { t } = useLocale();
   const [roomFilter, setRoomFilter] = useState(ALL);
@@ -52,22 +64,22 @@ export default function ReviewsOverviewPage() {
   if (challengeFilter !== ALL) query.challengeId = challengeFilter;
   if (statusFilter !== ALL) query.status = statusFilter;
   const list = useServerResource(["queue", "reviews", query], (signal) =>
-    api.get<{ reviews: ReviewRow[] }>("/api/queue/reviews", { query, signal }),
+    loadAllReviews(query, signal),
   );
-  const reviews = list.data?.reviews ?? [];
+  const reviews = list.data ?? [];
   const loadError = list.error ? apiErrorText(list.error, t, t("couldNotLoadReviews")) : null;
 
   // Filter options are derived from an unfiltered load's worth of rows the
   // caller can already see — no separate rooms/challenges fetch, and no risk
   // of listing a challenge/room this caller isn't scoped to.
   const unfiltered = useServerResource(["queue", "reviews", {}], (signal) =>
-    api.get<{ reviews: ReviewRow[] }>("/api/queue/reviews", { signal }),
+    loadAllReviews({}, signal),
   );
   const allRooms = useMemo(
     () =>
       Array.from(
         new Map(
-          (unfiltered.data?.reviews ?? [])
+          (unfiltered.data ?? [])
             .filter((r) => r.roomId != null && r.roomName != null)
             .map((r) => [
               r.roomId as number,
@@ -81,7 +93,7 @@ export default function ReviewsOverviewPage() {
     () =>
       Array.from(
         new Map(
-          (unfiltered.data?.reviews ?? [])
+          (unfiltered.data ?? [])
             .flatMap((r) => r.appliedChallenges)
             .map((challenge) => [challenge.id, challenge] as const),
         ).values(),

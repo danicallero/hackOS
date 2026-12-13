@@ -2125,3 +2125,59 @@ describe("#929 sponsor managers handle sponsor invite links", () => {
     expect(res.statusCode).toBe(404);
   });
 });
+
+describe("GET /api/invites paging (H9, H10)", () => {
+  it("keeps the plain array without limit and pages newest-first with a total", async () => {
+    const a = await getApp();
+    const admin = await inviter();
+    for (let i = 0; i < 5; i++) {
+      await createInvite(a, admin, { email: `paged-${i}@example.com`, kind: "staff" });
+    }
+    const get = (query: string) =>
+      a.inject({ method: "GET", url: `/api/invites${query}`, headers: asUser(admin) });
+    const unpaged = (await get("?status=all")).json();
+    expect(Array.isArray(unpaged)).toBe(true);
+    expect(unpaged).toHaveLength(5);
+
+    const seen: number[] = [];
+    for (const offset of [0, 2, 4, 6]) {
+      const page = (await get(`?status=all&limit=2&offset=${offset}`)).json();
+      expect(page.total).toBe(5);
+      seen.push(...page.items.map((i: { id: number }) => i.id));
+    }
+    expect(seen).toEqual(unpaged.map((i: { id: number }) => i.id));
+  });
+
+  it("counts only the requested status", async () => {
+    const a = await getApp();
+    const admin = await inviter();
+    const first = await createInvite(a, admin, { email: "one@example.com", kind: "staff" });
+    await createInvite(a, admin, { email: "two@example.com", kind: "staff" });
+    const expired = await a.inject({
+      method: "POST",
+      url: `/api/invites/${first.id}/expire`,
+      headers: { ...asUser(admin), "idempotency-key": crypto.randomUUID() },
+    });
+    expect(expired.statusCode).toBe(200);
+    const page = (
+      await a.inject({
+        method: "GET",
+        url: "/api/invites?status=active&limit=1",
+        headers: asUser(admin),
+      })
+    ).json();
+    expect(page.total).toBe(1);
+    expect(page.items).toHaveLength(1);
+  });
+
+  it("rejects limit 0", async () => {
+    const a = await getApp();
+    const admin = await inviter();
+    const res = await a.inject({
+      method: "GET",
+      url: "/api/invites?limit=0",
+      headers: asUser(admin),
+    });
+    expect(res.statusCode).toBe(400);
+  });
+});

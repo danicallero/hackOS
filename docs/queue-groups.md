@@ -195,6 +195,9 @@ one row per member challenge, while separate queues remain separate rows.
 Reviews use the same one-row-per-queue rule and additionally return the
 complete list of member challenges that project applied to, so the queue name
 and application context are both visible without duplicating the review.
+`GET /api/queue/reviews` returns every row without `limit`; with `limit` (1-200)
+and `offset` it returns one page ordered by queue name, project and entry, plus
+`total` for the filtered set. The CSV export is never paged.
 
 ### Room assignment
 

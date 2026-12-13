@@ -81,6 +81,34 @@ interface ExportFailuresState {
   items: ExportFileFailure[];
 }
 
+const RESPONSES_PAGE_SIZE = 200;
+
+// The review table filters, sorts and counts on the client, so it needs every
+// row; pages keep each request and its JSON payload bounded. Rows are keyed by
+// id because a live change between pages can shift offsets.
+async function loadAllResponses(applicationId: number, signal?: AbortSignal) {
+  const rows = new Map<number, ResponseRow>();
+  let activeDecisionWave = 1;
+  let total = 0;
+  let offset = 0;
+  do {
+    const page = await api.get<{
+      responses: ResponseRow[];
+      active_decision_wave: number;
+      total?: number;
+    }>(
+      `/api/applications/${applicationId}/responses?limit=${RESPONSES_PAGE_SIZE}&offset=${offset}`,
+      { signal },
+    );
+    for (const row of page.responses) rows.set(row.id, row);
+    activeDecisionWave = page.active_decision_wave;
+    total = page.total ?? 0;
+    offset += RESPONSES_PAGE_SIZE;
+    if (page.responses.length === 0) break;
+  } while (offset < total);
+  return { responses: [...rows.values()], active_decision_wave: activeDecisionWave };
+}
+
 export function ResponsesTab({
   id,
   template,
@@ -127,11 +155,7 @@ export function ResponsesTab({
     stale,
     refetch,
   } = useLiveQuery(
-    (signal) =>
-      api.get<{ responses: ResponseRow[]; active_decision_wave: number }>(
-        `/api/applications/${id}/responses`,
-        { signal },
-      ),
+    (signal) => loadAllResponses(id, signal),
     domainScope(SSE_TOPICS.APPLICATIONS),
     [EVENTS.DOMAIN_CHANGED],
     { resourceKey: ["applications", id, "responses"] },

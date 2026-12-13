@@ -50,6 +50,7 @@ import {
 } from "@/lib/challenges";
 import { fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
+import { loadStaffProjects } from "@/lib/native-projects";
 import { toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
 import { cn } from "@/lib/utils";
@@ -546,13 +547,13 @@ interface EligibleRepo {
 }
 
 async function loadEligibleRepos(challengeId: number): Promise<EligibleRepo[]> {
-  const { repos } = await api.get<{
+  const { repos } = (await loadStaffProjects()) as {
     repos: Array<{
       id: number;
       name: string;
       challenges: Array<{ id: number; status: string | null }>;
     }>;
-  }>("/api/repos");
+  };
   // H60: only projects entered into this challenge are candidates.
   return repos
     .filter((repo) => repo.challenges.some((c) => c.id === challengeId))

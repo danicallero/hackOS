@@ -90,6 +90,8 @@ beforeEach(() => {
         return { template: [], sections: [] };
       case "/api/presence/timeline/2":
         return { windows: [], signals: [], conflicts: [], activities: [] };
+      case "/api/invites":
+        return { items: [], total: 0 };
       case "/api/helpdesk/topics":
         return { topics: [] };
       case "/api/helpdesk/challenges":

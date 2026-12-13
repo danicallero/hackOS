@@ -5,6 +5,7 @@ import { audit } from "../../lib/audit.js";
 import { type AuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
 import { toCsv } from "../../lib/csv.js";
 import { ForbiddenError, NotFoundError, UnauthorizedError } from "../../lib/errors.js";
+import { type OptionalPage, pageClause } from "../../lib/pagination.js";
 import { RESOLVED_PANEL_SQL } from "./criteria-merge.js";
 import { assertQueueEntryScope } from "./fixture-scope.js";
 import { QUEUE_GROUP_LABEL_JOIN, QUEUE_GROUP_LABEL_SQL } from "./groups.js";
@@ -187,8 +188,17 @@ export async function listReviews(
   scope: ReviewScope,
   filters: ReviewFilters,
 ): Promise<ReviewRow[]> {
+  return (await listReviewsPage(scope, filters, { offset: 0 })).reviews;
+}
+
+/** One page of the overview; `total` counts every row the filters match. */
+export async function listReviewsPage(
+  scope: ReviewScope,
+  filters: ReviewFilters,
+  page: OptionalPage,
+): Promise<{ reviews: ReviewRow[]; total: number }> {
   const challengeIds = resolveChallengeFilter(scope, filters.challengeId);
-  if (challengeIds !== null && challengeIds.length === 0) return [];
+  if (challengeIds !== null && challengeIds.length === 0) return { reviews: [], total: 0 };
 
   const conditions: string[] = [
     "c.is_test_account = $1",
@@ -221,8 +231,8 @@ export async function listReviews(
   }
   const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
 
-  const { rows } = await pool.query(
-    `SELECT * FROM (
+  const { rows: found } = await pool.query(
+    `WITH listed AS MATERIALIZED (
        SELECT DISTINCT ON (qe.repo_id, qgc_label.queue_group_id)
               qe.id AS entry_id, qe.challenge_id, ${QUEUE_GROUP_LABEL_SQL} AS challenge_title,
               ${appliedChallengesSql(1)} AS applied_challenges,
@@ -250,12 +260,20 @@ export async function listReviews(
                  CASE WHEN ar.status IS NULL THEN 1 ELSE 0 END,
                  ar.updated_at DESC NULLS LAST,
                  qe.id DESC
-     ) listed
-      ORDER BY listed.challenge_title, listed.repo_name`,
+     )
+     SELECT (SELECT count(*)::int FROM listed) AS total, paged.*
+       FROM (SELECT 1) one
+       LEFT JOIN (
+         SELECT * FROM listed
+          ORDER BY listed.challenge_title, listed.repo_name, listed.entry_id
+          ${pageClause(page, params)}
+       ) paged ON true`,
     params,
   );
+  const total: number = found[0].total;
+  const rows = found.filter((row) => row.entry_id !== null);
 
-  return rows.map(
+  const reviews = rows.map(
     (row: {
       entry_id: number;
       challenge_id: number;
@@ -292,6 +310,7 @@ export async function listReviews(
       };
     },
   );
+  return { reviews, total };
 }
 
 /**

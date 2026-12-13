@@ -576,3 +576,73 @@ describe("GET /api/queue/reviews (confidentiality, exports)", () => {
     expect(res.body).toContain("9");
   });
 });
+
+describe("GET /api/queue/reviews paging (H46)", () => {
+  async function seed() {
+    const owner = await createUser();
+    const room = await createRoom("Paged room");
+    const challenge = await createOwnedChallenge(owner, "Paged challenge");
+    for (let i = 0; i < 5; i++) {
+      await createEntry(challenge, i < 3 ? room : null, `Paged team ${i}`, "submitted", i);
+    }
+    return { room, owner };
+  }
+
+  it("answers without limit as before and with limit adds total over the same order", async () => {
+    const server = await getApp();
+    await seed();
+    const admin = await createUserWithCapabilities([CAPABILITIES.QUEUE_ADMIN]);
+    const get = (query: string) =>
+      server.inject({ method: "GET", url: `/api/queue/reviews${query}`, headers: asUser(admin) });
+    const unpaged = (await get("")).json();
+    expect(Object.keys(unpaged)).toEqual(["reviews"]);
+    expect(unpaged.reviews).toHaveLength(5);
+
+    const seen: number[] = [];
+    for (const offset of [0, 2, 4, 6]) {
+      const page = (await get(`?limit=2&offset=${offset}`)).json();
+      expect(page.total).toBe(5);
+      seen.push(...page.reviews.map((r: { entryId: number }) => r.entryId));
+    }
+    expect(seen).toEqual(unpaged.reviews.map((r: { entryId: number }) => r.entryId));
+  });
+
+  it("counts the filtered set and keeps a sponsor inside their own challenges", async () => {
+    const server = await getApp();
+    const { room, owner } = await seed();
+    const admin = await createUserWithCapabilities([CAPABILITIES.QUEUE_ADMIN]);
+    const inRoom = await server.inject({
+      method: "GET",
+      url: `/api/queue/reviews?roomId=${room}&limit=2&offset=2`,
+      headers: asUser(admin),
+    });
+    expect(inRoom.json().total).toBe(3);
+    expect(inRoom.json().reviews).toHaveLength(1);
+
+    const other = await createUser();
+    await createOwnedChallenge(other, "Other sponsor");
+    const own = await server.inject({
+      method: "GET",
+      url: "/api/queue/reviews?limit=2",
+      headers: asUser(owner),
+    });
+    expect(own.json().total).toBe(5);
+    const stranger = await server.inject({
+      method: "GET",
+      url: "/api/queue/reviews?limit=2",
+      headers: asUser(other),
+    });
+    expect(stranger.json()).toMatchObject({ reviews: [], total: 0 });
+  });
+
+  it("rejects an oversized limit", async () => {
+    const server = await getApp();
+    const admin = await createUserWithCapabilities([CAPABILITIES.QUEUE_ADMIN]);
+    const res = await server.inject({
+      method: "GET",
+      url: "/api/queue/reviews?limit=500",
+      headers: asUser(admin),
+    });
+    expect(res.statusCode).toBe(400);
+  });
+});

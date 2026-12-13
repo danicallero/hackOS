@@ -4,6 +4,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { requireAuth, requireCapability } from "../../lib/capabilities.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
+import { optionalPageQuery } from "../../lib/pagination.js";
 import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
 import type { RouteAccessPolicy } from "../../lib/route-policy.js";
 import {
@@ -137,14 +138,16 @@ export function registerProjectRoutes(app: FastifyInstance): void {
       }),
       preHandler: requireRepositoryListAccess,
       schema: {
+        querystring: z.object({
+          ...optionalPageQuery,
+          q: z.string().trim().min(1).max(200).optional(),
+        }),
         summary: "List scoped projects",
         description:
-          "Global project readers see all projects; sponsor representatives and assigned judges see only their exact challenge scope. Challenge rows include mandatory participation, logical queue position, ETA minutes and possible rooms (H20, H38, H46).",
+          "Global project readers see all projects; sponsor representatives and assigned judges see only their exact challenge scope. Challenge rows include mandatory participation, logical queue position, ETA minutes and possible rooms (H20, H38, H46). Ordered by id. Optional `q` filters by project name, ignoring case and accents. Without `limit` every match is returned (published mobile builds); with `limit` (1..200) and `offset` the response is one page plus `total`, the match count before paging.",
       },
     },
-    async (req) => {
-      return { repos: await listReposForScope(repositoryScopeFor(req)) };
-    },
+    async (req) => listReposForScope(repositoryScopeFor(req), req.query, req.query.q),
   );
 
   r.get(

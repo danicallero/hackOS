@@ -402,7 +402,10 @@ export { resolveScheduleText } from "@hackos/shared/localized-text";
 export const logisticsApi = {
   searchPeople: (q: string, fields?: PersonSearchField[]) =>
     api.post<{ results: PersonSearchResult[] }>("/api/logistics/people/search", { q, fields }),
-  listPeople: () => api.get<{ items: PersonDirectoryEntry[] }>("/api/logistics/people"),
+  listPeople: (params: { q?: string; limit: number; offset: number }) =>
+    api.get<{ items: PersonDirectoryEntry[]; total: number }>("/api/logistics/people", {
+      query: params,
+    }),
   lookup: (ticketToken: string) =>
     api.post<AccreditationLookup>("/api/accreditation/lookup", { ticketToken }),
   lookupUser: (userId: number) =>

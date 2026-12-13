@@ -17,7 +17,8 @@ import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
-import type { NativeProject } from "@/lib/native-projects";
+import { loadAllPages } from "@/lib/load-all-pages";
+import { loadStaffProjects, type NativeProject } from "@/lib/native-projects";
 import { normalizeSearchText } from "@/lib/search-text";
 import { useSessionContext } from "@/lib/session";
 
@@ -40,15 +41,20 @@ export default function ProjectsPage() {
   const [search, setSearch] = useState("");
   const resource = useServerResource(
     ["projects", "management"],
-    (signal) => api.get<{ repos: NativeProject[] }>("/api/repos", { signal }),
+    (signal) => loadStaffProjects(signal),
     { enabled: allowed },
   );
   const activity = useServerResource(
     ["projects", "github-activity"],
     (signal) =>
-      api.get<{
-        teams: { repoId: number; commits: number; pullRequests: number }[];
-      }>("/api/projects/github-activity", { signal }),
+      loadAllPages((page) =>
+        api
+          .get<{
+            teams: { repoId: number; commits: number; pullRequests: number }[];
+            total: number;
+          }>("/api/projects/github-activity", { signal, query: page })
+          .then(({ teams, total }) => ({ items: teams, total })),
+      ).then((teams) => ({ teams })),
     { enabled: can(CAPABILITIES.PROJECTS_READ) },
   );
   const activityOf = new Map((activity.data?.teams ?? []).map((team) => [team.repoId, team]));

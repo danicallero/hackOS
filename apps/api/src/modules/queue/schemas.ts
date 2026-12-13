@@ -1,6 +1,7 @@
 import { questionnaireSchema } from "@hackos/shared/questions";
 import { TV_CONNECTIONS_MODE } from "@hackos/shared/tv-connections";
 import { z } from "zod";
+import { optionalPageQuery } from "../../lib/pagination.js";
 import { idParam, positiveInt } from "../../lib/schemas.js";
 
 export const roomIdParam = idParam("roomId");
@@ -114,6 +115,8 @@ export const reviewsQuery = z.object({
   roomId: positiveInt.optional(),
   status: z.enum(["draft", "submitted", "none"]).optional(),
 });
+
+export const reviewsPageQuery = reviewsQuery.extend(optionalPageQuery);
 
 /** POST /api/queue/reviews/:entryId/message — free-text call-back to a team (H46). */
 export const reviewMessageBody = z.object({

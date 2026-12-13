@@ -1,5 +1,6 @@
 import { libraryDeletionsSchema } from "@hackos/shared/forms";
 import { z } from "zod";
+import { optionalPageQuery } from "../../lib/pagination.js";
 
 /**
  * Zod schemas for the applications module (H11-H15, H27, H56).
@@ -168,6 +169,7 @@ export const confirmByEmailResponseSchema = z.object({
 export const listResponsesQuerySchema = z.object({
   status: z.string().optional(),
   search: z.string().optional(),
+  ...optionalPageQuery,
 });
 
 // ── batch operations ─────────────────────────────────────────────────────────

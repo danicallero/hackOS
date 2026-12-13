@@ -37,7 +37,7 @@ import {
   assertEntryInScope,
   exportReviewsCsv,
   getReviewDetail,
-  listReviews,
+  listReviewsPage,
   resolveReviewScope,
   sendReviewMessage,
 } from "./reviews.js";
@@ -47,6 +47,7 @@ import {
   reviewLeaseBody,
   reviewMessageBody,
   reviewPatchBody,
+  reviewsPageQuery,
   reviewsQuery,
   searchQuery,
   sessionJoinBody,
@@ -417,14 +418,15 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List evaluations",
         description:
-          "Evaluations of the viewed edition across challenges. Admins see every challenge inside their fixture boundary; sponsor representatives only their own enterprise's, enforced in the query rather than by a capability. Never cached.",
-        querystring: reviewsQuery,
+          "Evaluations of the viewed edition across challenges. Admins see every challenge inside their fixture boundary; sponsor representatives only their own enterprise's, enforced in the query rather than by a capability. Ordered by queue, project, entry. Without `limit` every evaluation is returned; with `limit` (1-200) and `offset` the response is one page and adds `total`, the number of evaluations the filters match. Never cached.",
+        querystring: reviewsPageQuery,
       },
     },
     async (req, reply) => {
       reply.header("cache-control", "private, no-store");
       const scope = await resolveReviewScope(getRequestAuthorizationContext(req));
-      return { reviews: await listReviews(scope, req.query) };
+      const { reviews, total } = await listReviewsPage(scope, req.query, req.query);
+      return req.query.limit === undefined ? { reviews } : { reviews, total };
     },
   );
 

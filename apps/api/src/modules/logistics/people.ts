@@ -1,6 +1,7 @@
 import { pool } from "../../db/pool.js";
 import { fixtureReadFilter } from "../../lib/fixture-subject-scope.js";
 import { likeContains, likeTokens, matchesAllTokens } from "../../lib/like.js";
+import { type OptionalPage, pageClause } from "../../lib/pagination.js";
 
 // ── H22/H23: unified person lookup ─────────────────────────────────────────
 
@@ -135,17 +136,36 @@ export interface RosterEntry {
 }
 
 /**
- * Full active roster for a client-side people finder (mirrors the mobile
- * scanner's offline-synced directory, apps/mobile/lib/scanner-db.ts). Unlike
- * `searchPeople`, this has no query — the caller filters locally. Capped so
- * an unbounded roster can't turn this into an unpaginated full-table read.
- * `role`/`present` reuse the same read models as scanner-sync.ts's snapshot
- * (H8 effective role name; ground-truth last door scan, not an estimate).
+ * Active roster for a client-side people finder (mirrors the mobile scanner's
+ * offline-synced directory, apps/mobile/lib/scanner-db.ts). Without `page` it
+ * returns every active person, uncapped, for callers that filter locally; with
+ * `page` it returns one page of the (optionally `q`-filtered) roster and the
+ * filtered `total`. `role`/`present` reuse the same read models as
+ * scanner-sync.ts's snapshot (H8 effective role name; ground-truth last door
+ * scan, not an estimate).
  */
-export async function listPeople(actorId?: number): Promise<RosterEntry[]> {
+export async function listPeople(
+  actorId: number | undefined,
+  opts: { q?: string; page: OptionalPage } = { page: { offset: 0 } },
+): Promise<{ items: RosterEntry[]; total?: number }> {
   const fixtureFilter = await fixtureReadFilter(pool, actorId, "u");
-  const { rows } = await pool.query(
-    `SELECT u.id, u.name, u.surname, u.email,
+  const params: unknown[] = [];
+  let search = "";
+  const needle = opts.q?.trim();
+  if (needle) {
+    params.push(likeContains(needle), likeTokens(needle));
+    search = `
+        AND (${matchesAllTokens("concat_ws(' ', u.name, u.surname, u.email)", "$2")}
+         OR ${matchesAllTokens("concat_ws(' ', u.surname, u.name)", "$2")}
+         OR u.dni ILIKE $1
+         OR (u.badge_event_key = current_edition() AND u.badge_id ILIKE $1))`;
+  }
+  const where = `WHERE u.account_state = 'active' AND u.anonymized_at IS NULL${fixtureFilter}${search}`;
+  const countParams = [...params];
+  const paging = pageClause(opts.page, params);
+  const [{ rows }, totalResult] = await Promise.all([
+    pool.query(
+      `SELECT u.id, u.name, u.surname, u.email,
             CASE WHEN u.badge_event_key = current_edition() THEN u.badge_id END AS badge_id,
             u.dni, uern.role_name AS role,
             EXISTS (
@@ -166,11 +186,16 @@ export async function listPeople(actorId?: number): Promise<RosterEntry[]> {
           ORDER BY tl.scanned_at DESC, tl.id DESC
           LIMIT 1
        ) last_presence ON true
-      WHERE u.account_state = 'active' AND u.anonymized_at IS NULL${fixtureFilter}
+      ${where}
       ORDER BY u.surname NULLS LAST, u.name NULLS LAST, u.id
-      LIMIT 2000`,
-  );
-  return (
+      ${paging}`,
+      params,
+    ),
+    opts.page.limit === undefined
+      ? null
+      : pool.query(`SELECT count(*)::int AS total FROM users u ${where}`, countParams),
+  ]);
+  const items = (
     rows as {
       id: number;
       name: string | null;
@@ -195,6 +220,7 @@ export async function listPeople(actorId?: number): Promise<RosterEntry[]> {
     confirmed: r.confirmed,
     present: Boolean(r.present),
   }));
+  return totalResult ? { items, total: totalResult.rows[0].total as number } : { items };
 }
 
 async function loadResults(

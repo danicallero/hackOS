@@ -3,6 +3,7 @@ import { pool } from "../../db/pool.js";
 import { toCsv } from "../../lib/csv.js";
 import { NotFoundError } from "../../lib/errors.js";
 import { fixtureReadFilter } from "../../lib/fixture-subject-scope.js";
+import { type OptionalPage, pageSlice } from "../../lib/pagination.js";
 import { currentEventKey } from "../event/context.js";
 import { mealKinds } from "./service.js";
 
@@ -249,7 +250,11 @@ export interface RsvpPerson {
  * eligible people the counts use, one row each, including the unanswered. No
  * dietary data (that stays in the catering export).
  */
-export async function rsvpPeople(actorId: number, activityId: number): Promise<RsvpPerson[]> {
+export async function rsvpPeople(
+  actorId: number,
+  activityId: number,
+  page: OptionalPage,
+): Promise<{ people: RsvpPerson[]; total?: number }> {
   const eventKey = await currentEventKey(pool);
   const people = await peopleSql(actorId, "$1");
   const { rowCount } = await pool.query(
@@ -285,7 +290,7 @@ export async function rsvpPeople(actorId: number, activityId: number): Promise<R
       ORDER BY u.surname NULLS LAST, u.name NULLS LAST, u.id`,
     [eventKey, activityId, mealKinds()],
   );
-  return rows.map((r) => ({
+  const listed = rows.map((r) => ({
     userId: r.id,
     name: r.name,
     surname: r.surname,
@@ -293,6 +298,10 @@ export async function rsvpPeople(actorId: number, activityId: number): Promise<R
     enterprise: r.enterprise,
     state: r.state,
   }));
+  return {
+    people: pageSlice(listed, page),
+    ...(page.limit === undefined ? {} : { total: listed.length }),
+  };
 }
 
 export interface DietaryOverview {
@@ -320,7 +329,10 @@ export interface DietaryOverview {
  * something to report are listed; `people` is everyone considered.
  * `byIntolerance` covers the whole catalog, so an entry nobody declared shows 0.
  */
-export async function dietaryOverview(actorId: number): Promise<DietaryOverview> {
+export async function dietaryOverview(
+  actorId: number,
+  page: OptionalPage,
+): Promise<DietaryOverview & { total?: number }> {
   const eventKey = await currentEventKey(pool);
   const people = await peopleSql(actorId, "$1");
   const { rows } = await pool.query<{
@@ -375,6 +387,7 @@ export async function dietaryOverview(actorId: number): Promise<DietaryOverview>
     withRestrictions: entries.filter((e) => e.intolerances.length > 0).length,
     withNotes: entries.filter((e) => e.notes).length,
     byIntolerance: [...byIntolerance.values()].sort((a, b) => b.n - a.n || a.id - b.id),
-    entries,
+    entries: pageSlice(entries, page),
+    ...(page.limit === undefined ? {} : { total: entries.length }),
   };
 }

@@ -21,7 +21,7 @@ import { validateFieldOnBlur } from "@/lib/application-validation";
 import { pickText, useLocale } from "@/lib/i18n";
 import {
   invalidateProjectReads,
-  type NativeProject,
+  loadStaffProjects,
   type ProjectDefinition,
 } from "@/lib/native-projects";
 
@@ -63,7 +63,7 @@ export function CreateProjectPanel({
       : challenge.title[language] || challenge.title.en;
   const existing = useServerResource(
     ["projects", "management"],
-    (signal) => api.get<{ repos: NativeProject[] }>("/api/repos", { signal }),
+    (signal) => loadStaffProjects(signal),
     { enabled: open },
   );
   const fields = (definition.data?.template ?? []).filter(

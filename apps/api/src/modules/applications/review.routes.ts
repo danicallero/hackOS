@@ -12,6 +12,7 @@ import {
 } from "../../lib/capabilities.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
+import { pageClause } from "../../lib/pagination.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
 import { previousRejectionsSql } from "./application-reads.js";
 import {
@@ -98,7 +99,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List a form's responses",
         description:
-          "Staff read of every response to a form (H13), with optional status and case- and accent-insensitive name/email search filters, each response's aggregate review score, and the caller's own review. Managers may reveal all reviews.",
+          "Staff read of every response to a form (H13), with optional status and case- and accent-insensitive name/email search filters, each response's aggregate review score, and the caller's own review. Managers may reveal all reviews. Without `limit` every matching response is returned. With `limit` (1-200) and `offset` the response is one page ordered by id and also carries `total`, the count of responses matching the same filters.",
         params: idParamSchema,
         querystring: listResponsesQuerySchema,
       },
@@ -109,23 +110,29 @@ export function registerReviewRoutes(app: FastifyInstance): void {
         CAPABILITIES.APPLICATIONS_MANAGE,
       );
       const form = await requireApplication(pool, req.params.id);
-      const params: unknown[] = [req.params.id];
+      const filterParams: unknown[] = [req.params.id];
+      const filters: string[] = [`r.application_id = $1`];
+      if (req.query.status) {
+        filterParams.push(req.query.status);
+        filters.push(`r.status = $${filterParams.length}`);
+      }
+      if (req.query.search) {
+        filterParams.push(likeTokens(req.query.search));
+        filters.push(
+          matchesAllTokens("concat_ws(' ', u.name, u.surname, u.email)", `$${filterParams.length}`),
+        );
+      }
+      const where = `u.account_state = 'active' AND u.anonymized_at IS NULL
+           AND u.is_test_account = false
+           AND ${filters.join(" AND ")}`;
+      // The reviewer parameter follows the filter parameters so the total query can reuse them.
+      const params = [...filterParams];
       let reviewFilter = "ar.author_id IS NOT NULL";
       if (!canViewAllReviews) {
         params.push(req.userId as number);
         reviewFilter = `ar.author_id = $${params.length}`;
       }
-      const filters: string[] = [`r.application_id = $1`];
-      if (req.query.status) {
-        params.push(req.query.status);
-        filters.push(`r.status = $${params.length}`);
-      }
-      if (req.query.search) {
-        params.push(likeTokens(req.query.search));
-        filters.push(
-          matchesAllTokens("concat_ws(' ', u.name, u.surname, u.email)", `$${params.length}`),
-        );
-      }
+      const pageSql = pageClause(req.query, params);
       const { rows } = await pool.query(
         `SELECT r.id, r.user_id, NULLIF(concat_ws(' ', u.name, u.surname), '') AS name,
                 u.name AS first_name, u.surname AS last_name,
@@ -151,16 +158,29 @@ export function registerReviewRoutes(app: FastifyInstance): void {
          LEFT JOIN applicant_reviews ar ON ar.response_id = r.id
          LEFT JOIN users u2 ON u2.id = ar.author_id
          LEFT JOIN email_verification_tokens t ON t.id = r.confirmation_token_id
-         WHERE u.account_state = 'active' AND u.anonymized_at IS NULL
-           AND u.is_test_account = false
-           AND ${filters.join(" AND ")}
+         WHERE ${where}
          GROUP BY r.id, u.name, u.surname, u.email, u.language, u.shirt_size, u.food_intolerances,
                   u.food_intolerance_notes, u.dietary_data_state, u.notes,
                   t.expires_at
-         ORDER BY r.id`,
+         ORDER BY r.id
+         ${pageSql}`,
         params,
       );
-      return { responses: rows, active_decision_wave: form.active_decision_wave };
+      if (req.query.limit === undefined) {
+        return { responses: rows, active_decision_wave: form.active_decision_wave };
+      }
+      const { rows: counted } = await pool.query(
+        `SELECT count(*)::int AS total
+         FROM application_responses r
+         JOIN users u ON u.id = r.user_id
+         WHERE ${where}`,
+        filterParams,
+      );
+      return {
+        responses: rows,
+        active_decision_wave: form.active_decision_wave,
+        total: counted[0].total as number,
+      };
     },
   );
 

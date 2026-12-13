@@ -7,8 +7,9 @@ import { requireAuth, requireCapability } from "../../lib/capabilities.js";
 import { fixtureReadFilter } from "../../lib/fixture-subject-scope.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { likeContains } from "../../lib/like.js";
+import { optionalPageQuery } from "../../lib/pagination.js";
 import { routeAccessOption } from "../../lib/route-policy.js";
-import { issueConfiguredCertificate, issueForSelf, listIssuedCertificates } from "./service.js";
+import { issueConfiguredCertificate, issueForSelf, listIssuedCertificatesPage } from "./service.js";
 import {
   listCertificateTypes,
   readCertificateType,
@@ -170,11 +171,15 @@ export function registerCertificateTypeRoutes(app: FastifyInstance) {
       ...access,
       preHandler: staff,
       schema: {
+        querystring: z.object(optionalPageQuery),
         summary: "Searchable issued-certificate register",
         description:
-          "Persistent event-settings register of issued account and guest certificates, including revoked documents. Returns names, type, activity, code and lifecycle metadata, never identification numbers. Staff use the existing PDF/revoke endpoints to redownload or revoke any live guest document (#1083).",
+          "Persistent event-settings register of issued account and guest certificates, including revoked documents, newest first. Returns names, type, activity, code and lifecycle metadata, never identification numbers. Staff use the existing PDF/revoke endpoints to redownload or revoke any live guest document. Without `limit` every document is returned; with `limit` (1-200) and `offset` the response is one page and adds `total` (#1083).",
       },
     },
-    async (req) => ({ items: await listIssuedCertificates(req.userId as number) }),
+    async (req) => {
+      const { items, total } = await listIssuedCertificatesPage(req.userId as number, req.query);
+      return req.query.limit === undefined ? { items } : { items, total };
+    },
   );
 }

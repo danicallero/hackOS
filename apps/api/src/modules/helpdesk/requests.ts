@@ -7,6 +7,7 @@ import { afterCommit } from "../../lib/after-commit.js";
 import { audit } from "../../lib/audit.js";
 import { isUniqueViolation } from "../../lib/db-errors.js";
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { type OptionalPage, pageClause } from "../../lib/pagination.js";
 import { broadcast } from "../../lib/sse.js";
 import { type DirectoryEntry, visibleDirectoryEntries } from "../directory/service.js";
 import { hasEventAccess } from "../identity/role.js";
@@ -124,7 +125,7 @@ interface RequestRow {
 }
 
 /** `$1` is always the viewer id. */
-function requestSelect(where: string, order: string, limit = 100): string {
+function requestSelect(where: string, order: string, limitSql = "LIMIT 100"): string {
   return `
   SELECT hr.id, hr.status, hr.description, hr.location, hr.other, hr.routing,
          hr.challenge_id, ch.title AS challenge_name, hr.prefer_sponsor,
@@ -150,7 +151,7 @@ function requestSelect(where: string, order: string, limit = 100): string {
     LEFT JOIN challenges ch ON ch.id = hr.challenge_id
    WHERE ${where}
    ORDER BY ${order}
-   LIMIT ${limit}`;
+   ${limitSql}`;
 }
 
 async function claimers(db: Queryable, ids: number[]): Promise<Map<number, CardRow>> {
@@ -264,7 +265,7 @@ async function isActiveHelper(db: Queryable, userId: number): Promise<boolean> {
 
 async function viewOne(db: Queryable, viewerId: number, id: number): Promise<HelpRequestView> {
   const { rows } = await db.query<RequestRow>(
-    requestSelect("hr.id = $2 AND hr.event_key = current_edition()", "hr.id", 1),
+    requestSelect("hr.id = $2 AND hr.event_key = current_edition()", "hr.id", "LIMIT 1"),
     [viewerId, id],
   );
   if (!rows[0]) throw new NotFoundError("Help request not found");
@@ -339,7 +340,7 @@ export async function listMyRequests(userId: number): Promise<HelpRequestView[]>
     requestSelect(
       "hr.requester_id = $1 AND hr.event_key = current_edition()",
       "hr.created_at DESC, hr.id DESC",
-      50,
+      "LIMIT 50",
     ),
     [userId],
   );
@@ -349,35 +350,54 @@ export async function listMyRequests(userId: number): Promise<HelpRequestView[]>
 export async function listInbox(
   userId: number,
   scope: "open" | "mine" | "team",
-): Promise<HelpRequestView[]> {
+  page: OptionalPage = { offset: 0 },
+): Promise<{ requests: HelpRequestView[]; total: number }> {
   if (!(await isEligibleHelper(pool, userId))) {
     throw new ForbiddenError("Only mentors, sponsor representatives and staff can offer help", {
       code: ERROR_REASONS.HELPER_NOT_ELIGIBLE,
     });
   }
   const limit = await challengeLimit(pool, userId);
-  const { rows } = await pool.query<RequestRow>(
-    scope === "open"
-      ? requestSelect(
-          `hr.status = 'open' AND hr.event_key = current_edition()
+  const filters = {
+    open: {
+      where: `hr.status = 'open' AND hr.event_key = current_edition()
            AND ($2::int[] IS NULL OR hr.challenge_id = ANY($2::int[]))`,
-          "hr.queued_at, hr.id",
-        )
-      : scope === "team"
-        ? requestSelect(
-            `hr.status IN ('claimed', 'resolved') AND hr.event_key = current_edition()
+      order: "hr.queued_at, hr.id",
+      cap: "",
+    },
+    team: {
+      where: `hr.status IN ('claimed', 'resolved') AND hr.event_key = current_edition()
              AND ($2::int[] IS NULL OR hr.challenge_id = ANY($2::int[]) OR hr.claimed_by = $1)`,
-            "(hr.status = 'claimed') DESC, COALESCE(hr.resolved_at, hr.claimed_at) DESC, hr.id DESC",
-            100,
-          )
-        : requestSelect(
-            "hr.claimed_by = $1 AND hr.status IN ('claimed', 'resolved') AND hr.event_key = current_edition()",
-            "(hr.status = 'claimed') DESC, hr.claimed_at DESC, hr.id DESC",
-            50,
-          ),
-    scope === "mine" ? [userId] : [userId, limit],
+      order:
+        "(hr.status = 'claimed') DESC, COALESCE(hr.resolved_at, hr.claimed_at) DESC, hr.id DESC",
+      cap: "LIMIT 100",
+    },
+    mine: {
+      where:
+        "hr.claimed_by = $1 AND hr.status IN ('claimed', 'resolved') AND hr.event_key = current_edition()",
+      order: "(hr.status = 'claimed') DESC, hr.claimed_at DESC, hr.id DESC",
+      cap: "LIMIT 50",
+    },
+  }[scope];
+  const params: unknown[] = scope === "mine" ? [userId] : [userId, limit];
+  // A page replaces the unpaged cap so the whole queue stays reachable.
+  const paged = page.limit !== undefined;
+  const { rows } = await pool.query<RequestRow>(
+    requestSelect(filters.where, filters.order, paged ? pageClause(page, params) : filters.cap),
+    params,
   );
-  return toViews(pool, rows, await isActiveHelper(pool, userId), userId, limit);
+  let total = rows.length;
+  if (paged) {
+    const counted = await pool.query<{ total: number }>(
+      `SELECT count(*)::int AS total FROM help_requests hr WHERE $1::int IS NOT NULL AND ${filters.where}`,
+      scope === "mine" ? [userId] : [userId, limit],
+    );
+    total = counted.rows[0]?.total ?? 0;
+  }
+  return {
+    requests: await toViews(pool, rows, await isActiveHelper(pool, userId), userId, limit),
+    total,
+  };
 }
 
 /**

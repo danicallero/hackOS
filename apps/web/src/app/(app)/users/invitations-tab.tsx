@@ -22,6 +22,7 @@ import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { type Translate, useLocale } from "@/lib/i18n";
+import { loadAllPages } from "@/lib/load-all-pages";
 import { normalizeSearchText } from "@/lib/search-text";
 import { toast } from "@/lib/toast";
 import type { EnterpriseInviteLink, InviteListItem, UserInviteLink } from "@/lib/types";
@@ -89,7 +90,13 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
 
   const emailResource = useServerResource(
     ["invites", "email"],
-    (signal) => api.get<InviteListItem[]>("/api/invites", { signal, query: { status: "all" } }),
+    (signal) =>
+      loadAllPages((page) =>
+        api.get<{ items: InviteListItem[]; total: number }>("/api/invites", {
+          signal,
+          query: { status: "all", ...page },
+        }),
+      ),
     { enabled: !sponsorOnly },
   );
   const userLinkResource = useServerResource(["invites", "user-links"], (signal) =>

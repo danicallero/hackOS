@@ -7,6 +7,7 @@ import {
   isSyntheticOperator,
 } from "../../lib/fixture-subject-scope.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
+import { type OptionalPage, pageClause } from "../../lib/pagination.js";
 import { type NotificationChannel, notifyMany } from "./service.js";
 import type { Language } from "./translate/index.js";
 
@@ -561,20 +562,25 @@ export async function getAnnouncement(
 
 export async function listAnnouncementsAdmin(
   db: Queryable,
+  page: OptionalPage,
   actorId?: number,
-): Promise<Announcement[]> {
+): Promise<{ items: Announcement[]; total?: number }> {
   const fixtureMarkerSql = announcementFixtureMarkerSql();
+  const params: unknown[] = actorId == null ? [] : [await isSyntheticOperator(db, actorId)];
   const markerClause = actorId == null ? "" : ` AND ${fixtureMarkerSql} = $1`;
-  const params = actorId == null ? [] : [await isSyntheticOperator(db, actorId)];
+  const filter = `FROM announcements a
+       LEFT JOIN users author ON author.id = a.author_id
+      WHERE a.event_key = current_edition()${markerClause}`;
+  const countParams = [...params];
   // Scoped to the viewed edition (multi-edition plan).
   const { rows } = await db.query(
-    `SELECT a.* FROM announcements a
-       LEFT JOIN users author ON author.id = a.author_id
-      WHERE a.event_key = current_edition()${markerClause}
-      ORDER BY a.created_at DESC`,
+    `SELECT a.* ${filter}
+      ORDER BY a.created_at DESC, a.id DESC ${pageClause(page, params)}`,
     params,
   );
-  return rows;
+  if (page.limit === undefined) return { items: rows };
+  const { rows: counted } = await db.query(`SELECT count(*)::int AS total ${filter}`, countParams);
+  return { items: rows, total: counted[0].total as number };
 }
 
 /**

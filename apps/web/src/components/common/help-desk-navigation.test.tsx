@@ -37,6 +37,7 @@ vi.mock("@/app/(app)/help-desk/requests/request-help-action", () => ({
   RequestHelpAction: () => null,
 }));
 vi.mock("@/app/(app)/help-desk/shared", () => ({
+  loadHelpers: vi.fn(),
   useHelpdesk: () => ({
     data: {
       helpers: [

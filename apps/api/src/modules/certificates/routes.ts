@@ -9,6 +9,7 @@ import { ForbiddenError, TooManyRequestsError } from "../../lib/errors.js";
 import { assertFixtureSubjectScope } from "../../lib/fixture-subject-scope.js";
 import { contentDisposition } from "../../lib/http-headers.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
+import { optionalPageQuery } from "../../lib/pagination.js";
 import { consumeRateLimit } from "../../lib/rate-limit.js";
 import { routeAccessOption as routeAccess } from "../../lib/route-policy.js";
 import { presenceTimeline } from "../logistics/presence.js";
@@ -18,7 +19,7 @@ import {
   availableCertificateTypes,
   certificateIdByCode,
   certificateOwner,
-  certificateParticipants,
+  certificateParticipantsPage,
   eligibilityFor,
   exportCertificateParticipants,
   issueForSelf,
@@ -144,10 +145,14 @@ export function registerCertificateRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Attendance certificate review roster",
         description:
-          "Event attendees with university, secured attendance, automatic eligibility, review candidacy and the awarded hours. Raw scans are preserved (#1083).",
-        querystring: z.object({ universityId: z.coerce.number().int().positive().optional() }),
+          "Event attendees with university, secured attendance, automatic eligibility, review candidacy and the awarded hours. Raw scans are preserved. Ordered by surname, name, id. Without `limit` every attendee is returned; with `limit` (1-200) and `offset` the response is one page and adds `total`, the size of the set after the university filter (#1083).",
+        querystring: z.object({
+          universityId: z.coerce.number().int().positive().optional(),
+          ...optionalPageQuery,
+        }),
         response: {
           200: z.object({
+            total: z.number().optional(),
             items: z.array(
               z.object({
                 userId: z.number(),
@@ -162,9 +167,14 @@ export function registerCertificateRoutes(app: FastifyInstance): void {
         },
       },
     },
-    async (req) => ({
-      items: await certificateParticipants(req.userId as number, req.query.universityId),
-    }),
+    async (req) => {
+      const { items, total } = await certificateParticipantsPage(
+        req.userId as number,
+        req.query.universityId,
+        req.query,
+      );
+      return req.query.limit === undefined ? { items } : { items, total };
+    },
   );
 
   r.get(

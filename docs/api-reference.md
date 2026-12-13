@@ -107,7 +107,8 @@ Changing a password verifies the current credential in Better Auth, then revokes
 all existing sessions and creates a replacement for the browser making the
 request; the password and its hash are never included in audit data. Email
 invitation listing retains terminal expired, used, and withdrawn records, including
-the redeemed account and timestamp for used invitations, and the
+the redeemed account and timestamp for used invitations (`GET /api/invites`
+returns a plain array without `limit`, `{ items, total }` with `limit`/`offset`), and the
 hierarchical role model is a global reorderable role hierarchy with a tri-state
 (ALLOW/DENY/INHERIT) per capability, resolved over each user's own assigned
 roles, plus the `ADMIN_ALL` wildcard's "at least one active holder" invariant
@@ -249,6 +250,13 @@ waves with pending decisions. Communicating the last decision in the active
 wave re-activates the latest wave that still has pending decisions, and starts a new wave only when none is left. The form-wide send endpoint defaults
 to the active wave if none is given. Single-form statistics include pending acceptances,
 rejections and waitlist decisions by wave in the overview, alongside the full status totals.
+
+**Paged response list (H13).** `GET /api/applications/:id/responses` returns every
+matching response unless `limit` (1-200) is sent; then it returns that page by `offset`,
+ordered by id, plus `total` for the same `status`/`search` filters. The web review tab
+reads it in pages of 200. Decision pool, late-grant, candidate, per-user and form lists
+stay unpaged: they are bounded by waves, manual permits, a 20-row cap, one user's forms
+and the edition's forms.
 
 **Late submission permits (H10, H12).** Staff with `applications:decide` let an
 existing account with no response, or only a draft, submit one form outside its
@@ -587,7 +595,8 @@ Also owns the **judge roster** (`/api/enterprises/:id/judges`,
 rows, managed by a `queue:admin`/`sponsors:manage` administrator or the
 enterprise's own representatives (the `enterprise-judge-manage` contextual
 policy) and never by the roster judges themselves. The candidate pool is
-deliberately every account — enterprises may bring outside judges — and adding
+deliberately every account — enterprises may bring outside judges (searchable with
+`q`; optional `limit`/`offset` return a page plus `total`) — and adding
 one is silent: no invitation or consent step, the judge simply finds the
 judging workspace on their next login. Roster membership is what grants
 judging access to the enterprise's challenges and rooms (see `queue` above);

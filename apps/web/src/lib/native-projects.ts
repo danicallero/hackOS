@@ -1,5 +1,6 @@
 import type { FormSection, TemplateField } from "@/lib/applications";
 import { api } from "./api";
+import { loadAllPages } from "./load-all-pages";
 import { invalidateServerState } from "./server-state";
 
 /** H16–H21: one native project and the applications form contract. */
@@ -107,6 +108,15 @@ export const nativeProjects = {
     return saved;
   },
 };
+
+/** Staff project list, read whole in bounded pages because every consumer filters it in the browser. */
+export function loadStaffProjects(signal?: AbortSignal): Promise<{ repos: NativeProject[] }> {
+  return loadAllPages((page) =>
+    api
+      .get<{ repos: NativeProject[]; total: number }>("/api/repos", { signal, query: page })
+      .then(({ repos, total }) => ({ items: repos, total })),
+  ).then((repos) => ({ repos }));
+}
 
 /** H20/H21: returning to a saved project must not resurrect a cached revision. */
 export function invalidateProjectReads(id: number): void {

@@ -67,6 +67,11 @@ payload-free public invalidation. The configured web origin may make credentiale
 public reads for attendee-only galleries and winners; external catalog origins
 retain anonymous wildcard CORS.
 
+`GET /api/repos` (staff and scoped project list) is ordered by id and accepts an
+optional name search `q` (case- and accent-insensitive). Without `limit` it returns every
+project as `{repos}`; with `limit` (1..200) and `offset` it returns one page plus
+`total`. The web reads it whole in pages of 200.
+
 ## Gallery and files
 
 `GET /api/public/projects` accepts page/pageSize, challengeId, search and winnersOnly=true and

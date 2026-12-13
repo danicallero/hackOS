@@ -15,6 +15,7 @@ import {
   NotFoundError,
 } from "../../lib/errors.js";
 import { assertFixtureSubjectScope, fixtureReadFilter } from "../../lib/fixture-subject-scope.js";
+import { type OptionalPage, pageClause } from "../../lib/pagination.js";
 import { stampCopyFooter } from "../../lib/pdf-copy-footer.js";
 import { userUniversityIdSql } from "../../lib/user-university.js";
 import { hasEventAccess } from "../identity/role.js";
@@ -1469,17 +1470,35 @@ export async function certificateParticipants(
   actorId: number,
   universityId?: number,
 ): Promise<CertificateParticipant[]> {
+  return (await certificateParticipantsPage(actorId, universityId, { offset: 0 })).items;
+}
+
+/** #1083: one page of the roster; `total` counts the whole filtered set. */
+export async function certificateParticipantsPage(
+  actorId: number,
+  universityId: number | undefined,
+  page: OptionalPage,
+): Promise<{ items: CertificateParticipant[]; total: number }> {
   const scope = await fixtureReadFilter(pool, actorId, "u");
+  const params: unknown[] = [universityId ?? null];
+  const where = `u.account_state='active' AND u.anonymized_at IS NULL
+      AND EXISTS (SELECT 1 FROM user_event_access ea WHERE ea.user_id=u.id)
+      AND ($1::int IS NULL OR un.id=$1) ${scope}`;
+  const from = `FROM users u LEFT JOIN universities un ON un.id = ${userUniversityIdSql("u.id")}`;
   const { rows } = await pool.query(
     `SELECT u.id, u.name, u.surname, un.id AS university_id, un.name AS university_name
-    FROM users u
-    LEFT JOIN universities un ON un.id = ${userUniversityIdSql("u.id")}
-    WHERE u.account_state='active' AND u.anonymized_at IS NULL
-      AND EXISTS (SELECT 1 FROM user_event_access ea WHERE ea.user_id=u.id)
-      AND ($1::int IS NULL OR un.id=$1) ${scope}
-    ORDER BY u.surname NULLS LAST, u.name, u.id`,
-    [universityId ?? null],
+    ${from}
+    WHERE ${where}
+    ORDER BY u.surname NULLS LAST, u.name, u.id ${pageClause(page, params)}`,
+    params,
   );
+  let total = rows.length;
+  if (page.limit !== undefined && (page.offset > 0 || rows.length === page.limit)) {
+    const counted = await pool.query(`SELECT count(*)::int AS total ${from} WHERE ${where}`, [
+      universityId ?? null,
+    ]);
+    total = counted.rows[0].total;
+  }
   const [settings, hours, approvals] = await Promise.all([
     readSettings(),
     allHours({ actorId, verifiedOnly: true }),
@@ -1500,7 +1519,7 @@ export async function certificateParticipants(
       },
     ]),
   );
-  return rows.map((row) => ({
+  const items = rows.map((row) => ({
     userId: row.id,
     name: row.name ?? "",
     surname: row.surname,
@@ -1509,6 +1528,7 @@ export async function certificateParticipants(
     hasAttendanceEvidence: byUser.has(row.id),
     eligibility: evaluate(settings, byUser.get(row.id) ?? 0, awards.get(row.id) ?? null),
   }));
+  return { items, total };
 }
 
 /** #1083: university submissions use awarded hours, never replace the raw evidence. */
@@ -1743,18 +1763,24 @@ export async function issueConfiguredCertificate(
   });
 }
 
-export async function listIssuedCertificates(actorId: number) {
+export async function listIssuedCertificatesPage(actorId: number, page: OptionalPage) {
   const fixture = await fixtureReadFilter(pool, actorId, "u");
-  const { rows } = await pool.query(
-    `SELECT c.id FROM attendance_certificates c LEFT JOIN users u ON u.id=c.user_id
+  const from = `FROM attendance_certificates c LEFT JOIN users u ON u.id=c.user_id
     WHERE c.event_key = current_edition() AND ((c.user_id IS NULL AND NOT EXISTS(SELECT 1 FROM users actor WHERE actor.id=$1 AND actor.is_test_account=true))
-       OR (c.user_id IS NOT NULL ${fixture})) ORDER BY c.issued_at DESC,c.id DESC`,
-    [actorId],
+       OR (c.user_id IS NOT NULL ${fixture}))`;
+  const params: unknown[] = [actorId];
+  const { rows } = await pool.query(
+    `SELECT c.id ${from} ORDER BY c.issued_at DESC,c.id DESC ${pageClause(page, params)}`,
+    params,
   );
-  if (!rows.length) return [];
+  let total = rows.length;
+  if (page.limit !== undefined && (page.offset > 0 || rows.length === page.limit)) {
+    total = (await pool.query(`SELECT count(*)::int AS total ${from}`, [actorId])).rows[0].total;
+  }
+  if (!rows.length) return { items: [], total };
   const { rows: records } = await pool.query(
     `SELECT ${COLUMNS} FROM attendance_certificates WHERE id=ANY($1::int[]) ORDER BY issued_at DESC,id DESC`,
     [rows.map((r) => r.id)],
   );
-  return records.map(toRow);
+  return { items: records.map(toRow), total };
 }

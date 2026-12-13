@@ -1,4 +1,5 @@
 import { api, apiDownload } from "@/lib/api";
+import { loadAllPages } from "@/lib/load-all-pages";
 import type { Language } from "@/lib/types";
 
 type CertificateVariant = "participation" | "hours" | "activities";
@@ -97,8 +98,16 @@ export const certificatesApi = {
       `/api/presence/hours/${userId}/export.csv?format=full`,
       `attendance-evidence-${userId}.csv`,
     ),
-  participants: () =>
-    api.get<{ items: CertificateParticipant[] }>("/api/certificates/participants"),
+  participants: (signal?: AbortSignal) =>
+    loadAllPages((page) =>
+      api.get<{ items: CertificateParticipant[]; total: number }>(
+        "/api/certificates/participants",
+        {
+          signal,
+          query: page,
+        },
+      ),
+    ).then((items) => ({ items })),
   approve: (userId: number, certifiedHours: number, reason: string) =>
     api.post<CertificateEligibility>(`/api/users/${userId}/certificate-approval`, {
       certifiedHours,
@@ -166,5 +175,11 @@ export const certificateTypesApi = {
     api.post<Certificate>("/api/certificates/issue", { ...input }),
   issueMine: (typeId: number, locale: Language, refresh = false) =>
     api.post<Certificate>("/api/me/certificates/issue", { typeId, locale, refresh }),
-  issued: () => api.get<{ items: Certificate[] }>("/api/certificates/issued"),
+  issued: (signal?: AbortSignal) =>
+    loadAllPages((page) =>
+      api.get<{ items: Certificate[]; total: number }>("/api/certificates/issued", {
+        signal,
+        query: page,
+      }),
+    ).then((items) => ({ items })),
 };

@@ -11,7 +11,8 @@ import {
 } from "../../lib/errors.js";
 import { assertFixtureSubjectScope, isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { canonicalCityAnswers, validateResponses } from "../../lib/form-validation.js";
-import { likeTokens, matchesAllTokens } from "../../lib/like.js";
+import { likeContains, likeTokens, matchesAllTokens } from "../../lib/like.js";
+import { type OptionalPage, pageClause } from "../../lib/pagination.js";
 import { consumeRateLimit } from "../../lib/rate-limit.js";
 import { sharedCache } from "../../lib/shared-cache.js";
 import { broadcast } from "../../lib/sse.js";
@@ -516,23 +517,46 @@ export async function myProjects(userId: number) {
     rows.map((row) => row.repo_id),
   );
 }
-export async function listReposForScope(scope: RepositoryAccessScope) {
-  const ids = scope.fullAccess
-    ? (
-        await pool.query(
-          `SELECT id FROM repos WHERE is_test_account=$1 AND event_key=current_edition() ORDER BY id`,
-          [scope.fixtureMarker === true],
-        )
-      ).rows.map((row) => row.id)
-    : await repositoryIdsForScope(scope);
-  const projects = await nativeProjects(null, ids, { staff: scope.fullAccess });
-  return projects.map((project) => ({
-    ...project,
-    canInspect: true,
-    canEdit: scope.canEdit === true,
-    canSubmit: false,
-    canInvite: false,
-  }));
+export async function listReposForScope(
+  scope: RepositoryAccessScope,
+  page: OptionalPage,
+  search?: string,
+) {
+  const scoped = scope.fullAccess ? null : await repositoryIdsForScope(scope);
+  const params: unknown[] = [
+    scope.fixtureMarker === true,
+    scoped,
+    search ? likeContains(search) : null,
+  ];
+  const filter = `is_test_account=$1
+    AND (($2::int[] IS NULL AND event_key=current_edition()) OR id=ANY($2::int[]))
+    AND ($3::text IS NULL OR unaccent(name) ILIKE unaccent($3))`;
+  const { rows } = await pool.query(
+    `SELECT id FROM repos WHERE ${filter} ORDER BY id ${pageClause(page, params)}`,
+    params,
+  );
+  const total =
+    page.limit === undefined
+      ? undefined
+      : Number(
+          (await pool.query(`SELECT count(*) FROM repos WHERE ${filter}`, params.slice(0, 3)))
+            .rows[0].count,
+        );
+  const projects = await nativeProjects(
+    null,
+    rows.map((row) => row.id),
+    { staff: scope.fullAccess },
+  );
+  return {
+    repos: projects.map((project) => ({
+      ...project,
+      canInspect: true,
+      canEdit: scope.canEdit === true,
+      canSubmit: false,
+      canInvite: false,
+    })),
+    ...(total === undefined ? {} : { total }),
+  };
 }
 export async function getRepoForScope(id: number, scope: RepositoryAccessScope) {
   return staffProject(id, scope);
