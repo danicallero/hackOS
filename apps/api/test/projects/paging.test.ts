@@ -68,6 +68,15 @@ describe("GET /api/repos opt-in paging (H18, H46)", () => {
     expect(unpaged.json()).not.toHaveProperty("total");
   });
 
+  it("finds a multi-word match that sits beyond the first page", async () => {
+    await seed(60);
+    const late = (await createRepoWithTeam(undefined, "Nuñez Robot Júpiter")).repoId;
+    const res = await get("/api/repos?q=jupiter  nunez&limit=50");
+    expect(res.json().total).toBe(1);
+    expect(ids(res)).toEqual([late]);
+    expect((await get("/api/repos?limit=50")).json().total).toBe(61);
+  });
+
   it("rejects an out-of-range limit", async () => {
     expect((await get("/api/repos?limit=201")).statusCode).toBe(400);
     expect((await get("/api/repos?limit=0")).statusCode).toBe(400);
@@ -96,7 +105,7 @@ async function link(repoId: number, commits: number, pulls: number) {
 
 describe("GET /api/repos filters, sort and counts (H18, H46)", () => {
   it("filters by submission status and reports counts over every other filter", async () => {
-    const [a, b, c, d] = await seed(4);
+    const [a, b, c, d] = (await seed(4)) as [number, number, number, number];
     await pool.query(`UPDATE repos SET submission_status='draft' WHERE id = ANY($1)`, [[a, c]]);
     const submitted = await get("/api/repos?submission=submitted&limit=1&offset=1");
     expect(submitted.json().total).toBe(2);
@@ -110,7 +119,7 @@ describe("GET /api/repos filters, sort and counts (H18, H46)", () => {
   });
 
   it("filters by challenge and by active member", async () => {
-    const [a, b, c] = await seed(3);
+    const [a, b, c] = (await seed(3)) as [number, number, number];
     const challenge = await createChallenge();
     await pool.query(
       `INSERT INTO project_challenges (repo_id, challenge_id) VALUES ($1,$3),($2,$3)`,
@@ -130,7 +139,7 @@ describe("GET /api/repos filters, sort and counts (H18, H46)", () => {
   });
 
   it("sorts by name and by activity with a stable id tiebreaker across pages", async () => {
-    const [a, b, c, d] = await seed(4);
+    const [a, b, c, d] = (await seed(4)) as [number, number, number, number];
     await pool.query(`UPDATE repos SET name = 'Zeta' WHERE id=$1`, [a]);
     await pool.query(`UPDATE repos SET name = 'álamo' WHERE id=$1`, [b]);
     expect(ids(await get("/api/repos?sort=name"))).toEqual([b, c, d, a]);
@@ -164,7 +173,7 @@ describe("GET /api/repos filters, sort and counts (H18, H46)", () => {
   });
 
   it("restricts GitHub activity to the requested projects", async () => {
-    const [a, b, c] = await seed(3);
+    const [a, b, c] = (await seed(3)) as [number, number, number];
     await link(a, 1, 0);
     await link(b, 2, 0);
     await link(c, 3, 0);

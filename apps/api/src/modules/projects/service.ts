@@ -11,7 +11,7 @@ import {
 } from "../../lib/errors.js";
 import { assertFixtureSubjectScope, isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { canonicalCityAnswers, validateResponses } from "../../lib/form-validation.js";
-import { likeContains, likeTokens, matchesAllTokens } from "../../lib/like.js";
+import { likeTokens, matchesAllTokens } from "../../lib/like.js";
 import { type OptionalPage, pageClause } from "../../lib/pagination.js";
 import { consumeRateLimit } from "../../lib/rate-limit.js";
 import { sharedCache } from "../../lib/shared-cache.js";
@@ -541,13 +541,13 @@ export async function listReposForScope(scope: RepositoryAccessScope, options: R
   const params: unknown[] = [
     scope.fixtureMarker === true,
     scoped,
-    options.q ? likeContains(options.q) : null,
+    options.q ? likeTokens(options.q) : null,
     options.challengeId ?? null,
     options.memberIds ?? null,
   ];
   const universe = `r.is_test_account=$1
     AND (($2::int[] IS NULL AND r.event_key=current_edition()) OR r.id=ANY($2::int[]))
-    AND ($3::text IS NULL OR unaccent(r.name) ILIKE unaccent($3))
+    AND ($3::text[] IS NULL OR ${matchesAllTokens("r.name", "$3")})
     AND ($4::int IS NULL OR EXISTS(SELECT 1 FROM project_challenges pc WHERE pc.repo_id=r.id AND pc.challenge_id=$4))
     AND ($5::int[] IS NULL OR EXISTS(SELECT 1 FROM submissions sm WHERE sm.repo_id=r.id AND sm.status='active' AND sm.user_id=ANY($5)))`;
   params.push(options.submission ?? null);
