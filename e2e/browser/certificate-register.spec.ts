@@ -45,7 +45,13 @@ test("issues a guest talk certificate and searches, downloads and revokes it in 
         issuerName: "GPUL",
       };
     if (path === "/api/certificates/types") body = { items: [type], roles: [], challenges: [] };
-    if (path === "/api/certificates/issued") body = { items: records };
+    if (path === "/api/certificates/issued") {
+      const q = new URL(route.request().url()).searchParams.get("q")?.toLowerCase() ?? "";
+      const items = records.filter((record) =>
+        `${record.recipientName} ${record.activityName}`.toLowerCase().includes(q),
+      );
+      body = { items, total: items.length };
+    }
     if (path === "/api/certificates/issue") {
       issueBody = route.request().postDataJSON();
       records.push({
