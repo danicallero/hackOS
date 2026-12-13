@@ -507,6 +507,40 @@ describe("H9/H10 invite acceptance", () => {
     ]);
   });
 
+  it("preserves invite order when a requested role is also implied by an earlier role", async () => {
+    const a = await getApp();
+    const actor = await inviter();
+    const { pool } = await import("../../src/db/pool.js");
+    const { createRole } = await import("../helpers.js");
+    const source = await createRole([], { name: "batch-invite-source" });
+    const target = await createRole([], { name: "batch-invite-target" });
+    await pool.query(
+      `INSERT INTO role_grant_rules (role_id, source_role_id, action) VALUES ($1, $2, 'grant')`,
+      [target, source],
+    );
+    const invite = await createInvite(a, actor, {
+      email: "ordered-role-invite@example.com",
+      kind: "staff",
+      roleIds: [source, target],
+    });
+    const accepted = await a.inject({
+      method: "POST",
+      url: "/api/invites/accept",
+      payload: { ...ACCEPT_BASE, token: invite.token },
+    });
+    expect(accepted.statusCode).toBe(201);
+    const { rows } = await pool.query(
+      `SELECT source FROM user_roles WHERE user_id = $1 AND role_id = $2`,
+      [accepted.json().userId, target],
+    );
+    expect(rows).toEqual([{ source: `role_assigned:${source}` }]);
+    const history = await pool.query(
+      `SELECT 1 FROM audit_log WHERE entity_type = 'role' AND entity_id = $1 AND action = 'assign_user' AND after->>'sourceRoleId' = $2`,
+      [String(target), String(source)],
+    );
+    expect(history.rowCount).toBe(1);
+  });
+
   it("counts only an explicit dietary answer to an invite that asked for it (H7, H10, #933)", async () => {
     const a = await getApp();
     const actor = await inviter();

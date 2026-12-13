@@ -48,6 +48,8 @@ contract, audited independently of participant windows (H21/H53).
 
 ## Phases and reads
 
+Staff project lists use the same batched projection as personal and gallery lists, so roster, challenge and file reads do not multiply with the number of projects.
+
 Event settings use the existing `GET/PUT /api/event` transaction and save scope.
 Fields are `projectDraftsOpenAt`, `projectSubmissionsCloseAt`,
 `projectDraftVisibility`, `projectGalleryOpensAt`, `projectGalleryAudience`

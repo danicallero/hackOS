@@ -1,12 +1,12 @@
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { config } from "../../config.js";
 import { type Queryable, withTransaction } from "../../db/pool.js";
-import { audit } from "../../lib/audit.js";
+import { auditMany } from "../../lib/audit.js";
 import { isScopedEditionClosed } from "../../lib/edition.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
 import {
   type AccountRemovalAction,
-  removalVenueState,
+  removalVenueStates,
   runAccountRemoval,
 } from "../identity/removal.js";
 import { broadcastForActiveUsers } from "./active-broadcast.js";
@@ -147,15 +147,18 @@ async function closeSessions(
     const state = stateByUser.get(candidate.user_id);
     if (state?.account_state === "removal_pending" && state.removal_action)
       pendingIds.push({ userId: candidate.user_id, action: state.removal_action });
-    await audit(client, {
+  }
+  await auditMany(
+    client,
+    toClose.map((candidate) => ({
       actorId: null,
       source: "system",
       entityType: "presence",
       entityId: candidate.user_id,
       action: "event_end_auto_exit",
       after: { kind: "out", scannedAt: candidate.event_ends_at },
-    });
-  }
+    })),
+  );
   return toClose.map((candidate) => candidate.user_id);
 }
 
@@ -176,8 +179,12 @@ async function releaseVenueGatedRemovals(client: Queryable, pendingIds: PendingR
       FOR UPDATE`,
   );
   const releasedIds: number[] = [];
+  const venueStates = await removalVenueStates(
+    client,
+    pendingRows.map((row) => row.id),
+  );
   for (const row of pendingRows) {
-    if ((await removalVenueState(client, row.id)).requiresExit) continue;
+    if (venueStates.get(row.id)?.requiresExit) continue;
     releasedIds.push(row.id);
     addPendingOnce(pendingIds, row.id, row.removal_action);
   }

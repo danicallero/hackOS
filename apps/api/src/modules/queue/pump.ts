@@ -6,6 +6,7 @@ import { isScopedEditionClosed } from "../../lib/edition.js";
 import { ConflictError, NotFoundError } from "../../lib/errors.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
 import { queueFixtureMarker } from "./broadcast.js";
+import { queueGroupFixtureMarkers } from "./fixture-scope.js";
 import { findBusyMemberRepoIds } from "./guard.js";
 import { prepareTeamPreCalls } from "./notify.js";
 import { callNextForRoom } from "./service.js";
@@ -380,50 +381,69 @@ async function emitPreCallWarnings(): Promise<void> {
       ORDER BY qgc.queue_group_id`,
   );
 
-  for (const { queue_group_id } of groups) {
-    const queueGroupId = Number(queue_group_id);
-    const marker = await queueFixtureMarker(pool, "queueGroup", queueGroupId);
-    if (marker === null) continue;
-    const { rows: candidates } = await pool.query<{ repo_id: number }>(
-      `WITH group_waiting AS (
-         SELECT qe.id, qe.repo_id, qe.position, qe.precalled_at,
-                ROW_NUMBER() OVER (
-                  PARTITION BY qe.repo_id
-                  ORDER BY qe.position ASC NULLS LAST, qe.id ASC
-                ) AS repo_rank
-           FROM queue_entries qe
-           JOIN queue_group_challenges qgc ON qgc.challenge_id = qe.challenge_id
-           JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = $2
-           JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = $2
-          WHERE qgc.queue_group_id = $1
-            AND qe.status = 'waiting'
-       ), ranked AS (
-         SELECT gw.repo_id,
-                ROW_NUMBER() OVER (ORDER BY gw.position ASC NULLS LAST, gw.id ASC) AS rank
-           FROM group_waiting gw
-          WHERE gw.repo_rank = 1
-            AND NOT EXISTS (
-              SELECT 1
-                FROM queue_entries active
-                JOIN queue_group_challenges active_qgc
-                  ON active_qgc.challenge_id = active.challenge_id
-               WHERE active_qgc.queue_group_id = $1
-                 AND active.repo_id = gw.repo_id
-                 AND active.status IN ('called', 'in_room', 'presenting', 'completed')
-            )
-            AND NOT EXISTS (
-              SELECT 1 FROM group_waiting warned
-               WHERE warned.repo_id = gw.repo_id AND warned.precalled_at IS NOT NULL
-            )
-       )
-       SELECT ranked.repo_id
-         FROM ranked, queue_group_pace($1) pace
-        WHERE ranked.rank * pace.minutes_per_slot <= $3
-        LIMIT 1`,
-      [queueGroupId, marker, threshold],
-    );
-    if (candidates.length === 0) continue;
-    await claimPreCallsForGroup(queueGroupId);
+  if (groups.length === 0) return;
+  const groupIds = groups.map((group) => Number(group.queue_group_id));
+  let markers: Map<number, boolean | null>;
+  try {
+    markers = await queueGroupFixtureMarkers(pool, groupIds);
+  } catch (err) {
+    console.error("[queue] unable to resolve pre-call group markers", err);
+    return;
+  }
+  // A mixed or markerless graph never reaches the real notification path.
+  const scoped = groupIds.filter((id) => markers.get(id) != null);
+  if (scoped.length === 0) return;
+
+  // One set-based pass ranks every group like `claimPreCallsForGroup`; only
+  // groups with a team inside the threshold pay for the locking claim.
+  const { rows: dueGroups } = await pool.query<{ queue_group_id: number }>(
+    `WITH g AS (
+       SELECT * FROM unnest($1::int[], $2::boolean[]) AS t(id, marker)
+     ), group_waiting AS (
+       SELECT g.id AS group_id, qe.id, qe.repo_id, qe.position, qe.precalled_at,
+              ROW_NUMBER() OVER (
+                PARTITION BY g.id, qe.repo_id
+                ORDER BY qe.position ASC NULLS LAST, qe.id ASC
+              ) AS repo_rank
+         FROM g
+         JOIN queue_group_challenges qgc ON qgc.queue_group_id = g.id
+         JOIN queue_entries qe ON qe.challenge_id = qgc.challenge_id
+         JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = g.marker
+         JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = g.marker
+        WHERE qe.status = 'waiting'
+     ), ranked AS (
+       SELECT gw.group_id,
+              ROW_NUMBER() OVER (
+                PARTITION BY gw.group_id
+                ORDER BY gw.position ASC NULLS LAST, gw.id ASC
+              ) AS rank
+         FROM group_waiting gw
+        WHERE gw.repo_rank = 1
+          AND NOT EXISTS (
+            SELECT 1
+              FROM queue_entries active
+              JOIN queue_group_challenges active_qgc
+                ON active_qgc.challenge_id = active.challenge_id
+             WHERE active_qgc.queue_group_id = gw.group_id
+               AND active.repo_id = gw.repo_id
+               AND active.status IN ('called', 'in_room', 'presenting', 'completed')
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM group_waiting warned
+             WHERE warned.group_id = gw.group_id
+               AND warned.repo_id = gw.repo_id
+               AND warned.precalled_at IS NOT NULL
+          )
+     )
+     SELECT DISTINCT ranked.group_id AS queue_group_id
+       FROM ranked
+       CROSS JOIN LATERAL queue_group_pace(ranked.group_id) pace
+      WHERE ranked.rank * pace.minutes_per_slot <= $3
+      ORDER BY queue_group_id`,
+    [scoped, scoped.map((id) => markers.get(id) === true), threshold],
+  );
+  for (const { queue_group_id } of dueGroups) {
+    await claimPreCallsForGroup(Number(queue_group_id));
   }
 }
 

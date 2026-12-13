@@ -445,21 +445,36 @@ const PROJECTS = [
 
 // ── helpers ──────────────────────────────────────────────────────────────
 
-async function upsertUser(row: {
+interface SeedUser {
   email: string;
   name: string;
   surname: string;
   language?: "en" | "es" | "gl";
   dni?: string;
-}): Promise<number> {
-  const res = await client.query(
+}
+
+async function upsertUsers(users: SeedUser[], roleId?: number): Promise<void> {
+  const unique = [...new Map(users.map((user) => [user.email, user])).values()];
+  if (!unique.length) return;
+  const { rows } = await client.query<{ id: number }>(
     `INSERT INTO users (email, name, surname, email_verified, language, dni)
-     VALUES ($1, $2, $3, true, $4, $5)
-     ON CONFLICT (email) DO UPDATE SET updated_at = now()
-     RETURNING id`,
-    [row.email, row.name, row.surname, row.language ?? "en", row.dni ?? null],
+     SELECT email, name, surname, true, language, dni
+       FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[])
+         AS u(email, name, surname, language, dni)
+     ON CONFLICT (email) DO UPDATE SET updated_at = now() RETURNING id`,
+    [
+      unique.map((u) => u.email),
+      unique.map((u) => u.name),
+      unique.map((u) => u.surname),
+      unique.map((u) => u.language ?? "en"),
+      unique.map((u) => u.dni ?? null),
+    ],
   );
-  return res.rows[0].id;
+  if (roleId != null)
+    await client.query(
+      `INSERT INTO user_roles (user_id, role_id) SELECT id, $2 FROM unnest($1::int[]) AS t(id) ON CONFLICT DO NOTHING`,
+      [rows.map((row) => row.id), roleId],
+    );
 }
 
 async function ensureRole(name: string, capabilities: string[]): Promise<number> {
@@ -471,21 +486,14 @@ async function ensureRole(name: string, capabilities: string[]): Promise<number>
     [name],
   );
   const roleId = role.rows[0].id;
-  for (const capability of capabilities) {
+  if (capabilities.length)
     await client.query(
-      `INSERT INTO role_capabilities (role_id, capability, state) VALUES ($1, $2, 'allow')
+      `INSERT INTO role_capabilities (role_id, capability, state)
+       SELECT $1, capability, 'allow' FROM unnest($2::text[]) AS t(capability)
        ON CONFLICT (role_id, capability) DO UPDATE SET state = 'allow'`,
-      [roleId, capability],
+      [roleId, [...new Set(capabilities)]],
     );
-  }
   return roleId;
-}
-
-async function addRole(userId: number, roleId: number): Promise<void> {
-  await client.query(
-    `INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-    [userId, roleId],
-  );
 }
 
 /** #1021: identify fixture participants independently of their assigned roles. */
@@ -505,13 +513,11 @@ async function seedUsers(): Promise<void> {
   const admin = await client.query(`SELECT id FROM users WHERE email = 'admin@hackos.local'`);
   const adminId = admin.rows[0]?.id ?? null;
 
-  for (const name of UNIVERSITIES) {
-    await client.query(
-      `INSERT INTO universities (name, proposed_by) VALUES ($1, $2)
-       ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name`,
-      [name, adminId],
-    );
-  }
+  await client.query(
+    `INSERT INTO universities (name, proposed_by) SELECT name, $2 FROM unnest($1::text[]) AS t(name)
+     ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name`,
+    [[...new Set(UNIVERSITIES)], adminId],
+  );
 
   const staffRole = await ensureRole("mock:staff", [
     CAPABILITIES.USERS_READ,
@@ -524,42 +530,29 @@ async function seedUsers(): Promise<void> {
   const judgeRole = await ensureRole("mock:judge", [CAPABILITIES.JUDGE_PANEL]);
   const sponsorRole = await ensureRole("mock:sponsor", []);
 
-  for (const person of STAFF) {
-    const id = await upsertUser({
+  for (const [people, roleId] of [
+    [STAFF, staffRole],
+    [JUDGES, judgeRole],
+    [SPONSOR_REPS, sponsorRole],
+  ] as const) {
+    await upsertUsers(
+      people.map((person) => ({
+        email: emailFor(person.first, person.last),
+        name: person.first,
+        surname: person.last,
+      })),
+      roleId,
+    );
+  }
+  await upsertUsers(
+    PARTICIPANTS.map((person, index) => ({
       email: emailFor(person.first, person.last),
       name: person.first,
       surname: person.last,
-    });
-    await addRole(id, staffRole);
-  }
-  for (const person of JUDGES) {
-    const id = await upsertUser({
-      email: emailFor(person.first, person.last),
-      name: person.first,
-      surname: person.last,
-    });
-    await addRole(id, judgeRole);
-  }
-  for (const person of SPONSOR_REPS) {
-    const id = await upsertUser({
-      email: emailFor(person.first, person.last),
-      name: person.first,
-      surname: person.last,
-    });
-    await addRole(id, sponsorRole);
-  }
-
-  for (let i = 0; i < PARTICIPANTS.length; i++) {
-    const p = PARTICIPANTS[i];
-    if (!p) continue;
-    await upsertUser({
-      email: emailFor(p.first, p.last),
-      name: p.first,
-      surname: p.last,
-      language: p.language,
-      dni: dniFor(i),
-    });
-  }
+      language: person.language,
+      dni: dniFor(index),
+    })),
+  );
 
   console.log(
     `users: ${PARTICIPANTS.length} participants, ${STAFF.length} staff, ${JUDGES.length} judges, ${SPONSOR_REPS.length} sponsor reps, ${UNIVERSITIES.length} universities`,
@@ -581,32 +574,37 @@ async function seedEnterprises(): Promise<void> {
     return;
   }
 
-  let createdSponsors = 0;
-  for (let i = 0; i < SPONSOR_COMPANIES.length; i++) {
-    const company = SPONSOR_COMPANIES[i];
-    if (!company) continue;
-    const repUser = sponsorUsers.rows[i % sponsorUsers.rows.length];
-    const enterprise = await client.query(
-      `INSERT INTO enterprises (name, website, priority, director_id)
-       VALUES ($1, $2, $3, $4)
-       ON CONFLICT (event_key, name) DO UPDATE SET priority = EXCLUDED.priority, website = EXCLUDED.website
-       RETURNING id`,
-      [company.name, company.website, i + 1, repUser.id],
-    );
-    const enterpriseId = enterprise.rows[0].id;
-
-    const existing = await client.query(
-      `SELECT 1 FROM sponsors WHERE enterprise_id = $1 AND user_id = $2`,
-      [enterpriseId, repUser.id],
-    );
-    if (existing.rows.length === 0) {
-      await client.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
-        enterpriseId,
-        repUser.id,
-      ]);
-      createdSponsors++;
-    }
-  }
+  const companies = SPONSOR_COMPANIES.map((company, i) => ({
+    ...company,
+    priority: i + 1,
+    directorId: sponsorUsers.rows[i % sponsorUsers.rows.length].id as number,
+  }));
+  const enterprises = await client.query<{ id: number; name: string }>(
+    `INSERT INTO enterprises (name, website, priority, director_id)
+     SELECT * FROM unnest($1::text[], $2::text[], $3::int[], $4::int[])
+     ON CONFLICT (event_key, name) DO UPDATE SET priority = EXCLUDED.priority, website = EXCLUDED.website
+     RETURNING id, name`,
+    [
+      companies.map((c) => c.name),
+      companies.map((c) => c.website),
+      companies.map((c) => c.priority),
+      companies.map((c) => c.directorId),
+    ],
+  );
+  const enterpriseIds = new Map(enterprises.rows.map((row) => [row.name, row.id]));
+  const links = companies.map((c) => ({
+    enterpriseId: enterpriseIds.get(c.name) as number,
+    userId: c.directorId,
+  }));
+  const linked = await client.query(
+    `INSERT INTO sponsors (enterprise_id, user_id)
+     SELECT t.enterprise_id, t.user_id FROM unnest($1::int[], $2::int[]) AS t(enterprise_id, user_id)
+      WHERE NOT EXISTS (
+        SELECT 1 FROM sponsors s WHERE s.enterprise_id = t.enterprise_id AND s.user_id = t.user_id
+      )`,
+    [links.map((l) => l.enterpriseId), links.map((l) => l.userId)],
+  );
+  const createdSponsors = linked.rowCount ?? 0;
 
   console.log(
     `enterprises: ${SPONSOR_COMPANIES.length} companies, ${createdSponsors} sponsor links`,
@@ -806,40 +804,48 @@ async function seedApplications(): Promise<void> {
     "rejected",
     "review",
   ];
-  let count = 0;
-  for (let i = 0; i < participantUsers.rows.length; i++) {
-    const row = participantUsers.rows[i];
-    const p = participantByEmail.get(row.email);
-    if (!p) continue;
-    const universityName = UNIVERSITIES[p.universityIndex] ?? UNIVERSITIES[0]!;
-
+  const submissions = participantUsers.rows.flatMap((row, i) => {
+    const person = participantByEmail.get(row.email);
+    if (!person) return [];
+    const universityName = UNIVERSITIES[person.universityIndex] ?? UNIVERSITIES[0]!;
     const responses: Record<string, unknown> = {};
-    for (const field of template) {
-      responses[field.key] = fieldValue(field, p, i, universityName);
-    }
-
-    const status = statuses[i % statuses.length];
-    const confirmedAt = status === "confirmed" ? "now()" : "null";
+    for (const field of template)
+      responses[field.key] = fieldValue(field, person, i, universityName);
+    return [
+      {
+        userId: row.id as number,
+        status: statuses[i % statuses.length],
+        responses: JSON.stringify(responses),
+      },
+    ];
+  });
+  if (submissions.length) {
     await client.query(
       `INSERT INTO application_responses
          (user_id, application_id, application_form_version_id, status, responses, submitted_at, confirmed_at)
-       VALUES ($1, $2, $3, $4, $5, now(), ${confirmedAt})
+       SELECT user_id, $2, $3, status::app_response_status, responses, now(), CASE WHEN status = 'confirmed' THEN now() END
+         FROM unnest($1::int[], $4::text[], $5::jsonb[]) AS t(user_id, status, responses)
        ON CONFLICT (user_id, application_id) DO UPDATE SET
          application_form_version_id = EXCLUDED.application_form_version_id,
-         status = EXCLUDED.status,
-         responses = EXCLUDED.responses`,
-      [row.id, applicationId, formVersionId, status, JSON.stringify(responses)],
+         status = EXCLUDED.status, responses = EXCLUDED.responses`,
+      [
+        submissions.map((s) => s.userId),
+        applicationId,
+        formVersionId,
+        submissions.map((s) => s.status),
+        submissions.map((s) => s.responses),
+      ],
     );
-    if (status === "confirmed") {
+    const confirmedIds = submissions.filter((s) => s.status === "confirmed").map((s) => s.userId);
+    if (confirmedIds.length)
       await client.query(
         `INSERT INTO user_roles (user_id, role_id, source)
-         VALUES ($1, $2, 'mock_application_confirmed')
-         ON CONFLICT DO NOTHING`,
-        [row.id, participantRoleId],
+       SELECT user_id, $2, 'mock_application_confirmed' FROM unnest($1::int[]) AS t(user_id)
+       ON CONFLICT DO NOTHING`,
+        [confirmedIds, participantRoleId],
       );
-    }
-    count++;
   }
+  const count = submissions.length;
 
   console.log(
     `applications: form #${applicationId} ("${existing.rows[0]?.name ?? "Participant Application"}"), ${count} responses`,
@@ -864,117 +870,140 @@ async function seedProjects(): Promise<void> {
     [SPONSOR_COMPANIES.map((c) => c.name)],
   );
 
-  const challengeIds: number[] = [];
-  for (let i = 0; i < CHALLENGES.length; i++) {
-    const challenge = CHALLENGES[i];
-    if (!challenge) continue;
-    const existing = await client.query(`SELECT id FROM challenges WHERE title = $1`, [
-      challenge.title,
-    ]);
-    if (existing.rows.length > 0) {
-      challengeIds.push(existing.rows[0].id);
-      continue;
-    }
-    const authorSponsorId = sponsors.rows[i % Math.max(sponsors.rows.length, 1)]?.id;
-    if (!authorSponsorId) {
+  const existingChallenges = await client.query<{ id: number; title: string }>(
+    `SELECT DISTINCT ON (title) id, title FROM challenges WHERE title = ANY($1::text[]) ORDER BY title, id`,
+    [CHALLENGES.map((c) => c.title)],
+  );
+  const challengeIdByTitle = new Map(existingChallenges.rows.map((row) => [row.title, row.id]));
+  const missingChallenges = CHALLENGES.map((challenge, i) => ({ challenge, i })).filter(
+    ({ challenge }) => !challengeIdByTitle.has(challenge.title),
+  );
+  if (missingChallenges.length > 0) {
+    if (sponsors.rows.length === 0) {
       console.log("projects: skipped — no sponsors found, run the `enterprises` module first");
       return;
     }
-    const created = await client.query(
+    const created = await client.query<{ id: number; title: string }>(
       `INSERT INTO challenges (author, title, description, criteria, visibility)
-       VALUES ($1, $2, $3, $4, 'visible')
-       RETURNING id`,
-      [authorSponsorId, challenge.title, challenge.description, challenge.criteria],
+       SELECT t.author, t.title, t.description, t.criteria, 'visible'
+         FROM unnest($1::int[], $2::text[], $3::text[], $4::text[])
+              AS t(author, title, description, criteria)
+       RETURNING id, title`,
+      [
+        missingChallenges.map(({ i }) => sponsors.rows[i % sponsors.rows.length].id as number),
+        missingChallenges.map(({ challenge }) => challenge.title),
+        missingChallenges.map(({ challenge }) => challenge.description),
+        missingChallenges.map(({ challenge }) => challenge.criteria),
+      ],
     );
-    challengeIds.push(created.rows[0].id);
+    for (const row of created.rows) challengeIdByTitle.set(row.title, row.id);
   }
+  const challengeIds = CHALLENGES.map((c) => challengeIdByTitle.get(c.title) as number);
 
   // #1021: every demo queue needs a room pooled into its owning enterprise.
-  for (const [index, challengeId] of challengeIds.entries()) {
-    const roomName = index === 0 ? "Main Hall" : `Demo Room ${index + 1}`;
-    const existingRoom = await client.query<{ id: number }>(
-      `SELECT id FROM rooms WHERE name = $1 ORDER BY id LIMIT 1`,
-      [roomName],
+  const roomNames = challengeIds.map((_, index) =>
+    index === 0 ? "Main Hall" : `Demo Room ${index + 1}`,
+  );
+  const existingRooms = await client.query<{ id: number; name: string }>(
+    `SELECT DISTINCT ON (name) id, name FROM rooms WHERE name = ANY($1::text[]) ORDER BY name, id`,
+    [roomNames],
+  );
+  const roomIdByName = new Map(existingRooms.rows.map((row) => [row.name, row.id]));
+  const missingRooms = roomNames.filter((name) => !roomIdByName.has(name));
+  if (missingRooms.length > 0) {
+    const created = await client.query<{ id: number; name: string }>(
+      `INSERT INTO rooms (name, location, status)
+       SELECT name, 'CITIC Building, Ground Floor', 'active' FROM unnest($1::text[]) AS t(name)
+       RETURNING id, name`,
+      [missingRooms],
     );
-    let roomId = existingRoom.rows[0]?.id;
-    if (!roomId) {
-      const created = await client.query<{ id: number }>(
-        `INSERT INTO rooms (name, location, status)
-         VALUES ($1, 'CITIC Building, Ground Floor', 'active') RETURNING id`,
-        [roomName],
-      );
-      roomId = created.rows[0]?.id;
-    }
-    if (!roomId) throw new Error("Could not create the mock room");
-    await client.query(
-      `INSERT INTO room_queue_state (room_id) VALUES ($1) ON CONFLICT DO NOTHING`,
-      [roomId],
-    );
-    await client.query(
-      `INSERT INTO room_enterprises (room_id, enterprise_id)
-       SELECT $1, qg.enterprise_id FROM queue_group_challenges qgc
-       JOIN queue_groups qg ON qg.id = qgc.queue_group_id WHERE qgc.challenge_id = $2
-       ON CONFLICT (room_id) DO UPDATE SET enterprise_id = EXCLUDED.enterprise_id`,
-      [roomId, challengeId],
-    );
-    await client.query(
-      `INSERT INTO room_queue_groups (room_id, queue_group_id)
-       SELECT $1, queue_group_id FROM queue_group_challenges WHERE challenge_id = $2
-       ON CONFLICT (room_id) DO UPDATE SET queue_group_id = EXCLUDED.queue_group_id`,
-      [roomId, challengeId],
-    );
+    for (const row of created.rows) roomIdByName.set(row.name, row.id);
   }
+  const roomIds = roomNames.map((name) => {
+    const id = roomIdByName.get(name);
+    if (!id) throw new Error("Could not create the mock room");
+    return id;
+  });
+  await client.query(
+    `INSERT INTO room_queue_state (room_id) SELECT unnest($1::int[]) ON CONFLICT DO NOTHING`,
+    [roomIds],
+  );
+  await client.query(
+    `INSERT INTO room_enterprises (room_id, enterprise_id)
+     SELECT t.room_id, qg.enterprise_id
+       FROM unnest($1::int[], $2::int[]) AS t(room_id, challenge_id)
+       JOIN queue_group_challenges qgc ON qgc.challenge_id = t.challenge_id
+       JOIN queue_groups qg ON qg.id = qgc.queue_group_id
+     ON CONFLICT (room_id) DO UPDATE SET enterprise_id = EXCLUDED.enterprise_id`,
+    [roomIds, challengeIds],
+  );
+  await client.query(
+    `INSERT INTO room_queue_groups (room_id, queue_group_id)
+     SELECT t.room_id, qgc.queue_group_id
+       FROM unnest($1::int[], $2::int[]) AS t(room_id, challenge_id)
+       JOIN queue_group_challenges qgc ON qgc.challenge_id = t.challenge_id
+     ON CONFLICT (room_id) DO UPDATE SET queue_group_id = EXCLUDED.queue_group_id`,
+    [roomIds, challengeIds],
+  );
 
   const participants = await seededParticipants();
   const teamSize = 4;
-  let repoCount = 0;
-  let queueCount = 0;
-  for (let i = 0; i < PROJECTS.length; i++) {
-    const project = PROJECTS[i];
-    if (!project) continue;
-
-    let repoId = (await client.query(`SELECT id FROM repos WHERE name = $1`, [project.name]))
-      .rows[0]?.id;
-    if (!repoId) {
-      const repo = await client.query(
-        `INSERT INTO repos (name, description, github_url, submission_status, submitted_at, created_by)
-         VALUES ($1, $2, $3, 'submitted', now(), $4)
-         RETURNING id`,
-        [
-          project.name,
-          project.tagline,
-          `https://github.com/hackudc-demo/${project.repoSlug}`,
-          adminId,
-        ],
-      );
-      repoId = repo.rows[0]?.id;
-    }
-    if (!repoId) continue;
-    repoCount++;
-
-    const teamMembers = participants.slice(i * teamSize, i * teamSize + teamSize);
-    for (const member of teamMembers) {
-      await client.query(
-        `INSERT INTO submissions (repo_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-        [repoId, member.id],
-      );
-    }
-
-    const challengeId = challengeIds[i % Math.max(challengeIds.length, 1)];
-    if (!challengeId) continue;
-    await client.query(
-      `INSERT INTO project_challenges (repo_id, challenge_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-      [repoId, challengeId],
+  const existingRepos = await client.query<{ id: number; name: string }>(
+    `SELECT DISTINCT ON (name) id, name FROM repos WHERE name = ANY($1::text[]) ORDER BY name, id`,
+    [PROJECTS.map((p) => p.name)],
+  );
+  const repoIdByName = new Map(existingRepos.rows.map((row) => [row.name, row.id]));
+  const missingProjects = PROJECTS.filter((project) => !repoIdByName.has(project.name));
+  if (missingProjects.length > 0) {
+    const created = await client.query<{ id: number; name: string }>(
+      `INSERT INTO repos (name, description, github_url, submission_status, submitted_at, created_by)
+       SELECT t.name, t.description, t.github_url, 'submitted', now(), $4
+         FROM unnest($1::text[], $2::text[], $3::text[]) AS t(name, description, github_url)
+       RETURNING id, name`,
+      [
+        missingProjects.map((p) => p.name),
+        missingProjects.map((p) => p.tagline),
+        missingProjects.map((p) => `https://github.com/hackudc-demo/${p.repoSlug}`),
+        adminId,
+      ],
     );
-    const entry = await client.query(
-      `INSERT INTO queue_entries (challenge_id, repo_id, status)
-       VALUES ($1, $2, 'waiting')
-       ON CONFLICT (challenge_id, repo_id) DO NOTHING
-       RETURNING id`,
-      [challengeId, repoId],
-    );
-    if (entry.rows[0]?.id) queueCount++;
+    for (const row of created.rows) repoIdByName.set(row.name, row.id);
   }
+  const memberRepoIds: number[] = [];
+  const memberUserIds: number[] = [];
+  const entryRepoIds: number[] = [];
+  const entryChallengeIds: number[] = [];
+  PROJECTS.forEach((project, i) => {
+    const repoId = repoIdByName.get(project.name);
+    if (!repoId) return;
+    for (const member of participants.slice(i * teamSize, i * teamSize + teamSize)) {
+      memberRepoIds.push(repoId);
+      memberUserIds.push(member.id);
+    }
+    const challengeId = challengeIds[i % Math.max(challengeIds.length, 1)];
+    if (!challengeId) return;
+    entryRepoIds.push(repoId);
+    entryChallengeIds.push(challengeId);
+  });
+  const repoCount = PROJECTS.filter((p) => repoIdByName.has(p.name)).length;
+  await client.query(
+    `INSERT INTO submissions (repo_id, user_id)
+     SELECT * FROM unnest($1::int[], $2::int[]) ON CONFLICT DO NOTHING`,
+    [memberRepoIds, memberUserIds],
+  );
+  await client.query(
+    `INSERT INTO project_challenges (repo_id, challenge_id)
+     SELECT * FROM unnest($1::int[], $2::int[]) ON CONFLICT DO NOTHING`,
+    [entryRepoIds, entryChallengeIds],
+  );
+  const entries = await client.query(
+    `INSERT INTO queue_entries (challenge_id, repo_id, status)
+     SELECT t.challenge_id, t.repo_id, 'waiting'
+       FROM unnest($1::int[], $2::int[]) AS t(challenge_id, repo_id)
+     ON CONFLICT (challenge_id, repo_id) DO NOTHING`,
+    [entryChallengeIds, entryRepoIds],
+  );
+  const queueCount = entries.rowCount ?? 0;
 
   console.log(
     `projects: ${challengeIds.length} challenges, ${challengeIds.length} rooms, ${repoCount} repos, ${queueCount} queue entries`,
@@ -997,17 +1026,17 @@ async function seedTickets(): Promise<void> {
     return;
   }
 
-  let count = 0;
-  for (const row of confirmed.rows) {
-    const token = `seed-ticket-${row.user_id}-${Math.random().toString(36).slice(2, 10)}`;
-    const inserted = await client.query(
-      `INSERT INTO tickets (user_id, token) VALUES ($1, $2)
-       ON CONFLICT (user_id, event_key) DO NOTHING
-       RETURNING user_id`,
-      [row.user_id, token],
-    );
-    if (inserted.rows[0]) count++;
-  }
+  const userIds = confirmed.rows.map((row) => row.user_id as number);
+  const tokens = userIds.map(
+    (id) => `seed-ticket-${id}-${Math.random().toString(36).slice(2, 10)}`,
+  );
+  const inserted = await client.query(
+    `INSERT INTO tickets (user_id, token)
+     SELECT user_id, token FROM unnest($1::int[], $2::text[]) AS t(user_id, token)
+     ON CONFLICT (user_id, event_key) DO NOTHING RETURNING user_id`,
+    [userIds, tokens],
+  );
+  const count = inserted.rowCount ?? 0;
 
   console.log(`tickets: ${count} issued (${confirmed.rows.length - count} already existed)`);
 }

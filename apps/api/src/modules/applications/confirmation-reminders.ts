@@ -115,7 +115,13 @@ export async function sendDueConfirmationReminders(): Promise<{ sent: number }> 
     if (rows.length === 0) return { sent: 0 };
     const eventName = await getEventName(client);
     const timeZone = await getEventTimezone(client);
-    let sent = 0;
+    const reminders: Array<{
+      userId: number;
+      responseId: number;
+      level: number;
+      basis: Date;
+      payload: unknown;
+    }> = [];
     for (const row of rows) {
       const { thresholds, reached, alreadySent } = reminderProgress(row);
       if (reached <= alreadySent) continue;
@@ -134,45 +140,56 @@ export async function sendDueConfirmationReminders(): Promise<{ sent: number }> 
             confirmUrl: `${config.WEB_URL}/my-applications/${row.application_id}`,
             declineUrl: `${config.WEB_URL}/my-applications/${row.application_id}`,
           };
-      await client.query(
-        `INSERT INTO notification_outbox (user_id, category, channel, payload)
-         VALUES ($1, 'application', 'email', $2::jsonb)`,
-        [
-          row.user_id,
-          JSON.stringify({
-            template: lastChance
-              ? "application.confirmationLastChance"
-              : "application.confirmationReminder",
-            recipient: row.email,
-            language: row.language,
-            vars: {
-              name: row.name ?? "",
-              applicationName: row.application_name,
-              eventName,
-              confirmationDetails: translateEmail(
-                "mail.application.decision.confirmationDetails",
-                language,
-                {
-                  ...links,
-                  deadlineNotice: translateEmail(
-                    "mail.application.decision.confirmationDeadline",
-                    language,
-                    { deadline },
-                  ),
-                },
-              ),
-            },
-          }),
-        ],
-      );
-      await client.query(
-        `UPDATE application_responses
-            SET confirmation_reminder_level = $2, confirmation_reminder_basis = $3
-          WHERE id = $1`,
-        [row.id, reached, row.decision_sent_at],
-      );
-      sent += 1;
+      reminders.push({
+        userId: row.user_id,
+        responseId: row.id,
+        level: reached,
+        basis: row.decision_sent_at,
+        payload: {
+          template: lastChance
+            ? "application.confirmationLastChance"
+            : "application.confirmationReminder",
+          recipient: row.email,
+          language: row.language,
+          vars: {
+            name: row.name ?? "",
+            applicationName: row.application_name,
+            eventName,
+            confirmationDetails: translateEmail(
+              "mail.application.decision.confirmationDetails",
+              language,
+              {
+                ...links,
+                deadlineNotice: translateEmail(
+                  "mail.application.decision.confirmationDeadline",
+                  language,
+                  { deadline },
+                ),
+              },
+            ),
+          },
+        },
+      });
     }
-    return { sent };
+    if (reminders.length === 0) return { sent: 0 };
+    await client.query(
+      `INSERT INTO notification_outbox (user_id, category, channel, payload)
+       SELECT user_id, 'application', 'email', payload
+         FROM jsonb_to_recordset($1::jsonb) AS entry(user_id int, payload jsonb)`,
+      [JSON.stringify(reminders.map((item) => ({ user_id: item.userId, payload: item.payload })))],
+    );
+    await client.query(
+      `UPDATE application_responses r
+          SET confirmation_reminder_level = entry.level,
+              confirmation_reminder_basis = entry.basis
+         FROM jsonb_to_recordset($1::jsonb) AS entry(id bigint, level int, basis timestamptz)
+        WHERE r.id = entry.id`,
+      [
+        JSON.stringify(
+          reminders.map((item) => ({ id: item.responseId, level: item.level, basis: item.basis })),
+        ),
+      ],
+    );
+    return { sent: reminders.length };
   });
 }

@@ -6,7 +6,7 @@ import { pool } from "../../db/pool.js";
 import { NotFoundError } from "../../lib/errors.js";
 import { STATISTICS_BASE_PANEL_KEYS } from "../statistics/catalog.js";
 import type { StatisticsConfig, TemplateField } from "./schemas.js";
-import { requireApplication } from "./service.js";
+import { type ApplicationRow, requireApplication } from "./service.js";
 
 /**
  * Pre-event statistics (H27, capability LOGISTICS_STATS). Counts by status,
@@ -110,168 +110,6 @@ const INTERNAL_DECISION_STATUSES = new Set([
 
 type StatsRow = Record<string, unknown> | undefined;
 
-// H8: the retired static `type` is replaced by the name of the form's
-// highest-position granted role — derived from grants_role_ids so it can
-// never drift from what the form actually grants.
-async function readGrantedRoleName(applicationId: number): Promise<string | null> {
-  const { rows: grantedRoleRows } = await pool.query(
-    `SELECT r.name AS granted_role_name
-       FROM application_grants_roles agr
-       JOIN roles r ON r.id = agr.role_id AND r.deleted_at IS NULL
-      WHERE agr.application_id = $1
-      ORDER BY r.position DESC
-      LIMIT 1`,
-    [applicationId],
-  );
-  return (grantedRoleRows[0]?.granted_role_name as string | undefined) ?? null;
-}
-
-async function readStatusBreakdown(applicationId: number) {
-  const statusCounts = await pool.query<{ status: string; wave: number | null; n: number }>(
-    `SELECT r.status,
-            CASE WHEN r.status IN ('accepted_internal', 'rejected_internal', 'waitlist_internal')
-                     AND r.decision_sent_at IS NULL THEN r.decision_wave END AS wave,
-            count(*)::int AS n
-     FROM application_responses r
-     JOIN users u ON u.id = r.user_id AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
-     WHERE r.application_id = $1 AND r.status <> 'draft'
-     GROUP BY r.status, wave ORDER BY wave, r.status`,
-    [applicationId],
-  );
-  const byStatus: Counts = {};
-  const internalDecisionsByWave: InternalDecisionWaveCount[] = [];
-  for (const { status, wave, n } of statusCounts.rows) {
-    byStatus[status] = (byStatus[status] ?? 0) + n;
-    if (wave !== null && INTERNAL_DECISION_STATUSES.has(status)) {
-      internalDecisionsByWave.push({
-        wave,
-        status: status as InternalDecisionWaveCount["status"],
-        count: n,
-      });
-    }
-  }
-  return { byStatus, internalDecisionsByWave };
-}
-
-async function readDraftCount(applicationId: number): Promise<number> {
-  const draftCount = await pool.query(
-    `SELECT count(*)::int AS n FROM application_responses r
-     JOIN users u ON u.id = r.user_id AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
-     WHERE r.application_id = $1 AND r.status = 'draft'`,
-    [applicationId],
-  );
-  return Number(draftCount.rows[0]?.n ?? 0);
-}
-
-// Funnel among sent decisions (H27): sent, still-in-window, expired,
-// declined, confirmed. Rejection is an application outcome, not a new
-// confirmation status, so it is counted from the existing `rejected` state.
-async function readFunnel(applicationId: number): Promise<StatsRow> {
-  const funnel = await pool.query(
-    `SELECT
-       count(*) FILTER (WHERE r.decision_sent_at IS NOT NULL AND r.status IN ('accepted','confirmed','declined','expired') AND NOT (${LEFT_WAITLIST}))::int AS sent,
-       count(*) FILTER (WHERE r.status = 'accepted' AND r.decision_sent_at IS NOT NULL)::int AS still_in_window,
-       count(*) FILTER (WHERE r.status = 'expired')::int AS expired,
-       count(*) FILTER (WHERE r.status = 'declined' AND NOT (${LEFT_WAITLIST}))::int AS declined,
-       count(*) FILTER (WHERE ${LEFT_WAITLIST})::int AS left_waitlist,
-       count(*) FILTER (WHERE r.status = 'confirmed')::int AS confirmed,
-       count(*) FILTER (WHERE r.status = 'rejected')::int AS rejected
-     FROM application_responses r
-     JOIN users u ON u.id = r.user_id AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
-     WHERE r.application_id = $1`,
-    [applicationId],
-  );
-  return funnel.rows[0];
-}
-
-// Time series of submissions and confirmations (anonymized applicants excluded).
-async function readTimeSeries(applicationId: number) {
-  const submissionsByDay = await pool.query(
-    `SELECT to_char(date_trunc('day', r.submitted_at), 'YYYY-MM-DD') AS bucket, count(*)::int AS n
-     FROM application_responses r
-     JOIN users u ON u.id = r.user_id AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
-     WHERE r.application_id = $1 AND r.submitted_at IS NOT NULL
-     GROUP BY bucket ORDER BY bucket`,
-    [applicationId],
-  );
-  const confirmationsByDay = await pool.query(
-    `SELECT to_char(date_trunc('day', r.confirmed_at), 'YYYY-MM-DD') AS bucket, count(*)::int AS n
-     FROM application_responses r
-     JOIN users u ON u.id = r.user_id AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
-     WHERE r.application_id = $1 AND r.confirmed_at IS NOT NULL
-     GROUP BY bucket ORDER BY bucket`,
-    [applicationId],
-  );
-  const submissionsByHour = await pool.query(
-    `SELECT extract(hour FROM r.submitted_at)::int AS hour, count(*)::int AS n
-     FROM application_responses r
-     JOIN users u ON u.id = r.user_id AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
-     WHERE r.application_id = $1 AND r.submitted_at IS NOT NULL
-     GROUP BY hour ORDER BY hour`,
-    [applicationId],
-  );
-  const submissionsByDow = await pool.query(
-    `SELECT extract(dow FROM r.submitted_at)::int AS dow, count(*)::int AS n
-     FROM application_responses r
-     JOIN users u ON u.id = r.user_id AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
-     WHERE r.application_id = $1 AND r.submitted_at IS NOT NULL
-     GROUP BY dow ORDER BY dow`,
-    [applicationId],
-  );
-  return {
-    submissions_by_day: submissionsByDay.rows,
-    confirmations_by_day: confirmationsByDay.rows,
-    submissions_by_hour_of_day: submissionsByHour.rows,
-    submissions_by_day_of_week: submissionsByDow.rows,
-  };
-}
-
-// Hours from decision_sent_at to confirmed_at: avg + median.
-async function readTimeToConfirm(applicationId: number): Promise<StatsRow> {
-  const timeToConfirm = await pool.query(
-    `SELECT
-       count(*)::int AS sample_count,
-       avg(extract(epoch FROM (confirmed_at - decision_sent_at)) / 3600.0) AS avg_hours,
-       percentile_cont(0.5) WITHIN GROUP
-         (ORDER BY extract(epoch FROM (confirmed_at - decision_sent_at)) / 3600.0) AS median_hours
-     FROM application_responses r
-     JOIN users u ON u.id = r.user_id
-     WHERE r.application_id = $1 AND r.confirmed_at IS NOT NULL AND r.decision_sent_at IS NOT NULL
-       AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false`,
-    [applicationId],
-  );
-  return timeToConfirm.rows[0];
-}
-
-// Legacy direct callers retain confirmed-only logistics statistics. The
-// application-scope query can explicitly select all submitted applicants.
-async function readLogisticsCounts(
-  applicationId: number,
-  logisticsFilter: StatisticsParticipantFilter,
-) {
-  const shirtSizes = await pool.query(
-    `SELECT u.shirt_size AS value, count(*)::int AS n
-     FROM application_responses r JOIN users u ON u.id = r.user_id
-     WHERE r.application_id = $1 AND ${participantStatusCondition(logisticsFilter)} AND u.shirt_size IS NOT NULL
-       AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
-     GROUP BY u.shirt_size ORDER BY n DESC`,
-    [applicationId],
-  );
-
-  const intolerances = await pool.query(
-    `SELECT fi.id AS intolerance_id, fi.label,
-            count(*)::int AS n
-     FROM application_responses r
-     JOIN users u ON u.id = r.user_id
-     JOIN LATERAL unnest(u.food_intolerances) AS uid(id) ON true
-     JOIN food_intolerances fi ON fi.id = uid.id
-     WHERE r.application_id = $1 AND ${participantStatusCondition(logisticsFilter)} AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
-     GROUP BY fi.id, fi.label ORDER BY n DESC`,
-    [applicationId],
-  );
-  return { shirtSizes: shirtSizes.rows, intolerances: intolerances.rows };
-}
-
 function overviewOf(byStatus: Counts, funnel: StatsRow, timeToConfirm: StatsRow) {
   const count = (key: string) => Number(funnel?.[key] ?? 0);
   const sent = count("sent");
@@ -309,50 +147,219 @@ export async function applicationStats(
   participantFilter: StatisticsParticipantFilter = "submitted",
   logisticsFilter: StatisticsParticipantFilter = "confirmed",
 ): Promise<Record<string, unknown>> {
-  const app = await requireApplication(pool, applicationId);
-  const grantedRoleName = await readGrantedRoleName(applicationId);
-  const { byStatus, internalDecisionsByWave } = await readStatusBreakdown(applicationId);
-  const draftCount = await readDraftCount(applicationId);
-  const funnel = await readFunnel(applicationId);
-  const timeSeries = await readTimeSeries(applicationId);
-  const timeToConfirm = await readTimeToConfirm(applicationId);
-  const logistics = await readLogisticsCounts(applicationId, logisticsFilter);
-
-  const result: Record<string, unknown> = {
-    application: {
-      id: app.id,
-      name: app.name,
-      granted_role_name: grantedRoleName,
-      capacity: app.capacity,
-    },
-    counts_by_status: byStatus,
-    internal_decisions_by_wave: internalDecisionsByWave,
-    draft_count: draftCount,
-    overview: overviewOf(byStatus, funnel, timeToConfirm),
-    time_series: timeSeries,
-    time_to_confirm_hours: timeToConfirmSummary(timeToConfirm),
-    shirt_sizes_confirmed: logistics.shirtSizes,
-    food_intolerances_confirmed: logistics.intolerances,
-  };
-
+  const application = await requireApplication(pool, applicationId);
+  const [result] = await applicationStatsMany([
+    { application, allowedPanels, participantFilter, logisticsFilter },
+  ]);
+  if (!result) throw new NotFoundError("Application not found");
   if (field && (!allowedPanels || allowedPanels.has(fieldPanelKey(field)))) {
     result.field_histogram = await fieldHistogram(
       applicationId,
-      app.template,
+      application.template,
       field,
       participantFilter,
     );
   }
-  result.field_distributions = await reportableFieldDistributions(
-    applicationId,
-    app.template,
-    allowedPanels,
-    participantFilter,
-  );
-
-  if (allowedPanels) filterStatisticsPanels(result, allowedPanels);
-
   return result;
+}
+
+export async function applicationStatsMany(
+  scopes: Array<{
+    application: ApplicationRow;
+    allowedPanels?: Set<string>;
+    participantFilter: StatisticsParticipantFilter;
+    logisticsFilter?: StatisticsParticipantFilter;
+  }>,
+): Promise<Record<string, unknown>[]> {
+  if (scopes.length === 0) return [];
+  const ids = scopes.map(({ application }) => application.id);
+  const filterRows = scopes.map(
+    ({ application, participantFilter, logisticsFilter = participantFilter }) => ({
+      id: application.id,
+      statuses:
+        logisticsFilter === "confirmed"
+          ? ["confirmed"]
+          : logisticsFilter === "submitted"
+            ? []
+            : [...logisticsFilter],
+    }),
+  );
+  const filters = JSON.stringify(filterRows);
+  const selected = `JOIN jsonb_to_recordset($2::jsonb) AS f(id int, statuses text[])
+    ON f.id = r.application_id AND
+      (CASE WHEN cardinality(f.statuses) = 0 THEN r.status <> 'draft' ELSE r.status::text = ANY(f.statuses) END)`;
+  const [
+    liveApplications,
+    roleRows,
+    statusRows,
+    funnelRows,
+    seriesRows,
+    timeRows,
+    shirtRows,
+    foodRows,
+    distributions,
+  ] = await Promise.all([
+    pool.query(
+      `SELECT id FROM applications WHERE id = ANY($1::int[]) AND event_key = current_edition()`,
+      [ids],
+    ),
+    pool.query(
+      `SELECT DISTINCT ON (agr.application_id) agr.application_id, roles.name
+      FROM application_grants_roles agr JOIN roles ON roles.id = agr.role_id AND roles.deleted_at IS NULL
+      WHERE agr.application_id = ANY($1::int[]) ORDER BY agr.application_id, roles.position DESC`,
+      [ids],
+    ),
+    pool.query(
+      `SELECT r.application_id, r.status,
+      CASE WHEN r.status IN ('accepted_internal', 'rejected_internal', 'waitlist_internal')
+        AND r.decision_sent_at IS NULL THEN r.decision_wave END AS wave, count(*)::int AS n
+      FROM application_responses r JOIN users u ON u.id = r.user_id
+      WHERE r.application_id = ANY($1::int[]) AND u.account_state = 'active'
+        AND u.anonymized_at IS NULL AND u.is_test_account = false
+      GROUP BY r.application_id, r.status, wave ORDER BY r.application_id, wave, r.status`,
+      [ids],
+    ),
+    pool.query(
+      `SELECT r.application_id,
+       count(*) FILTER (WHERE r.decision_sent_at IS NOT NULL AND r.status IN ('accepted','confirmed','declined','expired') AND NOT (${LEFT_WAITLIST}))::int AS sent,
+       count(*) FILTER (WHERE r.status = 'accepted' AND r.decision_sent_at IS NOT NULL)::int AS still_in_window,
+       count(*) FILTER (WHERE r.status = 'expired')::int AS expired,
+       count(*) FILTER (WHERE r.status = 'declined' AND NOT (${LEFT_WAITLIST}))::int AS declined,
+       count(*) FILTER (WHERE ${LEFT_WAITLIST})::int AS left_waitlist,
+       count(*) FILTER (WHERE r.status = 'confirmed')::int AS confirmed,
+       count(*) FILTER (WHERE r.status = 'rejected')::int AS rejected
+      FROM application_responses r JOIN users u ON u.id = r.user_id
+      WHERE r.application_id = ANY($1::int[]) AND u.account_state = 'active'
+        AND u.anonymized_at IS NULL AND u.is_test_account = false GROUP BY r.application_id`,
+      [ids],
+    ),
+    pool.query(
+      `WITH responses AS (
+      SELECT r.application_id, r.submitted_at, r.confirmed_at FROM application_responses r
+      JOIN users u ON u.id = r.user_id WHERE r.application_id = ANY($1::int[])
+        AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
+    )
+    SELECT application_id, 'submissions_by_day' AS kind, to_char(date_trunc('day', submitted_at), 'YYYY-MM-DD') AS bucket, count(*)::int AS n
+      FROM responses WHERE submitted_at IS NOT NULL GROUP BY application_id, bucket
+    UNION ALL SELECT application_id, 'confirmations_by_day', to_char(date_trunc('day', confirmed_at), 'YYYY-MM-DD'), count(*)::int
+      FROM responses WHERE confirmed_at IS NOT NULL GROUP BY application_id, 3
+    UNION ALL SELECT application_id, 'submissions_by_hour_of_day', extract(hour FROM submitted_at)::int::text, count(*)::int
+      FROM responses WHERE submitted_at IS NOT NULL GROUP BY application_id, 3
+    UNION ALL SELECT application_id, 'submissions_by_day_of_week', extract(dow FROM submitted_at)::int::text, count(*)::int
+      FROM responses WHERE submitted_at IS NOT NULL GROUP BY application_id, 3`,
+      [ids],
+    ),
+    pool.query(
+      `SELECT r.application_id, count(*)::int AS sample_count,
+      avg(extract(epoch FROM (confirmed_at - decision_sent_at)) / 3600.0) AS avg_hours,
+      percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM (confirmed_at - decision_sent_at)) / 3600.0) AS median_hours
+      FROM application_responses r JOIN users u ON u.id = r.user_id
+      WHERE r.application_id = ANY($1::int[]) AND r.confirmed_at IS NOT NULL AND r.decision_sent_at IS NOT NULL
+        AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false GROUP BY r.application_id`,
+      [ids],
+    ),
+    pool.query(
+      `SELECT r.application_id, u.shirt_size AS value, count(*)::int AS n
+      FROM application_responses r JOIN users u ON u.id = r.user_id ${selected}
+      WHERE r.application_id = ANY($1::int[]) AND u.shirt_size IS NOT NULL
+        AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
+      GROUP BY r.application_id, u.shirt_size ORDER BY n DESC`,
+      [ids, filters],
+    ),
+    pool.query(
+      `SELECT r.application_id, fi.id AS intolerance_id, fi.label, count(*)::int AS n
+      FROM application_responses r JOIN users u ON u.id = r.user_id ${selected}
+      JOIN LATERAL unnest(u.food_intolerances) AS uid(id) ON true JOIN food_intolerances fi ON fi.id = uid.id
+      WHERE r.application_id = ANY($1::int[]) AND u.account_state = 'active'
+        AND u.anonymized_at IS NULL AND u.is_test_account = false
+      GROUP BY r.application_id, fi.id, fi.label ORDER BY n DESC`,
+      [ids, filters],
+    ),
+    reportableFieldDistributionsMany(
+      scopes.map(({ application, allowedPanels, participantFilter }) => ({
+        applicationId: application.id,
+        template: application.template,
+        allowedPanels,
+        participantFilter,
+      })),
+    ),
+  ]);
+  const liveIds = new Set(liveApplications.rows.map((row) => row.id));
+  if (ids.some((id) => !liveIds.has(id))) throw new NotFoundError("Application not found");
+  return scopes.map(({ application, allowedPanels }, index) => {
+    const id = application.id;
+    const statuses: Counts = {};
+    const waves: InternalDecisionWaveCount[] = [];
+    let drafts = 0;
+    for (const row of statusRows.rows.filter((item) => item.application_id === id)) {
+      if (row.status === "draft") {
+        drafts = Number(row.n);
+        continue;
+      }
+      statuses[row.status] = (statuses[row.status] ?? 0) + Number(row.n);
+      if (row.wave !== null && INTERNAL_DECISION_STATUSES.has(row.status))
+        waves.push({ wave: row.wave, status: row.status, count: row.n });
+    }
+    const timeSeries: Record<string, Array<Record<string, unknown>>> = {
+      submissions_by_day: [],
+      confirmations_by_day: [],
+      submissions_by_hour_of_day: [],
+      submissions_by_day_of_week: [],
+    };
+    for (const row of seriesRows.rows.filter((item) => item.application_id === id)) {
+      const key =
+        row.kind === "submissions_by_hour_of_day"
+          ? "hour"
+          : row.kind === "submissions_by_day_of_week"
+            ? "dow"
+            : "bucket";
+      timeSeries[row.kind]?.push({
+        [key]: key === "bucket" ? row.bucket : Number(row.bucket),
+        n: row.n,
+      });
+    }
+    for (const [kind, items] of Object.entries(timeSeries)) {
+      const key =
+        kind === "submissions_by_hour_of_day"
+          ? "hour"
+          : kind === "submissions_by_day_of_week"
+            ? "dow"
+            : "bucket";
+      items.sort((a, b) =>
+        key === "bucket"
+          ? String(a[key]).localeCompare(String(b[key]))
+          : Number(a[key]) - Number(b[key]),
+      );
+    }
+    const time = timeRows.rows.find((row) => row.application_id === id);
+    const result: Record<string, unknown> = {
+      application: {
+        id,
+        name: application.name,
+        granted_role_name: roleRows.rows.find((row) => row.application_id === id)?.name ?? null,
+        capacity: application.capacity,
+      },
+      counts_by_status: statuses,
+      internal_decisions_by_wave: waves,
+      draft_count: drafts,
+      overview: overviewOf(
+        statuses,
+        funnelRows.rows.find((row) => row.application_id === id),
+        time,
+      ),
+      time_series: timeSeries,
+      time_to_confirm_hours: timeToConfirmSummary(time),
+      shirt_sizes_confirmed: shirtRows.rows
+        .filter((row) => row.application_id === id)
+        .map(({ application_id: _, ...row }) => row),
+      food_intolerances_confirmed: foodRows.rows
+        .filter((row) => row.application_id === id)
+        .map(({ application_id: _, ...row }) => row),
+      field_distributions: distributions[index] ?? [],
+    };
+    if (allowedPanels) filterStatisticsPanels(result, allowedPanels);
+    return result;
+  });
 }
 
 const OVERVIEW_RESULT_KEYS = [
@@ -423,16 +430,18 @@ async function fieldHistogram(
   const def = template.find((f) => f.key === field);
   if (!def) throw new NotFoundError(`Template field "${field}" not found`, { field });
 
+  const [buckets] = await distributionBucketsMany([
+    {
+      application: applicationId,
+      key: def.key,
+      kind: def.kind,
+      statistics: def.statistics,
+      participantFilter,
+    },
+  ]);
   return {
     field,
-    buckets: await distributionBuckets(
-      applicationId,
-      def.key,
-      def.kind,
-      def.options ?? [],
-      def.statistics,
-      participantFilter,
-    ),
+    buckets: finishDistribution(buckets ?? [], def.kind, def.options ?? [], def.statistics),
   };
 }
 
@@ -440,19 +449,47 @@ async function fieldHistogram(
  * H27: the dashboard is driven by the form definition, not a hand-maintained
  * list of demographic fields.
  */
-async function reportableFieldDistributions(
-  applicationId: number,
-  template: TemplateField[],
-  allowedPanels?: Set<string>,
-  participantFilter: StatisticsParticipantFilter = "submitted",
-) {
-  const fields = template.filter(
-    (field) =>
-      field.statistics?.enabled === true &&
-      (!allowedPanels || allowedPanels.has(fieldPanelKey(field.key))),
+interface DistributionScope {
+  applicationId: number;
+  template: TemplateField[];
+  allowedPanels?: Set<string>;
+  participantFilter: StatisticsParticipantFilter;
+}
+
+async function reportableFieldDistributionsMany(scopes: DistributionScope[]) {
+  const fields = scopes.flatMap((scope, scopeIndex) =>
+    scope.template
+      .filter(
+        (field) =>
+          field.statistics?.enabled === true &&
+          (!scope.allowedPanels || scope.allowedPanels.has(fieldPanelKey(field.key))),
+      )
+      .map((field) => ({ scopeIndex, scope, field })),
   );
-  return Promise.all(
-    fields.map(async (field) => ({
+  const result = scopes.map(
+    () =>
+      [] as Array<{
+        field: {
+          key: string;
+          kind: string;
+          label: TemplateField["label"];
+          options: NonNullable<TemplateField["options"]>;
+          statistics: StatisticsConfig | null;
+        };
+        buckets: Array<{ value: string; n: number }>;
+      }>,
+  );
+  const distributions = await distributionBucketsMany(
+    fields.map(({ scope, field }) => ({
+      application: scope.applicationId,
+      key: field.key,
+      kind: field.kind,
+      statistics: field.statistics,
+      participantFilter: scope.participantFilter,
+    })),
+  );
+  fields.forEach(({ scopeIndex, field }, index) => {
+    result[scopeIndex]?.push({
       field: {
         key: field.key,
         kind: field.kind,
@@ -460,115 +497,207 @@ async function reportableFieldDistributions(
         options: field.options ?? [],
         statistics: field.statistics ?? null,
       },
-      buckets: await distributionBuckets(
-        applicationId,
-        field.key,
+      buckets: finishDistribution(
+        distributions[index] ?? [],
         field.kind,
         field.options ?? [],
         field.statistics,
-        participantFilter,
       ),
-    })),
-  );
+    });
+  });
+  return result;
 }
 
-type BucketSql = (statusCondition: string, kind: string) => string;
+type DistributionClass =
+  | "age"
+  | "study_level"
+  | "number_aggregate"
+  | "multiselect"
+  | "university"
+  | "degree"
+  | "city"
+  | "checkbox"
+  | "generic";
 
-function multiselectBucketsSql(statusCondition: string): string {
-  return `SELECT elem AS value, count(*)::int AS n
-         FROM application_responses r
-         JOIN users u ON u.id = r.user_id
-         JOIN LATERAL jsonb_array_elements_text(
-                CASE WHEN jsonb_typeof(r.responses -> $2) = 'array'
-                     THEN r.responses -> $2 ELSE '[]'::jsonb END) AS elem ON true
-        WHERE r.application_id = $1 AND ${statusCondition}
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
-        GROUP BY elem ORDER BY n DESC, elem`;
+interface DistributionRequest {
+  application: number;
+  key: string;
+  kind: string;
+  statistics: StatisticsConfig | undefined;
+  participantFilter: StatisticsParticipantFilter;
 }
 
-// Library-backed answers store the catalog id; chart the catalog name (H13, H54).
-function libraryBucketsSql(statusCondition: string, kind: string): string {
-  return `SELECT COALESCE(un.name, r.responses ->> $2) AS value, count(*)::int AS n
-         FROM application_responses r
-         JOIN users u ON u.id = r.user_id
-         LEFT JOIN ${kind === "university" ? "universities" : "university_degrees"} un ON un.id = CASE
-           WHEN r.responses ->> $2 ~ '^[0-9]+$' THEN (r.responses ->> $2)::integer
-           ELSE NULL
-         END
-        WHERE r.application_id = $1 AND ${statusCondition} AND r.responses ? $2
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
-        GROUP BY value ORDER BY n DESC, value`;
-}
-
-// City answers are structured ({city, province, country}); chart "City, Province, Country".
-function cityBucketsSql(statusCondition: string): string {
-  return `SELECT concat_ws(', ',
-                NULLIF(btrim(r.responses -> $2 ->> 'city'), ''),
-                NULLIF(btrim(r.responses -> $2 ->> 'province'), ''),
-                NULLIF(btrim(r.responses -> $2 ->> 'country'), '')) AS value,
-              count(*)::int AS n
-         FROM application_responses r
-         JOIN users u ON u.id = r.user_id
-        WHERE r.application_id = $1 AND ${statusCondition}
-          AND jsonb_typeof(r.responses -> $2) = 'object'
-          AND btrim(COALESCE(r.responses -> $2 ->> 'city', '')) <> ''
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
-        GROUP BY value ORDER BY n DESC, value`;
-}
-
-function checkboxBucketsSql(statusCondition: string): string {
-  return `SELECT CASE WHEN r.responses ->> $2 = 'true' THEN 'true' ELSE 'false' END AS value,
-              count(*)::int AS n
-         FROM application_responses r
-         JOIN users u ON u.id = r.user_id
-        WHERE r.application_id = $1 AND ${statusCondition}
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
-        GROUP BY value ORDER BY value DESC`;
-}
-
-function genericBucketsSql(statusCondition: string): string {
-  return `SELECT r.responses ->> $2 AS value, count(*)::int AS n
-       FROM application_responses r
-       JOIN users u ON u.id = r.user_id
-      WHERE r.application_id = $1 AND ${statusCondition} AND r.responses ? $2
-        AND r.responses ->> $2 IS NOT NULL AND r.responses ->> $2 <> ''
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
-      GROUP BY value ORDER BY n DESC, value`;
-}
-
-const BUCKET_QUERIES: Record<string, BucketSql> = {
-  multiselect: multiselectBucketsSql,
-  university: libraryBucketsSql,
-  degree: libraryBucketsSql,
-  city: cityBucketsSql,
-  checkbox: checkboxBucketsSql,
-};
-
-async function distributionBuckets(
-  applicationId: number,
-  key: string,
+function distributionClass(
   kind: string,
-  options: Array<{ value: string }> = [],
-  statistics?: StatisticsConfig,
-  participantFilter: StatisticsParticipantFilter = "submitted",
-): Promise<Array<{ value: string; n: number }>> {
-  if (statistics?.transformation === "age" || statistics?.transformation === "study_level") {
-    return transformedDistributionBuckets(applicationId, key, statistics, participantFilter);
-  }
+  statistics: StatisticsConfig | undefined,
+): DistributionClass {
+  if (statistics?.transformation === "age") return "age";
+  if (statistics?.transformation === "study_level") return "study_level";
   if (
     kind === "number" &&
     (statistics?.aggregation === "sum" || statistics?.aggregation === "average")
   ) {
-    return numericAggregateBuckets(applicationId, key, statistics.aggregation, participantFilter);
+    return "number_aggregate";
   }
+  if (
+    kind === "multiselect" ||
+    kind === "university" ||
+    kind === "degree" ||
+    kind === "city" ||
+    kind === "checkbox"
+  ) {
+    return kind;
+  }
+  return "generic";
+}
 
-  const sql = (BUCKET_QUERIES[kind] ?? genericBucketsSql)(
-    participantStatusCondition(participantFilter),
-    kind,
+// The status predicate travels as data so every field shares one scan of the
+// responses; an empty string means "any submitted (non-draft) response".
+function participantStatuses(filter: StatisticsParticipantFilter): string {
+  if (filter === "confirmed") return "confirmed";
+  if (filter === "submitted" || filter.length === 0) return "";
+  return filter.join(",");
+}
+
+/**
+ * One query resolves every requested field: the fields form a relation joined
+ * once to the responses, then each distribution kind aggregates its slice.
+ * The number of statements is constant regardless of how many fields are
+ * enabled (H27).
+ */
+async function distributionBucketsMany(
+  requests: DistributionRequest[],
+): Promise<Array<Array<{ value: string; n: number }>>> {
+  if (requests.length === 0) return [];
+  const { rows } = await pool.query<{ idx: number; value: string; n: string }>(
+    `WITH fields AS (
+       SELECT * FROM unnest($1::int[], $2::int[], $3::text[], $4::text[], $5::text[], $6::text[], $7::int[])
+         AS f(idx, application_id, key, class, aggregation, statuses, program_years)
+     ), answers AS (
+       SELECT f.idx, f.class, f.aggregation, f.program_years,
+              r.responses -> f.key AS raw, r.responses ->> f.key AS txt,
+              (r.responses ? f.key) AS present
+         FROM fields f
+         JOIN application_responses r ON r.application_id = f.application_id
+         JOIN users u ON u.id = r.user_id
+        WHERE (CASE WHEN f.statuses = '' THEN r.status::text <> 'draft'
+                    ELSE r.status::text = ANY(string_to_array(f.statuses, ',')) END)
+          AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
+     ), event_dates AS (
+       SELECT COALESCE(
+                (ec.event_starts_at AT TIME ZONE ec.timezone)::date,
+                (ec.hacking_starts_at AT TIME ZONE ec.timezone)::date,
+                CURRENT_DATE
+              ) AS event_date,
+              extract(
+                year FROM COALESCE(ec.event_starts_at, ec.hacking_starts_at, CURRENT_TIMESTAMP)
+                AT TIME ZONE ec.timezone
+              )::int AS event_year
+         FROM event_config ec WHERE ec.id = 1
+     )
+     SELECT idx, value, n, o1, o2 FROM (
+       SELECT a.idx, elem AS value, count(*)::numeric AS n, -count(*)::numeric AS o1, elem AS o2
+         FROM answers a
+         CROSS JOIN LATERAL jsonb_array_elements_text(
+                CASE WHEN jsonb_typeof(a.raw) = 'array' THEN a.raw ELSE '[]'::jsonb END) AS elem
+        WHERE a.class = 'multiselect'
+        GROUP BY a.idx, elem
+       UNION ALL
+       SELECT a.idx, COALESCE(un.name, a.txt), count(*)::numeric, -count(*)::numeric, COALESCE(un.name, a.txt)
+         FROM answers a
+         LEFT JOIN universities un ON un.id = CASE WHEN a.txt ~ '^[0-9]+$' THEN a.txt::integer END
+        WHERE a.class = 'university' AND a.present
+        GROUP BY a.idx, COALESCE(un.name, a.txt)
+       UNION ALL
+       SELECT a.idx, COALESCE(un.name, a.txt), count(*)::numeric, -count(*)::numeric, COALESCE(un.name, a.txt)
+         FROM answers a
+         LEFT JOIN university_degrees un ON un.id = CASE WHEN a.txt ~ '^[0-9]+$' THEN a.txt::integer END
+        WHERE a.class = 'degree' AND a.present
+        GROUP BY a.idx, COALESCE(un.name, a.txt)
+       UNION ALL
+       SELECT a.idx, city.value, count(*)::numeric, -count(*)::numeric, city.value
+         FROM answers a
+         CROSS JOIN LATERAL (SELECT concat_ws(', ',
+                NULLIF(btrim(a.raw ->> 'city'), ''),
+                NULLIF(btrim(a.raw ->> 'province'), ''),
+                NULLIF(btrim(a.raw ->> 'country'), '')) AS value) city
+        WHERE a.class = 'city' AND jsonb_typeof(a.raw) = 'object'
+          AND btrim(COALESCE(a.raw ->> 'city', '')) <> ''
+        GROUP BY a.idx, city.value
+       UNION ALL
+       SELECT c.idx, c.value, count(*)::numeric, (CASE c.value WHEN 'true' THEN 0 ELSE 1 END)::numeric, NULL
+         FROM (SELECT a.idx, CASE WHEN a.txt = 'true' THEN 'true' ELSE 'false' END AS value
+                 FROM answers a WHERE a.class = 'checkbox') c
+        GROUP BY c.idx, c.value
+       UNION ALL
+       SELECT a.idx, a.txt, count(*)::numeric, -count(*)::numeric, a.txt
+         FROM answers a
+        WHERE a.class = 'generic' AND a.present AND a.txt IS NOT NULL AND a.txt <> ''
+        GROUP BY a.idx, a.txt
+       UNION ALL
+       SELECT a.idx, age.value::text, count(*)::numeric, age.value::numeric, NULL
+         FROM answers a
+         CROSS JOIN event_dates d
+         CROSS JOIN LATERAL (SELECT CASE
+                WHEN a.txt ~ '^\\d{4}$' THEN extract(year FROM d.event_date)::int - a.txt::int
+                ELSE extract(year FROM age(d.event_date, a.txt::date))::int
+              END AS value) age
+        WHERE a.class = 'age' AND (a.txt ~ '^\\d{4}$' OR a.txt ~ '^\\d{4}-\\d{2}-\\d{2}$')
+        GROUP BY a.idx, age.value
+       UNION ALL
+       SELECT s.idx, s.value, count(*)::numeric,
+              (CASE s.value WHEN 'final_year' THEN 0 WHEN 'year_3' THEN 1 WHEN 'year_2' THEN 2
+                            WHEN 'year_1' THEN 3 ELSE 4 END)::numeric, NULL
+         FROM (
+           SELECT a.idx, CASE
+                    WHEN a.txt::int - d.event_year = 0 THEN 'final_year'
+                    WHEN a.txt::int - d.event_year BETWEEN 1 AND a.program_years - 2
+                      THEN 'year_' || (a.program_years - (a.txt::int - d.event_year))::text
+                    WHEN a.txt::int - d.event_year = a.program_years - 1 THEN 'year_1'
+                    ELSE 'other'
+                  END AS value
+             FROM answers a CROSS JOIN event_dates d
+            WHERE a.class = 'study_level' AND a.txt ~ '^\\d{4}$'
+         ) s
+        GROUP BY s.idx, s.value
+       UNION ALL
+       SELECT a.idx, CASE WHEN a.aggregation = 'sum' THEN 'total' ELSE 'average' END,
+              CASE WHEN a.aggregation = 'sum' THEN SUM(a.txt::numeric) ELSE AVG(a.txt::numeric) END,
+              0, NULL
+         FROM answers a
+        WHERE a.class = 'number_aggregate' AND a.txt ~ '^[-+]?[0-9]+(\\.[0-9]+)?$'
+        GROUP BY a.idx, a.aggregation
+     ) distributions
+     ORDER BY idx, o1, o2`,
+    [
+      requests.map((_, index) => index),
+      requests.map((request) => request.application),
+      requests.map((request) => request.key),
+      requests.map((request) => distributionClass(request.kind, request.statistics)),
+      requests.map((request) => request.statistics?.aggregation ?? ""),
+      requests.map((request) => participantStatuses(request.participantFilter)),
+      requests.map((request) => request.statistics?.program_years ?? 4),
+    ],
   );
-  const result = await pool.query(sql, [applicationId, key]);
-  const rows = result.rows as Array<{ value: string; n: number }>;
+  const grouped = requests.map(() => [] as Array<{ value: string; n: number }>);
+  for (const row of rows) grouped[row.idx]?.push({ value: row.value, n: Number(row.n) });
+  return grouped;
+}
 
+function finishDistribution(
+  rows: Array<{ value: string; n: number }>,
+  kind: string,
+  options: Array<{ value: string }>,
+  statistics?: StatisticsConfig,
+): Array<{ value: string; n: number }> {
+  if (
+    statistics?.transformation === "age" ||
+    statistics?.transformation === "study_level" ||
+    (kind === "number" &&
+      (statistics?.aggregation === "sum" || statistics?.aggregation === "average"))
+  ) {
+    return rows.map((row) => ({ value: String(row.value), n: Number(row.n) }));
+  }
   return mergeConfiguredStatisticsBuckets(rows, options, kind);
 }
 
@@ -590,110 +719,4 @@ export function mergeConfiguredStatisticsBuckets(
       .filter((row) => !known.has(String(row.value)))
       .map((row) => ({ value: String(row.value), n: Number(row.n) })),
   ];
-}
-
-async function numericAggregateBuckets(
-  applicationId: number,
-  key: string,
-  aggregation: "sum" | "average",
-  participantFilter: StatisticsParticipantFilter,
-): Promise<Array<{ value: string; n: number }>> {
-  const { rows } = await pool.query(
-    `SELECT CASE WHEN $3 = 'sum' THEN 'total' ELSE 'average' END AS value,
-            CASE WHEN $3 = 'sum' THEN SUM((r.responses ->> $2)::numeric)
-                 ELSE AVG((r.responses ->> $2)::numeric)
-            END AS n
-       FROM application_responses r
-       JOIN users u ON u.id = r.user_id
-      WHERE r.application_id = $1 AND ${participantStatusCondition(participantFilter)}
-        AND r.responses ->> $2 ~ '^[-+]?[0-9]+(\\.[0-9]+)?$'
-        AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
-      HAVING count(*) > 0`,
-    [applicationId, key, aggregation],
-  );
-  return rows.map((row: { value: string; n: number | string }) => ({
-    value: row.value,
-    n: Number(row.n),
-  }));
-}
-
-/**
- * Derived panels are aggregated in SQL. In particular, age never crosses the
- * API boundary as a date of birth. New templates collect only a birth year;
- * legacy full-date answers remain readable. The event start is a stable
- * reference; a missing schedule falls back to the database date only for old
- * deployments that predate event timing configuration.
- */
-async function transformedDistributionBuckets(
-  applicationId: number,
-  key: string,
-  statistics: StatisticsConfig,
-  participantFilter: StatisticsParticipantFilter,
-): Promise<Array<{ value: string; n: number }>> {
-  if (statistics.transformation === "age") {
-    const { rows } = await pool.query(
-      `WITH reference AS (
-         SELECT COALESCE(
-                  (ec.event_starts_at AT TIME ZONE ec.timezone)::date,
-                  (ec.hacking_starts_at AT TIME ZONE ec.timezone)::date,
-                  CURRENT_DATE
-                ) AS event_date
-           FROM event_config ec WHERE ec.id = 1
-       )
-       SELECT CASE
-                WHEN r.responses ->> $2 ~ '^\\d{4}$'
-                  THEN extract(year FROM reference.event_date)::int - (r.responses ->> $2)::int
-                ELSE extract(year FROM age(reference.event_date, (r.responses ->> $2)::date))::int
-              END AS value,
-              count(*)::int AS n
-         FROM application_responses r
-         JOIN users u ON u.id = r.user_id
-         CROSS JOIN reference
-        WHERE r.application_id = $1 AND ${participantStatusCondition(participantFilter)}
-          AND (r.responses ->> $2 ~ '^\\d{4}$' OR r.responses ->> $2 ~ '^\\d{4}-\\d{2}-\\d{2}$')
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
-        GROUP BY value ORDER BY value`,
-      [applicationId, key],
-    );
-    return rows.map((row: { value: number; n: number }) => ({
-      value: String(row.value),
-      n: Number(row.n),
-    }));
-  }
-
-  const programYears = statistics.program_years ?? 4;
-  const { rows } = await pool.query(
-    `WITH reference AS (
-       SELECT extract(
-                year FROM COALESCE(event_starts_at, hacking_starts_at, CURRENT_TIMESTAMP)
-                AT TIME ZONE timezone
-              )::int AS year
-         FROM event_config WHERE id = 1
-     ), answers AS (
-       SELECT NULLIF(r.responses ->> $2, '')::int AS graduation_year,
-              reference.year
-         FROM application_responses r
-         JOIN users u ON u.id = r.user_id
-         CROSS JOIN reference
-        WHERE r.application_id = $1 AND ${participantStatusCondition(participantFilter)}
-          AND r.responses ->> $2 ~ '^\\d{4}$'
-          AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
-     )
-     SELECT CASE
-       WHEN graduation_year - year = 0 THEN 'final_year'
-       WHEN graduation_year - year BETWEEN 1 AND $3 - 2 THEN 'year_' || ($3 - (graduation_year - year))::text
-       WHEN graduation_year - year = $3 - 1 THEN 'year_1'
-       ELSE 'other'
-     END AS value, count(*)::int AS n
-       FROM answers
-      GROUP BY value
-      ORDER BY CASE value
-        WHEN 'final_year' THEN 0 WHEN 'year_3' THEN 1 WHEN 'year_2' THEN 2
-        WHEN 'year_1' THEN 3 ELSE 4 END`,
-    [applicationId, key, programYears],
-  );
-  return rows.map((row: { value: string; n: number }) => ({
-    value: row.value,
-    n: Number(row.n),
-  }));
 }

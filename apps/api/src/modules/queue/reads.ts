@@ -792,18 +792,18 @@ async function withEtaMinutes<T extends { challenge_id: number; position: number
  * carries that same marker. This keeps queue ordering and room projections
  * from crossing the real/synthetic boundary even when a stale graph is mixed.
  */
-const PARTICIPANT_QUEUE_SCOPE_SQL = `
+const participantQueueScopeSql = (userRef: string) => `
 WITH viewer AS (
    SELECT is_test_account
      FROM users
-    WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+    WHERE id = ${userRef} AND account_state = 'active' AND anonymized_at IS NULL
  ), my_repos AS (
    SELECT s.repo_id
      FROM submissions s
      JOIN users su ON su.id = s.user_id
      JOIN repos sr ON sr.id = s.repo_id
      CROSS JOIN viewer v
-    WHERE s.user_id = $1 AND s.status = 'active'
+    WHERE s.user_id = ${userRef} AND s.status = 'active'
       AND sr.event_key = current_edition()
       AND su.account_state = 'active' AND su.anonymized_at IS NULL
       AND su.is_test_account = v.is_test_account
@@ -890,13 +890,7 @@ WITH viewer AS (
            AND rs.has_synthetic = v.is_test_account)
  )`;
 
-/**
- * H55/nav: cheap existence check backing the "My queue" nav item — same repo
- * resolution and status filter as {@link myQueueStatus}, without the join.
- */
-export async function hasMyQueueItems(userId: number, db: Queryable = pool): Promise<boolean> {
-  const { rows } = await db.query(
-    `${PARTICIPANT_QUEUE_SCOPE_SQL}
+const hasMyQueueItemsSql = (userRef: string) => `${participantQueueScopeSql(userRef)}
      SELECT EXISTS (
        SELECT 1
          FROM queue_entries qe
@@ -909,29 +903,43 @@ export async function hasMyQueueItems(userId: number, db: Queryable = pool): Pro
         WHERE qe.status NOT IN ('cancelled', 'disqualified')
           AND r.is_test_account = v.is_test_account
           AND c.is_test_account = v.is_test_account
-     ) AS exists`,
-    [userId],
-  );
+     ) AS exists`;
+
+/**
+ * H55/nav: cheap existence check backing the "My queue" nav item — same repo
+ * resolution and status filter as {@link myQueueStatus}, without the join.
+ */
+export async function hasMyQueueItems(userId: number, db: Queryable = pool): Promise<boolean> {
+  const { rows } = await db.query(hasMyQueueItemsSql("$1"), [userId]);
   return rows[0].exists as boolean;
 }
 
-/** H38: one current status/position/ETA row per queue for each repo. */
-export async function myQueueStatus(userId: number) {
-  // H38: participants need to know WHERE to go. `called_room` is the concrete
-  // room the entry was actually assigned to (post call_next/manual_call).
-  //
-  // H46: `possible_rooms` is every room serving this challenge's QUEUE_GROUP,
-  // not just rooms historically tied to the challenge itself — a waiting team
-  // in a shared group can be called into any of the group's rooms, which is
-  // the point of the shared queue. Identical to the old room-per-challenge
-  // set for every 1:1 group. Once called, the frontend shows `called_room`.
-  // #544: rank and pace every relevant entry in one bounded, set-based read.
-  // `repo_occurrence` lets the window count each team once across a shared
-  // queue while preserving the historical rank of sibling entries. The
-  // participant projection collapses sibling challenge entries to one
-  // canonical entry per queue group; separate queues remain separate rows.
-  const { rows: entries } = await pool.query(
-    `${PARTICIPANT_QUEUE_SCOPE_SQL}, my_entries AS (
+/** {@link hasMyQueueItems} for many users in one round trip. */
+async function usersWithQueueItems(userIds: number[], db: Queryable): Promise<number[]> {
+  const { rows } = await db.query<{ user_id: number }>(
+    `SELECT u.user_id
+       FROM unnest($1::int[]) AS u(user_id)
+      CROSS JOIN LATERAL (${hasMyQueueItemsSql("u.user_id")}) h
+      WHERE h.exists`,
+    [userIds],
+  );
+  return rows.map((row) => row.user_id);
+}
+
+// H38: participants need to know WHERE to go. `called_room` is the concrete
+// room the entry was actually assigned to (post call_next/manual_call).
+//
+// H46: `possible_rooms` is every room serving this challenge's QUEUE_GROUP,
+// not just rooms historically tied to the challenge itself — a waiting team
+// in a shared group can be called into any of the group's rooms, which is
+// the point of the shared queue. Identical to the old room-per-challenge
+// set for every 1:1 group. Once called, the frontend shows `called_room`.
+// #544: rank and pace every relevant entry in one bounded, set-based read.
+// `repo_occurrence` lets the window count each team once across a shared
+// queue while preserving the historical rank of sibling entries. The
+// participant projection collapses sibling challenge entries to one
+// canonical entry per queue group; separate queues remain separate rows.
+const queueStatusSql = (userRef: string) => `${participantQueueScopeSql(userRef)}, my_entries AS (
        SELECT DISTINCT ON (qe.repo_id, qgc.queue_group_id)
               qe.id, qe.challenge_id,
               qgc.queue_group_id AS queue_key
@@ -1058,61 +1066,95 @@ export async function myQueueStatus(userId: number) {
           SELECT 1 FROM visible_queue_groups vq
            WHERE vq.queue_group_id = qgc_label.queue_group_id
         )
-      ORDER BY r.name ASC, challenge_title ASC, qe.id ASC`,
-    [userId],
-  );
+      ORDER BY r.name ASC, challenge_title ASC, qe.id ASC`;
 
-  const results = [];
-  for (const e of entries as {
-    id: number;
-    challenge_id: number;
-    challenge_title: string;
-    repo_id: number;
-    repo_name: string;
-    status: string;
-    position: number | null;
-    called_at: string | null;
-    called_room_id: number | null;
-    called_room_name: string | null;
-    called_room_location: string | null;
-    possible_rooms: { id: number; name: string; location: string | null }[];
-    queue_rank: number | null;
-    queue_total: number | null;
-    called_ahead: number | null;
-    minutes_per_slot: string | number;
-  }[]) {
-    let position: number | null = null;
-    let etaMinutes: number | null = null;
-    if (e.status === "waiting") {
-      const rank = Number(e.queue_rank);
-      position = rank;
-      etaMinutes = Math.round(rank * Number(e.minutes_per_slot));
-    }
-    results.push({
-      entryId: e.id,
-      challengeId: e.challenge_id,
-      challengeTitle: e.challenge_title,
-      repoId: e.repo_id,
-      repoName: e.repo_name,
-      status: e.status,
-      position,
-      etaMinutes,
-      // Teams in this queue, judged or not; set only while waiting (#966).
-      queueTotal: e.status === "waiting" ? e.queue_total : null,
-      // Teams called earlier to the same room, not yet in it; set only while called (#966).
-      calledAhead: e.status === "called" ? e.called_ahead : null,
-      calledAt: e.called_at,
-      // Concrete room once called; null while still waiting.
-      room: e.called_room_id
-        ? { id: e.called_room_id, name: e.called_room_name, location: e.called_room_location }
-        : null,
-      // Every room that could judge this challenge (multi-room challenges
-      // share one logical queue across several rooms) — the frontend shows
-      // this list while waiting and switches to `room` once called.
-      rooms: e.possible_rooms,
-    });
+type QueueStatusSqlRow = {
+  id: number;
+  challenge_id: number;
+  challenge_title: string;
+  repo_id: number;
+  repo_name: string;
+  status: string;
+  position: number | null;
+  called_at: string | null;
+  called_room_id: number | null;
+  called_room_name: string | null;
+  called_room_location: string | null;
+  possible_rooms: { id: number; name: string; location: string | null }[];
+  queue_rank: number | null;
+  queue_total: number | null;
+  called_ahead: number | null;
+  minutes_per_slot: string | number;
+};
+
+function queueStatusRow(e: QueueStatusSqlRow) {
+  let position: number | null = null;
+  let etaMinutes: number | null = null;
+  if (e.status === "waiting") {
+    const rank = Number(e.queue_rank);
+    position = rank;
+    etaMinutes = Math.round(rank * Number(e.minutes_per_slot));
   }
-  return results;
+  return {
+    entryId: e.id,
+    challengeId: e.challenge_id,
+    challengeTitle: e.challenge_title,
+    repoId: e.repo_id,
+    repoName: e.repo_name,
+    status: e.status,
+    position,
+    etaMinutes,
+    // Teams in this queue, judged or not; set only while waiting (#966).
+    queueTotal: e.status === "waiting" ? e.queue_total : null,
+    // Teams called earlier to the same room, not yet in it; set only while called (#966).
+    calledAhead: e.status === "called" ? e.called_ahead : null,
+    calledAt: e.called_at,
+    // Concrete room once called; null while still waiting.
+    room: e.called_room_id
+      ? { id: e.called_room_id, name: e.called_room_name, location: e.called_room_location }
+      : null,
+    // Every room that could judge this challenge (multi-room challenges
+    // share one logical queue across several rooms) — the frontend shows
+    // this list while waiting and switches to `room` once called.
+    rooms: e.possible_rooms,
+  };
+}
+
+/** H38: one current status/position/ETA row per queue for each repo. */
+export async function myQueueStatus(userId: number) {
+  return (await myQueueStatusMany([userId])).get(userId) ?? [];
+}
+
+/**
+ * {@link myQueueStatus} for many users in one round trip: the per-user SQL
+ * runs as a LATERAL over `userIds`, so each user keeps their own fixture
+ * marker, scope and row order. Every requested id has an entry.
+ */
+export async function myQueueStatusMany(userIds: number[]) {
+  const byUser = new Map<number, ReturnType<typeof queueStatusRow>[]>(
+    userIds.map((id) => [id, []]),
+  );
+  if (byUser.size > 0) {
+    const { rows } = await pool.query<QueueStatusSqlRow & { batch_user_id: number }>(
+      `SELECT u.user_id AS batch_user_id, q.*
+         FROM unnest($1::int[]) AS u(user_id)
+        CROSS JOIN LATERAL (${queueStatusSql("u.user_id")}) q`,
+      [[...byUser.keys()]],
+    );
+    for (const row of rows) byUser.get(row.batch_user_id)?.push(queueStatusRow(row));
+  }
+  return byUser;
+}
+
+/**
+ * #966: statuses for many participants; users without queue entries are
+ * skipped after one batched existence check, like the per-user pre-check.
+ */
+export async function participantQueueStatusesMany(userIds: number[], db: Queryable = pool) {
+  const withItems = await myQueueStatusMany(
+    userIds.length === 0 ? [] : await usersWithQueueItems([...new Set(userIds)], db),
+  );
+  return new Map(userIds.map((id) => [id, withItems.get(id) ?? []]));
 }
 
 /**

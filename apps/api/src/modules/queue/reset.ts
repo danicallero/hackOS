@@ -91,23 +91,25 @@ async function recreateDefaultQueueGroups(client: Queryable): Promise<number> {
       FOR UPDATE OF c`,
   );
 
-  for (const challenge of challenges as Array<{
-    id: number;
-    title: string;
-    enterprise_id: number;
-  }>) {
-    const { rows: groups } = await client.query(
-      `INSERT INTO queue_groups (enterprise_id, display_name)
-       VALUES ($1, $2)
-       RETURNING id`,
-      [challenge.enterprise_id, challenge.title],
-    );
-    await client.query(
-      `INSERT INTO queue_group_challenges (queue_group_id, challenge_id)
-       VALUES ($1, $2)`,
-      [groups[0].id, challenge.id],
-    );
-  }
+  if (challenges.length === 0) return 0;
+
+  // Ids are pre-allocated so one statement can create every group and its
+  // link, instead of two inserts per challenge.
+  await client.query(
+    `WITH src AS (
+       SELECT c.id AS challenge_id, c.title, s.enterprise_id,
+              nextval(pg_get_serial_sequence('queue_groups', 'id'))::int AS group_id
+         FROM challenges c
+         JOIN sponsors s ON s.id = c.author
+        WHERE c.id = ANY($1::int[])
+     ), created AS (
+       INSERT INTO queue_groups (id, enterprise_id, display_name) OVERRIDING SYSTEM VALUE
+       SELECT group_id, enterprise_id, title FROM src
+     )
+     INSERT INTO queue_group_challenges (queue_group_id, challenge_id)
+     SELECT group_id, challenge_id FROM src`,
+    [(challenges as Array<{ id: number }>).map((challenge) => Number(challenge.id))],
+  );
 
   return challenges.length;
 }

@@ -351,3 +351,8 @@ challenge id** and uses that challenge's limit. That is a product decision, not
 a gap: limits are **never** summed, averaged, or otherwise combined across a
 group's challenges. If a merged group ever needs a single number, it picks one
 member's — don't replace this with anything computed from the set.
+
+Queue generation reads eligible project–challenge pairs in one batch. Pausing a
+room and clearing a group batch entry updates and preserve one history and one
+audit record per transition. Queue broadcast marker checks classify requested
+groups together and fail each inconsistent graph closed.

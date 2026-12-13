@@ -1,5 +1,5 @@
 import type { Queryable } from "../../db/pool.js";
-import { audit } from "../../lib/audit.js";
+import { auditMany } from "../../lib/audit.js";
 import { ConflictError } from "../../lib/errors.js";
 
 /**
@@ -236,16 +236,17 @@ export async function assignAttendeeRole(
      RETURNING ur.role_id, ur.source`,
     [userId, targetRoleId, [ATTENDEE_ROLE_NAMES.mentor, ATTENDEE_ROLE_NAMES.participant]],
   );
-  for (const row of removed as { role_id: number; source: string | null }[]) {
-    await audit(client, {
+  await auditMany(
+    client,
+    (removed as { role_id: number; source: string | null }[]).map((row) => ({
       actorId,
       entityType: "role",
       entityId: row.role_id,
       action: "remove_user",
       source: "system",
       before: { userId, source: row.source },
-    });
-  }
+    })),
+  );
   await client.query(
     `INSERT INTO user_roles (user_id, role_id, assigned_by, source)
      VALUES ($1, $2, $3, 'attendee_role_assigned')

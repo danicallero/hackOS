@@ -5,7 +5,7 @@ import { isScopedEditionClosed } from "../../lib/edition.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
 import { broadcast } from "../../lib/sse.js";
 import type { Announcement } from "./announcements-service.js";
-import { fanOutAnnouncement } from "./announcements-service.js";
+import { fanOutAnnouncements } from "./announcements-service.js";
 
 /**
  * Scheduled-visibility publisher for announcements (H50; plan/07 §5.3 "publicador
@@ -34,15 +34,8 @@ export async function runAnnouncementsPublisherOnce(): Promise<{ published: numb
        FOR UPDATE SKIP LOCKED`,
     );
 
-    let published = 0;
-    // No JS-side window re-check here: the claim query above already gated on
-    // the DB clock, and re-comparing DB-written timestamps against the host
-    // clock (Date.now()) is flaky under container/host clock skew.
-    for (const row of rows as Announcement[]) {
-      await fanOutAnnouncement(client, row);
-      published += 1;
-    }
-    return { published };
+    await fanOutAnnouncements(client, rows as Announcement[]);
+    return { published: rows.length };
   });
   if (published.published > 0) {
     await broadcast(SSE_TOPICS.CONTENT, EVENTS.CONTENT_ANNOUNCEMENT, {

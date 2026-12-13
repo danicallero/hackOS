@@ -6,7 +6,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { pool, withTransaction } from "../../../db/pool.js";
-import { audit } from "../../../lib/audit.js";
+import { audit, auditMany } from "../../../lib/audit.js";
 import { requireAuth, requireCapability } from "../../../lib/capabilities.js";
 import {
   BadRequestError,
@@ -27,7 +27,7 @@ import {
   requireInviteRoleAuthority,
 } from "../invite-role-authority.js";
 import { enqueueAuthEmail } from "../outbox.js";
-import { applyRoleAssignmentGrantRules, applyRoleGrantRule } from "../role-grants.js";
+import { applyRoleGrantRule } from "../role-grants.js";
 import {
   findEnterpriseInviteLink,
   registerEnterpriseInviteLinkRoutes,
@@ -349,22 +349,42 @@ async function grantInviteRoles(
   userId: number,
   roleIds: number[],
 ): Promise<void> {
-  for (const roleId of roleIds) {
-    const { rowCount: live } = await client.query(
-      `SELECT 1 FROM roles WHERE id = $1 AND deleted_at IS NULL`,
-      [roleId],
-    );
-    if (!live) continue;
-    await client.query(
-      `INSERT INTO user_roles (user_id, role_id, assigned_by, source)
-       VALUES ($1, $2, NULL, 'invite')
-       ON CONFLICT (user_id, role_id, event_key) DO NOTHING`,
-      [userId, roleId],
-    );
-    // A deferred invite assignment is still a role assignment: the same H8
-    // implication rules as the direct role-management route apply.
-    await applyRoleAssignmentGrantRules(client, userId, roleId, null);
-  }
+  if (!roleIds.length) return;
+  const { rows } = await client.query<{ role_id: number; source: string }>(
+    `WITH invited AS (
+       SELECT r.id, requested.ordinality
+         FROM unnest($2::int[]) WITH ORDINALITY AS requested(id, ordinality)
+         JOIN roles r ON r.id = requested.id AND r.deleted_at IS NULL
+     ), candidates AS (
+       SELECT id AS role_id, 'invite'::text AS source, ordinality, 0 AS priority, 0 AS rule_id
+         FROM invited
+       UNION ALL
+       SELECT rule.role_id, 'role_assigned:' || invited.id::text, invited.ordinality, 1, rule.id
+         FROM invited JOIN role_grant_rules rule ON rule.source_role_id = invited.id
+        WHERE rule.action = 'grant' AND rule.enabled = true AND rule.enterprise_id IS NULL
+     ), first_grants AS (
+       SELECT DISTINCT ON (role_id) role_id, source, ordinality, priority
+         FROM candidates ORDER BY role_id, ordinality, priority, rule_id
+     )
+     INSERT INTO user_roles (user_id, role_id, assigned_by, source)
+     SELECT $1, role_id, NULL, source FROM first_grants ORDER BY ordinality, priority, role_id
+     ON CONFLICT (user_id, role_id, event_key) DO NOTHING
+     RETURNING role_id, source`,
+    [userId, roleIds],
+  );
+  await auditMany(
+    client,
+    rows
+      .filter((row) => row.source.startsWith("role_assigned:"))
+      .map((row) => ({
+        actorId: null,
+        entityType: "role",
+        entityId: row.role_id,
+        action: "assign_user",
+        source: "system",
+        after: { userId, sourceRoleId: Number(row.source.slice("role_assigned:".length)) },
+      })),
+  );
 }
 
 function acceptedEntity({ invite, enterpriseLink, userLink }: RedeemableInvite): {

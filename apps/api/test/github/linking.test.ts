@@ -166,6 +166,53 @@ describe("installation repositories (H18)", () => {
   });
 });
 
+describe("bulk pull recording (H18)", () => {
+  it("preserves sequential upsert semantics with one write for duplicate and distinct pulls", async () => {
+    const member = await createUser();
+    const repoId = await project(member);
+    const { recordPulls } = await import("../../src/modules/github/service.js");
+    const querySpy = vi.spyOn(pool, "query");
+    try {
+      await recordPulls(pool, repoId, [
+        {
+          number: 1,
+          login: "first",
+          state: "open",
+          mergedAt: null,
+          openedAt: "2026-01-01T00:00:00Z",
+        },
+        {
+          number: 2,
+          login: "second",
+          state: "open",
+          mergedAt: null,
+          openedAt: "2026-01-02T00:00:00Z",
+        },
+        {
+          number: 1,
+          login: "updated",
+          state: "closed",
+          mergedAt: "2026-01-03T00:00:00Z",
+          openedAt: "2026-01-04T00:00:00Z",
+        },
+      ]);
+      expect(querySpy).toHaveBeenCalledTimes(1);
+    } finally {
+      querySpy.mockRestore();
+    }
+    const { rows } = await pool.query(
+      `SELECT number, author_login, state, opened_at FROM github_pull_requests WHERE repo_id = $1 ORDER BY number`,
+      [repoId],
+    );
+    expect(
+      rows.map((row) => [row.number, row.author_login, row.state, row.opened_at.toISOString()]),
+    ).toEqual([
+      [1, "updated", "closed", "2026-01-01T00:00:00.000Z"],
+      [2, "second", "open", "2026-01-02T00:00:00.000Z"],
+    ]);
+  });
+});
+
 describe("history backfill (H18)", () => {
   it("is a retried job that fills the history once GitHub answers", async () => {
     const server = await getApp();

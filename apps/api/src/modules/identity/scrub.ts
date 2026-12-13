@@ -56,14 +56,39 @@ export async function guaranteedMinutesPerEdition(
      ORDER BY event_key`,
     [userId],
   );
-  const result: { eventKey: string; minutes: number }[] = [];
-  for (const row of rows) {
-    result.push({
-      eventKey: row.event_key,
-      minutes: await guaranteedMinutesAtRemoval(client, userId, row.event_key),
-    });
+  if (rows.length === 0) return [];
+  const { rows: timeRows } = await client.query<{
+    event_key: string;
+    t: string;
+    kind: PresenceEvent["kind"];
+  }>(
+    `SELECT event_key, extract(epoch FROM scanned_at) * 1000 AS t, kind
+       FROM time_logs WHERE user_id = $1 AND kind IN ('in', 'out')
+       UNION ALL
+     SELECT a.event_key, extract(epoch FROM al.logged_at) * 1000 AS t, 'activity' AS kind
+       FROM activity_logs al JOIN activities a ON a.id = al.activity_id
+      WHERE al.user_id = $1`,
+    [userId],
+  );
+  const { rows: settings } = await client.query<{ gap: number; now: Date }>(
+    `SELECT (SELECT presence_certainty_window_minutes FROM event_config WHERE id = 1) AS gap,
+            clock_timestamp() AS now`,
+  );
+  const cutoff = settings[0]?.now.getTime() ?? Date.now();
+  const gap = Number(settings[0]?.gap ?? DEFAULT_SUSPICIOUS_GAP_MS / 60_000) * 60_000;
+  const byEdition = new Map<string, PresenceEvent[]>();
+  for (const row of timeRows) {
+    const events = byEdition.get(row.event_key) ?? [];
+    events.push({ t: Number(row.t), kind: row.kind });
+    byEdition.set(row.event_key, events);
   }
-  return result;
+  return rows.map(({ event_key }) => ({
+    eventKey: event_key,
+    minutes: Math.floor(
+      guaranteedPresenceMs(byEdition.get(event_key) ?? [], cutoff, { suspiciousGapMs: gap }) /
+        60_000,
+    ),
+  }));
 }
 
 async function deleteOrphanedProjects(

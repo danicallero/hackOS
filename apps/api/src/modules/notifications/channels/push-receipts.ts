@@ -72,24 +72,20 @@ async function fetchReceipts(
   throw new Error(`Expo push receipt lookup failed: HTTP ${res.status}`);
 }
 
-async function settleReceipt(
+/** The ticket whose token the provider reports as unregistered, if any. */
+function settleReceipt(
   ticket: PushReceiptJob["tickets"][number],
   receipt: ExpoReceipt,
   category: string | undefined,
-): Promise<void> {
+): PushReceiptJob["tickets"][number] | undefined {
   const metadata = { category, platform: ticket.platform, ticketId: ticket.ticketId };
   if (receipt.status !== "error") {
     if (logsTickets()) console.info("Expo push receipt", { ...metadata, status: receipt.status });
-    return;
+    return undefined;
   }
   const errorCode = receipt.details?.error ?? "provider_error";
   if (logsTickets()) console.warn("Expo push receipt failed", { ...metadata, errorCode });
-  if (errorCode !== "DeviceNotRegistered") return;
-  // A token registered again since the send stays.
-  await pool.query(`DELETE FROM push_tokens WHERE id = $1 AND updated_at = $2::timestamptz`, [
-    ticket.tokenId,
-    ticket.tokenUpdatedAt,
-  ]);
+  return errorCode === "DeviceNotRegistered" ? ticket : undefined;
 }
 
 export async function checkPushReceipts(job: PushReceiptJob): Promise<void> {
@@ -106,11 +102,22 @@ export async function checkPushReceipts(job: PushReceiptJob): Promise<void> {
   }
 
   const pending: string[] = [];
+  const stale: PushReceiptJob["tickets"] = [];
   for (const ticket of tickets) {
     const receipt = json?.data?.[ticket.ticketId];
-    if (receipt) await settleReceipt(ticket, receipt, category);
-    else pending.push(ticket.ticketId);
+    if (!receipt) pending.push(ticket.ticketId);
+    else {
+      const unregistered = settleReceipt(ticket, receipt, category);
+      if (unregistered) stale.push(unregistered);
+    }
   }
+  // A token registered again since the send stays.
+  if (stale.length > 0)
+    await pool.query(
+      `DELETE FROM push_tokens pt USING unnest($1::int[], $2::timestamptz[]) AS t(id, updated_at)
+        WHERE pt.id = t.id AND pt.updated_at = t.updated_at`,
+      [stale.map((t) => t.tokenId), stale.map((t) => t.tokenUpdatedAt)],
+    );
   if (pending.length === 0) return;
   if (logsTickets()) console.info("Expo push receipts pending", { category, ticketIds: pending });
   throw new Error("Expo push receipts pending");

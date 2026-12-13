@@ -525,7 +525,14 @@ export async function listReposForScope(scope: RepositoryAccessScope) {
         )
       ).rows.map((row) => row.id)
     : await repositoryIdsForScope(scope);
-  return Promise.all(ids.map((id) => staffProject(id, scope)));
+  const projects = await nativeProjects(null, ids, { staff: scope.fullAccess });
+  return projects.map((project) => ({
+    ...project,
+    canInspect: true,
+    canEdit: scope.canEdit === true,
+    canSubmit: false,
+    canInvite: false,
+  }));
 }
 export async function getRepoForScope(id: number, scope: RepositoryAccessScope) {
   return staffProject(id, scope);

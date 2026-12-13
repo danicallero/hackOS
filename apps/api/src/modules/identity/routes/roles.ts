@@ -17,7 +17,7 @@ import { BadRequestError, ConflictError, NotFoundError } from "../../../lib/erro
 import { idempotencyGuard } from "../../../lib/idempotency.js";
 import { routeAccessConfig as routeAccess } from "../../../lib/route-policy.js";
 import { broadcast } from "../../../lib/sse.js";
-import { reconcileTicketAccess } from "../../logistics/tickets.js";
+import { reconcileTicketAccess, reconcileTicketAccessMany } from "../../logistics/tickets.js";
 import { enqueueWalletSync } from "../../logistics/wallet-sync.js";
 import { REVIEW_FIXTURE_ROLES } from "../review-fixture-roles.js";
 import {
@@ -126,43 +126,64 @@ const seedDiffResponse = z.object({
   eventAccess: z.object({ current: z.boolean(), default: z.boolean() }).nullable(),
 });
 
-async function loadRole(db: pg.Pool | pg.PoolClient, roleId: number) {
-  const { rows } = await db.query(`SELECT * FROM roles WHERE id = $1`, [roleId]);
-  if (!rows[0]) throw new NotFoundError("Role not found", { roleId });
-  // Sequential on purpose: `db` may be a single PoolClient inside a
-  // transaction, which cannot run queries concurrently.
+async function loadRoles(db: pg.Pool | pg.PoolClient, roleIds: number[]) {
+  if (roleIds.length === 0) return [];
+  const { rows } = await db.query(`SELECT * FROM roles WHERE id = ANY($1::int[])`, [roleIds]);
   const caps = await db.query(
-    `SELECT capability, state FROM role_capabilities WHERE role_id = $1 ORDER BY capability`,
-    [roleId],
+    `SELECT role_id, capability, state FROM role_capabilities
+      WHERE role_id = ANY($1::int[]) ORDER BY capability`,
+    [roleIds],
   );
   const members = await db.query(
-    // Review-fixture accounts deliberately keep their role assignments so the
-    // Store-review scenario remains self-contained, but they are not real
-    // members to administer. Match the user directory boundary here so the
-    // permissions UI never falls back to a bare "User N" for a fixture id.
-    `SELECT ur.user_id
+    `SELECT ur.role_id, ur.user_id
        FROM user_roles ur
        JOIN users u ON u.id = ur.user_id
-      WHERE ur.role_id = $1
+      WHERE ur.role_id = ANY($1::int[])
         AND (ur.event_key IS NULL OR ur.event_key = current_edition())
         AND u.account_state = 'active'
         AND u.anonymized_at IS NULL
         AND u.is_test_account = false
       ORDER BY ur.user_id`,
-    [roleId],
+    [roleIds],
   );
-  return {
-    id: rows[0].id as number,
-    name: rows[0].name as string,
-    position: rows[0].position as number,
-    isVisible: rows[0].is_visible as boolean,
-    eventAccess: rows[0].event_access as boolean,
-    isProtected: rows[0].is_protected as boolean,
-    isSeeded: rows[0].is_seeded as boolean,
-    capabilities: caps.rows as { capability: string; state: "allow" | "deny" | "inherit" }[],
-    memberIds: members.rows.map((r: { user_id: number }) => r.user_id),
-    deletedAt: rows[0].deleted_at ? new Date(rows[0].deleted_at).toISOString() : null,
-  };
+  const rolesById = new Map(rows.map((row) => [row.id as number, row]));
+  const capsByRole = new Map<
+    number,
+    { capability: string; state: "allow" | "deny" | "inherit" }[]
+  >();
+  for (const { role_id, capability, state } of caps.rows) {
+    const group = capsByRole.get(role_id) ?? [];
+    group.push({ capability, state });
+    capsByRole.set(role_id, group);
+  }
+  const membersByRole = new Map<number, number[]>();
+  for (const { role_id, user_id } of members.rows) {
+    const group = membersByRole.get(role_id) ?? [];
+    group.push(user_id);
+    membersByRole.set(role_id, group);
+  }
+  return roleIds.map((roleId) => {
+    const role = rolesById.get(roleId);
+    if (!role) throw new NotFoundError("Role not found", { roleId });
+    return {
+      id: role.id as number,
+      name: role.name as string,
+      position: role.position as number,
+      isVisible: role.is_visible as boolean,
+      eventAccess: role.event_access as boolean,
+      isProtected: role.is_protected as boolean,
+      isSeeded: role.is_seeded as boolean,
+      capabilities: capsByRole.get(roleId) ?? [],
+      memberIds: membersByRole.get(roleId) ?? [],
+      deletedAt: role.deleted_at ? new Date(role.deleted_at).toISOString() : null,
+    };
+  });
+}
+
+async function loadRole(db: pg.Pool | pg.PoolClient, roleId: number) {
+  const role = (await loadRoles(db, [roleId]))[0];
+  if (!role) throw new NotFoundError("Role not found", { roleId });
+  return role;
 }
 
 interface TicketChanges {
@@ -185,14 +206,8 @@ async function reconcileRoleMembers(client: pg.PoolClient, roleId: number): Prom
       ORDER BY ur.user_id`,
     [roleId],
   );
-  const userIds: number[] = [];
-  const voidedPassIds: number[] = [];
-  for (const row of rows) {
-    const result = await reconcileTicketAccess(client, Number(row.user_id));
-    userIds.push(Number(row.user_id));
-    voidedPassIds.push(...result.voidedPassIds);
-  }
-  return { userIds, voidedPassIds };
+  const userIds = rows.map((row) => Number(row.user_id));
+  return { userIds, voidedPassIds: await reconcileTicketAccessMany(client, userIds) };
 }
 
 async function publishTicketChanges(changes: TicketChanges): Promise<void> {
@@ -295,7 +310,10 @@ export function registerRoleRoutes(app: FastifyInstance): void {
           ORDER BY position DESC`,
         [includeDeleted, Object.values(REVIEW_FIXTURE_ROLES).map((role) => role.name)],
       );
-      return Promise.all(rows.map((row: { id: number }) => loadRole(pool, row.id)));
+      return loadRoles(
+        pool,
+        rows.map((row: { id: number }) => row.id),
+      );
     },
   );
 
