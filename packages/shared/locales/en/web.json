@@ -4681,5 +4681,6 @@
   "diaryCompanyVisitBooth": "Visit their booth to collect it",
   "helpScheduleEmpty": "Not filled in yet",
   "certificateSearchParticipants": "Name, surname or university",
-  "certificateSearchIssued": "Recipient, type, activity or code"
+  "certificateSearchIssued": "Recipient, type, activity or code",
+  "selectAllMatching": "Select all {count}"
 }

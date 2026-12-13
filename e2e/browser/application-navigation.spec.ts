@@ -1,5 +1,6 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
+import { responsesApiJson } from "./responses-stub";
 
 // H13/H27: sorting must settle so client route transitions can commit.
 test("sorted review tables can navigate and use the shared statistics query", async ({
@@ -66,7 +67,9 @@ test("sorted review tables can navigate and use the shared statistics query", as
           has_confirmed_responses: false,
         },
       });
-    if (path === "/api/applications/1/responses") return route.fulfill({ json: { responses } });
+    if (path.startsWith("/api/applications/1/responses")) {
+      return route.fulfill({ json: responsesApiJson(new URL(route.request().url()), responses) });
+    }
     if (path === "/api/statistics/query") {
       expect(route.request().postDataJSON()).toEqual({
         scopes: ["application:1"],

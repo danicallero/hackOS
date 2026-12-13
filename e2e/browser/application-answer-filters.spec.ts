@@ -1,5 +1,6 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
+import { responsesApiJson } from "./responses-stub";
 
 // H13: answer filtering and private response links share the existing review surface.
 test("filter answers and dietary needs, then reopen a response by its ID", async ({
@@ -90,8 +91,8 @@ test("filter answers and dietary needs, then reopen a response by its ID", async
               current_form_version: 1,
               has_confirmed_responses: false,
             }
-          : path === "/api/applications/1/responses"
-            ? { responses }
+          : path.startsWith("/api/applications/1/responses")
+            ? responsesApiJson(new URL(route.request().url()), responses)
             : path === "/api/public/universities"
               ? {
                   universities: [

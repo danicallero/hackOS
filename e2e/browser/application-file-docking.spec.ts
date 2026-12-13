@@ -1,5 +1,6 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
+import { responsesApiJson } from "./responses-stub";
 
 // H12: use the shared statistics DnD contract, including pointer preview and keyboard docking.
 for (const width of [1536, 1920]) {
@@ -38,28 +39,26 @@ for (const width of [1536, 1920]) {
                 grants_role_ids: [],
                 has_confirmed_responses: false,
               }
-            : path === "/api/applications/1/responses"
-              ? {
-                  responses: [
-                    {
-                      id: 10,
-                      user_id: 22,
-                      name: "Avery Applicant",
-                      email: "avery@example.test",
-                      status: "review",
-                      responses: { cv: "uploads/cv.png" },
-                      staff_notes: null,
-                      submitted_at: "2026-01-01T00:00:00Z",
-                      decision_sent_at: null,
-                      confirmation_expires_at: null,
-                      confirmed_at: null,
-                      declined_at: null,
-                      avg_score: null,
-                      review_count: 0,
-                      reviews: [],
-                    },
-                  ],
-                }
+            : path.startsWith("/api/applications/1/responses")
+              ? responsesApiJson(new URL(route.request().url()), [
+                  {
+                    id: 10,
+                    user_id: 22,
+                    name: "Avery Applicant",
+                    email: "avery@example.test",
+                    status: "review",
+                    responses: { cv: "uploads/cv.png" },
+                    staff_notes: null,
+                    submitted_at: "2026-01-01T00:00:00Z",
+                    decision_sent_at: null,
+                    confirmation_expires_at: null,
+                    confirmed_at: null,
+                    declined_at: null,
+                    avg_score: null,
+                    review_count: 0,
+                    reviews: [],
+                  },
+                ])
               : path === "/api/public/food-intolerances"
                 ? { intolerances: [] }
                 : {};

@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { installApplicationReviewFixture } from "./application-review-fixture";
 import { expect, test } from "./fixtures";
+import { responsesApiJson } from "./responses-stub";
 
 // H14 covers sending selected pending decisions in a batch.
 test("outbox sends only the selected decision types with a stubbed API", async ({ page }) => {
@@ -8,11 +9,11 @@ test("outbox sends only the selected decision types with a stubbed API", async (
   await installApplicationReviewFixture(page.context(), { decide: true, stats: true });
   let waveSent = false;
   let activeWave = 2;
-  await page.route(/\/api\/applications\/1\/responses(\?.*)?$/, (route) =>
+  await page.route(/\/api\/applications\/1\/responses(\/(counts|ids))?(\?.*)?$/, (route) =>
     route.fulfill({
-      json: {
-        active_decision_wave: activeWave,
-        responses: [
+      json: responsesApiJson(
+        new URL(route.request().url()),
+        [
           {
             id: 21,
             user_id: 21,
@@ -36,7 +37,8 @@ test("outbox sends only the selected decision types with a stubbed API", async (
             review_count: 0,
           },
         ],
-      },
+        { activeWave: activeWave },
+      ),
     }),
   );
   await page.route("**/api/applications/1/decision-waves/activate", (route) => {
@@ -129,11 +131,11 @@ type StubRow = [id: number, status: string, wave: number | null];
 
 /** Stubs the responses list and the batch decide call; returns the posted decide bodies. */
 async function stubWaveResponses(page: Page, rows: StubRow[]) {
-  await page.route(/\/api\/applications\/1\/responses(\?.*)?$/, (route) =>
+  await page.route(/\/api\/applications\/1\/responses(\/(counts|ids))?(\?.*)?$/, (route) =>
     route.fulfill({
-      json: {
-        active_decision_wave: 2,
-        responses: rows.map(([id, status, wave]) => ({
+      json: responsesApiJson(
+        new URL(route.request().url()),
+        rows.map(([id, status, wave]) => ({
           id,
           user_id: id,
           name: `Applicant ${id}`,
@@ -144,7 +146,8 @@ async function stubWaveResponses(page: Page, rows: StubRow[]) {
           reviews: [],
           review_count: 0,
         })),
-      },
+        { activeWave: 2 },
+      ),
     }),
   );
   const bodies: unknown[] = [];
@@ -245,11 +248,11 @@ test("wave screens with statistics", async ({ page }) => {
 // H14: only the empty active wave offers deletion.
 test("an empty active wave can be deleted from the wave menu", async ({ page }) => {
   await installApplicationReviewFixture(page.context(), { decide: true });
-  await page.route(/\/api\/applications\/1\/responses(\?.*)?$/, (route) =>
+  await page.route(/\/api\/applications\/1\/responses(\/(counts|ids))?(\?.*)?$/, (route) =>
     route.fulfill({
-      json: {
-        active_decision_wave: 3,
-        responses: [
+      json: responsesApiJson(
+        new URL(route.request().url()),
+        [
           {
             id: 41,
             user_id: 41,
@@ -262,7 +265,8 @@ test("an empty active wave can be deleted from the wave menu", async ({ page }) 
             review_count: 0,
           },
         ],
-      },
+        { activeWave: 3 },
+      ),
     }),
   );
   await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));

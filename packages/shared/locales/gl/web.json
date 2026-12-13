@@ -4681,5 +4681,6 @@
   "diaryCompanyVisitBooth": "Visita o seu stand para conseguila",
   "helpScheduleEmpty": "Aínda sen cubrir",
   "certificateSearchParticipants": "Nome, apelidos ou universidade",
-  "certificateSearchIssued": "Destinatario, tipo, actividade ou código"
+  "certificateSearchIssued": "Destinatario, tipo, actividade ou código",
+  "selectAllMatching": "Seleccionar as {count}"
 }
