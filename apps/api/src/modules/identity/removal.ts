@@ -5,6 +5,7 @@ export {
   getAccountRemovalEligibility,
   getPendingAccountRemovalStatus,
   removalVenueState,
+  removalVenueStates,
   VERIFIED_PRESENCE_AUDIT_FIELD,
 } from "./eligibility.js";
 export {

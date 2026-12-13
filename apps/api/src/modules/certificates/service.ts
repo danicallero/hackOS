@@ -15,6 +15,8 @@ import {
   NotFoundError,
 } from "../../lib/errors.js";
 import { assertFixtureSubjectScope, fixtureReadFilter } from "../../lib/fixture-subject-scope.js";
+import { likeTokens, matchesAllTokens } from "../../lib/like.js";
+import { type OptionalPage, pageClause, pageSlice } from "../../lib/pagination.js";
 import { stampCopyFooter } from "../../lib/pdf-copy-footer.js";
 import { userUniversityIdSql } from "../../lib/user-university.js";
 import { hasEventAccess } from "../identity/role.js";
@@ -1464,21 +1466,65 @@ export interface CertificateParticipant {
   eligibility: Eligibility;
 }
 
+export const PARTICIPANT_STATUSES = ["review", "approved", "participated", "all"] as const;
+export type ParticipantStatus = (typeof PARTICIPANT_STATUSES)[number];
+export const PARTICIPANT_SORTS = ["name", "university", "measured", "certified"] as const;
+export type ParticipantSort = (typeof PARTICIPANT_SORTS)[number];
+
+export interface ParticipantFilters {
+  universityId?: number | undefined;
+  q?: string | undefined;
+  status?: ParticipantStatus | undefined;
+  sort?: ParticipantSort | undefined;
+  dir?: "asc" | "desc" | undefined;
+}
+
+export type ParticipantCounts = Record<ParticipantStatus, number>;
+
+const participantStatusMatches: Record<
+  ParticipantStatus,
+  (e: CertificateParticipant["eligibility"]) => boolean
+> = {
+  review: (e) => e.reviewRequired,
+  approved: (e) => e.eligible,
+  participated: (e) => e.hours > 0 || e.approval !== null,
+  all: () => true,
+};
+
 /** #1083: real event attendees, including people whose attendance needs review. */
 export async function certificateParticipants(
   actorId: number,
   universityId?: number,
 ): Promise<CertificateParticipant[]> {
+  return (await certificateParticipantsPage(actorId, { universityId }, { offset: 0 })).items;
+}
+
+/**
+ * #1083: one page of the roster. Eligibility derives from secured presence hours, so status,
+ * sort and counts are resolved over the whole university-scoped roster before slicing;
+ * `total` counts the set after search and status, `counts` the roster by status after search.
+ */
+export async function certificateParticipantsPage(
+  actorId: number,
+  filters: ParticipantFilters,
+  page: OptionalPage,
+): Promise<{
+  items: CertificateParticipant[];
+  total: number;
+  counts: ParticipantCounts;
+  universities: { id: number; name: string }[];
+}> {
   const scope = await fixtureReadFilter(pool, actorId, "u");
+  const tokens = likeTokens(filters.q ?? "");
   const { rows } = await pool.query(
-    `SELECT u.id, u.name, u.surname, un.id AS university_id, un.name AS university_name
-    FROM users u
-    LEFT JOIN universities un ON un.id = ${userUniversityIdSql("u.id")}
+    `SELECT u.id, u.name, u.surname, un.id AS university_id, un.name AS university_name,
+      ${matchesAllTokens("concat_ws(' ', u.name, u.surname, un.name)", "$1")} AS matches
+    FROM users u LEFT JOIN universities un ON un.id = ${userUniversityIdSql("u.id")}
     WHERE u.account_state='active' AND u.anonymized_at IS NULL
       AND EXISTS (SELECT 1 FROM user_event_access ea WHERE ea.user_id=u.id)
-      AND ($1::int IS NULL OR un.id=$1) ${scope}
+      ${scope}
     ORDER BY u.surname NULLS LAST, u.name, u.id`,
-    [universityId ?? null],
+    [tokens],
   );
   const [settings, hours, approvals] = await Promise.all([
     readSettings(),
@@ -1500,15 +1546,57 @@ export async function certificateParticipants(
       },
     ]),
   );
-  return rows.map((row) => ({
-    userId: row.id,
-    name: row.name ?? "",
-    surname: row.surname,
-    universityId: row.university_id,
-    universityName: row.university_name,
+  const everyone = rows.map((row) => ({
+    userId: row.id as number,
+    name: (row.name ?? "") as string,
+    surname: row.surname as string | null,
+    universityId: row.university_id as number | null,
+    universityName: row.university_name as string | null,
     hasAttendanceEvidence: byUser.has(row.id),
     eligibility: evaluate(settings, byUser.get(row.id) ?? 0, awards.get(row.id) ?? null),
+    matches: row.matches as boolean,
   }));
+  const universities = [
+    ...new Map(
+      everyone
+        .filter((p) => p.universityId !== null)
+        .map((p) => [
+          p.universityId,
+          { id: p.universityId as number, name: p.universityName ?? "" },
+        ]),
+    ).values(),
+  ].sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
+  const searched = everyone.filter(
+    (p) =>
+      p.matches && (filters.universityId === undefined || p.universityId === filters.universityId),
+  );
+  const counts = Object.fromEntries(
+    PARTICIPANT_STATUSES.map((status) => [
+      status,
+      searched.filter((p) => participantStatusMatches[status](p.eligibility)).length,
+    ]),
+  ) as ParticipantCounts;
+  const filtered = searched.filter((p) =>
+    participantStatusMatches[filters.status ?? "all"](p.eligibility),
+  );
+  if (filters.sort) {
+    const key = {
+      name: () => 0,
+      university: (p: (typeof filtered)[number]) => p.universityName ?? "",
+      measured: (p: (typeof filtered)[number]) => p.eligibility.hours,
+      certified: (p: (typeof filtered)[number]) => p.eligibility.certifiedHours ?? -1,
+    }[filters.sort];
+    const sign = filters.dir === "desc" ? -1 : 1;
+    // Array.sort is stable, so ties keep the roster order (surname, name, id).
+    filtered.sort((a, b) => {
+      const [x, y] = [key(a), key(b)];
+      if (typeof x === "string" && typeof y === "string") return sign * x.localeCompare(y);
+      return sign * (Number(x) - Number(y));
+    });
+    if (filters.sort === "name" && sign === -1) filtered.reverse();
+  }
+  const items = pageSlice(filtered, page).map(({ matches: _matches, ...person }) => person);
+  return { items, total: filtered.length, counts, universities };
 }
 
 /** #1083: university submissions use awarded hours, never replace the raw evidence. */
@@ -1743,18 +1831,51 @@ export async function issueConfiguredCertificate(
   });
 }
 
-export async function listIssuedCertificates(actorId: number) {
+export const ISSUED_STATUSES = ["all", "valid", "revoked"] as const;
+export const ISSUED_SORTS = ["recipient", "issued"] as const;
+
+export interface IssuedFilters {
+  q?: string | undefined;
+  status?: (typeof ISSUED_STATUSES)[number] | undefined;
+  guestsOnly?: boolean | undefined;
+  sort?: (typeof ISSUED_SORTS)[number] | undefined;
+  dir?: "asc" | "desc" | undefined;
+}
+
+export async function listIssuedCertificatesPage(
+  actorId: number,
+  filters: IssuedFilters,
+  page: OptionalPage,
+) {
   const fixture = await fixtureReadFilter(pool, actorId, "u");
+  const recipient = `(COALESCE(c.snapshot->>'name','') || COALESCE(' ' || (c.snapshot->>'surname'),''))`;
+  const params: unknown[] = [actorId, likeTokens(filters.q ?? "")];
+  const where = `c.event_key = current_edition() AND ((c.user_id IS NULL AND NOT EXISTS(SELECT 1 FROM users actor WHERE actor.id=$1 AND actor.is_test_account=true))
+       OR (c.user_id IS NOT NULL ${fixture}))
+    AND ${matchesAllTokens(`concat_ws(' ', ${recipient}, c.snapshot->>'typeName', c.activity_name, c.code)`, "$2")}
+    ${filters.guestsOnly ? "AND c.user_id IS NULL" : ""}
+    ${filters.status === "valid" ? "AND c.revoked_at IS NULL" : filters.status === "revoked" ? "AND c.revoked_at IS NOT NULL" : ""}`;
+  const from = `FROM attendance_certificates c LEFT JOIN users u ON u.id=c.user_id WHERE ${where}`;
+  const dir = filters.dir === "asc" ? "ASC" : "DESC";
+  // The id tiebreaker keeps pages disjoint when recipients or dates repeat.
+  const order =
+    filters.sort === "recipient"
+      ? `lower(${recipient}) ${filters.dir === "desc" ? "DESC" : "ASC"}, c.id ${filters.dir === "desc" ? "DESC" : "ASC"}`
+      : `c.issued_at ${dir}, c.id ${dir}`;
   const { rows } = await pool.query(
-    `SELECT c.id FROM attendance_certificates c LEFT JOIN users u ON u.id=c.user_id
-    WHERE c.event_key = current_edition() AND ((c.user_id IS NULL AND NOT EXISTS(SELECT 1 FROM users actor WHERE actor.id=$1 AND actor.is_test_account=true))
-       OR (c.user_id IS NOT NULL ${fixture})) ORDER BY c.issued_at DESC,c.id DESC`,
-    [actorId],
+    `SELECT c.id ${from} ORDER BY ${order} ${pageClause(page, params)}`,
+    params,
   );
-  if (!rows.length) return [];
+  let total = rows.length;
+  if (page.limit !== undefined && (page.offset > 0 || rows.length === page.limit)) {
+    total = (await pool.query(`SELECT count(*)::int AS total ${from}`, params.slice(0, 2))).rows[0]
+      .total;
+  }
+  if (!rows.length) return { items: [], total };
   const { rows: records } = await pool.query(
-    `SELECT ${COLUMNS} FROM attendance_certificates WHERE id=ANY($1::int[]) ORDER BY issued_at DESC,id DESC`,
+    `SELECT ${COLUMNS} FROM attendance_certificates WHERE id=ANY($1::int[])`,
     [rows.map((r) => r.id)],
   );
-  return records.map(toRow);
+  const byId = new Map(records.map((r) => [r.id as number, r]));
+  return { items: rows.map((r) => toRow(byId.get(r.id))), total };
 }

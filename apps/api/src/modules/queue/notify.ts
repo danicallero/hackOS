@@ -8,7 +8,6 @@ import { broadcast } from "../../lib/sse.js";
 import { requestLiveActivitySync } from "../live-activities/kick.js";
 import { notifyMany, QUEUE_STAFF_CATEGORY } from "../notifications/service.js";
 import { broadcastQueueEventWithMarker, queueFixtureMarker } from "./broadcast.js";
-import { roomChallengeIds } from "./groups.js";
 import { REPO_MEMBER_RELATION_SQL } from "./membership.js";
 
 /**
@@ -436,6 +435,7 @@ export async function notifyChallengeQueueChanged(
   challengeId: number,
   requestedGroupId?: number,
   relatedChallengeIds: readonly number[] = [],
+  resolvedGroupHint?: number | null,
 ): Promise<"queued" | "coalesced" | "dropped"> {
   // #966 (H38): the same change can start, move or end a queue Live
   // Activity; the debounced kick runs the worker without waiting 20 s.
@@ -443,7 +443,10 @@ export async function notifyChallengeQueueChanged(
   const queue = getQueue(QUEUE_PARTICIPANT_INVALIDATIONS);
   let queueGroupId: number | null = null;
   try {
-    queueGroupId = await resolveInvalidationGroupId(client, challengeId, requestedGroupId);
+    queueGroupId =
+      resolvedGroupHint === undefined
+        ? await resolveInvalidationGroupId(client, challengeId, requestedGroupId)
+        : resolvedGroupHint;
   } catch (err) {
     // Participant refresh is best effort. If the post-commit lookup is
     // unavailable, retain the old challenge-scoped debounce key instead of
@@ -533,8 +536,29 @@ export async function notifyDeletedQueueEntries(
       }),
     ),
   );
-  const challengeIds = new Set(entries.map((entry) => entry.challengeId));
-  await Promise.all([...challengeIds].map((id) => notifyChallengeQueueChanged(pool, id)));
+  const challengeIds = [...new Set(entries.map((entry) => entry.challengeId))];
+  let groups: Map<number, number> | undefined;
+  try {
+    const { rows } = await pool.query<{ challenge_id: number; queue_group_id: number }>(
+      `SELECT challenge_id, queue_group_id FROM queue_group_challenges
+        WHERE challenge_id = ANY($1::int[])`,
+      [challengeIds],
+    );
+    groups = new Map(rows.map((row) => [Number(row.challenge_id), Number(row.queue_group_id)]));
+  } catch (err) {
+    console.error("[queue] unable to resolve deleted-entry invalidation groups", err);
+  }
+  await Promise.all(
+    challengeIds.map((id) =>
+      notifyChallengeQueueChanged(
+        pool,
+        id,
+        undefined,
+        [],
+        groups ? (groups.get(id) ?? null) : undefined,
+      ),
+    ),
+  );
 }
 
 export type QueueTopologyInvalidation = {
@@ -573,19 +597,27 @@ export async function notifyQueueTopologyChanged(
     [...topology.oldChallengeIds, ...topology.newChallengeIds].filter(Number.isFinite),
   );
 
-  if (queueGroupIds.length > 0) {
+  let currentGroups: Map<number, number> | undefined;
+  let groupsWithMembers = new Set<number>();
+  if (queueGroupIds.length > 0 || challengeIds.size > 0) {
     try {
-      const { rows } = await client.query<{ challenge_id: number }>(
-        `SELECT DISTINCT challenge_id
+      const { rows } = await client.query<{ challenge_id: number; queue_group_id: number }>(
+        `SELECT challenge_id, queue_group_id
            FROM queue_group_challenges
-          WHERE queue_group_id = ANY($1::int[])`,
-        [queueGroupIds],
+          WHERE queue_group_id = ANY($1::int[]) OR challenge_id = ANY($2::int[])`,
+        [queueGroupIds, [...challengeIds]],
       );
-      for (const row of rows) challengeIds.add(Number(row.challenge_id));
+      currentGroups = new Map(
+        rows.map((row) => [Number(row.challenge_id), Number(row.queue_group_id)]),
+      );
+      groupsWithMembers = new Set(rows.map((row) => Number(row.queue_group_id)));
+      for (const row of rows) {
+        if (queueGroupIds.includes(Number(row.queue_group_id)))
+          challengeIds.add(Number(row.challenge_id));
+      }
     } catch (err) {
-      // The topology write already committed. Snapshot challenge ids still
-      // provide the best-effort invalidation path if this post-commit lookup
-      // races a transient database failure.
+      // A fresh lookup inside each notification keeps the existing best-effort
+      // behavior if the batched lookup fails after the topology write commits.
       console.error("[queue] unable to resolve topology invalidation groups", err);
     }
   }
@@ -596,10 +628,27 @@ export async function notifyQueueTopologyChanged(
     allGroupIds.length > 0
       ? [...challengeIds].flatMap((challengeId) =>
           allGroupIds.map((groupId) =>
-            notifyChallengeQueueChanged(client, challengeId, groupId, topologyChallengeIds),
+            notifyChallengeQueueChanged(
+              client,
+              challengeId,
+              groupId,
+              topologyChallengeIds,
+              currentGroups === undefined
+                ? undefined
+                : (currentGroups.get(challengeId) ??
+                    (groupsWithMembers.has(groupId) ? groupId : null)),
+            ),
           ),
         )
-      : [...challengeIds].map((challengeId) => notifyChallengeQueueChanged(client, challengeId)),
+      : [...challengeIds].map((challengeId) =>
+          notifyChallengeQueueChanged(
+            client,
+            challengeId,
+            undefined,
+            [],
+            currentGroups?.get(challengeId) ?? (currentGroups ? null : undefined),
+          ),
+        ),
   );
 }
 
@@ -787,6 +836,17 @@ export async function notifyRoomQueueChanged(
   const fixtureMarker =
     knownMarker === undefined ? await queueFixtureMarker(client, "room", roomId) : knownMarker;
   if (fixtureMarker === null) return;
-  const challengeIds = await roomChallengeIds(client, roomId, fixtureMarker);
-  await Promise.all(challengeIds.map((id) => notifyChallengeQueueChanged(client, id)));
+  const { rows } = await client.query<{ challenge_id: number; queue_group_id: number }>(
+    `SELECT qgc.challenge_id, qgc.queue_group_id
+       FROM room_queue_groups rqg
+       JOIN queue_group_challenges qgc ON qgc.queue_group_id = rqg.queue_group_id
+       JOIN challenges c ON c.id = qgc.challenge_id AND c.is_test_account = $2
+      WHERE rqg.room_id = $1 ORDER BY qgc.challenge_id`,
+    [roomId, fixtureMarker],
+  );
+  await Promise.all(
+    rows.map(({ challenge_id, queue_group_id }) =>
+      notifyChallengeQueueChanged(client, challenge_id, undefined, [], queue_group_id),
+    ),
+  );
 }

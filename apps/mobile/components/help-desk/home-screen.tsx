@@ -1,12 +1,14 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { View } from "react-native";
 import type { FilterMenuProps } from "@/components/filter-menu";
+import { ListFooter } from "@/components/list-footer";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SegmentedControl } from "@/components/segmented-control";
 import { InfoNotice } from "@/components/status-notice";
 import { alert } from "@/lib/alert";
+import { apiFetch } from "@/lib/api";
 import type { HelpRequest, MyHelperProfile, RequestSort } from "@/lib/help-desk";
 import { defaultHelpListPrefs, useHelpListPrefs } from "@/lib/help-list-prefs";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -14,10 +16,30 @@ import { useMeContext } from "@/lib/me-context";
 import { canUseHelpDesk, has } from "@/lib/tabs";
 import { useHelpResource } from "@/lib/use-help-resource";
 import { helpClosedText, useHelpSchedule } from "@/lib/use-help-schedule";
+import { useInfiniteList, usePageWindow } from "@/lib/use-infinite-list";
 import { space } from "@/theme";
 import { HelpPage, type HelpPageMenu, HelpText } from "./primitives";
 import { HelpRequestList } from "./requests-screen";
 import { HELP_STATUS } from "./rows";
+
+const requestId = (request: HelpRequest) => request.id;
+
+function useInboxList(path: string, enabled: boolean, exhaust: boolean) {
+  const fetchPage = useCallback(
+    async (offset: number, limit: number, signal?: AbortSignal) => {
+      const { requests, total } = await apiFetch<{ requests: HelpRequest[]; total?: number }>(
+        `${path}&limit=${limit}&offset=${offset}`,
+        { signal },
+      );
+      return { items: requests, total };
+    },
+    [path],
+  );
+  const pages = usePageWindow(fetchPage);
+  const resource = useHelpResource(enabled ? path : null, pages.fetcher);
+  const list = useInfiniteList({ window: pages, resource, keyOf: requestId, exhaust });
+  return { ...resource, ...list };
+}
 
 /** The segmented control: 44 pt segments inside a 2 pt frame. */
 const SWITCHER_HEIGHT = 48;
@@ -67,31 +89,43 @@ export function HelpDeskScreen() {
   const mine = useHelpResource<{ requests: HelpRequest[] }>(
     allowed && canRequest ? MINE_PATH : null,
   );
-  const open = useHelpResource<{ requests: HelpRequest[] }>(allowed && helper ? OPEN_PATH : null);
-  const claims = useHelpResource<{ requests: HelpRequest[] }>(allowed && helper ? TEAM_PATH : null);
+  // Filters, other orders and challenge groups are applied here, so they need every request.
+  const helpPrefs = useHelpListPrefs("help").prefs;
+  const exhaust =
+    view === "help" &&
+    (helpPrefs.statuses.length > 0 ||
+      helpPrefs.challengeIds.length > 0 ||
+      helpPrefs.sort !== defaultHelpListPrefs("help").sort ||
+      helpPrefs.groupBy === "challenge");
+  const open = useInboxList(OPEN_PATH, allowed && helper, exhaust);
+  const claims = useInboxList(TEAM_PATH, allowed && helper, exhaust);
   // Claimed ones first so an equal sort keeps the work in progress ahead of the queue.
   const helping = useMemo(() => {
-    if (!open.data && !claims.data) {
-      return {
-        data: null,
-        loading: open.loading || claims.loading,
-        error: claims.error ?? open.error,
-        load: () => Promise.all([open.load(), claims.load()]).then(() => {}),
-      };
-    }
-    const claimed = claims.data?.requests ?? [];
-    const seen = new Set(claimed.map((request) => request.id));
-    const merged = [
-      ...claimed,
-      ...(open.data?.requests ?? []).filter((request) => !seen.has(request.id)),
-    ];
-    return {
-      data: { requests: merged },
+    const shared = {
       loading: open.loading || claims.loading,
       error: claims.error ?? open.error,
       load: () => Promise.all([open.load(), claims.load()]).then(() => {}),
     };
+    if (!open.data && !claims.data) return { ...shared, data: null };
+    const claimed = claims.data?.items ?? [];
+    const seen = new Set(claimed.map((request) => request.id));
+    const merged = [
+      ...claimed,
+      ...(open.data?.items ?? []).filter((request) => !seen.has(request.id)),
+    ];
+    return { ...shared, data: { requests: merged } };
   }, [open, claims]);
+  // Claimed requests come first in the team list, so the rest of its total is closed ones.
+  const totals =
+    open.data?.total !== undefined && claims.data?.total !== undefined
+      ? {
+          available: open.data.total,
+          closed:
+            claims.data.total -
+            claims.data.items.filter((request) => !HELP_STATUS[request.status].closed).length,
+        }
+      : undefined;
+  const helpingView = view === "help";
   const list = view === "help" ? helping : mine;
   // The helper's views join once their eligibility answers: keep the switcher's room meanwhile.
   const switcherPending =
@@ -234,6 +268,14 @@ export function HelpDeskScreen() {
             }
           : undefined
       }
+      onEndReached={
+        helpingView
+          ? () => {
+              claims.onEndReached();
+              open.onEndReached();
+            }
+          : undefined
+      }
       refresh={() =>
         Promise.all([profile.load(), mine.load(), open.load(), claims.load()]).then(() => {})
       }
@@ -273,7 +315,19 @@ export function HelpDeskScreen() {
                 filters={{ statuses, challengeIds }}
                 sort={sort}
                 groupBy={groupBy}
+                totals={helpingView && !exhaust ? totals : undefined}
+                hasMore={helpingView && (open.hasMore || claims.hasMore)}
                 onClearFilters={() => update({ statuses: [], challengeIds: [] })}
+              />
+            ) : null}
+            {helpingView ? (
+              <ListFooter
+                loading={open.loadingMore || claims.loadingMore}
+                error={claims.moreError ?? open.moreError}
+                onRetry={() => {
+                  void claims.loadMore();
+                  void open.loadMore();
+                }}
               />
             ) : null}
           </View>

@@ -1,6 +1,7 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, expect, it } from "vitest";
+import pg from "pg";
+import { afterAll, beforeEach, expect, it, vi } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
 import { closeOld } from "../edition-fixtures.js";
@@ -70,6 +71,51 @@ const manage = (payload: object, user = staff) =>
     headers: asUser(user),
     payload,
   });
+it("creates and renames several field libraries in batches (H11, H16)", async () => {
+  const querySpy = vi.spyOn(pg.Client.prototype, "query");
+  try {
+    const response = await app.inject({
+      method: "PUT",
+      url: "/api/projects/form",
+      headers: asUser(staff),
+      payload: {
+        template: [
+          { ...field, key: "renamed" },
+          {
+            key: "new_one",
+            kind: "library",
+            required: false,
+            label: { en: "One", es: "Uno", gl: "Un" },
+          },
+          {
+            key: "new_two",
+            kind: "library",
+            required: false,
+            label: { en: "Two", es: "Dos", gl: "Dous" },
+          },
+        ],
+        sections: [],
+      },
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json().template.map((f: { library_id: string }) => f.library_id)).toHaveLength(
+      3,
+    );
+    expect(
+      querySpy.mock.calls.filter(([sql]) =>
+        String(sql).includes("INSERT INTO form_libraries(id,application_id"),
+      ),
+    ).toHaveLength(1);
+    expect(
+      querySpy.mock.calls.filter(([sql]) =>
+        String(sql).includes("UPDATE form_libraries f SET field_key"),
+      ),
+    ).toHaveLength(1);
+  } finally {
+    querySpy.mockRestore();
+  }
+});
+
 it("accepts more than one proposal per person and serializes equivalent concurrent names (H11/H16)", async () => {
   const duplicates = await Promise.all([propose(" React "), propose("react")]);
   expect(duplicates.every((result) => result.statusCode === 200)).toBe(true);
@@ -129,6 +175,37 @@ it("renames, merges and deletes working values while preserving a submitted snap
     (await pool.query(`SELECT responses->'tech' AS values FROM repos WHERE id=$1`, [project.id]))
       .rows[0].values,
   ).toEqual([]);
+});
+it("merges several sources and deletes several values with one answer rewrite each (H16)", async () => {
+  const [a, b, c, d] = [
+    (await propose("Alpha")).json(),
+    (await propose("Beta")).json(),
+    (await propose("Gamma")).json(),
+    (await propose("Delta")).json(),
+  ];
+  const project = (
+    await app.inject({
+      method: "POST",
+      url: "/api/me/projects",
+      headers: asUser(owner),
+      payload: { name: "Batch curation" },
+    })
+  ).json();
+  const saved = await app.inject({
+    method: "PUT",
+    url: `/api/me/projects/${project.id}/draft`,
+    headers: asUser(owner),
+    payload: { responses: { tech: ["Alpha", "Beta", "Gamma", "Delta"] }, revision: 0 },
+  });
+  expect(saved.statusCode, saved.body).toBe(200);
+  const merged = await manage({ merge: { sourceIds: [a.id, b.id], targetId: c.id } });
+  expect(merged.statusCode, merged.body).toBe(200);
+  const answers = async () =>
+    (await pool.query(`SELECT responses->'tech' AS v FROM repos WHERE id=$1`, [project.id])).rows[0]
+      .v as string[];
+  expect([...(await answers())].sort()).toEqual(["Delta", "Gamma"]);
+  expect((await manage({ deleteIds: [c.id, d.id] })).statusCode).toBe(200);
+  expect(await answers()).toEqual([]);
 });
 it("rejects reusing a catalog for two project fields without changing the saved form (H16)", async () => {
   const update = await app.inject({

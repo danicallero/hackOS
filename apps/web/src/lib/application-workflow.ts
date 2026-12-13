@@ -1,4 +1,3 @@
-import type { ResponseRow } from "@/lib/applications";
 import type { Translate } from "@/lib/i18n";
 import type { Tone } from "@/lib/tones";
 
@@ -33,14 +32,6 @@ const WORKSPACE_STATUSES: Record<ApplicationWorkspace, ReadonlySet<string>> = {
   outbox: new Set(["accepted_internal", "rejected_internal", "waitlist_internal"]),
   sent: new Set(["accepted", "rejected", "confirmed", "declined", "expired"]),
 };
-
-export function rowsForWorkspace(
-  rows: ResponseRow[],
-  workspace: ApplicationWorkspace,
-): ResponseRow[] {
-  const statuses = WORKSPACE_STATUSES[workspace];
-  return rows.filter((row) => statuses.has(row.status));
-}
 
 /** Status filter options for a workspace — only statuses that tab can show. */
 export function statusesForWorkspace(workspace: ApplicationWorkspace): string[] {

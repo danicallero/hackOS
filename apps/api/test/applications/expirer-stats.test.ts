@@ -54,6 +54,40 @@ describe("confirmation expirer (plan/07 §5.2)", () => {
     expect(rows[0].n).toBe(1);
   });
 
+  it("expires several users in one tick; concurrent runs expire each response once (H12, H15)", async () => {
+    const { expireDueConfirmations } = await import("../../src/modules/applications/service.js");
+    const appId = await createApplication({ confirmation_window_hours: 24 });
+    const users = await Promise.all(
+      Array.from({ length: 4 }, () => createUser({ emailVerified: true })),
+    );
+    const ids = await Promise.all(
+      users.map((userId) =>
+        createResponse(userId, appId, {
+          status: "accepted",
+          decision_sent_at: new Date(Date.now() - 100 * 3600_000).toISOString(),
+        }),
+      ),
+    );
+    const fresh = await createUser({ emailVerified: true });
+    const freshId = await createResponse(fresh, appId, {
+      status: "accepted",
+      decision_sent_at: new Date().toISOString(),
+    });
+
+    const runs = await Promise.all([expireDueConfirmations(), expireDueConfirmations()]);
+    expect(runs.reduce((sum, run) => sum + run.expired, 0)).toBe(ids.length);
+    for (const id of ids) expect((await getResponse(id)).status).toBe("expired");
+    expect((await getResponse(freshId)).status).toBe("accepted");
+
+    const { rows } = await pool.query(
+      `SELECT entity_id, count(*)::int AS n FROM audit_log
+        WHERE entity_type='application_response' AND action='expired'
+        GROUP BY entity_id`,
+    );
+    expect(rows).toHaveLength(ids.length);
+    for (const row of rows) expect(row.n).toBe(1);
+  });
+
   it("does not expire responses still inside their window", async () => {
     const { expireDueConfirmations } = await import("../../src/modules/applications/service.js");
     const appId = await createApplication({ confirmation_window_hours: 168 });
@@ -428,6 +462,23 @@ describe("confirmation reminders (H15)", () => {
       "application.confirmationReminder",
       "application.confirmationLastChance",
     ]);
+  });
+
+  it("queues and advances multiple reminders together exactly once", async () => {
+    const { sendDueConfirmationReminders } = await import(
+      "../../src/modules/applications/confirmation-reminders.js"
+    );
+    const appId = await createApplication({ confirmation_window_hours: 168 });
+    const users = await Promise.all([
+      createUser({ emailVerified: true }),
+      createUser({ emailVerified: true }),
+    ]);
+    for (const user of users)
+      await createResponse(user, appId, { status: "accepted", decision_sent_at: hoursAgo(90) });
+    expect((await sendDueConfirmationReminders()).sent).toBe(2);
+    expect((await sendDueConfirmationReminders()).sent).toBe(0);
+    for (const user of users)
+      expect(await outbox(user)).toEqual(["application.confirmationReminder"]);
   });
 
   it("sends only the latest reached threshold, restarts on a new decision, skips confirmed", async () => {

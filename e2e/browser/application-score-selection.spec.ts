@@ -1,5 +1,6 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
+import { responsesApiJson } from "./responses-stub";
 
 // H13/H14: select by average across pages; search only returned review notes.
 for (const manager of [true, false]) {
@@ -70,15 +71,17 @@ for (const manager of [true, false]) {
                 current_form_version: 1,
                 has_confirmed_responses: false,
               }
-            : path === "/api/applications/1/responses"
-              ? {
-                  responses: responses.map((row) => ({
+            : path.startsWith("/api/applications/1/responses")
+              ? responsesApiJson(
+                  new URL(route.request().url()),
+                  responses.map((row) => ({
                     ...row,
                     reviews: manager
                       ? row.reviews
                       : row.reviews.filter((review) => review.author_id === shellUser.id),
                   })),
-                }
+                  { meId: shellUser.id },
+                )
               : {};
       await route.fulfill({ json: data });
     });

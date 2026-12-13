@@ -109,7 +109,9 @@ payload-free `domain:helpdesk` refresh.
 helpers with categories, stated schedule, `scheduledNow`, `present` and
 `availableNow` (actual presence; the stated schedule is advisory). Exposing `present` for published helpers is a
 deliberate H63 requirement; nobody else's presence is exposed. Browsing
-creates no diary contact and returns nothing beyond the card.
+creates no diary contact and returns nothing beyond the card. Without `limit`
+the whole list comes back; with `limit` (1-200) and `offset` the same
+ordering is sliced and `total` is added.
 
 ## Requests (H64-H66)
 
@@ -145,13 +147,15 @@ Each notified helper gets a `help_request_recipients` row and one inbox +
 push notice (category `helpdesk`, email never). Helpers see every open
 request in `GET /api/helpdesk/inbox?scope=open` in first-come, first-served
 order (`queued_at`, then id); `viewer.notified` marks the ones routed to them.
+The inbox keeps its caps without `limit` (100 for `team`, 50 for `mine`); with
+`limit` (1-200) and `offset` it pages the whole set and adds `total`.
 `scope=team` lists every claimed or resolved request of the edition whoever
 claimed it (claimed first, then most recent; a challenge-limited helper only
 sees their challenges plus their own claims), so all mentors see what is
 covered and what was closed; `scope=mine` stays the caller's own claims. On
 mobile, the helper status view splits `scope=team` + `scope=open` into four
 collapsible sections — **Claimed by you** (`claim.helper.userId === me.id`),
-**Claimed by others** (other helpers' claims), **Available** (`open`) and
+**Claimed** (other helpers' claims), **Available** (`open`) and
 **Closed** (`resolved` / `cancelled`) — while web keeps one table with a
 "Handled by" filter. Open requests carry `queuedAt` and `queuePosition`
 (1-based among all open requests).

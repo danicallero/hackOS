@@ -44,22 +44,34 @@ export async function syncFieldLibraries(
   }
   if (kept.length)
     await db.query(`UPDATE form_libraries SET field_key=id::text WHERE id=ANY($1::uuid[])`, [kept]);
-  const result: TemplateField[] = [];
-  for (const field of fields) {
+  const inserted: Array<{ id: string; key: string }> = [];
+  const updated: Array<{ id: string; key: string }> = [];
+  const result = fields.map((field) => {
     if (field.kind !== "library") {
       const { library_id: _library, ...rest } = field;
-      result.push(rest);
-      continue;
+      return rest;
     }
     const id = field.library_id ?? randomUUID();
-    if (!field.library_id)
-      await db.query(
-        `INSERT INTO form_libraries(id,application_id,project,field_key) VALUES($1,$2,$3,$4)`,
-        [id, applicationId, project, field.key],
-      );
-    else await db.query(`UPDATE form_libraries SET field_key=$2 WHERE id=$1`, [id, field.key]);
-    result.push({ ...field, library_id: id });
-  }
+    (field.library_id ? updated : inserted).push({ id, key: field.key });
+    return { ...field, library_id: id };
+  });
+  if (updated.length)
+    await db.query(
+      `UPDATE form_libraries f SET field_key=t.key
+         FROM unnest($1::uuid[], $2::text[]) AS t(id, key) WHERE f.id=t.id`,
+      [updated.map((field) => field.id), updated.map((field) => field.key)],
+    );
+  if (inserted.length)
+    await db.query(
+      `INSERT INTO form_libraries(id,application_id,project,field_key)
+       SELECT id, $3, $4, key FROM unnest($1::uuid[], $2::text[]) AS t(id, key)`,
+      [
+        inserted.map((field) => field.id),
+        inserted.map((field) => field.key),
+        applicationId,
+        project,
+      ],
+    );
   return result;
 }
 
@@ -73,16 +85,17 @@ export async function replaceLibraryAnswers(
     field_key: string;
     fixture: boolean;
   },
-  source: string,
+  sources: string[],
   target: string | null,
 ) {
-  const parameters = [library.field_key, source, target];
-  const expression = `jsonb_set(responses, ARRAY[$1::text], COALESCE((SELECT jsonb_agg(DISTINCT CASE WHEN value=$2 THEN to_jsonb($3::text) ELSE to_jsonb(value) END) FROM jsonb_array_elements_text(responses->$1) value WHERE value<>$2 OR $3::text IS NOT NULL),'[]'::jsonb))`;
+  if (sources.length === 0) return;
+  const parameters = [library.field_key, sources, target];
+  const expression = `jsonb_set(responses, ARRAY[$1::text], COALESCE((SELECT jsonb_agg(DISTINCT CASE WHEN value=ANY($2::text[]) THEN to_jsonb($3::text) ELSE to_jsonb(value) END) FROM jsonb_array_elements_text(responses->$1) value WHERE value<>ALL($2::text[]) OR $3::text IS NOT NULL),'[]'::jsonb))`;
   if (library.project)
     await db.query(
       `UPDATE repos
           SET responses=${expression},draft_revision=draft_revision+1
-        WHERE jsonb_typeof(responses->$1)='array' AND responses->$1 ? $2 AND is_test_account=$4
+        WHERE jsonb_typeof(responses->$1)='array' AND responses->$1 ?| $2::text[] AND is_test_account=$4
           AND event_key IN (SELECT event_key FROM editions WHERE status <> 'closed')`,
       [...parameters, library.fixture],
     );
@@ -95,10 +108,10 @@ export async function replaceLibraryAnswers(
         WHERE r.application_id=$4 AND r.status='draft' AND field->>'library_id'=$3
           AND EXISTS(SELECT 1 FROM users u WHERE u.id=r.user_id AND u.is_test_account=$5)
       ) UPDATE application_responses r SET responses=jsonb_set(r.responses,ARRAY[owned_fields.field_key],
-        COALESCE((SELECT jsonb_agg(DISTINCT CASE WHEN value=$1 THEN to_jsonb($2::text) ELSE to_jsonb(value) END)
-          FROM jsonb_array_elements_text(r.responses->owned_fields.field_key) value WHERE value<>$1 OR $2::text IS NOT NULL),'[]'::jsonb))
-        FROM owned_fields WHERE r.id=owned_fields.id AND jsonb_typeof(r.responses->owned_fields.field_key)='array' AND r.responses->owned_fields.field_key ? $1`,
-      [source, target, library.id, library.application_id, library.fixture],
+        COALESCE((SELECT jsonb_agg(DISTINCT CASE WHEN value=ANY($1::text[]) THEN to_jsonb($2::text) ELSE to_jsonb(value) END)
+          FROM jsonb_array_elements_text(r.responses->owned_fields.field_key) value WHERE value<>ALL($1::text[]) OR $2::text IS NOT NULL),'[]'::jsonb))
+        FROM owned_fields WHERE r.id=owned_fields.id AND jsonb_typeof(r.responses->owned_fields.field_key)='array' AND r.responses->owned_fields.field_key ?| $1::text[]`,
+      [sources, target, library.id, library.application_id, library.fixture],
     );
 }
 
@@ -171,7 +184,7 @@ async function renameLibraryValue(
       "Merge duplicate library values instead of renaming them to the same name",
     );
   const existing = valueById(rows, item.id) as LibraryValueRow;
-  await replaceLibraryAnswers(db, library, existing.name, item.name);
+  await replaceLibraryAnswers(db, library, [existing.name], item.name);
   await db.query(`UPDATE form_library_values SET name=$2 WHERE id=$1`, [item.id, item.name]);
   existing.name = item.name;
 }
@@ -186,15 +199,13 @@ async function mergeLibraryValues(
   if (merge.sourceIds.includes(merge.targetId) || deleting.has(merge.targetId))
     throw new BadRequestError("Choose a retained value for merging");
   const target = valueById(rows, merge.targetId) as LibraryValueRow;
-  for (const id of merge.sourceIds) {
-    await replaceLibraryAnswers(
-      db,
-      library,
-      (valueById(rows, id) as LibraryValueRow).name,
-      target.name,
-    );
-    deleting.add(id);
-  }
+  await replaceLibraryAnswers(
+    db,
+    library,
+    merge.sourceIds.map((id) => (valueById(rows, id) as LibraryValueRow).name),
+    target.name,
+  );
+  for (const id of merge.sourceIds) deleting.add(id);
 }
 
 /** H11/H16: renames, merges and deletions of one catalog's values; returns the rows as they were. */
@@ -214,9 +225,12 @@ export async function curateLibraryValues(
   for (const item of request.renames) await renameLibraryValue(db, library, rows, item);
   const deleting = new Set(request.deleteIds);
   if (request.merge) await mergeLibraryValues(db, library, rows, request.merge, deleting);
-  for (const id of request.deleteIds) {
-    await replaceLibraryAnswers(db, library, (valueById(rows, id) as LibraryValueRow).name, null);
-  }
+  await replaceLibraryAnswers(
+    db,
+    library,
+    request.deleteIds.map((id) => (valueById(rows, id) as LibraryValueRow).name),
+    null,
+  );
   if (deleting.size)
     await db.query(`DELETE FROM form_library_values WHERE id=ANY($1::int[])`, [[...deleting]]);
   return before;

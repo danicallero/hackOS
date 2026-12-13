@@ -1,6 +1,7 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser } from "./fixtures";
+import { responsesApiJson } from "./responses-stub";
 
 /** Shared application and response data for review (H13) and Outbox (H14) checks. */
 export async function installApplicationReviewFixture(
@@ -98,11 +99,15 @@ export async function installApplicationReviewFixture(
       });
     } else if (path === "/api/applications/1") {
       await route.fulfill({ json: application });
-    } else if (path === "/api/applications/1/responses") {
-      state.responseReads += 1;
+    } else if (path.startsWith("/api/applications/1/responses")) {
+      const url = new URL(route.request().url());
+      if (url.pathname.endsWith("/responses") && !url.searchParams.has("ids")) {
+        state.responseReads += 1;
+      }
       await route.fulfill({
-        json: {
-          responses: [
+        json: responsesApiJson(
+          url,
+          [
             {
               id: 10,
               user_id: 22,
@@ -147,7 +152,7 @@ export async function installApplicationReviewFixture(
                 ]
               : [row],
           ),
-        },
+        ),
       });
     } else if (path.endsWith("/my-review") && request.method() === "PUT") {
       state.storedScore = request.postDataJSON().score;

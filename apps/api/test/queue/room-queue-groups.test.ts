@@ -1,6 +1,6 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { App } from "../../src/app.js";
 import {
   asUser,
@@ -167,8 +167,13 @@ describe("1:1 group parity", () => {
     const challengeId = await createChallenge();
     const roomId = await createRoom();
     await assignChallengeToRoom(roomId, challengeId);
-    // Resolves the room to its single challenge without throwing.
-    await expect(notifyRoomQueueChanged(pool, roomId)).resolves.toBeUndefined();
+    const spy = vi.spyOn(pool, "query");
+    try {
+      await expect(notifyRoomQueueChanged(pool, roomId, false)).resolves.toBeUndefined();
+      expect(spy.mock.calls).toHaveLength(1);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

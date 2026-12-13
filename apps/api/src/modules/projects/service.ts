@@ -12,6 +12,7 @@ import {
 import { assertFixtureSubjectScope, isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { canonicalCityAnswers, validateResponses } from "../../lib/form-validation.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
+import { type OptionalPage, pageClause } from "../../lib/pagination.js";
 import { consumeRateLimit } from "../../lib/rate-limit.js";
 import { sharedCache } from "../../lib/shared-cache.js";
 import { broadcast } from "../../lib/sse.js";
@@ -19,6 +20,7 @@ import { deletePrefix } from "../../lib/storage.js";
 import { translationsOf } from "../challenges/translations.js";
 import { visibleWinnerRows } from "../challenges/winner-publication.js";
 import { validateLibraryAnswers } from "../form-libraries/service.js";
+import { activityWindow, windowFilter } from "../github/service.js";
 import { hasEventAccess } from "../identity/role.js";
 import { notify } from "../notifications/service.js";
 import {
@@ -516,16 +518,82 @@ export async function myProjects(userId: number) {
     rows.map((row) => row.repo_id),
   );
 }
-export async function listReposForScope(scope: RepositoryAccessScope) {
-  const ids = scope.fullAccess
-    ? (
-        await pool.query(
-          `SELECT id FROM repos WHERE is_test_account=$1 AND event_key=current_edition() ORDER BY id`,
-          [scope.fixtureMarker === true],
-        )
-      ).rows.map((row) => row.id)
-    : await repositoryIdsForScope(scope);
-  return Promise.all(ids.map((id) => staffProject(id, scope)));
+export interface RepoListOptions extends OptionalPage {
+  q?: string | undefined;
+  submission?: "draft" | "submitted" | undefined;
+  challengeId?: number | undefined;
+  memberIds?: number[] | undefined;
+  sort?: "id" | "name" | "commits" | "pullRequests" | undefined;
+  dir?: "asc" | "desc" | undefined;
+}
+
+/** `commits`/`pullRequests` of the activity window; -1 for projects without a linked repository so they sort last. */
+function activitySortSql(kind: "commits" | "pullRequests", from: number, to: number) {
+  const [table, column] =
+    kind === "commits" ? ["github_commits", "committed_at"] : ["github_pull_requests", "opened_at"];
+  return `CASE WHEN EXISTS(SELECT 1 FROM github_repo_links gl WHERE gl.repo_id = r.id)
+      THEN (SELECT count(*)::int FROM ${table} g WHERE g.repo_id = r.id AND ${windowFilter(`g.${column}`, from, to)})
+      ELSE -1 END`;
+}
+
+export async function listReposForScope(scope: RepositoryAccessScope, options: RepoListOptions) {
+  const scoped = scope.fullAccess ? null : await repositoryIdsForScope(scope);
+  const params: unknown[] = [
+    scope.fixtureMarker === true,
+    scoped,
+    options.q ? likeTokens(options.q) : null,
+    options.challengeId ?? null,
+    options.memberIds ?? null,
+  ];
+  const universe = `r.is_test_account=$1
+    AND (($2::int[] IS NULL AND r.event_key=current_edition()) OR r.id=ANY($2::int[]))
+    AND ($3::text[] IS NULL OR ${matchesAllTokens("r.name", "$3")})
+    AND ($4::int IS NULL OR EXISTS(SELECT 1 FROM project_challenges pc WHERE pc.repo_id=r.id AND pc.challenge_id=$4))
+    AND ($5::int[] IS NULL OR EXISTS(SELECT 1 FROM submissions sm WHERE sm.repo_id=r.id AND sm.status='active' AND sm.user_id=ANY($5)))`;
+  params.push(options.submission ?? null);
+  const filter = `${universe} AND ($6::text IS NULL OR r.submission_status=$6)`;
+  const direction = options.dir === "desc" ? "DESC" : "ASC";
+  let orderBy = "r.id";
+  if (options.sort === "name") orderBy = `lower(unaccent(r.name)) ${direction}, r.id`;
+  else if (options.sort === "id") orderBy = `r.id ${direction}`;
+  else if (options.sort) {
+    const { from, to } = await activityWindow();
+    params.push(from, to);
+    orderBy = `${activitySortSql(options.sort, params.length - 1, params.length)} ${direction}, r.id`;
+  }
+  const { rows } = await pool.query(
+    `SELECT r.id FROM repos r WHERE ${filter} ORDER BY ${orderBy} ${pageClause(options, params)}`,
+    params,
+  );
+  let paging: { total: number; counts: { draft: number; submitted: number } } | undefined;
+  if (options.limit !== undefined) {
+    const { rows: counted } = await pool.query(
+      `SELECT count(*) FILTER (WHERE r.submission_status='draft')::int AS draft,
+              count(*) FILTER (WHERE r.submission_status='submitted')::int AS submitted,
+              count(*) FILTER (WHERE $6::text IS NULL OR r.submission_status=$6)::int AS total
+         FROM repos r WHERE ${universe}`,
+      params.slice(0, 6),
+    );
+    paging = {
+      total: counted[0].total,
+      counts: { draft: counted[0].draft, submitted: counted[0].submitted },
+    };
+  }
+  const projects = await nativeProjects(
+    null,
+    rows.map((row) => row.id),
+    { staff: scope.fullAccess },
+  );
+  return {
+    repos: projects.map((project) => ({
+      ...project,
+      canInspect: true,
+      canEdit: scope.canEdit === true,
+      canSubmit: false,
+      canInvite: false,
+    })),
+    ...paging,
+  };
 }
 export async function getRepoForScope(id: number, scope: RepositoryAccessScope) {
   return staffProject(id, scope);

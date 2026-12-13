@@ -387,7 +387,7 @@ export async function openSessions(opts: { actorId: number | null; at?: number }
           OR (u.account_state = 'removal_pending' AND u.removal_requires_exit = true)
         )
         AND u.anonymized_at IS NULL${fixtureFilter}
-      ORDER BY last_signal ASC`,
+      ORDER BY last_signal ASC, tl.user_id`,
   );
   return (
     rows as {

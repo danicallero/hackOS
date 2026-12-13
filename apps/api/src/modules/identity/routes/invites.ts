@@ -6,7 +6,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { pool, withTransaction } from "../../../db/pool.js";
-import { audit } from "../../../lib/audit.js";
+import { audit, auditMany } from "../../../lib/audit.js";
 import { requireAuth, requireCapability } from "../../../lib/capabilities.js";
 import {
   BadRequestError,
@@ -15,6 +15,7 @@ import {
   NotFoundError,
 } from "../../../lib/errors.js";
 import { idempotencyGuard } from "../../../lib/idempotency.js";
+import { optionalPageQuery, pageClause } from "../../../lib/pagination.js";
 import { keyByIp, rateLimitGuard } from "../../../lib/rate-limit.js";
 import { routeAccessConfig as routeAccess } from "../../../lib/route-policy.js";
 import { getEventName } from "../../event/service.js";
@@ -27,11 +28,12 @@ import {
   requireInviteRoleAuthority,
 } from "../invite-role-authority.js";
 import { enqueueAuthEmail } from "../outbox.js";
-import { applyRoleAssignmentGrantRules, applyRoleGrantRule } from "../role-grants.js";
+import { applyRoleGrantRule } from "../role-grants.js";
 import {
   findEnterpriseInviteLink,
   registerEnterpriseInviteLinkRoutes,
 } from "./enterprise-invite-links.js";
+import { registerInviteDirectoryRoute } from "./invite-directory.js";
 import {
   inviteClaimUrl,
   inviteLinkIsExpired,
@@ -349,22 +351,42 @@ async function grantInviteRoles(
   userId: number,
   roleIds: number[],
 ): Promise<void> {
-  for (const roleId of roleIds) {
-    const { rowCount: live } = await client.query(
-      `SELECT 1 FROM roles WHERE id = $1 AND deleted_at IS NULL`,
-      [roleId],
-    );
-    if (!live) continue;
-    await client.query(
-      `INSERT INTO user_roles (user_id, role_id, assigned_by, source)
-       VALUES ($1, $2, NULL, 'invite')
-       ON CONFLICT (user_id, role_id, event_key) DO NOTHING`,
-      [userId, roleId],
-    );
-    // A deferred invite assignment is still a role assignment: the same H8
-    // implication rules as the direct role-management route apply.
-    await applyRoleAssignmentGrantRules(client, userId, roleId, null);
-  }
+  if (!roleIds.length) return;
+  const { rows } = await client.query<{ role_id: number; source: string }>(
+    `WITH invited AS (
+       SELECT r.id, requested.ordinality
+         FROM unnest($2::int[]) WITH ORDINALITY AS requested(id, ordinality)
+         JOIN roles r ON r.id = requested.id AND r.deleted_at IS NULL
+     ), candidates AS (
+       SELECT id AS role_id, 'invite'::text AS source, ordinality, 0 AS priority, 0 AS rule_id
+         FROM invited
+       UNION ALL
+       SELECT rule.role_id, 'role_assigned:' || invited.id::text, invited.ordinality, 1, rule.id
+         FROM invited JOIN role_grant_rules rule ON rule.source_role_id = invited.id
+        WHERE rule.action = 'grant' AND rule.enabled = true AND rule.enterprise_id IS NULL
+     ), first_grants AS (
+       SELECT DISTINCT ON (role_id) role_id, source, ordinality, priority
+         FROM candidates ORDER BY role_id, ordinality, priority, rule_id
+     )
+     INSERT INTO user_roles (user_id, role_id, assigned_by, source)
+     SELECT $1, role_id, NULL, source FROM first_grants ORDER BY ordinality, priority, role_id
+     ON CONFLICT (user_id, role_id, event_key) DO NOTHING
+     RETURNING role_id, source`,
+    [userId, roleIds],
+  );
+  await auditMany(
+    client,
+    rows
+      .filter((row) => row.source.startsWith("role_assigned:"))
+      .map((row) => ({
+        actorId: null,
+        entityType: "role",
+        entityId: row.role_id,
+        action: "assign_user",
+        source: "system",
+        after: { userId, sourceRoleId: Number(row.source.slice("role_assigned:".length)) },
+      })),
+  );
 }
 
 function acceptedEntity({ invite, enterpriseLink, userLink }: RedeemableInvite): {
@@ -565,12 +587,33 @@ async function applyInviteProfile(
   );
 }
 
+const inviteListItem = z.object({
+  id: z.number(),
+  email: z.string(),
+  kind: inviteKind,
+  enterpriseId: z.number().nullable(),
+  roleIds: z.array(z.number()),
+  expiresAt: z.string(),
+  usedAt: z.string().nullable(),
+  usedByName: z.string().nullable(),
+  usedByEmail: z.string().nullable(),
+  status: inviteListStatus,
+  createdAt: z.string(),
+  token: z.string(),
+});
+
+const inviteListResponse = z.union([
+  z.array(inviteListItem),
+  z.object({ items: z.array(inviteListItem), total: z.number() }),
+]);
+
 export function registerInviteRoutes(app: FastifyInstance): void {
   const api = app.withTypeProvider<ZodTypeProvider>();
   const manage = requireCapability(CAPABILITIES.INVITES_MANAGE);
 
   registerEnterpriseInviteLinkRoutes(app);
   registerUserInviteLinkRoutes(app);
+  registerInviteDirectoryRoute(app);
 
   // ── create (H10; H9/H43 use kind=sponsor + enterpriseId) ─────────────────
 
@@ -682,49 +725,39 @@ export function registerInviteRoutes(app: FastifyInstance): void {
       preHandler: manage,
       config: routeAccess({ kind: "capability", capability: CAPABILITIES.INVITES_MANAGE }),
       schema: {
-        querystring: z.object({ status: inviteListStatus.or(z.literal("all")).default("active") }),
+        querystring: z.object({
+          status: inviteListStatus.or(z.literal("all")).default("active"),
+          ...optionalPageQuery,
+        }),
         response: {
-          200: z.array(
-            z.object({
-              id: z.number(),
-              email: z.string(),
-              kind: inviteKind,
-              enterpriseId: z.number().nullable(),
-              roleIds: z.array(z.number()),
-              expiresAt: z.string(),
-              usedAt: z.string().nullable(),
-              usedByName: z.string().nullable(),
-              usedByEmail: z.string().nullable(),
-              status: inviteListStatus,
-              createdAt: z.string(),
-              token: z.string(),
-            }),
-          ),
+          200: inviteListResponse,
         },
         summary: "List account invitations",
         description:
-          "Lists active, expired, used, or withdrawn email invitations. Used invitations include their redemption time and resulting account for traceability (H9, H10).",
+          "Lists active, expired, used, or withdrawn email invitations, newest first. Used invitations include their redemption time and resulting account for traceability. Without `limit` the response is the plain array of every match; with `limit` (1-200) and `offset` it is `{ items, total }` for one page, `total` counting the whole status filter (H9, H10).",
       },
     },
     async (req) => {
       const { status } = req.query;
-      const { rows } = await pool.query(
-        `SELECT t.*, NULLIF(BTRIM(CONCAT_WS(' ', used_by.name, used_by.surname)), '') AS used_by_name,
-                used_by.email AS used_by_email
-           FROM email_verification_tokens t
-           LEFT JOIN users used_by ON used_by.id = t.user_id
-          WHERE t.type IN ('sponsor_invite', 'account_claim')
+      const where = `t.type IN ('sponsor_invite', 'account_claim')
             AND (
               $1 = 'all'
               OR ($1 = 'active' AND t.used_at IS NULL AND t.expires_at > now())
               OR ($1 = 'expired' AND t.used_at IS NULL AND t.expires_at <= now())
               OR ($1 = 'used' AND t.used_at IS NOT NULL AND t.user_id IS NOT NULL)
               OR ($1 = 'withdrawn' AND t.used_at IS NOT NULL AND t.user_id IS NULL)
-            )
-         ORDER BY t.created_at DESC`,
-        [status],
+            )`;
+      const params: unknown[] = [status];
+      const { rows } = await pool.query(
+        `SELECT t.*, NULLIF(BTRIM(CONCAT_WS(' ', used_by.name, used_by.surname)), '') AS used_by_name,
+                used_by.email AS used_by_email
+           FROM email_verification_tokens t
+           LEFT JOIN users used_by ON used_by.id = t.user_id
+          WHERE ${where}
+         ORDER BY t.created_at DESC, t.id DESC ${pageClause(req.query, params)}`,
+        params,
       );
-      return rows.map(
+      const items = rows.map(
         (row: TokenRow & { used_by_name: string | null; used_by_email: string | null }) => ({
           id: row.id,
           email: row.email,
@@ -740,6 +773,12 @@ export function registerInviteRoutes(app: FastifyInstance): void {
           token: row.token,
         }),
       );
+      if (req.query.limit === undefined) return items;
+      const { rows: counted } = await pool.query(
+        `SELECT count(*)::int AS total FROM email_verification_tokens t WHERE ${where}`,
+        [status],
+      );
+      return { items, total: counted[0].total as number };
     },
   );
 

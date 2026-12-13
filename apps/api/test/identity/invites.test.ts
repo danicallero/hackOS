@@ -507,6 +507,40 @@ describe("H9/H10 invite acceptance", () => {
     ]);
   });
 
+  it("preserves invite order when a requested role is also implied by an earlier role", async () => {
+    const a = await getApp();
+    const actor = await inviter();
+    const { pool } = await import("../../src/db/pool.js");
+    const { createRole } = await import("../helpers.js");
+    const source = await createRole([], { name: "batch-invite-source" });
+    const target = await createRole([], { name: "batch-invite-target" });
+    await pool.query(
+      `INSERT INTO role_grant_rules (role_id, source_role_id, action) VALUES ($1, $2, 'grant')`,
+      [target, source],
+    );
+    const invite = await createInvite(a, actor, {
+      email: "ordered-role-invite@example.com",
+      kind: "staff",
+      roleIds: [source, target],
+    });
+    const accepted = await a.inject({
+      method: "POST",
+      url: "/api/invites/accept",
+      payload: { ...ACCEPT_BASE, token: invite.token },
+    });
+    expect(accepted.statusCode).toBe(201);
+    const { rows } = await pool.query(
+      `SELECT source FROM user_roles WHERE user_id = $1 AND role_id = $2`,
+      [accepted.json().userId, target],
+    );
+    expect(rows).toEqual([{ source: `role_assigned:${source}` }]);
+    const history = await pool.query(
+      `SELECT 1 FROM audit_log WHERE entity_type = 'role' AND entity_id = $1 AND action = 'assign_user' AND after->>'sourceRoleId' = $2`,
+      [String(target), String(source)],
+    );
+    expect(history.rowCount).toBe(1);
+  });
+
   it("counts only an explicit dietary answer to an invite that asked for it (H7, H10, #933)", async () => {
     const a = await getApp();
     const actor = await inviter();
@@ -2089,5 +2123,61 @@ describe("#929 sponsor managers handle sponsor invite links", () => {
       payload: { enterpriseId: await createEnterprise("GoneCo") },
     });
     expect(res.statusCode).toBe(404);
+  });
+});
+
+describe("GET /api/invites paging (H9, H10)", () => {
+  it("keeps the plain array without limit and pages newest-first with a total", async () => {
+    const a = await getApp();
+    const admin = await inviter();
+    for (let i = 0; i < 5; i++) {
+      await createInvite(a, admin, { email: `paged-${i}@example.com`, kind: "staff" });
+    }
+    const get = (query: string) =>
+      a.inject({ method: "GET", url: `/api/invites${query}`, headers: asUser(admin) });
+    const unpaged = (await get("?status=all")).json();
+    expect(Array.isArray(unpaged)).toBe(true);
+    expect(unpaged).toHaveLength(5);
+
+    const seen: number[] = [];
+    for (const offset of [0, 2, 4, 6]) {
+      const page = (await get(`?status=all&limit=2&offset=${offset}`)).json();
+      expect(page.total).toBe(5);
+      seen.push(...page.items.map((i: { id: number }) => i.id));
+    }
+    expect(seen).toEqual(unpaged.map((i: { id: number }) => i.id));
+  });
+
+  it("counts only the requested status", async () => {
+    const a = await getApp();
+    const admin = await inviter();
+    const first = await createInvite(a, admin, { email: "one@example.com", kind: "staff" });
+    await createInvite(a, admin, { email: "two@example.com", kind: "staff" });
+    const expired = await a.inject({
+      method: "POST",
+      url: `/api/invites/${first.id}/expire`,
+      headers: { ...asUser(admin), "idempotency-key": crypto.randomUUID() },
+    });
+    expect(expired.statusCode).toBe(200);
+    const page = (
+      await a.inject({
+        method: "GET",
+        url: "/api/invites?status=active&limit=1",
+        headers: asUser(admin),
+      })
+    ).json();
+    expect(page.total).toBe(1);
+    expect(page.items).toHaveLength(1);
+  });
+
+  it("rejects limit 0", async () => {
+    const a = await getApp();
+    const admin = await inviter();
+    const res = await a.inject({
+      method: "GET",
+      url: "/api/invites?limit=0",
+      headers: asUser(admin),
+    });
+    expect(res.statusCode).toBe(400);
   });
 });

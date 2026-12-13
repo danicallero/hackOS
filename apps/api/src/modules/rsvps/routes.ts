@@ -7,6 +7,7 @@ import { pool } from "../../db/pool.js";
 import { requireAuth, requireCapability } from "../../lib/capabilities.js";
 import { assertFixtureSubjectScope } from "../../lib/fixture-subject-scope.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
+import { optionalPageQuery } from "../../lib/pagination.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
 import { getRsvps, submitRsvps, toRsvpItem } from "./service.js";
 import { getRsvpSettings, putRsvpSettings } from "./settings.js";
@@ -258,11 +259,13 @@ export function registerRsvpRoutes(app: FastifyInstance): void {
       config: routeAccess({ kind: "capability", capability: CAPABILITIES.LOGISTICS_STATS }),
       schema: {
         params: z.object({ activityId: z.coerce.number().int().positive() }),
+        querystring: z.object(optionalPageQuery),
         summary: "Who answered an RSVP",
         description:
           "Per-person list for one activity asking at least one kind (enabled RSVP settings): every eligible person asked (same rule as " +
           "`GET /api/logistics/rsvps`) with their kind, enterprise and answer (`yes`, `no`, `unsure` or `unanswered`), " +
-          "ordered by surname. No dietary data (that stays in the catering export). 404 when the activity is not asked. " +
+          "ordered by surname then id. No dietary data (that stays in the catering export). 404 when the activity is not asked. " +
+          "Without `limit` everyone is returned; with `limit` (1..200) and `offset` the response is one page plus `total`. " +
           "Requires logistics statistics access.",
         response: {
           200: z.object({
@@ -276,11 +279,12 @@ export function registerRsvpRoutes(app: FastifyInstance): void {
                 state: z.enum(["yes", "no", "unsure", "unanswered"]),
               }),
             ),
+            total: z.number().optional(),
           }),
         },
       },
     },
-    async (req) => ({ people: await rsvpPeople(req.userId as number, req.params.activityId) }),
+    async (req) => rsvpPeople(req.userId as number, req.params.activityId, req.query),
   );
 
   api.get(
@@ -289,13 +293,15 @@ export function registerRsvpRoutes(app: FastifyInstance): void {
       preHandler: requireCapability(CAPABILITIES.MEAL_PLANS_EXPORT),
       config: routeAccess({ kind: "capability", capability: CAPABILITIES.MEAL_PLANS_EXPORT }),
       schema: {
+        querystring: z.object(optionalPageQuery),
         summary: "All dietary restrictions",
         description:
           "Global catering view: every current attendee (active, non-anonymized, with a current attendance kind) who declared " +
           "food intolerances or dietary notes, with kind, enterprise, intolerance labels and the free-text notes, plus " +
           "totals, everyone considered per kind (`peopleByKind`) and the count for every catalog intolerance, including " +
           "those nobody declared (`byIntolerance`, n = 0). Carries per-person dietary data, so it needs the meal-plans:export " +
-          "capability. This read-only view does not create audit entries. A synthetic review operator only sees test accounts.",
+          "capability. This read-only view does not create audit entries. A synthetic review operator only sees test accounts. " +
+          "The totals always cover everyone; without `limit` every entry is returned, with `limit` (1..200) and `offset` `entries` is one page ordered by surname then id, plus `total` (the number of entries).",
         response: {
           200: z.object({
             people: z.number(),
@@ -305,6 +311,7 @@ export function registerRsvpRoutes(app: FastifyInstance): void {
             byIntolerance: z.array(
               z.object({ id: z.number(), label: z.record(z.string(), z.string()), n: z.number() }),
             ),
+            total: z.number().optional(),
             entries: z.array(
               z.object({
                 userId: z.number(),
@@ -322,6 +329,6 @@ export function registerRsvpRoutes(app: FastifyInstance): void {
         },
       },
     },
-    async (req) => dietaryOverview(req.userId as number),
+    async (req) => dietaryOverview(req.userId as number, req.query),
   );
 }

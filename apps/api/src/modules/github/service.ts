@@ -1,8 +1,9 @@
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { PoolClient } from "pg";
 import { pool, withTransaction } from "../../db/pool.js";
-import { audit } from "../../lib/audit.js";
+import { audit, auditMany } from "../../lib/audit.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { type OptionalPage, pageClause } from "../../lib/pagination.js";
 import { runWithRequestContext } from "../../lib/request-context.js";
 import {
   type GithubCommit,
@@ -25,7 +26,7 @@ export async function assertActiveMember(userId: number, repoId: number): Promis
  * Event settings describe the current edition; another viewed edition uses
  * its own dates from `editions`.
  */
-async function activityWindow(): Promise<{ from: string | null; to: string | null }> {
+export async function activityWindow(): Promise<{ from: string | null; to: string | null }> {
   const { rows } = await pool.query(
     `SELECT COALESCE(hacking_starts_at, event_starts_at) AS "from",
             COALESCE(hacking_ends_at, event_ends_at) AS "to"
@@ -319,18 +320,38 @@ export async function recordCommits(
   );
 }
 
-export async function recordPull(
+export async function recordPulls(
   db: Pick<PoolClient, "query">,
   repoId: number,
-  pull: GithubPull,
+  pulls: GithubPull[],
 ): Promise<void> {
+  if (!pulls.length) return;
+  const byNumber = new Map<number, GithubPull>();
+  for (const pull of pulls) {
+    const first = byNumber.get(pull.number);
+    byNumber.set(pull.number, first ? { ...pull, openedAt: first.openedAt } : pull);
+  }
+  const distinct = [...byNumber.values()];
   await db.query(
     `INSERT INTO github_pull_requests (repo_id, number, author_login, state, merged_at, opened_at)
-     VALUES ($1, $2, $3, $4, $5, $6)
+     SELECT $1, number, login, state, merged_at, opened_at
+       FROM unnest($2::int[], $3::text[], $4::text[], $5::timestamptz[], $6::timestamptz[])
+         AS p(number, login, state, merged_at, opened_at)
      ON CONFLICT (repo_id, number) DO UPDATE SET state = EXCLUDED.state,
        merged_at = EXCLUDED.merged_at, author_login = EXCLUDED.author_login`,
-    [repoId, pull.number, pull.login, pull.state, pull.mergedAt, pull.openedAt],
+    [
+      repoId,
+      distinct.map((p) => p.number),
+      distinct.map((p) => p.login),
+      distinct.map((p) => p.state),
+      distinct.map((p) => p.mergedAt),
+      distinct.map((p) => p.openedAt),
+    ],
   );
+}
+
+export async function recordPull(db: Pick<PoolClient, "query">, repoId: number, pull: GithubPull) {
+  await recordPulls(db, repoId, [pull]);
 }
 
 /** Seeds history from before the link; the webhook keeps it current afterwards. */
@@ -359,7 +380,7 @@ export async function backfill(repoId: number): Promise<void> {
     );
     if (!current.rowCount) return;
     await recordCommits(client, repoId, commits);
-    for (const pull of pulls) await recordPull(client, repoId, pull);
+    await recordPulls(client, repoId, pulls);
   });
 }
 
@@ -385,12 +406,46 @@ export async function removeInstallation(installationId: number): Promise<void> 
           FOR UPDATE OF r`,
       [installationId],
     );
-    for (const row of rows)
-      await removeLinkInTransaction(client, row.repo_id, {
-        actorId: null,
-        keepUrl: row.submitted || row.closed,
-        keepActivity: row.closed,
+    if (rows.length > 0) {
+      const { rows: removed } = await client.query<{ repo_id: number; full_name: string }>(
+        `DELETE FROM github_repo_links WHERE repo_id = ANY($1::int[]) RETURNING repo_id, full_name`,
+        [rows.map((row) => row.repo_id)],
+      );
+      const flags = new Map(rows.map((row) => [Number(row.repo_id), row]));
+      const clearUrl = removed.filter((link) => {
+        const flag = flags.get(Number(link.repo_id));
+        return flag && !flag.submitted && !flag.closed;
       });
+      if (clearUrl.length > 0)
+        await client.query(
+          `UPDATE repos r SET github_url = NULL
+             FROM unnest($1::int[], $2::text[]) AS l(repo_id, full_name)
+            WHERE r.id = l.repo_id AND r.github_url = 'https://github.com/' || l.full_name`,
+          [clearUrl.map((l) => l.repo_id), clearUrl.map((l) => l.full_name)],
+        );
+      const clearActivity = removed
+        .filter((link) => !flags.get(Number(link.repo_id))?.closed)
+        .map((link) => link.repo_id);
+      if (clearActivity.length > 0) {
+        await client.query(`DELETE FROM github_commits WHERE repo_id = ANY($1::int[])`, [
+          clearActivity,
+        ]);
+        await client.query(`DELETE FROM github_pull_requests WHERE repo_id = ANY($1::int[])`, [
+          clearActivity,
+        ]);
+      }
+      await auditMany(
+        client,
+        removed.map((link) => ({
+          actorId: null,
+          entityType: "project_github_link",
+          entityId: link.repo_id,
+          action: "unlink",
+          before: { fullName: link.full_name },
+          source: "system" as const,
+        })),
+      );
+    }
     await client.query(`DELETE FROM github_user_installations WHERE installation_id = $1`, [
       installationId,
     ]);
@@ -472,12 +527,16 @@ export interface PersonActivity {
   merged: number;
 }
 
-const windowFilter = (column: string, from: number, to: number) =>
+export const windowFilter = (column: string, from: number, to: number) =>
   `($${from}::timestamptz IS NULL OR ${column} >= $${from}) AND ($${to}::timestamptz IS NULL OR ${column} <= $${to})`;
 
 /** Commit and pull-request totals per linked project of the viewed edition inside its activity window (H18). */
-export async function teamActivity(): Promise<TeamActivity[]> {
+export async function teamActivity(
+  page: OptionalPage,
+  repoIds?: number[],
+): Promise<{ teams: TeamActivity[]; total?: number }> {
   const { from, to } = await activityWindow();
+  const params: unknown[] = [from, to, repoIds ?? null];
   const { rows } = await pool.query(
     `SELECT l.repo_id AS "repoId",
             (SELECT count(*)::int FROM github_commits c
@@ -487,10 +546,20 @@ export async function teamActivity(): Promise<TeamActivity[]> {
             (SELECT count(p.merged_at)::int FROM github_pull_requests p
               WHERE p.repo_id = l.repo_id AND ${windowFilter("p.opened_at", 1, 2)}) AS merged
        FROM github_repo_links l
-       JOIN repos lr ON lr.id = l.repo_id AND lr.event_key = current_edition()`,
-    [from, to],
+       JOIN repos lr ON lr.id = l.repo_id AND lr.event_key = current_edition()
+      WHERE ($3::int[] IS NULL OR l.repo_id = ANY($3))
+      ORDER BY l.repo_id ${pageClause(page, params)}`,
+    params,
   );
-  return rows;
+  if (page.limit === undefined) return { teams: rows };
+  const { rows: counted } = await pool.query(
+    `SELECT count(*)::int AS total
+       FROM github_repo_links l
+       JOIN repos lr ON lr.id = l.repo_id AND lr.event_key = current_edition()
+      WHERE ($1::int[] IS NULL OR l.repo_id = ANY($1))`,
+    [repoIds ?? null],
+  );
+  return { teams: rows, total: counted[0].total as number };
 }
 
 /** Commit and pull-request totals per GitHub author of one project; linked accounts show their member name. */

@@ -1,100 +1,95 @@
 "use client";
 
 // Reviews overview (H46 gap-fill): every evaluation across the event, filterable
-// by room/challenge/status, with the judges involved and a sortable "nota".
-// Access is scoped server-side — admins see everything, a sponsor rep only
-// ever sees their own enterprise's challenges (see api reviews.ts).
+// by queue/challenge/room/judge/status, with the judges involved and a sortable
+// "nota". Filtering, search, sorting and paging happen in the API. Access is
+// scoped server-side — admins see everything, a sponsor rep only ever sees
+// their own enterprise's challenges (see api reviews.ts).
 
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
+import { GavelIcon } from "@phosphor-icons/react/dist/csr/Gavel";
+import { ListNumbersIcon } from "@phosphor-icons/react/dist/csr/ListNumbers";
 import { SealCheckIcon } from "@phosphor-icons/react/dist/csr/SealCheck";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
-import { useMemo, useState } from "react";
-import { type Column, DataTable } from "@/components/common/data-table";
-import { FilterMenu } from "@/components/common/filter-menu";
+import { useEffect, useMemo, useState } from "react";
+import { type Column, DataTable, type SortKey } from "@/components/common/data-table";
+import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
 import { Button } from "@/components/ui/button";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useServerResource } from "@/hooks/use-server-resource";
-
-import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
+import {
+  queueReviewsApi,
+  REVIEWS_PAGE_SIZE,
+  type ReviewFilters,
+  type ReviewRow,
+} from "@/lib/queue-reviews";
 import { toast } from "@/lib/toast";
 
-interface ReviewRow {
-  entryId: number;
-  challengeId: number;
-  challengeTitle: string;
-  appliedChallenges: Array<{ id: number; title: string }>;
-  repoId: number;
-  repoName: string;
-  roomId: number | null;
-  roomName: string | null;
-  status: "draft" | "submitted" | null;
-  nota: number | null;
-  judges: string[];
-  updatedAt: string | null;
-}
+const SEARCH_DEBOUNCE_MS = 300;
 
 const ALL = "__all__";
 
 export default function ReviewsOverviewPage() {
   const { t } = useLocale();
+  const [queueFilter, setQueueFilter] = useState(ALL);
   const [roomFilter, setRoomFilter] = useState(ALL);
   const [challengeFilter, setChallengeFilter] = useState(ALL);
+  const [judgeFilter, setJudgeFilter] = useState(ALL);
   const [statusFilter, setStatusFilter] = useState(ALL);
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<SortKey[]>([]);
+  const [offset, setOffset] = useState(0);
+  const debouncedSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
 
-  const query: Record<string, string> = {};
-  if (roomFilter !== ALL) query.roomId = roomFilter;
-  if (challengeFilter !== ALL) query.challengeId = challengeFilter;
-  if (statusFilter !== ALL) query.status = statusFilter;
-  const list = useServerResource(["queue", "reviews", query], (signal) =>
-    api.get<{ reviews: ReviewRow[] }>("/api/queue/reviews", { query, signal }),
+  const filters = useMemo<ReviewFilters>(() => {
+    const chosen = (value: string) => (value === ALL ? undefined : value);
+    return {
+      queueGroupId: chosen(queueFilter),
+      challengeId: chosen(challengeFilter),
+      roomId: chosen(roomFilter),
+      judgeId: chosen(judgeFilter),
+      status: chosen(statusFilter),
+      q: debouncedSearch,
+      sort,
+    };
+  }, [queueFilter, challengeFilter, roomFilter, judgeFilter, statusFilter, debouncedSearch, sort]);
+
+  const filtersKey = JSON.stringify(filters);
+  const [trackedFilters, setTrackedFilters] = useState(filtersKey);
+  if (trackedFilters !== filtersKey) {
+    setTrackedFilters(filtersKey);
+    setOffset(0);
+  }
+
+  const list = useServerResource(["queue", "reviews", filtersKey, offset], (signal) =>
+    queueReviewsApi.list(filters, { limit: REVIEWS_PAGE_SIZE, offset }, signal),
+  );
+  const facets = useServerResource(["queue", "reviews", "facets"], (signal) =>
+    queueReviewsApi.facets(signal),
   );
   const reviews = list.data?.reviews ?? [];
+  const total = list.data?.total ?? 0;
+  const counts = list.data?.counts;
   const loadError = list.error ? apiErrorText(list.error, t, t("couldNotLoadReviews")) : null;
 
-  // Filter options are derived from an unfiltered load's worth of rows the
-  // caller can already see — no separate rooms/challenges fetch, and no risk
-  // of listing a challenge/room this caller isn't scoped to.
-  const unfiltered = useServerResource(["queue", "reviews", {}], (signal) =>
-    api.get<{ reviews: ReviewRow[] }>("/api/queue/reviews", { signal }),
-  );
-  const allRooms = useMemo(
-    () =>
-      Array.from(
-        new Map(
-          (unfiltered.data?.reviews ?? [])
-            .filter((r) => r.roomId != null && r.roomName != null)
-            .map((r) => [
-              r.roomId as number,
-              { id: r.roomId as number, name: r.roomName as string },
-            ]),
-        ).values(),
-      ),
-    [unfiltered.data],
-  );
-  const allChallenges = useMemo(
-    () =>
-      Array.from(
-        new Map(
-          (unfiltered.data?.reviews ?? [])
-            .flatMap((r) => r.appliedChallenges)
-            .map((challenge) => [challenge.id, challenge] as const),
-        ).values(),
-      ),
-    [unfiltered.data],
-  );
+  useEffect(() => {
+    if (list.data && list.data.reviews.length === 0 && offset > 0 && list.data.total > 0) {
+      setOffset(Math.floor((list.data.total - 1) / REVIEWS_PAGE_SIZE) * REVIEWS_PAGE_SIZE);
+    }
+  }, [list.data, offset]);
 
   const columns = useMemo<Column<ReviewRow>[]>(
     () => [
       {
         id: "challenge",
         header: t("queueName"),
-        sortValue: (r) => r.challengeTitle.toLowerCase(),
+        sortable: true,
         cell: (r) => (
           <div className="min-w-0">
             <p className="font-medium">{r.challengeTitle}</p>
@@ -109,26 +104,26 @@ export default function ReviewsOverviewPage() {
       {
         id: "room",
         header: t("colRoom"),
-        sortValue: (r) => r.roomName?.toLowerCase() ?? "",
+        sortable: true,
         cell: (r) => r.roomName ?? <span className="text-muted-foreground text-sm">—</span>,
       },
       {
         id: "project",
         header: t("colProject"),
-        sortValue: (r) => r.repoName.toLowerCase(),
+        sortable: true,
         cell: (r) => r.repoName,
       },
       {
         id: "status",
         header: t("statusColumn"),
-        sortValue: (r) => r.status ?? "",
+        sortable: true,
         cell: (r) => <ReviewStatusBadge status={r.status} />,
       },
       {
         id: "nota",
         header: t("scoreColumn"),
         align: "right",
-        sortValue: (r) => r.nota ?? -Infinity,
+        sortable: true,
         cell: (r) => (r.nota !== null ? r.nota : <span className="text-muted-foreground">—</span>),
       },
       {
@@ -145,14 +140,24 @@ export default function ReviewsOverviewPage() {
     [t],
   );
 
-  const exportHref = useMemo(() => {
-    const params = new URLSearchParams();
-    if (roomFilter !== ALL) params.set("roomId", roomFilter);
-    if (challengeFilter !== ALL) params.set("challengeId", challengeFilter);
-    if (statusFilter !== ALL) params.set("status", statusFilter);
-    const qs = params.toString();
-    return `${API_URL}/api/queue/reviews/export.csv${qs ? `?${qs}` : ""}`;
-  }, [roomFilter, challengeFilter, statusFilter]);
+  const exportHref = useMemo(() => queueReviewsApi.exportHref(filters), [filters]);
+
+  const statusLabel = (label: string, count: number | undefined) =>
+    count === undefined ? label : `${label} (${count})`;
+  const filtersActive =
+    [queueFilter, challengeFilter, roomFilter, judgeFilter, statusFilter].some(
+      (value) => value !== ALL,
+    ) || search.trim() !== "";
+  const clearFilters = () => {
+    setQueueFilter(ALL);
+    setChallengeFilter(ALL);
+    setRoomFilter(ALL);
+    setJudgeFilter(ALL);
+    setStatusFilter(ALL);
+    setSearch("");
+  };
+  const rangeStart = total === 0 ? 0 : offset + 1;
+  const rangeEnd = Math.min(offset + REVIEWS_PAGE_SIZE, total);
 
   return (
     <PageLayout>
@@ -174,8 +179,31 @@ export default function ReviewsOverviewPage() {
         }
       />
 
-      <FilterMenu
+      <ListToolbar
+        search={{
+          id: "reviews-search",
+          label: t("searchReviewsPlaceholder"),
+          placeholder: t("searchReviewsPlaceholder"),
+          value: search,
+          onValueChange: setSearch,
+        }}
         filters={[
+          {
+            id: "queue",
+            label: t("colQueue"),
+            icon: ListNumbersIcon,
+            type: "single",
+            value: queueFilter,
+            resetValue: ALL,
+            onChange: setQueueFilter,
+            options: [
+              { value: ALL, label: t("allQueues") },
+              ...(facets.data?.queues ?? []).map((queue) => ({
+                value: String(queue.id),
+                label: queue.title,
+              })),
+            ],
+          },
           {
             id: "challenge",
             label: t("colChallenge"),
@@ -186,7 +214,7 @@ export default function ReviewsOverviewPage() {
             onChange: setChallengeFilter,
             options: [
               { value: ALL, label: t("allChallenges") },
-              ...allChallenges.map((challenge) => ({
+              ...(facets.data?.challenges ?? []).map((challenge) => ({
                 value: String(challenge.id),
                 label: challenge.title,
               })),
@@ -202,7 +230,26 @@ export default function ReviewsOverviewPage() {
             onChange: setRoomFilter,
             options: [
               { value: ALL, label: t("allRooms") },
-              ...allRooms.map((room) => ({ value: String(room.id), label: room.name })),
+              ...(facets.data?.rooms ?? []).map((room) => ({
+                value: String(room.id),
+                label: room.name,
+              })),
+            ],
+          },
+          {
+            id: "judge",
+            label: t("judge"),
+            icon: GavelIcon,
+            type: "single",
+            value: judgeFilter,
+            resetValue: ALL,
+            onChange: setJudgeFilter,
+            options: [
+              { value: ALL, label: t("allJudges") },
+              ...(facets.data?.judges ?? []).map((judge) => ({
+                value: String(judge.id),
+                label: judge.name,
+              })),
             ],
           },
           {
@@ -214,10 +261,22 @@ export default function ReviewsOverviewPage() {
             resetValue: ALL,
             onChange: setStatusFilter,
             options: [
-              { value: ALL, label: t("allStatuses") },
-              { value: "submitted", label: t("challengeReviewSubmitted") },
-              { value: "draft", label: t("challengeReviewDraft") },
-              { value: "none", label: t("challengeReviewNotStarted") },
+              {
+                value: ALL,
+                label: statusLabel(
+                  t("allStatuses"),
+                  counts && counts.submitted + counts.draft + counts.none,
+                ),
+              },
+              {
+                value: "submitted",
+                label: statusLabel(t("challengeReviewSubmitted"), counts?.submitted),
+              },
+              { value: "draft", label: statusLabel(t("challengeReviewDraft"), counts?.draft) },
+              {
+                value: "none",
+                label: statusLabel(t("challengeReviewNotStarted"), counts?.none),
+              },
             ],
           },
         ]}
@@ -228,15 +287,38 @@ export default function ReviewsOverviewPage() {
         data={reviews}
         getRowId={(r) => String(r.entryId)}
         getRowHref={(r) => `/queue/reviews/${r.entryId}`}
-        loading={list.loading}
+        sort={sort}
+        onSortChange={setSort}
+        loading={list.loading && list.data === null}
         error={loadError ? { message: loadError, onRetry: list.reload } : undefined}
-        searchable={(r) =>
-          `${r.challengeTitle} ${r.appliedChallenges.map((challenge) => challenge.title).join(" ")} ${r.repoName} ${r.roomName ?? ""}`
-        }
-        searchPlaceholder={t("searchReviewsPlaceholder")}
-        pageSize={20}
+        filteredEmpty={{ active: filtersActive, onClear: clearFilters }}
         empty={{ title: t("noReviewsYet") }}
       />
+      {total > 0 && (
+        <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <span className="text-muted-foreground text-xs">
+            {t("rangeOfTotal", { start: rangeStart, end: rangeEnd, total })}
+          </span>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={offset === 0}
+              onClick={() => setOffset((o) => Math.max(0, o - REVIEWS_PAGE_SIZE))}
+            >
+              {t("previous")}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={rangeEnd >= total}
+              onClick={() => setOffset((o) => o + REVIEWS_PAGE_SIZE)}
+            >
+              {t("next")}
+            </Button>
+          </div>
+        </div>
+      )}
     </PageLayout>
   );
 }

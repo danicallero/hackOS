@@ -1,7 +1,7 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { TRIGGER_EVENTS } from "@hackos/shared/role-grant-triggers";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import {
   assignRole,
   asUser,
@@ -51,6 +51,43 @@ async function soleWildcardHolderBelowTopActor() {
   );
   return { wildcardHolder, roleId, topActor };
 }
+
+describe("role catalog query scaling", () => {
+  it("loads capabilities and members once for multiple roles", async () => {
+    const a = await getApp();
+    const actor = await manager();
+    const member = await createUser();
+    const first = await createRole([CAPABILITIES.USERS_READ]);
+    const second = await createRole([CAPABILITIES.PROJECTS_READ]);
+    await assignRole(member, first);
+    await assignRole(member, second);
+    const { pool } = await import("../../src/db/pool.js");
+    const querySpy = vi.spyOn(pool, "query");
+    try {
+      const response = await a.inject({ method: "GET", url: "/api/roles", headers: asUser(actor) });
+      expect(response.statusCode).toBe(200);
+      const roles = response.json();
+      expect(roles.find((role: { id: number }) => role.id === first)).toMatchObject({
+        memberIds: [member],
+        capabilities: expect.arrayContaining([
+          expect.objectContaining({ capability: CAPABILITIES.USERS_READ }),
+        ]),
+      });
+      expect(roles.find((role: { id: number }) => role.id === second)).toMatchObject({
+        memberIds: [member],
+      });
+      expect(
+        querySpy.mock.calls.filter(
+          ([sql]) =>
+            String(sql).includes("FROM role_capabilities") &&
+            String(sql).includes("ANY($1::int[])"),
+        ),
+      ).toHaveLength(1);
+    } finally {
+      querySpy.mockRestore();
+    }
+  });
+});
 
 describe("H8 role resolution semantics", () => {
   it("ALLOW on the highest-position role overrides DENY below it", async () => {

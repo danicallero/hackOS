@@ -88,7 +88,8 @@ unlinking the account.
 ## Staff view
 
 Project staff (`projects:read`) see commits and pull requests per team as columns
-of **Manage projects** (`GET /api/projects/github-activity`) and per person in
+of **Manage projects** (`GET /api/projects/github-activity`, optional
+`limit`/`offset` return a page of teams plus `total`; `repoIds` restricts it to the projects on screen) and per person in
 the staff project view (`GET /api/projects/:id/github-activity`), inside the same
 activity window as the ranking, with a totals row. Authors with a linked hackOS
 account show their name, others their GitHub login. The Judging view shows the

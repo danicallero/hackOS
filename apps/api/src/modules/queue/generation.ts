@@ -2,7 +2,7 @@ import type pg from "pg";
 
 import { withTransaction } from "../../db/pool.js";
 
-import { audit } from "../../lib/audit.js";
+import { audit, auditMany } from "../../lib/audit.js";
 
 import { ConflictError, NotFoundError } from "../../lib/errors.js";
 
@@ -11,12 +11,12 @@ import { anyEvaluationStarted } from "./evaluation-lock.js";
 import {
   assertQueueChallengeScope,
   assertQueueGroupScope,
-  assertQueueRepoScope,
+  assertQueueRepoScopes,
 } from "./fixture-scope.js";
 
-import { writeQueueHistory } from "./history.js";
-import { broadcastEntry } from "./internal.js";
-import { compactQueueGroupPositions, placeEntry } from "./ordering.js";
+import { writeQueueHistories } from "./history.js";
+import { broadcastEntries } from "./internal.js";
+import { compactQueueGroupPositions, nextBottomPosition } from "./ordering.js";
 import type { QueueEntryRow } from "./types.js";
 
 // ── enqueue (admin) ──────────────────────────────────────────────────────────
@@ -84,95 +84,144 @@ function orderInitialQueueRepos(
     .map(({ repoId }) => repoId);
 }
 
-/**
- * Add one repo to one challenge without changing the order of any existing
- * team. A queue reset is the only operation allowed to revive a canceled
- * entry; an ordinary cancellation or disqualification remains respected on a
- * later regeneration.
- */
-async function enqueueQueueRepo(
+type GenerationPair = { repoId: number; challengeId: number };
+const pairKey = ({ repoId, challengeId }: GenerationPair) => `${challengeId}:${repoId}`;
+
+/** Entries share one queue group; preserve the caller's candidate order while appending. */
+async function enqueueQueueRepos(
   client: pg.PoolClient,
   actorId: number,
-  repoId: number,
-  challengeId: number,
-): Promise<QueueGenerationOutcome | null> {
-  // Keep the shared queue-group path subject to the same marker boundary as
-  // the explicit challenge endpoint. Prize-derived repo ids are global, so a
-  // tag lookup can otherwise mix real and synthetic graphs.
-  await assertQueueChallengeScope(client, actorId, challengeId);
-  await assertQueueRepoScope(client, actorId, repoId);
-  const existing = await client.query(
-    `SELECT * FROM queue_entries WHERE repo_id = $1 AND challenge_id = $2 FOR UPDATE`,
-    [repoId, challengeId],
+  pairs: GenerationPair[],
+): Promise<Map<string, QueueGenerationOutcome | null>> {
+  const outcomes = new Map<string, QueueGenerationOutcome | null>();
+  const uniquePairs = pairs.filter((pair) => {
+    const key = pairKey(pair);
+    if (outcomes.has(key)) return false;
+    outcomes.set(key, null);
+    return true;
+  });
+  if (uniquePairs.length === 0) return outcomes;
+  const challengeIds = uniquePairs.map((pair) => pair.challengeId);
+  const repoIds = uniquePairs.map((pair) => pair.repoId);
+  const { rows: existing } = await client.query<QueueEntryRow>(
+    `SELECT qe.* FROM queue_entries qe
+      JOIN unnest($1::int[], $2::int[]) AS wanted(challenge_id, repo_id)
+        ON wanted.challenge_id = qe.challenge_id AND wanted.repo_id = qe.repo_id
+      ORDER BY qe.id FOR UPDATE OF qe`,
+    [challengeIds, repoIds],
   );
-  if (existing.rows[0]) {
-    const entry = existing.rows[0] as QueueEntryRow;
-    if (entry.status !== "cancelled") return null;
-    const lastAction = await client.query(
-      `SELECT action FROM queue_history WHERE queue_entry_id = $1 ORDER BY id DESC LIMIT 1`,
-      [entry.id],
+  const existingByPair = new Map(
+    existing.map((entry) => [
+      pairKey({ challengeId: entry.challenge_id, repoId: entry.repo_id }),
+      entry,
+    ]),
+  );
+  const cancelledIds = existing
+    .filter((entry) => entry.status === "cancelled")
+    .map((entry) => entry.id);
+  const lastActions =
+    cancelledIds.length === 0
+      ? []
+      : (
+          await client.query<{ queue_entry_id: number; action: string }>(
+            `SELECT DISTINCT ON (queue_entry_id) queue_entry_id, action FROM queue_history
+      WHERE queue_entry_id = ANY($1::int[]) ORDER BY queue_entry_id, id DESC`,
+            [cancelledIds],
+          )
+        ).rows;
+  const lastActionById = new Map(lastActions.map((row) => [row.queue_entry_id, row.action]));
+  const actionable = uniquePairs.filter((pair) => {
+    const entry = existingByPair.get(pairKey(pair));
+    return (
+      !entry || (entry.status === "cancelled" && lastActionById.get(entry.id) === "queue_clear")
     );
-    if (lastAction.rows[0]?.action !== "queue_clear") return null;
-
-    const revived = await client.query(
-      `UPDATE queue_entries
-          SET status = 'waiting', assigned_room_id = NULL,
-              called_at = NULL, presentation_started_at = NULL, presentation_paused_at = NULL, presentation_paused_seconds = 0, presentation_total_seconds = NULL, room_entered_at = NULL, completed_at = NULL,
-              precalled_at = NULL
-        WHERE id = $1
-        RETURNING *`,
-      [entry.id],
+  });
+  if (actionable.length === 0) return outcomes;
+  const representative = actionable[0]!.challengeId;
+  await compactQueueGroupPositions(client, representative);
+  const start = await nextBottomPosition(client, representative);
+  const positions = new Map(actionable.map((pair, index) => [pairKey(pair), start + index]));
+  const toRevive = actionable.filter((pair) => existingByPair.has(pairKey(pair)));
+  const toInsert = actionable.filter((pair) => !existingByPair.has(pairKey(pair)));
+  const changed: QueueEntryRow[] = [];
+  if (toRevive.length > 0) {
+    const revived = await client.query<QueueEntryRow>(
+      `UPDATE queue_entries qe
+          SET status = 'waiting', position = target.position, assigned_room_id = NULL,
+              called_at = NULL, presentation_started_at = NULL, presentation_paused_at = NULL,
+              presentation_paused_seconds = 0, presentation_total_seconds = NULL,
+              room_entered_at = NULL, completed_at = NULL, precalled_at = NULL
+         FROM unnest($1::int[], $2::int[]) AS target(id, position)
+        WHERE qe.id = target.id RETURNING qe.*`,
+      [
+        toRevive.map((pair) => existingByPair.get(pairKey(pair))!.id),
+        toRevive.map((pair) => positions.get(pairKey(pair))),
+      ],
     );
-    const position = await placeEntry(client, challengeId, entry.id, "bottom");
-    const positioned = await client.query(`SELECT * FROM queue_entries WHERE id = $1`, [entry.id]);
-    await writeQueueHistory(client, {
-      audit: false,
-      entryId: entry.id,
-      actorId,
-      previousStatus: entry.status,
-      newStatus: "waiting",
-      action: "queue_regenerate",
-      metadata: { position: "bottom", regeneratedPosition: position },
-    });
-    await audit(client, {
-      actorId,
-      entityType: "queue_entry",
-      entityId: entry.id,
-      action: "queue_regenerate",
-      before: { status: entry.status },
-      after: { status: "waiting", position },
-      source: "admin",
-    });
-    return { entry: positioned.rows[0] ?? revived.rows[0], inserted: false, revived: true };
+    changed.push(...revived.rows);
   }
-
-  const inserted = await client.query(
-    `INSERT INTO queue_entries (challenge_id, repo_id, status)
-     VALUES ($1, $2, 'waiting')
-     RETURNING *`,
-    [challengeId, repoId],
+  if (toInsert.length > 0) {
+    const inserted = await client.query<QueueEntryRow>(
+      `INSERT INTO queue_entries (challenge_id, repo_id, status, position)
+       SELECT challenge_id, repo_id, 'waiting', position
+         FROM unnest($1::int[], $2::int[], $3::int[]) AS wanted(challenge_id, repo_id, position)
+       RETURNING *`,
+      [
+        toInsert.map((pair) => pair.challengeId),
+        toInsert.map((pair) => pair.repoId),
+        toInsert.map((pair) => positions.get(pairKey(pair))),
+      ],
+    );
+    changed.push(...inserted.rows);
+  }
+  for (const entry of changed) {
+    const key = pairKey({ challengeId: entry.challenge_id, repoId: entry.repo_id });
+    const revived = existingByPair.has(key);
+    outcomes.set(key, { entry, inserted: !revived, revived });
+  }
+  await writeQueueHistories(
+    client,
+    actionable.map((pair) => {
+      const outcome = outcomes.get(pairKey(pair))!;
+      const position = positions.get(pairKey(pair))!;
+      return {
+        entryId: outcome.entry.id,
+        actorId,
+        previousStatus: outcome.revived ? "cancelled" : "none",
+        newStatus: "waiting",
+        action: outcome.revived ? "queue_regenerate" : "enqueue",
+        metadata: outcome.revived
+          ? { position: "bottom", regeneratedPosition: position }
+          : { position: "bottom", generatedPosition: position },
+        audit: false as const,
+      };
+    }),
   );
-  const entry = inserted.rows[0] as QueueEntryRow;
-  const position = await placeEntry(client, challengeId, entry.id, "bottom");
-  const positioned = await client.query(`SELECT * FROM queue_entries WHERE id = $1`, [entry.id]);
-  await writeQueueHistory(client, {
-    audit: false,
-    entryId: entry.id,
-    actorId,
-    previousStatus: "none",
-    newStatus: "waiting",
-    action: "enqueue",
-    metadata: { position: "bottom", generatedPosition: position },
-  });
-  await audit(client, {
-    actorId,
-    entityType: "queue_entry",
-    entityId: entry.id,
-    action: "enqueue",
-    after: { challengeId, repoId, status: "waiting", position },
-    source: "admin",
-  });
-  return { entry: positioned.rows[0] ?? entry, inserted: true, revived: false };
+  await auditMany(
+    client,
+    actionable.map((pair) => {
+      const outcome = outcomes.get(pairKey(pair))!;
+      const position = positions.get(pairKey(pair))!;
+      return {
+        actorId,
+        entityType: "queue_entry",
+        entityId: outcome.entry.id,
+        action: outcome.revived ? "queue_regenerate" : "enqueue",
+        ...(outcome.revived
+          ? { before: { status: "cancelled" }, after: { status: "waiting", position } }
+          : {
+              after: {
+                challengeId: pair.challengeId,
+                repoId: pair.repoId,
+                status: "waiting",
+                position,
+              },
+            }),
+        source: "admin",
+      };
+    }),
+  );
+  return outcomes;
 }
 
 async function challengeProjectIds(
@@ -209,23 +258,29 @@ export async function enqueueChallenge(
     if (!ids || ids.length === 0) {
       ids = await challengeProjectIds(client, challengeId, fixtureMarker);
     }
-    for (const repoId of ids) {
-      await assertQueueRepoScope(client, actorId, repoId);
-    }
+    await assertQueueRepoScopes(client, actorId, ids);
 
     const inserted: { entry: QueueEntryRow }[] = [];
     const alreadyQueued: number[] = [];
+    const outcomes = await enqueueQueueRepos(
+      client,
+      actorId,
+      ids.map((repoId) => ({ repoId, challengeId })),
+    );
+    const seen = new Set<number>();
     for (const repoId of ids) {
-      const outcome = await enqueueQueueRepo(client, actorId, repoId, challengeId);
+      const outcome = seen.has(repoId) ? null : outcomes.get(pairKey({ repoId, challengeId }));
+      seen.add(repoId);
       if (outcome) inserted.push({ entry: outcome.entry });
       else alreadyQueued.push(repoId);
     }
     return { inserted, alreadyQueued };
   });
 
-  for (const { entry } of result.inserted) {
-    await broadcastEntry(entry, scopedMarker);
-  }
+  await broadcastEntries(
+    result.inserted.map(({ entry }) => entry),
+    scopedMarker,
+  );
   return { inserted: result.inserted.map((i) => i.entry.id), alreadyQueued: result.alreadyQueued };
 }
 
@@ -251,11 +306,22 @@ async function collectCandidates(
   fixtureMarker: boolean,
 ): Promise<Map<number, number[]>> {
   const candidates = new Map<number, number[]>();
-  for (const challenge of challenges) {
-    const challengeId = Number(challenge.id);
-    for (const repoId of await challengeProjectIds(client, challengeId, fixtureMarker)) {
-      candidates.set(repoId, [...(candidates.get(repoId) ?? []), challengeId]);
-    }
+  if (challenges.length === 0) return candidates;
+  const { rows } = await client.query<{ repo_id: number; challenge_id: number }>(
+    `SELECT pc.repo_id, pc.challenge_id
+       FROM project_challenges pc
+       JOIN repos r ON r.id=pc.repo_id AND r.event_key = current_edition()
+       JOIN challenges c ON c.id=pc.challenge_id AND c.event_key = current_edition()
+      WHERE pc.challenge_id = ANY($1::int[])
+        AND r.is_test_account = $2 AND r.submission_status = 'submitted'
+      ORDER BY pc.challenge_id, pc.repo_id`,
+    [challenges.map((challenge) => challenge.id), fixtureMarker],
+  );
+  for (const row of rows) {
+    const repoId = Number(row.repo_id);
+    const applied = candidates.get(repoId) ?? [];
+    applied.push(Number(row.challenge_id));
+    candidates.set(repoId, applied);
   }
   return candidates;
 }
@@ -335,20 +401,20 @@ export async function enqueueQueueGroup(
         ? orderInitialQueueRepos(repoIds, await presentationTimingPreferences(client, repoIds))
         : repoIds;
 
-    const outcomes = new Map<string, QueueGenerationOutcome | null>();
-    for (const repoId of orderedRepoIds) {
-      for (const challengeId of candidates.get(repoId) ?? []) {
-        outcomes.set(
-          `${challengeId}:${repoId}`,
-          await enqueueQueueRepo(client, actorId, repoId, challengeId),
-        );
-      }
-    }
+    await assertQueueRepoScopes(client, actorId, orderedRepoIds);
+
+    const outcomes = await enqueueQueueRepos(
+      client,
+      actorId,
+      orderedRepoIds.flatMap((repoId) =>
+        (candidates.get(repoId) ?? []).map((challengeId) => ({ repoId, challengeId })),
+      ),
+    );
     const { changed, perChallenge } = tallyOutcomes(challenges, candidates, outcomes);
     return { changed, perChallenge };
   });
 
-  for (const entry of result.changed) await broadcastEntry(entry, scopedMarker);
+  await broadcastEntries(result.changed, scopedMarker);
   return {
     challenges: result.perChallenge,
     inserted: result.perChallenge.reduce((sum, row) => sum + row.inserted, 0),
@@ -397,24 +463,31 @@ export async function clearQueueGroup(
       });
     }
 
-    const cleared: QueueEntryRow[] = [];
-    for (const entry of entries.rows as QueueEntryRow[]) {
-      const updated = await client.query(
-        `UPDATE queue_entries
+    const previous = entries.rows as QueueEntryRow[];
+    const cleared =
+      previous.length === 0
+        ? []
+        : (
+            await client.query<QueueEntryRow>(
+              `UPDATE queue_entries
             SET status = 'cancelled', assigned_room_id = NULL,
                 called_at = NULL, precalled_at = NULL
-          WHERE id = $1 RETURNING *`,
-        [entry.id],
-      );
-      await writeQueueHistory(client, {
+          WHERE id = ANY($1::int[]) RETURNING *`,
+              [previous.map((entry) => entry.id)],
+            )
+          ).rows;
+    const previousOrder = new Map(previous.map((entry, index) => [entry.id, index]));
+    cleared.sort((a, b) => (previousOrder.get(a.id) ?? 0) - (previousOrder.get(b.id) ?? 0));
+    await writeQueueHistories(
+      client,
+      previous.map((entry) => ({
         entryId: entry.id,
         actorId,
         previousStatus: entry.status,
         newStatus: "cancelled",
         action: "queue_clear",
-      });
-      cleared.push(updated.rows[0]);
-    }
+      })),
+    );
     if (challengeIds[0] !== undefined) await compactQueueGroupPositions(client, challengeIds[0]);
     await audit(client, {
       actorId,
@@ -427,6 +500,6 @@ export async function clearQueueGroup(
     return cleared;
   });
 
-  for (const entry of result) await broadcastEntry(entry, scopedMarker);
+  await broadcastEntries(result, scopedMarker);
   return { cleared: result.length };
 }

@@ -5,7 +5,7 @@ import { ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { assertFixtureSubjectScope } from "../../lib/fixture-subject-scope.js";
 import { hasEventAccess } from "../identity/role.js";
 import { lockRoleGraph } from "../identity/role-authority.js";
-import { PASS_TYPE_IDENTIFIER, voidTicketPasses } from "./wallet-passes.js";
+import { PASS_TYPE_IDENTIFIER, voidTicketPasses, voidTicketPassesMany } from "./wallet-passes.js";
 
 /**
  * Creates the permanent entrance credential for any attendee category. The
@@ -83,6 +83,41 @@ export async function reconcileTicketAccess(
     ticketToken: await issueTicket(client, userId),
     voidedPassIds: [],
   };
+}
+
+/** Reconcile a role's holders while holding the same graph and user locks as individual reconciliation. */
+export async function reconcileTicketAccessMany(
+  client: pg.PoolClient,
+  userIds: number[],
+): Promise<number[]> {
+  if (userIds.length === 0) return [];
+  const ids = [...new Set(userIds)].sort((a, b) => a - b);
+  await lockRoleGraph(client);
+  const active = await client.query<{ id: number }>(
+    `SELECT id FROM users WHERE id = ANY($1::int[]) AND account_state = 'active'
+      AND anonymized_at IS NULL ORDER BY id FOR UPDATE`,
+    [ids],
+  );
+  if (active.rows.length !== ids.length) {
+    const found = new Set(active.rows.map((row) => row.id));
+    throw new NotFoundError("User not found", { userId: ids.find((id) => !found.has(id)) });
+  }
+  const access = await client.query<{ user_id: number }>(
+    `SELECT user_id FROM user_event_access WHERE user_id = ANY($1::int[])`,
+    [ids],
+  );
+  const allowed = new Set(access.rows.map((row) => row.user_id));
+  const withAccess = ids.filter((id) => allowed.has(id));
+  if (withAccess.length) {
+    await client.query(
+      `INSERT INTO tickets (user_id, token)
+       SELECT user_id, token FROM unnest($1::int[], $2::text[]) AS t(user_id, token)
+       ON CONFLICT (user_id, event_key) DO NOTHING`,
+      [withAccess, withAccess.map(() => randomBytes(32).toString("base64url"))],
+    );
+  }
+  const withoutAccess = ids.filter((id) => !allowed.has(id));
+  return voidTicketPassesMany(client, withoutAccess);
 }
 
 function passSerial(passes: { purpose: string; serial_number: string }[], purpose: string) {

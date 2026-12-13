@@ -22,6 +22,7 @@ import { pool, type Queryable } from "../../db/pool.js";
 import { isScopedEditionClosed } from "../../lib/edition.js";
 import { occupancyEstimate } from "../logistics/presence.js";
 import { attendeeScheduleAudiencesForUsers, audienceReaches } from "../logistics/schedule.js";
+import { type myQueueStatus, participantQueueStatusesMany } from "../queue/reads.js";
 import {
   type AccreditationCounts,
   buildAccreditationLiveProps,
@@ -44,7 +45,6 @@ import {
   type LiveScannableActivity,
   loadLiveScannableActivities,
   loadScannedCounts,
-  participantQueueStatuses,
   readJudgingWindow,
   scannedKey,
   selectQueueLiveProps,
@@ -64,7 +64,7 @@ import {
  * 3. `selectForDevice` keeps at most `maxConcurrent` of them per device.
  */
 
-type QueueStatus = Awaited<ReturnType<typeof participantQueueStatuses>>[number];
+type QueueStatus = Awaited<ReturnType<typeof myQueueStatus>>[number];
 
 export interface Candidate {
   kind: LiveActivityKind;
@@ -250,11 +250,9 @@ function sharedReads(db: Queryable): SharedReads {
 async function loadQueueSection(ctx: LiveActivityContext, db: Queryable): Promise<void> {
   ctx.judgingWindow = await readJudgingWindow(db);
   if (!ctx.judgingWindow.open) return;
-  // Bounded: only these users, and myQueueStatus only for those with
-  // queue entries (participantQueueStatuses pre-checks).
-  for (const userId of usersAllowed(ctx.users, "queue")) {
-    ctx.queueStatuses.set(userId, await participantQueueStatuses(userId));
-  }
+  // Bounded: only these users, and the status read only for those with queue
+  // entries (the batch pre-checks).
+  ctx.queueStatuses = await participantQueueStatusesMany(usersAllowed(ctx.users, "queue"));
 }
 
 // Staff meals and activities (H25, H26).

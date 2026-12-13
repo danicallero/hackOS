@@ -60,7 +60,33 @@ export async function embedDocumentFont(
 ): Promise<PDFFont> {
   pdf.registerFontkit(fontkit);
   const bytes = await readFile(join(process.cwd(), "assets", "fonts", FONT_FILES[weight]));
+  padSubsetGlyphs(bytes);
   return pdf.embedFont(bytes, { subset: true });
+}
+
+type GlyphSubset = { glyf: Buffer[]; offset: number; _addGlyph(gid: number): number };
+let subsetGlyphsPadded = false;
+
+// @pdf-lib/fontkit writes the short `loca` format (offset / 2) but copies glyphs unpadded, so
+// after an odd-length glyph (Arimo has them) every offset is one byte off and viewers drop those
+// letters while the text stays selectable.
+function padSubsetGlyphs(fontBytes: Uint8Array): void {
+  if (subsetGlyphsPadded) return;
+  subsetGlyphsPadded = true;
+  const subsetter = Object.getPrototypeOf(fontkit.create(fontBytes).createSubset()) as GlyphSubset;
+  const addGlyph = subsetter._addGlyph;
+  subsetter._addGlyph = function (this: GlyphSubset, gid: number): number {
+    const id = addGlyph.call(this, gid);
+    const glyph = this.glyf[id];
+    if (glyph && glyph.length % 2 === 1) {
+      // fontkit bundles its own Buffer; its encoder rejects a Node Buffer.
+      const padded = (glyph.constructor as typeof Buffer).alloc(glyph.length + 1);
+      glyph.copy(padded);
+      this.glyf[id] = padded;
+      this.offset += 1;
+    }
+    return id;
+  };
 }
 
 // A letter or digit without a glyph refuses the document rather than altering a name.

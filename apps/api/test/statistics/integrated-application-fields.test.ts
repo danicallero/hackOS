@@ -92,6 +92,231 @@ describe("application fields integrated into Logistics", () => {
     );
   });
 
+  it("loads all reportable fields in one query with their original aggregations", async () => {
+    const applicant = await createUser();
+    await pool.query(`INSERT INTO event_config (id, event_starts_at)
+      VALUES (1, '2030-06-01T09:00:00Z')
+      ON CONFLICT (id) DO UPDATE SET event_starts_at = EXCLUDED.event_starts_at`);
+    const label = { en: "Field", es: "Campo", gl: "Campo" };
+    const template = [
+      {
+        key: "birth_year",
+        kind: "birth_year",
+        label,
+        statistics: { enabled: true, transformation: "age" },
+      },
+      { key: "score", kind: "number", label, statistics: { enabled: true, aggregation: "sum" } },
+      {
+        key: "skills",
+        kind: "multiselect",
+        label,
+        options: [
+          { value: "a", label },
+          { value: "b", label },
+        ],
+        statistics: { enabled: true },
+      },
+      { key: "opt_in", kind: "checkbox", label, statistics: { enabled: true } },
+    ];
+    const inserted = await pool.query<{ id: number }>(
+      `INSERT INTO applications (name, template) VALUES ($1, $2::jsonb) RETURNING id`,
+      ["Batch test", JSON.stringify(template)],
+    );
+    const applicationId = inserted.rows[0]?.id as number;
+    const formVersionId = await ensureApplicationFormVersion(applicationId);
+    await pool.query(
+      `INSERT INTO application_responses
+      (user_id, application_id, application_form_version_id, status, responses, submitted_at)
+      VALUES ($1, $2, $3, 'review', $4::jsonb, now())`,
+      [
+        applicant,
+        applicationId,
+        formVersionId,
+        JSON.stringify({ birth_year: 2000, score: 7, skills: ["a"], opt_in: true }),
+      ],
+    );
+    const { applicationStats } = await import("../../src/modules/applications/stats.js");
+    const querySpy = vi.spyOn(pool, "query");
+    try {
+      const report = await applicationStats(applicationId);
+      const fields = report.field_distributions as Array<{
+        field: { key: string };
+        buckets: Array<{ value: string; n: number }>;
+      }>;
+      expect(fields.map(({ field, buckets }) => [field.key, buckets])).toEqual([
+        ["birth_year", [{ value: "30", n: 1 }]],
+        ["score", [{ value: "total", n: 7 }]],
+        [
+          "skills",
+          [
+            { value: "a", n: 1 },
+            { value: "b", n: 0 },
+          ],
+        ],
+        [
+          "opt_in",
+          [
+            { value: "true", n: 1 },
+            { value: "false", n: 0 },
+          ],
+        ],
+      ]);
+      expect(
+        querySpy.mock.calls.filter(([sql]) => String(sql).includes("AS f(idx, application_id")),
+      ).toHaveLength(1);
+    } finally {
+      querySpy.mockRestore();
+    }
+  });
+
+  it("aggregates every distribution kind in one statement and matches the single-field histogram", async () => {
+    const [u1, u2, u3, u4] = [
+      await createUser(),
+      await createUser(),
+      await createUser(),
+      await createUser(),
+    ];
+    await pool.query(`INSERT INTO event_config (id, event_starts_at)
+      VALUES (1, '2030-06-01T09:00:00Z')
+      ON CONFLICT (id) DO UPDATE SET event_starts_at = EXCLUDED.event_starts_at`);
+    const uni = await pool.query<{ id: number }>(
+      `INSERT INTO universities (name) VALUES ('UDC') RETURNING id`,
+    );
+    const degree = await pool.query<{ id: number }>(
+      `INSERT INTO university_degrees (name) VALUES ('Informatics') RETURNING id`,
+    );
+    const label = { en: "Field", es: "Campo", gl: "Campo" };
+    const on = { enabled: true };
+    const template = [
+      { key: "age", kind: "birth_year", label, statistics: { ...on, transformation: "age" } },
+      {
+        key: "grad",
+        kind: "number",
+        label,
+        statistics: { ...on, transformation: "study_level", program_years: 4 },
+      },
+      { key: "score", kind: "number", label, statistics: { ...on, aggregation: "average" } },
+      { key: "skills", kind: "multiselect", label, options: [], statistics: on },
+      { key: "uni", kind: "university", label, statistics: on },
+      { key: "deg", kind: "degree", label, statistics: on },
+      { key: "town", kind: "city", label, statistics: on },
+      { key: "ok", kind: "checkbox", label, statistics: on },
+      { key: "diet", kind: "select", label, options: [], statistics: on },
+    ];
+    const { rows } = await pool.query<{ id: number }>(
+      `INSERT INTO applications (name, template) VALUES ('Kinds', $1::jsonb) RETURNING id`,
+      [JSON.stringify(template)],
+    );
+    const applicationId = rows[0]?.id as number;
+    const formVersionId = await ensureApplicationFormVersion(applicationId);
+    const insert = (userId: number, status: string, responses: unknown) =>
+      pool.query(
+        `INSERT INTO application_responses
+           (user_id, application_id, application_form_version_id, status, responses, submitted_at)
+         VALUES ($1, $2, $3, $4, $5::jsonb, now())`,
+        [userId, applicationId, formVersionId, status, JSON.stringify(responses)],
+      );
+    await insert(u1, "confirmed", {
+      age: 2000,
+      grad: "2030",
+      score: 2,
+      skills: ["a", "b"],
+      uni: String(uni.rows[0]?.id),
+      deg: String(degree.rows[0]?.id),
+      town: { city: "Coruna", province: "A Coruna", country: "ES" },
+      ok: true,
+      diet: "vegan",
+    });
+    await insert(u2, "review", {
+      age: "1999-01-15",
+      grad: "2031",
+      score: 4,
+      skills: ["a"],
+      uni: "Other",
+      town: { city: "Vigo" },
+      ok: false,
+      diet: "vegan",
+    });
+    await insert(u3, "draft", { age: 1990, score: 100, skills: ["z"], diet: "none" });
+    await insert(u4, "confirmed", { age: 2001, grad: "oops", skills: "x", diet: "" });
+
+    const { applicationStats } = await import("../../src/modules/applications/stats.js");
+    for (const filter of ["submitted", "confirmed"] as const) {
+      const report = await applicationStats(applicationId, undefined, undefined, filter);
+      const fields = report.field_distributions as Array<{
+        field: { key: string };
+        buckets: Array<{ value: string; n: number }>;
+      }>;
+      expect(fields.map(({ field }) => field.key)).toEqual(template.map(({ key }) => key));
+      for (const { field, buckets } of fields) {
+        const single = await applicationStats(applicationId, field.key, undefined, filter);
+        const histogram = single.field_histogram as { buckets: typeof buckets };
+        expect(histogram.buckets).toEqual(buckets);
+      }
+      if (filter === "submitted") {
+        const byKey = Object.fromEntries(fields.map((f) => [f.field.key, f.buckets]));
+        expect(byKey.age).toEqual([
+          { value: "29", n: 1 },
+          { value: "30", n: 1 },
+          { value: "31", n: 1 },
+        ]);
+        expect(byKey.grad).toEqual([
+          { value: "final_year", n: 1 },
+          { value: "year_3", n: 1 },
+        ]);
+        expect(byKey.score).toEqual([{ value: "average", n: 3 }]);
+        expect(byKey.skills).toEqual([
+          { value: "a", n: 2 },
+          { value: "b", n: 1 },
+        ]);
+        expect(byKey.uni).toEqual([
+          { value: "Other", n: 1 },
+          { value: "UDC", n: 1 },
+        ]);
+        expect(byKey.town).toEqual([
+          { value: "Coruna, A Coruna, ES", n: 1 },
+          { value: "Vigo", n: 1 },
+        ]);
+        expect(byKey.diet).toEqual([{ value: "vegan", n: 2 }]);
+      }
+    }
+  });
+
+  it("compares batched snapshots against individual application statistics", async () => {
+    const user = await createUser();
+    const app1 = await createApplication();
+    const app2 = await createApplication();
+    await createResponse(user, app1, { status: "confirmed" });
+    const { rows } = await pool.query(
+      "SELECT * FROM applications WHERE id = ANY($1::int[]) ORDER BY id",
+      [[app1, app2]],
+    );
+    const { applicationStatsMany, applicationStats, statisticsPanelKeys } = await import(
+      "../../src/modules/applications/stats.js"
+    );
+    const scopes = rows.map((application) => ({
+      application,
+      allowedPanels: statisticsPanelKeys(application.template),
+      participantFilter: "submitted" as const,
+    }));
+    const expected = await Promise.all(
+      scopes.map(({ application, allowedPanels }) =>
+        applicationStats(application.id, undefined, allowedPanels, "submitted", "submitted"),
+      ),
+    );
+    const querySpy = vi.spyOn(pool, "query");
+    try {
+      await applicationStatsMany(scopes.slice(0, 1));
+      const singleCount = querySpy.mock.calls.length;
+      querySpy.mockClear();
+      const actual = await applicationStatsMany(scopes);
+      expect(actual).toEqual(expected);
+      expect(querySpy.mock.calls).toHaveLength(singleCount);
+    } finally {
+      querySpy.mockRestore();
+    }
+  });
+
   it("charts degree answers by catalog name, not the stored id (H13, H54)", async () => {
     const viewer = await createUserWithCapabilities([CAPABILITIES.LOGISTICS_STATS]);
     const applicant = await createUser();

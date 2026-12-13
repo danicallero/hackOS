@@ -1,7 +1,7 @@
 "use client";
 
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,16 +13,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { ResponseRow } from "@/lib/applications";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useLocale } from "@/lib/i18n";
-import { matchesScore, type ScoreComparison } from "./response-filters";
+import type { ScoreComparison } from "./response-filters";
 
+/** H13/H14: matches span the whole filtered set, so the API finds them, not the loaded page. */
 export function ScoreSelection({
-  rows,
+  findMatches,
   onSelect,
   disabled,
 }: {
-  rows: ResponseRow[];
+  findMatches: (comparison: ScoreComparison, threshold: number) => Promise<number[]>;
   onSelect: (ids: Set<string>) => void;
   disabled: boolean;
 }) {
@@ -32,9 +33,28 @@ export function ScoreSelection({
   const [comparison, setComparison] = useState<ScoreComparison>("gt");
   const [threshold, setThreshold] = useState("");
   const valid = threshold.trim() !== "" && Number.isFinite(Number(threshold));
-  const matches = valid
-    ? rows.filter((row) => matchesScore(row.avg_score, comparison, Number(threshold)))
-    : [];
+  const debouncedThreshold = useDebouncedValue(threshold, 300);
+  const [found, setFound] = useState<{ key: string; ids: number[] } | null>(null);
+  const key = `${comparison}:${debouncedThreshold}`;
+  const settled = valid && threshold === debouncedThreshold && found?.key === key;
+  const matches = settled && found ? found.ids : [];
+  useEffect(() => {
+    if (!open || debouncedThreshold.trim() === "" || !Number.isFinite(Number(debouncedThreshold))) {
+      return;
+    }
+    let active = true;
+    findMatches(comparison, Number(debouncedThreshold)).then(
+      (ids) => {
+        if (active) setFound({ key: `${comparison}:${debouncedThreshold}`, ids });
+      },
+      () => {
+        if (active) setFound(null);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [open, comparison, debouncedThreshold, findMatches]);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -42,7 +62,7 @@ export function ScoreSelection({
           type="button"
           aria-label={t("selectByScore")}
           title={t("selectByScore")}
-          disabled={disabled || rows.length === 0}
+          disabled={disabled}
           className="text-muted-foreground hover:text-foreground hover:bg-accent flex size-6 max-md:size-9 items-center justify-center rounded-md disabled:pointer-events-none disabled:opacity-50"
         >
           <CaretDownIcon aria-hidden="true" className="size-3.5" />
@@ -53,8 +73,8 @@ export function ScoreSelection({
           className="space-y-3"
           onSubmit={(event) => {
             event.preventDefault();
-            if (!valid || disabled) return;
-            onSelect(new Set(matches.map((row) => String(row.id))));
+            if (!settled || disabled) return;
+            onSelect(new Set(matches.map(String)));
             setOpen(false);
           }}
         >
@@ -85,7 +105,7 @@ export function ScoreSelection({
             />
           </div>
           <p className="text-sm text-muted-foreground">{t("scoreSelectionScope")}</p>
-          <Button type="submit" className="w-full" disabled={!valid || disabled}>
+          <Button type="submit" className="w-full" disabled={!settled || disabled}>
             {t("selectScoreMatches", { count: matches.length })}
           </Button>
         </form>

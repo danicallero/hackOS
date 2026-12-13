@@ -13,7 +13,11 @@ import { startDomainEventStream, subscribeToServerEvent } from "@/lib/server-eve
  */
 export type HelpResource<T> = ReturnType<typeof useHelpResource<T>>;
 
-export function useHelpResource<T>(path: string | null) {
+export function useHelpResource<T>(
+  path: string | null,
+  /** Reads the value instead of a plain GET of `path`, which stays its identity. */
+  fetcher?: (signal?: AbortSignal) => Promise<T>,
+) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<Error | null>(null);
   // Loading from the first frame, so a screen never flashes an empty state before its first answer.
@@ -26,7 +30,8 @@ export function useHelpResource<T>(path: string | null) {
     setLoading(true);
     try {
       // A stalled request ends in the retryable error state instead of an endless spinner.
-      const result = await apiFetch<T>(path, { signal: AbortSignal.timeout(20_000) });
+      const signal = AbortSignal.timeout(20_000);
+      const result = fetcher ? await fetcher(signal) : await apiFetch<T>(path, { signal });
       if (generation.current !== current) return;
       const serialized = JSON.stringify(result);
       if (serialized !== shown.current) {
@@ -40,7 +45,7 @@ export function useHelpResource<T>(path: string | null) {
     } finally {
       if (generation.current === current) setLoading(false);
     }
-  }, [path]);
+  }, [path, fetcher]);
   useEffect(() => {
     shown.current = null;
     setData(null);

@@ -9,7 +9,7 @@ import { assertFixtureSubjectScope } from "../../lib/fixture-subject-scope.js";
 import { resolveByTicket } from "./accreditation.js";
 import { broadcastForActiveUser } from "./active-broadcast.js";
 import { assertBadgeScanTimestamp, resolveByBadge } from "./badge.js";
-import { loadPersonCard, type PersonCard } from "./cards.js";
+import type { PersonCard } from "./cards.js";
 import { isScannableActivity } from "./scannable.js";
 
 interface ScanResult {
@@ -79,16 +79,27 @@ async function resolveScanSubject(input: ScanInput): Promise<number> {
   return userId;
 }
 
+interface LockedUser {
+  id: number;
+  name: string | null;
+  surname: string | null;
+  food_intolerances: number[] | null;
+  food_intolerance_notes: string | null;
+  notes: string | null;
+  badge_id: string | null;
+  badge_assigned_at: Date | null;
+}
+
 // Serialize with account removal. The badge lookup happened before the
 // transaction, so the row lock/state check is the authoritative decision
 // for a stale or offline scan that races anonymization.
-async function lockScannedUser(client: Db, userId: number, input: ScanInput): Promise<void> {
-  const activeUser = await client.query<{
-    id: number;
-    badge_id: string | null;
-    badge_assigned_at: Date | null;
-  }>(
-    `SELECT id, CASE WHEN badge_event_key = current_edition() THEN badge_id END AS badge_id,
+//
+// The same locked row feeds the person card: it applies the same active,
+// non-anonymized filter loadPersonCard would, so a second read of the user is redundant.
+async function lockScannedUser(client: Db, userId: number, input: ScanInput): Promise<LockedUser> {
+  const activeUser = await client.query<LockedUser>(
+    `SELECT id, name, surname, food_intolerances, food_intolerance_notes, notes,
+            CASE WHEN badge_event_key = current_edition() THEN badge_id END AS badge_id,
             badge_assigned_at FROM users
       WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
       FOR UPDATE`,
@@ -104,33 +115,60 @@ async function lockScannedUser(client: Db, userId: number, input: ScanInput): Pr
     if ((await resolveByTicket(client, input.ticketToken)) !== userId) {
       throw new NotFoundError("Ticket not recognized");
     }
-    return;
+  } else {
+    if (lockedUser.badge_id !== input.badgeId) {
+      throw new AppError(409, "badge_revoked", "This badge has been revoked", {
+        code: ERROR_REASONS.BADGE_REVOKED,
+      });
+    }
+    assertBadgeScanTimestamp(input.scannedAt, lockedUser.badge_assigned_at);
   }
-  if (lockedUser.badge_id !== input.badgeId) {
-    throw new AppError(409, "badge_revoked", "This badge has been revoked", {
-      code: ERROR_REASONS.BADGE_REVOKED,
-    });
-  }
-  assertBadgeScanTimestamp(input.scannedAt, lockedUser.badge_assigned_at);
+  return lockedUser;
 }
 
-async function countScans(client: Db, userId: number, activityId: number): Promise<number> {
-  const count = await client.query(
-    `SELECT count(*)::int AS n FROM activity_logs WHERE user_id = $1 AND activity_id = $2`,
-    [userId, activityId],
-  );
-  return count.rows[0].n as number;
+async function cardOf(client: Db, user: LockedUser): Promise<PersonCard> {
+  const ids = user.food_intolerances ?? [];
+  const labels =
+    ids.length > 0
+      ? await client.query<{ id: number; label: unknown }>(
+          `SELECT id, label FROM food_intolerances WHERE id = ANY($1)`,
+          [ids],
+        )
+      : { rows: [] };
+  return {
+    userId: user.id,
+    name: user.name,
+    surname: user.surname,
+    intolerances: labels.rows.map((x) => ({ id: x.id, label: x.label })),
+    foodIntoleranceNotes: user.food_intolerance_notes,
+    notes: user.notes,
+  };
 }
 
-async function isReplayedScan(client: Db, input: ScanInput): Promise<boolean> {
-  if (!input.sourceDeviceId || !input.sourceScanId) return false;
-  const existing = await client.query(
-    `SELECT 1 FROM activity_logs
-      WHERE source_device_id = $1 AND source_scan_id = $2
-      LIMIT 1`,
-    [input.sourceDeviceId, input.sourceScanId],
+// One read for both: under the (user, activity) advisory lock the replay probe
+// and the count describe the same moment.
+async function scanState(
+  client: Db,
+  input: ScanInput,
+  userId: number,
+  activityId: number,
+): Promise<{ replayed: boolean; count: number }> {
+  const hasSource = Boolean(input.sourceDeviceId && input.sourceScanId);
+  const { rows } = await client.query<{ replayed: boolean; n: number }>(
+    `SELECT ($3::text IS NOT NULL AND $4::text IS NOT NULL AND EXISTS (
+               SELECT 1 FROM activity_logs
+                WHERE source_device_id = $3 AND source_scan_id = $4)) AS replayed,
+            (SELECT count(*)::int FROM activity_logs
+              WHERE user_id = $1 AND activity_id = $2) AS n`,
+    [
+      userId,
+      activityId,
+      hasSource ? input.sourceDeviceId : null,
+      hasSource ? input.sourceScanId : null,
+    ],
   );
-  return Boolean(existing.rows[0]);
+  const row = rows[0]!;
+  return { replayed: row.replayed, count: row.n };
 }
 
 async function insertScanLog(
@@ -183,20 +221,25 @@ export async function activityScan(
   const result = await withTransaction(async (client): Promise<ScanResult> => {
     // Serialize concurrent scans of the same person+activity (H25 concurrency).
     await client.query(`SELECT pg_advisory_xact_lock($1, $2)`, [userId, activityId]);
-    await lockScannedUser(client, userId, input);
+    const lockedUser = await lockScannedUser(client, userId, input);
     if (actorId != null) await assertFixtureSubjectScope(client, actorId, userId);
 
-    const card = await loadPersonCard(client, userId);
+    const card = await cardOf(client, lockedUser);
+    const { replayed, count: timesBefore } = await scanState(client, input, userId, activityId);
 
-    if (await isReplayedScan(client, input)) {
-      const timesEaten = await countScans(client, userId, activityId);
+    if (replayed) {
       return {
         status: 200,
-        body: { registered: true, firstTime: false, repeat: timesEaten > 1, timesEaten, card },
+        body: {
+          registered: true,
+          firstTime: false,
+          repeat: timesBefore > 1,
+          timesEaten: timesBefore,
+          card,
+        },
       };
     }
 
-    const timesBefore = await countScans(client, userId, activityId);
     const firstTime = timesBefore === 0;
 
     if (!firstTime && !input.allowRepeat) {

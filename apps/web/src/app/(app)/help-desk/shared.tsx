@@ -12,15 +12,33 @@ import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import { loadAllPages } from "@/lib/load-all-pages";
 import { expireServerStatePrefix } from "@/lib/server-state";
 import { useCan } from "@/lib/session";
-import type { HelpTopic } from "./model";
+import type { HelperCard, HelpTopic } from "./model";
 
 const expireHelpdesk = () => expireServerStatePrefix(["helpdesk"]);
 
-export function useHelpdesk<T>(key: readonly (string | number)[], path: string, enabled = true) {
+/** The directory is filtered in the browser, so it is read whole, one bounded page at a time. */
+export function loadHelpers(signal?: AbortSignal): Promise<{ helpers: HelperCard[] }> {
+  return loadAllPages((page) =>
+    api
+      .get<{ helpers: HelperCard[]; total: number }>("/api/helpdesk/helpers", {
+        signal,
+        query: page,
+      })
+      .then(({ helpers, total }) => ({ items: helpers, total })),
+  ).then((helpers) => ({ helpers }));
+}
+
+export function useHelpdesk<T>(
+  key: readonly (string | number)[],
+  path: string,
+  enabled = true,
+  load?: (signal?: AbortSignal) => Promise<T>,
+) {
   const resource = useLiveQuery(
-    (signal) => api.get<T>(path, { signal }),
+    (signal) => (load ? load(signal) : api.get<T>(path, { signal })),
     domainScope(SSE_TOPICS.HELPDESK),
     [EVENTS.DOMAIN_CHANGED, EVENTS.HELPDESK_REQUEST_CHANGED],
     {

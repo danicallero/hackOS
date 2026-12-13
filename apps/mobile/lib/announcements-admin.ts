@@ -1,4 +1,5 @@
 import { apiFetch } from "./api";
+import type { Page } from "./use-infinite-list";
 
 export type AnnouncementChannel = "in_app" | "email" | "push";
 export const ANNOUNCEMENT_CHANNELS: AnnouncementChannel[] = ["in_app", "email", "push"];
@@ -47,9 +48,14 @@ export type { AnnouncementInput } from "@hackos/shared/announcement-form";
 
 import type { AnnouncementInput } from "@hackos/shared/announcement-form";
 
-export async function fetchAdminAnnouncements(): Promise<AdminAnnouncement[]> {
-  const response = await apiFetch<{ items: AdminAnnouncement[] }>("/api/announcements");
-  return response.items;
+export async function fetchAdminAnnouncements(
+  offset: number,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<Page<AdminAnnouncement>> {
+  return apiFetch<Page<AdminAnnouncement>>(`/api/announcements?limit=${limit}&offset=${offset}`, {
+    signal,
+  });
 }
 
 export async function fetchAnnouncement(id: number): Promise<AdminAnnouncement> {

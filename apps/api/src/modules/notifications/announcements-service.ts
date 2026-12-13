@@ -1,8 +1,13 @@
 import type { Queryable } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { BadRequestError, NotFoundError } from "../../lib/errors.js";
-import { assertFixtureSubjectScope, isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
+import {
+  assertFixtureSubjectScope,
+  fixtureSubjectScopeErrors,
+  isSyntheticOperator,
+} from "../../lib/fixture-subject-scope.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
+import { type OptionalPage, pageClause } from "../../lib/pagination.js";
 import { type NotificationChannel, notifyMany } from "./service.js";
 import type { Language } from "./translate/index.js";
 
@@ -250,8 +255,17 @@ async function replaceAnnouncementRecipients(
       [ids],
     );
     if (rows.length !== ids.length) throw new NotFoundError("Recipient user not found");
+    const scopeErrors =
+      actorId == null
+        ? new Map()
+        : await fixtureSubjectScopeErrors(
+            db,
+            actorId,
+            rows.map((row) => row.id),
+          );
     for (const row of rows) {
-      if (actorId != null) await assertFixtureSubjectScope(db, actorId, Number(row.id));
+      const error = scopeErrors.get(row.id);
+      if (error) throw error;
       if (row.is_test_account !== fixtureMarker) {
         throw new NotFoundError("Recipient user not found");
       }
@@ -548,20 +562,25 @@ export async function getAnnouncement(
 
 export async function listAnnouncementsAdmin(
   db: Queryable,
+  page: OptionalPage,
   actorId?: number,
-): Promise<Announcement[]> {
+): Promise<{ items: Announcement[]; total?: number }> {
   const fixtureMarkerSql = announcementFixtureMarkerSql();
+  const params: unknown[] = actorId == null ? [] : [await isSyntheticOperator(db, actorId)];
   const markerClause = actorId == null ? "" : ` AND ${fixtureMarkerSql} = $1`;
-  const params = actorId == null ? [] : [await isSyntheticOperator(db, actorId)];
+  const filter = `FROM announcements a
+       LEFT JOIN users author ON author.id = a.author_id
+      WHERE a.event_key = current_edition()${markerClause}`;
+  const countParams = [...params];
   // Scoped to the viewed edition (multi-edition plan).
   const { rows } = await db.query(
-    `SELECT a.* FROM announcements a
-       LEFT JOIN users author ON author.id = a.author_id
-      WHERE a.event_key = current_edition()${markerClause}
-      ORDER BY a.created_at DESC`,
+    `SELECT a.* ${filter}
+      ORDER BY a.created_at DESC, a.id DESC ${pageClause(page, params)}`,
     params,
   );
-  return rows;
+  if (page.limit === undefined) return { items: rows };
+  const { rows: counted } = await db.query(`SELECT count(*)::int AS total ${filter}`, countParams);
+  return { items: rows, total: counted[0].total as number };
 }
 
 /**
@@ -614,58 +633,6 @@ export async function markAnnouncementRead(
   );
 }
 
-/**
- * Resolves who an announcement reaches: an explicit recipient list wins if
- * set; otherwise current holders of selected roles, optionally narrowed by
- * declared food intolerances; otherwise everyone.
- */
-async function resolveRecipients(
-  db: Queryable,
-  announcement: Pick<Announcement, "id" | "role_ids" | "intolerance_ids" | "author_id">,
-): Promise<Array<{ id: number; language: string | null }>> {
-  const fixtureMarker = await announcementFixtureMarker(
-    db,
-    announcement.author_id,
-    announcement.id,
-  );
-  const targeted = await getAnnouncementRecipientIds(db, announcement.id);
-  if (targeted.length > 0) {
-    const { rows } = await db.query(
-      `SELECT id, language FROM users
-        WHERE id = ANY($1::int[])
-          AND account_state = 'active' AND anonymized_at IS NULL
-          AND is_test_account = $2`,
-      [targeted, fixtureMarker],
-    );
-    return rows as Array<{ id: number; language: string | null }>;
-  }
-
-  if (announcement.role_ids.length === 0 && announcement.intolerance_ids.length === 0) {
-    const { rows } = await db.query(
-      `SELECT id, language FROM users
-        WHERE account_state = 'active' AND anonymized_at IS NULL
-          AND is_test_account = $1`,
-      [fixtureMarker],
-    );
-    return rows as Array<{ id: number; language: string | null }>;
-  }
-
-  const { rows } = await db.query(
-    `SELECT DISTINCT u.id, u.language
-     FROM users u
-     LEFT JOIN user_roles ur ON ur.user_id = u.id
-       AND (ur.event_key IS NULL
-            OR ur.event_key = (SELECT an.event_key FROM announcements an WHERE an.id = $4))
-     LEFT JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
-     WHERE u.account_state = 'active' AND u.anonymized_at IS NULL
-       AND u.is_test_account = $3
-       AND ($1::int[] = '{}'::int[] OR r.id = ANY($1::int[]))
-       AND ($2::int[] = '{}'::int[] OR u.food_intolerances && $2::int[])`,
-    [announcement.role_ids, announcement.intolerance_ids, fixtureMarker, announcement.id],
-  );
-  return rows as Array<{ id: number; language: string | null }>;
-}
-
 function translatedContent(
   announcement: Announcement,
   language: string | null,
@@ -700,23 +667,50 @@ function translatedContent(
  * (e.g. the create route returning it as the response body) see the marker
  * without a re-read.
  */
-export async function fanOutAnnouncement(db: Queryable, announcement: Announcement): Promise<void> {
-  if (!announcement.notify_users) return;
-  const fixtureMarker = await announcementFixtureMarker(
-    db,
-    announcement.author_id,
-    announcement.id,
+export async function fanOutAnnouncements(
+  db: Queryable,
+  announcements: Announcement[],
+): Promise<void> {
+  const active = announcements.filter((announcement) => announcement.notify_users);
+  if (!active.length) return;
+  const { rows } = await db.query<{
+    announcement_id: number;
+    fixture_marker: boolean;
+    id: number;
+    language: string | null;
+  }>(
+    `WITH selected AS (
+       SELECT a.id, a.event_key, a.role_ids, a.intolerance_ids,
+              ${announcementFixtureMarkerSql()} AS fixture_marker,
+              EXISTS (SELECT 1 FROM announcement_recipients ar WHERE ar.announcement_id = a.id) AS targeted
+         FROM announcements a LEFT JOIN users author ON author.id = a.author_id
+        WHERE a.id = ANY($1::int[])
+     )
+     SELECT a.id AS announcement_id, a.fixture_marker, u.id, u.language
+       FROM selected a JOIN users u ON u.is_test_account = a.fixture_marker
+      WHERE u.account_state = 'active' AND u.anonymized_at IS NULL
+        AND (
+          (a.targeted AND EXISTS (SELECT 1 FROM announcement_recipients ar WHERE ar.announcement_id = a.id AND ar.user_id = u.id))
+          OR (NOT a.targeted
+              AND (a.role_ids = '{}'::int[] OR EXISTS (
+                SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
+                 WHERE ur.user_id = u.id AND r.id = ANY(a.role_ids)
+                   AND (ur.event_key IS NULL OR ur.event_key = a.event_key)))
+              AND (a.intolerance_ids = '{}'::int[] OR u.food_intolerances && a.intolerance_ids))
+        )`,
+    [active.map((announcement) => announcement.id)],
   );
-  const recipients = await resolveRecipients(db, announcement);
+  const byId = new Map(active.map((announcement) => [announcement.id, announcement]));
   await notifyMany(
     db,
-    recipients.map((recipient) => {
+    rows.map((recipient) => {
+      const announcement = byId.get(recipient.announcement_id) as Announcement;
       const content = translatedContent(announcement, recipient.language);
       return {
         userId: recipient.id,
         category: "announcements",
         channels: announcement.channels,
-        fixtureMarker,
+        fixtureMarker: recipient.fixture_marker,
         payload: {
           template: "generic",
           subject: content.title,
@@ -726,11 +720,18 @@ export async function fanOutAnnouncement(db: Queryable, announcement: Announceme
       };
     }),
   );
-  const { rows } = await db.query(
-    `UPDATE announcements SET fanned_out_at = now() WHERE id = $1 RETURNING fanned_out_at`,
-    [announcement.id],
+  const updated = await db.query<{ id: number; fanned_out_at: string }>(
+    `UPDATE announcements SET fanned_out_at = now() WHERE id = ANY($1::int[]) RETURNING id, fanned_out_at`,
+    [active.map((announcement) => announcement.id)],
   );
-  announcement.fanned_out_at = rows[0].fanned_out_at;
+  for (const row of updated.rows) {
+    const announcement = byId.get(row.id);
+    if (announcement) announcement.fanned_out_at = row.fanned_out_at;
+  }
+}
+
+export async function fanOutAnnouncement(db: Queryable, announcement: Announcement): Promise<void> {
+  return fanOutAnnouncements(db, [announcement]);
 }
 
 /** Currently-visible now AND not yet fanned out — used both at create-time (immediate visibility) and by the publisher poll (timed reveal). */

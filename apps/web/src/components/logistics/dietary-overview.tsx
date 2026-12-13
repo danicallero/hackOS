@@ -10,6 +10,7 @@ import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
+import { loadAllPages } from "@/lib/load-all-pages";
 import { RSVP_KINDS, type RsvpKind } from "@/lib/rsvp";
 import { normalizeSearchText } from "@/lib/search-text";
 import { cn } from "@/lib/utils";
@@ -45,6 +46,21 @@ const KIND_LABEL = {
   staff: "rsvpKindStaff",
 } as const;
 
+/** Totals come from the first page; later pages only add entries. */
+async function loadDietaryOverview(signal: AbortSignal): Promise<DietaryOverviewData> {
+  let first: DietaryOverviewData | null = null;
+  const entries = await loadAllPages(async (page) => {
+    const res = await api.get<DietaryOverviewData & { total: number }>("/api/logistics/dietary", {
+      signal,
+      query: page,
+    });
+    first ??= res;
+    return { items: res.entries, total: res.total };
+  });
+  if (!first) throw new Error("Dietary overview returned no page");
+  return { ...(first as DietaryOverviewData), entries };
+}
+
 const label = (l: Label, language: string) =>
   l[language] ?? l.en ?? l.es ?? Object.values(l)[0] ?? "";
 
@@ -60,9 +76,7 @@ const matches = (entry: Entry, selection: Selection | null) =>
  */
 export function DietaryOverview() {
   const { t, language } = useLocale();
-  const data = useServerResource(["logistics", "dietary"], (signal) =>
-    api.get<DietaryOverviewData>("/api/logistics/dietary", { signal }),
-  );
+  const data = useServerResource(["logistics", "dietary"], loadDietaryOverview);
   const [kind, setKind] = useState<RsvpKind | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [query, setQuery] = useState("");

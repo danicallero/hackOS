@@ -1,5 +1,6 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
+import { responsesApiJson } from "./responses-stub";
 
 // H11: exiting a section has an explicit pointer target and keyboard alternative.
 for (const width of [1440, 393]) {
@@ -57,8 +58,8 @@ for (const width of [1440, 393]) {
                   current_form_version: 1,
                   has_confirmed_responses: false,
                 }
-              : path === "/api/applications/1/responses"
-                ? { responses: [] }
+              : path.startsWith("/api/applications/1/responses")
+                ? responsesApiJson(new URL(route.request().url()), [])
                 : {};
       await route.fulfill({ json: data });
     });

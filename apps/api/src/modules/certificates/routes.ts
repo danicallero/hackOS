@@ -9,6 +9,7 @@ import { ForbiddenError, TooManyRequestsError } from "../../lib/errors.js";
 import { assertFixtureSubjectScope } from "../../lib/fixture-subject-scope.js";
 import { contentDisposition } from "../../lib/http-headers.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
+import { optionalPageQuery } from "../../lib/pagination.js";
 import { consumeRateLimit } from "../../lib/rate-limit.js";
 import { routeAccessOption as routeAccess } from "../../lib/route-policy.js";
 import { presenceTimeline } from "../logistics/presence.js";
@@ -18,13 +19,15 @@ import {
   availableCertificateTypes,
   certificateIdByCode,
   certificateOwner,
-  certificateParticipants,
+  certificateParticipantsPage,
   eligibilityFor,
   exportCertificateParticipants,
   issueForSelf,
   issueForStaff,
   issueInBulk,
   listForUser,
+  PARTICIPANT_SORTS,
+  PARTICIPANT_STATUSES,
   readSettings,
   renderCertificate,
   revokeCertificate,
@@ -144,10 +147,27 @@ export function registerCertificateRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Attendance certificate review roster",
         description:
-          "Event attendees with university, secured attendance, automatic eligibility, review candidacy and the awarded hours. Raw scans are preserved (#1083).",
-        querystring: z.object({ universityId: z.coerce.number().int().positive().optional() }),
+          "Event attendees with university, secured attendance, automatic eligibility, review candidacy and the awarded hours. Raw scans are preserved. Default order is surname, name, id. Optional filters: `universityId`, `q` (words matched against name, surname and university, accent-insensitive) and `status` (`review` awaiting review, `approved` eligible, `participated` with attendance or an award, `all`). `sort` (`name`, `university`, `measured`, `certified`) with `dir` reorders, ties keeping the default order. Without `limit` every matching attendee is returned; with `limit` (1-200) and `offset` the response is one page and adds `total`, the size of the set after all filters, and `counts`, the attendees per status after `universityId` and `q`, and `universities`, every university on the roster for the picker (#1083).",
+        querystring: z.object({
+          universityId: z.coerce.number().int().positive().optional(),
+          q: z.string().trim().max(100).optional(),
+          status: z.enum(PARTICIPANT_STATUSES).optional(),
+          sort: z.enum(PARTICIPANT_SORTS).optional(),
+          dir: z.enum(["asc", "desc"]).optional(),
+          ...optionalPageQuery,
+        }),
         response: {
           200: z.object({
+            total: z.number().optional(),
+            universities: z.array(z.object({ id: z.number(), name: z.string() })).optional(),
+            counts: z
+              .object({
+                review: z.number(),
+                approved: z.number(),
+                participated: z.number(),
+                all: z.number(),
+              })
+              .optional(),
             items: z.array(
               z.object({
                 userId: z.number(),
@@ -162,9 +182,15 @@ export function registerCertificateRoutes(app: FastifyInstance): void {
         },
       },
     },
-    async (req) => ({
-      items: await certificateParticipants(req.userId as number, req.query.universityId),
-    }),
+    async (req) => {
+      const { limit, offset, ...filters } = req.query;
+      const { items, total, counts, universities } = await certificateParticipantsPage(
+        req.userId as number,
+        filters,
+        { limit, offset },
+      );
+      return limit === undefined ? { items } : { items, total, counts, universities };
+    },
   );
 
   r.get(

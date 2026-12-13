@@ -21,7 +21,7 @@ import { useSessionContext } from "@/lib/session";
 import type { HelperCard } from "../model";
 import { scheduleDays } from "../schedule";
 import { useDayLabel, useIntervalLabel } from "../schedule-view";
-import { RolePill, useHelpdesk } from "../shared";
+import { loadHelpers, RolePill, useHelpdesk } from "../shared";
 
 const NOW_FILTERS = {
   all: "helpDeskFilterAll",
@@ -53,6 +53,7 @@ export default function HelpdeskPage() {
     ["helpers"],
     "/api/helpdesk/helpers",
     allowed,
+    loadHelpers,
   );
   if (!allowed) return <AccessDenied ask={t("noAccessTitle")} />;
   const all = helpers.data?.helpers ?? [];

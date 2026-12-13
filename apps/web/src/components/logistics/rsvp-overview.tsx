@@ -11,6 +11,7 @@ import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import { loadAllPages } from "@/lib/load-all-pages";
 import { logisticsApi, resolveScheduleText } from "@/lib/logistics";
 import type { RsvpPerson, RsvpSummary } from "@/lib/rsvp";
 import { cn } from "@/lib/utils";
@@ -168,9 +169,14 @@ function Dietary({ summary }: { summary: RsvpSummary }) {
 function People({ summary }: { summary: RsvpSummary }) {
   const { t } = useLocale();
   const people = useServerResource(["logistics", "rsvp-people", summary.activityId], (signal) =>
-    api.get<{ people: RsvpPerson[] }>(`/api/logistics/rsvps/${summary.activityId}/people`, {
-      signal,
-    }),
+    loadAllPages((page) =>
+      api
+        .get<{ people: RsvpPerson[]; total: number }>(
+          `/api/logistics/rsvps/${summary.activityId}/people`,
+          { signal, query: page },
+        )
+        .then(({ people, total }) => ({ items: people, total })),
+    ).then((list) => ({ people: list })),
   );
   const [filter, setFilter] = useState<Answer>("yes");
   if (people.error && !people.data)

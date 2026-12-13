@@ -443,4 +443,32 @@ describe("GitHub activity for project staff (H18)", () => {
     });
     expect(denied.statusCode).toBe(403);
   });
+
+  it("pages the team list on request and keeps the unpaged shape", async () => {
+    const server = await getApp();
+    const reader = await createUserWithCapabilities(["projects:read"]);
+    const repoIds: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const repoId = await project(`Team ${i}`);
+      await link(repoId, 100 + i);
+      repoIds.push(repoId);
+    }
+    const get = (query = "") =>
+      server.inject({
+        method: "GET",
+        url: `/api/projects/github-activity${query}`,
+        headers: asUser(reader),
+      });
+    const unpaged = await get();
+    expect(Object.keys(unpaged.json())).toEqual(["teams"]);
+    expect(unpaged.json().teams.map((t: { repoId: number }) => t.repoId)).toEqual(repoIds);
+    const seen: number[] = [];
+    for (const offset of [0, 2, 4]) {
+      const page = await get(`?limit=2&offset=${offset}`);
+      expect(page.json().total).toBe(5);
+      seen.push(...page.json().teams.map((t: { repoId: number }) => t.repoId));
+    }
+    expect(seen).toEqual(repoIds);
+    expect((await get("?limit=500")).statusCode).toBe(400);
+  });
 });

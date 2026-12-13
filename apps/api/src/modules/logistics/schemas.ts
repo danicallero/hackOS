@@ -2,6 +2,7 @@ import { ACTIVITY_KINDS } from "@hackos/shared/activity-kinds";
 import { ATTENDANCE_KINDS } from "@hackos/shared/onboarding";
 import { LEGACY_SCHEDULE_AUDIENCES } from "@hackos/shared/schedule-form";
 import { z } from "zod";
+import { optionalPageQuery } from "../../lib/pagination.js";
 import { PERSON_FIELDS } from "./people.js";
 
 export const idParamSchema = z.object({ id: z.coerce.number().int().positive() });
@@ -101,6 +102,13 @@ export const hoursExportQuery = z.object({
 export const userHoursExportQuery = z.object({
   format: z.enum(["reduced", "full"]).default("full"),
 });
+
+export const logisticsPeopleQuery = z.object({
+  q: z.string().trim().max(200).optional(),
+  ...optionalPageQuery,
+});
+
+export const presenceListQuery = z.object(optionalPageQuery);
 
 export const scanLogQuery = z.object({
   staffId: z.coerce.number().int().positive().optional(),

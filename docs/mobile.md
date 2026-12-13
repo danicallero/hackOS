@@ -44,6 +44,8 @@ once it scrolls away (`FloatingTitle`, as the company and project pages), a sing
 (symbol, state, queue position, and the moment only while the history has one entry), and
 open sections with hairlines (Location, Challenge, Categories, People, History) in the label ink instead of cards. The request creator is the activity creator's rising card (`HelpFormCard`, transparent-modal route `help-desk/new-request`). Live and closed requests are separate sections.
 
+**Long lists (H50, H63, H65, H66).** Announcement management, the helpers directory and the helper inbox load 50 rows at a time as the list nears its end (`lib/use-infinite-list.ts`); refreshing re-reads every loaded row, and an API that sends no `total` is taken as the whole list. Directory search is answered by the server. The API has no role, multi-category, status, challenge or order parameters, so choosing one of those (or grouping by challenge) loads every page before filtering. Directory filter options are the roles and categories of the rows seen so far.
+
 **Profile and RSVP layout.** Standalone profiles, Help desk requests and Account settings
 open above the tabs and use the screen's own safe area. Helper affiliations already represented by a linked company
 are shown once. The next-entry dietary/RSVP sheet keeps its title and actions
@@ -2008,7 +2010,7 @@ Closed; eligible helpers default to
 the Help view, which merges every claimed or resolved request of the edition
 (`inbox?scope=team`, whoever claimed it) and the open queue (`inbox?scope=open`)
 into four collapsible sections: **Claimed by you** (`claim.helper.userId ===
-me.id`), **Claimed by others** (claimed by other helpers), **Available**
+me.id`), **Claimed** (claimed by other helpers), **Available**
 (`open`) and **Closed** (`resolved` / `cancelled`). Tapping any section heading
 (`GroupHeader` / `HelpGroup`) animates its rows open or closed while keeping its
 count visible (dividers appear between rows only, not above the first row);

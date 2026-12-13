@@ -107,12 +107,16 @@ Changing a password verifies the current credential in Better Auth, then revokes
 all existing sessions and creates a replacement for the browser making the
 request; the password and its hash are never included in audit data. Email
 invitation listing retains terminal expired, used, and withdrawn records, including
-the redeemed account and timestamp for used invitations, and the
+the redeemed account and timestamp for used invitations (`GET /api/invites`
+returns a plain array without `limit`, `{ items, total }` with `limit`/`offset`;
+`GET /api/invites/directory` pages emails and reusable links together with
+`status`, `q`, `sort`/`dir` and per-status `counts`), and the
 hierarchical role model is a global reorderable role hierarchy with a tri-state
 (ALLOW/DENY/INHERIT) per capability, resolved over each user's own assigned
 roles, plus the `ADMIN_ALL` wildcard's "at least one active holder" invariant
-(`role-authority.ts`, replacing the retired `permission-graph.ts`). Account
-removal (H54) branches to hard
+(`role-authority.ts`, replacing the retired `permission-graph.ts`). Role catalog reads
+load capabilities and members in batches while keeping edition and active-account
+filters. Account removal (H54) branches to hard
 delete or irreversible migration to a random `anonymous_participants` subject
 depending on canonical accreditation. Legacy door/activity/badge references
 without accreditation are integrity warnings, not an automatic retention rule.
@@ -249,6 +253,19 @@ wave re-activates the latest wave that still has pending decisions, and starts a
 to the active wave if none is given. Single-form statistics include pending acceptances,
 rejections and waitlist decisions by wave in the overview, alongside the full status totals.
 
+**Certificate lists (H53).** `GET /api/certificates/participants` and `/issued` filter (`q`, `status`, `universityId`/`guestsOnly`) and sort (`sort`, `dir`) on the server; with `limit` the participants roster also returns `total`, per-status `counts` and the `universities` list. Without `limit` the response is unchanged.
+
+**Paged response list (H13, H14).** `GET /api/applications/:id/responses` returns every
+matching response unless `limit` (1-200) is sent; then it returns that page by `offset`
+plus `total` for the same filters. Optional filters: `ids`, `status`/`statuses`, `search`
+(`include_review_notes`), `wave`, `dietary`, `my_review`, `answers`, `score_op`/`score`; optional
+`sort`/`dir` with an id tiebreaker. `GET .../responses/counts` returns totals per status, answer
+facet and outbox wave for the same filters, and `GET .../responses/ids` the ids of the whole
+filtered set in sort order (select-all, export, prev/next). The web review tab reads pages of
+50 and never loads the full list. Decision pool, late-grant, candidate, per-user and form lists
+stay unpaged: they are bounded by waves, manual permits, a 20-row cap, one user's forms
+and the edition's forms.
+
 **Late submission permits (H10, H12).** Staff with `applications:decide` let an
 existing account with no response, or only a draft, submit one form outside its
 window (`GET/PUT/DELETE /api/applications/:id/late-grants[/:userId]`, plus
@@ -270,7 +287,7 @@ responses to `waitlist_internal`, an unsent decision like accept/reject: the
 applicant still sees `review`. `POST /api/applications/:id/send-decisions`
 (`include_accepted` default on, `include_rejected` and `include_waitlisted`
 default off) and `send-decision` turn it into `waitlist` and notify the
-applicant (`application.waitlisted`). Staff decide a waitlisted response with the
+applicant (`application.waitlisted`). The staff response list identifies whether each waitlisted response joined directly or was communicated by staff, using the recorded transition; missing history leaves the origin unknown. Staff decide a waitlisted response with the
 normal `decide` once a place frees up. `POST /api/applications/:id/response/withdraw`
 lets the applicant leave the waitlist; it ends as `declined` (audit action
 `waitlist_withdrawn`), so staff can still re-accept it. The exit also stamps
@@ -358,7 +375,7 @@ responses with multiple matching fields (#846).
 A "project" is a `repos` row; "team" is the set of `submissions (repo_id,
 user_id)` rows (`invited`/`active`/`declined`) — there is no `teams` table.
 Challenge intent is stored in `project_challenges`; submitted answers are
-immutable snapshots tied to a `project_form_versions` row. Public gallery,
+immutable snapshots tied to a `project_form_versions` row. `GET /api/repos` accepts optional paging, `q`, `submission`, `challengeId`, `memberIds` and `sort`/`dir`; see `docs/projects.md`. Public gallery,
 uploads and winner publication are under `/api/public/projects` and
 `/api/challenges/:id/winners/*`. Full
 detail: [`projects.md`](./projects.md).
@@ -586,7 +603,8 @@ Also owns the **judge roster** (`/api/enterprises/:id/judges`,
 rows, managed by a `queue:admin`/`sponsors:manage` administrator or the
 enterprise's own representatives (the `enterprise-judge-manage` contextual
 policy) and never by the roster judges themselves. The candidate pool is
-deliberately every account — enterprises may bring outside judges — and adding
+deliberately every account — enterprises may bring outside judges (searchable with
+`q`; optional `limit`/`offset` return a page plus `total`) — and adding
 one is silent: no invitation or consent step, the judge simply finds the
 judging workspace on their next login. Roster membership is what grants
 judging access to the enterprise's challenges and rooms (see `queue` above);
