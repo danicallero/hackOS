@@ -595,7 +595,7 @@ export function ReviewModal({
   const copyResponseLink = () => {
     const tab =
       response.status === "review" || response.status === "waitlist"
-        ? "review"
+        ? response.status
         : response.status.endsWith("_internal")
           ? "outbox"
           : "sent";

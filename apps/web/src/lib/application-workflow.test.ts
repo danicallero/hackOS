@@ -38,6 +38,7 @@ describe("application capability workspaces", () => {
   it("never gives publication workspaces to a reviewer without decision capability", () => {
     expect(availableApplicationWorkspaces({ manage: false, review: true, decide: false })).toEqual([
       "review",
+      "waitlist",
     ]);
   });
 
@@ -45,6 +46,7 @@ describe("application capability workspaces", () => {
     expect(availableApplicationWorkspaces({ manage: true, review: true, decide: true })).toEqual([
       "builder",
       "review",
+      "waitlist",
       "outbox",
       "sent",
     ]);
@@ -82,9 +84,10 @@ describe("application lifecycle presentation", () => {
     expect(applicationStatusLabel("accepted", translate)).toBe("acceptanceSent");
   });
 
-  it("keeps waitlisted responses in the review workspace, where a freed place is decided", () => {
+  it("separates waitlisted responses from review", () => {
     const withWaitlist = [...rows, row(7, "waitlist")];
-    expect(rowsForWorkspace(withWaitlist, "review").map((item) => item.id)).toEqual([1, 7]);
+    expect(rowsForWorkspace(withWaitlist, "review").map((item) => item.id)).toEqual([1]);
+    expect(rowsForWorkspace(withWaitlist, "waitlist").map((item) => item.id)).toEqual([7]);
     expect(rowsForWorkspace(withWaitlist, "sent").map((item) => item.id)).not.toContain(7);
     expect(applicationStatusLabel("waitlist", translate)).toBe("waitlist");
   });

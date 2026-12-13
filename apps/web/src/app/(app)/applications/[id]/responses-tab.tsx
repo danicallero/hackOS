@@ -536,7 +536,7 @@ export function ResponsesTab({
             >
               {t("tableResultCount", { count: rows.length })}
             </span>
-            {workspace === "review" && canDecide && responsesData && (
+            {(workspace === "review" || workspace === "waitlist") && canDecide && responsesData && (
               <span className="text-muted-foreground text-xs">
                 {t("reviewActiveDecisionWave", { wave: activeWave })}
               </span>
@@ -758,7 +758,7 @@ export function ResponsesTab({
           <ActionGroup className="ml-auto justify-end">
             {/* Primary action per workspace (decide / send / resend). Everything
                 else lives under "More" to keep the bar uncluttered. */}
-            {workspace === "review" && (
+            {(workspace === "review" || workspace === "waitlist") && (
               <DropdownMenu open={decideOpen} onOpenChange={setDecideOpen} dir="ltr">
                 <DropdownMenuTrigger asChild>
                   <Button size="sm" variant="outline" disabled={batchBusy}>
@@ -768,7 +768,11 @@ export function ResponsesTab({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" style={{ direction: "ltr" }}>
                   <DecisionChoiceItems
-                    choices={["accepted", "rejected", "rejected_resubmit", "waitlist"]}
+                    choices={
+                      workspace === "review"
+                        ? ["accepted", "rejected", "rejected_resubmit", "waitlist"]
+                        : ["accepted", "rejected", "rejected_resubmit"]
+                    }
                     waves={{ active: activeWave, all: waves }}
                     onClose={() => setDecideOpen(false)}
                     onChoose={(choice, destination) => {
