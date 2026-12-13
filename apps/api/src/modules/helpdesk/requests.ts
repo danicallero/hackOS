@@ -7,7 +7,7 @@ import { afterCommit } from "../../lib/after-commit.js";
 import { audit } from "../../lib/audit.js";
 import { isUniqueViolation } from "../../lib/db-errors.js";
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
-import { type OptionalPage, pageClause } from "../../lib/pagination.js";
+import { type OptionalPage, pageClause, UNPAGED } from "../../lib/pagination.js";
 import { broadcast } from "../../lib/sse.js";
 import { type DirectoryEntry, visibleDirectoryEntries } from "../directory/service.js";
 import { hasEventAccess } from "../identity/role.js";
@@ -350,7 +350,7 @@ export async function listMyRequests(userId: number): Promise<HelpRequestView[]>
 export async function listInbox(
   userId: number,
   scope: "open" | "mine" | "team",
-  page: OptionalPage = { offset: 0 },
+  page: OptionalPage = UNPAGED,
 ): Promise<{ requests: HelpRequestView[]; total: number }> {
   if (!(await isEligibleHelper(pool, userId))) {
     throw new ForbiddenError("Only mentors, sponsor representatives and staff can offer help", {

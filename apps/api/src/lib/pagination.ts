@@ -14,6 +14,8 @@ export const optionalPageQuery = {
 
 export type OptionalPage = { limit?: number | undefined; offset: number };
 
+export const UNPAGED: OptionalPage = Object.freeze({ offset: 0 });
+
 /** `LIMIT`/`OFFSET` suffix for a parameterized query; empty when unpaged. */
 export function pageClause(page: OptionalPage, params: unknown[]): string {
   if (page.limit === undefined) return "";

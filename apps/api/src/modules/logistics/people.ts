@@ -1,7 +1,7 @@
 import { pool } from "../../db/pool.js";
 import { fixtureReadFilter } from "../../lib/fixture-subject-scope.js";
 import { likeContains, likeTokens, matchesAllTokens } from "../../lib/like.js";
-import { type OptionalPage, pageClause } from "../../lib/pagination.js";
+import { type OptionalPage, pageClause, UNPAGED } from "../../lib/pagination.js";
 
 // ── H22/H23: unified person lookup ─────────────────────────────────────────
 
@@ -146,7 +146,7 @@ export interface RosterEntry {
  */
 export async function listPeople(
   actorId: number | undefined,
-  opts: { q?: string; page: OptionalPage } = { page: { offset: 0 } },
+  opts: { q?: string; page: OptionalPage } = { page: UNPAGED },
 ): Promise<{ items: RosterEntry[]; total?: number }> {
   const fixtureFilter = await fixtureReadFilter(pool, actorId, "u");
   const params: unknown[] = [];
