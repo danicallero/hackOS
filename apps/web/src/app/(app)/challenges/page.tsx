@@ -8,27 +8,44 @@ import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
+import { ContextualError } from "@/components/common/contextual-error";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { RevealCell, VisibilityBadge } from "@/components/common/publication-status";
+import { type SponsorPage, SponsorPageSettings } from "@/components/common/sponsor-page-settings";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { Button } from "@/components/ui/button";
+import { useViewedEditionKey } from "@/hooks/use-editions";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { api, isNotFoundError } from "@/lib/api";
+import { ApiError, api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import {
   type Challenge,
   canAccessSponsorWorkspace,
+  type SharedChallenge,
   textForDisplay,
   textForSearch,
 } from "@/lib/challenges";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { challengesResource, fetchListResource } from "@/lib/list-resources";
+import { writeServerState } from "@/lib/server-state";
 import { useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
 
-function buildColumns(t: Translate): Column<Challenge>[] {
+type ChallengeRow = Pick<
+  Challenge,
+  "id" | "title" | "description" | "criteria" | "prizes" | "enterprise_name" | "available_from"
+> & {
+  /** Absent on another company's challenge (H71). */
+  visibility?: Challenge["visibility"];
+};
+
+function prizeNames(challenge: ChallengeRow): string {
+  return (challenge.prizes ?? []).map((prize) => prize.name).join(", ");
+}
+
+function buildColumns(t: Translate): Column<ChallengeRow>[] {
   return [
     {
       id: "title",
@@ -48,16 +65,34 @@ function buildColumns(t: Translate): Column<Challenge>[] {
         ),
     },
     {
+      id: "prizes",
+      header: t("colPrizes"),
+      sortValue: (c) => prizeNames(c).toLowerCase(),
+      cell: (c) => (
+        <span className="text-muted-foreground text-sm wrap-anywhere">{prizeNames(c) || "—"}</span>
+      ),
+    },
+    {
       id: "visibility",
       header: t("colVisibility"),
-      sortValue: (c) => c.visibility,
-      cell: (c) => <VisibilityBadge visibility={c.visibility} />,
+      sortValue: (c) => c.visibility ?? "",
+      cell: (c) =>
+        c.visibility ? (
+          <VisibilityBadge visibility={c.visibility} />
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
     },
     {
       id: "reveal",
       header: t("colReveal"),
       sortValue: (c) => c.available_from ?? "",
-      cell: (c) => <RevealCell visibility={c.visibility} availableFrom={c.available_from} />,
+      cell: (c) =>
+        c.visibility ? (
+          <RevealCell visibility={c.visibility} availableFrom={c.available_from} />
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
     },
   ];
 }
@@ -68,6 +103,9 @@ export default function ChallengesPage() {
   const { canAny, me } = useSessionContext();
   const canAdmin = canAny(CAPABILITIES.SPONSORS_MANAGE, CAPABILITIES.QUEUE_ADMIN);
   const canSee = canAccessSponsorWorkspace(canAdmin, Boolean(me?.isSponsorRep));
+  const canManage = canAny(CAPABILITIES.SPONSORS_MANAGE);
+  const readsOthers = !canAdmin && Boolean(me?.isSponsorRep);
+  const edition = useViewedEditionKey();
   const columns = useMemo(() => buildColumns(t), [t]);
   const resource = challengesResource(canAdmin);
   // Soft, in-place refresh when another admin creates/edits a challenge
@@ -84,7 +122,38 @@ export default function ChallengesPage() {
     [EVENTS.DOMAIN_CHANGED],
     { resourceKey: resource.key, enabled: canSee },
   );
+  const sharingKey = ["challenges", "sharing", edition, readsOthers];
+  const sharing = useLiveQuery(
+    async (signal) => {
+      const settings = await api.get<SponsorPage>("/api/sponsor-pages/challenges", { signal });
+      const others =
+        readsOthers && settings.shared
+          ? (
+              await api.get<{ challenges: SharedChallenge[] }>("/api/sponsor-challenges", {
+                signal,
+              })
+            ).challenges
+          : [];
+      return { settings, others };
+    },
+    domainScope(SSE_TOPICS.SPONSORS),
+    [EVENTS.DOMAIN_CHANGED],
+    { resourceKey: sharingKey, enabled: canManage || Boolean(me?.isSponsorRep) },
+  );
   const challenges = useMemo(() => data?.challenges ?? [], [data]);
+  const sharedIds = useMemo(() => new Set(sharing.data?.others.map((c) => c.id)), [sharing.data]);
+  const rows = useMemo<ChallengeRow[]>(
+    () => [
+      ...challenges,
+      ...(sharing.data?.others ?? []).map((c) => ({
+        ...c,
+        enterprise_name: c.enterpriseName,
+        available_from: null,
+      })),
+    ],
+    [challenges, sharing.data],
+  );
+  const sharingError = sharing.data === null ? sharing.error : null;
   const loadError =
     error && (data === null || isNotFoundError(error))
       ? apiErrorText(error, t, t("couldNotLoadChallenges"))
@@ -139,9 +208,16 @@ export default function ChallengesPage() {
 
   return (
     <PageLayout>
-      {stale && <StaleDataNotice onRetry={() => load()} />}
+      {(stale || sharing.stale) && (
+        <StaleDataNotice
+          onRetry={() => {
+            load();
+            sharing.refetch();
+          }}
+        />
+      )}
       <PageHeader
-        title={canAdmin ? t("challenges") : t("myChallenges")}
+        title={canAdmin || sharedIds.size > 0 ? t("challenges") : t("myChallenges")}
         primaryAction={
           canAdmin ? (
             <Button onClick={() => router.push("/challenges/new")}>
@@ -152,12 +228,37 @@ export default function ChallengesPage() {
         }
       />
 
+      {sharing.data && (
+        <SponsorPageSettings
+          page="challenges"
+          settings={sharing.data.settings}
+          canManage={canManage}
+          onChange={(settings) =>
+            writeServerState(sharingKey, { others: sharing.data?.others ?? [], settings })
+          }
+        />
+      )}
+      {sharingError ? (
+        <ContextualError
+          message={apiErrorText(sharingError, t, t("sharedChallengesLoadError"))}
+          onRetry={
+            !(sharingError instanceof ApiError) ||
+            sharingError.status === 429 ||
+            sharingError.status >= 500
+              ? () => sharing.refetch()
+              : undefined
+          }
+        />
+      ) : null}
+
       <DataTable
         columns={columns}
-        data={challenges}
+        data={rows}
         getRowId={(c) => String(c.id)}
         stateKey="challenges-list"
-        getRowHref={(c) => `/challenges/${c.id}`}
+        getRowHref={(c) =>
+          sharedIds.has(c.id) ? `/challenges/shared/${c.id}` : `/challenges/${c.id}`
+        }
         getRowLabel={(c) => textForDisplay(c.title)}
         searchable={(c) =>
           `${textForSearch(c.title)} ${textForSearch(c.description)} ${textForSearch(c.criteria)}`

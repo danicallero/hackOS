@@ -1,0 +1,199 @@
+import "./env.js";
+import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { describe, expect, it } from "vitest";
+import { pool } from "../../src/db/pool.js";
+import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
+
+const getApp = useTestApp();
+
+async function company(name: string, rep: number) {
+  const { rows } = await pool.query(`INSERT INTO enterprises (name) VALUES ($1) RETURNING id`, [
+    name,
+  ]);
+  const enterpriseId = Number(rows[0].id);
+  const sponsor = await pool.query(
+    `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
+    [enterpriseId, rep],
+  );
+  const challenge = await pool.query(
+    `INSERT INTO challenges (author, title, description, criteria, prizes, judging_panel_criteria)
+     VALUES ($1, $2, 'Build it', 'Originality', $3, $4) RETURNING id`,
+    [
+      sponsor.rows[0].id,
+      `${name} challenge`,
+      JSON.stringify([{ name: `${name} prize`, link: "https://example.com/prize" }]),
+      JSON.stringify([{ key: "secret", type: "text", label: "Secret rubric" }]),
+    ],
+  );
+  const merch = await pool.query(
+    `INSERT INTO sponsor_merch (enterprise_id, location, item) VALUES ($1, 'stand', $2) RETURNING id`,
+    [enterpriseId, `${name} pins`],
+  );
+  return {
+    id: enterpriseId,
+    sponsorId: Number(sponsor.rows[0].id),
+    challengeId: Number(challenge.rows[0].id),
+    merchId: Number(merch.rows[0].id),
+  };
+}
+
+async function setup() {
+  const app = await getApp();
+  const rep = await createUser();
+  const otherRep = await createUser();
+  const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
+  const mine = await company("Mine", rep);
+  const theirs = await company("Theirs", otherRep);
+  const get = (url: string, user?: number) =>
+    app.inject({ method: "GET", url, headers: user ? asUser(user) : {} });
+  const put = (page: string, payload: Record<string, unknown>, user = admin) =>
+    app.inject({
+      method: "PUT",
+      url: `/api/sponsor-pages/${page}`,
+      headers: asUser(user),
+      payload,
+    });
+  const merchItems = async (user = rep) =>
+    (await get("/api/sponsor-merch", user))
+      .json()
+      .items.map((row: { item: string }) => row.item)
+      .sort();
+  return { app, rep, otherRep, admin, mine, theirs, get, put, merchItems };
+}
+
+describe("sponsor cross-company visibility (H71)", () => {
+  it("is closed by default and opens each page independently, read-only", async () => {
+    const { app, rep, mine, theirs, get, put, merchItems } = await setup();
+    const closed = async () => {
+      expect((await get("/api/sponsor-challenges", rep)).statusCode).toBe(403);
+      expect((await get(`/api/sponsor-challenges/${theirs.challengeId}`, rep)).statusCode).toBe(
+        403,
+      );
+    };
+    await closed();
+    expect(await merchItems()).toEqual(["Mine pins"]);
+    expect((await get("/api/sponsor-pages/challenges", rep)).json()).toEqual({
+      body: { en: "", es: "", gl: "" },
+      shared: false,
+    });
+
+    expect((await put("merch", { shared: true })).statusCode).toBe(200);
+    await closed();
+    expect(await merchItems()).toEqual(["Mine pins", "Theirs pins"]);
+    const merch = (await get("/api/sponsor-merch", rep)).json();
+    expect(merch.enterprises).toEqual([{ id: mine.id, name: "Mine" }]);
+    expect(merch.items.map((row: { enterpriseName: string }) => row.enterpriseName).sort()).toEqual(
+      ["Mine", "Theirs"],
+    );
+
+    await put("merch", { shared: false });
+    await put("challenges", { shared: true });
+    expect(await merchItems()).toEqual(["Mine pins"]);
+    const list = await get("/api/sponsor-challenges", rep);
+    expect(list.statusCode).toBe(200);
+    expect(list.json().challenges.map((c: { id: number }) => c.id)).toEqual([theirs.challengeId]);
+    const detail = await get(`/api/sponsor-challenges/${theirs.challengeId}`, rep);
+    expect(detail.json()).toEqual({
+      id: theirs.challengeId,
+      enterpriseId: theirs.id,
+      enterpriseName: "Theirs",
+      title: { en: "Theirs challenge" },
+      title_i18n: null,
+      description: { en: "Build it" },
+      description_i18n: null,
+      criteria: { en: "Originality" },
+      criteria_i18n: null,
+      prizes: [{ name: "Theirs prize", link: "https://example.com/prize" }],
+    });
+    expect(list.json().challenges[0]).toEqual(detail.json());
+    expect(list.body).not.toContain("Secret rubric");
+    expect((await get(`/api/sponsor-challenges/${mine.challengeId}`, rep)).statusCode).toBe(404);
+    expect((await get("/api/sponsor-challenges/999999", rep)).statusCode).toBe(404);
+    expect((await get(`/api/challenges/${theirs.challengeId}`, rep)).statusCode).toBe(403);
+
+    await put("merch", { shared: true });
+    const write = await app.inject({
+      method: "PUT",
+      url: `/api/enterprises/${theirs.id}/merch/${theirs.merchId}`,
+      headers: asUser(rep),
+      payload: { location: "stand", item: "Changed", observations: "" },
+    });
+    expect(write.statusCode).toBe(403);
+    const edit = await app.inject({
+      method: "PATCH",
+      url: `/api/challenges/${theirs.challengeId}`,
+      headers: asUser(rep),
+      payload: { description: "Changed" },
+    });
+    expect(edit.statusCode).toBe(403);
+  });
+
+  it("limits readers to sponsors and settings writes to sponsor managers", async () => {
+    const { rep, admin, theirs, get, put } = await setup();
+    const outsider = await createUser();
+    await put("challenges", { shared: true });
+    for (const url of [
+      "/api/sponsor-challenges",
+      `/api/sponsor-challenges/${theirs.challengeId}`,
+      "/api/sponsor-pages/challenges",
+    ]) {
+      expect((await get(url)).statusCode).toBe(401);
+      expect((await get(url, outsider)).statusCode).toBe(403);
+    }
+    expect((await put("challenges", { shared: false }, rep)).statusCode).toBe(403);
+    expect((await put("challenges", {})).statusCode).toBe(400);
+    expect((await put("unknown", { shared: true })).statusCode).toBe(400);
+    await put("challenges", { shared: false });
+    expect((await get("/api/sponsor-challenges", admin)).json().challenges).toHaveLength(2);
+  });
+
+  it("keeps omitted fields and audits each change with before and after", async () => {
+    const { admin, get, put } = await setup();
+    const body = { en: "Do not repeat prizes", es: "No repitáis", gl: "Non repitades" };
+    await put("challenges", { body });
+    expect((await put("challenges", { shared: true })).json()).toEqual({ body, shared: true });
+    expect((await get("/api/sponsor-pages/challenges", admin)).json()).toEqual({
+      body,
+      shared: true,
+    });
+    const { rows } = await pool.query(
+      `SELECT actor_id, action, before, after, changed_fields FROM audit_log
+        WHERE entity_type = 'sponsor_page_instructions' AND entity_id = 'challenges' ORDER BY id`,
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toMatchObject({
+      actor_id: admin,
+      action: "updated",
+      before: { shared: false },
+      after: { shared: true },
+      changed_fields: ["shared"],
+    });
+    expect(JSON.stringify(rows)).not.toContain("repeat prizes");
+  });
+
+  it("does not leak another edition's entries or settings", async () => {
+    const { app, rep, theirs, put } = await setup();
+    await put("challenges", { shared: true });
+    await put("merch", { shared: true });
+    await pool.query(
+      `INSERT INTO editions (event_key, name, status) VALUES ('future', 'Future', 'active')`,
+    );
+    const future = await pool.query(
+      `INSERT INTO enterprises (name, event_key) VALUES ('Next', 'future') RETURNING id`,
+    );
+    await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+      future.rows[0].id,
+      rep,
+    ]);
+    const get = (url: string) =>
+      app.inject({ method: "GET", url, headers: { ...asUser(rep), "x-edition": "future" } });
+    expect((await get("/api/sponsor-challenges")).statusCode).toBe(403);
+    expect((await get("/api/sponsor-merch")).json().items).toEqual([]);
+    await pool.query(
+      `INSERT INTO sponsor_page_instructions (event_key, page_key, shared)
+       VALUES ('future', 'challenges', true)`,
+    );
+    expect((await get("/api/sponsor-challenges")).json().challenges).toEqual([]);
+    expect((await get(`/api/sponsor-challenges/${theirs.challengeId}`)).statusCode).toBe(404);
+  });
+});

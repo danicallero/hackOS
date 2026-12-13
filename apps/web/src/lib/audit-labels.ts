@@ -150,6 +150,7 @@ export function getAuditFieldLabel(field: string, t: Translate): string {
   if (field === "observations") return t("merchObservations");
   if (field === "location") return t("merchLocation");
   if (field === "enterpriseId") return t("merchCompany");
+  if (field === "shared") return t("visibleToOtherCompanies");
   if (field === "notes") return t("notesLabel");
   if (field === "score") return t("scoreColumn");
   return humanizeAction(field);

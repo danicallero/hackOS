@@ -1555,6 +1555,7 @@ Table sponsor_page_instructions {
   body jsonb [not null, default: `'{}'::jsonb`]
   event_key text [not null, default: `current_edition()`]
   page_key text [not null]
+  shared boolean [not null, default: `false`]
 
   indexes {
   (event_key, page_key) [pk]

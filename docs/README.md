@@ -78,6 +78,7 @@ route schemas. Root [`README.md`](../README.md) covers local setup,
 | [Notifications & announcements](./notifications.md) | Announcement model, targeting, and the outbox/dispatch pipeline (H50–H53) |
 | [Onboarding](./onboarding.md) | Edition identity, resumable steps, RSVP answers, mentor publication |
 | [Public profile](./directory.md) | The opt-in profile, who sees it, moderation (#934) |
+| [Sponsors](./sponsors.md) | Sponsor records, merchandising and H71 cross-company read boundaries |
 | [Question-owned libraries](./form-libraries.md) | Library fields, participant proposals, curation |
 | [Queue groups](./queue-groups.md) | Enterprise-scoped grouping of challenges into shared judging queues (H46) |
 | [Judging demo](./judging-demo.md) | Practice Judging in the browser: data seam, simulation engine, tutorial (H29-H39) |

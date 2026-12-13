@@ -1,14 +1,16 @@
 "use client";
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { PageHeader } from "@/components/common/page-header";
-import { PageInstructions } from "@/components/common/page-instructions";
 import { PageLayout } from "@/components/common/page-layout";
 import { Spinner } from "@/components/common/spinner";
+import { type SponsorPage, SponsorPageSettings } from "@/components/common/sponsor-page-settings";
+import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -35,17 +37,20 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { ApiError, api } from "@/lib/api";
+import { useViewedEditionKey } from "@/hooks/use-editions";
+import { useLiveQuery } from "@/hooks/use-live-query";
+import { ApiError, api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { type I18nText, useLocale } from "@/lib/i18n";
+import { useLocale } from "@/lib/i18n";
+import { writeServerState } from "@/lib/server-state";
 import { useCan, useMe } from "@/lib/session";
-import { subscribeViewedEdition } from "@/lib/viewed-edition";
 
 type Location = "totebag" | "stand";
 type Company = { id: number; name: string };
 type Item = {
   id: number;
   enterpriseId: number;
+  enterpriseName: string;
   location: Location;
   item: string;
   observations: string;
@@ -60,48 +65,40 @@ type Draft = {
 };
 
 export default function SponsorMerchPage() {
+  const edition = useViewedEditionKey();
+  // Drafts and pending deletions belong to the edition they were opened in.
+  return <SponsorMerch key={edition ?? "current"} edition={edition} />;
+}
+
+function SponsorMerch({ edition }: { edition: string | null }) {
   const { t } = useLocale();
   const me = useMe();
   const canManage = useCan(CAPABILITIES.SPONSORS_MANAGE);
   const canView = canManage || Boolean(me?.isSponsorRep);
-  const [data, setData] = useState<Data | null>(null);
-  const [instructions, setInstructions] = useState<I18nText | null>(null);
-  const [loadError, setLoadError] = useState<unknown>(null);
   const [actionError, setActionError] = useState<unknown>(null);
   const [filter, setFilter] = useState("all");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [deleting, setDeleting] = useState<Item | null>(null);
   const [pending, setPending] = useState(false);
-  const loadVersion = useRef(0);
-  const load = useCallback(async () => {
-    const version = ++loadVersion.current;
-    setLoadError(null);
-    try {
-      const [next, content] = await Promise.all([
-        api.get<Data>("/api/sponsor-merch"),
-        api.get<{ body: I18nText }>("/api/sponsor-merch/instructions"),
+  const queryKey = ["sponsor-merch", edition];
+  const {
+    data,
+    error,
+    stale,
+    refetch: load,
+  } = useLiveQuery(
+    async (signal) => {
+      const [merch, settings] = await Promise.all([
+        api.get<Data>("/api/sponsor-merch", { signal }),
+        api.get<SponsorPage>("/api/sponsor-pages/merch", { signal }),
       ]);
-      if (version !== loadVersion.current) return;
-      setData(next);
-      setInstructions(content.body);
-    } catch (error) {
-      if (version === loadVersion.current) setLoadError(error);
-    }
-  }, []);
-  useEffect(() => {
-    if (canView) void load();
-  }, [canView, load]);
-  useEffect(
-    () =>
-      subscribeViewedEdition(() => {
-        setData(null);
-        setInstructions(null);
-        setDraft(null);
-        setDeleting(null);
-        if (canView) void load();
-      }),
-    [canView, load],
+      return { ...merch, settings };
+    },
+    domainScope(SSE_TOPICS.SPONSORS),
+    [EVENTS.DOMAIN_CHANGED],
+    { resourceKey: queryKey, enabled: canView },
   );
+  const loadError = error && (data === null || isNotFoundError(error)) ? error : null;
   if (!canView) return <AccessDenied ask={t("sponsorMerch")} />;
   if (loadError)
     return (
@@ -109,12 +106,12 @@ export default function SponsorMerchPage() {
         message={apiErrorText(loadError, t, t("merchLoadError"))}
         onRetry={
           !(loadError instanceof ApiError) || loadError.status === 429 || loadError.status >= 500
-            ? load
+            ? () => load()
             : undefined
         }
       />
     );
-  if (!data || !instructions) return <Spinner className="size-5" />;
+  if (!data) return <Spinner className="size-5" />;
   const companies = data.enterprises;
   const rows = data.items.filter((row) => filter === "all" || row.location === filter);
   async function save(event: React.FormEvent) {
@@ -127,7 +124,7 @@ export default function SponsorMerchPage() {
     try {
       if (draft.id) await api.put(`${path}/${draft.id}`, body);
       else await api.post(path, body);
-      await load();
+      load();
       setDraft(null);
     } catch (error) {
       setActionError(error);
@@ -141,7 +138,7 @@ export default function SponsorMerchPage() {
     setActionError(null);
     try {
       await api.delete(`/api/enterprises/${deleting.enterpriseId}/merch/${deleting.id}`);
-      await load();
+      load();
       setDeleting(null);
     } catch (error) {
       setActionError(error);
@@ -150,6 +147,7 @@ export default function SponsorMerchPage() {
     }
   }
   function rowActions(row: Item) {
+    if (!companies.some((company) => company.id === row.enterpriseId)) return null;
     return (
       <div className="flex flex-wrap gap-2">
         <Button
@@ -179,6 +177,7 @@ export default function SponsorMerchPage() {
   }
   return (
     <PageLayout width="workspace">
+      {stale && <StaleDataNotice onRetry={() => load()} />}
       <PageHeader
         title={t("sponsorMerch")}
         primaryAction={
@@ -198,17 +197,11 @@ export default function SponsorMerchPage() {
           </Button>
         }
       />
-      <PageInstructions
-        title={t("merchInstructions")}
-        saveError={t("merchSaveError")}
-        body={instructions}
-        canEdit={canManage}
-        onSave={async (body) => {
-          const result = await api.put<{ body: I18nText }>("/api/sponsor-merch/instructions", {
-            body,
-          });
-          setInstructions(result.body);
-        }}
+      <SponsorPageSettings
+        page="merch"
+        settings={data.settings}
+        canManage={canManage}
+        onChange={(settings) => writeServerState(queryKey, { ...data, settings })}
       />
       <div className="max-w-64">
         <Label htmlFor="merch-filter">{t("merchLocation")}</Label>
@@ -242,9 +235,7 @@ export default function SponsorMerchPage() {
                 <h2 className="font-medium break-words">{row.item}</h2>
                 <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
                   <dt className="text-muted-foreground">{t("merchCompany")}</dt>
-                  <dd className="break-words">
-                    {companies.find((c) => c.id === row.enterpriseId)?.name}
-                  </dd>
+                  <dd className="break-words">{row.enterpriseName}</dd>
                   <dt className="text-muted-foreground">{t("merchLocation")}</dt>
                   <dd>{t(row.location === "stand" ? "merchStand" : "merchTotebag")}</dd>
                   {row.observations && (
@@ -275,7 +266,7 @@ export default function SponsorMerchPage() {
                 {rows.map((row) => (
                   <TableRow key={row.id}>
                     <TableCell className="whitespace-normal break-words">
-                      {companies.find((c) => c.id === row.enterpriseId)?.name}
+                      {row.enterpriseName}
                     </TableCell>
                     <TableCell>
                       {t(row.location === "stand" ? "merchStand" : "merchTotebag")}

@@ -4686,7 +4686,6 @@
   "certificateSearchIssued": "Destinatario, tipo, actividad o código",
   "selectAllMatching": "Seleccionar las {count}",
   "sponsorMerch": "Merchandising",
-  "merchInstructions": "Instrucciones",
   "merchCompany": "Empresa",
   "merchLocation": "Ubicación",
   "merchTotebag": "Bolsa",
@@ -4705,5 +4704,10 @@
   "merchDeleteError": "No se puede eliminar el artículo.",
   "hideInstructions": "Ocultar instrucciones",
   "merchEditNamed": "Editar {item}",
-  "merchDeleteNamed": "Eliminar artículo {item}"
+  "merchDeleteNamed": "Eliminar artículo {item}",
+  "visibleToOtherCompanies": "Visible para otras empresas",
+  "sponsorPageInstructions": "Instrucciones",
+  "sponsorPageSaveError": "No se pudieron guardar los cambios.",
+  "sharedChallengesLoadError": "No se pudieron cargar los retos de otras empresas.",
+  "auditEntitySponsorPage": "Página de patrocinadores"
 }

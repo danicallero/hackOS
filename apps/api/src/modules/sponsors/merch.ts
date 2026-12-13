@@ -1,18 +1,14 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { i18nTextSchema } from "@hackos/shared/questions";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
-import {
-  getRequestAuthorizationContext,
-  requireCapability,
-  userHasCapability,
-} from "../../lib/capabilities.js";
+import { getRequestAuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
 import { NotFoundError, UnauthorizedError } from "../../lib/errors.js";
 import { routeAccessOption as access } from "../../lib/route-policy.js";
 import { requireEnterpriseAccess, requireSponsorPortalAccess } from "./access.js";
+import { isSponsorPageShared } from "./pages.js";
 import { listEnterprises, listUserEnterprises } from "./service.js";
 
 const enterpriseParam = { source: "params", field: "enterpriseId" } as const;
@@ -47,7 +43,7 @@ export function registerMerchRoutes(app: FastifyInstance): void {
         querystring: z.object({ location: z.enum(["totebag", "stand"]).optional() }),
         summary: "List sponsor merchandising",
         description:
-          "Lists merchandising for the caller's companies, or all companies for sponsor managers, in the viewed edition (H72).",
+          "Lists merchandising in the viewed edition: the caller's companies, or all companies for sponsor managers. While the merch page is shared, representatives also receive other companies' rows, read-only. `enterprises` holds only the companies the caller may write to (H71, H72).",
       },
     },
     async (req) => {
@@ -59,10 +55,19 @@ export function registerMerchRoutes(app: FastifyInstance): void {
       const enterprises = admin
         ? await listEnterprises(req.userId)
         : await listUserEnterprises(req.userId, req.userId);
-      const ids = enterprises.map((e) => Number(e.id));
+      const own = enterprises.map((e) => Number(e.id));
+      const readable =
+        !admin && (await isSponsorPageShared("merch"))
+          ? [...own, ...(await listEnterprises(req.userId)).map((e) => Number(e.id))]
+          : own;
       const { rows } = await pool.query(
-        `SELECT ${columns} FROM sponsor_merch WHERE event_key = current_edition() AND enterprise_id = ANY($1::int[]) AND ($2::text IS NULL OR location = $2) ORDER BY id`,
-        [ids, req.query.location ?? null],
+        `SELECT m.*, e.name AS "enterpriseName"
+           FROM (SELECT ${columns} FROM sponsor_merch
+                  WHERE event_key = current_edition() AND enterprise_id = ANY($1::int[])
+                    AND ($2::text IS NULL OR location = $2)) m
+           JOIN enterprises e ON e.id = m."enterpriseId"
+          ORDER BY m.id`,
+        [readable, req.query.location ?? null],
       );
       return {
         enterprises: enterprises.map((e) => ({ id: Number(e.id), name: e.name })),
@@ -189,55 +194,6 @@ export function registerMerchRoutes(app: FastifyInstance): void {
           before: row,
         });
         return { deleted: true };
-      });
-    },
-  );
-  r.get(
-    "/api/sponsor-merch/instructions",
-    {
-      ...access({ kind: "contextual", policy: "sponsor-portal-access" }),
-      preHandler: requireSponsorPortalAccess,
-      schema: {
-        summary: "Read merchandising instructions",
-        description:
-          "Reads the organisation's trilingual instructions for the viewed edition (H72).",
-      },
-    },
-    async () => {
-      const { rows } = await pool.query(
-        `SELECT body FROM sponsor_page_instructions WHERE event_key = current_edition() AND page_key = 'merch'`,
-      );
-      return { body: rows[0]?.body ?? { en: "", es: "", gl: "" } };
-    },
-  );
-  r.put(
-    "/api/sponsor-merch/instructions",
-    {
-      ...access({ kind: "capability", capability: CAPABILITIES.SPONSORS_MANAGE }),
-      preHandler: requireCapability(CAPABILITIES.SPONSORS_MANAGE),
-      schema: {
-        body: z.object({ body: i18nTextSchema }).strict(),
-        summary: "Update merchandising instructions",
-        description:
-          "Replaces the organisation's trilingual instructions for the viewed edition; sponsor managers only (H72).",
-      },
-    },
-    async (req) => {
-      const actorId = req.userId;
-      if (actorId == null) throw new UnauthorizedError();
-      return withTransaction(async (client) => {
-        const { rows } = await client.query(
-          `INSERT INTO sponsor_page_instructions (page_key, body) VALUES ('merch', $1::jsonb) ON CONFLICT (event_key, page_key) DO UPDATE SET body = EXCLUDED.body RETURNING body`,
-          [JSON.stringify(req.body.body)],
-        );
-        await audit(client, {
-          actorId,
-          entityType: "sponsor_page_instructions",
-          entityId: "merch",
-          action: "updated",
-          after: rows[0],
-        });
-        return rows[0];
       });
     },
   );
