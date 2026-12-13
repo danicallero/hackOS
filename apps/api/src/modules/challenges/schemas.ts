@@ -6,6 +6,10 @@ import { visibilityEnum } from "../sponsors/schemas.js";
 
 export const challengeIdParam = z.object({ id: z.coerce.number().int().positive() });
 
+export const challengeVersionParam = challengeIdParam.extend({
+  versionId: z.coerce.number().int().positive(),
+});
+
 const prizeSchema = z.object({
   name: z.string().min(1),
   link: z.string().url().nullish(),

@@ -45,10 +45,32 @@ beforeEach(() => {
   vi.mocked(api.get).mockImplementation((async (path: string) =>
     path === "/api/sponsor-pages/merch"
       ? { body: { en: "Bring items", es: "", gl: "" }, shared: false }
-      : {
-          enterprises: [{ id: 1, name: "Example" }],
-          items: [{ id: 4, enterpriseId: 1, item: "Pins", location: "stand", observations: "Box" }],
-        }) as typeof api.get);
+      : path.endsWith("instructions")
+        ? { body: { en: "Bring items", es: "", gl: "" } }
+        : path.includes("/versions")
+          ? {
+              total: 1,
+              versions: [
+                {
+                  id: 11,
+                  merchId: 7,
+                  enterpriseId: 1,
+                  action: "deleted",
+                  snapshot: { item: "Deleted Tote", location: "totebag", observations: "" },
+                  previousSnapshot: null,
+                  createdAt: "2026-12-13T10:00:00.000Z",
+                  name: "Pat",
+                  surname: "Rep",
+                  restorable: true,
+                },
+              ],
+            }
+          : {
+              enterprises: [{ id: 1, name: "Example" }],
+              items: [
+                { id: 4, enterpriseId: 1, item: "Pins", location: "stand", observations: "Box" },
+              ],
+            }) as typeof api.get);
   vi.mocked(api.post).mockResolvedValue({});
   vi.mocked(api.put).mockResolvedValue({});
   vi.mocked(api.delete).mockResolvedValue(undefined);
@@ -213,6 +235,43 @@ describe("sponsor merchandising page", () => {
     await renderPage();
     expect(container.textContent).toContain("apiErrorForbidden");
     expect(container.textContent).not.toContain("retry");
+  });
+  it("opens shared version history and restores a deleted merchandising record", async () => {
+    const { default: Page } = await import("./page");
+    await act(async () => {
+      root.render(<Page />);
+    });
+    const user = userEvent.setup();
+    await act(async () => {
+      await user.click(
+        [...container.querySelectorAll("button")].find(
+          (button) => button.textContent === "versionHistory",
+        )!,
+      );
+    });
+    expect(await document.body.textContent).toContain("Deleted Tote");
+    expect(document.body.textContent).toContain("merchHistoryDeleted");
+    await act(async () => {
+      await user.click(
+        document.body.querySelector<HTMLButtonElement>("button[aria-label='restoreVersionNamed']")!,
+      );
+    });
+    await act(async () => {
+      await user.click(
+        [
+          ...document.body
+            .querySelector('[data-slot="alert-dialog-content"]')!
+            .querySelectorAll("button"),
+        ].find((button) => button.textContent === "restore")!,
+      );
+    });
+    expect(api.post).toHaveBeenCalledWith(
+      "/api/enterprises/1/merch/7/versions/11/restore",
+      {},
+      expect.objectContaining({
+        headers: expect.objectContaining({ "Idempotency-Key": expect.any(String) }),
+      }),
+    );
   });
   it("offers retry for a transient load error", async () => {
     const { ApiError } = await import("@/lib/api");
