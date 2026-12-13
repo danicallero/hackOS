@@ -45,6 +45,8 @@ export function PageRow({
   subtitle,
   live = false,
   compact = false,
+  trailing,
+  prominent = false,
 }: {
   href: string | null;
   leading?: ReactNode;
@@ -54,6 +56,10 @@ export function PageRow({
   live?: boolean;
   /** A line belonging to the row above it. */
   compact?: boolean;
+  /** A short fact held at the row's end. */
+  trailing?: string;
+  /** The row heads a record shown at length, so its title leads in the display face. */
+  prominent?: boolean;
 }) {
   const className = cn(
     "group flex min-w-0 items-center gap-3",
@@ -63,7 +69,12 @@ export function PageRow({
     <>
       {leading}
       <span className="min-w-0 flex-1">
-        <span className={cn("block wrap-anywhere", compact ? "text-sm" : "font-medium")}>
+        <span
+          className={cn(
+            "block wrap-anywhere",
+            compact ? "text-sm" : prominent ? "font-display text-xl leading-snug" : "font-medium",
+          )}
+        >
           {title}
         </span>
         {subtitle && (
@@ -77,6 +88,7 @@ export function PageRow({
           </span>
         )}
       </span>
+      {trailing && <span className="shrink-0 text-sm text-muted-foreground">{trailing}</span>}
       {href && (
         <CaretRightIcon
           aria-hidden="true"

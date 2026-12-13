@@ -12,18 +12,16 @@ describe("enterpriseTabs (#928, #929)", () => {
     expect(enterpriseTabs({ canManage: true, isSponsorRep: false })).toEqual([
       "summary",
       "profile",
-      "challenges",
       "judges",
       "members",
       "stand",
     ]);
   });
 
-  it("shows challenges and stand tags but not members to the enterprise's rep", () => {
+  it("shows the summary and stand tags but not members to the enterprise's rep", () => {
     expect(enterpriseTabs({ canManage: false, isSponsorRep: true })).toEqual([
       "summary",
       "profile",
-      "challenges",
       "judges",
       "stand",
     ]);
@@ -45,6 +43,7 @@ describe("enterpriseTabs (#928, #929)", () => {
     expect(resolveUrlTab("overview", options)).toBe("profile");
     expect(resolveUrlTab("invitations", options)).toBe("profile");
     expect(resolveUrlTab("members", options)).toBe("members");
+    expect(resolveUrlTab("challenges", options)).toBe("summary");
   });
 });
 

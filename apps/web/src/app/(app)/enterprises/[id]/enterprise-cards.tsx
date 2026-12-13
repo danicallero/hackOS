@@ -8,7 +8,6 @@
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -17,7 +16,6 @@ import { PublicationFormFields } from "@/components/common/publication-form-fiel
 import { SectionCard } from "@/components/common/section-card";
 import { Spinner } from "@/components/common/spinner";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
-import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -27,9 +25,9 @@ import { Label } from "@/components/ui/label";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { ApiError, api, apiUpload } from "@/lib/api";
 import { apiErrorText, errorText } from "@/lib/api-error-text";
-import { asI18n, challengeNextAction, challengeState, textForDisplay } from "@/lib/challenges";
+import { asI18n } from "@/lib/challenges";
 import { fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
-import { type MessageKey, useLocale } from "@/lib/i18n";
+import { useLocale } from "@/lib/i18n";
 import { initials } from "@/lib/initials";
 import { toast } from "@/lib/toast";
 import type { UserList } from "@/lib/types";
@@ -42,7 +40,6 @@ import {
   enterpriseFormSchema,
 } from "../enterprise-form-fields";
 import { type Enterprise, LOGO_ACCEPT, LOGO_CONTENT_TYPES } from "../shared";
-import { useEnterpriseChallenges } from "./enterprise-challenges";
 import { mutateMembership } from "./membership-mutation";
 import { PublicationSummary } from "./publication-summary";
 
@@ -58,99 +55,6 @@ function toFormValues(e: Enterprise): EnterpriseFormValues {
     visibility: e.visibility,
     availableFrom: toDatetimeLocal(e.available_from),
   };
-}
-
-// ── Sponsor home: profile + challenge completeness (H43-H46) ────────────────
-
-const CHALLENGE_ACTION_COPY: Record<
-  NonNullable<ReturnType<typeof challengeNextAction>>,
-  MessageKey
-> = {
-  addDescription: "nextActionChallengeDescription",
-  addCriteria: "nextActionChallengeCriteria",
-  addPrize: "nextActionChallengePrize",
-  addJudgingCriterion: "nextActionChallengeJudging",
-  schedulePublish: "nextActionChallengePublish",
-};
-
-const CHALLENGE_STATE_TONE: Record<
-  ReturnType<typeof challengeState>,
-  "success" | "warning" | "neutral"
-> = {
-  public: "success",
-  scheduled: "warning",
-  draft: "neutral",
-};
-
-/**
- * Owned challenge status list (H44/H46): a sponsor rep's home shows every
- * challenge's actionable next step instead of just an edit form. Admins
- * viewing another enterprise see the same list scoped to that enterprise
- * (cross-enterprise management, H43).
- */
-export function ChallengesSummaryCard({
-  enterprise,
-  canManage,
-}: {
-  enterprise: Enterprise;
-  canManage: boolean;
-}) {
-  const { t } = useLocale();
-  const {
-    data: challenges,
-    error,
-    refetch,
-    isOwnEnterprise,
-  } = useEnterpriseChallenges(enterprise, canManage);
-
-  if (!canManage && !isOwnEnterprise) return null;
-
-  return (
-    <SectionCard variant="plain" bodyClassName="pt-0">
-      {error ? (
-        <ContextualError
-          message={apiErrorText(error, t, t("couldNotLoadChallenges"))}
-          onRetry={refetch}
-        />
-      ) : challenges === null ? (
-        <div className="flex justify-center py-6">
-          <Spinner className="size-5" />
-        </div>
-      ) : challenges.length === 0 ? (
-        <EmptyState
-          title={t("noChallengesYetTitle")}
-          description={canManage ? undefined : t("noChallengeAssignedYet")}
-        />
-      ) : (
-        <ul className="divide-border divide-y">
-          {challenges.map((challenge) => {
-            const state = challengeState(challenge);
-            const nextAction = challengeNextAction(challenge);
-            return (
-              <li key={challenge.id} className="flex items-center justify-between gap-3 py-2.5">
-                <div className="min-w-0">
-                  <Link
-                    href={`/challenges/${challenge.id}`}
-                    className="truncate text-sm font-medium hover:underline"
-                  >
-                    {textForDisplay(challenge.title)}
-                  </Link>
-                  <p className="text-muted-foreground truncate text-xs">
-                    {nextAction
-                      ? t(CHALLENGE_ACTION_COPY[nextAction])
-                      : t("profileCompleteMessage")}
-                  </p>
-                </div>
-                <StatusBadge tone={CHALLENGE_STATE_TONE[state]} className="shrink-0 capitalize">
-                  {t(`challengeState_${state}` as MessageKey)}
-                </StatusBadge>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </SectionCard>
-  );
 }
 
 // ── M4: affiliated users (the sponsors linked to this enterprise) ────────────

@@ -825,8 +825,9 @@ repeats the active state (Today appears only when it moves you somewhere).
   Profile and account: content-width tabs (Content, Judging, Winners,
   Publish) over open sections divided by hairlines, a dot on a tab with
   unsaved edits.
-  Record management pages with several distinct views (company: Profile, Challenges,
-  Judges, Members, Stand tags) keep the header fixed above the `TabBar` and
+  Record management pages with several distinct views (company: Summary, Profile,
+  Judges, Members, Stand tags) keep the header (the company page's is a `HeroBleed`
+  with its logo tile) fixed above the `TabBar` and
   render each tab as a single column of open sections (hairlines, no nested
   cards). A tab's only section carries no title; sections that differ from the
   tab name keep theirs. The selected tab is synced with `?tab=` through

@@ -1,37 +1,50 @@
 "use client";
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
+import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
+import { ToteIcon } from "@phosphor-icons/react/dist/csr/Tote";
+import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import Link from "next/link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { SectionCard } from "@/components/common/section-card";
-import { Spinner } from "@/components/common/spinner";
+import { PageRow, PageSection, RowList } from "@/components/common/page-section";
+import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { type Challenge, textForDisplay } from "@/lib/challenges";
+import {
+  type Challenge,
+  challengeNextAction,
+  challengeState,
+  filterChallengesForEnterprise,
+  textForDisplay,
+} from "@/lib/challenges";
 import { type MessageKey, useLocale } from "@/lib/i18n";
-import { useSessionContext } from "@/lib/session";
 import type { Enterprise } from "../shared";
-import { useEnterpriseChallenges } from "./enterprise-challenges";
 
-type ChallengeGap = "description" | "criteria" | "prizes";
+type NextAction = NonNullable<ReturnType<typeof challengeNextAction>>;
 
-const GAP_COPY: Record<ChallengeGap, MessageKey> = {
-  description: "summaryMissingDescription",
-  criteria: "summaryMissingCriteria",
-  prizes: "summaryMissingPrizes",
+const ACTION_COPY: Record<NextAction, MessageKey> = {
+  addDescription: "nextActionChallengeDescription",
+  addCriteria: "nextActionChallengeCriteria",
+  addPrize: "nextActionChallengePrize",
+  addJudgingCriterion: "nextActionChallengeJudging",
+  schedulePublish: "nextActionChallengePublish",
 };
 
-/** The company-authored challenge content a rep still has to complete (H73). */
-export function challengeGaps(challenge: Challenge): ChallengeGap[] {
-  const gaps: ChallengeGap[] = [];
-  if (!textForDisplay(challenge.description).trim()) gaps.push("description");
-  if (!textForDisplay(challenge.criteria).trim()) gaps.push("criteria");
-  if (!challenge.prizes || challenge.prizes.length === 0) gaps.push("prizes");
-  return gaps;
-}
+const ACTION_TAB: Partial<Record<NextAction, string>> = {
+  addJudgingCriterion: "judging",
+  schedulePublish: "publish",
+};
+
+const STATE_TONE: Record<ReturnType<typeof challengeState>, "success" | "warning" | "neutral"> = {
+  public: "success",
+  scheduled: "warning",
+  draft: "neutral",
+};
 
 interface MerchRow {
   id: number;
@@ -40,76 +53,7 @@ interface MerchRow {
   item: string;
 }
 
-function useEnterpriseMerch(enterpriseId: number, enabled: boolean) {
-  return useLiveQuery(
-    async () => {
-      const res = await api.get<{ items: MerchRow[] }>("/api/sponsor-merch");
-      return res.items.filter((row) => row.enterpriseId === enterpriseId);
-    },
-    domainScope(SSE_TOPICS.SPONSORS),
-    [EVENTS.DOMAIN_CHANGED],
-    {
-      enabled,
-      resourceKey: ["enterprise", enterpriseId, "summary", "merch"],
-    },
-  );
-}
-
-/**
- * One record type at a glance. Adding the activities summary later means
- * passing another group of rows here once slots own their activity (H68-H70).
- */
-function SummarySection({
-  title,
-  count,
-  href,
-  actionLabel,
-  loading,
-  error,
-  errorMessage,
-  onRetry,
-  empty,
-  emptyDescription,
-  children,
-}: {
-  title: string;
-  count: number | null;
-  href: string;
-  actionLabel: string;
-  loading: boolean;
-  error: unknown;
-  errorMessage: string;
-  onRetry: () => void;
-  empty: string;
-  emptyDescription?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <SectionCard
-      variant="plain"
-      title={title}
-      state={count === null ? undefined : <span className="type-meta tabular-nums">{count}</span>}
-      action={
-        <Button asChild variant="outline" size="sm">
-          <Link href={href}>{actionLabel}</Link>
-        </Button>
-      }
-    >
-      {error ? (
-        <ContextualError message={errorMessage} onRetry={onRetry} />
-      ) : loading ? (
-        <div className="flex justify-center py-6">
-          <Spinner className="size-5" />
-        </div>
-      ) : count === 0 ? (
-        <EmptyState inline title={empty} description={emptyDescription} />
-      ) : (
-        children
-      )}
-    </SectionCard>
-  );
-}
-
+/** The company's challenges and merchandising, with what each still needs (H73). */
 export function EnterpriseSummaryTab({
   enterprise,
   canManage,
@@ -118,84 +62,162 @@ export function EnterpriseSummaryTab({
   canManage: boolean;
 }) {
   const { t } = useLocale();
-  const { me } = useSessionContext();
-  const canViewOwn = canManage || Boolean(me?.isSponsorRep);
-
-  const {
-    data: challenges,
-    error: challengeError,
-    loading: challengesLoading,
-    refetch: refetchChallenges,
-  } = useEnterpriseChallenges(enterprise, canManage);
-
-  const {
-    data: merch,
-    error: merchError,
-    loading: merchLoading,
-    refetch: refetchMerch,
-  } = useEnterpriseMerch(enterprise.id, canViewOwn);
-
-  const shownChallengeError = challengeError && challenges === null ? challengeError : null;
-  const shownMerchError = merchError && merch === null ? merchError : null;
+  // Managers read every company's records; a rep reads only their own (H43, H55).
+  const challenges = useLiveQuery(
+    async () => {
+      const res = await api.get<{ challenges: Challenge[] }>(
+        canManage ? "/api/challenges" : "/api/challenges/mine",
+      );
+      return filterChallengesForEnterprise(res.challenges, enterprise.name);
+    },
+    domainScope(SSE_TOPICS.SPONSORS),
+    [EVENTS.DOMAIN_CHANGED],
+    { resourceKey: ["enterprise", enterprise.id, "challenges", canManage ? "all" : "mine"] },
+  );
+  const merch = useLiveQuery(
+    async () => {
+      const res = await api.get<{ items: MerchRow[] }>("/api/sponsor-merch");
+      return res.items.filter((row) => row.enterpriseId === enterprise.id);
+    },
+    domainScope(SSE_TOPICS.SPONSORS),
+    [EVENTS.DOMAIN_CHANGED],
+    { resourceKey: ["enterprise", enterprise.id, "summary", "merch"] },
+  );
 
   return (
-    <div className="space-y-8">
-      <SummarySection
-        title={t("challenges")}
-        count={challenges?.length ?? null}
-        href="/challenges"
-        actionLabel={t("summaryViewAll")}
-        loading={challengesLoading}
-        error={shownChallengeError}
-        errorMessage={apiErrorText(shownChallengeError, t, t("couldNotLoadChallenges"))}
-        onRetry={refetchChallenges}
-        empty={t("noChallengesYetTitle")}
-        emptyDescription={canManage ? undefined : t("noChallengeAssignedYet")}
-      >
-        <ul className="divide-border divide-y">
-          {(challenges ?? []).map((challenge) => {
-            const gaps = challengeGaps(challenge);
-            return (
-              <li key={challenge.id} className="flex flex-col gap-1 py-2.5">
-                <Link
-                  href={`/challenges/${challenge.id}`}
-                  className="text-sm font-medium wrap-break-word hover:underline"
-                >
-                  {textForDisplay(challenge.title)}
-                </Link>
-                <p className="text-muted-foreground text-xs text-pretty">
-                  {gaps.length === 0
-                    ? t("profileCompleteMessage")
-                    : gaps.map((gap) => t(GAP_COPY[gap])).join(", ")}
-                </p>
-              </li>
-            );
-          })}
-        </ul>
-      </SummarySection>
+    <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12">
+      <PageSection title={t("challenges")}>
+        <Records
+          query={challenges}
+          failure={t("couldNotLoadChallenges")}
+          empty={
+            <EmptyState
+              inline
+              title={t("noChallengesYetTitle")}
+              description={canManage ? undefined : t("noChallengeAssignedYet")}
+            />
+          }
+        >
+          {(rows) => (
+            <RowList>
+              {rows.map((challenge) => (
+                <ChallengeEntry key={challenge.id} challenge={challenge} />
+              ))}
+            </RowList>
+          )}
+        </Records>
+      </PageSection>
 
-      <SummarySection
-        title={t("sponsorMerch")}
-        count={merch?.length ?? null}
-        href="/sponsor-merch"
-        actionLabel={t("summaryViewAll")}
-        loading={merchLoading}
-        error={shownMerchError}
-        errorMessage={apiErrorText(shownMerchError, t, t("merchLoadError"))}
-        onRetry={refetchMerch}
-        empty={t("merchEmpty")}
-      >
-        <ul className="divide-border divide-y">
-          {(merch ?? []).map((row) => (
-            <li key={row.id} className="flex items-baseline justify-between gap-3 py-2.5">
-              <span className="min-w-0 text-sm font-medium break-words">{row.item}</span>
-              <span className="text-muted-foreground shrink-0 text-xs">
-                {t(row.location === "stand" ? "merchStand" : "merchTotebag")}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </SummarySection>
+      <PageSection title={t("sponsorMerch")}>
+        <Records
+          query={merch}
+          failure={t("merchLoadError")}
+          empty={<EmptyState inline title={t("merchEmpty")} />}
+        >
+          {(rows) => (
+            <RowList>
+              {rows.map((row) => {
+                const Icon = row.location === "stand" ? StorefrontIcon : ToteIcon;
+                return (
+                  <PageRow
+                    key={row.id}
+                    compact
+                    href={null}
+                    title={row.item}
+                    leading={
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                        <Icon aria-hidden="true" className="size-4" />
+                      </span>
+                    }
+                    trailing={t(row.location === "stand" ? "merchStand" : "merchTotebag")}
+                  />
+                );
+              })}
+            </RowList>
+          )}
+        </Records>
+        <Button asChild variant="outline" size="sm" className="mt-2">
+          <Link href="/sponsor-merch">
+            {t(merch.data?.length === 0 ? "merchAdd" : "summaryManageMerch")}
+          </Link>
+        </Button>
+      </PageSection>
     </div>
   );
+}
+
+function ChallengeEntry({ challenge }: { challenge: Challenge }) {
+  const { t, language } = useLocale();
+  const href = `/challenges/${challenge.id}`;
+  const state = challengeState(challenge);
+  const next = challengeNextAction(challenge);
+  const tab = next ? ACTION_TAB[next] : undefined;
+  const prizes = challenge.prizes ?? [];
+
+  return (
+    <div className="pb-4">
+      <PageRow
+        prominent
+        href={href}
+        title={textForDisplay(challenge.title, language)}
+        subtitle={textForDisplay(challenge.description, language)}
+      />
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+          <StatusBadge tone={STATE_TONE[state]} className="capitalize">
+            {t(`challengeState_${state}` as MessageKey)}
+          </StatusBadge>
+          {prizes.length > 0 && (
+            <ul aria-label={t("prizesLabel")} className="contents">
+              {prizes.map((prize, index) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: prizes carry no id and may share a name
+                <li key={index} className="flex min-w-0 items-start gap-1.5">
+                  <TrophyIcon
+                    aria-hidden="true"
+                    weight="fill"
+                    className="mt-0.5 size-4 shrink-0 text-primary"
+                  />
+                  <span className="min-w-0 wrap-anywhere">{prize.name}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        {next && (
+          <Button asChild size="sm" variant="outline" className="ml-auto">
+            <Link href={tab ? `${href}?tab=${tab}` : href}>
+              {t(ACTION_COPY[next])}
+              <ArrowRightIcon aria-hidden="true" className="size-4" />
+            </Link>
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Records<T>({
+  query,
+  failure,
+  empty,
+  children,
+}: {
+  query: { data: T[] | null; error: unknown; refetch: () => unknown };
+  failure: string;
+  empty: React.ReactNode;
+  children: (rows: T[]) => React.ReactNode;
+}) {
+  const { t } = useLocale();
+  const { data, error, refetch } = query;
+  if (data === null) {
+    if (!error) return <Skeleton className="h-24 w-full" />;
+    const transient = !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
+    return (
+      <ContextualError
+        message={apiErrorText(error, t, failure)}
+        onRetry={transient ? () => void refetch() : undefined}
+      />
+    );
+  }
+  return data.length === 0 ? empty : children(data);
 }
