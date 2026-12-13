@@ -1203,6 +1203,7 @@
   "projectsCouldNotLoad": "Non se puideron cargar os proxectos",
   "couldNotLoadUserProjects": "Non se puideron cargar os proxectos deste usuario.",
   "noProjectsYet": "Aínda non hai proxectos",
+  "noMatchingProjectsPeriod": "Non hai proxectos que coincidan.",
   "openProjects": "Abrir proxectos",
   "badgeIdInline": "acreditación {id}",
   "accredit": "Acreditar",

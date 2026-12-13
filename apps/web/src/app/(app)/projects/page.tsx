@@ -1,10 +1,12 @@
 "use client";
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
+import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import Link from "next/link";
 import { useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
-import { type Column, DataTable } from "@/components/common/data-table";
+import { type Column, DataTable, type SortKey } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageLayout } from "@/components/common/page-layout";
 import { ProjectsSectionHeader } from "@/components/common/section-navigation";
@@ -12,26 +14,28 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { CreateProjectPanel } from "@/components/projects/create-project-panel";
 import { ProjectListRow } from "@/components/projects/project-list-row";
 import { Button } from "@/components/ui/button";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
-import { loadAllPages } from "@/lib/load-all-pages";
-import { loadStaffProjects, type NativeProject } from "@/lib/native-projects";
-import { normalizeSearchText } from "@/lib/search-text";
+import {
+  loadProjectActivity,
+  loadStaffProjectPage,
+  type NativeProject,
+} from "@/lib/native-projects";
 import { useSessionContext } from "@/lib/session";
+import {
+  STAFF_PROJECT_PAGE_SIZE,
+  staffProjectKey,
+  staffProjectQuery,
+} from "@/lib/staff-project-list";
 
-export function filterProjectsByName<T extends { name: string }>(
-  projects: T[],
-  query: string,
-): T[] {
-  const needle = normalizeSearchText(query);
-  return projects.filter((project) => normalizeSearchText(project.name).includes(needle));
-}
+const SEARCH_DEBOUNCE_MS = 300;
 
 export default function ProjectsPage() {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const { can, canAny, me } = useSessionContext();
   const canEdit = can(CAPABILITIES.PROJECTS_EDIT);
   const allowed =
@@ -39,30 +43,59 @@ export default function ProjectsPage() {
     Boolean(me?.isEnterpriseJudge || me?.isSponsorRep);
   const [createOpen, setCreateOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [submission, setSubmission] = useState("");
+  const [challengeId, setChallengeId] = useState("");
+  const [sort, setSort] = useState<SortKey[]>([]);
+  const [offset, setOffset] = useState(0);
+  const debouncedSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
+  const filterSignature = `${debouncedSearch}|${submission}|${challengeId}|${JSON.stringify(sort)}`;
+  const [trackedSignature, setTrackedSignature] = useState(filterSignature);
+  if (trackedSignature !== filterSignature) {
+    setTrackedSignature(filterSignature);
+    setOffset(0);
+  }
+  const query = staffProjectQuery({
+    search: debouncedSearch,
+    submission,
+    challengeId,
+    sort,
+    offset,
+  });
   const resource = useServerResource(
-    ["projects", "management"],
-    (signal) => loadStaffProjects(signal),
+    staffProjectKey(query),
+    (signal) => loadStaffProjectPage(query, signal),
     { enabled: allowed },
   );
-  const activity = useServerResource(
-    ["projects", "github-activity"],
+  const challenges = useServerResource(
+    ["project-challenges"],
     (signal) =>
-      loadAllPages((page) =>
-        api
-          .get<{
-            teams: { repoId: number; commits: number; pullRequests: number }[];
-            total: number;
-          }>("/api/projects/github-activity", { signal, query: page })
-          .then(({ teams, total }) => ({ items: teams, total })),
-      ).then((teams) => ({ teams })),
-    { enabled: can(CAPABILITIES.PROJECTS_READ) },
+      api.get<{ challengeId: number; title: string | Record<string, string> }[]>(
+        "/api/projects/estimates",
+        { signal },
+      ),
+    { enabled: allowed },
   );
-  const activityOf = new Map((activity.data?.teams ?? []).map((team) => [team.repoId, team]));
   const projects = resource.data?.repos ?? [];
+  const total = resource.data?.total ?? 0;
+  const counts = resource.data?.counts;
+  const activity = useServerResource(
+    ["projects", "github-activity", projects.map((project) => project.id).join(",")],
+    (signal) =>
+      loadProjectActivity(
+        projects.map((project) => project.id),
+        signal,
+      ),
+    { enabled: can(CAPABILITIES.PROJECTS_READ) && resource.data !== null },
+  );
+  const activityOf = activity.data ?? new Map();
+  const hasFilters = Boolean(debouncedSearch || submission || challengeId);
+  const rangeStart = total === 0 ? 0 : query.offset + 1;
+  const rangeEnd = Math.min(query.offset + STAFF_PROJECT_PAGE_SIZE, total);
   const columns: Column<NativeProject>[] = [
     {
       id: "name",
       header: t("projectNameLabel"),
+      sortable: true,
       cell: (project) => (
         <Link href={`/projects/${project.id}`} className="wrap-anywhere font-medium">
           {project.name}
@@ -87,20 +120,20 @@ export default function ProjectsPage() {
         </StatusBadge>
       ),
     },
-    ...(activity.data
+    ...(can(CAPABILITIES.PROJECTS_READ)
       ? [
           {
             id: "commits",
             header: t("githubCommits"),
             align: "right" as const,
-            sortValue: (project: NativeProject) => activityOf.get(project.id)?.commits ?? -1,
+            sortable: true,
             cell: (project: NativeProject) => activityOf.get(project.id)?.commits ?? "–",
           },
           {
             id: "pullRequests",
             header: t("githubPullRequests"),
             align: "right" as const,
-            sortValue: (project: NativeProject) => activityOf.get(project.id)?.pullRequests ?? -1,
+            sortable: true,
             cell: (project: NativeProject) => activityOf.get(project.id)?.pullRequests ?? "–",
           },
         ]
@@ -129,12 +162,63 @@ export default function ProjectsPage() {
           label: t("search"),
           placeholder: t("projectNameLabel"),
         }}
+        filters={[
+          {
+            id: "submission",
+            label: t("inviteStatus"),
+            icon: ListChecksIcon,
+            type: "single",
+            value: submission || "all",
+            resetValue: "all",
+            onChange: (value) => setSubmission(value === "all" ? "" : value),
+            options: [
+              {
+                value: "submitted",
+                label: t("dataStatusSubmitted"),
+                tone: "success",
+                count: counts?.submitted,
+              },
+              {
+                value: "draft",
+                label: t("dataStatusDraft"),
+                tone: "neutral",
+                count: counts?.draft,
+              },
+              { value: "all", label: t("allStatuses") },
+            ],
+          },
+          ...((challenges.data?.length ?? 0) > 0
+            ? [
+                {
+                  id: "challenge",
+                  label: t("challenge"),
+                  icon: TrophyIcon,
+                  type: "single" as const,
+                  value: challengeId || "all",
+                  resetValue: "all",
+                  onChange: (value: string) => setChallengeId(value === "all" ? "" : value),
+                  options: [
+                    ...(challenges.data ?? []).map((challenge) => ({
+                      value: String(challenge.challengeId),
+                      label:
+                        typeof challenge.title === "string"
+                          ? challenge.title
+                          : challenge.title[language] || challenge.title.en || "",
+                    })),
+                    { value: "all", label: t("allChallenges") },
+                  ],
+                },
+              ]
+            : []),
+        ]}
       />
       <DataTable
         columns={columns}
-        data={filterProjectsByName(projects, search)}
+        data={projects}
+        sort={sort}
+        onSortChange={(next) => setSort(next.slice(0, 1))}
         getRowId={(project) => String(project.id)}
-        loading={resource.loading}
+        loading={resource.loading && resource.data === null}
         error={
           resource.error
             ? {
@@ -144,11 +228,18 @@ export default function ProjectsPage() {
             : undefined
         }
         empty={{ title: t("noProjectsYet") }}
-        filteredEmpty={{ active: Boolean(search.trim()), onClear: () => setSearch("") }}
+        filteredEmpty={{
+          active: hasFilters,
+          onClear: () => {
+            setSearch("");
+            setSubmission("");
+            setChallengeId("");
+          },
+        }}
         renderMobileRow={(project) => (
           <>
             <ProjectListRow project={project} href={`/projects/${project.id}`} variant="plain" />
-            {activity.data && (
+            {can(CAPABILITIES.PROJECTS_READ) && (
               <dl className="flex flex-wrap gap-x-3 gap-y-1 px-4 pb-3 text-sm">
                 <div className="flex items-baseline gap-2">
                   <dt className="text-muted-foreground">{t("githubCommits")}</dt>
@@ -167,6 +258,31 @@ export default function ProjectsPage() {
         getRowHref={(project) => `/projects/${project.id}`}
         getRowLabel={(project) => project.name}
       />
+      {total > 0 && (
+        <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <span className="text-muted-foreground text-xs">
+            {t("rangeOfTotal", { start: rangeStart, end: rangeEnd, total })}
+          </span>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={offset === 0}
+              onClick={() => setOffset((current) => Math.max(0, current - STAFF_PROJECT_PAGE_SIZE))}
+            >
+              {t("previous")}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={rangeEnd >= total}
+              onClick={() => setOffset((current) => current + STAFF_PROJECT_PAGE_SIZE)}
+            >
+              {t("next")}
+            </Button>
+          </div>
+        </div>
+      )}
       <CreateProjectPanel open={createOpen} onOpenChange={setCreateOpen} />
     </PageLayout>
   );

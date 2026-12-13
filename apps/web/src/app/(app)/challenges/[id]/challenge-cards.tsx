@@ -11,7 +11,6 @@ import { z } from "zod";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { EntityCombobox } from "@/components/common/entity-combobox";
 import { InfoHint } from "@/components/common/info-hint";
 import { PublicationFormFields } from "@/components/common/publication-form-fields";
 import {
@@ -25,6 +24,7 @@ import { Spinner } from "@/components/common/spinner";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { TabBar } from "@/components/common/tab-bar";
+import { ProjectPicker } from "@/components/projects/project-picker";
 import { TrackTiming } from "@/components/projects/track-timing";
 import { Button } from "@/components/ui/button";
 import {
@@ -50,7 +50,6 @@ import {
 } from "@/lib/challenges";
 import { fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
-import { loadStaffProjects } from "@/lib/native-projects";
 import { toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
 import { cn } from "@/lib/utils";
@@ -541,28 +540,8 @@ interface Winner {
   repoName: string;
 }
 
-interface EligibleRepo {
-  id: number;
-  name: string;
-}
-
-async function loadEligibleRepos(challengeId: number): Promise<EligibleRepo[]> {
-  const { repos } = (await loadStaffProjects()) as {
-    repos: Array<{
-      id: number;
-      name: string;
-      challenges: Array<{ id: number; status: string | null }>;
-    }>;
-  };
-  // H60: only projects entered into this challenge are candidates.
-  return repos
-    .filter((repo) => repo.challenges.some((c) => c.id === challengeId))
-    .map((repo) => ({ id: repo.id, name: repo.name }));
-}
-
 function WinnersCard({ challengeId }: { challengeId: number }) {
   const { t } = useLocale();
-  const [newRepoId, setNewRepoId] = useState("");
   const [busy, setBusy] = useState(false);
 
   const {
@@ -570,15 +549,10 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
     error: loadError,
     loading,
     reload: load,
-  } = useServerResource(["challenge", challengeId, "winners"], async () => {
-    const [{ winners }, eligible] = await Promise.all([
-      api.get<{ winners: Winner[] }>(`/api/challenges/${challengeId}/winners`),
-      loadEligibleRepos(challengeId),
-    ]);
-    return { winners, eligible };
-  });
+  } = useServerResource(["challenge", challengeId, "winners"], () =>
+    api.get<{ winners: Winner[] }>(`/api/challenges/${challengeId}/winners`),
+  );
   const winners = data?.winners ?? [];
-  const eligible = data?.eligible ?? [];
 
   async function addWinner(repoId: number) {
     // Selecting a team always appends the next placement. Reordering a winner
@@ -591,7 +565,6 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
     try {
       await api.put(`/api/challenges/${challengeId}/winners/${rank}`, { repoId });
       toast.success(t("winnerSaved"), { compactTitle: t("toastAddWinner") });
-      setNewRepoId("");
       load();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotSaveWinner")), t("toastAddWinner"));
@@ -656,20 +629,12 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
             <Label htmlFor="winner-project-select" className="sr-only">
               {t("winnerProjectSelectLabel")}
             </Label>
-            <EntityCombobox
+            <ProjectPicker
               id="winner-project-select"
-              value={newRepoId}
+              challengeId={challengeId}
+              excludeIds={winners.map((winner) => winner.repoId)}
               disabled={busy}
-              onChange={(value) => {
-                setNewRepoId(value);
-                void addWinner(Number(value));
-              }}
-              options={eligible.filter(
-                (repo) => !winners.some((winner) => winner.repoId === repo.id),
-              )}
-              getId={(repo) => repo.id}
-              getLabel={(repo) => repo.name}
-              placeholder={t("selectProjectPlaceholder")}
+              onSelect={(repoId) => void addWinner(repoId)}
             />
           </div>
         </div>

@@ -1,7 +1,8 @@
 import { CAPABILITIES, type Capability } from "@hackos/shared/capabilities";
 import { api } from "@/lib/api";
-import { loadStaffProjects } from "@/lib/native-projects";
+import { loadStaffProjectPage } from "@/lib/native-projects";
 import { readServerState, type ServerStateKey } from "@/lib/server-state";
+import { staffProjectKey, staffProjectQuery } from "@/lib/staff-project-list";
 import { loadUserDirectory } from "@/lib/user-directory";
 
 /**
@@ -70,7 +71,14 @@ export function warmRoute(href: string, can: (capability: Capability) => boolean
     );
   }
   if (href === "/projects" && can(CAPABILITIES.PROJECTS_READ)) {
-    readServerState(["projects", "management"], (signal) => loadStaffProjects(signal)).catch(
+    const first = staffProjectQuery({
+      search: "",
+      submission: "",
+      challengeId: "",
+      sort: [],
+      offset: 0,
+    });
+    readServerState(staffProjectKey(first), (signal) => loadStaffProjectPage(first, signal)).catch(
       () => undefined,
     );
   }
