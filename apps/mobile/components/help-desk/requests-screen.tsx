@@ -44,6 +44,8 @@ export function HelpRequestList({
   filters = { statuses: [], challengeIds: [] },
   sort = null,
   groupBy = "status",
+  totals,
+  hasMore = false,
   onClearFilters,
 }: {
   own: boolean;
@@ -51,6 +53,10 @@ export function HelpRequestList({
   filters?: RequestFilters;
   sort?: RequestSort | null;
   groupBy?: "status" | "challenge";
+  /** Server counts of sections whose pages are not all loaded yet. */
+  totals?: { available: number; closed: number };
+  /** More pages exist: an empty filtered list is not yet "no results". */
+  hasMore?: boolean;
   onClearFilters?: () => void;
 }) {
   const router = useRouter();
@@ -95,11 +101,11 @@ export function HelpRequestList({
       (viewerId == null || request.claim?.helper?.userId !== viewerId),
   );
   const available = live.filter((request) => request.status === "open");
-  const group = (sectionKey: string, items: HelpRequest[], title: string) => (
+  const group = (sectionKey: string, items: HelpRequest[], title: string, count?: number) => (
     <HelpGroup
       key={sectionKey}
       title={title}
-      count={items.length}
+      count={count ?? items.length}
       expanded={!collapsed.has(sectionKey)}
       onToggle={() => toggleSection(sectionKey)}
     >
@@ -122,7 +128,7 @@ export function HelpRequestList({
     <View style={{ gap: space.xl }}>
       {result.loading && !result.data ? <HelpRowsSkeleton avatar={!own} /> : null}
       <RequestFeedback compact error={result.error} onRetry={() => void result.load()} />
-      {requests?.length === 0 ? (
+      {requests?.length === 0 && !hasMore ? (
         all?.length ? (
           <NoResultsState onClear={onClearFilters} />
         ) : (
@@ -141,11 +147,13 @@ export function HelpRequestList({
             ? group("claimedByYou", claimedByYou, t("helpClaimedByYouSection"))
             : null}
           {claimed.length ? group("claimed", claimed, t("helpClaimedByOthersSection")) : null}
-          {available.length ? group("available", available, t("helpAvailableSection")) : null}
+          {available.length
+            ? group("available", available, t("helpAvailableSection"), totals?.available)
+            : null}
         </>
       )}
       {groupBy === "status" && closed.length
-        ? group("closed", closed, t("helpClosedSection"))
+        ? group("closed", closed, t("helpClosedSection"), totals?.closed)
         : null}
     </View>
   );

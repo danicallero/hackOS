@@ -32,6 +32,7 @@ import { useLocale } from "@/lib/i18n";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { fixedScrollHeaderOptions, screenTitleElement } from "@/lib/screen-header-options";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { useEndReached } from "@/lib/use-infinite-list";
 import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { HelpBackdrop, HelpHero, HelpInk, HelpScrollContext, type HelpTone } from "./surface";
@@ -99,6 +100,7 @@ export function HelpPage({
   inlineTitle = false,
   fixedTitle = false,
   tinted = false,
+  onEndReached,
   floatingTitle,
   hero,
 }: {
@@ -119,6 +121,7 @@ export function HelpPage({
   floatingTitle?: { title: string; subtitle?: string; end?: number };
   children: ReactNode;
   refresh?: () => Promise<void> | void;
+  onEndReached?: () => void;
   showBack?: boolean;
   action?: HelpPageAction;
   /** Destinations as a native menu in the bar: for the people who have them. */
@@ -184,6 +187,7 @@ export function HelpPage({
     }),
     [scrolled, titleShown, progress, nameRef, floatingTitle],
   );
+  const endReached = useEndReached(onEndReached);
   return (
     <HelpScrollContext.Provider value={scroll}>
       <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -207,14 +211,18 @@ export function HelpPage({
             }
             // A tinted page lets its wash run under the bar; only the content starts below it.
             contentContainerStyle={{ paddingTop: tinted ? 0 : barTop }}
+            {...(onEndReached ? endReached : null)}
             onScroll={
               floatingTitle
                 ? (event) => {
                     const offset = event.nativeEvent.contentOffset.y + restOffset;
                     setScrolled(offset > 8);
                     revealTitle();
+                    if (onEndReached) endReached.onScroll(event);
                   }
-                : undefined
+                : onEndReached
+                  ? endReached.onScroll
+                  : undefined
             }
             scrollEventThrottle={16}
           >
