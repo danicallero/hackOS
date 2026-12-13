@@ -55,6 +55,8 @@
   "enterprises": "Enterprises",
   "challenges": "Challenges",
   "sponsorFaq": "FAQ",
+  "editFaq": "Edit",
+  "viewAsSponsor": "View as sponsor",
   "noSponsorFaqYet": "No logistics info has been published yet.",
   "couldNotLoadSponsorFaq": "Could not load the sponsor FAQ.",
   "couldNotSaveSponsorFaq": "Could not save the sponsor FAQ.",

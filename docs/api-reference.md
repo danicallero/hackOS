@@ -596,7 +596,7 @@ redeemed on a signed-in account with `POST /api/invites/link-account` instead of
 one; an email-bound invite only links to the verified account holding that address. Also owns the sponsor-only FAQ singleton
 (`GET/PUT /api/sponsor-faq`, H58) — an ordered `items` array, each item either
 a Q&A pair (`kind: 'qa'`) or a free-form text block (`kind: 'text'`), trilingual,
-saved wholesale (same "admin-edited jsonb array" shape as
+saved wholesale. The web editor can reorder items and preview the unsaved sponsor view; item bodies render Markdown and retain the authored order (same "admin-edited jsonb array" shape as
 `challenges.prizes`/`judging_panel_criteria`). Readable by any linked sponsor
 rep or a `sponsors:manage` admin, writable only by the latter; access is a
 "sponsor-portal-access" contextual policy (any row in `sponsors`, deliberately
