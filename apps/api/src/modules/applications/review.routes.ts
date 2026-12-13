@@ -99,7 +99,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List a form's responses",
         description:
-          "Staff read of every response to a form (H13), with optional status and case- and accent-insensitive name/email search filters, each response's aggregate review score, and the caller's own review. Managers may reveal all reviews. Without `limit` every matching response is returned. With `limit` (1-200) and `offset` the response is one page ordered by id and also carries `total`, the count of responses matching the same filters.",
+          "Staff read of every response to a form (H13), with optional status and case- and accent-insensitive name/email search filters, each response's aggregate review score, and the caller's own review. Managers may reveal all reviews. Waitlisted responses include their recorded entry origin when available. Without `limit` every matching response is returned. With `limit` (1-200) and `offset` the response is one page ordered by id and also carries `total`, the count of responses matching the same filters.",
         params: idParamSchema,
         querystring: listResponsesQuerySchema,
       },
@@ -139,6 +139,15 @@ export function registerReviewRoutes(app: FastifyInstance): void {
                 u.email, u.language AS user_language, u.shirt_size,
                 u.food_intolerances, u.food_intolerance_notes, u.dietary_data_state,
                 r.status, r.responses, r.rejection_reason, r.return_on_send, r.decision_wave,
+                CASE WHEN r.status = 'waitlist' THEN (
+                  SELECT CASE al.action WHEN 'submitted' THEN 'direct' ELSE 'staff' END
+                  FROM audit_log al
+                  WHERE al.entity_type = 'application_response' AND al.entity_id = r.id::text
+                    AND al.action IN ('submitted', 'decision_sent')
+                    AND al.after->>'status' = 'waitlist'
+                    AND (r.submitted_at IS NULL OR al.created_at >= r.submitted_at)
+                  ORDER BY al.id DESC LIMIT 1
+                ) END AS waitlist_origin,
                 ${previousRejectionsSql("r")} AS previous_rejections,
                 u.notes AS staff_notes, r.submitted_at, r.decision_sent_at,
                 r.confirmed_at, r.declined_at, t.expires_at AS confirmation_expires_at,

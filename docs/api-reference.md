@@ -279,7 +279,7 @@ responses to `waitlist_internal`, an unsent decision like accept/reject: the
 applicant still sees `review`. `POST /api/applications/:id/send-decisions`
 (`include_accepted` default on, `include_rejected` and `include_waitlisted`
 default off) and `send-decision` turn it into `waitlist` and notify the
-applicant (`application.waitlisted`). Staff decide a waitlisted response with the
+applicant (`application.waitlisted`). The staff response list identifies whether each waitlisted response joined directly or was communicated by staff, using the recorded transition; missing history leaves the origin unknown. Staff decide a waitlisted response with the
 normal `decide` once a place frees up. `POST /api/applications/:id/response/withdraw`
 lets the applicant leave the waitlist; it ends as `declined` (audit action
 `waitlist_withdrawn`), so staff can still re-accept it. The exit also stamps

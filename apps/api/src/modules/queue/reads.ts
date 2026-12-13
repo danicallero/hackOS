@@ -1134,14 +1134,15 @@ export async function myQueueStatusMany(userIds: number[]) {
   const byUser = new Map<number, ReturnType<typeof queueStatusRow>[]>(
     userIds.map((id) => [id, []]),
   );
-  if (userIds.length === 0) return byUser;
-  const { rows } = await pool.query<QueueStatusSqlRow & { batch_user_id: number }>(
-    `SELECT u.user_id AS batch_user_id, q.*
-       FROM unnest($1::int[]) AS u(user_id)
-      CROSS JOIN LATERAL (${queueStatusSql("u.user_id")}) q`,
-    [[...byUser.keys()]],
-  );
-  for (const row of rows) byUser.get(row.batch_user_id)?.push(queueStatusRow(row));
+  if (byUser.size > 0) {
+    const { rows } = await pool.query<QueueStatusSqlRow & { batch_user_id: number }>(
+      `SELECT u.user_id AS batch_user_id, q.*
+         FROM unnest($1::int[]) AS u(user_id)
+        CROSS JOIN LATERAL (${queueStatusSql("u.user_id")}) q`,
+      [[...byUser.keys()]],
+    );
+    for (const row of rows) byUser.get(row.batch_user_id)?.push(queueStatusRow(row));
+  }
   return byUser;
 }
 
