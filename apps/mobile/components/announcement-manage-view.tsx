@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { AnnouncementFormModal, announcementToForm } from "@/components/announcement-form-modal";
 import { AppRefreshControl } from "@/components/app-refresh-control";
+import { ListFooter } from "@/components/list-footer";
 import { EmptyState, Section, Separator, StatusPill } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScheduleSwipeRow } from "@/components/schedule-swipe-row";
@@ -22,6 +23,7 @@ import { useMeContext } from "@/lib/me-context";
 import { isTransientError } from "@/lib/offline-error";
 import { showFailure } from "@/lib/show-failure";
 import { useCachedApi } from "@/lib/use-cached-api";
+import { useEndReached, useInfiniteList, usePageWindow } from "@/lib/use-infinite-list";
 import { colors, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { useParticipantLayout } from "@/theme/layout-participant";
@@ -34,6 +36,8 @@ function announcementStatus(a: AdminAnnouncement): AnnouncementStatus {
   if (a.publish_at && new Date(a.publish_at).getTime() > now) return "scheduled";
   return "live";
 }
+
+const announcementId = (item: AdminAnnouncement) => item.id;
 
 function statusLabel(status: AnnouncementStatus, t: ReturnType<typeof useLocale>["t"]): string {
   switch (status) {
@@ -85,12 +89,16 @@ export function ManageAnnouncementsView({
   const [editError, setEditError] = useState<Error | null>(null);
   const [editAttempt, setEditAttempt] = useState(0);
 
-  const { data, loading, error, staleSince, load } = useCachedApi(
-    `user:${me?.id ?? "unknown"}:admin-announcements`,
-    fetchAdminAnnouncements,
+  const pages = usePageWindow(fetchAdminAnnouncements);
+  const resource = useCachedApi(
+    `user:${me?.id ?? "unknown"}:admin-announcement-pages`,
+    pages.fetcher,
     { enabled: me !== null },
   );
-  const items = data ?? [];
+  const list = useInfiniteList({ window: pages, resource, keyOf: announcementId });
+  const { data, loading, error, staleSince, load } = resource;
+  const items = data?.items ?? [];
+  const endReached = useEndReached(list.onEndReached);
 
   useEffect(() => {
     void load();
@@ -156,6 +164,8 @@ export function ManageAnnouncementsView({
   return (
     <>
       <ScrollView
+        {...endReached}
+        testID="announcements-scroll"
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
           gap: 16,
@@ -242,6 +252,11 @@ export function ManageAnnouncementsView({
             })}
           </Section>
         ) : null}
+        <ListFooter
+          loading={list.loadingMore}
+          error={list.moreError}
+          onRetry={() => void list.loadMore()}
+        />
       </ScrollView>
 
       {formOpen === "create" ? (
