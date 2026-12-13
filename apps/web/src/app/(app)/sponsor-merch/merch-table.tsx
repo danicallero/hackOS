@@ -45,6 +45,7 @@ const ROW =
   "align-top @max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_auto] @max-3xl:gap-x-2 @max-3xl:py-2";
 const CELL = "relative align-top whitespace-normal wrap-anywhere @max-3xl:px-1 @max-3xl:py-0.5";
 const WIDE = "@max-3xl:col-span-2";
+const SELECT = "-mx-1 @max-3xl:w-fit";
 const ACTIONS = "text-right @max-3xl:col-start-2 @max-3xl:row-start-1";
 
 function LocationTag({ location }: { location: Location }) {
@@ -52,8 +53,8 @@ function LocationTag({ location }: { location: Location }) {
   return (
     <span
       className={cn(
-        "type-label text-foreground inline-flex rounded-full px-2.5 py-0.5",
-        location === "stand" ? "bg-info/25" : "bg-warning/30",
+        "type-label text-(--brand-ink) inline-flex rounded-full px-2.5 py-0.5",
+        location === "stand" ? "bg-(--brand-blue)" : "bg-(--brand-yellow)",
       )}
     >
       {t(location === "stand" ? "merchStand" : "merchTotebag")}
@@ -72,13 +73,11 @@ function cellProps(row: number, column: string) {
 function MerchRow({
   row,
   companies,
-  groupStart,
   onSave,
   onDelete,
 }: {
   row: Item;
   companies: Company[];
-  groupStart: boolean;
   onSave: (row: Item, patch: Partial<Draft>) => Promise<void>;
   onDelete: (row: Item) => void;
 }) {
@@ -96,11 +95,13 @@ function MerchRow({
   }
 
   return (
-    <TableRow className={cn(ROW, groupStart && "border-t-border border-t")}>
+    <TableRow className={ROW}>
       <TableCell className={cn(CELL, "font-medium")} {...cellProps(row.id, "company")}>
         {companies.length > 1 ? (
           <InlineSelectCell
             {...common}
+            wrap
+            className={SELECT}
             fieldLabel={t("merchCompany")}
             value={String(row.enterpriseId)}
             options={companies.map((company) => String(company.id))}
@@ -114,6 +115,7 @@ function MerchRow({
       <TableCell className={cn(CELL, WIDE)} {...cellProps(row.id, "location")}>
         <InlineSelectCell
           {...common}
+          className={SELECT}
           fieldLabel={t("merchLocation")}
           value={row.location}
           options={[...LOCATIONS]}
@@ -341,13 +343,7 @@ export function MerchTable({
             const groupEnd = next?.enterpriseId !== row.enterpriseId;
             return (
               <Fragment key={row.id}>
-                <MerchRow
-                  row={row}
-                  companies={companies}
-                  groupStart={index > 0 && rows[index - 1]?.enterpriseId !== row.enterpriseId}
-                  onSave={onSave}
-                  onDelete={onDelete}
-                />
+                <MerchRow row={row} companies={companies} onSave={onSave} onDelete={onDelete} />
                 {groupEnd && draft?.enterpriseId === row.enterpriseId && draftRow}
                 {groupEnd && !draft && (
                   <InsertRowDivider
