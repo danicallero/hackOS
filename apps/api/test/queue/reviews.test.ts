@@ -861,4 +861,18 @@ describe("GET /api/queue/reviews filters, sort and counts (H46)", () => {
       [judgeAna, judgeLuis].sort(),
     );
   });
+
+  it("finds a search match that sits beyond the first page", async () => {
+    const { admin, challengeA } = await seed();
+    for (let i = 0; i < 12; i++) {
+      await createEntry(challengeA, null, `Filler ${String(i).padStart(2, "0")}`, "draft", 1);
+    }
+    await createEntry(challengeA, null, "Zzz Ñandú needle", "submitted", 2);
+    const unfiltered = await list(admin, "limit=5");
+    expect(unfiltered.reviews.map((r) => r.repoName)).not.toContain("Zzz Ñandú needle");
+    const found = await list(admin, "limit=5&q=nandu+NEEDLE");
+    expect(names(found.reviews)).toEqual(["Zzz Ñandú needle"]);
+    expect(found.total).toBe(1);
+    expect(found.counts).toEqual({ submitted: 1, draft: 0, none: 0 });
+  });
 });
