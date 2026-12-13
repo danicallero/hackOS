@@ -3,33 +3,31 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
-import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
-import { type Column, DataTable } from "@/components/common/data-table";
+import { EmptyState } from "@/components/common/empty-state";
 import type { FilterDefinition } from "@/components/common/filter-menu";
 import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageHeader } from "@/components/common/page-header";
 import { PageInstructions } from "@/components/common/page-instructions";
 import { PageLayout } from "@/components/common/page-layout";
-import { type RowAction, RowActions } from "@/components/common/row-actions";
 import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type I18nText, useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
 import { useCan, useMe } from "@/lib/session";
+import { toast } from "@/lib/toast";
 import { subscribeViewedEdition } from "@/lib/viewed-edition";
-import { type Company, type Draft, MerchEditor } from "./merch-editor";
+import { type Company, type Draft, type Item, LOCATIONS, MerchTable } from "./merch-table";
 
-type Item = Draft & { id: number };
 type Data = { enterprises: Company[]; items: Item[] };
 
 export default function SponsorMerchPage() {
@@ -46,6 +44,8 @@ export default function SponsorMerchPage() {
   const [locations, setLocations] = usePersistedState<string[]>("merch-list:location", []);
   const [companyFilter, setCompanyFilter] = usePersistedState<string[]>("merch-list:company", []);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [saving, setSaving] = useState(false);
+  useUnsavedChangesGuard(Boolean(draft?.item || draft?.observations));
   const [deleting, setDeleting] = useState<Item | null>(null);
   const [pending, setPending] = useState(false);
   const loadVersion = useRef(0);
@@ -84,20 +84,24 @@ export default function SponsorMerchPage() {
   const items = data?.items ?? [];
   const manyCompanies = companies.length > 1;
   const companyName = new Map(companies.map((company) => [company.id, company.name]));
-  const locationLabel = (item: Item) =>
-    t(item.location === "stand" ? "merchStand" : "merchTotebag");
+  const companyOrder = new Map(companies.map((company, index) => [company.id, index]));
   const needle = normalizeSearchText(query.trim());
   // A remembered company filter must not hide rows from a user who cannot see its control.
   const activeCompanies = manyCompanies ? companyFilter : [];
-  const rows = items.filter(
-    (row) =>
-      (locations.length === 0 || locations.includes(row.location)) &&
-      (activeCompanies.length === 0 || activeCompanies.includes(String(row.enterpriseId))) &&
-      (!needle ||
-        normalizeSearchText(
-          `${row.item} ${row.observations} ${companyName.get(row.enterpriseId) ?? ""}`,
-        ).includes(needle)),
-  );
+  const matches = (row: Draft) =>
+    (locations.length === 0 || locations.includes(row.location)) &&
+    (activeCompanies.length === 0 || activeCompanies.includes(String(row.enterpriseId))) &&
+    (!needle ||
+      normalizeSearchText(
+        `${row.item} ${row.observations} ${companyName.get(row.enterpriseId) ?? ""}`,
+      ).includes(needle));
+  const rows = items
+    .filter(matches)
+    .sort(
+      (a, b) =>
+        (companyOrder.get(a.enterpriseId) ?? 0) - (companyOrder.get(b.enterpriseId) ?? 0) ||
+        a.id - b.id,
+    );
   const hasFilters = Boolean(needle) || locations.length > 0 || activeCompanies.length > 0;
 
   function clearFilters() {
@@ -107,10 +111,45 @@ export default function SponsorMerchPage() {
     document.getElementById("merch-search")?.focus();
   }
 
-  function add() {
-    const company = companies[0];
-    if (company)
-      setDraft({ enterpriseId: company.id, location: "totebag", item: "", observations: "" });
+  function add(enterpriseId = companies[0]?.id) {
+    if (draft) document.getElementById("merch-draft-item")?.focus();
+    else if (enterpriseId !== undefined)
+      setDraft({ enterpriseId, location: "totebag", item: "", observations: "" });
+  }
+
+  async function create() {
+    if (!draft) return;
+    setSaving(true);
+    const { enterpriseId, ...body } = { ...draft, item: draft.item.trim() };
+    try {
+      await api.post(`/api/enterprises/${enterpriseId}/merch`, body);
+      // The new row must not vanish behind the filters it does not match.
+      if (!matches({ enterpriseId, ...body })) clearFilters();
+      await load();
+      setDraft(null);
+    } catch (error) {
+      toast.error(apiErrorText(error, t, t("merchSaveError")), body.item);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function save(row: Item, patch: Partial<Draft>) {
+    const updated = await api.patch<Item>(
+      `/api/enterprises/${row.enterpriseId}/merch/${row.id}`,
+      patch,
+    );
+    // Only the saved fields: a slower sibling response must not undo a later edit.
+    const saved = Object.fromEntries(
+      Object.keys(patch).map((key) => [key, updated[key as keyof Draft]]),
+    );
+    setData(
+      (current) =>
+        current && {
+          ...current,
+          items: current.items.map((item) => (item.id === row.id ? { ...item, ...saved } : item)),
+        },
+    );
   }
 
   async function remove() {
@@ -128,59 +167,6 @@ export default function SponsorMerchPage() {
     }
   }
 
-  const rowActions = (row: Item): RowAction[] => [
-    {
-      id: "edit",
-      label: t("merchEditNamed", { item: row.item }),
-      icon: <PencilSimpleIcon aria-hidden="true" />,
-      onSelect: () => setDraft(row),
-    },
-    {
-      id: "delete",
-      label: t("merchDeleteNamed", { item: row.item }),
-      icon: <TrashIcon aria-hidden="true" />,
-      destructive: true,
-      onSelect: () => {
-        setDeleteError(null);
-        setDeleting(row);
-      },
-    },
-  ];
-
-  const companyColumn: Column<Item> = {
-    id: "company",
-    header: t("merchCompany"),
-    width: "w-[20%]",
-    sortValue: (row) => (companyName.get(row.enterpriseId) ?? "").toLowerCase(),
-    cell: (row) => <span className="block truncate">{companyName.get(row.enterpriseId)}</span>,
-  };
-  const columns: Column<Item>[] = [
-    {
-      id: "item",
-      header: t("merchItem"),
-      width: "w-[28%]",
-      sortValue: (row) => row.item.toLowerCase(),
-      cell: (row) => <span className="block truncate font-medium">{row.item}</span>,
-    },
-    ...(manyCompanies ? [companyColumn] : []),
-    {
-      id: "location",
-      header: t("merchLocation"),
-      width: "w-36",
-      sortValue: locationLabel,
-      cell: locationLabel,
-    },
-    {
-      id: "observations",
-      header: t("merchObservations"),
-      cell: (row) => (
-        <span className="text-muted-foreground line-clamp-2 whitespace-pre-wrap wrap-anywhere">
-          {row.observations}
-        </span>
-      ),
-    },
-  ];
-
   const filters: FilterDefinition[] = [
     {
       id: "location",
@@ -189,7 +175,7 @@ export default function SponsorMerchPage() {
       type: "multiple",
       value: locations,
       onChange: setLocations,
-      options: (["totebag", "stand"] as const).map((value) => ({
+      options: LOCATIONS.map((value) => ({
         value,
         label: t(value === "stand" ? "merchStand" : "merchTotebag"),
         count: items.filter((row) => row.location === value).length,
@@ -230,11 +216,11 @@ export default function SponsorMerchPage() {
         }
         primaryAction={
           isMobile ? (
-            <IconButton label={t("merchAdd")} disabled={!companies.length} onClick={add}>
+            <IconButton label={t("merchAdd")} disabled={!companies.length} onClick={() => add()}>
               <PlusIcon aria-hidden="true" />
             </IconButton>
           ) : (
-            <Button disabled={!companies.length} onClick={add}>
+            <Button disabled={!companies.length} onClick={() => add()}>
               <PlusIcon aria-hidden="true" className="size-4" />
               {t("merchAdd")}
             </Button>
@@ -286,47 +272,37 @@ export default function SponsorMerchPage() {
                 {t("tableResultCount", { count: rows.length })}
               </span>
             )}
-            <DataTable
-              columns={columns}
-              data={rows}
-              getRowId={(row) => String(row.id)}
-              stateKey="merch-list"
-              rowActions={rowActions}
-              renderMobileRow={(row) => (
-                <div className="flex min-w-0 items-start gap-2 px-2 py-3">
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p className="font-semibold wrap-anywhere">{row.item}</p>
-                    {manyCompanies && (
-                      <p className="text-sm wrap-anywhere">{companyName.get(row.enterpriseId)}</p>
-                    )}
-                    <p className="text-muted-foreground text-xs">{locationLabel(row)}</p>
-                    {row.observations && (
-                      <p className="text-muted-foreground line-clamp-3 text-sm whitespace-pre-wrap wrap-anywhere">
-                        {row.observations}
-                      </p>
-                    )}
-                  </div>
-                  <RowActions actions={rowActions(row)} />
-                </div>
-              )}
-              pageSize={50}
+            <MerchTable
+              rows={rows}
+              companies={companies}
               loading={!data}
-              empty={{ title: t("merchEmpty") }}
-              filteredEmpty={{ active: hasFilters, onClear: clearFilters }}
+              empty={
+                hasFilters ? (
+                  <EmptyState
+                    title={t("noFilteredResults")}
+                    action={
+                      <Button variant="outline" onClick={clearFilters}>
+                        {t("clearFilters")}
+                      </Button>
+                    }
+                  />
+                ) : (
+                  <EmptyState title={t("merchEmpty")} />
+                )
+              }
+              draft={draft}
+              saving={saving}
+              onDraftChange={setDraft}
+              onInsert={add}
+              onCreate={create}
+              onSave={save}
+              onDelete={(row) => {
+                setDeleteError(null);
+                setDeleting(row);
+              }}
             />
           </div>
         </>
-      )}
-      {draft && (
-        <MerchEditor
-          initial={draft}
-          companies={companies}
-          onClose={() => setDraft(null)}
-          onSaved={async () => {
-            await load();
-            setDraft(null);
-          }}
-        />
       )}
       <AlertModal
         open={deleting !== null}

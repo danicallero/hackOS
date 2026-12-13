@@ -4694,7 +4694,6 @@
   "merchItem": "Artigo",
   "merchObservations": "Observacións",
   "merchAdd": "Engadir artigo",
-  "merchEdit": "Editar artigo",
   "merchDelete": "Eliminar artigo",
   "merchDeleteConfirm": "Eliminar este artigo?",
   "merchDeleteDescription": "«{item}» eliminarase da lista.",
@@ -4703,8 +4702,8 @@
   "merchSaveError": "Non se poden gardar os cambios.",
   "merchDeleteError": "Non se pode eliminar o artigo.",
   "hideInstructions": "Agochar instrucións",
-  "merchEditNamed": "Editar {item}",
   "merchDeleteNamed": "Eliminar artigo {item}",
+  "merchAddFor": "Engadir un artigo de {company}",
   "merchSearch": "Buscar merchandising",
   "merchCountOne": "{count} artigo",
   "merchCountOther": "{count} artigos"

@@ -28,7 +28,7 @@ export function PageInstructions({
 }) {
   const { t, language } = useLocale();
   const [editing, setEditing] = useState(false);
-  const [open, setOpen] = useState("");
+  const [open, setOpen] = useState("instructions");
   const trigger = useRef<HTMLButtonElement>(null);
   const [draft, setDraft] = useState(body);
   const [pending, setPending] = useState(false);
@@ -50,10 +50,7 @@ export function PageInstructions({
   if (!canEdit && !content) return null;
   return (
     <Accordion type="single" collapsible value={open} onValueChange={setOpen}>
-      <AccordionItem
-        value="instructions"
-        className="rounded-surface border bg-card px-4 last:border-b"
-      >
+      <AccordionItem value="instructions" className="border-b-0 last:border-b-0">
         <AccordionTrigger ref={trigger}>{title}</AccordionTrigger>
         <AccordionContent className="space-y-4">
           {editing ? (

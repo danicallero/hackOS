@@ -4694,7 +4694,6 @@
   "merchItem": "Item",
   "merchObservations": "Observations",
   "merchAdd": "Add item",
-  "merchEdit": "Edit item",
   "merchDelete": "Delete item",
   "merchDeleteConfirm": "Delete this item?",
   "merchDeleteDescription": "“{item}” will be removed from the list.",
@@ -4703,8 +4702,8 @@
   "merchSaveError": "Unable to save changes.",
   "merchDeleteError": "Unable to delete this item.",
   "hideInstructions": "Hide instructions",
-  "merchEditNamed": "Edit {item}",
   "merchDeleteNamed": "Delete item {item}",
+  "merchAddFor": "Add an item for {company}",
   "merchSearch": "Search merchandising",
   "merchCountOne": "{count} item",
   "merchCountOther": "{count} items"
