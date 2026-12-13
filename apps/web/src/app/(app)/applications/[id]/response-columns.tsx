@@ -21,6 +21,17 @@ export function ResponseStatus({ response, t }: { response: ResponseRow; t: Tran
       <StatusBadge tone={applicationStatusTone(response.status)}>
         {applicationStatusLabel(response.status, t, response.return_on_send)}
       </StatusBadge>
+      {response.status === "waitlist" && (
+        <span className="text-muted-foreground text-xs">
+          {t(
+            response.waitlist_origin === "direct"
+              ? "waitlistOriginDirect"
+              : response.waitlist_origin === "staff"
+                ? "waitlistOriginStaff"
+                : "waitlistOriginUnknown",
+          )}
+        </span>
+      )}
       {rejectedBefore && (
         <span className="inline-flex items-center gap-1 text-xs">
           <ArrowCounterClockwiseIcon className="text-warning size-3.5" aria-hidden="true" />

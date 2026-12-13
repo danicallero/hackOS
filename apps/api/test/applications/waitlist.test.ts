@@ -80,6 +80,15 @@ describe("waitlist mode", () => {
     expect(joined.res.json().response.status).toBe("waitlist");
     expect((await getResponse(joined.responseId)).status).toBe("waitlist");
 
+    const list = await (await getApp()).inject({
+      method: "GET",
+      url: `/api/applications/${appId}/responses`,
+      headers: asUser(decider),
+    });
+    expect(
+      list.json().responses.find((row: { id: number }) => row.id === joined.responseId),
+    ).toMatchObject({ waitlist_origin: "direct" });
+
     const { rows: outbox } = await pool.query(
       `SELECT payload FROM notification_outbox WHERE user_id = $1 AND channel = 'email'`,
       [joined.userId],
@@ -147,6 +156,14 @@ describe("moving reviewed responses to the waitlist", () => {
       payload: { include_accepted: false, include_waitlisted: true },
     });
     expect(sentAll.json().sent).toBe(1);
+    const list = await a.inject({
+      method: "GET",
+      url: `/api/applications/${appId}/responses`,
+      headers: asUser(decider),
+    });
+    expect(
+      list.json().responses.find((row: { id: number }) => row.id === second.responseId),
+    ).toMatchObject({ waitlist_origin: "staff" });
 
     const mine = await a.inject({
       method: "GET",
