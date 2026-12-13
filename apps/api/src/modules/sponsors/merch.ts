@@ -11,8 +11,13 @@ import {
   userHasCapability,
 } from "../../lib/capabilities.js";
 import { NotFoundError, UnauthorizedError } from "../../lib/errors.js";
+import { idempotencyGuard } from "../../lib/idempotency.js";
 import { routeAccessOption as access } from "../../lib/route-policy.js";
-import { requireEnterpriseAccess, requireSponsorPortalAccess } from "./access.js";
+import {
+  assertCanEditEnterprise,
+  requireEnterpriseAccess,
+  requireSponsorPortalAccess,
+} from "./access.js";
 import { listEnterprises, listUserEnterprises } from "./service.js";
 
 const enterpriseParam = { source: "params", field: "enterpriseId" } as const;
@@ -28,6 +33,7 @@ const input = z
     observations: z.string().max(5000),
   })
   .strict();
+const update = input.partial().extend({ enterpriseId: z.number().int().positive().optional() });
 const columns = `id, enterprise_id AS "enterpriseId", location, item, observations, created_at AS "createdAt", updated_at AS "updatedAt"`;
 const ownerPolicy = access({
   kind: "contextual",
@@ -59,13 +65,19 @@ export function registerMerchRoutes(app: FastifyInstance): void {
       const enterprises = admin
         ? await listEnterprises(req.userId)
         : await listUserEnterprises(req.userId, req.userId);
-      const ids = enterprises.map((e) => Number(e.id));
+      // Same order as the public sponsor listing, so rows group the way sponsors rank.
+      const { rows: companies } = await pool.query(
+        `SELECT id, name FROM enterprises WHERE id = ANY($1::int[])
+          ORDER BY priority ASC NULLS LAST, position ASC NULLS LAST, id ASC`,
+        [enterprises.map((e) => Number(e.id))],
+      );
+      const ids = companies.map((e) => Number(e.id));
       const { rows } = await pool.query(
         `SELECT ${columns} FROM sponsor_merch WHERE event_key = current_edition() AND enterprise_id = ANY($1::int[]) AND ($2::text IS NULL OR location = $2) ORDER BY id`,
         [ids, req.query.location ?? null],
       );
       return {
-        enterprises: enterprises.map((e) => ({ id: Number(e.id), name: e.name })),
+        enterprises: companies.map((e) => ({ id: Number(e.id), name: e.name })),
         items: rows,
       };
     },
@@ -74,13 +86,13 @@ export function registerMerchRoutes(app: FastifyInstance): void {
     "/api/enterprises/:enterpriseId/merch",
     {
       ...ownerPolicy,
-      preHandler: owner,
+      preHandler: [owner, idempotencyGuard],
       schema: {
         params: enterpriseParams,
         body: input,
         summary: "Create sponsor merchandising",
         description:
-          "Creates a company-owned merchandising row and records its initial version (H72, H74).",
+          "Creates a company-owned merchandising row and records its initial version (H72).",
       },
     },
     async (req, reply) => {
@@ -108,16 +120,25 @@ export function registerMerchRoutes(app: FastifyInstance): void {
       return reply.code(201).send(row);
     },
   );
-  r.put(
+  r.patch(
     "/api/enterprises/:enterpriseId/merch/:id",
     {
       ...ownerPolicy,
-      preHandler: owner,
+      preHandler: [
+        owner,
+        async (req) => {
+          const target = (req.body as z.infer<typeof update>).enterpriseId;
+          if (target !== undefined) {
+            await assertCanEditEnterprise(getRequestAuthorizationContext(req), target);
+          }
+        },
+      ],
       schema: {
         params,
-        body: input,
+        body: update,
         summary: "Update sponsor merchandising",
-        description: "Updates a company-owned row and records its new version (H72, H74).",
+        description:
+          "Changes the given fields of a company-owned row and records its new version. Moving it with `enterpriseId` needs access to both companies (H72).",
       },
     },
     async (req) => {
@@ -129,20 +150,15 @@ export function registerMerchRoutes(app: FastifyInstance): void {
           [req.params.id, req.params.enterpriseId],
         );
         if (!before.rows[0]) throw new NotFoundError("Merchandising row not found");
+        const next = { ...before.rows[0], ...req.body };
         const { rows } = await client.query(
-          `UPDATE sponsor_merch SET location = $3, item = $4, observations = $5 WHERE id = $1 AND enterprise_id = $2 RETURNING ${columns}`,
-          [
-            req.params.id,
-            req.params.enterpriseId,
-            req.body.location,
-            req.body.item,
-            req.body.observations,
-          ],
+          `UPDATE sponsor_merch SET enterprise_id = $2, location = $3, item = $4, observations = $5 WHERE id = $1 RETURNING ${columns}`,
+          [req.params.id, next.enterpriseId, next.location, next.item, next.observations],
         );
         const row = rows[0];
         await client.query(
           `INSERT INTO sponsor_merch_versions (event_key, enterprise_id, merch_id, editor_id, action, snapshot) VALUES (current_edition(), $1, $2, $3, 'updated', $4::jsonb)`,
-          [req.params.enterpriseId, row.id, actorId, JSON.stringify(row)],
+          [row.enterpriseId, row.id, actorId, JSON.stringify(row)],
         );
         await audit(client, {
           actorId,
@@ -164,7 +180,7 @@ export function registerMerchRoutes(app: FastifyInstance): void {
       schema: {
         params,
         summary: "Delete sponsor merchandising",
-        description: "Deletes a company-owned row while retaining its final version (H72, H74).",
+        description: "Deletes a company-owned row while retaining its final version (H72).",
       },
     },
     async (req) => {

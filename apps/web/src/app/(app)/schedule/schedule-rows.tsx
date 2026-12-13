@@ -133,33 +133,6 @@ export function NewDayDropzoneRow({
 }
 
 /**
- * The hairline between two rows, which reveals a "+" on hover and inserts a
- * draft row exactly there (H59). Where the row lands is the whole input: the
- * slot decides its start and end, so the draft only has to ask for a title.
- */
-export function InsertRowDivider({ colSpan, onInsert }: { colSpan: number; onInsert: () => void }) {
-  const { t } = useLocale();
-  return (
-    <TableRow className="group/insert border-0 hover:bg-transparent">
-      <TableCell colSpan={colSpan} className="relative h-2 border-0 p-0">
-        <button
-          type="button"
-          onClick={onInsert}
-          aria-label={t("insertActivityHere")}
-          title={t("insertActivityHere")}
-          className="button-interaction absolute inset-x-0 top-1/2 flex h-[var(--control-height-tiny)] -translate-y-1/2 cursor-pointer items-center gap-1 px-3 opacity-0 transition-opacity group-hover/insert:opacity-100 focus-visible:opacity-100"
-        >
-          <span className="bg-primary text-primary-foreground flex size-[var(--control-height-tiny)] shrink-0 items-center justify-center rounded-full">
-            <PlusIcon aria-hidden="true" className="size-3" />
-          </span>
-          <span className="bg-primary/40 h-px flex-1" />
-        </button>
-      </TableCell>
-    </TableRow>
-  );
-}
-
-/**
  * A row that does not exist yet: one title field, and the start/end the slot
  * already implies shown beside it. Enter creates it and the real row takes
  * its place, where every other column is edited inline as usual.
