@@ -223,6 +223,7 @@ Public/token snapshot: public rows are health, telemetry, public content/announc
 | POST | `/api/invites/:id/renew` | capability:invites:manage + email-verification:caller |
 | POST | `/api/invites/:id/resend` | capability:invites:manage + email-verification:caller |
 | POST | `/api/invites/accept` | token:invite-accept |
+| GET | `/api/invites/application-options` | capability:invites:manage |
 | GET | `/api/invites/enterprise-links` | capability:anyOf(sponsors:manage,invites:manage) |
 | POST | `/api/invites/enterprise-links/:id/withdraw` | capability:anyOf(sponsors:manage,invites:manage) + email-verification:caller |
 | GET | `/api/invites/enterprise-options` | capability:anyOf(sponsors:manage,invites:manage) |

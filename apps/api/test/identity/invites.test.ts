@@ -95,6 +95,11 @@ async function createUserInviteLink(
   return res.json();
 }
 
+async function lateForm(): Promise<number> {
+  const { createApplication } = await import("../applications/fixtures.js");
+  return createApplication({ close_at: new Date(Date.now() - 60_000).toISOString() });
+}
+
 const ACCEPT_BASE = {
   name: "Marie",
   surname: "Curie",
@@ -940,66 +945,76 @@ describe("H9/H10 accepting an invite onto an existing account", () => {
   });
 });
 
-describe("H10 reusable participant link and closed forms", () => {
-  async function closedForm(): Promise<number> {
+describe("H10 participant links open one closed form", () => {
+  async function closedForm(name: string): Promise<number> {
     const { createApplication } = await import("../applications/fixtures.js");
-    return createApplication({ close_at: new Date(Date.now() - 60_000).toISOString() });
+    return createApplication({ name, close_at: new Date(Date.now() - 60_000).toISOString() });
   }
 
-  async function saveDraft(userId: number, applicationId: number) {
+  async function inject(userId: number, method: "PUT" | "POST", url: string, payload: object) {
     const a = await getApp();
-    return a.inject({
-      method: "PUT",
-      url: `/api/applications/${applicationId}/response`,
-      headers: asUser(userId),
-      payload: { responses: { motivation: "yes" } },
-    });
+    return a.inject({ method, url, headers: asUser(userId), payload });
   }
 
-  const link = async (kind: "participant" | "sponsor") =>
+  const draft = (userId: number, applicationId: number) =>
+    inject(userId, "PUT", `/api/applications/${applicationId}/response`, {
+      responses: { motivation: "yes" },
+    });
+
+  const link = async (applicationId: number) =>
     createUserInviteLink(await getApp(), await inviter(), {
-      kind,
-      ...(kind === "sponsor" ? { enterpriseId: await createEnterprise() } : {}),
-      roleIds: [],
+      kind: "participant",
+      applicationId,
       maxRedeems: null,
       expiresInMinutes: null,
     });
 
-  it("lets the account created from the link submit a closed form", async () => {
+  it("lets the new account submit only that form, into review", async () => {
     const a = await getApp();
-    const applicationId = await closedForm();
-    const { token } = await link("participant");
+    const applicationId = await closedForm("Late");
+    const otherId = await closedForm("Other");
+    const { token } = await link(applicationId);
     const accepted = await a.inject({
       method: "POST",
       url: "/api/invites/accept",
       payload: { ...ACCEPT_BASE, token, email: "link@example.com", shirtSize: "M" },
     });
     expect(accepted.statusCode).toBe(201);
+    const { userId } = accepted.json();
     const { pool } = await import("../../src/db/pool.js");
-    const { rows } = await pool.query(`SELECT id FROM users WHERE email = 'link@example.com'`);
+    await pool.query(`UPDATE users SET email_verified = true WHERE id = $1`, [userId]);
 
-    expect((await saveDraft(rows[0].id, applicationId)).statusCode).toBe(200);
+    expect((await draft(userId, otherId)).statusCode).toBe(409);
+    expect((await draft(userId, applicationId)).statusCode).toBe(200);
+    const submitted = await inject(
+      userId,
+      "POST",
+      `/api/applications/${applicationId}/response/submit`,
+      { food_intolerances: [], shirt_size: "M" },
+    );
+    expect(submitted.json().response.status).toBe("review");
   });
 
-  it("does the same for an existing account, and only for participant links", async () => {
-    const a = await getApp();
-    const applicationId = await closedForm();
-    const redeem = async (userId: number, token: string) => {
-      const res = await a.inject({
-        method: "POST",
-        url: "/api/invites/link-account",
-        headers: asUser(userId),
-        payload: { token, shirtSize: "M" },
-      });
-      expect(res.statusCode).toBe(200);
-    };
-    const participant = await createUser();
-    const sponsor = await createUser();
-    await redeem(participant, (await link("participant")).token);
-    await redeem(sponsor, (await link("sponsor")).token);
+  it("grants an existing account that links it", async () => {
+    const applicationId = await closedForm("Late");
+    const userId = await createUser();
+    const linked = await inject(userId, "POST", "/api/invites/link-account", {
+      token: (await link(applicationId)).token,
+      shirtSize: "M",
+    });
+    expect(linked.statusCode).toBe(200);
+    expect((await draft(userId, applicationId)).statusCode).toBe(200);
+  });
 
-    expect((await saveDraft(participant, applicationId)).statusCode).toBe(200);
-    expect((await saveDraft(sponsor, applicationId)).statusCode).toBe(409);
+  it("requires a form on participant links and rejects it on other kinds", async () => {
+    const actor = await inviter();
+    const applicationId = await closedForm("Late");
+    const create = (payload: object) => inject(actor, "POST", "/api/invites/user-links", payload);
+
+    expect((await create({ kind: "participant" })).statusCode).toBe(400);
+    const enterpriseId = await createEnterprise();
+    expect((await create({ kind: "sponsor", enterpriseId, applicationId })).statusCode).toBe(400);
+    expect((await create({ kind: "participant", applicationId: 999_999 })).statusCode).toBe(404);
   });
 });
 
@@ -1806,6 +1821,7 @@ describe("H10 reusable user invite links", () => {
     const actor = await inviter();
     const link = await createUserInviteLink(a, actor, {
       kind: "participant",
+      applicationId: await lateForm(),
       maxRedeems: 1,
       expiresInMinutes: null,
     });
@@ -2065,6 +2081,7 @@ describe("H8/H9/H10 invite kind composes with pre-assigned roles", () => {
 
     const participantLink = await createUserInviteLink(a, actor, {
       kind: "participant",
+      applicationId: await lateForm(),
       roleIds: [participantExtraRole],
       maxRedeems: 1,
       expiresInMinutes: null,
@@ -2127,6 +2144,7 @@ describe("#929 sponsor managers handle sponsor invite links", () => {
     const enterpriseId = await createEnterprise("ScopedCo");
     const staffLink = await createUserInviteLink(a, await inviter(), {
       kind: "participant",
+      applicationId: await lateForm(),
       expiresInMinutes: null,
     });
 

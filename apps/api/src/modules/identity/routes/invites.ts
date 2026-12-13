@@ -18,6 +18,7 @@ import { idempotencyGuard } from "../../../lib/idempotency.js";
 import { optionalPageQuery, pageClause } from "../../../lib/pagination.js";
 import { keyByIp, rateLimitGuard } from "../../../lib/rate-limit.js";
 import { routeAccessConfig as routeAccess } from "../../../lib/route-policy.js";
+import { grantLinkLateSubmission } from "../../applications/late-grants.js";
 import { getEventName } from "../../event/service.js";
 import { languageSchema } from "../../logistics/schemas.js";
 import { reconcileTicketAccess } from "../../logistics/tickets.js";
@@ -439,6 +440,9 @@ async function redeemInvite(
     await linkSponsorToEnterprise(client, userId, enterpriseId);
   }
   await recordRedeemedLinks(client, redeemable, target);
+  if (userLink?.application_id != null) {
+    await grantLinkLateSubmission(client, userLink.application_id, userId, userLink.created_by);
+  }
 
   const roleIds = invite?.role_ids ?? userLink?.role_ids ?? [];
   await grantInviteRoles(client, userId, roleIds);

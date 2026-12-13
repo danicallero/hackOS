@@ -128,6 +128,36 @@ export async function grantLateSubmission(
   });
 }
 
+/**
+ * H10: redeeming a participant link grants its form, reviewed like any other
+ * submission. An account that already submitted it gets nothing.
+ */
+export async function grantLinkLateSubmission(
+  client: Queryable,
+  applicationId: number,
+  userId: number,
+  createdBy: number | null,
+): Promise<void> {
+  const { rows } = await client.query(
+    `INSERT INTO application_late_grants (application_id, user_id, created_by)
+     SELECT $1::integer, $2::integer, $3::integer
+      WHERE NOT EXISTS (SELECT 1 FROM application_responses
+                         WHERE application_id = $1 AND user_id = $2 AND status <> 'draft')
+     ON CONFLICT (application_id, user_id) DO UPDATE SET expires_at = NULL
+     RETURNING auto_accept, expires_at`,
+    [applicationId, userId, createdBy],
+  );
+  if (!rows[0]) return;
+  await audit(client, {
+    actorId: userId,
+    entityType: "application_late_grant",
+    entityId: `${applicationId}:${userId}`,
+    action: "granted",
+    source: "link",
+    after: { applicationId, userId, ...rows[0] },
+  });
+}
+
 export async function revokeLateSubmission(
   actorId: number,
   applicationId: number,

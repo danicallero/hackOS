@@ -37,6 +37,7 @@ const directoryItem = z.object({
   kind: z.enum(["staff", "sponsor", "participant"]),
   enterpriseId: z.number().nullable(),
   enterpriseName: z.string().nullable(),
+  applicationName: z.string().nullable(),
   roleIds: z.array(z.number()),
   maxRedeems: z.number().nullable(),
   redeemedCount: z.number(),
@@ -78,7 +79,7 @@ const LINK_STATUS = `CASE
 const UNIFIED = `
   SELECT 'email'::text AS source, t.id, t.email, NULL::text AS url, t.token,
          COALESCE(t.kind::text, 'staff') AS kind, t.enterprise_id, e.name AS enterprise_name,
-         t.role_ids, NULL::int AS max_redeems, 0 AS redeemed_count,
+         NULL::text AS application_name, t.role_ids, NULL::int AS max_redeems, 0 AS redeemed_count,
          CASE WHEN t.used_at IS NOT NULL THEN (CASE WHEN t.user_id IS NULL THEN 'withdrawn' ELSE 'used' END)
               WHEN t.expires_at <= now() THEN 'expired' ELSE 'active' END AS status,
          t.expires_at, t.used_at,
@@ -91,16 +92,17 @@ const UNIFIED = `
    WHERE $1::boolean AND t.type IN ('sponsor_invite', 'account_claim')
   UNION ALL
   SELECT 'user-link', l.id, NULL, $3::text || l.token, l.token, l.kind::text, l.enterprise_id, e.name,
-         l.role_ids, l.max_redeems, l.redeemed_count, ${LINK_STATUS}, l.expires_at, NULL, NULL, NULL,
-         l.created_at, NULLIF(BTRIM(CONCAT_WS(' ', c.name, c.surname)), ''),
+         a.name, l.role_ids, l.max_redeems, l.redeemed_count, ${LINK_STATUS}, l.expires_at, NULL,
+         NULL, NULL, l.created_at, NULLIF(BTRIM(CONCAT_WS(' ', c.name, c.surname)), ''),
          CONCAT_WS(' ', $3::text || l.token, e.name)
     FROM user_invite_links l
     LEFT JOIN enterprises e ON e.id = l.enterprise_id
+    LEFT JOIN applications a ON a.id = l.application_id
     LEFT JOIN users c ON c.id = l.created_by
    WHERE NOT $2::boolean OR l.kind = 'sponsor'
   UNION ALL
   SELECT 'enterprise-link', l.id, NULL, $3::text || l.token, l.token, 'sponsor', l.enterprise_id, e.name,
-         '{}'::int[], l.max_redeems, l.redeemed_count, ${LINK_STATUS}, l.expires_at, NULL, NULL, NULL,
+         NULL, '{}'::int[], l.max_redeems, l.redeemed_count, ${LINK_STATUS}, l.expires_at, NULL, NULL, NULL,
          l.created_at, NULLIF(BTRIM(CONCAT_WS(' ', c.name, c.surname)), ''),
          CONCAT_WS(' ', $3::text || l.token, e.name)
     FROM enterprise_invite_links l
@@ -116,6 +118,7 @@ type DirectoryRow = {
   kind: "staff" | "sponsor" | "participant";
   enterprise_id: number | null;
   enterprise_name: string | null;
+  application_name: string | null;
   role_ids: number[];
   max_redeems: number | null;
   redeemed_count: number;
@@ -259,6 +262,7 @@ export function registerInviteDirectoryRoute(app: FastifyInstance): void {
           kind: row.kind,
           enterpriseId: row.enterprise_id,
           enterpriseName: row.enterprise_name,
+          applicationName: row.application_name,
           roleIds: row.role_ids,
           maxRedeems: row.max_redeems,
           redeemedCount: row.redeemed_count,

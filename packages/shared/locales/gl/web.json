@@ -663,6 +663,8 @@
   "enterpriseLabel": "Empresa",
   "selectSponsorEnterprise": "Selecciona a empresa do patrocinador",
   "linkedAutomatically": "Vincularanse a esta empresa automaticamente cando acepten.",
+  "lateFormLabel": "Formulario fóra de prazo",
+  "lateFormPlaceholder": "Ningún",
   "allowClosedFormsLabel": "Permitir solicitudes despois do peche",
   "allowClosedFormsHint": "Poderá enviar unha inscrición aínda que o prazo pechase ou o aforo estea completo, e confirmarase automaticamente.",
   "capabilityGroupsLabel": "Grupos de permisos",

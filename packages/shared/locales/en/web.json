@@ -663,6 +663,8 @@
   "enterpriseLabel": "Enterprise",
   "selectSponsorEnterprise": "Select the sponsor's enterprise",
   "linkedAutomatically": "They're linked to this enterprise automatically when they accept.",
+  "lateFormLabel": "Late submission form",
+  "lateFormPlaceholder": "None",
   "allowClosedFormsLabel": "Allow applications after closing",
   "allowClosedFormsHint": "They can submit an application after the window closes or capacity is full, and it's confirmed automatically.",
   "capabilityGroupsLabel": "Capability groups",
