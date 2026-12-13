@@ -52,7 +52,12 @@ describe("certificate PDF font (#1083)", () => {
       for (const glyph of font.layout("Carta de invitación — HackUDC 2027").glyphs) {
         subset.includeGlyph(glyph);
       }
-      await new Promise((resolve) => subset.encodeStream().on("data", () => {}).on("end", resolve));
+      await new Promise((resolve) =>
+        subset
+          .encodeStream()
+          .on("data", () => {})
+          .on("end", resolve),
+      );
       const glyphs = (subset as unknown as { glyf: Uint8Array[] }).glyf;
       expect(glyphs.length).toBeGreaterThan(15);
       expect(glyphs.filter((glyph) => glyph.length % 2 === 1)).toEqual([]);
