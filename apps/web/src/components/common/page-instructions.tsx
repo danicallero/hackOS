@@ -81,7 +81,7 @@ export function PageInstructions({
             </>
           ) : (
             <>
-              <p className="whitespace-pre-wrap text-pretty">{content}</p>
+              <p className="max-w-prose whitespace-pre-wrap text-pretty wrap-anywhere">{content}</p>
               {canEdit && (
                 <Button
                   type="button"

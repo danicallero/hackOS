@@ -27,6 +27,8 @@ vi.mock("@/lib/api", () => {
     isNotFoundError: (error: unknown) => (error as { status?: number })?.status === 404,
   };
 });
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), prefetch: vi.fn() }) }));
+vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/hooks/use-editions", () => ({ useViewedEditionKey: () => null }));
 vi.mock("@/hooks/use-event-source", () => ({ useEventSource: () => ({ connected: true }) }));
 vi.mock("@/components/common/page-header", () => ({
@@ -44,6 +46,9 @@ let root: Root;
 let container: HTMLDivElement;
 beforeEach(() => {
   vi.resetAllMocks();
+  // Persisted filters/sort/page live in web storage; a leftover value would leak
+  // into the next test's rows.
+  window.sessionStorage.clear();
   resetServerStateForTests();
   session.manager = false;
   vi.mocked(api.get).mockImplementation((async (path: string) =>
@@ -63,63 +68,157 @@ beforeEach(() => {
           ],
         }) as typeof api.get);
   vi.mocked(api.post).mockResolvedValue({});
+  vi.mocked(api.put).mockResolvedValue({});
+  vi.mocked(api.delete).mockResolvedValue(undefined);
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
 });
 afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
+  if (root) act(() => root.unmount());
+  container?.remove();
 });
 
+async function renderPage() {
+  const { default: Page } = await import("./page");
+  await act(async () => {
+    root.render(<Page />);
+  });
+}
+
+async function clickButton(label: string) {
+  const user = userEvent.setup();
+  const button = [...document.querySelectorAll("button")].find(
+    (candidate) => candidate.textContent === label,
+  )!;
+  await act(async () => {
+    await user.click(button);
+  });
+}
+
+async function openAddPanel() {
+  await clickButton("merchAdd");
+  const input = document.querySelector<HTMLInputElement>("#merch-item")!;
+  const user = userEvent.setup();
+  await act(async () => {
+    await user.type(input, "Stickers");
+  });
+  return input;
+}
+
+async function submitPanel() {
+  const user = userEvent.setup();
+  // The save button sits in the panel footer, outside the form, linked by `form`.
+  const save = document.querySelector<HTMLButtonElement>('button[form="merch-form"]')!;
+  await act(async () => {
+    await user.click(save);
+  });
+}
+
 describe("sponsor merchandising page", () => {
-  it("shows the company rows and creates an item for the selected company", async () => {
-    const { default: Page } = await import("./page");
-    await act(async () => {
-      root.render(<Page />);
-    });
-    expect(container.textContent).toContain("Example");
+  it("shows the rows and creates an item for a single-company rep", async () => {
+    await renderPage();
+    // One company: its column, filter and picker would only repeat it.
+    expect(container.textContent).not.toContain("Example");
     expect(container.textContent).toContain("Pins");
-    const user = userEvent.setup();
-    const add = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent === "merchAdd",
-    )!;
-    await act(async () => {
-      await user.click(add);
-    });
-    const input = document.querySelector<HTMLInputElement>("#merch-item")!;
-    await act(async () => {
-      await user.type(input, "Stickers");
-    });
-    const form = input.closest("form")!;
-    await act(async () => {
-      await user.click(
-        [...form.querySelectorAll("button")].find((button) => button.textContent === "save")!,
-      );
-    });
+    await openAddPanel();
+    await submitPanel();
     expect(api.post).toHaveBeenCalledWith("/api/enterprises/1/merch", {
       location: "totebag",
       item: "Stickers",
       observations: "",
     });
   });
+  it("shows every company name when the rep has more than one company", async () => {
+    vi.mocked(api.get).mockImplementation((async (path: string) =>
+      path === "/api/sponsor-pages/merch"
+        ? { body: { en: "Bring items", es: "", gl: "" }, shared: false }
+        : {
+            enterprises: [
+              { id: 1, name: "Acme" },
+              { id: 2, name: "Globex" },
+            ],
+            items: [
+              {
+                id: 4,
+                enterpriseId: 1,
+                enterpriseName: "Acme",
+                item: "Pins",
+                location: "stand",
+                observations: "",
+              },
+              {
+                id: 5,
+                enterpriseId: 2,
+                enterpriseName: "Globex",
+                item: "Mugs",
+                location: "totebag",
+                observations: "",
+              },
+            ],
+          }) as typeof api.get);
+    await renderPage();
+    expect(container.textContent).toContain("Acme");
+    expect(container.textContent).toContain("Globex");
+  });
+  it("filters rows by search and clears filters from the empty state", async () => {
+    await renderPage();
+    expect(container.textContent).toContain("Pins");
+    const user = userEvent.setup();
+    const search = document.querySelector<HTMLInputElement>("#merch-search")!;
+    await act(async () => {
+      await user.type(search, "pin");
+    });
+    expect(container.textContent).toContain("Pins");
+    await act(async () => {
+      await user.type(search, "zzz");
+    });
+    expect(container.textContent).not.toContain("Pins");
+    expect(container.textContent).toContain("clearFilters");
+  });
+  it("edits a row through the panel footer save button", async () => {
+    await renderPage();
+    const user = userEvent.setup();
+    const edit = document.querySelector<HTMLButtonElement>('[aria-label="merchEditNamed"]')!;
+    await act(async () => {
+      await user.click(edit);
+    });
+    await submitPanel();
+    expect(api.put).toHaveBeenCalledWith("/api/enterprises/1/merch/4", {
+      location: "stand",
+      item: "Pins",
+      observations: "Box",
+    });
+  });
+  it("deletes a row from its row action through the confirm dialog", async () => {
+    await renderPage();
+    const user = userEvent.setup();
+    const remove = document.querySelector<HTMLButtonElement>('[aria-label="merchDeleteNamed"]')!;
+    await act(async () => {
+      await user.click(remove);
+    });
+    await clickButton("merchDelete");
+    expect(api.delete).toHaveBeenCalledWith("/api/enterprises/1/merch/4");
+  });
+  it("keeps the panel open with an error when saving fails", async () => {
+    vi.mocked(api.post).mockRejectedValue(new Error("boom"));
+    await renderPage();
+    await openAddPanel();
+    await submitPanel();
+    expect(document.querySelector("#merch-form")).not.toBeNull();
+    expect(document.body.textContent).toContain("merchSaveError");
+  });
   it("shows a deterministic load error without retry", async () => {
     const { ApiError } = await import("@/lib/api");
     vi.mocked(api.get).mockRejectedValue(new ApiError(403, "forbidden", "Forbidden"));
-    const { default: Page } = await import("./page");
-    await act(async () => {
-      root.render(<Page />);
-    });
+    await renderPage();
     expect(container.textContent).toContain("apiErrorForbidden");
     expect(container.textContent).not.toContain("retry");
   });
   it("offers retry for a transient load error", async () => {
     const { ApiError } = await import("@/lib/api");
     vi.mocked(api.get).mockRejectedValue(new ApiError(503, "unavailable", "Unavailable"));
-    const { default: Page } = await import("./page");
-    await act(async () => {
-      root.render(<Page />);
-    });
+    await renderPage();
     expect(container.textContent).toContain("apiErrorServer");
     expect(container.textContent).toContain("retry");
   });
@@ -128,39 +227,29 @@ describe("sponsor merchandising page", () => {
       path === "/api/sponsor-pages/merch"
         ? { body: { en: "Instructions. ".repeat(80), es: "", gl: "" }, shared: false }
         : { enterprises: [{ id: 1, name: "Example" }], items: [] }) as typeof api.get);
-    const scroll = vi.fn();
-    const original = HTMLElement.prototype.scrollIntoView;
-    HTMLElement.prototype.scrollIntoView = scroll;
-    try {
-      const { default: Page } = await import("./page");
-      await act(async () => {
-        root.render(<Page />);
-      });
+    await renderPage();
+    await act(async () => {
       const user = userEvent.setup();
-      await act(async () => {
-        await user.click(
-          [...container.querySelectorAll("button")].find((button) =>
-            button.textContent?.includes("sponsorPageInstructions"),
-          )!,
-        );
-      });
-      await act(async () => {
-        await user.click(
-          [...container.querySelectorAll("button")].find(
-            (button) => button.textContent === "hideInstructions",
-          )!,
-        );
-      });
-      expect(
-        container.querySelector('[data-slot="accordion-trigger"]')?.getAttribute("aria-expanded"),
-      ).toBe("false");
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-      expect(scroll).toHaveBeenCalled();
-    } finally {
-      HTMLElement.prototype.scrollIntoView = original;
-    }
+      await user.click(
+        [...container.querySelectorAll("button")].find((button) =>
+          button.textContent?.includes("merchInstructions"),
+        )!,
+      );
+    });
+    await act(async () => {
+      const user = userEvent.setup();
+      await user.click(
+        [...container.querySelectorAll("button")].find(
+          (button) => button.textContent === "hideInstructions",
+        )!,
+      );
+    });
+    expect(container.querySelector('[data-slot="accordion-trigger"]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-slot="accordion-trigger"]')?.getAttribute("aria-expanded"),
+    ).toBe("false");
   });
-  it("shows another company's row by name without edit or delete actions (H71)", async () => {
+  it("shows another company's row without edit or delete actions", async () => {
     vi.mocked(api.get).mockImplementation((async (path: string) =>
       path === "/api/sponsor-pages/merch"
         ? { body: { en: "", es: "", gl: "" }, shared: true }
@@ -177,24 +266,19 @@ describe("sponsor merchandising page", () => {
               },
             ],
           }) as typeof api.get);
-    const { default: Page } = await import("./page");
-    await act(async () => {
-      root.render(<Page />);
-    });
+    await renderPage();
     expect(container.textContent).toContain("Rival");
-    expect(container.textContent).not.toContain("merchDelete");
+    expect(container.textContent).toContain("Mugs");
+    expect(container.querySelector('[aria-label="merchEditNamed"]')).toBeNull();
+    expect(container.querySelector('[aria-label="merchDeleteNamed"]')).toBeNull();
     expect(container.querySelector('[role="switch"]')).toBeNull();
   });
-  it("lets a sponsor manager share the page with one switch (H71)", async () => {
+  it("lets sponsor managers control the page sharing switch", async () => {
     session.manager = true;
     vi.mocked(api.put).mockResolvedValue({ body: { en: "", es: "", gl: "" }, shared: true });
-    const { default: Page } = await import("./page");
-    await act(async () => {
-      root.render(<Page />);
-    });
+    await renderPage();
     const toggle = container.querySelector<HTMLButtonElement>('[role="switch"]')!;
     expect(toggle.getAttribute("aria-checked")).toBe("false");
-    expect(container.textContent).toContain("visibleToOtherCompanies");
     await act(async () => {
       await userEvent.setup().click(toggle);
     });

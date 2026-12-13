@@ -4696,8 +4696,7 @@
   "merchEdit": "Editar artículo",
   "merchDelete": "Eliminar artículo",
   "merchDeleteConfirm": "¿Eliminar este artículo?",
-  "merchDeleteDescription": "El artículo se eliminará de la lista.",
-  "merchAllLocations": "Todas las ubicaciones",
+  "merchDeleteDescription": "«{item}» se eliminará de la lista.",
   "merchEmpty": "Todavía no hay artículos",
   "merchLoadError": "No se puede cargar el merchandising.",
   "merchSaveError": "No se pueden guardar los cambios.",
@@ -4709,5 +4708,8 @@
   "sponsorPageInstructions": "Instrucciones",
   "sponsorPageSaveError": "No se pudieron guardar los cambios.",
   "sharedChallengesLoadError": "No se pudieron cargar los retos de otras empresas.",
-  "auditEntitySponsorPage": "Página de patrocinadores"
+  "auditEntitySponsorPage": "Página de patrocinadores",
+  "merchSearch": "Buscar merchandising",
+  "merchCountOne": "{count} artículo",
+  "merchCountOther": "{count} artículos"
 }
