@@ -8,25 +8,20 @@ import { sponsorSlotsApi } from "@/lib/sponsor-slots";
 import { toast } from "@/lib/toast";
 import {
   cleanScheduleForm,
-  EMPTY_SCHEDULE_FORM,
   pendingOwnerToInput,
   ScheduleFormModal,
   scheduleDuplicateForm,
   scheduleItemToForm,
 } from "./schedule-form-modal";
 
-/** H48/H59: the create, edit and duplicate editors of the run-of-show. */
+/** H48/H59: the edit and duplicate editors of the run-of-show. */
 export function ScheduleItemEditors({
-  createOpen,
-  setCreateOpen,
   editingItem,
   setEditingItem,
   duplicatingItem,
   setDuplicatingItem,
   onSaved,
 }: {
-  createOpen: boolean;
-  setCreateOpen: (open: boolean) => void;
   editingItem: PublicScheduleItem | null;
   setEditingItem: (item: PublicScheduleItem | null) => void;
   duplicatingItem: PublicScheduleItem | null;
@@ -36,28 +31,6 @@ export function ScheduleItemEditors({
   const { t, language } = useLocale();
   return (
     <>
-      <ScheduleFormModal
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        title={t("newScheduleItem")}
-        initial={EMPTY_SCHEDULE_FORM}
-        onSubmit={async (values, pendingOwners, rsvp) => {
-          const created = await logisticsApi.createSchedule({
-            ...cleanScheduleForm(values),
-            ...(rsvp ? { rsvp } : {}),
-          });
-          await Promise.all(
-            pendingOwners.map((owner) =>
-              logisticsApi.addScheduleOwner(created.id, pendingOwnerToInput(owner)),
-            ),
-          );
-          toast.success(t("scheduleItemCreated"), { compactTitle: t("toastCreateActivity") });
-          setCreateOpen(false);
-          onSaved();
-          return created;
-        }}
-      />
-
       {editingItem && (
         <ScheduleFormModal
           open={Boolean(editingItem)}
@@ -69,6 +42,7 @@ export function ScheduleItemEditors({
           initialTranslations={scheduleItemToTranslations(editingItem, language)}
           initialSpeakers={editingItem.speakers}
           scheduleId={editingItem.id}
+          confirmTimeChange={editingItem.visibility === "shown"}
           claim={
             editingItem.claimedBy
               ? {

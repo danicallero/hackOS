@@ -1559,39 +1559,6 @@ Table sponsor_faq {
   updated_at "timestamp with time zone" [not null, default: `now()`]
 }
 
-Table sponsor_merch {
-  created_at "timestamp with time zone" [not null, default: `now()`]
-  enterprise_id integer [not null]
-  event_key text [not null, default: `current_edition()`]
-  id integer [pk, increment, not null]
-  item text [not null]
-  location text [not null]
-  observations text [not null, default: `''::text`]
-  updated_at "timestamp with time zone" [not null, default: `now()`]
-}
-
-Table sponsor_merch_versions {
-  action text [not null]
-  created_at "timestamp with time zone" [not null, default: `now()`]
-  editor_id integer
-  enterprise_id integer [not null]
-  event_key text [not null]
-  id integer [pk, increment, not null]
-  merch_id integer [not null]
-  snapshot jsonb [not null]
-}
-
-Table sponsor_page_instructions {
-  body jsonb [not null, default: `'{}'::jsonb`]
-  event_key text [not null, default: `current_edition()`]
-  page_key text [not null]
-  shared boolean [not null, default: `false`]
-
-  indexes {
-  (event_key, page_key) [pk]
-  }
-}
-
 Table sponsor_slot_settings {
   claim_limit integer [not null, default: `1`]
   event_key text [pk, not null, default: `current_edition()`]
@@ -2141,12 +2108,6 @@ Ref: sponsor_activities.event_key > editions.event_key
 Ref: sponsor_activities.schedule_id > schedule.id
 Ref: sponsor_activity_versions.activity_id > sponsor_activities.id
 Ref: sponsor_activity_versions.editor_id > users.id
-Ref: sponsor_merch.enterprise_id > enterprises.id
-Ref: sponsor_merch.event_key > editions.event_key
-Ref: sponsor_merch_versions.editor_id > users.id
-Ref: sponsor_merch_versions.enterprise_id > enterprises.id
-Ref: sponsor_merch_versions.event_key > editions.event_key
-Ref: sponsor_page_instructions.event_key > editions.event_key
 Ref: sponsor_slot_settings.event_key > editions.event_key
 Ref: sponsor_stand_tags.enterprise_id > enterprises.id
 Ref: sponsors.enterprise_id > enterprises.id

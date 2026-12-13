@@ -39,6 +39,12 @@ import { useCan, useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { ClaimLimitPopover } from "./claim-limit-popover";
 import { ActivityRow } from "./schedule-activity-row";
+import { ScheduleCalendar } from "./schedule-calendar";
+import {
+  ScheduleCreateModal,
+  ScheduleViewSwitch,
+  useScheduleView,
+} from "./schedule-calendar-controls";
 import { BulkSchedulePopover, MoveToDateModal, useScheduleFilters } from "./schedule-dialogs";
 import { ScheduleExportButton } from "./schedule-export-button";
 import { cleanScheduleForm, EMPTY_SCHEDULE_FORM } from "./schedule-form-modal";
@@ -93,6 +99,10 @@ function ManageSchedule({ canEdit }: { canEdit: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
+  const [calendarRange, setCalendarRange] = useState<{ startsAt: string; endsAt: string } | null>(
+    null,
+  );
+  const [view, chooseView] = useScheduleView();
   const [editingItem, setEditingItem] = useState<PublicScheduleItem | null>(null);
   const [duplicatingItem, setDuplicatingItem] = useState<PublicScheduleItem | null>(null);
   const [deletingItem, setDeletingItem] = useState<PublicScheduleItem | null>(null);
@@ -381,6 +391,7 @@ function ManageSchedule({ canEdit }: { canEdit: boolean }) {
                   <BulkSchedulePopover disabled={busy} onApply={bulkSchedule} />
                 </>
               )}
+              <ScheduleViewSwitch view={view} onChange={chooseView} />
               {canEdit && <ClaimLimitPopover />}
               <ScheduleExportButton
                 items={groups.flatMap((group) => group.items)}
@@ -391,7 +402,24 @@ function ManageSchedule({ canEdit }: { canEdit: boolean }) {
           }
         />
 
-        <div className="table-scroll-cue overflow-hidden rounded-lg border">
+        {view === "calendar" && !error && items !== null && (
+          <ScheduleCalendar
+            items={filtered}
+            canEdit={canEdit}
+            onCreate={(range) => {
+              setCalendarRange(range);
+              setCreateOpen(true);
+            }}
+            onEdit={(item) => {
+              if (canEdit) setEditingItem(item);
+            }}
+            onUpdate={(item) => updateItem(item.id, item)}
+          />
+        )}
+        <div
+          hidden={view === "calendar" && !error && items !== null}
+          className="table-scroll-cue overflow-hidden rounded-lg border"
+        >
           <DndContext
             sensors={rowDragSensors}
             collisionDetection={closestCenter}
@@ -535,9 +563,18 @@ function ManageSchedule({ canEdit }: { canEdit: boolean }) {
         </div>
       </div>
 
+      {createOpen && (
+        <ScheduleCreateModal
+          range={calendarRange}
+          onClose={() => {
+            setCreateOpen(false);
+            setCalendarRange(null);
+          }}
+          onCreated={load}
+        />
+      )}
+
       <ScheduleItemEditors
-        createOpen={createOpen}
-        setCreateOpen={setCreateOpen}
         editingItem={editingItem}
         setEditingItem={setEditingItem}
         duplicatingItem={duplicatingItem}
@@ -568,7 +605,10 @@ function ManageSchedule({ canEdit }: { canEdit: boolean }) {
         <div className="pointer-events-none sticky bottom-[calc(1.5rem+var(--cookie-notice-inset,0px))] z-20 flex h-0 items-end justify-end">
           <Button
             className="pointer-events-auto shadow-floating"
-            onClick={() => setCreateOpen(true)}
+            onClick={() => {
+              setCalendarRange(null);
+              setCreateOpen(true);
+            }}
           >
             <PlusIcon aria-hidden="true" className="size-4" />
             {t("newItem")}

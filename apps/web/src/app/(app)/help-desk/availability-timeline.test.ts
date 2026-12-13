@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dragged, minuteAt, piecesOf } from "./availability-timeline";
+import { dragged, minuteAt, piecesOf } from "@/lib/timeline-geometry";
 
 const block = { start: 600, end: 720 };
 
@@ -24,6 +24,16 @@ describe("availability timeline drag math", () => {
     expect(dragged("start", block, -60, 0, 4320)).toEqual({ start: 540, end: 720 });
     expect(dragged("start", block, -600, 540, 4320)).toEqual({ start: 540, end: 720 });
     expect(dragged("start", block, 600, 0, 4320)).toEqual({ start: 690, end: 720 });
+  });
+
+  it("never lengthens a stretch shorter than one step", () => {
+    const short = { start: 600, end: 615 };
+    for (const mode of ["move", "start", "end"] as const) {
+      expect(dragged(mode, short, 0, 0, 1440)).toEqual(short);
+    }
+    expect(dragged("end", short, -30, 0, 1440)).toEqual(short);
+    expect(dragged("start", short, 30, 0, 1440)).toEqual(short);
+    expect(dragged("end", short, 30, 0, 1440)).toEqual({ start: 600, end: 645 });
   });
 
   it("splits a stretch across the day lines it crosses", () => {
