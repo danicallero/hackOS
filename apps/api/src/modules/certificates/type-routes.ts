@@ -9,7 +9,13 @@ import { idempotencyGuard } from "../../lib/idempotency.js";
 import { likeContains } from "../../lib/like.js";
 import { optionalPageQuery } from "../../lib/pagination.js";
 import { routeAccessOption } from "../../lib/route-policy.js";
-import { issueConfiguredCertificate, issueForSelf, listIssuedCertificatesPage } from "./service.js";
+import {
+  ISSUED_SORTS,
+  ISSUED_STATUSES,
+  issueConfiguredCertificate,
+  issueForSelf,
+  listIssuedCertificatesPage,
+} from "./service.js";
 import {
   listCertificateTypes,
   readCertificateType,
@@ -171,15 +177,27 @@ export function registerCertificateTypeRoutes(app: FastifyInstance) {
       ...access,
       preHandler: staff,
       schema: {
-        querystring: z.object(optionalPageQuery),
+        querystring: z.object({
+          q: z.string().trim().max(100).optional(),
+          status: z.enum(ISSUED_STATUSES).optional(),
+          guestsOnly: z.enum(["true", "false"]).optional(),
+          sort: z.enum(ISSUED_SORTS).optional(),
+          dir: z.enum(["asc", "desc"]).optional(),
+          ...optionalPageQuery,
+        }),
         summary: "Searchable issued-certificate register",
         description:
-          "Persistent event-settings register of issued account and guest certificates, including revoked documents, newest first. Returns names, type, activity, code and lifecycle metadata, never identification numbers. Staff use the existing PDF/revoke endpoints to redownload or revoke any live guest document. Without `limit` every document is returned; with `limit` (1-200) and `offset` the response is one page and adds `total` (#1083).",
+          "Persistent event-settings register of issued account and guest certificates, including revoked documents, newest first by default. Optional filters: `q` (words matched against recipient, type, activity and code, accent-insensitive), `status` (`valid`, `revoked`, `all`) and `guestsOnly=true`; `sort` (`recipient`, `issued`) with `dir` reorders, ties broken by id. Returns names, type, activity, code and lifecycle metadata, never identification numbers. Staff use the existing PDF/revoke endpoints to redownload or revoke any live guest document. Without `limit` every document is returned; with `limit` (1-200) and `offset` the response is one page and adds `total` (#1083).",
       },
     },
     async (req) => {
-      const { items, total } = await listIssuedCertificatesPage(req.userId as number, req.query);
-      return req.query.limit === undefined ? { items } : { items, total };
+      const { limit, offset, guestsOnly, ...filters } = req.query;
+      const { items, total } = await listIssuedCertificatesPage(
+        req.userId as number,
+        { ...filters, guestsOnly: guestsOnly === "true" },
+        { limit, offset },
+      );
+      return limit === undefined ? { items } : { items, total };
     },
   );
 }

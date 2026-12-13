@@ -94,6 +94,101 @@ describe("participants roster", () => {
   });
 });
 
+describe("roster filters, sort and counts", () => {
+  async function presence(userId: number, hours: number) {
+    await pool.query(
+      `INSERT INTO time_logs (user_id, kind, scanned_at) VALUES
+         ($1, 'in', now() - ($2 || ' hours')::interval - interval '1 hour'),
+         ($1, 'out', now() - interval '1 hour')`,
+      [userId, String(hours)],
+    );
+  }
+  const names = (res: { json(): { items: { name: string }[] } }) =>
+    res.json().items.map((p) => p.name);
+
+  async function seedRoster() {
+    await pool.query(`UPDATE certificate_settings SET min_hours = 10, min_review_hours = 5`);
+    const udc = (await pool.query(`INSERT INTO universities (name) VALUES ('UDC') RETURNING id`))
+      .rows[0].id as number;
+    const usc = (await pool.query(`INSERT INTO universities (name) VALUES ('USC') RETURNING id`))
+      .rows[0].id as number;
+    const make = async (name: string, surname: string, uni: number, hours: number) => {
+      const id = await createUser({ name });
+      await pool.query(`UPDATE users SET surname = $2 WHERE id = $1`, [id, surname]);
+      await admitParticipant(id);
+      await setUserUniversity(id, uni);
+      if (hours) await presence(id, hours);
+      return id;
+    };
+    const approved = await make("Alba", "Zeta", udc, 12);
+    const review = await make("Berta", "Yanez", usc, 6);
+    const low = await make("Carla", "Xirimiri", udc, 2);
+    const none = await make("Dana", "Wolf", usc, 0);
+    return { udc, usc, approved, review, low, none };
+  }
+
+  it("filters by status with counts over the whole roster", async () => {
+    await seedRoster();
+    const url = "/api/certificates/participants?limit=10";
+    const all = (await get(`${url}&status=all`)).json();
+    expect(all.counts).toEqual({ review: 1, approved: 1, participated: 3, all: 2 + 4 });
+    expect(all.total).toBe(6);
+    expect(names(await get(`${url}&status=review`))).toEqual(["Berta"]);
+    expect(names(await get(`${url}&status=approved`))).toEqual(["Alba"]);
+    expect(names(await get(`${url}&status=participated`))).toEqual(["Carla", "Berta", "Alba"]);
+    const review = (await get("/api/certificates/participants?status=review&limit=1")).json();
+    expect(review.total).toBe(1);
+    expect(review.counts.all).toBe(6);
+  });
+
+  it("combines university, search and status; counts ignore status only", async () => {
+    const { udc } = await seedRoster();
+    const res = (
+      await get(`/api/certificates/participants?limit=10&universityId=${udc}&q=xiri&status=all`)
+    ).json();
+    expect(res.items.map((p: { name: string }) => p.name)).toEqual(["Carla"]);
+    expect(res.total).toBe(1);
+    expect(res.counts).toEqual({ review: 0, approved: 0, participated: 1, all: 1 });
+    expect(res.universities.map((u: { name: string }) => u.name)).toEqual(["UDC", "USC"]);
+    const byUniversity = (await get(`/api/certificates/participants?limit=10&q=usc`)).json();
+    expect(byUniversity.items.map((p: { name: string }) => p.name).sort()).toEqual([
+      "Berta",
+      "Dana",
+    ]);
+    expect((await get(`/api/certificates/participants?q=zzz`)).json().items).toEqual([]);
+  });
+
+  it("sorts by every key with the roster order as tiebreaker, pages stay disjoint", async () => {
+    await seedRoster();
+    const sorted = async (sort: string, dir: string) =>
+      names(
+        await get(`/api/certificates/participants?status=participated&sort=${sort}&dir=${dir}`),
+      );
+    expect(await sorted("measured", "desc")).toEqual(["Alba", "Berta", "Carla"]);
+    expect(await sorted("measured", "asc")).toEqual(["Carla", "Berta", "Alba"]);
+    expect(await sorted("certified", "desc")).toEqual(["Alba", "Carla", "Berta"]);
+    expect(await sorted("university", "asc")).toEqual(["Carla", "Alba", "Berta"]);
+    expect(await sorted("name", "asc")).toEqual(["Carla", "Berta", "Alba"]);
+    expect(await sorted("name", "desc")).toEqual(["Alba", "Berta", "Carla"]);
+    const seen: string[] = [];
+    for (const offset of [0, 1, 2]) {
+      seen.push(
+        ...names(
+          await get(
+            `/api/certificates/participants?limit=1&offset=${offset}&sort=measured&dir=desc&status=participated`,
+          ),
+        ),
+      );
+    }
+    expect(seen).toEqual(["Alba", "Berta", "Carla"]);
+  });
+
+  it("rejects an unknown status or sort", async () => {
+    expect((await get("/api/certificates/participants?status=nope")).statusCode).toBe(400);
+    expect((await get("/api/certificates/participants?sort=nope")).statusCode).toBe(400);
+  });
+});
+
 describe("issued register", () => {
   async function seedGuests(count: number) {
     const tr = (value: string) => ({ es: value, gl: value, en: value });
@@ -148,5 +243,44 @@ describe("issued register", () => {
       seen.push(...page.items.map((c: { id: number }) => c.id));
     }
     expect(seen).toEqual(unpaged.items.map((c: { id: number }) => c.id));
+  });
+
+  it("filters by search, status and guests, sorts, and keeps pages disjoint", async () => {
+    await seedGuests(5);
+    const url = "/api/certificates/issued";
+    const first = (await get(`${url}?limit=10&sort=recipient&dir=asc`)).json();
+    expect(first.items.map((c: { recipientName: string }) => c.recipientName)).toEqual([
+      "Guest 0",
+      "Guest 1",
+      "Guest 2",
+      "Guest 3",
+      "Guest 4",
+    ]);
+    const desc = (await get(`${url}?limit=2&offset=2&sort=recipient&dir=desc`)).json();
+    expect(desc.total).toBe(5);
+    expect(desc.items.map((c: { recipientName: string }) => c.recipientName)).toEqual([
+      "Guest 2",
+      "Guest 1",
+    ]);
+    expect((await get(`${url}?limit=10&q=guest 3`)).json().items).toHaveLength(1);
+    expect((await get(`${url}?limit=10&q=speaker%20talk`)).json().total).toBe(5);
+    expect((await get(`${url}?limit=10&q=nobody`)).json().total).toBe(0);
+    expect((await get(`${url}?limit=10&guestsOnly=true`)).json().total).toBe(5);
+    const target = first.items[0].id;
+    const revoke = await app.inject({
+      method: "POST",
+      url: `/api/certificates/${target}/revoke`,
+      headers: { ...asUser(staff), "idempotency-key": "revoke-1" },
+      payload: { reason: "test" },
+    });
+    expect(revoke.statusCode, revoke.body).toBe(200);
+    expect((await get(`${url}?limit=10&status=revoked`)).json().total).toBe(1);
+    expect((await get(`${url}?limit=10&status=valid`)).json().total).toBe(4);
+    expect((await get(`${url}?status=valid`)).json().items).toHaveLength(4);
+    const oldest = (await get(`${url}?limit=10&sort=issued&dir=asc`)).json();
+    const newest = (await get(`${url}?limit=10&sort=issued&dir=desc`)).json();
+    expect(oldest.items.map((c: { id: number }) => c.id)).toEqual(
+      newest.items.map((c: { id: number }) => c.id).reverse(),
+    );
   });
 });
