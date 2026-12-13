@@ -171,8 +171,13 @@ export function InlineSelectCell({
   fieldLabel,
   errorMessage,
   errorTitle,
+  wrap = false,
+  className,
   onSave,
 }: CellProps & {
+  /** Shows the whole value on as many lines as it needs. */
+  wrap?: boolean;
+  className?: string;
   value: string | null | undefined;
   options: string[];
   labelForOption: (value: string) => string;
@@ -207,7 +212,7 @@ export function InlineSelectCell({
       onValueChange={(next) => void change(next)}
     >
       <SelectTrigger
-        size="sm"
+        size={wrap ? "content" : "sm"}
         disabled={saving}
         // A combobox takes no name from its content, so the label repeats the visible value.
         aria-label={`${t("editScheduleFieldAria", { field: fieldLabel })}: ${value ? labelForOption(value) : (emptyLabel ?? "—")}`}
@@ -217,7 +222,11 @@ export function InlineSelectCell({
           handleEditableTableGridKeyDown(event, grid);
         }}
         {...{ [`data-${grid}-focusable`]: "true", [`data-${grid}-activate`]: "true" }}
-        className="w-full border-0 bg-transparent px-1 shadow-none"
+        className={cn(
+          "w-full border-0 bg-transparent px-1 shadow-none",
+          wrap && "min-h-[var(--control-height-compact)] py-1 text-left",
+          className,
+        )}
       >
         <SelectValue placeholder={emptyLabel}>
           {renderValue && value ? renderValue(value) : undefined}
