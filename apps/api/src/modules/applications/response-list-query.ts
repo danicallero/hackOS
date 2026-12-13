@@ -57,7 +57,21 @@ const RESPONSE_STATUSES = [
   "expired",
 ] as const;
 
+const idsParam = z
+  .string()
+  .optional()
+  .transform((raw, ctx) => {
+    if (raw === undefined || raw === "") return undefined;
+    const ids = raw.split(",").map(Number);
+    if (ids.length > 200 || ids.some((id) => !Number.isInteger(id) || id < 1)) {
+      ctx.addIssue({ code: "custom", message: "ids must be up to 200 positive integers" });
+      return z.NEVER;
+    }
+    return ids;
+  });
+
 export const responseFilterShape = {
+  ids: idsParam,
   status: z.string().optional(),
   statuses: csv(RESPONSE_STATUSES),
   search: z.string().optional(),
@@ -160,6 +174,7 @@ export function buildResponseWhere(
   };
   const clauses = [`r.application_id = $1`];
 
+  if (filters.ids) clauses.push(`r.id = ANY(${bind(filters.ids)}::int[])`);
   if (filters.status) clauses.push(`r.status = ${bind(filters.status)}`);
   if (filters.statuses) {
     clauses.push(`r.status::text = ANY(${bind(filters.statuses)}::text[])`);

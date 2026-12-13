@@ -117,6 +117,20 @@ it("filters by statuses, wave, dietary, my review and answers; unpaged stays unp
   expect((await list(appId, reviewer, answers({ university: ["Nowhere"] }))).total).toBe(0);
 });
 
+it("filters by response ids and rejects a malformed list (H13)", async () => {
+  const { reviewer, appId, ids } = await seed();
+  const picked = await list(appId, reviewer, `ids=${ids[1]},${ids[3]}&limit=10`);
+  expect(picked.responses.map((r) => r.id)).toEqual([ids[1], ids[3]]);
+  expect(picked.total).toBe(2);
+  const app = await getApp();
+  const bad = await app.inject({
+    method: "GET",
+    url: `/api/applications/${appId}/responses?ids=1,x`,
+    headers: asUser(reviewer),
+  });
+  expect(bad.statusCode).toBe(400);
+});
+
 it("filters by food intolerance id and score threshold (H13, H14)", async () => {
   const { reviewer, appId, gluten } = await seed();
   const answers = encodeURIComponent(JSON.stringify({ food_intolerances: [String(gluten)] }));
@@ -139,6 +153,17 @@ it("search can include review notes the caller may read, never others' for non-m
   expect((await list(appId, reviewer, "search=ana&include_review_notes=true&limit=5")).total).toBe(
     1,
   );
+});
+
+it("finds a search match that sits beyond the first page of the unfiltered list (H13)", async () => {
+  const { reviewer, appId, ids } = await seed();
+  const first = await list(appId, reviewer, "limit=2");
+  expect(first.responses.map((r) => r.id)).not.toContain(ids[4]);
+  const found = await list(appId, reviewer, "search=ELENA&limit=2&offset=0");
+  expect(found.total).toBe(1);
+  expect(found.responses.map((r) => r.id)).toEqual([ids[4]]);
+  // Accent-insensitive, multi-token matching like /api/users.
+  expect((await list(appId, reviewer, "search=elena example&limit=2")).total).toBe(1);
 });
 
 it("sorts by every field with id tiebreaker and treats unscored/unsubmitted as lowest (H13)", async () => {
@@ -219,12 +244,14 @@ it("counts statuses, outbox waves and answer facets independent of paging (H13, 
         headers: asUser(reviewer),
       })
     ).json() as {
+      active_decision_wave: number;
       total: number;
       statuses: Record<string, number>;
       waves: { wave: number; count: number }[];
       facets: Record<string, Record<string, number>>;
     };
   const body = await counts(`facets=university,shirt_size,food_intolerances,langs,remote`);
+  expect(body.active_decision_wave).toBe(1);
   expect(body.total).toBe(5);
   expect(body.statuses).toEqual({ review: 2, accepted_internal: 2, rejected: 1 });
   expect(body.waves).toEqual([

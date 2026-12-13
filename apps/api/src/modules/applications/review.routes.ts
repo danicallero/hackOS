@@ -101,7 +101,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List a form's responses",
         description:
-          "Staff read of every response to a form (H13), with optional filters, each response's aggregate review score, and the caller's own review. Managers may reveal all reviews. Waitlisted responses include their recorded entry origin when available. Filters: `status` (one) or `statuses` (comma list), `search` (case- and accent-insensitive name/email; `include_review_notes=true` also matches the review notes the caller may read), `wave` (decision wave), `dietary` (`yes`/`no`), `my_review` (`reviewed`/`pending`, the caller's own scored review), `answers` (JSON object of field key to accepted values; `food_intolerances` and `shirt_size` are valid keys) and `score_op` (`gt`/`lt`/`eq`) with `score`. `sort` (`id`, `submitted_at`, `avg_score`, `name`, `review_count`, `status`, `decision_sent_at`, `confirmation_expires_at`) with `dir`; missing values sort first ascending, ties break by id. Without `limit` every matching response is returned. With `limit` (1-200) and `offset` the response is one page and also carries `total`, the count of responses matching the same filters.",
+          "Staff read of every response to a form (H13), with optional filters, each response's aggregate review score, and the caller's own review. Managers may reveal all reviews. Waitlisted responses include their recorded entry origin when available. Filters: `ids` (comma list of response ids, up to 200), `status` (one) or `statuses` (comma list), `search` (case- and accent-insensitive name/email; `include_review_notes=true` also matches the review notes the caller may read), `wave` (decision wave), `dietary` (`yes`/`no`), `my_review` (`reviewed`/`pending`, the caller's own scored review), `answers` (JSON object of field key to accepted values; `food_intolerances` and `shirt_size` are valid keys) and `score_op` (`gt`/`lt`/`eq`) with `score`. `sort` (`id`, `submitted_at`, `avg_score`, `name`, `review_count`, `status`, `decision_sent_at`, `confirmation_expires_at`) with `dir`; missing values sort first ascending, ties break by id. Without `limit` every matching response is returned. With `limit` (1-200) and `offset` the response is one page and also carries `total`, the count of responses matching the same filters.",
         params: idParamSchema,
         querystring: listResponsesQuerySchema,
       },
@@ -186,8 +186,9 @@ export function registerReviewRoutes(app: FastifyInstance): void {
   );
 
   async function filterContext(req: { params: { id: number }; userId: number | null }) {
-    await requireApplication(pool, req.params.id);
+    const form = await requireApplication(pool, req.params.id);
     return {
+      activeDecisionWave: form.active_decision_wave,
       applicationId: req.params.id,
       userId: req.userId as number,
       canViewAllReviews: await userHasCapability(
@@ -206,7 +207,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Count a form's responses by status, decision wave and answer",
         description:
-          "Counts over every response matching the same filters as the list route (H13, H14), so the review tables can show option counts without loading rows. `total` is the matching count; `statuses` counts per status; `facets` counts per answer value for each field key in the comma-separated `facets` parameter (`food_intolerances` and `shirt_size` are valid keys). `waves` counts the unsent decisions (internal accepted, rejected, waitlist) per decision wave and ignores every filter, because waves belong to the whole outbox.",
+          "Counts over every response matching the same filters as the list route (H13, H14), so the review tables can show option counts without loading rows. `total` is the matching count; `statuses` counts per status; `facets` counts per answer value for each field key in the comma-separated `facets` parameter (`food_intolerances` and `shirt_size` are valid keys). `active_decision_wave` is the form's current wave. `waves` counts the unsent decisions (internal accepted, rejected, waitlist) per decision wave and ignores every filter, because waves belong to the whole outbox.",
         params: idParamSchema,
         querystring: responseCountsQuerySchema,
       },
@@ -253,6 +254,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
         total += row.n as number;
       }
       return {
+        active_decision_wave: context.activeDecisionWave,
         total,
         statuses,
         waves: waves.rows.map((row) => ({ wave: row.wave as number, count: row.n as number })),
