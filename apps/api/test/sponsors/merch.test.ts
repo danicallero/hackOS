@@ -17,7 +17,29 @@ async function company(name: string, rep: number) {
   return Number(rows[0].id);
 }
 
-describe("sponsor merchandising (H72, H74)", () => {
+describe("sponsor merchandising (H72)", () => {
+  it("replays a retried create without a second row or version", async () => {
+    const app = await getApp();
+    const rep = await createUser();
+    const enterprise = await company("First", rep);
+    const request = {
+      method: "POST" as const,
+      url: `/api/enterprises/${enterprise}/merch`,
+      headers: { ...asUser(rep), "idempotency-key": "merch-create-1" },
+      payload: body,
+    };
+    const first = await app.inject(request);
+    const retry = await app.inject(request);
+    expect(retry.statusCode).toBe(201);
+    expect(retry.headers["idempotency-replayed"]).toBe("true");
+    expect(retry.json()).toEqual(first.json());
+    const { rows } = await pool.query(
+      `SELECT (SELECT count(*)::int FROM sponsor_merch) AS items,
+              (SELECT count(*)::int FROM sponsor_merch_versions) AS versions`,
+    );
+    expect(rows[0]).toEqual({ items: 1, versions: 1 });
+  });
+
   it("restricts companies and retains audited versions for create, update and delete", async () => {
     const app = await getApp();
     const rep = await createUser();

@@ -4697,13 +4697,15 @@
   "merchEdit": "Edit item",
   "merchDelete": "Delete item",
   "merchDeleteConfirm": "Delete this item?",
-  "merchDeleteDescription": "This item will be removed from the list.",
-  "merchAllLocations": "All locations",
+  "merchDeleteDescription": "“{item}” will be removed from the list.",
   "merchEmpty": "No items yet",
   "merchLoadError": "Unable to load merchandising.",
   "merchSaveError": "Unable to save changes.",
   "merchDeleteError": "Unable to delete this item.",
   "hideInstructions": "Hide instructions",
   "merchEditNamed": "Edit {item}",
-  "merchDeleteNamed": "Delete item {item}"
+  "merchDeleteNamed": "Delete item {item}",
+  "merchSearch": "Search merchandising",
+  "merchCountOne": "{count} item",
+  "merchCountOther": "{count} items"
 }

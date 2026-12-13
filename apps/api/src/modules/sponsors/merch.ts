@@ -11,6 +11,7 @@ import {
   userHasCapability,
 } from "../../lib/capabilities.js";
 import { NotFoundError, UnauthorizedError } from "../../lib/errors.js";
+import { idempotencyGuard } from "../../lib/idempotency.js";
 import { routeAccessOption as access } from "../../lib/route-policy.js";
 import { requireEnterpriseAccess, requireSponsorPortalAccess } from "./access.js";
 import { listEnterprises, listUserEnterprises } from "./service.js";
@@ -74,13 +75,13 @@ export function registerMerchRoutes(app: FastifyInstance): void {
     "/api/enterprises/:enterpriseId/merch",
     {
       ...ownerPolicy,
-      preHandler: owner,
+      preHandler: [owner, idempotencyGuard],
       schema: {
         params: enterpriseParams,
         body: input,
         summary: "Create sponsor merchandising",
         description:
-          "Creates a company-owned merchandising row and records its initial version (H72, H74).",
+          "Creates a company-owned merchandising row and records its initial version (H72).",
       },
     },
     async (req, reply) => {
@@ -117,7 +118,7 @@ export function registerMerchRoutes(app: FastifyInstance): void {
         params,
         body: input,
         summary: "Update sponsor merchandising",
-        description: "Updates a company-owned row and records its new version (H72, H74).",
+        description: "Updates a company-owned row and records its new version (H72).",
       },
     },
     async (req) => {
@@ -164,7 +165,7 @@ export function registerMerchRoutes(app: FastifyInstance): void {
       schema: {
         params,
         summary: "Delete sponsor merchandising",
-        description: "Deletes a company-owned row while retaining its final version (H72, H74).",
+        description: "Deletes a company-owned row while retaining its final version (H72).",
       },
     },
     async (req) => {

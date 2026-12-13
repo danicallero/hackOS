@@ -4697,13 +4697,15 @@
   "merchEdit": "Editar artigo",
   "merchDelete": "Eliminar artigo",
   "merchDeleteConfirm": "Eliminar este artigo?",
-  "merchDeleteDescription": "O artigo eliminarase da lista.",
-  "merchAllLocations": "Todas as localizacións",
+  "merchDeleteDescription": "«{item}» eliminarase da lista.",
   "merchEmpty": "Aínda non hai artigos",
   "merchLoadError": "Non se pode cargar o merchandising.",
   "merchSaveError": "Non se poden gardar os cambios.",
   "merchDeleteError": "Non se pode eliminar o artigo.",
   "hideInstructions": "Agochar instrucións",
   "merchEditNamed": "Editar {item}",
-  "merchDeleteNamed": "Eliminar artigo {item}"
+  "merchDeleteNamed": "Eliminar artigo {item}",
+  "merchSearch": "Buscar merchandising",
+  "merchCountOne": "{count} artigo",
+  "merchCountOther": "{count} artigos"
 }

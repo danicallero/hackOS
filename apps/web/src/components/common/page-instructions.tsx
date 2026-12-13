@@ -50,7 +50,10 @@ export function PageInstructions({
   if (!canEdit && !content) return null;
   return (
     <Accordion type="single" collapsible value={open} onValueChange={setOpen}>
-      <AccordionItem value="instructions">
+      <AccordionItem
+        value="instructions"
+        className="rounded-surface border bg-card px-4 last:border-b"
+      >
         <AccordionTrigger ref={trigger}>{title}</AccordionTrigger>
         <AccordionContent className="space-y-4">
           {editing ? (
@@ -81,7 +84,7 @@ export function PageInstructions({
             </>
           ) : (
             <>
-              <p className="whitespace-pre-wrap text-pretty">{content}</p>
+              <p className="max-w-prose whitespace-pre-wrap text-pretty wrap-anywhere">{content}</p>
               {canEdit && (
                 <Button
                   type="button"
