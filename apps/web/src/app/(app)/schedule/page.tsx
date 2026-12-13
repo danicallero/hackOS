@@ -16,6 +16,7 @@ import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { InsertRowDivider } from "@/components/common/insert-row-divider";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
@@ -65,12 +66,7 @@ import {
   scheduleDayLabel,
   withDate,
 } from "./schedule-model";
-import {
-  DayGroupHeaderRow,
-  DraftActivityRow,
-  InsertRowDivider,
-  NewDayDropzoneRow,
-} from "./schedule-rows";
+import { DayGroupHeaderRow, DraftActivityRow, NewDayDropzoneRow } from "./schedule-rows";
 import {
   ColumnConfigPopover,
   type ColumnId,
@@ -277,6 +273,7 @@ export default function SchedulePage() {
     }
     return (
       <InsertRowDivider
+        label={t("insertActivityHere")}
         colSpan={visibleColumns.length + 2}
         onInsert={() => openDraft(group, index)}
       />
