@@ -11,6 +11,8 @@ import {
   assertFixtureEnterpriseScopes,
 } from "../../lib/fixture-queue-scope.js";
 import { assertFixtureSubjectScope, isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
+import { likeTokens, matchesAllTokens } from "../../lib/like.js";
+import { type OptionalPage, pageClause } from "../../lib/pagination.js";
 import { photoUrl } from "../../lib/profile-files.js";
 import { broadcast } from "../../lib/sse.js";
 import { lockRoleGraph } from "../identity/role-authority.js";
@@ -832,18 +834,30 @@ export async function removeEnterpriseJudge(
  * Candidate pool for the judge picker: every account, unscoped — an enterprise
  * may add judges who are neither its reps nor event participants.
  */
-export async function listJudgeCandidates(actorId: number) {
+export async function listJudgeCandidates(
+  actorId: number,
+  page: OptionalPage,
+  search?: string,
+): Promise<{ users: Array<Record<string, unknown>>; total?: number }> {
   const syntheticOperator = await isSyntheticOperator(pool, actorId);
-  const { rows } = await pool.query(
-    `SELECT id, email, name, surname
-       FROM users
+  const params: unknown[] = [syntheticOperator, search ? likeTokens(search) : null];
+  const filter = `FROM users
       WHERE account_state = 'active' AND anonymized_at IS NULL
         AND is_test_account = $1
-      ORDER BY name ASC NULLS LAST, surname ASC NULLS LAST, email ASC
-      LIMIT 500`,
-    [syntheticOperator],
+        AND ($2::text IS NULL OR ${matchesAllTokens("concat_ws(' ', email, name, surname)", "$2")})`;
+  // Unpaged callers keep the historical 500-row cap.
+  const { rows } = await pool.query(
+    `SELECT id, email, name, surname ${filter}
+      ORDER BY name ASC NULLS LAST, surname ASC NULLS LAST, email ASC, id ASC
+      ${page.limit === undefined ? "LIMIT 500" : pageClause(page, params)}`,
+    params,
   );
-  return rows;
+  if (page.limit === undefined) return { users: rows };
+  const { rows: counted } = await pool.query(`SELECT count(*)::int AS total ${filter}`, [
+    syntheticOperator,
+    params[1],
+  ]);
+  return { users: rows, total: counted[0].total as number };
 }
 
 export interface PublicSponsor {

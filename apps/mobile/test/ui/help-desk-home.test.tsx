@@ -108,7 +108,7 @@ jest.mock("@/components/help-desk/primitives", () => ({
 }));
 jest.mock("@/lib/use-help-resource", () => ({
   useHelpResource: () => ({
-    data: { eligible: mockEligible, requests: mockOwn },
+    data: { eligible: mockEligible, requests: mockOwn, items: [] },
     loading: false,
     error: null,
     load: jest.fn(),

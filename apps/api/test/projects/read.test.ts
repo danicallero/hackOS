@@ -57,11 +57,14 @@ describe("Native project read and scope (H18,H20,H46)", () => {
     const { listReposForScope } = await import("../../src/modules/projects/service.js");
     const querySpy = vi.spyOn(pool, "query");
     try {
-      const projects = await listReposForScope({
-        fullAccess: true,
-        canEdit: true,
-        fixtureMarker: false,
-      } as Parameters<typeof listReposForScope>[0]);
+      const { repos: projects } = await listReposForScope(
+        {
+          fullAccess: true,
+          canEdit: true,
+          fixtureMarker: false,
+        } as Parameters<typeof listReposForScope>[0],
+        { offset: 0 },
+      );
       expect(projects.map((project) => project.id)).toEqual(expect.arrayContaining([id, other]));
       expect(projects.every((project) => project.canInspect && project.canEdit)).toBe(true);
       expect(

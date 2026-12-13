@@ -17,7 +17,7 @@ import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApplicationExportPanel } from "@/components/applications/application-export-panel";
 import {
   DecisionChoiceItems,
@@ -26,7 +26,7 @@ import {
 import { ReviewModal } from "@/components/applications/review-modal";
 import { ActionGroup } from "@/components/common/action-group";
 import { AlertModal } from "@/components/common/alert-modal";
-import { DataTable } from "@/components/common/data-table";
+import { DataTable, type SortKey } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -40,6 +40,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -48,22 +49,28 @@ import { apiErrorText, errorText } from "@/lib/api-error-text";
 import {
   type ApplicationWorkspace,
   applicationStatusLabel,
-  rowsForWorkspace,
   statusesForWorkspace,
 } from "@/lib/application-workflow";
-import type { FormSection, ResponseRow, TemplateField } from "@/lib/applications";
+import type { FormSection, TemplateField } from "@/lib/applications";
 import { pickText, useLocale } from "@/lib/i18n";
 import { useCan, useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { type BatchResponse, groupSkips, runChunkedBatch, skipReasonText } from "./chunked-batch";
 import { buildResponseColumns, ResponseStatus } from "./response-columns";
+import type { SharedResponseFilters } from "./response-filters";
 import {
-  answerValues,
-  hasDietaryRestrictions,
-  matchesResponseSearch,
-  type SharedResponseFilters,
-} from "./response-filters";
+  fetchRowsByIds,
+  getResponseCounts,
+  getResponseIds,
+  hasActiveResponseFilters,
+  listResponsePage,
+  mergePageSelection,
+  orderSelection,
+  RESPONSES_PAGE_SIZE,
+  type ResponseQuery,
+  responseQueryString,
+} from "./response-query";
 import { ScoreSelection } from "./score-selection";
 import { useCatalogueNames } from "./use-catalogue-names";
 import { useResponseSelection } from "./use-response-selection";
@@ -80,6 +87,8 @@ interface ExportFailuresState {
   total: number;
   items: ExportFileFailure[];
 }
+
+const SEARCH_DEBOUNCE_MS = 300;
 
 export function ResponsesTab({
   id,
@@ -117,6 +126,115 @@ export function ResponsesTab({
   const canDecide = useCan(CAPABILITIES.APPLICATIONS_DECIDE);
   const canExportFiles = useCan(CAPABILITIES.EXPORTS_RUN);
   const fileFields = useMemo(() => (template ?? []).filter((f) => f.kind === "file"), [template]);
+  const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const { selectedId, setSelectedId } = useResponseSelection();
+  const { search, setSearch, answerFilters, setAnswerFilters, dietaryFilter, setDietaryFilter } =
+    shared;
+  const [myReviewFilter, setMyReviewFilter] = useState<string[]>([]);
+  const [sort, setSort] = useState<SortKey[]>([]);
+  const [offset, setOffset] = useState(0);
+  const [selectedWave, setSelectedWave] = useState<number | null>(null);
+  const debouncedSearch = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
+  const { intolerances } = useFoodIntolerances();
+  const scopeStatuses = useMemo(() => statusesForWorkspace(workspace), [workspace]);
+  const facetKeys = useMemo(
+    () => [
+      ...(askShirtSize ? ["shirt_size"] : []),
+      ...(askFoodIntolerances ? ["food_intolerances"] : []),
+      ...(template ?? [])
+        .filter(
+          (field) =>
+            field.kind !== "file" &&
+            field.kind !== "images" &&
+            field.key !== "food_intolerances" &&
+            field.key !== "shirt_size",
+        )
+        .map((field) => field.key),
+    ],
+    [askShirtSize, askFoodIntolerances, template],
+  );
+  // Option counts follow the search over the workspace's whole set, not the page.
+  const countsQuery = useMemo<ResponseQuery>(
+    () => ({
+      statuses: scopeStatuses,
+      wave: null,
+      search: debouncedSearch,
+      myReview: [],
+      dietary: [],
+      answers: {},
+      sort: null,
+    }),
+    [scopeStatuses, debouncedSearch],
+  );
+  const { data: counts, refetch: refetchCounts } = useLiveQuery(
+    (signal) => getResponseCounts(id, countsQuery, facetKeys, signal),
+    domainScope(SSE_TOPICS.APPLICATIONS),
+    [EVENTS.DOMAIN_CHANGED],
+    {
+      resourceKey: [
+        "applications",
+        id,
+        "response-counts",
+        responseQueryString(countsQuery, { facets: facetKeys.join(",") }),
+      ],
+    },
+  );
+  const facetValues = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(counts?.facets ?? {}).map(([key, values]) => [key, Object.keys(values)]),
+      ),
+    [counts],
+  );
+  const catalogueNames = useCatalogueNames(facetValues, template);
+  const [decisionStatusOverrides, setDecisionStatusOverrides] = useState<Record<number, string>>(
+    {},
+  );
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [waveBusy, setWaveBusy] = useState(false);
+  const [decideOpen, setDecideOpen] = useState(false);
+  const [waveMenuOpen, setWaveMenuOpen] = useState(false);
+  const activeWave = counts?.active_decision_wave ?? 1;
+  const waves = useMemo(
+    () =>
+      [...new Set([activeWave, ...(counts?.waves ?? []).map((entry) => entry.wave)])].sort(
+        (a, b) => a - b,
+      ),
+    [activeWave, counts],
+  );
+  const wave = selectedWave !== null && waves.includes(selectedWave) ? selectedWave : activeWave;
+  const waveCount = (number: number) =>
+    counts?.waves.find((entry) => entry.wave === number)?.count ?? 0;
+  const query = useMemo<ResponseQuery>(
+    () => ({
+      statuses: statusFilter.length > 0 ? statusFilter : scopeStatuses,
+      wave: workspace === "outbox" ? wave : null,
+      search: debouncedSearch,
+      myReview: myReviewFilter,
+      dietary: dietaryFilter,
+      answers: answerFilters,
+      sort: sort[0] ?? null,
+    }),
+    [
+      statusFilter,
+      scopeStatuses,
+      workspace,
+      wave,
+      debouncedSearch,
+      myReviewFilter,
+      dietaryFilter,
+      answerFilters,
+      sort,
+    ],
+  );
+  // Any change to the filtered or sorted set starts again from the first page.
+  const filterKey = responseQueryString(query);
+  const [trackedFilterKey, setTrackedFilterKey] = useState(filterKey);
+  if (trackedFilterKey !== filterKey) {
+    setTrackedFilterKey(filterKey);
+    setOffset(0);
+  }
+  const pageOffset = trackedFilterKey === filterKey ? offset : 0;
   // Soft, in-place refresh when a response changes (submitted, reviewed,
   // decided) elsewhere. A failed background refetch keeps the table and the
   // reviewer's selection (#1012).
@@ -125,65 +243,49 @@ export function ResponsesTab({
     error,
     loading,
     stale,
-    refetch,
+    refetch: refetchPage,
   } = useLiveQuery(
-    (signal) =>
-      api.get<{ responses: ResponseRow[]; active_decision_wave: number }>(
-        `/api/applications/${id}/responses`,
-        { signal },
-      ),
+    (signal) => listResponsePage(id, query, pageOffset, signal),
     domainScope(SSE_TOPICS.APPLICATIONS),
     [EVENTS.DOMAIN_CHANGED],
-    { resourceKey: ["applications", id, "responses"] },
+    {
+      enabled: workspace !== "outbox" || counts !== null,
+      resourceKey: [
+        "applications",
+        id,
+        "responses",
+        responseQueryString(query, { limit: RESPONSES_PAGE_SIZE, offset: pageOffset }),
+      ],
+    },
   );
-  const allRows = useMemo(() => responsesData?.responses ?? [], [responsesData]);
+  const rows = useMemo(() => responsesData?.responses ?? [], [responsesData]);
+  const total = responsesData?.total ?? 0;
   const hasLoaded = responsesData !== null;
+  // The open response can sit on another page than the table shows.
+  const { data: rowResult, refetch: refetchRow } = useLiveQuery(
+    (signal) =>
+      fetchRowsByIds(id, [selectedId as number], signal).then((found) => ({
+        id: selectedId as number,
+        row: found[0] ?? null,
+      })),
+    domainScope(SSE_TOPICS.APPLICATIONS),
+    [EVENTS.DOMAIN_CHANGED],
+    { enabled: selectedId !== null, resourceKey: ["applications", id, "response-row", selectedId] },
+  );
+  const refetch = useCallback(() => {
+    refetchPage();
+    refetchCounts();
+    if (selectedId !== null) refetchRow();
+  }, [refetchPage, refetchCounts, refetchRow, selectedId]);
   const loadError =
     error && (responsesData === null || isNotFoundError(error))
       ? apiErrorText(error, t, t("couldNotLoadResponses"))
       : null;
-  const [statusFilter, setStatusFilter] = useState<string[]>([]);
-  const { selectedId, setSelectedId } = useResponseSelection();
-  const { search, setSearch, answerFilters, setAnswerFilters, dietaryFilter, setDietaryFilter } =
-    shared;
-  const [myReviewFilter, setMyReviewFilter] = useState<string[]>([]);
-  const { intolerances } = useFoodIntolerances();
-  const catalogueNames = useCatalogueNames(allRows, template);
-  const [decisionStatusOverrides, setDecisionStatusOverrides] = useState<Record<number, string>>(
-    {},
-  );
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [selectedWave, setSelectedWave] = useState<number | null>(null);
-  const [waveBusy, setWaveBusy] = useState(false);
-  const [decideOpen, setDecideOpen] = useState(false);
-  const [waveMenuOpen, setWaveMenuOpen] = useState(false);
-  const activeWave = responsesData?.active_decision_wave ?? 1;
-  const waves = useMemo(
-    () =>
-      [
-        ...new Set([
-          activeWave,
-          ...rowsForWorkspace(allRows, "outbox").map((row) => row.decision_wave ?? 1),
-        ]),
-      ].sort((a, b) => a - b),
-    [activeWave, allRows],
-  );
-  const wave = selectedWave !== null && waves.includes(selectedWave) ? selectedWave : activeWave;
-  // A new snapshot clears optimistic decisions and keeps the reviewer's
-  // selection, dropping rows that no longer exist (#1012).
+  // A new snapshot clears optimistic decisions and keeps the reviewer's selection (#1012).
   const [syncedResponses, setSyncedResponses] = useState(responsesData);
   if (responsesData !== syncedResponses) {
     setSyncedResponses(responsesData);
     setDecisionStatusOverrides({});
-    const remaining = new Set(
-      allRows
-        .filter((row) => workspace !== "outbox" || (row.decision_wave ?? 1) === wave)
-        .map((row) => String(row.id)),
-    );
-    setSelectedIds((current) => {
-      const next = new Set([...current].filter((rowId) => remaining.has(rowId)));
-      return next.size === current.size ? current : next;
-    });
   }
   const [exportOpen, setExportOpen] = useState(false);
   const exportTriggerRef = useRef<HTMLButtonElement>(null);
@@ -194,64 +296,22 @@ export function ResponsesTab({
   const [exportingKey, setExportingKey] = useState<string | null>(null);
   const [panelExporting, setPanelExporting] = useState(false);
   const [exportFailures, setExportFailures] = useState<ExportFailuresState | null>(null);
-  // The table's own search/sort-applied row order, for modal prev/next.
-  const [visibleRows, setVisibleRows] = useState<ResponseRow[]>([]);
 
-  const scopeRows = useMemo(() => rowsForWorkspace(allRows, workspace), [allRows, workspace]);
   const lastReload = useRef(reloadToken);
   useEffect(() => {
     if (lastReload.current === reloadToken) return;
     lastReload.current = reloadToken;
     void refetch();
   }, [reloadToken, refetch]);
-  const hasPending = (number: number) =>
-    scopeRows.some((row) => (row.decision_wave ?? 1) === number);
-  const canSendWave = scopeRows.some((row) => (row.decision_wave ?? 1) === wave);
+  const hasPending = (number: number) => waveCount(number) > 0;
+  const canSendWave = waveCount(wave) > 0;
   useEffect(() => {
     if (workspace !== "outbox" || !onSendTarget) return;
-    onSendTarget(responsesData ? { wave, canSend: canSendWave, waves } : null);
+    onSendTarget(counts ? { wave, canSend: canSendWave, waves } : null);
     return () => onSendTarget(null);
-  }, [workspace, onSendTarget, responsesData, wave, canSendWave, waves]);
-  const countBy = (values: (row: ResponseRow) => string[], value: string) =>
-    scopeRows.filter((row) => values(row).includes(value)).length;
-
-  const rows = useMemo(() => {
-    return scopeRows.filter(
-      (row) =>
-        (workspace !== "outbox" || (row.decision_wave ?? 1) === wave) &&
-        (statusFilter.length === 0 || statusFilter.includes(row.status)) &&
-        matchesResponseSearch(row, search) &&
-        (myReviewFilter.length === 0 ||
-          myReviewFilter.includes(
-            row.reviews.some((review) => review.author_id === me?.id && review.score != null)
-              ? "reviewed"
-              : "pending",
-          )) &&
-        (dietaryFilter.length === 0 ||
-          dietaryFilter.includes(hasDietaryRestrictions(row) ? "yes" : "no")) &&
-        Object.entries(answerFilters).every(
-          ([key, values]) =>
-            values.length === 0 ||
-            answerValues(
-              key === "food_intolerances"
-                ? row.food_intolerances
-                : key === "shirt_size"
-                  ? row.shirt_size
-                  : row.responses[key],
-            ).some((value) => values.includes(value)),
-        ),
-    );
-  }, [
-    scopeRows,
-    workspace,
-    wave,
-    statusFilter,
-    search,
-    dietaryFilter,
-    answerFilters,
-    myReviewFilter,
-    me?.id,
-  ]);
+  }, [workspace, onSendTarget, counts, wave, canSendWave, waves]);
+  const countFacet = (key: string, value: string) => counts?.facets[key]?.[value] ?? 0;
+  const filtersActive = hasActiveResponseFilters(query, statusFilter);
 
   // Keep the table snapshot stable while a response modal is open: accepting a
   // review moves it out of this workspace, and the reviewer should still be
@@ -260,22 +320,38 @@ export function ResponsesTab({
     if (selectedId === null) refetch();
   };
 
+  const fetchedRow = rowResult?.id === selectedId ? rowResult.row : undefined;
   const selected = useMemo(() => {
-    const row = allRows.find((r) => r.id === selectedId);
+    const row = fetchedRow ?? rows.find((r) => r.id === selectedId);
     if (!row) return null;
     const status = decisionStatusOverrides[row.id];
     return status && status !== row.status ? { ...row, status } : row;
-  }, [decisionStatusOverrides, allRows, selectedId]);
-  // Prev/next walk the list as it was when the response opened, in that order.
-  // A score, a decision or a status change must not drop the person from it or
-  // reorder it under the reviewer; it is released only when the modal closes.
+  }, [decisionStatusOverrides, fetchedRow, rows, selectedId]);
+  const responseMissing = selectedId !== null && fetchedRow === null && !selected;
+  // Prev/next walk the filtered set as it was when the response opened, in that
+  // order and across pages. A score, a decision or a status change must not
+  // drop the person from it or reorder it under the reviewer; it is released
+  // only when the modal closes.
   const [navigationIds, setNavigationIds] = useState<number[] | null>(null);
   useEffect(() => {
-    if (selectedId === null) setNavigationIds(null);
-    else if (visibleRows.length > 0) {
-      setNavigationIds((current) => current ?? visibleRows.map((row) => row.id));
+    if (selectedId === null) {
+      setNavigationIds(null);
+      return;
     }
-  }, [selectedId, visibleRows]);
+    if (navigationIds !== null) return;
+    let active = true;
+    getResponseIds(id, query).then(
+      (ids) => {
+        if (active) setNavigationIds(ids);
+      },
+      (err) => {
+        if (active) toast.error(apiErrorText(err, t, t("couldNotLoadResponses")));
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [selectedId, navigationIds, id, query, t]);
   const selectedIndex = navigationIds?.indexOf(selectedId ?? -1) ?? -1;
 
   const columns = buildResponseColumns({ t, language, meId: me?.id, workspace });
@@ -319,12 +395,16 @@ export function ResponsesTab({
 
   async function batchAction(label: string, path: string, extra: Record<string, unknown> = {}) {
     setBatchBusy(true);
-    // Send in the table's visible order so that, when capacity runs out, the
-    // rows staff ranked first are the ones processed first (H14).
-    const position = new Map(visibleRows.map((row, index) => [row.id, index]));
-    const ids = selectedArr
-      .map((row) => row.id)
-      .sort((a, b) => (position.get(a) ?? Infinity) - (position.get(b) ?? Infinity));
+    // Send in the table's order so that, when capacity runs out, the rows staff
+    // ranked first are the ones processed first (H14).
+    let ids: number[];
+    try {
+      ids = orderSelection([...selectedIds].map(Number), await getResponseIds(id, query));
+    } catch (err) {
+      toast.error(apiErrorText(err, t, t("batchActionFailed")), t("toastDecisions"));
+      setBatchBusy(false);
+      return;
+    }
     const result = await runChunkedBatch(ids, (response_ids) =>
       api.post<BatchResponse>(
         path,
@@ -334,14 +414,18 @@ export function ResponsesTab({
         },
       ),
     );
-    const applicantName = (id: number) => {
-      const row = allRows.find((candidate) => candidate.id === id);
-      return row?.name ?? row?.email ?? `#${id}`;
-    };
+    const names = new Map<number, string>();
+    if (result.skipped.length > 0) {
+      const found = await fetchRowsByIds(
+        id,
+        result.skipped.map((item) => item.id),
+      ).catch(() => []);
+      for (const row of found) names.set(row.id, row.name ?? row.email);
+    }
     const skipped = result.skipped.map((item) => ({
       id: item.id,
       reason: skipReasonText(item.code, t),
-      applicant: applicantName(item.id),
+      applicant: names.get(item.id) ?? `#${item.id}`,
     }));
     // Rows a failed chunk never reached stay selected so staff can retry them.
     setSelectedIds(new Set(result.unsent.map(String)));
@@ -359,18 +443,33 @@ export function ResponsesTab({
     setBatchBusy(false);
   }
 
-  const selectedArr = useMemo(
-    () => rows.filter((r) => selectedIds.has(String(r.id))),
-    [rows, selectedIds],
-  );
-
   // The export offers what the person is looking at: the selection, else a filtered list.
-  const exportResponseIds =
-    selectedArr.length > 0
-      ? selectedArr.map((r) => Number(r.id))
-      : rows.length > 0 && rows.length < scopeRows.length
-        ? rows.map((r) => Number(r.id))
-        : undefined;
+  const [exportIds, setExportIds] = useState<number[] | undefined>(undefined);
+  async function openExport() {
+    const scopeTotal = Object.values(counts?.statuses ?? {}).reduce((sum, n) => sum + n, 0);
+    try {
+      if (selectedIds.size > 0) setExportIds([...selectedIds].map(Number));
+      else if (total > 0 && total < scopeTotal) setExportIds(await getResponseIds(id, query));
+      else setExportIds(undefined);
+      setExportOpen(true);
+    } catch (err) {
+      toast.error(apiErrorText(err, t, t("exportFailed")), t("export"));
+    }
+  }
+
+  async function selectAllMatching() {
+    try {
+      setSelectedIds(new Set((await getResponseIds(id, query)).map(String)));
+    } catch (err) {
+      toast.error(apiErrorText(err, t, t("couldNotLoadResponses")));
+    }
+  }
+
+  const findScoreMatches = useCallback(
+    (op: "gt" | "lt" | "eq", value: number) =>
+      getResponseIds(id, { ...query, score: { op, value } }),
+    [id, query],
+  );
 
   async function changeActiveWave(destination?: number, remove = false) {
     setWaveBusy(true);
@@ -407,7 +506,7 @@ export function ResponsesTab({
       <ListToolbar
         scope={scope}
         scopeSelector={
-          workspace === "outbox" && responsesData ? (
+          workspace === "outbox" && counts ? (
             <DropdownMenu open={waveMenuOpen} onOpenChange={setWaveMenuOpen}>
               <DropdownMenuTrigger asChild>
                 <button
@@ -534,9 +633,9 @@ export function ResponsesTab({
               aria-live="polite"
               className="text-muted-foreground text-xs tabular-nums"
             >
-              {t("tableResultCount", { count: rows.length })}
+              {t("tableResultCount", { count: total })}
             </span>
-            {(workspace === "review" || workspace === "waitlist") && canDecide && responsesData && (
+            {(workspace === "review" || workspace === "waitlist") && canDecide && counts && (
               <span className="text-muted-foreground text-xs">
                 {t("reviewActiveDecisionWave", { wave: activeWave })}
               </span>
@@ -568,7 +667,7 @@ export function ResponsesTab({
             options: statusesForWorkspace(workspace).map((status) => ({
               value: status,
               label: applicationStatusLabel(status, t),
-              count: countBy((row) => [row.status], status),
+              count: counts?.statuses[status] ?? 0,
             })),
           },
           {
@@ -598,12 +697,12 @@ export function ResponsesTab({
                     setAnswerFilters((current) => ({ ...current, shirt_size: value }));
                     setSelectedIds(new Set());
                   },
-                  options: [...new Set(allRows.flatMap((row) => answerValues(row.shirt_size)))]
+                  options: Object.keys(counts?.facets.shirt_size ?? {})
                     .sort((a, b) => a.localeCompare(b, language))
                     .map((value) => ({
                       value,
                       label: value,
-                      count: countBy((row) => answerValues(row.shirt_size), value),
+                      count: countFacet("shirt_size", value),
                     })),
                 },
               ]
@@ -660,12 +759,10 @@ export function ResponsesTab({
                 setAnswerFilters((current) => ({ ...current, [field.key]: value }));
                 setSelectedIds(new Set());
               },
-              options: [
-                ...new Set(allRows.flatMap((row) => answerValues(row.responses[field.key]))),
-              ]
+              options: Object.keys(counts?.facets[field.key] ?? {})
                 .map((value) => ({
                   value,
-                  count: countBy((row) => answerValues(row.responses[field.key]), value),
+                  count: countFacet(field.key, value),
                   label:
                     field.kind === "checkbox"
                       ? value === "true"
@@ -704,7 +801,7 @@ export function ResponsesTab({
                     className="max-w-[calc(100vw-2rem)] [&_[data-slot=dropdown-menu-item]]:whitespace-normal"
                   >
                     <DropdownMenuLabel>{t("exportMenuDataGroup")}</DropdownMenuLabel>
-                    <DropdownMenuItem onSelect={() => setExportOpen(true)}>
+                    <DropdownMenuItem onSelect={() => void openExport()}>
                       <DownloadSimpleIcon aria-hidden="true" />
                       {t("exportMenuApplicationData")}
                     </DropdownMenuItem>
@@ -740,7 +837,7 @@ export function ResponsesTab({
           )
         }
       />
-      {selectedId !== null && hasLoaded && !selected && !loadError && (
+      {responseMissing && !loadError && (
         <Alert>
           <AlertTitle>{t("responseLinkUnavailable")}</AlertTitle>
           <Button variant="outline" size="sm" onClick={() => setSelectedId(null)}>
@@ -755,6 +852,16 @@ export function ResponsesTab({
           <span className="text-xs font-medium tabular-nums">
             {t("selectedCount", { count: selectedIds.size })}
           </span>
+          {total > selectedIds.size && (
+            <Button
+              size="sm"
+              variant="link"
+              disabled={batchBusy}
+              onClick={() => void selectAllMatching()}
+            >
+              {t("selectAllMatching", { count: total })}
+            </Button>
+          )}
           <ActionGroup className="ml-auto justify-end">
             {/* Primary action per workspace (decide / send / resend). Everything
                 else lives under "More" to keep the bar uncluttered. */}
@@ -1026,7 +1133,7 @@ export function ResponsesTab({
       {canExportFiles && (
         <ApplicationExportPanel
           applicationId={id}
-          responseIds={exportResponseIds}
+          responseIds={exportIds}
           open={exportOpen}
           onOpenChange={setExportOpen}
           onExportingChange={setPanelExporting}
@@ -1095,40 +1202,38 @@ export function ResponsesTab({
         columns={columns}
         data={rows}
         getRowId={(r) => String(r.id)}
-        loading={loading}
+        loading={loading && !hasLoaded}
         error={loadError ? { message: loadError, onRetry: () => refetch() } : undefined}
         onRowClick={(r) => setSelectedId(r.id)}
         getRowLabel={(r) => r.name ?? r.email}
         selectable={canDecide}
         selectedIds={selectedIds}
-        onSelectionChange={setSelectedIds}
-        onVisibleRowsChange={setVisibleRows}
+        onSelectionChange={(next) =>
+          setSelectedIds((current) =>
+            mergePageSelection(
+              current,
+              rows.map((row) => String(row.id)),
+              next,
+            ),
+          )
+        }
+        sort={sort}
+        onSortChange={setSort}
         selectionMenu={
           <ScoreSelection
-            rows={rows}
+            findMatches={findScoreMatches}
             onSelect={setSelectedIds}
             disabled={loading || batchBusy || Boolean(loadError)}
           />
         }
-        pageSize={15}
         empty={{
           title: t("noResponsesTitle"),
-          description:
-            statusFilter.length === 0 &&
-            myReviewFilter.length === 0 &&
-            !search.trim() &&
-            dietaryFilter.length === 0 &&
-            !Object.values(answerFilters).some((values) => values.length > 0)
-              ? t("submissionsAppearHereDesc")
-              : t("noResponsesMatchFilterDesc"),
+          description: !filtersActive
+            ? t("submissionsAppearHereDesc")
+            : t("noResponsesMatchFilterDesc"),
         }}
         filteredEmpty={{
-          active:
-            statusFilter.length > 0 ||
-            myReviewFilter.length > 0 ||
-            search.trim().length > 0 ||
-            dietaryFilter.length > 0 ||
-            Object.values(answerFilters).some((values) => values.length > 0),
+          active: filtersActive,
           onClear: () => {
             setStatusFilter([]);
             setMyReviewFilter([]);
@@ -1141,6 +1246,35 @@ export function ResponsesTab({
         }}
       />
 
+      {total > 0 && (
+        <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <span className="text-muted-foreground text-xs">
+            {t("rangeOfTotal", {
+              start: pageOffset + 1,
+              end: Math.min(pageOffset + RESPONSES_PAGE_SIZE, total),
+              total,
+            })}
+          </span>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={pageOffset === 0}
+              onClick={() => setOffset(Math.max(0, pageOffset - RESPONSES_PAGE_SIZE))}
+            >
+              {t("previous")}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={pageOffset + RESPONSES_PAGE_SIZE >= total}
+              onClick={() => setOffset(pageOffset + RESPONSES_PAGE_SIZE)}
+            >
+              {t("next")}
+            </Button>
+          </div>
+        </div>
+      )}
       {selected && (
         <ReviewModal
           response={selected}

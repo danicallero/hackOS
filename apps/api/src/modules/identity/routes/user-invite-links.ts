@@ -117,7 +117,7 @@ async function listLinks(sponsorOnly: boolean): Promise<UserInviteLinkResponse[]
  * Sponsor managers without invites:manage handle only their sponsor links:
  * kind sponsor, no pre-assigned roles (H8, H43, #929).
  */
-async function sponsorOnlyCaller(req: FastifyRequest): Promise<boolean> {
+export async function sponsorOnlyCaller(req: FastifyRequest): Promise<boolean> {
   return !(await userHasCapability(
     getRequestAuthorizationContext(req),
     CAPABILITIES.INVITES_MANAGE,

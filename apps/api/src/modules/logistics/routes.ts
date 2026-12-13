@@ -17,6 +17,7 @@ import { ForbiddenError, UnauthorizedError } from "../../lib/errors.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { contentDisposition } from "../../lib/http-headers.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
+import { pageSlice } from "../../lib/pagination.js";
 import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
 import {
   type RouteAccessPolicy,
@@ -86,6 +87,7 @@ import {
   checkInBody,
   checkInUserBody,
   hoursExportQuery,
+  logisticsPeopleQuery,
   lookupBody,
   lookupUserBody,
   mealPlanActivityParam,
@@ -95,6 +97,7 @@ import {
   mealScanBatchBody,
   personSearchBody,
   presenceActivityPatchBody,
+  presenceListQuery,
   presenceLookupBody,
   presenceScanBody,
   presenceSignalBody,
@@ -327,12 +330,17 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       ...routeAccess(access.logisticsRead),
       preHandler: logisticsRead,
       schema: {
-        summary: "Full people roster for the logistics people finder",
+        querystring: logisticsPeopleQuery,
+        summary: "People roster for the logistics people finder",
         description:
-          "Unlike /api/logistics/people/search (query-required), this returns the whole active roster — id, name, surname, email, current badge, DNI, effective role name, current role-derived event-access flag, confirmed-spot flag, and ground-truth present flag (last door scan, not an estimate) — for a client-side directory that filters locally, mirroring the mobile app's offline-synced people finder (H22-H24). Capped at 2000 rows (no pagination UI is planned for this list). Anonymized accounts (H54) are excluded. Read-only; any logistics capability grants access.",
+          "Unlike /api/logistics/people/search (query-required), this lists the active roster — id, name, surname, email, current badge, DNI, effective role name, current role-derived event-access flag, confirmed-spot flag, and ground-truth present flag (last door scan, not an estimate) (H22-H24). Without `limit` it returns every active person, never truncated, as `{ items }`. With `limit` (1-200, plus `offset`) it returns that page as `{ items, total }`, ordered by surname, name, id, where `total` counts the roster matching `q` (case- and accent-insensitive match on name, surname, email, DNI or current badge id). `q` also narrows the unpaged list. Anonymized accounts (H54) are excluded. Read-only; any logistics capability grants access.",
       },
     },
-    async (req) => ({ items: await listPeople(actor(req.userId)) }),
+    async (req) =>
+      listPeople(actor(req.userId), {
+        q: req.query.q,
+        page: { limit: req.query.limit, offset: req.query.offset },
+      }),
   );
 
   // ── H22 accreditation ────────────────────────────────────────────────────
@@ -482,17 +490,43 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
 
   typed.get(
     "/api/presence/hours",
-    { ...routeAccess(access.presenceRead), preHandler: presenceRead },
-    async (req) => allHours({ actorId: actor(req.userId) }),
+    {
+      ...routeAccess(access.presenceRead),
+      preHandler: presenceRead,
+      schema: {
+        querystring: presenceListQuery,
+        summary: "Presence hours per person",
+        description:
+          "Hours of presence for every person with presence signals this edition (H24), ordered by user id. Without `limit` the response is the bare array of `{ userId, name, surname, hours }`. With `limit` (1-200, plus `offset`) it is `{ items, total }` for that page, `total` being everyone with signals.",
+      },
+    },
+    async (req) => {
+      const all = await allHours({ actorId: actor(req.userId) });
+      const page = { limit: req.query.limit, offset: req.query.offset };
+      return page.limit === undefined ? all : { items: pageSlice(all, page), total: all.length };
+    },
   );
 
   // Staff reconciliation queue: open sessions, stale ones flagged (H24).
   typed.get(
     "/api/presence/open",
-    { ...routeAccess(access.presenceRead), preHandler: presenceRead },
-    async (req) => ({
-      items: await openSessions({ actorId: actor(req.userId) }),
-    }),
+    {
+      ...routeAccess(access.presenceRead),
+      preHandler: presenceRead,
+      schema: {
+        querystring: presenceListQuery,
+        summary: "Open presence sessions",
+        description:
+          "People currently inside whose last door scan is an entry, longest-silent first, stale ones flagged (H24). Without `limit` the response is `{ items }` with every open session. With `limit` (1-200, plus `offset`) it is `{ items, total }` for that page, `total` being all open sessions.",
+      },
+    },
+    async (req) => {
+      const all = await openSessions({ actorId: actor(req.userId) });
+      const page = { limit: req.query.limit, offset: req.query.offset };
+      return page.limit === undefined
+        ? { items: all }
+        : { items: pageSlice(all, page), total: all.length };
+    },
   );
 
   typed.get(

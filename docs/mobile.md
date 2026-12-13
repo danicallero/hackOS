@@ -44,6 +44,8 @@ once it scrolls away (`FloatingTitle`, as the company and project pages), a sing
 (symbol, state, queue position, and the moment only while the history has one entry), and
 open sections with hairlines (Location, Challenge, Categories, People, History) in the label ink instead of cards. The request creator is the activity creator's rising card (`HelpFormCard`, transparent-modal route `help-desk/new-request`). Live and closed requests are separate sections.
 
+**Long lists (H50, H63, H65, H66).** Announcement management, the helpers directory and the helper inbox load 50 rows at a time as the list nears its end (`lib/use-infinite-list.ts`); refreshing re-reads every loaded row, and an API that sends no `total` is taken as the whole list. Directory search is answered by the server. The API has no role, multi-category, status, challenge or order parameters, so choosing one of those (or grouping by challenge) loads every page before filtering. Directory filter options are the roles and categories of the rows seen so far.
+
 **Profile and RSVP layout.** Standalone profiles, Help desk requests and Account settings
 open above the tabs and use the screen's own safe area. Helper affiliations already represented by a linked company
 are shown once. The next-entry dietary/RSVP sheet keeps its title and actions

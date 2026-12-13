@@ -3,6 +3,7 @@ import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { createAuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { type OptionalPage, pageClause } from "../../lib/pagination.js";
 import { savedByReader } from "../directory/service.js";
 import { hasEventAccess } from "../identity/role.js";
 import { canViewProject, projectViewer } from "../projects/policy.js";
@@ -124,17 +125,12 @@ export async function listReports(
   moderatorId: number,
   kinds: ReportKind[],
   status: ReportStatus | "all",
+  page: OptionalPage,
 ) {
-  if (kinds.length === 0) return [];
+  if (kinds.length === 0) return { items: [], ...(page.limit === undefined ? {} : { total: 0 }) };
   const viewer = await projectViewer(pool, moderatorId);
-  const { rows } = await pool.query<ReportRow>(
-    `SELECT r.id, r.repo_id, r.target_user_id, r.reason, r.details, r.status,
-            r.created_at, r.resolved_at,
-            reporter.id AS reporter_id, reporter.name AS reporter_name,
-            reporter.surname AS reporter_surname,
-            repo.name AS project_name,
-            target.name AS target_name, target.surname AS target_surname
-       FROM content_reports r
+  const params: unknown[] = [viewer.fixtureMarker, status, kinds];
+  const scope = `FROM content_reports r
        JOIN users reporter ON reporter.id = r.reporter_id
        LEFT JOIN repos repo ON repo.id = r.repo_id
        LEFT JOIN users target ON target.id = r.target_user_id
@@ -142,12 +138,24 @@ export async function listReports(
         AND ($2::text = 'all' OR r.status = $2)
         AND r.event_key = current_edition()
         AND ((r.repo_id IS NOT NULL AND 'project' = ANY($3::text[]))
-          OR (r.target_user_id IS NOT NULL AND 'profile' = ANY($3::text[])))
+          OR (r.target_user_id IS NOT NULL AND 'profile' = ANY($3::text[])))`;
+  const { rows } = await pool.query<ReportRow>(
+    `SELECT r.id, r.repo_id, r.target_user_id, r.reason, r.details, r.status,
+            r.created_at, r.resolved_at,
+            reporter.id AS reporter_id, reporter.name AS reporter_name,
+            reporter.surname AS reporter_surname,
+            repo.name AS project_name,
+            target.name AS target_name, target.surname AS target_surname
+       ${scope}
       ORDER BY (r.status = 'open') DESC, r.created_at DESC, r.id DESC
-      LIMIT 200`,
-    [viewer.fixtureMarker, status, kinds],
+      ${page.limit === undefined ? "LIMIT 200" : pageClause(page, params)}`,
+    params,
   );
-  return rows.map((row) => ({
+  const total =
+    page.limit === undefined
+      ? undefined
+      : Number((await pool.query(`SELECT count(*) ${scope}`, params.slice(0, 3))).rows[0].count);
+  const items = rows.map((row) => ({
     id: row.id,
     kind: reportKind(row.repo_id),
     reason: row.reason,
@@ -162,6 +170,7 @@ export async function listReports(
         ? null
         : { id: row.target_user_id, name: row.target_name, surname: row.target_surname },
   }));
+  return { items, ...(total === undefined ? {} : { total }) };
 }
 
 /** H18/H53: a moderator closes a report as actioned or dismissed, with an audit row. */

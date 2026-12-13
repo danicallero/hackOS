@@ -1203,6 +1203,7 @@
   "projectsCouldNotLoad": "Non se puideron cargar os proxectos",
   "couldNotLoadUserProjects": "Non se puideron cargar os proxectos deste usuario.",
   "noProjectsYet": "Aínda non hai proxectos",
+  "noMatchingProjectsPeriod": "Non hai proxectos que coincidan.",
   "openProjects": "Abrir proxectos",
   "badgeIdInline": "acreditación {id}",
   "accredit": "Acreditar",
@@ -1646,7 +1647,10 @@
   "filterByRoom": "Filtrar por sala",
   "allRooms": "Todas as salas",
   "filterByStatus": "Filtrar por estado",
-  "searchReviewsPlaceholder": "Buscar por reto, proxecto ou sala…",
+  "searchReviewsPlaceholder": "Buscar por reto, proxecto, sala ou xuíz…",
+  "colQueue": "Cola",
+  "allQueues": "Todas as colas",
+  "allJudges": "Todos os xuíces",
   "noReviewsYet": "Aínda non hai ningunha avaliación",
   "reviewDetailTitle": "Avaliación",
   "reviewDetailAccessDesc": "Só podes abrir avaliacións de retos que che correspondan.",
@@ -4675,5 +4679,8 @@
   "scheduleEndsInLabel": "remata en",
   "scheduleAddToCalendar": "Engadir ao calendario",
   "diaryCompanyVisitBooth": "Visita o seu stand para conseguila",
-  "helpScheduleEmpty": "Aínda sen cubrir"
+  "helpScheduleEmpty": "Aínda sen cubrir",
+  "certificateSearchParticipants": "Nome, apelidos ou universidade",
+  "certificateSearchIssued": "Destinatario, tipo, actividade ou código",
+  "selectAllMatching": "Seleccionar as {count}"
 }

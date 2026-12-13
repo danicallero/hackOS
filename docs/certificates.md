@@ -150,6 +150,11 @@ length, because `@pdf-lib/fontkit` writes the short `loca` format without paddin
 letters that follow an odd-length glyph while the text stays selectable. The logo is a 384 px palette PNG and the footer QR a 1-bit
 PNG; with the embedded fonts a stored copy is about 28 KB.
 
+`GET /api/certificates/participants` and `GET /api/certificates/issued` return
+everything without `limit`; with `limit` (1-200) and `offset` they return one
+page of the same ordering plus `total` (the university filter applies before
+counting). The CSV exports are never paged.
+
 ## Configurable types and guest register
 
 **Event settings → Certificates** also owns the certificate catalog and

@@ -1,5 +1,6 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
+import { responsesApiJson } from "./responses-stub";
 
 // H13/H14: review chrome leaves room for answers and preserves export access.
 for (const width of [320, 393, 1440]) {
@@ -82,8 +83,11 @@ for (const width of [320, 393, 1440]) {
                   ask_shirt_size: false,
                   ask_food_intolerances: false,
                 }
-              : path === "/api/applications/1/responses"
-                ? { responses: [response, { ...response, id: 11, name: "Next Applicant" }] }
+              : path.startsWith("/api/applications/1/responses")
+                ? responsesApiJson(new URL(route.request().url()), [
+                    response,
+                    { ...response, id: 11, name: "Next Applicant" },
+                  ])
                 : path === "/api/public/food-intolerances"
                   ? { intolerances: [] }
                   : {};

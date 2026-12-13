@@ -28,27 +28,29 @@ test("reviews the full timeline and awards certified hours without changing meas
           CAPABILITIES.EXPORTS_RUN,
         ],
       };
-    if (path === "/api/certificates/participants")
+    if (path === "/api/certificates/participants") {
+      const universityId = new URL(route.request().url()).searchParams.get("universityId");
+      const universities = [
+        { id: 1, name: "Universidade da Coruña" },
+        { id: 2, name: "Universidade de Vigo" },
+      ];
+      const items = [
+        { userId: 7, name: "Ada", surname: "Lovelace", universityId: 1 },
+        { userId: 8, name: "Grace", surname: "Hopper", universityId: 2 },
+      ]
+        .filter((person) => !universityId || person.universityId === Number(universityId))
+        .map((person) => ({
+          ...person,
+          universityName: universities[person.universityId - 1].name,
+          eligibility,
+        }));
       body = {
-        items: [
-          {
-            userId: 7,
-            name: "Ada",
-            surname: "Lovelace",
-            universityId: 1,
-            universityName: "Universidade da Coruña",
-            eligibility,
-          },
-          {
-            userId: 8,
-            name: "Grace",
-            surname: "Hopper",
-            universityId: 2,
-            universityName: "Universidade de Vigo",
-            eligibility,
-          },
-        ],
+        items,
+        total: items.length,
+        counts: { review: 2, approved: 0, participated: 2, all: 2 },
+        universities,
       };
+    }
     if (path === "/api/users/7/certificates")
       body = {
         eligibility,
@@ -121,8 +123,9 @@ test("reviews the full timeline and awards certified hours without changing meas
   const cookies = page.locator('aside[aria-labelledby="cookie-notice-title"]');
   await expect(cookies).toBeVisible();
   await cookies.locator("button").first().click();
-  await page.getByRole("combobox", { name: webEn.certificateUniversity }).click();
-  await page.getByRole("option", { name: "Universidade da Coruña" }).click();
+  await page.getByRole("button", { name: webEn.filtersLabel }).click();
+  await page.getByRole("menuitem", { name: webEn.certificateUniversity }).click();
+  await page.getByRole("menuitemradio", { name: "Universidade da Coruña" }).click();
   await expect(page.getByRole("button", { name: "Grace Hopper" })).toHaveCount(0);
   await page.getByRole("button", { name: "Ada Lovelace", exact: true }).click();
   await expect(page.getByText("Dinner", { exact: true })).toBeVisible();

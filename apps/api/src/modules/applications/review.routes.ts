@@ -11,7 +11,7 @@ import {
   userHasCapability,
 } from "../../lib/capabilities.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
-import { likeTokens, matchesAllTokens } from "../../lib/like.js";
+import { pageClause } from "../../lib/pagination.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
 import { previousRejectionsSql } from "./application-reads.js";
 import {
@@ -21,6 +21,7 @@ import {
   moveDecisionWave,
 } from "./decision-waves.js";
 import { requireApplication } from "./forms.js";
+import { buildResponseWhere, facetValuesSql, orderBySql } from "./response-list-query.js";
 import {
   batchDecideSchema,
   batchIdsSchema,
@@ -33,7 +34,9 @@ import {
   idParamSchema,
   listResponsesQuerySchema,
   rejectionReasonSchema,
+  responseCountsQuerySchema,
   responseIdParamSchema,
+  responseIdsQuerySchema,
   returnToDraftSchema,
   revertDecisionSchema,
   reviewUpsertSchema,
@@ -98,7 +101,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List a form's responses",
         description:
-          "Staff read of every response to a form (H13), with optional status and case- and accent-insensitive name/email search filters, each response's aggregate review score, and the caller's own review. Managers may reveal all reviews. Waitlisted responses include their recorded entry origin when available.",
+          "Staff read of every response to a form (H13), with optional filters, each response's aggregate review score, and the caller's own review. Managers may reveal all reviews. Waitlisted responses include their recorded entry origin when available. Filters: `ids` (comma list of response ids, up to 200), `status` (one) or `statuses` (comma list), `search` (case- and accent-insensitive name/email; `include_review_notes=true` also matches the review notes the caller may read), `wave` (decision wave), `dietary` (`yes`/`no`), `my_review` (`reviewed`/`pending`, the caller's own scored review), `answers` (JSON object of field key to accepted values; `food_intolerances` and `shirt_size` are valid keys) and `score_op` (`gt`/`lt`/`eq`) with `score`. `sort` (`id`, `submitted_at`, `avg_score`, `name`, `review_count`, `status`, `decision_sent_at`, `confirmation_expires_at`) with `dir`; missing values sort first ascending, ties break by id. Without `limit` every matching response is returned. With `limit` (1-200) and `offset` the response is one page and also carries `total`, the count of responses matching the same filters.",
         params: idParamSchema,
         querystring: listResponsesQuerySchema,
       },
@@ -109,23 +112,19 @@ export function registerReviewRoutes(app: FastifyInstance): void {
         CAPABILITIES.APPLICATIONS_MANAGE,
       );
       const form = await requireApplication(pool, req.params.id);
-      const params: unknown[] = [req.params.id];
+      const { where, params: filterParams } = buildResponseWhere(req.query, {
+        applicationId: req.params.id,
+        userId: req.userId as number,
+        canViewAllReviews,
+      });
+      // The reviewer parameter follows the filter parameters so the total query can reuse them.
+      const params = [...filterParams];
       let reviewFilter = "ar.author_id IS NOT NULL";
       if (!canViewAllReviews) {
         params.push(req.userId as number);
         reviewFilter = `ar.author_id = $${params.length}`;
       }
-      const filters: string[] = [`r.application_id = $1`];
-      if (req.query.status) {
-        params.push(req.query.status);
-        filters.push(`r.status = $${params.length}`);
-      }
-      if (req.query.search) {
-        params.push(likeTokens(req.query.search));
-        filters.push(
-          matchesAllTokens("concat_ws(' ', u.name, u.surname, u.email)", `$${params.length}`),
-        );
-      }
+      const pageSql = pageClause(req.query, params);
       const { rows } = await pool.query(
         `SELECT r.id, r.user_id, NULLIF(concat_ws(' ', u.name, u.surname), '') AS name,
                 u.name AS first_name, u.surname AS last_name,
@@ -160,16 +159,144 @@ export function registerReviewRoutes(app: FastifyInstance): void {
          LEFT JOIN applicant_reviews ar ON ar.response_id = r.id
          LEFT JOIN users u2 ON u2.id = ar.author_id
          LEFT JOIN email_verification_tokens t ON t.id = r.confirmation_token_id
-         WHERE u.account_state = 'active' AND u.anonymized_at IS NULL
-           AND u.is_test_account = false
-           AND ${filters.join(" AND ")}
+         WHERE ${where}
          GROUP BY r.id, u.name, u.surname, u.email, u.language, u.shirt_size, u.food_intolerances,
                   u.food_intolerance_notes, u.dietary_data_state, u.notes,
                   t.expires_at
-         ORDER BY r.id`,
+         ORDER BY ${orderBySql(req.query)}
+         ${pageSql}`,
         params,
       );
-      return { responses: rows, active_decision_wave: form.active_decision_wave };
+      if (req.query.limit === undefined) {
+        return { responses: rows, active_decision_wave: form.active_decision_wave };
+      }
+      const { rows: counted } = await pool.query(
+        `SELECT count(*)::int AS total
+         FROM application_responses r
+         JOIN users u ON u.id = r.user_id
+         WHERE ${where}`,
+        filterParams,
+      );
+      return {
+        responses: rows,
+        active_decision_wave: form.active_decision_wave,
+        total: counted[0].total as number,
+      };
+    },
+  );
+
+  async function filterContext(req: { params: { id: number }; userId: number | null }) {
+    const form = await requireApplication(pool, req.params.id);
+    return {
+      activeDecisionWave: form.active_decision_wave,
+      applicationId: req.params.id,
+      userId: req.userId as number,
+      canViewAllReviews: await userHasCapability(
+        getRequestAuthorizationContext(req as never),
+        CAPABILITIES.APPLICATIONS_MANAGE,
+      ),
+    };
+  }
+
+  // ── H13/H14: option counts for the review tables, independent of paging ────
+  r.get(
+    "/api/applications/:id/responses/counts",
+    {
+      preHandler: reviewOrDecide,
+      config: reviewOrDecideAccess,
+      schema: {
+        summary: "Count a form's responses by status, decision wave and answer",
+        description:
+          "Counts over every response matching the same filters as the list route (H13, H14), so the review tables can show option counts without loading rows. `total` is the matching count; `statuses` counts per status; `facets` counts per answer value for each field key in the comma-separated `facets` parameter (`food_intolerances` and `shirt_size` are valid keys). `active_decision_wave` is the form's current wave. `waves` counts the unsent decisions (internal accepted, rejected, waitlist) per decision wave and ignores every filter, because waves belong to the whole outbox.",
+        params: idParamSchema,
+        querystring: responseCountsQuerySchema,
+      },
+    },
+    async (req) => {
+      const context = await filterContext(req);
+      const { facets, ...filters } = req.query;
+      const { where, params } = buildResponseWhere(filters, context);
+      const from = `FROM application_responses r JOIN users u ON u.id = r.user_id`;
+      const [totals, waves, ...facetRows] = await Promise.all([
+        pool.query(
+          `SELECT r.status, count(*)::int AS n ${from} WHERE ${where} GROUP BY r.status`,
+          params,
+        ),
+        pool.query(
+          `SELECT COALESCE(r.decision_wave, 1)::int AS wave, count(*)::int AS n
+           ${from}
+           WHERE u.account_state = 'active' AND u.anonymized_at IS NULL
+             AND u.is_test_account = false AND r.application_id = $1
+             AND r.status::text = ANY($2::text[])
+           GROUP BY 1 ORDER BY 1`,
+          [req.params.id, ["accepted_internal", "rejected_internal", "waitlist_internal"]],
+        ),
+        ...facets.map((key) => {
+          const facetParams = [...params];
+          const source = facetValuesSql(key, (value) => {
+            facetParams.push(value);
+            return `$${facetParams.length}`;
+          });
+          return pool.query(
+            `SELECT f.v AS value, count(DISTINCT r.id)::int AS n
+             ${from}
+             CROSS JOIN LATERAL ${source} f
+             WHERE ${where}
+             GROUP BY f.v`,
+            facetParams,
+          );
+        }),
+      ]);
+      const statuses: Record<string, number> = {};
+      let total = 0;
+      for (const row of totals.rows) {
+        statuses[row.status as string] = row.n as number;
+        total += row.n as number;
+      }
+      return {
+        active_decision_wave: context.activeDecisionWave,
+        total,
+        statuses,
+        waves: waves.rows.map((row) => ({ wave: row.wave as number, count: row.n as number })),
+        facets: Object.fromEntries(
+          facets.map((key, index) => [
+            key,
+            Object.fromEntries(
+              (facetRows[index]?.rows ?? []).map((row) => [row.value as string, row.n as number]),
+            ),
+          ]),
+        ),
+      };
+    },
+  );
+
+  // ── H13/H14: every id of the filtered set (select-all, export, prev/next) ───
+  r.get(
+    "/api/applications/:id/responses/ids",
+    {
+      preHandler: reviewOrDecide,
+      config: reviewOrDecideAccess,
+      schema: {
+        summary: "List the ids of every response matching the filters",
+        description:
+          "Ids, in the requested `sort` order, of every response matching the same filters as the list route (H13, H14). Lets the review tables select the whole filtered set across pages, send decisions in ranked order, export the filtered ids and walk previous/next past a page boundary. Ids only; read rows through the list route.",
+        params: idParamSchema,
+        querystring: responseIdsQuerySchema,
+      },
+    },
+    async (req) => {
+      const context = await filterContext(req);
+      const { where, params } = buildResponseWhere(req.query, context);
+      const { rows } = await pool.query(
+        `SELECT r.id
+         FROM application_responses r
+         JOIN users u ON u.id = r.user_id
+         WHERE ${where}
+         ORDER BY ${orderBySql(req.query)}`,
+        params,
+      );
+      const ids = rows.map((row) => row.id as number);
+      return { ids, total: ids.length };
     },
   );
 

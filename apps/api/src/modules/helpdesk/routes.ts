@@ -14,6 +14,7 @@ import {
 import { ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { assertFixtureSubjectScope } from "../../lib/fixture-subject-scope.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
+import { pageSlice } from "../../lib/pagination.js";
 import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
 import { coverageReport } from "./coverage.js";
 import {
@@ -398,10 +399,15 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
         querystring: helperQuery,
         summary: "Browse helpers",
         description:
-          "Published, eligible helpers (H63): name, photo (when the person's public-profile photo switch is on), headline, bio, kind (`sponsor`, `mentor` or `staff`), sponsor affiliation, topics, stated availability, `scheduledNow`, `present` (latest door scan is an entry, H24) and `availableNow` (same as `present`; stated intervals are advisory). Filter by `topicId`, free text `q` over names and topics, or `availableNow=true`. Available helpers come first. Browsing creates no diary contact and exposes no other profile data.",
+          "Published, eligible helpers (H63): name, photo (when the person's public-profile photo switch is on), headline, bio, kind (`sponsor`, `mentor` or `staff`), sponsor affiliation, topics, stated availability, `scheduledNow`, `present` (latest door scan is an entry, H24) and `availableNow` (same as `present`; stated intervals are advisory). Filter by `topicId`, free text `q` over names and topics, or `availableNow=true`. Available helpers come first, then by name. Without `limit` every match is returned; with `limit` (1-200) and `offset` the response is one page and adds `total`, the number of matches. Browsing creates no diary contact and exposes no other profile data.",
       },
     },
-    async (req) => ({ helpers: await listHelpers(req.query) }),
+    async (req) => {
+      const helpers = await listHelpers(req.query);
+      return req.query.limit === undefined
+        ? { helpers }
+        : { helpers: pageSlice(helpers, req.query), total: helpers.length };
+    },
   );
   r.get(
     "/api/helpdesk/helpers/:userId",
@@ -542,10 +548,13 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
         querystring: inboxQuery,
         summary: "List help requests for helpers",
         description:
-          "`scope=open`: every open request (only those about their chosen challenges for a helper who limited themselves) in first-come, first-served order (`queuedAt`, then id; editing a request sends it to the end), with `viewer.notified` marking the ones routed to the caller; `scope=mine`: requests the caller claimed (claimed, then resolved); `scope=team`: every claimed or resolved request of the edition whoever claimed it (claimed first, then most recent; a challenge-limited helper only sees their challenges and their own claims), so mentors see what is covered and what was closed. 403 `helper_not_eligible` for non-helpers (H65, H66).",
+          "`scope=open`: every open request (only those about their chosen challenges for a helper who limited themselves) in first-come, first-served order (`queuedAt`, then id; editing a request sends it to the end), with `viewer.notified` marking the ones routed to the caller; `scope=mine`: requests the caller claimed (claimed, then resolved); `scope=team`: every claimed or resolved request of the edition whoever claimed it (claimed first, then most recent; a challenge-limited helper only sees their challenges and their own claims), so mentors see what is covered and what was closed. Without `limit` the response keeps its caps (100 for `team`, 50 for `mine`); with `limit` (1-200) and `offset` it is one page of the whole set and adds `total`. 403 `helper_not_eligible` for non-helpers (H65, H66).",
       },
     },
-    async (req) => ({ requests: await listInbox(req.userId as number, req.query.scope) }),
+    async (req) => {
+      const { requests, total } = await listInbox(req.userId as number, req.query.scope, req.query);
+      return req.query.limit === undefined ? { requests } : { requests, total };
+    },
   );
   r.post(
     "/api/helpdesk/requests/:id/claim",

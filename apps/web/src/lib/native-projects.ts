@@ -108,6 +108,58 @@ export const nativeProjects = {
   },
 };
 
+export type StaffProjectSort = "id" | "name" | "commits" | "pullRequests";
+
+export interface StaffProjectQuery {
+  q?: string;
+  submission?: "draft" | "submitted";
+  challengeId?: number;
+  memberIds?: number[];
+  sort?: StaffProjectSort;
+  dir?: "asc" | "desc";
+  limit: number;
+  offset: number;
+}
+
+export interface StaffProjectPage {
+  repos: NativeProject[];
+  /** Matches of every filter, before paging. */
+  total: number;
+  /** Matches of every filter except `submission`, so the status filter can show its counts. */
+  counts: { draft: number; submitted: number };
+}
+
+/** Server-filtered, server-sorted page of the staff project list (H18, H46). */
+export function loadStaffProjectPage(
+  query: StaffProjectQuery,
+  signal?: AbortSignal,
+): Promise<StaffProjectPage> {
+  const { memberIds, ...rest } = query;
+  return api.get<StaffProjectPage>("/api/repos", {
+    signal,
+    query: { ...rest, memberIds: memberIds?.length ? memberIds.join(",") : undefined },
+  });
+}
+
+export interface ProjectActivity {
+  repoId: number;
+  commits: number;
+  pullRequests: number;
+}
+
+/** GitHub activity of the projects on screen; unlinked projects are absent. */
+export async function loadProjectActivity(
+  repoIds: number[],
+  signal?: AbortSignal,
+): Promise<Map<number, ProjectActivity>> {
+  if (repoIds.length === 0) return new Map();
+  const { teams } = await api.get<{ teams: ProjectActivity[] }>("/api/projects/github-activity", {
+    signal,
+    query: { repoIds: repoIds.join(","), limit: repoIds.length },
+  });
+  return new Map(teams.map((team) => [team.repoId, team]));
+}
+
 /** H20/H21: returning to a saved project must not resurrect a cached revision. */
 export function invalidateProjectReads(id: number): void {
   invalidateServerState(["projects", "management"]);

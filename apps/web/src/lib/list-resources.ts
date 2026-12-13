@@ -1,6 +1,8 @@
 import { CAPABILITIES, type Capability } from "@hackos/shared/capabilities";
 import { api } from "@/lib/api";
+import { loadStaffProjectPage } from "@/lib/native-projects";
 import { readServerState, type ServerStateKey } from "@/lib/server-state";
+import { staffProjectKey, staffProjectQuery } from "@/lib/staff-project-list";
 import { loadUserDirectory } from "@/lib/user-directory";
 
 /**
@@ -27,10 +29,6 @@ export const applicationsResource: ListResource = {
   key: ["applications", "forms"],
   path: "/api/applications",
 };
-const projectsResource: ListResource = {
-  key: ["projects", "management"],
-  path: "/api/repos",
-};
 /** The users roster resolves through `loadUserDirectory` (all pages), keyed by search text. */
 export const usersDirectoryKey = (q: string): ServerStateKey => ["users", "directory", q];
 export const scheduleResource: ListResource = { key: ["schedule", "items"], path: "/api/schedule" };
@@ -50,8 +48,6 @@ function resourcesFor(href: string, can: (capability: Capability) => boolean): L
       return can(CAPABILITIES.SPONSORS_MANAGE) ? [enterprisesResource] : [];
     case "/applications":
       return can(CAPABILITIES.APPLICATIONS_MANAGE) ? [applicationsResource] : [];
-    case "/projects":
-      return can(CAPABILITIES.PROJECTS_READ) ? [projectsResource] : [];
     case "/users":
       return [];
     case "/schedule":
@@ -71,6 +67,18 @@ function resourcesFor(href: string, can: (capability: Capability) => boolean): L
 export function warmRoute(href: string, can: (capability: Capability) => boolean): void {
   if (href === "/users" && can(CAPABILITIES.USERS_READ)) {
     readServerState(usersDirectoryKey(""), (signal) => loadUserDirectory(signal, "")).catch(
+      () => undefined,
+    );
+  }
+  if (href === "/projects" && can(CAPABILITIES.PROJECTS_READ)) {
+    const first = staffProjectQuery({
+      search: "",
+      submission: "",
+      challengeId: "",
+      sort: [],
+      offset: 0,
+    });
+    readServerState(staffProjectKey(first), (signal) => loadStaffProjectPage(first, signal)).catch(
       () => undefined,
     );
   }

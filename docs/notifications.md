@@ -70,6 +70,11 @@ Delivery reaches one of three mutually exclusive targets, resolved by
   the TV wall is anonymous, so "screen-placed and only visible to some
   accounts" isn't a real state.
 
+`GET /api/announcements` (the admin list, newest first) returns every
+announcement of the viewed edition; with `limit` (1..200) and `offset` it returns
+one page plus `total`. The web reads it whole in pages of 200; published mobile
+builds call it without parameters.
+
 Picking specific recipients needs an account search: `GET
 /api/announcements/recipient-candidates` (`listAnnouncementRecipientCandidates`)
 is gated by `ANNOUNCEMENTS_MANAGE` alone, deliberately not the broader

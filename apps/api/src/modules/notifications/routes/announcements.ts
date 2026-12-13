@@ -2,10 +2,12 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { z } from "zod";
 import { pool, withTransaction } from "../../../db/pool.js";
 import { audit } from "../../../lib/audit.js";
 import { requireAuth, requireCapability } from "../../../lib/capabilities.js";
 import { idempotencyGuard } from "../../../lib/idempotency.js";
+import { optionalPageQuery } from "../../../lib/pagination.js";
 import {
   type RouteAccessPolicy,
   routeAccessOption as routeAccess,
@@ -95,15 +97,13 @@ export function registerAnnouncementRoutes(app: FastifyInstance): void {
       ...routeAccess(manage),
       preHandler: requireCapability(CAPABILITIES.ANNOUNCEMENTS_MANAGE),
       schema: {
+        querystring: z.object(optionalPageQuery),
         summary: "List all announcements",
         description:
-          "Lists all H50 announcements (regardless of publication window) for admin management and audit.",
+          "Lists all H50 announcements (regardless of publication window) for admin management and audit, newest first. Without `limit` every announcement is returned; with `limit` (1..200) and `offset` the response is one page plus `total`.",
       },
     },
-    async (req) => {
-      const items = await listAnnouncementsAdmin(pool, req.userId as number);
-      return { items };
-    },
+    async (req) => listAnnouncementsAdmin(pool, req.query, req.userId as number),
   );
 
   typedApp.get(

@@ -3,7 +3,11 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
-import { createEnterpriseChallenges, mergeChallengesIntoOneGroup } from "./fixtures.js";
+import {
+  createEnterpriseChallenges,
+  mergeChallengesIntoOneGroup,
+  queueGroupOf,
+} from "./fixtures.js";
 
 /**
  * Reviews overview (H46 gap-fill): admins see every challenge's evaluations;
@@ -574,5 +578,301 @@ describe("GET /api/queue/reviews (confidentiality, exports)", () => {
     expect(res.headers["content-type"]).toContain("text/csv");
     expect(res.body).toContain("Team A1");
     expect(res.body).toContain("9");
+  });
+});
+
+describe("GET /api/queue/reviews paging (H46)", () => {
+  async function seed() {
+    const owner = await createUser();
+    const room = await createRoom("Paged room");
+    const challenge = await createOwnedChallenge(owner, "Paged challenge");
+    for (let i = 0; i < 5; i++) {
+      await createEntry(challenge, i < 3 ? room : null, `Paged team ${i}`, "submitted", i);
+    }
+    return { room, owner };
+  }
+
+  it("answers without limit as before and with limit adds total over the same order", async () => {
+    const server = await getApp();
+    await seed();
+    const admin = await createUserWithCapabilities([CAPABILITIES.QUEUE_ADMIN]);
+    const get = (query: string) =>
+      server.inject({ method: "GET", url: `/api/queue/reviews${query}`, headers: asUser(admin) });
+    const unpaged = (await get("")).json();
+    expect(Object.keys(unpaged)).toEqual(["reviews"]);
+    expect(unpaged.reviews).toHaveLength(5);
+
+    const seen: number[] = [];
+    for (const offset of [0, 2, 4, 6]) {
+      const page = (await get(`?limit=2&offset=${offset}`)).json();
+      expect(page.total).toBe(5);
+      seen.push(...page.reviews.map((r: { entryId: number }) => r.entryId));
+    }
+    expect(seen).toEqual(unpaged.reviews.map((r: { entryId: number }) => r.entryId));
+  });
+
+  it("counts the filtered set and keeps a sponsor inside their own challenges", async () => {
+    const server = await getApp();
+    const { room, owner } = await seed();
+    const admin = await createUserWithCapabilities([CAPABILITIES.QUEUE_ADMIN]);
+    const inRoom = await server.inject({
+      method: "GET",
+      url: `/api/queue/reviews?roomId=${room}&limit=2&offset=2`,
+      headers: asUser(admin),
+    });
+    expect(inRoom.json().total).toBe(3);
+    expect(inRoom.json().reviews).toHaveLength(1);
+
+    const other = await createUser();
+    await createOwnedChallenge(other, "Other sponsor");
+    const own = await server.inject({
+      method: "GET",
+      url: "/api/queue/reviews?limit=2",
+      headers: asUser(owner),
+    });
+    expect(own.json().total).toBe(5);
+    const stranger = await server.inject({
+      method: "GET",
+      url: "/api/queue/reviews?limit=2",
+      headers: asUser(other),
+    });
+    expect(stranger.json()).toMatchObject({ reviews: [], total: 0 });
+  });
+
+  it("rejects an oversized limit", async () => {
+    const server = await getApp();
+    const admin = await createUserWithCapabilities([CAPABILITIES.QUEUE_ADMIN]);
+    const res = await server.inject({
+      method: "GET",
+      url: "/api/queue/reviews?limit=500",
+      headers: asUser(admin),
+    });
+    expect(res.statusCode).toBe(400);
+  });
+});
+
+describe("GET /api/queue/reviews filters, sort and counts (H46)", () => {
+  type Row = { entryId: number; repoName: string; nota: number | null; status: string | null };
+
+  async function seed() {
+    const owner = await createUser();
+    const other = await createUser();
+    const roomA = await createRoom("Alpha room");
+    const roomB = await createRoom("Beta room");
+    const challengeA = await createOwnedChallenge(owner, "Arbol challenge");
+    const challengeB = await createOwnedChallenge(other, "Bosque challenge");
+    const judgeAna = await createUser({ name: "Ana" });
+    const judgeLuis = await createUser({ name: "Luis" });
+    const entries = {
+      zeta: await createEntry(challengeA, roomA, "Zeta team", "submitted", 9),
+      alfa: await createEntry(challengeA, roomB, "Alfa team", "draft", 3),
+      medio: await createEntry(challengeB, roomA, "Medio team", "submitted", 6),
+      vacio: await createEntry(challengeB, null, "Vacío team", "draft"),
+    };
+    await pool.query(`DELETE FROM attempt_review WHERE attempt_id = $1`, [entries.vacio]);
+    for (const [entry, judge] of [
+      [entries.zeta, judgeAna],
+      [entries.alfa, judgeLuis],
+      [entries.medio, judgeAna],
+    ] as const) {
+      await pool.query(
+        `INSERT INTO attempt_review_versions (attempt_id, author_id, changed_fields, new)
+         VALUES ($1, $2, '{scores}', '{}'::jsonb)`,
+        [entry, judge],
+      );
+    }
+    const admin = await createUserWithCapabilities([CAPABILITIES.QUEUE_ADMIN]);
+    return { owner, roomA, challengeA, challengeB, judgeAna, judgeLuis, admin, entries };
+  }
+
+  async function list(admin: number, query: string) {
+    const server = await getApp();
+    const res = await server.inject({
+      method: "GET",
+      url: `/api/queue/reviews?${query}`,
+      headers: asUser(admin),
+    });
+    expect(res.statusCode).toBe(200);
+    return res.json() as {
+      reviews: Row[];
+      total: number;
+      counts: { submitted: number; draft: number; none: number };
+    };
+  }
+  const names = (rows: Row[]) => rows.map((r) => r.repoName);
+
+  it("filters by queue, challenge, room, judge, status and search", async () => {
+    const { admin, roomA, challengeA, challengeB, judgeAna, judgeLuis } = await seed();
+    const groupB = await queueGroupOf(challengeB);
+
+    expect(names((await list(admin, `queueGroupId=${groupB}&limit=10`)).reviews).sort()).toEqual([
+      "Medio team",
+      "Vacío team",
+    ]);
+    expect(names((await list(admin, `challengeId=${challengeA}&limit=10`)).reviews)).toEqual([
+      "Alfa team",
+      "Zeta team",
+    ]);
+    expect(names((await list(admin, `roomId=${roomA}&limit=10`)).reviews)).toEqual([
+      "Zeta team",
+      "Medio team",
+    ]);
+    expect(names((await list(admin, `judgeId=${judgeAna}&limit=10`)).reviews)).toEqual([
+      "Zeta team",
+      "Medio team",
+    ]);
+    expect(names((await list(admin, `judgeId=${judgeLuis}&limit=10`)).reviews)).toEqual([
+      "Alfa team",
+    ]);
+    expect(names((await list(admin, `status=none&limit=10`)).reviews)).toEqual(["Vacío team"]);
+    expect(names((await list(admin, `status=submitted&limit=10`)).reviews)).toEqual([
+      "Zeta team",
+      "Medio team",
+    ]);
+    expect(names((await list(admin, `q=%C3%81rbol&limit=10`)).reviews)).toEqual([
+      "Alfa team",
+      "Zeta team",
+    ]);
+    expect(names((await list(admin, `q=BETA&limit=10`)).reviews)).toEqual(["Alfa team"]);
+    expect(names((await list(admin, `q=luis&limit=10`)).reviews)).toEqual(["Alfa team"]);
+    expect(names((await list(admin, `q=vacio+team&limit=10`)).reviews)).toEqual(["Vacío team"]);
+    expect(
+      (await list(admin, `q=team&roomId=${roomA}&status=submitted&judgeId=${judgeAna}&limit=10`))
+        .total,
+    ).toBe(2);
+  });
+
+  it("counts statuses over every filter except status, across the full universe", async () => {
+    const { admin, challengeB } = await seed();
+    const all = await list(admin, "limit=1");
+    expect(all.total).toBe(4);
+    expect(all.counts).toEqual({ submitted: 2, draft: 1, none: 1 });
+
+    const filtered = await list(admin, `status=draft&limit=1&challengeId=${challengeB}`);
+    expect(filtered.total).toBe(0);
+    expect(filtered.counts).toEqual({ submitted: 1, draft: 0, none: 1 });
+  });
+
+  it("sorts by every key, descending too, with nulls lowest and a stable tiebreak", async () => {
+    const { admin } = await seed();
+    const order = async (sort: string) =>
+      names((await list(admin, `sort=${encodeURIComponent(sort)}&limit=10`)).reviews);
+    expect(await order("project:asc")).toEqual([
+      "Alfa team",
+      "Medio team",
+      "Vacío team",
+      "Zeta team",
+    ]);
+    expect(await order("project:desc")).toEqual([
+      "Zeta team",
+      "Vacío team",
+      "Medio team",
+      "Alfa team",
+    ]);
+    expect(await order("nota:asc")).toEqual(["Vacío team", "Alfa team", "Medio team", "Zeta team"]);
+    expect(await order("nota:desc")).toEqual([
+      "Zeta team",
+      "Medio team",
+      "Alfa team",
+      "Vacío team",
+    ]);
+    expect(await order("room:asc")).toEqual(["Vacío team", "Zeta team", "Medio team", "Alfa team"]);
+    expect(await order("status:desc")).toEqual([
+      "Zeta team",
+      "Medio team",
+      "Alfa team",
+      "Vacío team",
+    ]);
+    expect(await order("challenge:desc,project:asc")).toEqual([
+      "Medio team",
+      "Vacío team",
+      "Alfa team",
+      "Zeta team",
+    ]);
+  });
+
+  it("pages a sorted, filtered list completely and without overlap", async () => {
+    const { admin } = await seed();
+    const seen: number[] = [];
+    for (const offset of [0, 1, 2, 3]) {
+      const page = await list(admin, `sort=nota:desc&limit=1&offset=${offset}`);
+      expect(page.total).toBe(4);
+      seen.push(...page.reviews.map((r) => r.entryId));
+    }
+    expect(new Set(seen).size).toBe(4);
+    const full = await list(admin, "sort=nota:desc");
+    expect(seen).toEqual(full.reviews.map((r) => r.entryId));
+  });
+
+  it("rejects an unknown sort key", async () => {
+    const { admin } = await seed();
+    const server = await getApp();
+    const res = await server.inject({
+      method: "GET",
+      url: "/api/queue/reviews?sort=judges:asc",
+      headers: asUser(admin),
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it("keeps a sponsor inside their own challenges when filtering and searching", async () => {
+    const { owner } = await seed();
+    const own = await list(owner, "q=team&limit=10");
+    expect(names(own.reviews)).toEqual(["Alfa team", "Zeta team"]);
+    expect(own.counts).toEqual({ submitted: 1, draft: 1, none: 0 });
+  });
+
+  it("exports the same filters and sort as the list, unpaged", async () => {
+    const { admin, judgeAna } = await seed();
+    const server = await getApp();
+    const res = await server.inject({
+      method: "GET",
+      url: `/api/queue/reviews/export.csv?judgeId=${judgeAna}&sort=project:desc`,
+      headers: asUser(admin),
+    });
+    const lines = res.body.trim().split("\n");
+    expect(lines).toHaveLength(3);
+    expect(lines[1]).toContain("Zeta team");
+    expect(lines[2]).toContain("Medio team");
+  });
+
+  it("lists the filter choices of the caller's scope", async () => {
+    const { admin, owner, roomA, challengeA, judgeAna, judgeLuis } = await seed();
+    const server = await getApp();
+    const facets = async (user: number) =>
+      (
+        await server.inject({
+          method: "GET",
+          url: "/api/queue/reviews/facets",
+          headers: asUser(user),
+        })
+      ).json();
+    const all = await facets(admin);
+    expect(all.rooms.map((r: { name: string }) => r.name)).toEqual(["Alpha room", "Beta room"]);
+    expect(all.challenges).toHaveLength(2);
+    expect(all.queues).toHaveLength(2);
+    expect(all.judges.map((j: { id: number }) => j.id).sort()).toEqual(
+      [judgeAna, judgeLuis].sort(),
+    );
+    const own = await facets(owner);
+    expect(own.challenges.map((c: { id: number }) => c.id)).toEqual([challengeA]);
+    expect(own.rooms.map((r: { id: number }) => r.id).sort()).toContain(roomA);
+    expect(own.judges.map((j: { id: number }) => j.id).sort()).toEqual(
+      [judgeAna, judgeLuis].sort(),
+    );
+  });
+
+  it("finds a search match that sits beyond the first page", async () => {
+    const { admin, challengeA } = await seed();
+    for (let i = 0; i < 12; i++) {
+      await createEntry(challengeA, null, `Filler ${String(i).padStart(2, "0")}`, "draft", 1);
+    }
+    await createEntry(challengeA, null, "Zzz Ñandú needle", "submitted", 2);
+    const unfiltered = await list(admin, "limit=5");
+    expect(unfiltered.reviews.map((r) => r.repoName)).not.toContain("Zzz Ñandú needle");
+    const found = await list(admin, "limit=5&q=nandu+NEEDLE");
+    expect(names(found.reviews)).toEqual(["Zzz Ñandú needle"]);
+    expect(found.total).toBe(1);
+    expect(found.counts).toEqual({ submitted: 1, draft: 0, none: 0 });
   });
 });

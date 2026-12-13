@@ -1203,6 +1203,7 @@
   "projectsCouldNotLoad": "No se han podido cargar los proyectos",
   "couldNotLoadUserProjects": "No se han podido cargar los proyectos de este usuario.",
   "noProjectsYet": "Aún no hay proyectos",
+  "noMatchingProjectsPeriod": "No hay proyectos que coincidan.",
   "openProjects": "Abrir proyectos",
   "badgeIdInline": "acreditación {id}",
   "accredit": "Acreditar",
@@ -1646,7 +1647,10 @@
   "filterByRoom": "Filtrar por sala",
   "allRooms": "Todas las salas",
   "filterByStatus": "Filtrar por estado",
-  "searchReviewsPlaceholder": "Buscar por reto, proyecto o sala…",
+  "searchReviewsPlaceholder": "Buscar por reto, proyecto, sala o juez…",
+  "colQueue": "Cola",
+  "allQueues": "Todas las colas",
+  "allJudges": "Todos los jueces",
   "noReviewsYet": "Aún no hay ninguna evaluación",
   "reviewDetailTitle": "Evaluación",
   "reviewDetailAccessDesc": "Solo puedes abrir evaluaciones de retos que te correspondan.",
@@ -4675,5 +4679,8 @@
   "scheduleEndsInLabel": "acaba en",
   "scheduleAddToCalendar": "Añadir al calendario",
   "diaryCompanyVisitBooth": "Visita su stand para conseguirla",
-  "helpScheduleEmpty": "Todavía sin rellenar"
+  "helpScheduleEmpty": "Todavía sin rellenar",
+  "certificateSearchParticipants": "Nombre, apellidos o universidad",
+  "certificateSearchIssued": "Destinatario, tipo, actividad o código",
+  "selectAllMatching": "Seleccionar las {count}"
 }

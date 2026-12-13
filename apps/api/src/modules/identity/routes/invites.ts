@@ -15,6 +15,7 @@ import {
   NotFoundError,
 } from "../../../lib/errors.js";
 import { idempotencyGuard } from "../../../lib/idempotency.js";
+import { optionalPageQuery, pageClause } from "../../../lib/pagination.js";
 import { keyByIp, rateLimitGuard } from "../../../lib/rate-limit.js";
 import { routeAccessConfig as routeAccess } from "../../../lib/route-policy.js";
 import { getEventName } from "../../event/service.js";
@@ -32,6 +33,7 @@ import {
   findEnterpriseInviteLink,
   registerEnterpriseInviteLinkRoutes,
 } from "./enterprise-invite-links.js";
+import { registerInviteDirectoryRoute } from "./invite-directory.js";
 import {
   inviteClaimUrl,
   inviteLinkIsExpired,
@@ -585,12 +587,33 @@ async function applyInviteProfile(
   );
 }
 
+const inviteListItem = z.object({
+  id: z.number(),
+  email: z.string(),
+  kind: inviteKind,
+  enterpriseId: z.number().nullable(),
+  roleIds: z.array(z.number()),
+  expiresAt: z.string(),
+  usedAt: z.string().nullable(),
+  usedByName: z.string().nullable(),
+  usedByEmail: z.string().nullable(),
+  status: inviteListStatus,
+  createdAt: z.string(),
+  token: z.string(),
+});
+
+const inviteListResponse = z.union([
+  z.array(inviteListItem),
+  z.object({ items: z.array(inviteListItem), total: z.number() }),
+]);
+
 export function registerInviteRoutes(app: FastifyInstance): void {
   const api = app.withTypeProvider<ZodTypeProvider>();
   const manage = requireCapability(CAPABILITIES.INVITES_MANAGE);
 
   registerEnterpriseInviteLinkRoutes(app);
   registerUserInviteLinkRoutes(app);
+  registerInviteDirectoryRoute(app);
 
   // ── create (H10; H9/H43 use kind=sponsor + enterpriseId) ─────────────────
 
@@ -702,49 +725,39 @@ export function registerInviteRoutes(app: FastifyInstance): void {
       preHandler: manage,
       config: routeAccess({ kind: "capability", capability: CAPABILITIES.INVITES_MANAGE }),
       schema: {
-        querystring: z.object({ status: inviteListStatus.or(z.literal("all")).default("active") }),
+        querystring: z.object({
+          status: inviteListStatus.or(z.literal("all")).default("active"),
+          ...optionalPageQuery,
+        }),
         response: {
-          200: z.array(
-            z.object({
-              id: z.number(),
-              email: z.string(),
-              kind: inviteKind,
-              enterpriseId: z.number().nullable(),
-              roleIds: z.array(z.number()),
-              expiresAt: z.string(),
-              usedAt: z.string().nullable(),
-              usedByName: z.string().nullable(),
-              usedByEmail: z.string().nullable(),
-              status: inviteListStatus,
-              createdAt: z.string(),
-              token: z.string(),
-            }),
-          ),
+          200: inviteListResponse,
         },
         summary: "List account invitations",
         description:
-          "Lists active, expired, used, or withdrawn email invitations. Used invitations include their redemption time and resulting account for traceability (H9, H10).",
+          "Lists active, expired, used, or withdrawn email invitations, newest first. Used invitations include their redemption time and resulting account for traceability. Without `limit` the response is the plain array of every match; with `limit` (1-200) and `offset` it is `{ items, total }` for one page, `total` counting the whole status filter (H9, H10).",
       },
     },
     async (req) => {
       const { status } = req.query;
-      const { rows } = await pool.query(
-        `SELECT t.*, NULLIF(BTRIM(CONCAT_WS(' ', used_by.name, used_by.surname)), '') AS used_by_name,
-                used_by.email AS used_by_email
-           FROM email_verification_tokens t
-           LEFT JOIN users used_by ON used_by.id = t.user_id
-          WHERE t.type IN ('sponsor_invite', 'account_claim')
+      const where = `t.type IN ('sponsor_invite', 'account_claim')
             AND (
               $1 = 'all'
               OR ($1 = 'active' AND t.used_at IS NULL AND t.expires_at > now())
               OR ($1 = 'expired' AND t.used_at IS NULL AND t.expires_at <= now())
               OR ($1 = 'used' AND t.used_at IS NOT NULL AND t.user_id IS NOT NULL)
               OR ($1 = 'withdrawn' AND t.used_at IS NOT NULL AND t.user_id IS NULL)
-            )
-         ORDER BY t.created_at DESC`,
-        [status],
+            )`;
+      const params: unknown[] = [status];
+      const { rows } = await pool.query(
+        `SELECT t.*, NULLIF(BTRIM(CONCAT_WS(' ', used_by.name, used_by.surname)), '') AS used_by_name,
+                used_by.email AS used_by_email
+           FROM email_verification_tokens t
+           LEFT JOIN users used_by ON used_by.id = t.user_id
+          WHERE ${where}
+         ORDER BY t.created_at DESC, t.id DESC ${pageClause(req.query, params)}`,
+        params,
       );
-      return rows.map(
+      const items = rows.map(
         (row: TokenRow & { used_by_name: string | null; used_by_email: string | null }) => ({
           id: row.id,
           email: row.email,
@@ -760,6 +773,12 @@ export function registerInviteRoutes(app: FastifyInstance): void {
           token: row.token,
         }),
       );
+      if (req.query.limit === undefined) return items;
+      const { rows: counted } = await pool.query(
+        `SELECT count(*)::int AS total FROM email_verification_tokens t WHERE ${where}`,
+        [status],
+      );
+      return { items, total: counted[0].total as number };
     },
   );
 

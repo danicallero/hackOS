@@ -5,6 +5,7 @@
  * backend; when a shape is unclear, read the module.
  */
 import { api } from "./api";
+import { loadAllPages } from "./load-all-pages";
 import type { Language } from "./types";
 
 export type NotificationChannel = "in_app" | "email" | "push";
@@ -121,7 +122,10 @@ export interface AuditVocabularyEntry {
 }
 
 export const notificationsApi = {
-  listAnnouncements: () => api.get<{ items: Announcement[] }>("/api/announcements"),
+  listAnnouncements: () =>
+    loadAllPages((page) =>
+      api.get<{ items: Announcement[]; total: number }>("/api/announcements", { query: page }),
+    ).then((items) => ({ items })),
   getAnnouncement: (id: number) => api.get<Announcement>(`/api/announcements/${id}`),
   createAnnouncement: (body: AnnouncementInput) =>
     api.post<Announcement>("/api/announcements", { ...body }),
