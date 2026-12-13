@@ -15,7 +15,9 @@ test("invitation settings support radio arrow keys and named fields", async ({ p
         ? { ...shellUser, capabilities: [CAPABILITIES.INVITES_MANAGE] }
         : path === "/api/invites/links" && route.request().method() === "POST"
           ? { url: "https://example.test/invitation" }
-          : [];
+          : path === "/api/invites"
+            ? { items: [], total: 0 }
+            : [];
     await route.fulfill({ json });
   });
   await page.goto("/users/invites");

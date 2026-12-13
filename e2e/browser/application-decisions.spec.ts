@@ -8,7 +8,7 @@ test("outbox sends only the selected decision types with a stubbed API", async (
   await installApplicationReviewFixture(page.context(), { decide: true, stats: true });
   let waveSent = false;
   let activeWave = 2;
-  await page.route("**/api/applications/1/responses", (route) =>
+  await page.route(/\/api\/applications\/1\/responses(\?.*)?$/, (route) =>
     route.fulfill({
       json: {
         active_decision_wave: activeWave,
@@ -129,7 +129,7 @@ type StubRow = [id: number, status: string, wave: number | null];
 
 /** Stubs the responses list and the batch decide call; returns the posted decide bodies. */
 async function stubWaveResponses(page: Page, rows: StubRow[]) {
-  await page.route("**/api/applications/1/responses", (route) =>
+  await page.route(/\/api\/applications\/1\/responses(\?.*)?$/, (route) =>
     route.fulfill({
       json: {
         active_decision_wave: 2,
@@ -245,7 +245,7 @@ test("wave screens with statistics", async ({ page }) => {
 // H14: only the empty active wave offers deletion.
 test("an empty active wave can be deleted from the wave menu", async ({ page }) => {
   await installApplicationReviewFixture(page.context(), { decide: true });
-  await page.route("**/api/applications/1/responses", (route) =>
+  await page.route(/\/api\/applications\/1\/responses(\?.*)?$/, (route) =>
     route.fulfill({
       json: {
         active_decision_wave: 3,
