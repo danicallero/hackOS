@@ -130,7 +130,7 @@ const TAG_RULES: readonly TagRule[] = [
   ["telemetry", underPrefix("/api/telemetry")],
   ["audit", underPrefix("/api/audit")],
   ["enterprises", underPrefix("/api/enterprises")],
-  ["sponsors", underPrefix("/api/sponsor-faq")],
+  ["sponsors", underPrefix("/api/sponsor-faq", "/api/sponsor-merch")],
   ["diary", underPrefix("/api/diary")],
   ["helpdesk", underPrefix("/api/helpdesk")],
   ["event", underPrefix("/api/event")],
