@@ -6,11 +6,11 @@ import { ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.j
 import type { Language } from "../notifications/translate/index.js";
 import { isTranslationAvailable } from "../notifications/translate/index.js";
 import {
+  applyScheduleTranslations,
   applyScheduleUpdate,
   emitScheduleChanged,
   getUserLanguage,
   loadScheduleLinks,
-  saveScheduleTranslations,
   serialize,
   translateScheduleContent,
   writeSlotContent,
@@ -411,7 +411,7 @@ export async function releaseSlot(
 }
 
 /** Machine translation runs outside the write; a provider failure leaves the activity as saved. */
-async function translateActivity(actorId: number, activityId: number) {
+async function translateActivity(actorId: number, enterpriseId: number, activityId: number) {
   if (!isTranslationAvailable()) return;
   const { rows } = await pool.query<ActivityRow>(`SELECT * FROM sponsor_activities WHERE id = $1`, [
     activityId,
@@ -423,27 +423,50 @@ async function translateActivity(actorId: number, activityId: number) {
       { title: activity.title, description: activity.description },
       (["es", "gl", "en"] as const).filter((l) => l !== activity.primary_language),
     );
-    if (activity.schedule_id !== null) {
-      await saveScheduleTranslations(actorId, activity.schedule_id, translations);
-      return;
-    }
-    const entries = Object.entries(translations);
-    await pool.query(
-      `UPDATE sponsor_activities
-          SET title_i18n = $4, description_i18n = $5
-        WHERE id = $1 AND title = $2 AND description IS NOT DISTINCT FROM $3
-          AND schedule_id IS NULL`,
-      [
-        activityId,
-        activity.title,
-        activity.description,
-        Object.fromEntries(entries.map(([l, v]) => [l, v.title])),
-        Object.fromEntries(entries.map(([l, v]) => [l, v.description])),
-      ],
+    const scheduleId = await withTransaction((client) =>
+      saveActivityTranslations(client, actorId, enterpriseId, activity, translations),
     );
+    if (scheduleId !== null) await broadcastSlot(scheduleId);
   } catch (err) {
     console.error("[sponsor-activity] auto-translate failed", activityId, err);
   }
+}
+
+/**
+ * The activity may have been placed, swapped out, released or rewritten while
+ * the provider answered, so where the translations go is decided under the locks.
+ * Returns the schedule item that changed, if any.
+ */
+async function saveActivityTranslations(
+  client: PoolClient,
+  actorId: number,
+  enterpriseId: number,
+  source: ActivityRow,
+  translations: Awaited<ReturnType<typeof translateScheduleContent>>,
+) {
+  await lockEnterprise(client, enterpriseId);
+  const { rows: peek } = await client.query<{ schedule_id: number | null }>(
+    `SELECT schedule_id FROM sponsor_activities WHERE id = $1`,
+    [source.id],
+  );
+  if (!peek[0]) return null;
+  if (peek[0].schedule_id !== null) await lockScheduleItem(client, peek[0].schedule_id);
+  const current = await lockActivity(client, enterpriseId, source.id);
+  if (current.title !== source.title || current.description !== source.description) return null;
+  if (current.schedule_id !== null) {
+    await applyScheduleTranslations(client, actorId, current.schedule_id, translations);
+    return current.schedule_id;
+  }
+  const entries = Object.entries(translations);
+  await client.query(
+    `UPDATE sponsor_activities SET title_i18n = $2, description_i18n = $3 WHERE id = $1`,
+    [
+      source.id,
+      Object.fromEntries(entries.map(([l, v]) => [l, v.title])),
+      Object.fromEntries(entries.map(([l, v]) => [l, v.description])),
+    ],
+  );
+  return null;
 }
 
 export async function createActivity(
@@ -481,7 +504,7 @@ export async function createActivity(
     });
     return activity.id;
   });
-  await translateActivity(actorId, id);
+  await translateActivity(actorId, enterpriseId, id);
   return { id };
 }
 
@@ -543,7 +566,7 @@ export async function updateActivity(
     return { scheduleId: after.schedule_id, translate: retitled || redescribed };
   });
   if (result.scheduleId !== null) await broadcastSlot(result.scheduleId);
-  if (result.translate) await translateActivity(actorId, activityId);
+  if (result.translate) await translateActivity(actorId, enterpriseId, activityId);
   return { id: activityId };
 }
 

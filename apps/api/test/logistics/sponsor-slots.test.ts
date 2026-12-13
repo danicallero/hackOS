@@ -1,6 +1,7 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { config } from "../../src/config.js";
 import { pool, withTransaction } from "../../src/db/pool.js";
 import {
   asUser,
@@ -84,7 +85,60 @@ async function stored(activityId: number) {
 const claim = (c: { rep: number; base: string }, slotId: number, activityId?: number) =>
   call(c.rep, "POST", `${c.base}/slots/${slotId}/claim`, activityId ? { activityId } : undefined);
 
+/** A provider that does `meanwhile` before answering its first request. */
+function slowTranslator(meanwhile: () => Promise<unknown>) {
+  config.GOOGLE_TRANSLATE_API_KEY = "test-key";
+  let pending: Promise<unknown> | undefined;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url: string, init: { body: string }) => {
+      pending ??= meanwhile();
+      await pending;
+      const { q, target } = JSON.parse(init.body) as { q: string[]; target: string };
+      return Response.json({
+        data: { translations: q.map((text) => ({ translatedText: `${text} [${target}]` })) },
+      });
+    }),
+  );
+}
+
 describe("sponsor slots and activities", () => {
+  afterEach(() => {
+    config.GOOGLE_TRANSLATE_API_KEY = undefined;
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps a late translation with the activity when its slot is released meanwhile", async () => {
+    const manager = await staff();
+    const acme = await company("Acme");
+    const slotId = await slot(manager);
+    const talk = await activity(acme);
+    await claim(acme, slotId, talk);
+    slowTranslator(() => call(acme.rep, "POST", `${acme.base}/slots/${slotId}/release`));
+
+    await call(acme.rep, "PATCH", `${acme.base}/activities/${talk}`, { title: "Rust, revisited" });
+
+    expect(await item(slotId)).toMatchObject({ title: "Sponsor talk", title_i18n: {} });
+    expect(Object.values((await stored(talk)).title_i18n)).toContain("Rust, revisited [gl]");
+  });
+
+  it("does not write a late translation over the activity swapped into the slot", async () => {
+    const manager = await staff();
+    const acme = await company("Acme");
+    const slotId = await slot(manager);
+    const talk = await activity(acme);
+    const other = await activity(acme, { title: "Another talk" });
+    await claim(acme, slotId, talk);
+    slowTranslator(() =>
+      call(acme.rep, "PUT", `${acme.base}/slots/${slotId}/activity`, { activityId: other }),
+    );
+
+    await call(acme.rep, "PATCH", `${acme.base}/activities/${talk}`, { title: "Rust, revisited" });
+
+    expect(await item(slotId)).toMatchObject({ title: "Another talk", title_i18n: {} });
+    expect(Object.values((await stored(talk)).title_i18n)).toContain("Rust, revisited [gl]");
+  });
+
   it("claims a slot with an activity and publishes it with name-only speakers", async () => {
     const manager = await staff();
     const acme = await company("Acme");

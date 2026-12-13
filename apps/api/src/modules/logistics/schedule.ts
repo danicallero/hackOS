@@ -619,7 +619,7 @@ async function autoTranslateOnCreate<T extends ReturnType<typeof serialize>>(
     return await translateScheduleContent(
       { title: item.title, description: item.description },
       ALL_LANGUAGES.filter((language) => language !== item.primaryLanguage),
-    ).then((translations) => saveScheduleTranslations(actorId, item.id, translations));
+    ).then((translations) => saveScheduleTranslations(actorId, item.id, translations, item));
   } catch (err) {
     console.error("[schedule] auto-translate failed", item.id, err);
     return item;
@@ -910,54 +910,68 @@ export async function deleteScheduleItem(actorId: number | null, id: number) {
  * as title/description already are in updateScheduleItem. Used both by the
  * manual "edit a translation" flow and by translateScheduleItem below.
  */
+/** The write behind a translation save, for callers already holding a transaction. */
+export async function applyScheduleTranslations(
+  client: PoolClient,
+  actorId: number | null,
+  id: number,
+  translations: ScheduleTranslations,
+  /** The text that was translated: nothing is written if the item says something else by now. */
+  source?: { title: string; description: string | null },
+) {
+  const current = await client.query(
+    `SELECT ${SCHEDULE_COLUMNS} FROM schedule WHERE id = $1 FOR UPDATE`,
+    [id],
+  );
+  if (!current.rows[0])
+    throw new NotFoundError("Schedule item not found", {
+      id,
+      code: ERROR_REASONS.SCHEDULE_ITEM_NOT_FOUND,
+    });
+  const before = serialize(current.rows[0]);
+  if (source && (before.title !== source.title || before.description !== source.description))
+    return { plain: before, withLinks: await withLinks(client, before) };
+  const nextTitleI18n = { ...before.titleI18n } as Record<string, string>;
+  const nextDescriptionI18n = { ...before.descriptionI18n } as Record<string, string | null>;
+  for (const [lang, translation] of Object.entries(translations) as [
+    Language,
+    ScheduleTranslation,
+  ][]) {
+    if (translation.title !== undefined) nextTitleI18n[lang] = translation.title;
+    if (translation.description !== undefined) nextDescriptionI18n[lang] = translation.description;
+  }
+  const { rows } = await client.query(
+    `UPDATE schedule SET title_i18n = $2, description_i18n = $3
+        WHERE id = $1
+        RETURNING ${SCHEDULE_COLUMNS}`,
+    [id, nextTitleI18n, nextDescriptionI18n],
+  );
+  const after = serialize(rows[0]);
+  await client.query(
+    `UPDATE activities SET name_i18n = $2, description_i18n = $3 WHERE schedule_id = $1`,
+    [id, after.titleI18n, after.descriptionI18n],
+  );
+  await copySlotToActivity(client, actorId, id);
+  await audit(client, {
+    actorId,
+    entityType: "schedule",
+    entityId: id,
+    action: "update_translations",
+    before: { titleI18n: before.titleI18n, descriptionI18n: before.descriptionI18n },
+    after: { titleI18n: after.titleI18n, descriptionI18n: after.descriptionI18n },
+  });
+  return { plain: after, withLinks: await withLinks(client, after) };
+}
+
 export async function saveScheduleTranslations(
   actorId: number | null,
   id: number,
   translations: ScheduleTranslations,
+  source?: { title: string; description: string | null },
 ) {
-  const saved = await withTransaction(async (client) => {
-    const current = await client.query(
-      `SELECT ${SCHEDULE_COLUMNS} FROM schedule WHERE id = $1 FOR UPDATE`,
-      [id],
-    );
-    if (!current.rows[0])
-      throw new NotFoundError("Schedule item not found", {
-        id,
-        code: ERROR_REASONS.SCHEDULE_ITEM_NOT_FOUND,
-      });
-    const before = serialize(current.rows[0]);
-    const nextTitleI18n = { ...before.titleI18n } as Record<string, string>;
-    const nextDescriptionI18n = { ...before.descriptionI18n } as Record<string, string | null>;
-    for (const [lang, translation] of Object.entries(translations) as [
-      Language,
-      ScheduleTranslation,
-    ][]) {
-      if (translation.title !== undefined) nextTitleI18n[lang] = translation.title;
-      if (translation.description !== undefined)
-        nextDescriptionI18n[lang] = translation.description;
-    }
-    const { rows } = await client.query(
-      `UPDATE schedule SET title_i18n = $2, description_i18n = $3
-        WHERE id = $1
-        RETURNING ${SCHEDULE_COLUMNS}`,
-      [id, nextTitleI18n, nextDescriptionI18n],
-    );
-    const after = serialize(rows[0]);
-    await client.query(
-      `UPDATE activities SET name_i18n = $2, description_i18n = $3 WHERE schedule_id = $1`,
-      [id, after.titleI18n, after.descriptionI18n],
-    );
-    await copySlotToActivity(client, actorId, id);
-    await audit(client, {
-      actorId,
-      entityType: "schedule",
-      entityId: id,
-      action: "update_translations",
-      before: { titleI18n: before.titleI18n, descriptionI18n: before.descriptionI18n },
-      after: { titleI18n: after.titleI18n, descriptionI18n: after.descriptionI18n },
-    });
-    return { plain: after, withLinks: await withLinks(client, after) };
-  });
+  const saved = await withTransaction((client) =>
+    applyScheduleTranslations(client, actorId, id, translations, source),
+  );
   await emitScheduleChanged({ action: "update", item: saved.plain });
   return saved.withLinks;
 }
