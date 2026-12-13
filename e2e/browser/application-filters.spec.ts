@@ -1,5 +1,6 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
+import { responsesApiJson } from "./responses-stub";
 
 // H12/H36: status choices are OR within their group, combined with text search.
 test("response status filters combine selections and reset independently of search", async ({
@@ -56,8 +57,8 @@ test("response status filters combine selections and reset independently of sear
               current_form_version: 1,
               has_confirmed_responses: false,
             }
-          : path === "/api/applications/1/responses"
-            ? { responses }
+          : path.startsWith("/api/applications/1/responses")
+            ? responsesApiJson(new URL(route.request().url()), responses)
             : {};
     await route.fulfill({ json: data });
   });

@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
+import { responsesApiJson } from "./responses-stub";
 
 // H54/H56: batch selection remains independent by source and by form.
 test("application export groups support bulk, partial, filtered and keyboard selection", async ({
@@ -45,8 +46,8 @@ test("application export groups support bulk, partial, filtered and keyboard sel
               current_form_version: 1,
               has_confirmed_responses: false,
             }
-          : path === "/api/applications/1/responses"
-            ? { responses: [] }
+          : path.startsWith("/api/applications/1/responses")
+            ? responsesApiJson(new URL(route.request().url()), [])
             : path === "/api/exports/applications/catalog"
               ? {
                   profile: [field("name", "Name"), field("email", "Email")],

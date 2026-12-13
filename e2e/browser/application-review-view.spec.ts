@@ -1,5 +1,6 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
+import { responsesApiJson } from "./responses-stub";
 
 // H13: the review modal shows the form's standard view, "view all" reveals
 // every answer, and a reviewer's own choice survives a reload.
@@ -75,21 +76,19 @@ test("review modal honours the standard view, view all and personal choices", as
       return route.fulfill({ status: 200, contentType: "text/event-stream", body: ": ready\n\n" });
     }
     if (url.pathname === "/api/applications/1") return route.fulfill({ json: application });
-    if (url.pathname === "/api/applications/1/responses") {
+    if (url.pathname.startsWith("/api/applications/1/responses")) {
       return route.fulfill({
-        json: {
-          responses: [
-            response,
-            {
-              ...response,
-              id: 11,
-              user_id: 23,
-              name: "Blake Applicant",
-              email: "blake@example.test",
-              responses: { ...response.responses, degree: "102" },
-            },
-          ],
-        },
+        json: responsesApiJson(url, [
+          response,
+          {
+            ...response,
+            id: 11,
+            user_id: 23,
+            name: "Blake Applicant",
+            email: "blake@example.test",
+            responses: { ...response.responses, degree: "102" },
+          },
+        ]),
       });
     }
     if (url.pathname === "/api/public/degrees") {

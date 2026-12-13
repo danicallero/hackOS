@@ -1,5 +1,6 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
+import { responsesApiJson } from "./responses-stub";
 
 // H12/H36: the application table shares the Users canvas, not a narrow form column.
 test.beforeEach(async ({ page }) => {
@@ -45,28 +46,26 @@ test.beforeEach(async ({ page }) => {
               current_form_version: 1,
               has_confirmed_responses: false,
             }
-          : path === "/api/applications/1/responses"
-            ? {
-                responses: [
-                  {
-                    id: 10,
-                    user_id: 22,
-                    name: "Sofía Martínez",
-                    email: "sofia@example.test",
-                    status: "confirmed",
-                    responses: {},
-                    staff_notes: null,
-                    submitted_at: "2026-09-18T15:48:00Z",
-                    decision_sent_at: "2026-09-19T15:48:00Z",
-                    confirmation_expires_at: null,
-                    confirmed_at: "2026-09-19T16:00:00Z",
-                    declined_at: null,
-                    avg_score: null,
-                    review_count: 0,
-                    reviews: [],
-                  },
-                ],
-              }
+          : path.startsWith("/api/applications/1/responses")
+            ? responsesApiJson(new URL(route.request().url()), [
+                {
+                  id: 10,
+                  user_id: 22,
+                  name: "Sofía Martínez",
+                  email: "sofia@example.test",
+                  status: "confirmed",
+                  responses: {},
+                  staff_notes: null,
+                  submitted_at: "2026-09-18T15:48:00Z",
+                  decision_sent_at: "2026-09-19T15:48:00Z",
+                  confirmation_expires_at: null,
+                  confirmed_at: "2026-09-19T16:00:00Z",
+                  declined_at: null,
+                  avg_score: null,
+                  review_count: 0,
+                  reviews: [],
+                },
+              ])
             : path === "/api/exports/applications/catalog"
               ? { profile: [], metadata: [], applications: [] }
               : {};
