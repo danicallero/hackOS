@@ -18,8 +18,10 @@ import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { TranslateIcon } from "@phosphor-icons/react/dist/csr/Translate";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
+import { GuestSpeakersField } from "@/components/common/guest-speakers-field";
 import { MultiSelect } from "@/components/common/multi-select";
 import { PublicationControls } from "@/components/common/publication-controls";
 import { RsvpAudienceSelect } from "@/components/common/rsvp-audience-select";
@@ -154,6 +156,8 @@ export function cleanScheduleForm(form: ScheduleInput): ScheduleInput {
     notes: form.notes?.trim() || null,
     speakerUserIds: form.speakerUserIds ?? [],
     enterpriseIds: form.enterpriseIds ?? [],
+    guestSpeakers: form.guestSpeakers ?? [],
+    sponsorSlot: !isMealActivityKind(form.type) && form.sponsorSlot === true,
   };
 }
 
@@ -161,6 +165,7 @@ function hasSecondaryContent(form: ScheduleInput): boolean {
   return Boolean(
     form.speakerUserIds?.length ||
       form.enterpriseIds?.length ||
+      form.guestSpeakers?.length ||
       form.notes?.trim() ||
       form.contactNote?.trim(),
   );
@@ -217,6 +222,7 @@ export function ScheduleFormModal({
   initialSpeakers = [],
   onSubmit,
   scheduleId,
+  claim,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -246,6 +252,8 @@ export function ScheduleFormModal({
   ) => Promise<{ id: number }>;
   /** Present only when editing an existing item — owner assignment needs a real id. */
   scheduleId?: number;
+  /** H68: the company holding this slot, and how to free it. */
+  claim?: { name: string; onRelease: () => Promise<void> };
 }) {
   const { t, language: accountLanguage } = useLocale();
   const [values, setValues] = useState(initial);
@@ -570,6 +578,21 @@ export function ScheduleFormModal({
             }
           />
 
+          {!isMeal && (
+            <div className="flex items-center justify-between gap-3">
+              <Label htmlFor="sponsor-slot" className="font-normal">
+                {t("sponsorSlotLabel")}
+              </Label>
+              <Switch
+                id="sponsor-slot"
+                checked={values.sponsorSlot === true}
+                disabled={Boolean(claim)}
+                onCheckedChange={(sponsorSlot) => setValues((v) => ({ ...v, sponsorSlot }))}
+              />
+            </div>
+          )}
+          {claim && <SlotHolder {...claim} />}
+
           <div className="flex items-center justify-between gap-3">
             <Label htmlFor="requires-scan" className="font-normal">
               {t("registrableByScanner")}
@@ -614,6 +637,10 @@ export function ScheduleFormModal({
                 enterpriseIds={values.enterpriseIds ?? []}
                 initialSpeakers={initialSpeakers}
                 onChange={(next) => setValues((v) => ({ ...v, ...next }))}
+              />
+              <GuestSpeakersField
+                value={values.guestSpeakers ?? []}
+                onChange={(guestSpeakers) => setValues((v) => ({ ...v, guestSpeakers }))}
               />
             </div>
             <section aria-labelledby="schedule-rsvp-title" className="space-y-3 border-t pt-5">
@@ -688,6 +715,37 @@ export function ScheduleFormModal({
         </Collapsible>
       </div>
     </SidePanelEditor>
+  );
+}
+
+function SlotHolder({ name, onRelease }: { name: string; onRelease: () => Promise<void> }) {
+  const { t } = useLocale();
+  const [confirming, setConfirming] = useState(false);
+  const [releasing, setReleasing] = useState(false);
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="min-w-0 truncate text-sm font-medium">{name}</span>
+      <Button type="button" size="sm" variant="outline" onClick={() => setConfirming(true)}>
+        {t("slotRelease")}
+      </Button>
+      <AlertModal
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={t("slotReleaseTitle")}
+        description={t("slotReleaseConsequence")}
+        cancelLabel={t("cancel")}
+        confirmLabel={t("slotRelease")}
+        destructive
+        pending={releasing}
+        onConfirm={() => {
+          setReleasing(true);
+          void onRelease().finally(() => {
+            setReleasing(false);
+            setConfirming(false);
+          });
+        }}
+      />
+    </div>
   );
 }
 

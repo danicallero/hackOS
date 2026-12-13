@@ -440,6 +440,31 @@ export async function scrubRelationships(
   await client.query(`DELETE FROM schedule_owners WHERE user_id = $1`, [userId]);
   // H48: anonymized accounts keep their users row, so the cascade would not run.
   await client.query(`DELETE FROM schedule_speakers WHERE user_id = $1`, [userId]);
+  await client.query(
+    `UPDATE sponsor_activities SET speaker_user_ids = array_remove(speaker_user_ids, $1)
+      WHERE $1 = ANY(speaker_user_ids)`,
+    [userId],
+  );
+  await client.query(`UPDATE sponsor_activity_versions SET editor_id = NULL WHERE editor_id = $1`, [
+    userId,
+  ]);
+  await client.query(
+    `UPDATE sponsor_activity_versions
+        SET snapshot = jsonb_set(snapshot, '{speaker_user_ids}', COALESCE(
+              (SELECT jsonb_agg(v) FROM jsonb_array_elements(snapshot->'speaker_user_ids') v
+                WHERE v <> to_jsonb($1::int)), '[]'::jsonb))
+      WHERE snapshot->'speaker_user_ids' @> to_jsonb($1::int)`,
+    [userId],
+  );
+  await client.query(
+    `UPDATE schedule
+        SET slot_template = jsonb_set(slot_template, '{content,speakerUserIds}', COALESCE(
+              (SELECT jsonb_agg(v)
+                 FROM jsonb_array_elements(slot_template->'content'->'speakerUserIds') v
+                WHERE v <> to_jsonb($1::int)), '[]'::jsonb))
+      WHERE slot_template->'content'->'speakerUserIds' @> to_jsonb($1::int)`,
+    [userId],
+  );
   await client.query(`UPDATE schedule_owners SET assigned_by = NULL WHERE assigned_by = $1`, [
     userId,
   ]);

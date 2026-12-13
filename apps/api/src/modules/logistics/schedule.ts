@@ -3,6 +3,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import type { AttendanceKind } from "@hackos/shared/onboarding";
+import type { PoolClient } from "pg";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
@@ -20,9 +21,17 @@ import { isTranslationAvailable, translateFields } from "../notifications/transl
 import { assertRsvpRoles, validateRsvpSettings } from "../rsvps/settings.js";
 import { ENTERPRISE_HAS_SYNTHETIC } from "../sponsors/service.js";
 import { roleAudienceTagsForUsers } from "./role-audiences.js";
+import { copySlotToActivity, unplaceActivity } from "./sponsor-activity-sync.js";
 
 const SCHEDULE_COLUMNS =
-  "id, title, description, location, type, requires_scan, starts_at, ends_at, visibility, publish_at, reminded_at, audiences, contact_note, notes, primary_language, title_i18n, description_i18n, live_activity_audience, created_at, updated_at";
+  "id, title, description, location, type, requires_scan, starts_at, ends_at, visibility, publish_at, reminded_at, audiences, contact_note, notes, primary_language, title_i18n, description_i18n, live_activity_audience, sponsor_slot, claimed_enterprise_id, guest_speakers, created_at, updated_at";
+
+const CLAIM_HOLDER = `(SELECT jsonb_build_object('id', e.id, 'name', e.name) FROM enterprises e
+              WHERE e.id = schedule.claimed_enterprise_id) AS claimed_by`;
+
+function claimedBy(row: Record<string, unknown>) {
+  return (row.claimed_by ?? null) as { id: number; name: string } | null;
+}
 
 const ALL_LANGUAGES: Language[] = ["es", "gl", "en"];
 
@@ -112,6 +121,10 @@ export interface ScheduleInput {
   speakerUserIds?: number[];
   /** Companies the item is linked to, with or without a speaker. */
   enterpriseIds?: number[];
+  /** Speakers without an account, listed by name. */
+  guestSpeakers?: string[];
+  /** H68: a company can claim this item. */
+  sponsorSlot?: boolean;
 }
 
 export interface SchedulePatch {
@@ -134,6 +147,8 @@ export interface SchedulePatch {
   speakerUserIds?: number[];
   /** Replaces the whole company list; omitted keeps it. */
   enterpriseIds?: number[];
+  guestSpeakers?: string[];
+  sponsorSlot?: boolean;
 }
 
 /** A person speaking at an item, with the company they belong to when it is shown. */
@@ -177,10 +192,11 @@ function sharedFields(row: Record<string, unknown>) {
     primaryLanguage: (orNull<Language>(row.primary_language) ?? "es") as Language,
     titleI18n: orNull<Record<string, string>>(row.title_i18n) ?? {},
     descriptionI18n: orNull<Record<string, string | null>>(row.description_i18n) ?? {},
+    guestSpeakers: orNull<string[]>(row.guest_speakers) ?? [],
   };
 }
 
-function serialize(row: Record<string, unknown>) {
+export function serialize(row: Record<string, unknown>) {
   return {
     ...sharedFields(row),
     requiresScan: Boolean(row.requires_scan),
@@ -190,6 +206,7 @@ function serialize(row: Record<string, unknown>) {
     contactNote: orNull<string>(row.contact_note),
     notes: orNull<string>(row.notes),
     liveActivityAudience: Boolean(row.live_activity_audience),
+    sponsorSlot: Boolean(row.sponsor_slot),
     createdAt: (row.created_at as Date).toISOString(),
     updatedAt: (row.updated_at as Date).toISOString(),
   };
@@ -212,9 +229,17 @@ function clearSpentPublishAt<T extends { visibility: "shown" | "hidden"; publish
 }
 
 /** The account's own UI language (`users.language`), defaulted like every other language lookup in the codebase (templates.ts's normalizeLanguage). */
-async function getUserLanguage(userId: number): Promise<Language> {
+export async function getUserLanguage(userId: number): Promise<Language> {
   const { rows } = await pool.query(`SELECT language FROM users WHERE id = $1`, [userId]);
   return normalizeLanguage((rows[0] as { language?: string } | undefined)?.language);
+}
+
+/** H68: meals are scannable and owed to everyone, so a company never writes one. */
+function assertSlotKind(type: string | null | undefined) {
+  if (isMealActivityKind(type ?? null))
+    throw new BadRequestError("A meal cannot be a sponsor slot", {
+      code: ERROR_REASONS.SPONSOR_SLOT_MEAL,
+    });
 }
 
 function assertWindow(startsAt: Date, endsAt: Date) {
@@ -454,7 +479,8 @@ async function loadOwnersByScheduleId(ids: number[]): Promise<Map<number, Schedu
 export async function listSchedule() {
   const { rows } = await pool.query(
     `SELECT ${SCHEDULE_COLUMNS},
-            (SELECT min(a.id) FROM activities a WHERE a.schedule_id = schedule.id) AS activity_id
+            (SELECT min(a.id) FROM activities a WHERE a.schedule_id = schedule.id) AS activity_id,
+            ${CLAIM_HOLDER}
        FROM schedule
       WHERE event_key = current_edition()
       ORDER BY starts_at ASC, id ASC`,
@@ -469,6 +495,7 @@ export async function listSchedule() {
       ...serialize(row),
       // H25: lets a client open the scanner of this item's activity.
       activityId: row.activity_id === null ? null : Number(row.activity_id),
+      claimedBy: claimedBy(row),
       owners: ownersByScheduleId.get(Number(row.id)) ?? [],
       ...(linksByScheduleId.get(Number(row.id)) ?? NO_LINKS),
     })),
@@ -502,6 +529,7 @@ async function insertRsvpSettings(
 
 export async function createScheduleItem(actorId: number | null, input: ScheduleInput) {
   assertWindow(input.startsAt, input.endsAt);
+  if (input.sponsorSlot) assertSlotKind(input.type);
   const requiresScan = isMealActivityKind(input.type) || input.requiresScan === true;
   const audiences = input.audiences ?? [];
   await assertAudienceRoles(pool, audiences);
@@ -516,8 +544,8 @@ export async function createScheduleItem(actorId: number | null, input: Schedule
   const created = await withTransaction(async (client) => {
     const { rows } = await client.query(
       `INSERT INTO schedule
-         (title, description, location, type, requires_scan, starts_at, ends_at, visibility, publish_at, audiences, contact_note, notes, primary_language, live_activity_audience)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+         (title, description, location, type, requires_scan, starts_at, ends_at, visibility, publish_at, audiences, contact_note, notes, primary_language, live_activity_audience, sponsor_slot, guest_speakers)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
        RETURNING ${SCHEDULE_COLUMNS}`,
       [
         input.title,
@@ -534,6 +562,8 @@ export async function createScheduleItem(actorId: number | null, input: Schedule
         input.notes ?? null,
         primaryLanguage,
         input.liveActivityAudience ?? false,
+        input.sponsorSlot ?? false,
+        input.guestSpeakers ?? [],
       ],
     );
     const item = serialize(rows[0]);
@@ -650,6 +680,12 @@ function mergeSchedulePatch(
     patch.requiresScan === true ||
     (patch.requiresScan === undefined && Boolean(current.requires_scan));
   assertWindow(startsAt, endsAt);
+  const sponsorSlot = patch.sponsorSlot ?? Boolean(current.sponsor_slot);
+  if (sponsorSlot) assertSlotKind(type);
+  else if (current.claimed_enterprise_id != null)
+    throw new ConflictError("Release the slot before turning it into a normal activity", {
+      code: ERROR_REASONS.SPONSOR_SLOT_TAKEN,
+    });
   const { visibility, publishAt } = clearSpentPublishAt({
     visibility: patch.visibility ?? (current.visibility as "shown" | "hidden"),
     publishAt: keepUnlessSet(patch.publishAt, current.publish_at) as Date | null,
@@ -668,32 +704,43 @@ function mergeSchedulePatch(
     contactNote: keepUnlessSet(patch.contactNote, current.contact_note),
     notes: keepUnlessSet(patch.notes, current.notes),
     liveActivityAudience: patch.liveActivityAudience ?? current.live_activity_audience,
+    guestSpeakers: patch.guestSpeakers ?? current.guest_speakers,
+    sponsorSlot,
     ...reanchorPrimaryLanguage(current, actorLanguage, patch.title !== undefined),
   };
 }
 
-export async function updateScheduleItem(actorId: number | null, id: number, patch: SchedulePatch) {
+/** The write behind an edit, for callers already holding a transaction. */
+export async function applyScheduleUpdate(
+  client: PoolClient,
+  actorId: number | null,
+  id: number,
+  patch: SchedulePatch,
+  /** Fields whose stored translations no longer match and must not survive the write. */
+  dropTranslations: ("title" | "description")[] = [],
+) {
   // A single-language entry may be written in a language other than the
   // editor's own (the editor filled only that one), so the client names it.
   const actorLanguage =
     patch.titleLanguage ?? (actorId == null ? null : await getUserLanguage(actorId));
-  const updated = await withTransaction(async (client) => {
-    const current = await client.query(
-      `SELECT ${SCHEDULE_COLUMNS}
+  const current = await client.query(
+    `SELECT ${SCHEDULE_COLUMNS}
          FROM schedule WHERE id = $1 FOR UPDATE`,
-      [id],
-    );
-    if (!current.rows[0])
-      throw new NotFoundError("Schedule item not found", {
-        id,
-        code: ERROR_REASONS.SCHEDULE_ITEM_NOT_FOUND,
-      });
-    const before = { ...serialize(current.rows[0]), ...(await currentLinkIds(client, id)) };
-    const next = mergeSchedulePatch(current.rows[0], patch, actorLanguage);
-    if (patch.audiences) await assertAudienceRoles(client, patch.audiences);
+    [id],
+  );
+  if (!current.rows[0])
+    throw new NotFoundError("Schedule item not found", {
+      id,
+      code: ERROR_REASONS.SCHEDULE_ITEM_NOT_FOUND,
+    });
+  const before = { ...serialize(current.rows[0]), ...(await currentLinkIds(client, id)) };
+  const next = mergeSchedulePatch(current.rows[0], patch, actorLanguage);
+  if (dropTranslations.includes("title")) next.titleI18n = {};
+  if (dropTranslations.includes("description")) next.descriptionI18n = {};
+  if (patch.audiences) await assertAudienceRoles(client, patch.audiences);
 
-    const { rows } = await client.query(
-      `UPDATE schedule
+  const { rows } = await client.query(
+    `UPDATE schedule
           SET title = $2,
               description = $3,
               location = $4,
@@ -709,45 +756,91 @@ export async function updateScheduleItem(actorId: number | null, id: number, pat
               primary_language = $14,
               title_i18n = $15,
               description_i18n = $16,
-              live_activity_audience = $17
+              live_activity_audience = $17,
+              guest_speakers = $18,
+              sponsor_slot = $19
         WHERE id = $1
         RETURNING ${SCHEDULE_COLUMNS}`,
-      [
-        id,
-        next.title,
-        next.description,
-        next.location,
-        next.type,
-        next.requiresScan,
-        next.startsAt,
-        next.endsAt,
-        next.visibility,
-        next.publishAt,
-        next.audiences,
-        next.contactNote,
-        next.notes,
-        next.primaryLanguage,
-        next.titleI18n,
-        next.descriptionI18n,
-        next.liveActivityAudience,
-      ],
-    );
-    await replaceScheduleLinks(client, id, patch);
-    const plain = serialize(rows[0]);
-    const after = { ...plain, ...(await currentLinkIds(client, id)) };
-    await mirrorToLinkedActivity(client, id, after);
-    await audit(client, {
-      actorId,
-      entityType: "schedule",
-      entityId: id,
-      action: "update",
-      before,
-      after,
-    });
-    return { plain, withLinks: await withLinks(client, plain) };
+    [
+      id,
+      next.title,
+      next.description,
+      next.location,
+      next.type,
+      next.requiresScan,
+      next.startsAt,
+      next.endsAt,
+      next.visibility,
+      next.publishAt,
+      next.audiences,
+      next.contactNote,
+      next.notes,
+      next.primaryLanguage,
+      next.titleI18n,
+      next.descriptionI18n,
+      next.liveActivityAudience,
+      next.guestSpeakers,
+      next.sponsorSlot,
+    ],
+  );
+  await replaceScheduleLinks(client, id, patch);
+  const plain = serialize(rows[0]);
+  const after = { ...plain, ...(await currentLinkIds(client, id)) };
+  await mirrorToLinkedActivity(client, id, after);
+  await copySlotToActivity(client, actorId, id);
+  await audit(client, {
+    actorId,
+    entityType: "schedule",
+    entityId: id,
+    action: "update",
+    before,
+    after,
   });
+  return { plain, withLinks: await withLinks(client, plain) };
+}
+
+export async function updateScheduleItem(actorId: number | null, id: number, patch: SchedulePatch) {
+  const updated = await withTransaction((client) =>
+    applyScheduleUpdate(client, actorId, id, patch),
+  );
   await emitScheduleChanged({ action: "update", item: updated.plain });
   return updated.withLinks;
+}
+
+/** Replaces what an item says; its time, place and publication stay (H68). */
+export async function writeSlotContent(
+  client: Queryable,
+  scheduleId: number,
+  content: {
+    title: string;
+    description: string | null;
+    type: string | null;
+    primaryLanguage: Language;
+    titleI18n: Record<string, string>;
+    descriptionI18n: Record<string, string | null>;
+    guestSpeakers: string[];
+    speakerUserIds: number[];
+  },
+) {
+  const { rows } = await client.query(
+    `UPDATE schedule
+        SET title = $2, description = $3, type = $4, primary_language = $5,
+            title_i18n = $6, description_i18n = $7, guest_speakers = $8
+      WHERE id = $1
+      RETURNING ${SCHEDULE_COLUMNS}`,
+    [
+      scheduleId,
+      content.title,
+      content.description,
+      content.type,
+      content.primaryLanguage,
+      content.titleI18n,
+      content.descriptionI18n,
+      content.guestSpeakers,
+    ],
+  );
+  await replaceScheduleLinks(client, scheduleId, { speakerUserIds: content.speakerUserIds });
+  await mirrorToLinkedActivity(client, scheduleId, serialize(rows[0]));
 }
 
 async function mirrorToLinkedActivity(
@@ -786,6 +879,7 @@ export async function deleteScheduleItem(actorId: number | null, id: number) {
       `UPDATE activities SET category = 'archived', requires_scan = false WHERE schedule_id = $1`,
       [id],
     );
+    await unplaceActivity(client, actorId, id);
     const { rows } = await client.query(
       `DELETE FROM schedule
         WHERE id = $1
@@ -853,6 +947,7 @@ export async function saveScheduleTranslations(
       `UPDATE activities SET name_i18n = $2, description_i18n = $3 WHERE schedule_id = $1`,
       [id, after.titleI18n, after.descriptionI18n],
     );
+    await copySlotToActivity(client, actorId, id);
     await audit(client, {
       actorId,
       entityType: "schedule",
@@ -1255,11 +1350,15 @@ export interface AudienceScheduleItem {
     freeTextName: string | null;
   }[];
   speakers: ScheduleSpeaker[];
+  guestSpeakers: string[];
   enterprises: ScheduleEnterprise[];
   /** Staff-only free-form notes (the escaleta's "Observaciones"). */
   notes?: string | null;
   /** Staff-only — lets a staff client tell a draft/hidden item apart from a live one. */
   visibility?: "shown" | "hidden";
+  /** Staff-only (H68): whether a company can claim the item, and which did. */
+  sponsorSlot?: boolean;
+  claimedBy?: { id: number; name: string } | null;
   /** Language `title`/`description` are authored in — every viewer gets this, to resolve their own fallback (English, then this). */
   primaryLanguage: Language;
   titleI18n: Record<string, string>;
@@ -1312,6 +1411,8 @@ function projectForCaller(
       ? {
           notes: orNull<string>(row.notes),
           visibility: row.visibility as "shown" | "hidden",
+          sponsorSlot: Boolean(row.sponsor_slot),
+          claimedBy: claimedBy(row),
         }
       : {}),
   };
@@ -1338,7 +1439,8 @@ export async function listScheduleForAudiences(
   const { rows } = await pool.query(
     `SELECT id, title, description, location, type, starts_at, ends_at, publish_at, requires_scan,
             (SELECT min(a.id) FROM activities a WHERE a.schedule_id = schedule.id AND a.requires_scan) AS activity_id,
-            audiences, contact_note, notes, visibility, primary_language, title_i18n, description_i18n
+            audiences, contact_note, notes, visibility, primary_language, title_i18n, description_i18n, guest_speakers,
+            sponsor_slot, ${CLAIM_HOLDER}
        FROM schedule
       WHERE event_key = current_edition()
         AND ($2

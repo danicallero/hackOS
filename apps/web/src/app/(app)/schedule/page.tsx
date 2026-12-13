@@ -7,7 +7,6 @@
 import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
 import type { ActivityKind } from "@hackos/shared/activity-kinds";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { scheduleItemToTranslations } from "@hackos/shared/schedule-form";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
@@ -36,19 +35,14 @@ import { useLocale } from "@/lib/i18n";
 import { scheduleResource } from "@/lib/list-resources";
 import { logisticsApi, type PublicScheduleItem, type ScheduleAudience } from "@/lib/logistics";
 import { peekServerState } from "@/lib/server-state";
-import { useCan } from "@/lib/session";
+import { useCan, useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
+import { ClaimLimitPopover } from "./claim-limit-popover";
 import { ActivityRow } from "./schedule-activity-row";
 import { BulkSchedulePopover, MoveToDateModal, useScheduleFilters } from "./schedule-dialogs";
 import { ScheduleExportButton } from "./schedule-export-button";
-import {
-  cleanScheduleForm,
-  EMPTY_SCHEDULE_FORM,
-  pendingOwnerToInput,
-  ScheduleFormModal,
-  scheduleDuplicateForm,
-  scheduleItemToForm,
-} from "./schedule-form-modal";
+import { cleanScheduleForm, EMPTY_SCHEDULE_FORM } from "./schedule-form-modal";
+import { ScheduleItemEditors } from "./schedule-item-editors";
 import {
   type DayGroup,
   draftWindowBetween,
@@ -73,6 +67,7 @@ import {
   ResizableHead,
   useScheduleTableConfig,
 } from "./schedule-table-config";
+import { SponsorSlotsView } from "./sponsor-slots-view";
 import { useScheduleLoader } from "./use-schedule-loader";
 
 export default function SchedulePage() {
@@ -80,6 +75,7 @@ export default function SchedulePage() {
   const canEdit = useCan(CAPABILITIES.SCHEDULE_MANAGE);
   // schedule:manage implies read; read-only holders get the staff table.
   const canRead = useCan(CAPABILITIES.SCHEDULE_READ) || canEdit;
+  const { me } = useSessionContext();
 
   // Stale-while-revalidate: a remount paints the last schedule at once.
   const [items, setItems] = useState<PublicScheduleItem[] | null>(
@@ -331,7 +327,9 @@ export default function SchedulePage() {
     },
   });
 
-  if (!canRead) return <AccessDenied ask={t("manageSchedule")} />;
+  // H68: a company representative without the staff view works with the slots.
+  if (!canRead)
+    return me?.isSponsorRep ? <SponsorSlotsView /> : <AccessDenied ask={t("manageSchedule")} />;
 
   const allSelected = filtered.length > 0 && filtered.every((item) => selectedIds.has(item.id));
 
@@ -378,6 +376,7 @@ export default function SchedulePage() {
                   <BulkSchedulePopover disabled={busy} onApply={bulkSchedule} />
                 </>
               )}
+              {canEdit && <ClaimLimitPopover />}
               <ScheduleExportButton
                 items={groups.flatMap((group) => group.items)}
                 config={tableConfig}
@@ -531,82 +530,15 @@ export default function SchedulePage() {
         </div>
       </div>
 
-      <ScheduleFormModal
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        title={t("newScheduleItem")}
-        initial={EMPTY_SCHEDULE_FORM}
-        onSubmit={async (values, pendingOwners, rsvp) => {
-          const created = await logisticsApi.createSchedule({
-            ...cleanScheduleForm(values),
-            ...(rsvp ? { rsvp } : {}),
-          });
-          await Promise.all(
-            pendingOwners.map((owner) =>
-              logisticsApi.addScheduleOwner(created.id, pendingOwnerToInput(owner)),
-            ),
-          );
-          toast.success(t("scheduleItemCreated"), { compactTitle: t("toastCreateActivity") });
-          setCreateOpen(false);
-          load();
-          return created;
-        }}
+      <ScheduleItemEditors
+        createOpen={createOpen}
+        setCreateOpen={setCreateOpen}
+        editingItem={editingItem}
+        setEditingItem={setEditingItem}
+        duplicatingItem={duplicatingItem}
+        setDuplicatingItem={setDuplicatingItem}
+        onSaved={load}
       />
-
-      {editingItem && (
-        <ScheduleFormModal
-          open={Boolean(editingItem)}
-          onOpenChange={(open) => {
-            if (!open) setEditingItem(null);
-          }}
-          title={t("editScheduleItem")}
-          initial={scheduleItemToForm(editingItem, language)}
-          initialTranslations={scheduleItemToTranslations(editingItem, language)}
-          initialSpeakers={editingItem.speakers}
-          scheduleId={editingItem.id}
-          onSubmit={async (values) => {
-            const updated = await logisticsApi.updateSchedule(
-              editingItem.id,
-              cleanScheduleForm(values),
-            );
-            toast.success(t("scheduleItemUpdated"), { compactTitle: t("toastSaveActivity") });
-            setEditingItem(null);
-            // A full edit can move the item to a different day/audience, so
-            // a full reload (not a local patch) keeps grouping/filtering correct.
-            load();
-            return updated;
-          }}
-        />
-      )}
-
-      {duplicatingItem && (
-        <ScheduleFormModal
-          open={Boolean(duplicatingItem)}
-          onOpenChange={(open) => {
-            if (!open) setDuplicatingItem(null);
-          }}
-          title={t("duplicateScheduleItem")}
-          initial={scheduleDuplicateForm(duplicatingItem, language, t)}
-          initialSpeakers={duplicatingItem.speakers}
-          onSubmit={async (values, pendingOwners, rsvp) => {
-            const created = await logisticsApi.createSchedule({
-              ...cleanScheduleForm(values),
-              ...(rsvp ? { rsvp } : {}),
-            });
-            await Promise.all(
-              pendingOwners.map((owner) =>
-                logisticsApi.addScheduleOwner(created.id, pendingOwnerToInput(owner)),
-              ),
-            );
-            toast.success(t("scheduleItemDuplicated"), {
-              compactTitle: t("toastDuplicateActivity"),
-            });
-            setDuplicatingItem(null);
-            load();
-            return created;
-          }}
-        />
-      )}
 
       {deletingItem && (
         <AlertModal

@@ -2,7 +2,7 @@
 
 Living documentation for how the current code implements the product. The
 normative functional source of truth remains `plan/historias-hackos.md`
-(stories H1–H67) and `plan/07-datos-relevantes-ers.md` (hard invariants);
+(stories H1–H74) and `plan/07-datos-relevantes-ers.md` (hard invariants);
 this folder explains *how* the code implements the relevant slices. If a doc
 here disagrees with `plan/`, the plan wins and the doc (or the code) is the bug.
 
@@ -61,6 +61,7 @@ route schemas. Root [`README.md`](../README.md) covers local setup,
 
 | Doc | Read it for |
 |---|---|
+| [Sponsor planning](./sponsor-planning.md) | Claimable schedule slots, company activities and how they stay in sync (H68, H69) |
 | [Account deletion](./account-deletion.md) | Data inventory, retention boundary and anonymization flows (H54) |
 | [Attendance certificates](./certificates.md) | Policy, variants, PDF, verification code, override and revoke |
 | [Catering and activity RSVPs](./catering-rsvp.md) | Per-activity answers, options, exclusions and headcounts |

@@ -1,0 +1,229 @@
+import { ACTIVITY_KINDS, isMealActivityKind } from "@hackos/shared/activity-kinds";
+import { CAPABILITIES } from "@hackos/shared/capabilities";
+import type { FastifyInstance } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { z } from "zod";
+import { requireCapability } from "../../lib/capabilities.js";
+import { UnauthorizedError } from "../../lib/errors.js";
+import { idempotencyGuard } from "../../lib/idempotency.js";
+import { routeAccessOption as routeAccess } from "../../lib/route-policy.js";
+import { enterpriseAccessPolicy, requireEnterpriseAccess } from "../sponsors/access.js";
+import { scheduleBody } from "./schemas.js";
+import {
+  claimSlot,
+  createActivity,
+  deleteActivity,
+  getClaimLimit,
+  listActivities,
+  listSlotsForEnterprise,
+  placeInSlot,
+  releaseSlot,
+  setClaimLimit,
+  updateActivity,
+} from "./sponsor-slots.js";
+
+const id = z.coerce.number().int().positive();
+const enterpriseParams = z.object({ id });
+const slotParams = z.object({ id, scheduleId: id });
+const activityParams = z.object({ id, activityId: id });
+const slotSettings = z.object({ claimLimit: z.number().int().min(1).max(50) });
+
+/** Meals are scannable and everyone is entitled to them, which is the organisation's call. */
+const activityKinds = ACTIVITY_KINDS.filter((kind) => !isMealActivityKind(kind));
+
+const activityBody = z
+  .object({
+    title: scheduleBody.shape.title,
+    description: scheduleBody.shape.description,
+    type: z.enum(activityKinds as [string, ...string[]]).optional(),
+    guestSpeakers: scheduleBody.shape.guestSpeakers,
+    speakerUserIds: scheduleBody.shape.speakerUserIds,
+  })
+  .strict();
+
+function actor(userId: number | null): number {
+  if (userId == null) throw new UnauthorizedError();
+  return userId;
+}
+
+export function registerSponsorSlotRoutes(app: FastifyInstance): void {
+  const typed = app.withTypeProvider<ZodTypeProvider>();
+  const scheduleManage = requireCapability(CAPABILITIES.SCHEDULE_MANAGE);
+  const manage = routeAccess({ kind: "capability", capability: CAPABILITIES.SCHEDULE_MANAGE });
+  const locator = { source: "params", field: "id" } as const;
+  const enterprise = requireEnterpriseAccess(locator);
+  const member = routeAccess({
+    kind: "contextual",
+    policy: enterpriseAccessPolicy.name,
+    resource: locator,
+  });
+
+  typed.get(
+    "/api/schedule/slot-settings",
+    {
+      ...manage,
+      preHandler: scheduleManage,
+      schema: {
+        summary: "Read the slot claim limit",
+        description: "How many slots each company may claim in this edition (H68).",
+        response: { 200: slotSettings },
+      },
+    },
+    async () => ({ claimLimit: await getClaimLimit() }),
+  );
+
+  typed.put(
+    "/api/schedule/slot-settings",
+    {
+      ...manage,
+      preHandler: scheduleManage,
+      schema: {
+        body: slotSettings,
+        summary: "Set the slot claim limit",
+        description:
+          "Slots each company may claim (H68). Lowering it keeps existing claims. Audited.",
+      },
+    },
+    async (req) => setClaimLimit(actor(req.userId), req.body.claimLimit),
+  );
+
+  typed.post(
+    "/api/schedule/:id/release",
+    {
+      ...manage,
+      preHandler: [scheduleManage, idempotencyGuard],
+      schema: {
+        params: enterpriseParams,
+        summary: "Release a claimed slot",
+        description:
+          "Frees the slot and restores what it said before an activity was placed; the company keeps the activity (H68). A free slot answers 200.",
+      },
+    },
+    async (req) => releaseSlot(actor(req.userId), req.params.id, null),
+  );
+
+  typed.get(
+    "/api/enterprises/:id/slots",
+    {
+      ...member,
+      preHandler: enterprise,
+      schema: {
+        params: enterpriseParams,
+        summary: "List the slots as a company sees them",
+        description:
+          "Free slots and the company's own with their content; other companies' only with time, place and holder (H68).",
+      },
+    },
+    async (req) => listSlotsForEnterprise(req.params.id),
+  );
+
+  typed.post(
+    "/api/enterprises/:id/slots/:scheduleId/claim",
+    {
+      ...member,
+      preHandler: [enterprise, idempotencyGuard],
+      schema: {
+        params: slotParams,
+        body: z.object({ activityId: z.number().int().positive().optional() }).strict().nullish(),
+        summary: "Claim a slot",
+        description:
+          "One company wins each slot, optionally placing an activity in it. 409 when it is taken, the company reached its limit or the activity is in another slot (H68).",
+      },
+    },
+    async (req) =>
+      claimSlot(actor(req.userId), req.params.id, req.params.scheduleId, req.body?.activityId),
+  );
+
+  typed.put(
+    "/api/enterprises/:id/slots/:scheduleId/activity",
+    {
+      ...member,
+      preHandler: [enterprise, idempotencyGuard],
+      schema: {
+        params: slotParams,
+        body: z.object({ activityId: z.number().int().positive() }).strict(),
+        summary: "Place an activity in a held slot",
+        description:
+          "Puts the activity into a slot the company holds, taking out whichever was there. Time and place stay (H68). 403 when the company does not hold the slot.",
+      },
+    },
+    async (req) =>
+      placeInSlot(actor(req.userId), req.params.id, req.params.scheduleId, req.body.activityId),
+  );
+
+  typed.post(
+    "/api/enterprises/:id/slots/:scheduleId/release",
+    {
+      ...member,
+      preHandler: [enterprise, idempotencyGuard],
+      schema: {
+        params: slotParams,
+        summary: "Release the company's slot",
+        description:
+          "Frees the slot and restores what the organisation had defined, keeping the activity (H68).",
+      },
+    },
+    async (req) => releaseSlot(actor(req.userId), req.params.scheduleId, req.params.id),
+  );
+
+  typed.get(
+    "/api/enterprises/:id/activities",
+    {
+      ...member,
+      preHandler: enterprise,
+      schema: {
+        params: enterpriseParams,
+        summary: "List a company's activities",
+        description: "The company's activities, placed or not (H69).",
+      },
+    },
+    async (req) => listActivities(req.params.id),
+  );
+
+  typed.post(
+    "/api/enterprises/:id/activities",
+    {
+      ...member,
+      preHandler: [enterprise, idempotencyGuard],
+      schema: {
+        params: enterpriseParams,
+        body: activityBody,
+        summary: "Create an activity",
+        description:
+          "Content that can then be placed in a slot (H68, H69). Speakers with an account must belong to the company.",
+      },
+    },
+    async (req) => createActivity(actor(req.userId), req.params.id, req.body),
+  );
+
+  typed.patch(
+    "/api/enterprises/:id/activities/:activityId",
+    {
+      ...member,
+      preHandler: enterprise,
+      schema: {
+        params: activityParams,
+        body: activityBody.partial(),
+        summary: "Edit an activity",
+        description:
+          "Applied directly, and to the schedule item while placed (H69). Time, place, publication, audiences and scanning are not accepted.",
+      },
+    },
+    async (req) =>
+      updateActivity(actor(req.userId), req.params.id, req.params.activityId, req.body),
+  );
+
+  typed.delete(
+    "/api/enterprises/:id/activities/:activityId",
+    {
+      ...member,
+      preHandler: enterprise,
+      schema: {
+        params: activityParams,
+        summary: "Delete an activity",
+        description: "409 while the activity is placed in a slot (H68).",
+      },
+    },
+    async (req) => deleteActivity(actor(req.userId), req.params.id, req.params.activityId),
+  );
+}
