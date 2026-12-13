@@ -100,34 +100,59 @@ export async function installApplicationReviewFixture(
     } else if (path === "/api/applications/1") {
       await route.fulfill({ json: application });
     } else if (path.startsWith("/api/applications/1/responses")) {
-      state.responseReads += 1;
+      const url = new URL(route.request().url());
+      if (url.pathname.endsWith("/responses") && !url.searchParams.has("ids")) {
+        state.responseReads += 1;
+      }
       await route.fulfill({
-        json: responsesApiJson(new URL(route.request().url()), [
-          {
-            id: 10,
-            user_id: 22,
-            name: "Avery Applicant",
-            email: "avery@example.test",
-            status: "review",
-            responses: navigation ? { cv: "uploads/cv.pdf" } : {},
-            staff_notes: null,
-            submitted_at: "2026-01-01T00:00:00.000Z",
-            decision_sent_at: null,
-            confirmation_expires_at: null,
-            confirmed_at: null,
-            declined_at: null,
-            avg_score: state.storedScore,
-            review_count: 1,
-            reviews: [
-              {
-                author_id: 7,
-                author_name: "Shell Operator",
-                score: state.storedScore,
-                notes: null,
-              },
-            ],
-          },
-        ]),
+        json: responsesApiJson(
+          url,
+          [
+            {
+              id: 10,
+              user_id: 22,
+              name: "Avery Applicant",
+              email: "avery@example.test",
+              status: "review",
+              responses: navigation ? { cv: "uploads/cv.pdf" } : {},
+              staff_notes: null,
+              submitted_at: "2026-01-01T00:00:00.000Z",
+              decision_sent_at: null,
+              confirmation_expires_at: null,
+              confirmed_at: null,
+              declined_at: null,
+              avg_score: state.storedScore,
+              review_count: 1,
+              reviews: [
+                {
+                  author_id: 7,
+                  author_name: "Shell Operator",
+                  score: state.storedScore,
+                  notes: null,
+                },
+              ],
+            },
+          ].flatMap((row) =>
+            navigation
+              ? [
+                  row,
+                  {
+                    ...row,
+                    id: 11,
+                    name: "Blair Applicant",
+                    reviews: [
+                      {
+                        author_id: 7,
+                        author_name: "Shell Operator",
+                        score: 2,
+                        notes: "Second review",
+                      },
+                    ],
+                  },
+                ]
+              : [row],
+          ),
+        ),
       });
     } else if (path.endsWith("/my-review") && request.method() === "PUT") {
       state.storedScore = request.postDataJSON().score;
