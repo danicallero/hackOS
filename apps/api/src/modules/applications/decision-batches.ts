@@ -64,37 +64,39 @@ async function loadDecisionPoolRows(
 }
 
 export async function getDecisionPool(applicationId: number): Promise<DecisionPool> {
-  const { rows } = await pool.query(
+  const { rows: forms } = await pool.query(
     `SELECT id FROM applications WHERE id = $1 AND event_key = current_edition()`,
     [applicationId],
   );
-  if (!rows[0]) throw new NotFoundError("Application not found");
+  if (!forms[0]) throw new NotFoundError("Application not found");
 
-  const [
-    acceptedUns,
-    acceptedSent,
-    rejectedUns,
-    rejectedSent,
-    declinedManual,
-    declinedExpired,
-    waitlistedUns,
-    waitlistedSent,
-  ] = await Promise.all([
-    loadDecisionPoolRows(pool, applicationId, ["accepted_internal"]),
-    loadDecisionPoolRows(pool, applicationId, ["accepted"]),
-    loadDecisionPoolRows(pool, applicationId, ["rejected_internal"]),
-    loadDecisionPoolRows(pool, applicationId, ["rejected"]),
-    loadDecisionPoolRows(pool, applicationId, ["declined"]),
-    loadDecisionPoolRows(pool, applicationId, ["expired"]),
-    loadDecisionPoolRows(pool, applicationId, ["waitlist_internal"]),
-    loadDecisionPoolRows(pool, applicationId, ["waitlist"]),
+  const rows = await loadDecisionPoolRows(pool, applicationId, [
+    "accepted_internal",
+    "accepted",
+    "rejected_internal",
+    "rejected",
+    "declined",
+    "expired",
+    "waitlist_internal",
+    "waitlist",
   ]);
-
   return {
-    accepted: { unsent: acceptedUns, sent: acceptedSent },
-    rejected: { unsent: rejectedUns, sent: rejectedSent },
-    declined: { manual: declinedManual, expired: declinedExpired },
-    waitlist: { unsent: waitlistedUns, sent: waitlistedSent },
+    accepted: {
+      unsent: rows.filter((row) => row.status === "accepted_internal"),
+      sent: rows.filter((row) => row.status === "accepted"),
+    },
+    rejected: {
+      unsent: rows.filter((row) => row.status === "rejected_internal"),
+      sent: rows.filter((row) => row.status === "rejected"),
+    },
+    declined: {
+      manual: rows.filter((row) => row.status === "declined"),
+      expired: rows.filter((row) => row.status === "expired"),
+    },
+    waitlist: {
+      unsent: rows.filter((row) => row.status === "waitlist_internal"),
+      sent: rows.filter((row) => row.status === "waitlist"),
+    },
   };
 }
 

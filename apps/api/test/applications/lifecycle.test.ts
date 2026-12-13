@@ -1,6 +1,6 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import {
   asUser,
@@ -1816,6 +1816,27 @@ describe("decision pool", () => {
     expect(res.json().rejected.unsent).toHaveLength(0);
     expect(res.json().declined.manual).toHaveLength(0);
     expect(res.json().declined.expired).toHaveLength(0);
+  });
+
+  it("loads all decision statuses in a single pool query", async () => {
+    const a = await getApp();
+    const appId = await createApplication();
+    await toAcceptedSent(appId);
+    const querySpy = vi.spyOn(pool, "query");
+    try {
+      const res = await a.inject({
+        method: "GET",
+        url: `/api/applications/${appId}/decision-pool`,
+        headers: asUser(reviewer),
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().accepted.sent).toHaveLength(1);
+      expect(
+        querySpy.mock.calls.filter(([sql]) => String(sql).includes("COALESCE(avg(ar.score)")),
+      ).toHaveLength(1);
+    } finally {
+      querySpy.mockRestore();
+    }
   });
 
   it("403 without APPLICATIONS_REVIEW", async () => {

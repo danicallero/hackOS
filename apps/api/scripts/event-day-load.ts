@@ -392,20 +392,27 @@ async function prepareFixture(options: Options): Promise<Fixture> {
        ON CONFLICT (user_id, role_id, event_key) DO NOTHING`,
       [sponsors],
     );
-    const challengeIds: number[] = [];
     const challengeCount = options.queues + options.sharedQueues;
-    for (let index = 0; index < challengeCount; index += 1) {
-      const challenge = await client.query<{ id: number }>(
-        `INSERT INTO challenges
-           (author, title, description, judging_panel_criteria, visibility, max_in_waiting_area)
-         VALUES ($1, $2, 'Issue #544 representative load fixture', NULL, 'visible', 1000)
-         RETURNING id`,
-        [sponsorIds[index % sponsorIds.length], `Event-day Queue ${index + 1}`],
-      );
-      const challengeId = challenge.rows[0]?.id;
-      if (challengeId === undefined) throw new Error("Load fixture challenge was not created");
-      challengeIds.push(Number(challengeId));
-    }
+    const challengeTitles = Array.from(
+      { length: challengeCount },
+      (_, index) => `Event-day Queue ${index + 1}`,
+    );
+    const challengeRows = await client.query<{ id: number; title: string }>(
+      `INSERT INTO challenges
+         (author, title, description, judging_panel_criteria, visibility, max_in_waiting_area)
+       SELECT t.author, t.title, 'Issue #544 representative load fixture', NULL, 'visible', 1000
+         FROM unnest($1::int[], $2::text[]) AS t(author, title)
+       RETURNING id, title`,
+      [challengeTitles.map((_, index) => sponsorIds[index % sponsorIds.length]), challengeTitles],
+    );
+    const challengeIdByTitle = new Map(
+      challengeRows.rows.map((row) => [row.title, Number(row.id)]),
+    );
+    const challengeIds = challengeTitles.map((title) => {
+      const id = challengeIdByTitle.get(title);
+      if (id === undefined) throw new Error("Load fixture challenge was not created");
+      return id;
+    });
     const challengeGroupRows = await client.query<{
       challenge_id: number;
       queue_group_id: number;
@@ -424,26 +431,33 @@ async function prepareFixture(options: Options): Promise<Fixture> {
       if (queueGroupId === undefined) throw new Error("Load fixture queue group was not created");
       queueGroupIds.push(queueGroupId);
     }
+    const donorChallengeIds: number[] = [];
+    const donorGroupIds: number[] = [];
+    const targetGroupIds: number[] = [];
     for (let index = 0; index < options.sharedQueues; index += 1) {
-      const targetChallengeId = challengeIds[index];
       const donorChallengeId = challengeIds[options.queues + index];
       const targetGroupId = queueGroupIds[index];
       const donorGroupId = donorChallengeId ? challengeGroupIds.get(donorChallengeId) : undefined;
       if (
-        targetChallengeId === undefined ||
         donorChallengeId === undefined ||
         targetGroupId === undefined ||
         donorGroupId === undefined
       ) {
         throw new Error("Load fixture shared queue groups were not created");
       }
-      await client.query(`DELETE FROM queue_group_challenges WHERE challenge_id = $1`, [
-        donorChallengeId,
+      donorChallengeIds.push(donorChallengeId);
+      donorGroupIds.push(donorGroupId);
+      targetGroupIds.push(targetGroupId);
+    }
+    if (donorChallengeIds.length > 0) {
+      await client.query(`DELETE FROM queue_group_challenges WHERE challenge_id = ANY($1::int[])`, [
+        donorChallengeIds,
       ]);
-      await client.query(`DELETE FROM queue_groups WHERE id = $1`, [donorGroupId]);
+      await client.query(`DELETE FROM queue_groups WHERE id = ANY($1::int[])`, [donorGroupIds]);
       await client.query(
-        `INSERT INTO queue_group_challenges (queue_group_id, challenge_id) VALUES ($1, $2)`,
-        [targetGroupId, donorChallengeId],
+        `INSERT INTO queue_group_challenges (queue_group_id, challenge_id)
+         SELECT * FROM unnest($1::int[], $2::int[])`,
+        [targetGroupIds, donorChallengeIds],
       );
     }
     const sharedQueueGroupIds = queueGroupIds.slice(0, options.sharedQueues);

@@ -55,41 +55,32 @@ async function readOperationalSignals(
   };
 }
 
-async function openVenueSession(
-  client: Queryable,
-  userId: number,
-): Promise<{ open: boolean; since: Date | null }> {
-  const { rows } = await client.query<{ kind: "in" | "out"; scanned_at: Date }>(
-    `SELECT kind, scanned_at
-       FROM time_logs
-      WHERE user_id = $1 AND kind IN ('in', 'out') AND scanned_at <= clock_timestamp()
-      ORDER BY scanned_at DESC, id DESC
-      LIMIT 1`,
-    [userId],
-  );
-  const last = rows[0];
-  return { open: last?.kind === "in", since: last?.kind === "in" ? last.scanned_at : null };
-}
-
 /**
  * Resolve the removal-specific venue state from both accrued door and activity
  * logs. H24 deliberately keeps a raw `in` session open for staff
  * reconciliation, but an old session whose latest certainty window expired no
- * longer proves current presence and is a valid removal exit condition. This
- * is intentionally separate from `openVenueSession`: ordinary logistics still
- * needs the raw in/out invariant, while account removal may safely complete
+ * longer proves current presence and is a valid removal exit condition. Ordinary logistics still needs the raw in/out invariant, while account removal may safely complete
  * once the accrued presence calculation has invalidated the last provisional
  * window.
  */
-export async function removalVenueState(
+export async function removalVenueStates(
   client: Queryable,
-  userId: number,
-): Promise<RemovalVenueState> {
-  const session = await openVenueSession(client, userId);
-  if (!session.open || !session.since) {
-    return { open: false, requiresExit: false, expired: false };
-  }
-
+  userIds: readonly number[],
+): Promise<Map<number, RemovalVenueState>> {
+  const result = new Map<number, RemovalVenueState>();
+  if (!userIds.length) return result;
+  const { rows: sessions } = await client.query<{ user_id: number; kind: "in" | "out" }>(
+    `SELECT DISTINCT ON (user_id) user_id, kind
+       FROM time_logs
+      WHERE user_id = ANY($1::int[]) AND kind IN ('in', 'out')
+        AND scanned_at <= clock_timestamp()
+      ORDER BY user_id, scanned_at DESC, id DESC`,
+    [userIds],
+  );
+  const openIds = sessions.filter((row) => row.kind === "in").map((row) => row.user_id);
+  for (const userId of userIds)
+    result.set(userId, { open: false, requiresExit: false, expired: false });
+  if (!openIds.length) return result;
   const { rows: configRows } = await client.query<{
     now: Date;
     presence_certainty_window_minutes: number | null;
@@ -102,24 +93,42 @@ export async function removalVenueState(
     Number(configRows[0]?.presence_certainty_window_minutes ?? DEFAULT_SUSPICIOUS_GAP_MS / 60_000) *
     60_000;
   const { rows: signalRows } = await client.query<{
+    user_id: number;
     t: string;
     kind: PresenceEvent["kind"];
   }>(
-    `SELECT extract(epoch FROM scanned_at) * 1000 AS t, kind
+    `SELECT user_id, extract(epoch FROM scanned_at) * 1000 AS t, kind
        FROM time_logs
-      WHERE user_id = $1 AND kind IN ('in', 'out')
+      WHERE user_id = ANY($1::int[]) AND kind IN ('in', 'out')
      UNION ALL
-     SELECT extract(epoch FROM logged_at) * 1000 AS t, 'activity' AS kind
+     SELECT user_id, extract(epoch FROM logged_at) * 1000 AS t, 'activity' AS kind
        FROM activity_logs
-      WHERE user_id = $1
-     ORDER BY t ASC`,
-    [userId],
+      WHERE user_id = ANY($1::int[])
+     ORDER BY user_id, t ASC`,
+    [openIds],
   );
-  const events = signalRows.map((row) => ({ t: Number(row.t), kind: row.kind }));
-  const windows = buildCertaintyWindows(events, now.getTime(), { suspiciousGapMs: gapMs });
-  const latest = windows[windows.length - 1];
-  const expired = latest != null && latest.deadline < now.getTime();
-  return { open: true, requiresExit: !expired, expired };
+  const signals = new Map<number, PresenceEvent[]>();
+  for (const row of signalRows) {
+    const userSignals = signals.get(row.user_id) ?? [];
+    userSignals.push({ t: Number(row.t), kind: row.kind });
+    signals.set(row.user_id, userSignals);
+  }
+  for (const userId of openIds) {
+    const windows = buildCertaintyWindows(signals.get(userId) ?? [], now.getTime(), {
+      suspiciousGapMs: gapMs,
+    });
+    const latest = windows[windows.length - 1];
+    const expired = latest != null && latest.deadline < now.getTime();
+    result.set(userId, { open: true, requiresExit: !expired, expired });
+  }
+  return result;
+}
+
+export async function removalVenueState(
+  client: Queryable,
+  userId: number,
+): Promise<RemovalVenueState> {
+  return (await removalVenueStates(client, [userId])).get(userId) as RemovalVenueState;
 }
 
 async function eventIsActive(client: Queryable): Promise<boolean> {

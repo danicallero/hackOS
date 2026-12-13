@@ -12,13 +12,11 @@ import { broadcastQueueEventWithMarker } from "./broadcast.js";
 
 import { assertQueueRoomScope } from "./fixture-scope.js";
 
-import { challengeQueueGroupId } from "./groups.js";
-
-import { writeQueueHistory } from "./history.js";
+import { writeQueueHistories } from "./history.js";
 
 import { notifyRoomQueueChanged } from "./notify.js";
 
-import { placeEntriesOnTop } from "./ordering.js";
+import { placeGroupsOnTop } from "./ordering.js";
 
 import type { QueueEntryRow } from "./types.js";
 
@@ -54,13 +52,14 @@ export async function pauseRoom(roomId: number, actorId: number): Promise<void> 
     });
 
     const { rows: calledEntries } = await client.query(
-      `SELECT qe.*
+      `SELECT qe.*, qgc.queue_group_id
          FROM queue_entries qe
+         LEFT JOIN queue_group_challenges qgc ON qgc.challenge_id = qe.challenge_id
          JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = $2
          JOIN repos r ON r.id = qe.repo_id AND r.is_test_account = $2
         WHERE qe.assigned_room_id = $1 AND qe.status = 'called'
         ORDER BY qe.called_at ASC
-        FOR UPDATE`,
+        FOR UPDATE OF qe, c, r`,
       [roomId, fixtureMarker],
     );
 
@@ -68,8 +67,8 @@ export async function pauseRoom(roomId: number, actorId: number): Promise<void> 
     // which is the ordering key space positions live in (ordering.ts). One
     // group per challenge today, so this partitions exactly as it used to.
     const byGroup = new Map<number, QueueEntryRow[]>();
-    for (const e of calledEntries as QueueEntryRow[]) {
-      const groupId = await challengeQueueGroupId(client, e.challenge_id);
+    for (const e of calledEntries as Array<QueueEntryRow & { queue_group_id: number | null }>) {
+      const groupId = e.queue_group_id;
       // A managed challenge should always have a group row, but a
       // negative synthetic key keeps such a row in its own partition rather
       // than silently merging every ungrouped entry together.
@@ -78,33 +77,31 @@ export async function pauseRoom(roomId: number, actorId: number): Promise<void> 
       list.push(e);
       byGroup.set(key, list);
     }
-    for (const entries of byGroup.values()) {
-      const first = entries[0];
-      if (!first) continue;
-      // entries[] is sorted longest-called first, so putting them on top in
-      // that order gives the longest-called team position 1.
-      await placeEntriesOnTop(
-        client,
-        first.challenge_id,
-        entries.map((entry) => entry.id),
+    await placeGroupsOnTop(
+      client,
+      new Map(
+        [...byGroup].map(([groupId, entries]) => [groupId, entries.map((entry) => entry.id)]),
+      ),
+    );
+    if (calledEntries.length > 0) {
+      await client.query(
+        `UPDATE queue_entries
+            SET status = 'waiting', assigned_room_id = NULL, called_at = NULL,
+                precalled_at = NULL
+          WHERE id = ANY($1::int[])`,
+        [calledEntries.map((entry: QueueEntryRow) => entry.id)],
       );
-      for (const entry of entries) {
-        await client.query(
-          `UPDATE queue_entries
-              SET status = 'waiting', assigned_room_id = NULL, called_at = NULL,
-                  precalled_at = NULL
-            WHERE id = $1`,
-          [entry.id],
-        );
-        await writeQueueHistory(client, {
+      await writeQueueHistories(
+        client,
+        (calledEntries as QueueEntryRow[]).map((entry) => ({
           entryId: entry.id,
           actorId,
           previousStatus: "called",
           newStatus: "waiting",
           action: "pause_room_requeue",
           metadata: { roomId, position: "top" },
-        });
-      }
+        })),
+      );
     }
     // The room-level pause itself isn't a queue_entries transition; the one
     // pause action maps to one QUEUE_ROOM_CHANGED broadcast (below) and one

@@ -538,6 +538,57 @@ describe("push channel", () => {
     expect(rows).toHaveLength(0);
   });
 
+  it("drops every unregistered token in one statement and keeps a re-registered one (H51)", async () => {
+    const userId = await createUser();
+    for (const name of ["a", "b", "c", "alive"])
+      await addPushToken(userId, `ExponentPushToken[${name}]`);
+    await enqueueOutbox(userId, "push", { subject: "s", body: "b" });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: { body?: string }) => {
+        if (url.endsWith("/getReceipts")) {
+          return Response.json({
+            data: Object.fromEntries(
+              ["t-a", "t-b", "t-c"].map((id) => [
+                id,
+                { status: "error", details: { error: "DeviceNotRegistered" } },
+              ]),
+            ),
+          });
+        }
+        const messages = JSON.parse(init?.body ?? "[]") as { to: string }[];
+        return Response.json({
+          data: messages.map((m) => {
+            const name = /\[(.*)\]/.exec(m.to)?.[1];
+            return name === "alive" ? { status: "ok" } : { status: "ok", id: `t-${name}` };
+          }),
+        });
+      }),
+    );
+    await drainOutboxOnce();
+    // "c" registers again after the send: its row changed, so the receipt must not delete it.
+    await pool.query(
+      `UPDATE push_tokens SET updated_at = updated_at + interval '1 minute' WHERE token = $1`,
+      ["ExponentPushToken[c]"],
+    );
+
+    const deletes: unknown[] = [];
+    const query = pool.query.bind(pool) as (...args: unknown[]) => unknown;
+    const spy = vi.spyOn(pool, "query").mockImplementation(((...args: unknown[]) => {
+      if (String(args[0]).includes("DELETE FROM push_tokens")) deletes.push(args[0]);
+      return query(...args);
+    }) as never);
+    await runReceiptJobs();
+    spy.mockRestore();
+
+    expect(deletes).toHaveLength(1);
+    const { rows } = await pool.query(
+      `SELECT token FROM push_tokens WHERE user_id = $1 ORDER BY token`,
+      [userId],
+    );
+    expect(rows.map((r) => r.token)).toEqual(["ExponentPushToken[alive]", "ExponentPushToken[c]"]);
+  });
+
   it("names the network failure in last_error without the token", async () => {
     const userId = await createUser();
     await addPushToken(userId, "ExponentPushToken[dns]");

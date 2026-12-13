@@ -1,6 +1,6 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
 import {
@@ -52,6 +52,25 @@ afterAll(async () => {
 const get = (url: string, userId?: number) =>
   app.inject({ method: "GET", url, headers: userId ? asUser(userId) : {} });
 describe("Native project read and scope (H18,H20,H46)", () => {
+  it("loads staff projects with a bounded number of queries", async () => {
+    const other = (await createRepoWithTeam()).repoId;
+    const { listReposForScope } = await import("../../src/modules/projects/service.js");
+    const querySpy = vi.spyOn(pool, "query");
+    try {
+      const projects = await listReposForScope({
+        fullAccess: true,
+        canEdit: true,
+        fixtureMarker: false,
+      } as Parameters<typeof listReposForScope>[0]);
+      expect(projects.map((project) => project.id)).toEqual(expect.arrayContaining([id, other]));
+      expect(projects.every((project) => project.canInspect && project.canEdit)).toBe(true);
+      expect(
+        querySpy.mock.calls.filter(([sql]) => String(sql).includes("FROM repos r JOIN editions")),
+      ).toHaveLength(1);
+    } finally {
+      querySpy.mockRestore();
+    }
+  });
   it("staff detail contains single roster, intended challenge and working answers", async () => {
     const detail = await get(`/api/repos/${id}`, reader);
     expect(detail.statusCode, detail.body).toBe(200);

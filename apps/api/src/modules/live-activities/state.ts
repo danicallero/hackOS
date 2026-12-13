@@ -12,7 +12,7 @@ import {
 import type { Language } from "@hackos/shared/locale";
 import { config } from "../../config.js";
 import { pool, type Queryable } from "../../db/pool.js";
-import { hasMyQueueItems, myQueueStatus } from "../queue/reads.js";
+import type { myQueueStatus } from "../queue/reads.js";
 import { readLeadMinutes } from "./settings.js";
 
 /**
@@ -66,12 +66,6 @@ export async function readJudgingWindow(db: Queryable = pool): Promise<JudgingWi
     startsAt: row?.schedule_start_at ?? null,
     endsAt: row?.schedule_end_at ?? null,
   };
-}
-
-/** Status rows for a participant, or [] when they have no queue entries at all (cheap pre-check). */
-export async function participantQueueStatuses(userId: number): Promise<QueueStatus[]> {
-  if (!(await hasMyQueueItems(userId))) return [];
-  return myQueueStatus(userId);
 }
 
 function calledRank(status: QueueStatus): number {

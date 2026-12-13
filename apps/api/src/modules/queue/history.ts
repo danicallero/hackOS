@@ -1,5 +1,5 @@
 import type { Queryable } from "../../db/pool.js";
-import { audit } from "../../lib/audit.js";
+import { audit, auditMany } from "../../lib/audit.js";
 
 /**
  * Every queue action writes exactly ONE queue_history row (plan/07
@@ -46,4 +46,51 @@ export async function writeQueueHistory(
       reason: params.reason ?? undefined,
     });
   }
+}
+
+/** Write one history and audit record per transition in a bounded pair of inserts. */
+export async function writeQueueHistories(
+  client: Queryable,
+  entries: readonly {
+    entryId: number;
+    actorId: number | null;
+    previousStatus: string;
+    newStatus: string;
+    action: string;
+    reason?: string | null;
+    metadata?: Record<string, unknown> | null;
+    audit?: false;
+  }[],
+): Promise<void> {
+  if (entries.length === 0) return;
+  await client.query(
+    `INSERT INTO queue_history
+       (queue_entry_id, actor_id, previous_status, new_status, action, reason, metadata)
+     SELECT entry_id, actor_id, previous_status, new_status, action, reason, metadata::jsonb
+       FROM unnest($1::int[], $2::int[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[])
+         AS t(entry_id, actor_id, previous_status, new_status, action, reason, metadata)`,
+    [
+      entries.map((entry) => entry.entryId),
+      entries.map((entry) => entry.actorId),
+      entries.map((entry) => entry.previousStatus),
+      entries.map((entry) => entry.newStatus),
+      entries.map((entry) => entry.action),
+      entries.map((entry) => entry.reason ?? null),
+      entries.map((entry) => (entry.metadata ? JSON.stringify(entry.metadata) : null)),
+    ],
+  );
+  await auditMany(
+    client,
+    entries
+      .filter((entry) => entry.audit !== false)
+      .map((entry) => ({
+        actorId: entry.actorId,
+        entityType: "queue_entry",
+        entityId: entry.entryId,
+        action: entry.action,
+        before: { status: entry.previousStatus },
+        after: { ...entry.metadata, status: entry.newStatus },
+        reason: entry.reason ?? undefined,
+      })),
+  );
 }

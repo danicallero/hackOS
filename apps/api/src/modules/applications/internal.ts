@@ -12,7 +12,7 @@ import { assertFixtureSubjectScope } from "../../lib/fixture-subject-scope.js";
 
 import { broadcast } from "../../lib/sse.js";
 
-import { applyRoleAssignmentRevokeRules } from "../identity/role-grants.js";
+import { applyRoleAssignmentRevokeRulesMany } from "../identity/role-grants.js";
 
 import { enqueueWalletSync } from "../logistics/wallet-sync.js";
 
@@ -178,46 +178,69 @@ export async function revokeApplicationGrantedRoles(
   applicationId: number,
   actorId: number | null,
 ): Promise<number> {
-  const { rows: grantRows } = await client.query(
-    `SELECT role_id FROM application_grants_roles WHERE application_id = $1`,
-    [applicationId],
-  );
-  const roleIds = grantRows.map((r) => r.role_id as number);
-  if (roleIds.length === 0) return 0;
+  return revokeApplicationGrantedRolesMany(client, [{ userId, applicationId }], actorId);
+}
 
-  const { rows: revoked } = await client.query(
-    `DELETE FROM user_roles
-     WHERE user_id = $1
-       AND role_id = ANY($2::int[])
-       AND source = 'application_confirmed'
-       AND event_key = (SELECT a.event_key FROM applications a WHERE a.id = $3)
-       AND NOT EXISTS (
-         SELECT 1
-           FROM application_responses other_response
-           JOIN applications other_app ON other_app.id = other_response.application_id
-           JOIN application_grants_roles other_grant
-             ON other_grant.application_id = other_response.application_id
-          WHERE other_response.user_id = $1
-            AND other_response.status = 'confirmed'
-            AND other_response.application_id <> $3
-            AND other_app.event_key = user_roles.event_key
-            AND other_grant.role_id = user_roles.role_id
-       )
-     RETURNING role_id`,
-    [userId, roleIds, applicationId],
+/**
+ * Batched form of revokeApplicationGrantedRoles for lifecycle sweeps. Callers
+ * hold the role-graph lock and the owners' user locks, so one DELETE replaces
+ * a statement per response; the revoke-rule cascade then runs only for the
+ * roles that have an enabled revoke rule, in the order they were revoked.
+ */
+export async function revokeApplicationGrantedRolesMany(
+  client: pg.PoolClient,
+  items: ReadonlyArray<{ userId: number; applicationId: number }>,
+  actorId: number | null,
+): Promise<number> {
+  if (items.length === 0) return 0;
+  const { rows: revoked } = await client.query<{ user_id: number; role_id: number }>(
+    `DELETE FROM user_roles ur
+      USING unnest($1::int[], $2::int[]) AS target(user_id, application_id)
+       JOIN applications app ON app.id = target.application_id
+       JOIN application_grants_roles granted ON granted.application_id = target.application_id
+      WHERE ur.user_id = target.user_id
+        AND ur.role_id = granted.role_id
+        AND ur.source = 'application_confirmed'
+        AND ur.event_key = app.event_key
+        AND NOT EXISTS (
+          SELECT 1
+            FROM application_responses other_response
+            JOIN applications other_app ON other_app.id = other_response.application_id
+            JOIN application_grants_roles other_grant
+              ON other_grant.application_id = other_response.application_id
+           WHERE other_response.user_id = target.user_id
+             AND other_response.status = 'confirmed'
+             AND other_response.application_id <> target.application_id
+             AND other_app.event_key = ur.event_key
+             AND other_grant.role_id = ur.role_id
+        )
+     RETURNING ur.user_id, ur.role_id`,
+    [items.map((item) => item.userId), items.map((item) => item.applicationId)],
   );
-  for (const row of revoked as { role_id: number }[]) {
-    await applyRoleAssignmentRevokeRules(client, userId, row.role_id, actorId);
-  }
+  if (revoked.length === 0) return 0;
+  const { rows: ruled } = await client.query<{ source_role_id: number }>(
+    `SELECT DISTINCT source_role_id FROM role_grant_rules
+      WHERE source_role_id = ANY($1::int[]) AND action = 'revoke' AND enabled = true
+        AND enterprise_id IS NULL`,
+    [[...new Set(revoked.map((row) => row.role_id))]],
+  );
+  const cascading = new Set(ruled.map((row) => row.source_role_id));
+  await applyRoleAssignmentRevokeRulesMany(
+    client,
+    revoked
+      .filter((row) => cascading.has(row.role_id))
+      .map((row) => ({ userId: row.user_id, removedRoleId: row.role_id })),
+    actorId,
+  );
   await auditMany(
     client,
-    (revoked as { role_id: number }[]).map((row) => ({
+    revoked.map((row) => ({
       actorId,
       entityType: "role",
       entityId: row.role_id,
       action: "remove_user",
       source: "system",
-      before: { userId },
+      before: { userId: row.user_id },
       reason: "application spot lost",
     })),
   );

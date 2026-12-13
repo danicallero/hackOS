@@ -78,7 +78,10 @@ describe("batch fixture helpers match their per-item counterparts", () => {
     ]);
 
     const ids = [realEntry, fixtureEntry, mismatchEntry, 999_999];
+    const querySpy = vi.spyOn(pool, "query");
     const batch = await queueEntryFixtureMarkers(pool, ids);
+    expect(querySpy.mock.calls.length).toBeLessThanOrEqual(5);
+    querySpy.mockRestore();
     for (const id of ids) {
       expect(batch.get(id)).toBe(await queueFixtureMarker(pool, "entry", id));
     }

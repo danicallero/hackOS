@@ -152,15 +152,15 @@ interface TicketOutcome {
   delivered?: true;
   error?: string;
   receipt?: PushReceiptJob["tickets"][number];
+  staleToken?: string;
 }
 
 /** Per-token outcome: drops stale tokens and keeps the ticket whose receipt still needs checking. */
-async function settleTicket(
-  db: Queryable,
+function settleTicket(
   row: PushTokenRow,
   ticket: ExpoTicket | undefined,
   category: string | undefined,
-): Promise<TicketOutcome> {
+): TicketOutcome {
   const platform = row.platform ?? "unknown";
   if (!ticket) {
     if (config.logExpoPushTickets) console.warn("Expo push ticket missing", { category, platform });
@@ -173,16 +173,15 @@ async function settleTicket(
       : undefined;
     return { delivered: true, receipt };
   }
-  return settleFailedTicket(db, row, ticket, platform, category);
+  return settleFailedTicket(row, ticket, platform, category);
 }
 
-async function settleFailedTicket(
-  db: Queryable,
+function settleFailedTicket(
   row: PushTokenRow,
   ticket: ExpoTicket,
   platform: string,
   category: string | undefined,
-): Promise<TicketOutcome> {
+): TicketOutcome {
   const errorCode = ticket.details?.error ?? "provider_error";
   if (config.logExpoPushTickets)
     console.warn("Expo push ticket failed", {
@@ -192,8 +191,7 @@ async function settleFailedTicket(
       ...(ticket.id ? { ticketId: ticket.id } : {}),
     });
   if (errorCode !== "DeviceNotRegistered") return { error: errorCode };
-  await db.query(`DELETE FROM push_tokens WHERE token = $1`, [row.token]);
-  return {};
+  return { staleToken: row.token };
 }
 
 async function settleTickets(
@@ -205,12 +203,16 @@ async function settleTickets(
   let firstError: string | undefined;
   let delivered = 0;
   const receiptTickets: PushReceiptJob["tickets"] = [];
+  const staleTokens: string[] = [];
   for (const [i, row] of rows.entries()) {
-    const outcome = await settleTicket(db, row, tickets[i], category);
+    const outcome = settleTicket(row, tickets[i], category);
     if (outcome.delivered) delivered += 1;
     if (outcome.receipt) receiptTickets.push(outcome.receipt);
+    if (outcome.staleToken) staleTokens.push(outcome.staleToken);
     firstError ??= outcome.error;
   }
+  if (staleTokens.length > 0)
+    await db.query(`DELETE FROM push_tokens WHERE token = ANY($1::text[])`, [staleTokens]);
   return { delivered, firstError, receiptTickets };
 }
 

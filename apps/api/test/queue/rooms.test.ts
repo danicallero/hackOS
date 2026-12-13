@@ -835,6 +835,22 @@ describe("enqueue a challenge (H29 admin)", () => {
     });
     expect(cleared.statusCode).toBe(200);
     expect(cleared.json()).toEqual({ cleared: 3 });
+    const clearedHistory = await pool.query(
+      `SELECT queue_entry_id, previous_status, new_status FROM queue_history
+        WHERE action = 'queue_clear' ORDER BY queue_entry_id`,
+    );
+    expect(clearedHistory.rows).toHaveLength(3);
+    expect(
+      clearedHistory.rows.every(
+        (row) => row.previous_status === "waiting" && row.new_status === "cancelled",
+      ),
+    ).toBe(true);
+    const clearedAudits = await pool.query(
+      `SELECT entity_id FROM audit_log WHERE entity_type = 'queue_entry' AND action = 'queue_clear' ORDER BY entity_id::int`,
+    );
+    expect(clearedAudits.rows.map((row) => Number(row.entity_id))).toEqual(
+      clearedHistory.rows.map((row) => row.queue_entry_id),
+    );
     expect(
       (await pool.query(`SELECT count(*)::int AS n FROM queue_entries WHERE status = 'waiting'`))
         .rows[0].n,

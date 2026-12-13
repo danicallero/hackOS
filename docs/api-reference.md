@@ -111,8 +111,9 @@ the redeemed account and timestamp for used invitations, and the
 hierarchical role model is a global reorderable role hierarchy with a tri-state
 (ALLOW/DENY/INHERIT) per capability, resolved over each user's own assigned
 roles, plus the `ADMIN_ALL` wildcard's "at least one active holder" invariant
-(`role-authority.ts`, replacing the retired `permission-graph.ts`). Account
-removal (H54) branches to hard
+(`role-authority.ts`, replacing the retired `permission-graph.ts`). Role catalog reads
+load capabilities and members in batches while keeping edition and active-account
+filters. Account removal (H54) branches to hard
 delete or irreversible migration to a random `anonymous_participants` subject
 depending on canonical accreditation. Legacy door/activity/badge references
 without accreditation are integrity warnings, not an automatic retention rule.

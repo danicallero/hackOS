@@ -1473,6 +1473,33 @@ describe("pause / resume (H35)", () => {
     // arrival order preserved: e2 (longest called) above e3, both above e4
     expect(e2.position).toBeLessThan(e3.position);
     expect(e3.position).toBeLessThan(e4.position);
+    const { pool } = await import("../../src/db/pool.js");
+    const requeued = [repos[1], repos[2]];
+    const history = await pool.query(
+      `SELECT queue_entry_id, previous_status, new_status, metadata FROM queue_history
+        WHERE queue_entry_id = ANY($1::int[]) AND action = 'pause_room_requeue' ORDER BY queue_entry_id`,
+      [requeued],
+    );
+    expect(history.rows).toEqual(
+      requeued.map((entryId) => ({
+        queue_entry_id: entryId,
+        previous_status: "called",
+        new_status: "waiting",
+        metadata: { roomId, position: "top" },
+      })),
+    );
+    const auditRows = await pool.query(
+      `SELECT entity_id, before, after FROM audit_log
+        WHERE entity_type = 'queue_entry' AND entity_id = ANY($1::text[]) AND action = 'pause_room_requeue' ORDER BY entity_id::int`,
+      [requeued.map(String)],
+    );
+    expect(auditRows.rows).toEqual(
+      requeued.map((entryId) => ({
+        entity_id: String(entryId),
+        before: { status: "called" },
+        after: { status: "waiting", roomId, position: "top" },
+      })),
+    );
 
     // pump/call_next won't call for a paused room
     const paused = await call();

@@ -37,29 +37,20 @@ async function wouldCreateRoleImplicationCycle(
   targetRoleId: number,
   excludeRuleId: number | null = null,
 ): Promise<boolean> {
-  if (sourceRoleId === targetRoleId) return true;
-  const visited = new Set<number>([targetRoleId]);
-  let frontier = [targetRoleId];
-  while (frontier.length > 0) {
-    const { rows } = await client.query(
-      `SELECT role_id FROM role_grant_rules
-        WHERE source_role_id = ANY($1::int[]) AND action = 'grant'
-          AND enterprise_id IS NULL
-          AND ($2::int IS NULL OR id <> $2)`,
-      [frontier, excludeRuleId],
-    );
-    const next: number[] = [];
-    for (const row of rows as { role_id: number }[]) {
-      const roleId = Number(row.role_id);
-      if (roleId === sourceRoleId) return true;
-      if (!visited.has(roleId)) {
-        visited.add(roleId);
-        next.push(roleId);
-      }
-    }
-    frontier = next;
-  }
-  return false;
+  const { rows } = await client.query<{ found: boolean }>(
+    `WITH RECURSIVE reachable(role_id) AS (
+       SELECT $2::int
+       UNION
+       SELECT rule.role_id
+         FROM role_grant_rules rule
+         JOIN reachable ON rule.source_role_id = reachable.role_id
+        WHERE rule.action = 'grant' AND rule.enterprise_id IS NULL
+          AND ($3::int IS NULL OR rule.id <> $3)
+     )
+     SELECT EXISTS(SELECT 1 FROM reachable WHERE role_id = $1) AS found`,
+    [sourceRoleId, targetRoleId, excludeRuleId],
+  );
+  return rows[0]?.found === true;
 }
 
 /**

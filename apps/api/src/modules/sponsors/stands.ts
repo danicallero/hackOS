@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type pg from "pg";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
-import { audit } from "../../lib/audit.js";
+import { audit, auditMany } from "../../lib/audit.js";
 import { AppError, ConflictError, NotFoundError } from "../../lib/errors.js";
 import { assertFixtureEnterpriseScope } from "../../lib/fixture-queue-scope.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
@@ -469,27 +469,52 @@ export async function generateMissingQrTags(
       [locked.map((row) => row.id)],
     );
     const covered = new Set(withQr.map((row) => Number(row.enterprise_id)));
-    const created: { enterpriseId: number; name: string; tag: StandTag }[] = [];
-    for (const enterprise of locked) {
-      const enterpriseId = Number(enterprise.id);
-      if (covered.has(enterpriseId)) continue;
-      const code = newQrToken();
-      await assertCodeFree(db, code);
-      const { rows } = await db.query(
-        `INSERT INTO sponsor_stand_tags (enterprise_id, kind, code)
-         VALUES ($1, 'qr', $2) RETURNING ${TAG_COLUMNS}`,
-        [enterpriseId, code],
-      );
-      const tag = toTag(rows[0]);
-      await audit(db, {
+    const missing = locked.filter((enterprise) => !covered.has(Number(enterprise.id)));
+    if (!missing.length) return { created: [] };
+    const codes = missing.map(() => newQrToken());
+    const { rows: tickets } = await db.query<{ token: string }>(
+      `SELECT token FROM tickets WHERE token = ANY($1::text[])`,
+      [codes],
+    );
+    const { rows: existingTags } = await db.query<{ code: string }>(
+      `SELECT code FROM sponsor_stand_tags WHERE code = ANY($1::text[]) FOR UPDATE`,
+      [codes],
+    );
+    const ticketCodes = new Set(tickets.map((row) => row.token));
+    const tagCodes = new Set(existingTags.map((row) => row.code));
+    const seen = new Set<string>();
+    for (const code of codes) {
+      const usedBy = ticketCodes.has(code)
+        ? "ticket"
+        : tagCodes.has(code) || seen.has(code)
+          ? "stand"
+          : null;
+      if (usedBy)
+        throw new ConflictError(IN_USE_MESSAGE[usedBy], { code: "stand_tag_in_use", usedBy });
+      seen.add(code);
+    }
+    const { rows: tags } = await db.query(
+      `INSERT INTO sponsor_stand_tags (enterprise_id, kind, code)
+       SELECT enterprise_id, 'qr', code FROM unnest($1::int[], $2::text[]) AS t(enterprise_id, code)
+       RETURNING enterprise_id, ${TAG_COLUMNS}`,
+      [missing.map((enterprise) => enterprise.id), codes],
+    );
+    const byEnterprise = new Map(tags.map((tag) => [Number(tag.enterprise_id), toTag(tag)]));
+    const created = missing.map((enterprise) => ({
+      enterpriseId: Number(enterprise.id),
+      name: String(enterprise.name),
+      tag: byEnterprise.get(Number(enterprise.id)) as StandTag,
+    }));
+    await auditMany(
+      db,
+      created.map(({ enterpriseId, tag }) => ({
         actorId,
         entityType: "enterprise",
         entityId: enterpriseId,
         action: "stand_tag.added",
         after: { tagId: tag.id, kind: tag.kind, bulk: true },
-      });
-      created.push({ enterpriseId, name: String(enterprise.name), tag });
-    }
+      })),
+    );
     return { created };
   });
 }

@@ -1,5 +1,6 @@
 import "./env.js";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import pg from "pg";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { createRole, createUser } from "../helpers.js";
 import { getMailpitMessage, mailpitRecipient, waitForMailpit } from "./mailpit-helpers.js";
@@ -80,6 +81,33 @@ async function remindedAt(scheduleId: number): Promise<Date | null> {
 }
 
 describe("schedule reminders (H51, issue #80)", () => {
+  it("handles several activities with one audience and notification batch", async () => {
+    const { runScheduleRemindersOnce } = await import(
+      "../../src/modules/notifications/schedule-reminders.js"
+    );
+    const first = await createScheduleItem(new Date(Date.now() + 10 * 60_000), "meal");
+    const second = await createScheduleItem(new Date(Date.now() + 15 * 60_000), "meal");
+    const user = await createUser();
+    await optInKind(user, "meal");
+    await setReminderChannels(user, ["push"]);
+    const querySpy = vi.spyOn(pg.Client.prototype, "query");
+    try {
+      expect(await runScheduleRemindersOnce()).toMatchObject({ reminded: 2, notified: 2 });
+      expect(await outboxCount(first)).toBe(1);
+      expect(await outboxCount(second)).toBe(1);
+      expect(
+        querySpy.mock.calls.filter(([query]) => String(query).includes("WITH due AS")),
+      ).toHaveLength(1);
+      expect(
+        querySpy.mock.calls.filter(([query]) =>
+          String(query).includes("UPDATE schedule SET reminded_at"),
+        ),
+      ).toHaveLength(1);
+    } finally {
+      querySpy.mockRestore();
+    }
+  });
+
   it("due: opted-in user gets exactly one reminder on the channels the shared reminder config chose", async () => {
     const { runScheduleRemindersOnce } = await import(
       "../../src/modules/notifications/schedule-reminders.js"

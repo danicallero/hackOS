@@ -7,7 +7,7 @@ import { ForbiddenError } from "../../lib/errors.js";
 import type { StatisticsConfig } from "../applications/schemas.js";
 import type { ApplicationRow } from "../applications/service.js";
 import {
-  applicationStats,
+  applicationStatsMany,
   fieldPanelKey,
   participantStatusCondition,
   resolveStatisticsPanelDecisions,
@@ -429,15 +429,24 @@ async function aggregateUserDistribution(
   participantFilter: StatisticsParticipantFilter = "confirmed",
   participantFilters: ReadonlyMap<number, StatisticsParticipantFilter> = new Map(),
 ): Promise<Array<Record<string, unknown>>> {
-  const applicationBranches = applicationIds.map((applicationId, index) => {
-    const filter = participantFilters.get(applicationId) ?? participantFilter;
+  const idsByFilter = new Map<string, number[]>();
+  for (const applicationId of applicationIds) {
+    const condition = participantStatusCondition(
+      participantFilters.get(applicationId) ?? participantFilter,
+    );
+    idsByFilter.set(condition, [...(idsByFilter.get(condition) ?? []), applicationId]);
+  }
+  const queryValues: unknown[] = [];
+  const applicationBranches = [...idsByFilter].map(([condition, ids]) => {
+    queryValues.push(ids);
     return `SELECT DISTINCT r.user_id
          FROM application_responses r
          JOIN users u ON u.id = r.user_id
-        WHERE r.application_id = $${index + 1} AND ${participantStatusCondition(filter)}
+        WHERE r.application_id = ANY($${queryValues.length}::int[]) AND ${condition}
           AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false`;
   });
-  const roleIdsParameter = applicationIds.length + 1;
+  queryValues.push(roleIds);
+  const roleIdsParameter = queryValues.length;
   const applicationUnion = applicationBranches.length
     ? `${applicationBranches.join("\n       UNION\n       ")}\n       UNION\n       `
     : "";
@@ -451,7 +460,6 @@ async function aggregateUserDistribution(
           AND (ur.event_key IS NULL OR ur.event_key = current_edition())
           AND u.account_state = 'active' AND u.anonymized_at IS NULL AND u.is_test_account = false
      )`;
-  const queryValues = [...applicationIds, roleIds];
   if (dimension === "shirt") {
     const { rows } = await pool.query(
       `${scopeUsers}
@@ -614,16 +622,12 @@ export async function queryStatistics(
       (scope) => [scope.id, requestedParticipantFilters[scope.key] ?? participantFilter] as const,
     ),
   );
-  const snapshots = await Promise.all(
-    applicationScopes.map((scope) =>
-      applicationStats(
-        scope.id,
-        undefined,
-        new Set(scope.panelKeys),
-        participantFiltersByApplication.get(scope.id) ?? participantFilter,
-        participantFiltersByApplication.get(scope.id) ?? participantFilter,
-      ),
-    ),
+  const snapshots = await applicationStatsMany(
+    applicationScopes.map((scope) => ({
+      application: scope.application,
+      allowedPanels: new Set(scope.panelKeys),
+      participantFilter: participantFiltersByApplication.get(scope.id) ?? participantFilter,
+    })),
   );
   const result = mergeApplicationSnapshots(snapshots);
 

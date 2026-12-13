@@ -1,7 +1,7 @@
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { PoolClient } from "pg";
 import { pool, withTransaction } from "../../db/pool.js";
-import { audit } from "../../lib/audit.js";
+import { audit, auditMany } from "../../lib/audit.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { runWithRequestContext } from "../../lib/request-context.js";
 import {
@@ -319,18 +319,38 @@ export async function recordCommits(
   );
 }
 
-export async function recordPull(
+export async function recordPulls(
   db: Pick<PoolClient, "query">,
   repoId: number,
-  pull: GithubPull,
+  pulls: GithubPull[],
 ): Promise<void> {
+  if (!pulls.length) return;
+  const byNumber = new Map<number, GithubPull>();
+  for (const pull of pulls) {
+    const first = byNumber.get(pull.number);
+    byNumber.set(pull.number, first ? { ...pull, openedAt: first.openedAt } : pull);
+  }
+  const distinct = [...byNumber.values()];
   await db.query(
     `INSERT INTO github_pull_requests (repo_id, number, author_login, state, merged_at, opened_at)
-     VALUES ($1, $2, $3, $4, $5, $6)
+     SELECT $1, number, login, state, merged_at, opened_at
+       FROM unnest($2::int[], $3::text[], $4::text[], $5::timestamptz[], $6::timestamptz[])
+         AS p(number, login, state, merged_at, opened_at)
      ON CONFLICT (repo_id, number) DO UPDATE SET state = EXCLUDED.state,
        merged_at = EXCLUDED.merged_at, author_login = EXCLUDED.author_login`,
-    [repoId, pull.number, pull.login, pull.state, pull.mergedAt, pull.openedAt],
+    [
+      repoId,
+      distinct.map((p) => p.number),
+      distinct.map((p) => p.login),
+      distinct.map((p) => p.state),
+      distinct.map((p) => p.mergedAt),
+      distinct.map((p) => p.openedAt),
+    ],
   );
+}
+
+export async function recordPull(db: Pick<PoolClient, "query">, repoId: number, pull: GithubPull) {
+  await recordPulls(db, repoId, [pull]);
 }
 
 /** Seeds history from before the link; the webhook keeps it current afterwards. */
@@ -359,7 +379,7 @@ export async function backfill(repoId: number): Promise<void> {
     );
     if (!current.rowCount) return;
     await recordCommits(client, repoId, commits);
-    for (const pull of pulls) await recordPull(client, repoId, pull);
+    await recordPulls(client, repoId, pulls);
   });
 }
 
@@ -385,12 +405,46 @@ export async function removeInstallation(installationId: number): Promise<void> 
           FOR UPDATE OF r`,
       [installationId],
     );
-    for (const row of rows)
-      await removeLinkInTransaction(client, row.repo_id, {
-        actorId: null,
-        keepUrl: row.submitted || row.closed,
-        keepActivity: row.closed,
+    if (rows.length > 0) {
+      const { rows: removed } = await client.query<{ repo_id: number; full_name: string }>(
+        `DELETE FROM github_repo_links WHERE repo_id = ANY($1::int[]) RETURNING repo_id, full_name`,
+        [rows.map((row) => row.repo_id)],
+      );
+      const flags = new Map(rows.map((row) => [Number(row.repo_id), row]));
+      const clearUrl = removed.filter((link) => {
+        const flag = flags.get(Number(link.repo_id));
+        return flag && !flag.submitted && !flag.closed;
       });
+      if (clearUrl.length > 0)
+        await client.query(
+          `UPDATE repos r SET github_url = NULL
+             FROM unnest($1::int[], $2::text[]) AS l(repo_id, full_name)
+            WHERE r.id = l.repo_id AND r.github_url = 'https://github.com/' || l.full_name`,
+          [clearUrl.map((l) => l.repo_id), clearUrl.map((l) => l.full_name)],
+        );
+      const clearActivity = removed
+        .filter((link) => !flags.get(Number(link.repo_id))?.closed)
+        .map((link) => link.repo_id);
+      if (clearActivity.length > 0) {
+        await client.query(`DELETE FROM github_commits WHERE repo_id = ANY($1::int[])`, [
+          clearActivity,
+        ]);
+        await client.query(`DELETE FROM github_pull_requests WHERE repo_id = ANY($1::int[])`, [
+          clearActivity,
+        ]);
+      }
+      await auditMany(
+        client,
+        removed.map((link) => ({
+          actorId: null,
+          entityType: "project_github_link",
+          entityId: link.repo_id,
+          action: "unlink",
+          before: { fullName: link.full_name },
+          source: "system" as const,
+        })),
+      );
+    }
     await client.query(`DELETE FROM github_user_installations WHERE installation_id = $1`, [
       installationId,
     ]);

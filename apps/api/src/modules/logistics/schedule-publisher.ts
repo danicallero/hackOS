@@ -1,6 +1,6 @@
 import { config } from "../../config.js";
 import { withTransaction } from "../../db/pool.js";
-import { audit } from "../../lib/audit.js";
+import { auditMany } from "../../lib/audit.js";
 import { isScopedEditionClosed } from "../../lib/edition.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
 import { emitScheduleChanged, revealDueScheduleItems } from "./schedule.js";
@@ -21,16 +21,17 @@ export async function runScheduleVisibilityPublisherOnce(): Promise<{ published:
     // A closed edition is read-only: nothing is revealed in it (multi-edition plan §3).
     if (await isScopedEditionClosed(client)) return [];
     const ids = await revealDueScheduleItems(client);
-    for (const id of ids) {
-      await audit(client, {
+    await auditMany(
+      client,
+      ids.map((id) => ({
         actorId: null,
         source: "system",
         entityType: "schedule",
         entityId: id,
         action: "scheduled_reveal",
         after: { visibility: "shown" },
-      });
-    }
+      })),
+    );
     return ids;
   });
   if (published.length > 0) {

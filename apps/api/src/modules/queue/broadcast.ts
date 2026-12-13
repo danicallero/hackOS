@@ -7,7 +7,7 @@ import {
   inspectFixtureRoomScopes,
 } from "../../lib/fixture-queue-scope.js";
 import { broadcast } from "../../lib/sse.js";
-import { queueGroupFixtureMarker } from "./fixture-scope.js";
+import { queueGroupFixtureMarker, queueGroupFixtureMarkers } from "./fixture-scope.js";
 
 /** Queue resources whose marker determines the operator SSE topic. */
 export type QueueBroadcastResource = "challenge" | "entry" | "queueGroup" | "room";
@@ -124,18 +124,18 @@ async function groupMarkerOrNull(db: Queryable, queueGroupId: number): Promise<b
 }
 
 async function resolveGroupMarkers(db: Queryable, rows: EntryMarkerRow[]) {
-  const groupMarkers = new Map<number, boolean | null>();
-  for (const row of rows) {
-    const groupId = Number(row.queue_group_id);
-    if (!groupMarkers.has(groupId)) groupMarkers.set(groupId, await groupMarkerOrNull(db, groupId));
+  const groupIds = [...new Set(rows.map((row) => Number(row.queue_group_id)))];
+  try {
+    return await queueGroupFixtureMarkers(db, groupIds);
+  } catch (err) {
+    failClosed(err, "queue groups");
+    return new Map<number, boolean | null>(groupIds.map((id) => [id, null]));
   }
-  return groupMarkers;
 }
 
 /**
  * Set-based `queueFixtureMarker(db, "entry", id)` with identical fail-closed
- * semantics: one query for the entries, one marker resolution per distinct
- * queue group, and one batch lookup for assigned rooms. Every requested id is
+ * semantics: one query for the entries, one batched group resolution, and one batch lookup for assigned rooms. Every requested id is
  * present in the result.
  */
 export async function queueEntryFixtureMarkers(
