@@ -33,6 +33,7 @@ import {
   findEnterpriseInviteLink,
   registerEnterpriseInviteLinkRoutes,
 } from "./enterprise-invite-links.js";
+import { registerInviteDirectoryRoute } from "./invite-directory.js";
 import {
   inviteClaimUrl,
   inviteLinkIsExpired,
@@ -612,6 +613,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
 
   registerEnterpriseInviteLinkRoutes(app);
   registerUserInviteLinkRoutes(app);
+  registerInviteDirectoryRoute(app);
 
   // ── create (H10; H9/H43 use kind=sponsor + enterpriseId) ─────────────────
 

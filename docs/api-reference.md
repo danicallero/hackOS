@@ -108,7 +108,9 @@ all existing sessions and creates a replacement for the browser making the
 request; the password and its hash are never included in audit data. Email
 invitation listing retains terminal expired, used, and withdrawn records, including
 the redeemed account and timestamp for used invitations (`GET /api/invites`
-returns a plain array without `limit`, `{ items, total }` with `limit`/`offset`), and the
+returns a plain array without `limit`, `{ items, total }` with `limit`/`offset`;
+`GET /api/invites/directory` pages emails and reusable links together with
+`status`, `q`, `sort`/`dir` and per-status `counts`), and the
 hierarchical role model is a global reorderable role hierarchy with a tri-state
 (ALLOW/DENY/INHERIT) per capability, resolved over each user's own assigned
 roles, plus the `ADMIN_ALL` wildcard's "at least one active holder" invariant
