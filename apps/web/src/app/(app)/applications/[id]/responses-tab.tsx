@@ -1217,7 +1217,8 @@ export function ResponsesTab({
             ),
           )
         }
-        serverSort={{ sort, onSortChange: setSort }}
+        sort={sort}
+        onSortChange={setSort}
         selectionMenu={
           <ScoreSelection
             findMatches={findScoreMatches}
