@@ -90,8 +90,12 @@ beforeEach(() => {
         return { template: [], sections: [] };
       case "/api/presence/timeline/2":
         return { windows: [], signals: [], conflicts: [], activities: [] };
-      case "/api/invites":
-        return { items: [], total: 0 };
+      case "/api/invites/directory":
+        return {
+          items: [],
+          total: 0,
+          counts: { all: 0, active: 0, expired: 0, used: 0, withdrawn: 0, exhausted: 0 },
+        };
       case "/api/helpdesk/topics":
         return { topics: [] };
       case "/api/helpdesk/challenges":
@@ -154,11 +158,7 @@ describe("settled requests across screen remounts (#1503)", () => {
       () => <PermissionsTab user={user} onChanged={noop} />,
       ["/api/users/2/enterprises", "/api/enterprises"],
     ],
-    [
-      "invitations",
-      () => <InvitationsScreen />,
-      ["/api/invites", "/api/invites/user-links", "/api/invites/enterprise-links"],
-    ],
+    ["invitations", () => <InvitationsScreen />, ["/api/invites/directory"]],
     [
       "invitation composer",
       () => <InvitationsScreen />,

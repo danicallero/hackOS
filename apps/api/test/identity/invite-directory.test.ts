@@ -215,6 +215,17 @@ describe("GET /api/invites/directory", () => {
     expect(wildcard.total).toBe(0);
   });
 
+  it("finds a match that sits beyond the first page of the whole list", async () => {
+    const admin = await createUserWithCapabilities([CAPABILITIES.INVITES_MANAGE]);
+    for (let i = 0; i < 30; i += 1) await email(`filler${i}@example.com`, i + 1);
+    await email("needle@elsewhere.test", 500);
+    const firstPage = await list(admin, "limit=10");
+    expect(firstPage.items.some((i) => i.email === "needle@elsewhere.test")).toBe(false);
+    const found = await list(admin, "limit=10&q=needle");
+    expect(found.items.map((i) => i.email)).toEqual(["needle@elsewhere.test"]);
+    expect(found.total).toBe(1);
+  });
+
   it("sorts by created, recipient, status and expires in both directions", async () => {
     await seed();
     const admin = await createUserWithCapabilities([CAPABILITIES.INVITES_MANAGE]);
