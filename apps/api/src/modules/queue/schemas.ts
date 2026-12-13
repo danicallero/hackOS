@@ -109,11 +109,21 @@ export const reviewLeaseBody = z.object({
 
 export const searchQuery = z.object({ q: z.string().min(1) });
 
+export const REVIEW_SORT_KEYS = ["challenge", "room", "project", "status", "nota"] as const;
+export type ReviewSortKey = (typeof REVIEW_SORT_KEYS)[number];
+
+const REVIEW_SORT_TERM = `(?:${REVIEW_SORT_KEYS.join("|")}):(?:asc|desc)`;
+const REVIEW_SORT_PATTERN = new RegExp(`^${REVIEW_SORT_TERM}(?:,${REVIEW_SORT_TERM}){0,4}$`);
+
 /** GET /api/queue/reviews(.csv) filters — sponsor-scoping happens server-side. */
 export const reviewsQuery = z.object({
   challengeId: positiveInt.optional(),
   roomId: positiveInt.optional(),
+  queueGroupId: positiveInt.optional(),
+  judgeId: positiveInt.optional(),
   status: z.enum(["draft", "submitted", "none"]).optional(),
+  q: z.string().trim().min(1).max(200).optional(),
+  sort: z.string().regex(REVIEW_SORT_PATTERN).optional(),
 });
 
 export const reviewsPageQuery = reviewsQuery.extend(optionalPageQuery);

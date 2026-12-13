@@ -197,7 +197,15 @@ complete list of member challenges that project applied to, so the queue name
 and application context are both visible without duplicating the review.
 `GET /api/queue/reviews` returns every row without `limit`; with `limit` (1-200)
 and `offset` it returns one page ordered by queue name, project and entry, plus
-`total` for the filtered set. The CSV export is never paged.
+`total` for the filtered set and `counts` (`submitted`, `draft`, `none`) for the
+rows matching every filter except `status`. Filters are `queueGroupId`,
+`challengeId`, `roomId`, `judgeId`, `status` and `q` (accent-insensitive words
+over queue, challenges, project, room and judges); `sort` takes comma-separated
+`key:asc|desc` terms (`challenge`, `room`, `project`, `status`, `nota`).
+`GET /api/queue/reviews/facets` lists the queues, challenges, rooms and judges
+available as filter choices inside the caller's scope. The CSV export is never
+paged and honours the same filters and `sort`. The web screen requests one page
+at a time (H46).
 
 ### Room assignment
 
