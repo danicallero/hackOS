@@ -183,6 +183,21 @@ describe("roster filters, sort and counts", () => {
     expect(seen).toEqual(["Alba", "Berta", "Carla"]);
   });
 
+  it("finds a search match that sits beyond the first page", async () => {
+    await seedRoster();
+    for (let i = 0; i < 6; i++) {
+      const id = await createUser({ name: `Filler${i}` });
+      await pool.query(`UPDATE users SET surname = 'Aaa${i}' WHERE id = $1`, [id]);
+      await admitParticipant(id);
+    }
+    const firstPage = (await get("/api/certificates/participants?limit=3&status=all")).json();
+    expect(firstPage.items.map((p: { name: string }) => p.name)).not.toContain("Dana");
+    const found = (await get("/api/certificates/participants?limit=3&status=all&q=wolf")).json();
+    expect(names({ json: () => found })).toEqual(["Dana"]);
+    expect(found.total).toBe(1);
+    expect(found.counts.all).toBe(1);
+  });
+
   it("rejects an unknown status or sort", async () => {
     expect((await get("/api/certificates/participants?status=nope")).statusCode).toBe(400);
     expect((await get("/api/certificates/participants?sort=nope")).statusCode).toBe(400);
@@ -262,7 +277,7 @@ describe("issued register", () => {
       "Guest 2",
       "Guest 1",
     ]);
-    expect((await get(`${url}?limit=10&q=guest 3`)).json().items).toHaveLength(1);
+    expect((await get(`${url}?limit=2&q=G%C3%9AEST`)).json().total).toBe(5);
     expect((await get(`${url}?limit=10&q=speaker%20talk`)).json().total).toBe(5);
     expect((await get(`${url}?limit=10&q=nobody`)).json().total).toBe(0);
     expect((await get(`${url}?limit=10&guestsOnly=true`)).json().total).toBe(5);
