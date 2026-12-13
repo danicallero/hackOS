@@ -251,6 +251,8 @@ wave re-activates the latest wave that still has pending decisions, and starts a
 to the active wave if none is given. Single-form statistics include pending acceptances,
 rejections and waitlist decisions by wave in the overview, alongside the full status totals.
 
+**Certificate lists (H53).** `GET /api/certificates/participants` and `/issued` filter (`q`, `status`, `universityId`/`guestsOnly`) and sort (`sort`, `dir`) on the server; with `limit` the participants roster also returns `total`, per-status `counts` and the `universities` list. Without `limit` the response is unchanged.
+
 **Paged response list (H13).** `GET /api/applications/:id/responses` returns every
 matching response unless `limit` (1-200) is sent; then it returns that page by `offset`,
 ordered by id, plus `total` for the same `status`/`search` filters. The web review tab

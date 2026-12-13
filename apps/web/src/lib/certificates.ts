@@ -1,5 +1,5 @@
+import type { SortKey } from "@/components/common/data-table";
 import { api, apiDownload } from "@/lib/api";
-import { loadAllPages } from "@/lib/load-all-pages";
 import type { Language } from "@/lib/types";
 
 type CertificateVariant = "participation" | "hours" | "activities";
@@ -61,6 +61,45 @@ export interface CertificateParticipant {
   eligibility: CertificateEligibility;
 }
 
+export type ParticipantStatus = "review" | "approved" | "participated" | "all";
+
+export interface ParticipantQuery {
+  q?: string;
+  universityId?: number;
+  status: ParticipantStatus;
+  sort: SortKey[];
+  limit: number;
+  offset: number;
+}
+
+export interface ParticipantPage {
+  items: CertificateParticipant[];
+  total: number;
+  /** Attendees per status after university and search, whatever the page. */
+  counts: Record<ParticipantStatus, number>;
+  universities: { id: number; name: string }[];
+}
+
+export interface IssuedQuery {
+  q?: string;
+  status: "all" | "valid" | "revoked";
+  guestsOnly: boolean;
+  sort: SortKey[];
+  limit: number;
+  offset: number;
+}
+
+/** The API sorts by one column; the first sort key wins. */
+function sortParams(sort: SortKey[]): { sort?: string; dir?: "asc" | "desc" } {
+  const [first] = sort;
+  return first ? { sort: first.id, dir: first.dir } : {};
+}
+
+/** Pending reviews first; with none waiting, show the people instead of an empty queue. */
+export function defaultParticipantStatus(counts: ParticipantPage["counts"] | undefined) {
+  return counts && counts.review === 0 ? "participated" : "review";
+}
+
 export interface CertificateEditionGroup {
   key: string;
   name: string;
@@ -98,16 +137,18 @@ export const certificatesApi = {
       `/api/presence/hours/${userId}/export.csv?format=full`,
       `attendance-evidence-${userId}.csv`,
     ),
-  participants: (signal?: AbortSignal) =>
-    loadAllPages((page) =>
-      api.get<{ items: CertificateParticipant[]; total: number }>(
-        "/api/certificates/participants",
-        {
-          signal,
-          query: page,
-        },
-      ),
-    ).then((items) => ({ items })),
+  participants: (query: ParticipantQuery, signal?: AbortSignal) =>
+    api.get<ParticipantPage>("/api/certificates/participants", {
+      signal,
+      query: {
+        q: query.q || undefined,
+        universityId: query.universityId,
+        status: query.status,
+        ...sortParams(query.sort),
+        limit: query.limit,
+        offset: query.offset,
+      },
+    }),
   approve: (userId: number, certifiedHours: number, reason: string) =>
     api.post<CertificateEligibility>(`/api/users/${userId}/certificate-approval`, {
       certifiedHours,
@@ -175,11 +216,16 @@ export const certificateTypesApi = {
     api.post<Certificate>("/api/certificates/issue", { ...input }),
   issueMine: (typeId: number, locale: Language, refresh = false) =>
     api.post<Certificate>("/api/me/certificates/issue", { typeId, locale, refresh }),
-  issued: (signal?: AbortSignal) =>
-    loadAllPages((page) =>
-      api.get<{ items: Certificate[]; total: number }>("/api/certificates/issued", {
-        signal,
-        query: page,
-      }),
-    ).then((items) => ({ items })),
+  issued: (query: IssuedQuery, signal?: AbortSignal) =>
+    api.get<{ items: Certificate[]; total: number }>("/api/certificates/issued", {
+      signal,
+      query: {
+        q: query.q || undefined,
+        status: query.status === "all" ? undefined : query.status,
+        guestsOnly: query.guestsOnly || undefined,
+        ...sortParams(query.sort),
+        limit: query.limit,
+        offset: query.offset,
+      },
+    }),
 };

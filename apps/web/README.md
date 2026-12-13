@@ -1050,6 +1050,10 @@ a remote draft does not echo it back to other tabs or companion windows, and an
 identical remote snapshot does not reload the response list. Arrow navigation
 therefore retains each applicant’s score and notes without a request loop (H13).
 
+Tables that show one server page pass `sort`/`onSortChange` to DataTable so header clicks
+report the next sort to the caller instead of reordering the loaded rows, and pair it
+with `ListToolbar`, `usePagedResource` and `RangePager` (see the certificate lists).
+
 DataTable reports `onVisibleRowsChange` only when the row objects or their order
 change. Parent components may store that sequence and recreate column definitions
 without causing a sorted-table render loop that starves route transitions (H13).

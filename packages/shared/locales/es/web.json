@@ -4678,5 +4678,7 @@
   "scheduleEndsInLabel": "acaba en",
   "scheduleAddToCalendar": "Añadir al calendario",
   "diaryCompanyVisitBooth": "Visita su stand para conseguirla",
-  "helpScheduleEmpty": "Todavía sin rellenar"
+  "helpScheduleEmpty": "Todavía sin rellenar",
+  "certificateSearchParticipants": "Nombre, apellidos o universidad",
+  "certificateSearchIssued": "Destinatario, tipo, actividad o código"
 }
