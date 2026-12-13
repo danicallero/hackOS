@@ -940,6 +940,69 @@ describe("H9/H10 accepting an invite onto an existing account", () => {
   });
 });
 
+describe("H10 reusable participant link and closed forms", () => {
+  async function closedForm(): Promise<number> {
+    const { createApplication } = await import("../applications/fixtures.js");
+    return createApplication({ close_at: new Date(Date.now() - 60_000).toISOString() });
+  }
+
+  async function saveDraft(userId: number, applicationId: number) {
+    const a = await getApp();
+    return a.inject({
+      method: "PUT",
+      url: `/api/applications/${applicationId}/response`,
+      headers: asUser(userId),
+      payload: { responses: { motivation: "yes" } },
+    });
+  }
+
+  const link = async (kind: "participant" | "sponsor") =>
+    createUserInviteLink(await getApp(), await inviter(), {
+      kind,
+      ...(kind === "sponsor" ? { enterpriseId: await createEnterprise() } : {}),
+      roleIds: [],
+      maxRedeems: null,
+      expiresInMinutes: null,
+    });
+
+  it("lets the account created from the link submit a closed form", async () => {
+    const a = await getApp();
+    const applicationId = await closedForm();
+    const { token } = await link("participant");
+    const accepted = await a.inject({
+      method: "POST",
+      url: "/api/invites/accept",
+      payload: { ...ACCEPT_BASE, token, email: "link@example.com", shirtSize: "M" },
+    });
+    expect(accepted.statusCode).toBe(201);
+    const { pool } = await import("../../src/db/pool.js");
+    const { rows } = await pool.query(`SELECT id FROM users WHERE email = 'link@example.com'`);
+
+    expect((await saveDraft(rows[0].id, applicationId)).statusCode).toBe(200);
+  });
+
+  it("does the same for an existing account, and only for participant links", async () => {
+    const a = await getApp();
+    const applicationId = await closedForm();
+    const redeem = async (userId: number, token: string) => {
+      const res = await a.inject({
+        method: "POST",
+        url: "/api/invites/link-account",
+        headers: asUser(userId),
+        payload: { token, shirtSize: "M" },
+      });
+      expect(res.statusCode).toBe(200);
+    };
+    const participant = await createUser();
+    const sponsor = await createUser();
+    await redeem(participant, (await link("participant")).token);
+    await redeem(sponsor, (await link("sponsor")).token);
+
+    expect((await saveDraft(participant, applicationId)).statusCode).toBe(200);
+    expect((await saveDraft(sponsor, applicationId)).statusCode).toBe(409);
+  });
+});
+
 describe("H10 event-configurable shirt/dietary requirements for invited sponsors/staff", () => {
   async function setInviteRequirements(a: App, overrides: Record<string, boolean>): Promise<void> {
     const manager = await createUserWithCapabilities([CAPABILITIES.INVITES_MANAGE]);
