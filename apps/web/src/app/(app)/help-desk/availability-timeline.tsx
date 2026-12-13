@@ -7,76 +7,23 @@ import { IconButton } from "@/components/common/icon-button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
+import { dragged, minuteAt, piecesOf, SNAP_MINUTES, type Span } from "@/lib/timeline-geometry";
 import { cn } from "@/lib/utils";
+
+export { dragged, minuteAt, piecesOf, SNAP_MINUTES } from "@/lib/timeline-geometry";
+
 import type { AvailabilityInterval } from "./model";
 import { DAY_MINUTES, daysFrom, nextDayOf } from "./schedule";
 import { HourAxis, NowLine, useDayLabel, useIntervalLabel } from "./schedule-view";
 
-/** Dragging snaps to this many minutes. */
-export const SNAP_MINUTES = 30;
-/** Width of the grabbable edge of a marked stretch; narrower stretches only move. */
 const EDGE_PX = 8;
 
-/** The snapped minute of the day under a pointer, clamped to the track. */
-export function minuteAt(clientX: number, left: number, width: number): number {
-  if (width <= 0) return 0;
-  const ratio = Math.min(1, Math.max(0, (clientX - left) / width));
-  return Math.round((ratio * DAY_MINUTES) / SNAP_MINUTES) * SNAP_MINUTES;
-}
-
 type DragMode = "create" | "move" | "start" | "end";
-interface Span {
-  start: number;
-  end: number;
-}
 interface Drag {
   mode: DragMode;
   interval?: AvailabilityInterval;
-  /** Where the pointer went down and is now, as minutes from the first day's midnight. */
   anchor: number;
   at: number;
-}
-
-/** The stretch after a drag, in minutes from the first day's midnight, kept between `lo` and `hi`. */
-export function dragged(
-  mode: Exclude<DragMode, "create">,
-  span: Span,
-  delta: number,
-  lo: number,
-  hi: number,
-): Span {
-  if (mode === "move") {
-    const moved = Math.min(Math.max(delta, lo - span.start), hi - span.end);
-    return { start: span.start + moved, end: span.end + moved };
-  }
-  if (mode === "start") {
-    return {
-      start: Math.min(Math.max(span.start + delta, lo), span.end - SNAP_MINUTES),
-      end: span.end,
-    };
-  }
-  return {
-    start: span.start,
-    end: Math.min(Math.max(span.end + delta, span.start + SNAP_MINUTES), hi),
-  };
-}
-
-/** A stretch split into the day lines it crosses. */
-export function piecesOf(span: Span, rows: number) {
-  const pieces: { row: number; start: number; end: number; fromPrev: boolean; toNext: boolean }[] =
-    [];
-  for (let row = Math.max(0, Math.floor(span.start / DAY_MINUTES)); row < rows; row++) {
-    const lineStart = row * DAY_MINUTES;
-    if (lineStart >= span.end) break;
-    pieces.push({
-      row,
-      start: Math.max(span.start, lineStart) - lineStart,
-      end: Math.min(span.end, lineStart + DAY_MINUTES) - lineStart,
-      fromPrev: span.start < lineStart,
-      toNext: span.end > lineStart + DAY_MINUTES,
-    });
-  }
-  return pieces;
 }
 
 const dayNumber = (day: string) =>

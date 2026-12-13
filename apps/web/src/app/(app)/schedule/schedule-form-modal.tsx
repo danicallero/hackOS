@@ -18,6 +18,7 @@ import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { TranslateIcon } from "@phosphor-icons/react/dist/csr/Translate";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { MultiSelect } from "@/components/common/multi-select";
@@ -217,6 +218,7 @@ export function ScheduleFormModal({
   initialSpeakers = [],
   onSubmit,
   scheduleId,
+  confirmTimeChange = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -246,10 +248,12 @@ export function ScheduleFormModal({
   ) => Promise<{ id: number }>;
   /** Present only when editing an existing item — owner assignment needs a real id. */
   scheduleId?: number;
+  confirmTimeChange?: boolean;
 }) {
   const { t, language: accountLanguage } = useLocale();
   const [values, setValues] = useState(initial);
   const [pending, setPending] = useState(false);
+  const [confirmRetime, setConfirmRetime] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(() => hasSecondaryContent(initial));
   const [scheduledPublish, setScheduledPublish] = useState(Boolean(initial.publishAt));
   const [pendingOwners, setPendingOwners] = useState<PendingOwner[]>([]);
@@ -367,7 +371,15 @@ export function ScheduleFormModal({
     }));
   }
 
-  async function submit() {
+  async function submit(confirmed = false) {
+    if (
+      !confirmed &&
+      confirmTimeChange &&
+      (values.startsAt !== initial.startsAt || values.endsAt !== initial.endsAt)
+    ) {
+      setConfirmRetime(true);
+      return;
+    }
     const prepared = prepareScheduleSubmission(values, translations);
     if (!prepared) return;
     setPending(true);
@@ -421,7 +433,7 @@ export function ScheduleFormModal({
           </Button>
           <SubmitButton
             pending={pending}
-            onClick={submit}
+            onClick={() => void submit()}
             disabled={!hasAnyTitle || !values.startsAt || !values.endsAt || rsvpInvalid}
           >
             {t("save")}
@@ -687,6 +699,20 @@ export function ScheduleFormModal({
           </CollapsibleContent>
         </Collapsible>
       </div>
+      {confirmRetime && (
+        <AlertModal
+          open
+          title={t("scheduleCalendarConfirmTitle")}
+          description={t("scheduleCalendarConfirmDescription")}
+          cancelLabel={t("cancel")}
+          confirmLabel={t("scheduleCalendarConfirm")}
+          onOpenChange={setConfirmRetime}
+          onConfirm={() => {
+            setConfirmRetime(false);
+            void submit(true);
+          }}
+        />
+      )}
     </SidePanelEditor>
   );
 }
