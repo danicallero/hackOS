@@ -420,6 +420,51 @@ contact), and anything else the organizing team wants to answer once instead
 of by email — kept current by them, collapsible where it's Q&A, so I stop
 having to dig through email threads to find it.
 
+**H68. Sponsor slots and activities**
+As the organization we want to create claimable slots from schedule management,
+so each company places its talk or activity instead of us filling a
+spreadsheet. A slot is the organization's time and place; an activity is the
+company's content, and it goes into a slot. Sponsor reps see there which slots
+are free and which are taken. Exactly one company wins each slot, several slots
+may run in parallel, and the number each company can claim is configurable (one
+by default). A rep can create an activity and place it in a slot, or claim the
+slot first and fill it later. Releasing a slot returns it to what the
+organization defined and keeps the activity, which can go into another slot.
+
+**H69. Edit my activity**
+As a sponsor rep I want to edit the content of my activity (title, description,
+category and speakers) and see the changes applied directly. I can list
+speakers with an account from my company or just by name. I cannot change the
+time or place of a slot; publication, audiences, owners, checklist, internal
+notes and scanning stay with the organization too. Only the slot my company
+claimed makes an entry editable: being listed on an activity, such as the
+opening ceremony naming every company, grants nothing.
+
+**H70. Schedule calendar**
+As the activities manager I want to switch between the schedule list and a
+calendar where I create, move and resize activities by dragging. Moving a
+published activity asks for confirmation.
+
+**H71. See what other companies plan**
+As the organization we want to decide, separately for challenges and prizes,
+activities and merchandising, whether sponsor reps can read what other
+companies have entered, with our instructions on each page, so prizes are not
+repeated and challenges do not overlap. They never see evaluations or judging
+panels, and none of this is public.
+
+**H72. Sponsor merchandising**
+As a sponsor rep I want to record my merchandising (tote bag or stand, item,
+notes) so the organization can plan deliveries.
+
+**H73. My company at a glance**
+As a sponsor rep I want my company page to link to my challenges, activities
+and merchandising, and show what is still missing.
+
+**H74. Version history**
+As the organization or a sponsor rep I want to see who changed what and when,
+with the changes highlighted, and restore one record. A company only sees the
+history of its own records.
+
 ---
 
 ## 8. Schedule & public content
