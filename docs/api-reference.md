@@ -66,7 +66,7 @@ registerModules(app)
 ├─ realtime        (#892 multiplexed stream)
 ├─ reports         (H18 content reports)
 ├─ rsvps           (per-activity RSVPs)
-├─ sponsors        (H43-H45, H58)
+├─ sponsors        (H43-H45, H58, H72, H74)
 ├─ statistics      (H27)
 └─ telemetry       (#544 browser refetch observations)
 ```
@@ -588,7 +588,7 @@ dispatcher's retry/backoff and dead-letter model. The notification outbox has
 no BullMQ-native retry queue: its durable row state owns retry and parking;
 other event-driven workers are listed separately in `background-workers.md`.
 
-### sponsors (H43–H45, H58)
+### sponsors (H43–H45, H58, H72, H74)
 Enterprises (each with an optional public-logo `priority` — the only tier key, 1 first, e.g. 1 root / 2 admin / 3 user / 4 collaborators — and a `position` manual order inside one priority, set with `POST /api/enterprises/reorder`, which rejects ids of different priorities unless a target `priority` is sent, which moves them into that tier (drag and drop); ties keep that order, then creation order; `kind` (`sponsor`/`collaborator`) is only a label: `GET /api/public/sponsors` returns everything and `?kind=` filters; challenges are not tied to the kind), sponsor (rep) membership on an enterprise, and the
 enterprise-invite-link flow that lets an org self-serve rep accounts without
 staff creating each one by hand. Any invite (email-bound or reusable link) can also be
@@ -601,6 +601,8 @@ saved wholesale (same "admin-edited jsonb array" shape as
 rep or a `sponsors:manage` admin, writable only by the latter; access is a
 "sponsor-portal-access" contextual policy (any row in `sponsors`, deliberately
 narrower than `challenges`' judge-inclusive `challenge-directory` policy).
+
+**Merchandising (H72, H74):** `GET /api/sponsor-merch` returns the viewed edition’s companies available to the caller and their rows; sponsor representatives see only their own companies, while `sponsors:manage` sees all companies within fixture scope. An optional `location` filter accepts `totebag` or `stand`. Company-scoped `POST /api/enterprises/:enterpriseId/merch` and `PUT/DELETE /api/enterprises/:enterpriseId/merch/:id` use the same enterprise access policy. Mutations are edition-guarded and audited transactionally; `sponsor_merch_versions` retains the editor, action, and snapshot for every create, update and delete, including after the row is deleted. Account erasure detaches the editor. There is no cross-company representative visibility or history UI yet. `GET/PUT /api/sponsor-merch/instructions` reads the edition’s trilingual instructions for sponsor portal users and lets sponsor managers edit them; the shared `sponsor_page_instructions` table and web component support other planning pages.
 
 Also owns the **judge roster** (`/api/enterprises/:id/judges`,
 `/api/enterprises/:id/judge-candidates`): an enterprise's `enterprise_judges`

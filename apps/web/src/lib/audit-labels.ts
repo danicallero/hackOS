@@ -146,6 +146,10 @@ export function getAuditFieldLabel(field: string, t: Translate): string {
   if (field === "status") return t("colStatus");
   if (["userId", "user_id", "subjectUserId", "subject_user_id"].includes(field))
     return getAuditEntityLabel("user", t);
+  if (field === "item") return t("merchItem");
+  if (field === "observations") return t("merchObservations");
+  if (field === "location") return t("merchLocation");
+  if (field === "enterpriseId") return t("merchCompany");
   if (field === "notes") return t("notesLabel");
   if (field === "score") return t("scoreColumn");
   return humanizeAction(field);

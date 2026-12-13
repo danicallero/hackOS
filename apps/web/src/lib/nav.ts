@@ -562,6 +562,13 @@ export const WORKSPACES: Workspace[] = [
         capability: CAPABILITIES.SPONSORS_MANAGE,
       },
       {
+        title: "sponsorMerch",
+        href: "/sponsor-merch",
+        icon: PackageIcon,
+        capability: CAPABILITIES.SPONSORS_MANAGE,
+        sponsorVisible: true,
+      },
+      {
         title: "sponsorFaq",
         href: "/sponsor-faq",
         icon: QuestionIcon,
