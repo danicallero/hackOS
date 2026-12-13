@@ -2010,7 +2010,7 @@ Closed; eligible helpers default to
 the Help view, which merges every claimed or resolved request of the edition
 (`inbox?scope=team`, whoever claimed it) and the open queue (`inbox?scope=open`)
 into four collapsible sections: **Claimed by you** (`claim.helper.userId ===
-me.id`), **Claimed by others** (claimed by other helpers), **Available**
+me.id`), **Claimed** (claimed by other helpers), **Available**
 (`open`) and **Closed** (`resolved` / `cancelled`). Tapping any section heading
 (`GroupHeader` / `HelpGroup`) animates its rows open or closed while keeping its
 count visible (dividers appear between rows only, not above the first row);
