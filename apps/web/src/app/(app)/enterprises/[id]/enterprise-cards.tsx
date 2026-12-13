@@ -27,18 +27,10 @@ import { Label } from "@/components/ui/label";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { ApiError, api, apiUpload } from "@/lib/api";
 import { apiErrorText, errorText } from "@/lib/api-error-text";
-import {
-  asI18n,
-  type Challenge,
-  challengeNextAction,
-  challengeState,
-  filterChallengesForEnterprise,
-  textForDisplay,
-} from "@/lib/challenges";
+import { asI18n, challengeNextAction, challengeState, textForDisplay } from "@/lib/challenges";
 import { fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { initials } from "@/lib/initials";
-import { useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import type { UserList } from "@/lib/types";
 import {
@@ -50,6 +42,7 @@ import {
   enterpriseFormSchema,
 } from "../enterprise-form-fields";
 import { type Enterprise, LOGO_ACCEPT, LOGO_CONTENT_TYPES } from "../shared";
+import { useEnterpriseChallenges } from "./enterprise-challenges";
 import { mutateMembership } from "./membership-mutation";
 import { PublicationSummary } from "./publication-summary";
 
@@ -103,28 +96,12 @@ export function ChallengesSummaryCard({
   canManage: boolean;
 }) {
   const { t } = useLocale();
-  const { me } = useSessionContext();
-
-  const isOwnEnterprise = !canManage && me?.isSponsorRep;
   const {
     data: challenges,
     error,
     refetch,
-  } = useLiveQuery(
-    async () => {
-      if (canManage) {
-        const res = await api.get<{ challenges: Challenge[] }>("/api/challenges");
-        return filterChallengesForEnterprise(res.challenges, enterprise.name);
-      }
-      return (await api.get<{ challenges: Challenge[] }>("/api/challenges/mine")).challenges;
-    },
-    domainScope(SSE_TOPICS.SPONSORS),
-    [EVENTS.DOMAIN_CHANGED],
-    {
-      enabled: canManage || Boolean(isOwnEnterprise),
-      resourceKey: ["enterprise", enterprise.id, "challenges", canManage ? "all" : "mine"],
-    },
-  );
+    isOwnEnterprise,
+  } = useEnterpriseChallenges(enterprise, canManage);
 
   if (!canManage && !isOwnEnterprise) return null;
 

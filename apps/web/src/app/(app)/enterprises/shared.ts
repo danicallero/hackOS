@@ -36,7 +36,7 @@ export const LOGO_CONTENT_TYPES = [
 
 export const LOGO_ACCEPT = LOGO_CONTENT_TYPES.join(",");
 
-type EnterpriseTab = "profile" | "challenges" | "judges" | "members" | "stand";
+type EnterpriseTab = "summary" | "profile" | "challenges" | "judges" | "members" | "stand";
 
 /** Removed tabs keep old deep links working (#928, #929). */
 export const ENTERPRISE_TAB_ALIASES: Partial<Record<string, EnterpriseTab>> = {
@@ -57,6 +57,7 @@ export function enterpriseTabs({
   isSponsorRep: boolean;
 }): EnterpriseTab[] {
   return [
+    ...(canManage || isSponsorRep ? (["summary"] as const) : []),
     "profile",
     ...(canManage || isSponsorRep ? (["challenges"] as const) : []),
     "judges",

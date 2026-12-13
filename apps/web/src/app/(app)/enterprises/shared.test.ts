@@ -10,6 +10,7 @@ import {
 describe("enterpriseTabs (#928, #929)", () => {
   it("shows every tab to managers", () => {
     expect(enterpriseTabs({ canManage: true, isSponsorRep: false })).toEqual([
+      "summary",
       "profile",
       "challenges",
       "judges",
@@ -20,6 +21,7 @@ describe("enterpriseTabs (#928, #929)", () => {
 
   it("shows challenges and stand tags but not members to the enterprise's rep", () => {
     expect(enterpriseTabs({ canManage: false, isSponsorRep: true })).toEqual([
+      "summary",
       "profile",
       "challenges",
       "judges",
@@ -27,7 +29,7 @@ describe("enterpriseTabs (#928, #929)", () => {
     ]);
   });
 
-  it("hides the challenges tab when it could only be empty", () => {
+  it("hides sponsor planning tabs when the account has no sponsor access", () => {
     expect(enterpriseTabs({ canManage: false, isSponsorRep: false })).toEqual([
       "profile",
       "judges",

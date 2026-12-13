@@ -33,6 +33,7 @@ import { useCan, useSessionContext } from "@/lib/session";
 import { useUrlTab } from "@/lib/url-tab";
 import { ENTERPRISE_TAB_ALIASES, type Enterprise, enterpriseTabs } from "../shared";
 import { ChallengesSummaryCard, EditCard, LogoCard, MembersCard } from "./enterprise-cards";
+import { EnterpriseSummaryTab } from "./enterprise-summary";
 import { JudgesCard } from "./judges-card";
 import { StandTagsCard } from "./stand-tags-card";
 
@@ -47,7 +48,7 @@ export default function EnterpriseDetailPage() {
   const tabs = enterpriseTabs({ canManage, isSponsorRep: Boolean(me?.isSponsorRep) });
   const { tab, setTab, requested } = useUrlTab({
     values: tabs,
-    defaultValue: "profile",
+    defaultValue: canManage || !me?.isSponsorRep ? "profile" : "summary",
     aliases: ENTERPRISE_TAB_ALIASES,
   });
 
@@ -141,6 +142,7 @@ export default function EnterpriseDetailPage() {
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabBar aria-label={t("enterpriseSections")}>
+          {tabs.includes("summary") && <TabsTrigger value="summary">{t("summaryTab")}</TabsTrigger>}
           <TabsTrigger value="profile">{t("profileTitle")}</TabsTrigger>
           {tabs.includes("challenges") && (
             <TabsTrigger value="challenges">{t("challenges")}</TabsTrigger>
@@ -149,6 +151,9 @@ export default function EnterpriseDetailPage() {
           {canManage && <TabsTrigger value="members">{t("membersTitle")}</TabsTrigger>}
           {tabs.includes("stand") && <TabsTrigger value="stand">{t("standTags")}</TabsTrigger>}
         </TabBar>
+        <TabsContent value="summary" className="pt-2">
+          <EnterpriseSummaryTab enterprise={enterprise} canManage={canManage} />
+        </TabsContent>
         <TabsContent value="profile" className="space-y-6 pt-2">
           <EditCard
             enterprise={enterprise}

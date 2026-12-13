@@ -83,6 +83,7 @@ route schemas. Root [`README.md`](../README.md) covers local setup,
 | [Judging demo](./judging-demo.md) | Practice Judging in the browser: data seam, simulation engine, tutorial (H29-H39) |
 | [Queue operator console](./queue-operator.md) | Arrival board, team search, capability-gated actions |
 | [Schedule categories](./schedule-categories.md) | The activity-kind registry and how to add or retire a kind |
+| [Sponsor planning, web](./sponsor-planning-web.md) | Company summary links, missing challenge content and merchandising visibility (H73) |
 | [Statistics dashboard](./statistics-dashboard.md) | Scopes, panel catalog, aggregation, statistics ACLs |
 | [Synthetic reviewer fixtures](./reviewer-fixtures.md) | Isolated reviewer accounts for store review |
 | [TV screens](./tv-screens.md) | Modes, manual/default precedence, the combined live screen |
