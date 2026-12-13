@@ -1,71 +1,89 @@
 "use client";
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
+import { SealCheckIcon } from "@phosphor-icons/react/dist/csr/SealCheck";
 import { useState } from "react";
 import { CertificatesPanel } from "@/components/certificates/certificates-panel";
 import { IssueCertificateDialog } from "@/components/certificates/issue-certificate-dialog";
 import { ContextualError } from "@/components/common/contextual-error";
-import { type Column, DataTable } from "@/components/common/data-table";
-import { EntityCombobox } from "@/components/common/entity-combobox";
+import { type Column, DataTable, type SortKey } from "@/components/common/data-table";
+import { ListToolbar } from "@/components/common/list-toolbar";
 import { Modal } from "@/components/common/modal";
+import { RangePager } from "@/components/common/range-pager";
 import { Spinner } from "@/components/common/spinner";
 import { AttendanceEvidenceExports } from "@/components/exports/attendance-evidence-exports";
 import { PresenceTimeline } from "@/components/logistics/presence-timeline";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { usePagedResource } from "@/hooks/use-paged-resource";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api, apiDownload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { type CertificateParticipant, certificatesApi } from "@/lib/certificates";
+import {
+  type CertificateParticipant,
+  certificatesApi,
+  defaultParticipantStatus,
+  type ParticipantStatus,
+} from "@/lib/certificates";
 import { useLocale } from "@/lib/i18n";
 import type { PresenceTimelineData } from "@/lib/logistics";
 import { useCan } from "@/lib/session";
+
+const PAGE_SIZE = 25;
+const SEARCH_DEBOUNCE_MS = 300;
 
 /** #1083: review awards against all evidence; university exports share the same hours. */
 export function AttendanceCertificatesTab() {
   const { t } = useLocale();
   const canExport = useCan(CAPABILITIES.LOGISTICS_STATS);
-  const roster = useServerResource(["certificate-participants"], certificatesApi.participants);
+  const [search, setSearch] = useState("");
   const [university, setUniversity] = useState("");
-  const [chosenStatus, setStatus] = useState<string | null>(null);
+  const [chosenStatus, setStatus] = useState<ParticipantStatus | null>(null);
+  const [sort, setSort] = useState<SortKey[]>([]);
+  const [offset, setOffset] = useState(0);
   const [person, setPerson] = useState<CertificateParticipant | null>(null);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const people = roster.data?.items ?? [];
-  const universities = [
-    ...new Map(
-      people
-        .filter((p) => p.universityId != null)
-        .map((p) => [
-          p.universityId,
-          { id: p.universityId as number, name: p.universityName ?? String(p.universityId) },
-        ]),
-    ).values(),
-  ];
-  // Pending reviews come first; with none waiting, show the people instead of an empty queue.
-  const status =
-    chosenStatus ??
-    (people.some((p) => p.eligibility.reviewRequired) || roster.loading
-      ? "review"
-      : "participated");
-  const filtered = people.filter(
-    (p) =>
-      (!university || p.universityId === Number(university)) &&
-      (status === "all" ||
-        (status === "review"
-          ? p.eligibility.reviewRequired
-          : status === "approved"
-            ? p.eligibility.eligible
-            : p.eligibility.hours > 0 || p.eligibility.approval)),
+  const q = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
+  // Chosen once from the first page so typing a search never flips the tab under the user.
+  const [autoStatus, setAutoStatus] = useState<ParticipantStatus | null>(null);
+  const status = chosenStatus ?? autoStatus ?? "review";
+  const filterKey = JSON.stringify([q, university, status, sort]);
+  const [trackedFilters, setTrackedFilters] = useState(filterKey);
+  if (trackedFilters !== filterKey) {
+    setTrackedFilters(filterKey);
+    setOffset(0);
+  }
+  const roster = usePagedResource(
+    ["certificate-participants", q, university, status, sort, offset],
+    (signal) =>
+      certificatesApi.participants(
+        {
+          q,
+          universityId: university ? Number(university) : undefined,
+          status,
+          sort,
+          limit: PAGE_SIZE,
+          offset,
+        },
+        signal,
+      ),
   );
+  const page = roster.data;
+  if (page && autoStatus === null) setAutoStatus(defaultParticipantStatus(page.counts));
+  const people = page?.items ?? [];
+  const universities = page?.universities ?? [];
+  const statusOptions = [
+    { value: "review", label: t("certificateAwaitingReview") },
+    { value: "approved", label: t("certificateApprovedParticipants") },
+    { value: "participated", label: t("certificateActualParticipants") },
+    { value: "all", label: t("certificateAllParticipants") },
+  ].map((option) => ({
+    ...option,
+    count: page?.counts[option.value as ParticipantStatus],
+  }));
   async function download(format: "general" | "udc") {
     setExporting(true);
     setError(null);
@@ -91,22 +109,27 @@ export function AttendanceCertificatesTab() {
           {[p.name, p.surname].filter(Boolean).join(" ")}
         </Button>
       ),
-      sortValue: (p) => `${p.surname} ${p.name}`,
+      sortable: true,
     },
-    { id: "university", header: t("certificateUniversity"), cell: (p) => p.universityName ?? "—" },
+    {
+      id: "university",
+      header: t("certificateUniversity"),
+      cell: (p) => p.universityName ?? "—",
+      sortable: true,
+    },
     {
       id: "measured",
       header: t("certificateMeasuredHours"),
       align: "right",
       cell: (p) => <span className="tabular-nums">{p.eligibility.hours}</span>,
-      sortValue: (p) => p.eligibility.hours,
+      sortable: true,
     },
     {
       id: "certified",
       header: t("certificateCertifiedHours"),
       align: "right",
       cell: (p) => <span className="tabular-nums">{p.eligibility.certifiedHours ?? "—"}</span>,
-      sortValue: (p) => p.eligibility.certifiedHours ?? -1,
+      sortable: true,
     },
     {
       id: "status",
@@ -125,42 +148,54 @@ export function AttendanceCertificatesTab() {
   ];
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="w-full space-y-2 sm:w-72">
-          <Label htmlFor="certificate-university">{t("certificateUniversity")}</Label>
-          <EntityCombobox
-            id="certificate-university"
-            options={[{ id: 0, name: t("certificateAllUniversities") }, ...universities]}
-            value={university || "0"}
-            onChange={(id) => setUniversity(id === "0" ? "" : id)}
-            getId={(u) => u.id}
-            getLabel={(u) => u.name}
-          />
-        </div>
-        <Select value={status} onValueChange={setStatus}>
-          <SelectTrigger aria-label={t("statusColumn")} className="w-full sm:w-56">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="review">{t("certificateAwaitingReview")}</SelectItem>
-            <SelectItem value="approved">{t("certificateApprovedParticipants")}</SelectItem>
-            <SelectItem value="participated">{t("certificateActualParticipants")}</SelectItem>
-            <SelectItem value="all">{t("certificateAllParticipants")}</SelectItem>
-          </SelectContent>
-        </Select>
-        {canExport && (
-          <div className="flex flex-wrap gap-2 sm:ml-auto">
-            <Button variant="outline" disabled={exporting} onClick={() => void download("general")}>
-              <DownloadSimpleIcon />
-              {t("certificateAttendanceCsv")}
-            </Button>
-            <Button variant="outline" disabled={exporting} onClick={() => void download("udc")}>
-              <DownloadSimpleIcon />
-              {t("certificateUdcCsv")}
-            </Button>
-          </div>
-        )}
-      </div>
+      <ListToolbar
+        search={{
+          id: "certificate-search",
+          label: t("certificateSearchParticipants"),
+          value: search,
+          onValueChange: setSearch,
+        }}
+        filters={[
+          {
+            id: "status",
+            label: t("statusColumn"),
+            icon: SealCheckIcon,
+            type: "single",
+            value: status,
+            resetValue: "all",
+            onChange: (value) => setStatus(value as ParticipantStatus),
+            options: statusOptions,
+          },
+          {
+            id: "university",
+            label: t("certificateUniversity"),
+            icon: BuildingsIcon,
+            type: "single",
+            value: university,
+            resetValue: "",
+            onChange: setUniversity,
+            options: universities.map((u) => ({ value: String(u.id), label: u.name })),
+          },
+        ]}
+        actions={
+          canExport && (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                disabled={exporting}
+                onClick={() => void download("general")}
+              >
+                <DownloadSimpleIcon />
+                {t("certificateAttendanceCsv")}
+              </Button>
+              <Button variant="outline" disabled={exporting} onClick={() => void download("udc")}>
+                <DownloadSimpleIcon />
+                {t("certificateUdcCsv")}
+              </Button>
+            </div>
+          )
+        }
+      />
       <div className="flex flex-wrap gap-2">
         <AttendanceEvidenceExports />
         <IssueCertificateDialog onIssued={roster.reload} />
@@ -169,11 +204,11 @@ export function AttendanceCertificatesTab() {
       <p className="text-sm text-muted-foreground">{t("certificateExportScope")}</p>
       <DataTable
         columns={columns}
-        data={filtered}
+        data={people}
         getRowId={(p) => String(p.userId)}
-        loading={roster.loading}
-        searchable={(p) => `${p.name} ${p.surname} ${p.universityName}`}
-        pageSize={20}
+        loading={roster.initialLoading}
+        sort={sort}
+        onSortChange={setSort}
         error={
           roster.error
             ? {
@@ -182,6 +217,12 @@ export function AttendanceCertificatesTab() {
               }
             : undefined
         }
+      />
+      <RangePager
+        offset={offset}
+        pageSize={PAGE_SIZE}
+        total={page?.total ?? 0}
+        onOffsetChange={setOffset}
       />
       <Modal
         open={person !== null}

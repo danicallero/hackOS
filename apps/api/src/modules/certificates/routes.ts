@@ -26,6 +26,8 @@ import {
   issueForStaff,
   issueInBulk,
   listForUser,
+  PARTICIPANT_SORTS,
+  PARTICIPANT_STATUSES,
   readSettings,
   renderCertificate,
   revokeCertificate,
@@ -145,14 +147,27 @@ export function registerCertificateRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Attendance certificate review roster",
         description:
-          "Event attendees with university, secured attendance, automatic eligibility, review candidacy and the awarded hours. Raw scans are preserved. Ordered by surname, name, id. Without `limit` every attendee is returned; with `limit` (1-200) and `offset` the response is one page and adds `total`, the size of the set after the university filter (#1083).",
+          "Event attendees with university, secured attendance, automatic eligibility, review candidacy and the awarded hours. Raw scans are preserved. Default order is surname, name, id. Optional filters: `universityId`, `q` (words matched against name, surname and university, accent-insensitive) and `status` (`review` awaiting review, `approved` eligible, `participated` with attendance or an award, `all`). `sort` (`name`, `university`, `measured`, `certified`) with `dir` reorders, ties keeping the default order. Without `limit` every matching attendee is returned; with `limit` (1-200) and `offset` the response is one page and adds `total`, the size of the set after all filters, and `counts`, the attendees per status after `universityId` and `q`, and `universities`, every university on the roster for the picker (#1083).",
         querystring: z.object({
           universityId: z.coerce.number().int().positive().optional(),
+          q: z.string().trim().max(100).optional(),
+          status: z.enum(PARTICIPANT_STATUSES).optional(),
+          sort: z.enum(PARTICIPANT_SORTS).optional(),
+          dir: z.enum(["asc", "desc"]).optional(),
           ...optionalPageQuery,
         }),
         response: {
           200: z.object({
             total: z.number().optional(),
+            universities: z.array(z.object({ id: z.number(), name: z.string() })).optional(),
+            counts: z
+              .object({
+                review: z.number(),
+                approved: z.number(),
+                participated: z.number(),
+                all: z.number(),
+              })
+              .optional(),
             items: z.array(
               z.object({
                 userId: z.number(),
@@ -168,12 +183,13 @@ export function registerCertificateRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => {
-      const { items, total } = await certificateParticipantsPage(
+      const { limit, offset, ...filters } = req.query;
+      const { items, total, counts, universities } = await certificateParticipantsPage(
         req.userId as number,
-        req.query.universityId,
-        req.query,
+        filters,
+        { limit, offset },
       );
-      return req.query.limit === undefined ? { items } : { items, total };
+      return limit === undefined ? { items } : { items, total, counts, universities };
     },
   );
 

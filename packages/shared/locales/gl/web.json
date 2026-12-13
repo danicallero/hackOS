@@ -4678,5 +4678,7 @@
   "scheduleEndsInLabel": "remata en",
   "scheduleAddToCalendar": "Engadir ao calendario",
   "diaryCompanyVisitBooth": "Visita o seu stand para conseguila",
-  "helpScheduleEmpty": "Aínda sen cubrir"
+  "helpScheduleEmpty": "Aínda sen cubrir",
+  "certificateSearchParticipants": "Nome, apelidos ou universidade",
+  "certificateSearchIssued": "Destinatario, tipo, actividade ou código"
 }
