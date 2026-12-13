@@ -402,7 +402,7 @@ describe("sponsor merchandising (H72)", () => {
       await restore(rep, original, first, "merch-restore"),
     ];
     expect(replayed.map((r) => r.statusCode)).toEqual([200, 200]);
-    expect(replayed[1].headers["idempotency-replayed"]).toBe("true");
+    expect(replayed[1]?.headers["idempotency-replayed"]).toBe("true");
     const audits = await pool.query(
       `SELECT actor_id FROM audit_log WHERE entity_type = 'sponsor_merch' AND action = 'restored'`,
     );
