@@ -2,6 +2,7 @@ import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
+import { createApplication } from "../applications/fixtures.js";
 import {
   assignRole,
   asUser,
@@ -94,7 +95,12 @@ describe("invite acceptance creates the account in its own transaction (H1, H10)
       method: "POST",
       url: "/api/invites/user-links",
       headers: asUser(manager),
-      payload: { kind: "participant", maxRedeems: 1, expiresInMinutes: null },
+      payload: {
+        kind: "participant",
+        applicationId: await createApplication(),
+        maxRedeems: 1,
+        expiresInMinutes: null,
+      },
     });
     expect(link.statusCode).toBe(201);
 
@@ -167,7 +173,12 @@ describe("invite acceptance creates the account in its own transaction (H1, H10)
       method: "POST",
       url: "/api/invites/user-links",
       headers: asUser(manager),
-      payload: { kind: "participant", maxRedeems: 1, expiresInMinutes: null },
+      payload: {
+        kind: "participant",
+        applicationId: await createApplication(),
+        maxRedeems: 1,
+        expiresInMinutes: null,
+      },
     });
     const res = await a.inject({
       method: "POST",

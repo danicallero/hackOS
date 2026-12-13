@@ -8,6 +8,7 @@ import { audit } from "../../../lib/audit.js";
 import {
   getRequestAuthorizationContext,
   requireAnyCapability,
+  requireCapability,
   userHasCapability,
 } from "../../../lib/capabilities.js";
 import {
@@ -36,6 +37,8 @@ export interface UserInviteLinkRow {
   token: string;
   kind: UserInviteLinkKind;
   enterprise_id: number | null;
+  application_id: number | null;
+  created_by: number | null;
   role_ids: number[];
   wildcard_authorized: boolean;
   max_redeems: number | null;
@@ -51,8 +54,8 @@ export async function findUserInviteLink(
   lock = false,
 ): Promise<UserInviteLinkRow | undefined> {
   const { rows } = await db.query(
-    `SELECT id, token, kind, enterprise_id, role_ids, wildcard_authorized,
-            max_redeems, redeemed_count, expires_at, revoked_at, created_at
+    `SELECT id, token, kind, enterprise_id, application_id, created_by, role_ids,
+            wildcard_authorized, max_redeems, redeemed_count, expires_at, revoked_at, created_at
        FROM user_invite_links
       WHERE token = $1${lock ? " FOR UPDATE" : ""}`,
     [token],
@@ -66,6 +69,8 @@ const userInviteLinkResponse = inviteLinkResponse.extend({
   kind: inviteKind,
   enterpriseId: z.number().nullable(),
   enterpriseName: z.string().nullable(),
+  applicationId: z.number().nullable(),
+  applicationName: z.string().nullable(),
   roleIds: z.array(z.number()),
 });
 
@@ -77,6 +82,8 @@ function toResponse(row: Record<string, unknown>): UserInviteLinkResponse {
     kind: row.kind as UserInviteLinkKind,
     enterpriseId: row.enterprise_id == null ? null : Number(row.enterprise_id),
     enterpriseName: (row.enterprise_name as string | null) ?? null,
+    applicationId: row.application_id == null ? null : Number(row.application_id),
+    applicationName: (row.application_name as string | null) ?? null,
     roleIds: (row.role_ids as number[]) ?? [],
   };
 }
@@ -84,6 +91,7 @@ function toResponse(row: Record<string, unknown>): UserInviteLinkResponse {
 async function listLinks(sponsorOnly: boolean): Promise<UserInviteLinkResponse[]> {
   const { rows } = await pool.query(
     `SELECT l.id, l.token, l.kind, l.enterprise_id, e.name AS enterprise_name,
+            l.application_id, a.name AS application_name,
             NULLIF(BTRIM(CONCAT_WS(' ', creator.name, creator.surname)), '') AS created_by_name,
             l.role_ids, l.max_redeems, l.redeemed_count, l.expires_at,
             l.revoked_at, l.created_at,
@@ -103,10 +111,11 @@ async function listLinks(sponsorOnly: boolean): Promise<UserInviteLinkResponse[]
             ) AS redemptions
        FROM user_invite_links l
        LEFT JOIN enterprises e ON e.id = l.enterprise_id
+       LEFT JOIN applications a ON a.id = l.application_id
        LEFT JOIN users creator ON creator.id = l.created_by
        LEFT JOIN user_invite_link_redemptions r ON r.link_id = l.id
       WHERE NOT $1::boolean OR l.kind = 'sponsor'
-      GROUP BY l.id, e.name, creator.name, creator.surname
+      GROUP BY l.id, e.name, a.name, creator.name, creator.surname
       ORDER BY l.created_at DESC`,
     [sponsorOnly],
   );
@@ -135,6 +144,26 @@ function assertSponsorScope(
   }
 }
 
+/** H10: participant links name a current-edition form; no other kind can. */
+async function requireLinkApplication(
+  client: Queryable,
+  kind: UserInviteLinkKind,
+  applicationId: number | null,
+): Promise<string | null> {
+  if ((kind === "participant") !== (applicationId !== null)) {
+    throw new BadRequestError(
+      "Participant invite links require applicationId; other invite links cannot have one",
+    );
+  }
+  if (applicationId === null) return null;
+  const { rows } = await client.query<{ name: string }>(
+    `SELECT name FROM applications WHERE id = $1 AND event_key = current_edition() FOR SHARE`,
+    [applicationId],
+  );
+  if (!rows[0]) throw new NotFoundError("Form not found", { applicationId });
+  return rows[0].name;
+}
+
 export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
   const api = app.withTypeProvider<ZodTypeProvider>();
   const manage = requireAnyCapability(CAPABILITIES.INVITES_MANAGE, CAPABILITIES.SPONSORS_MANAGE);
@@ -142,6 +171,30 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
     kind: "capability",
     anyOf: [CAPABILITIES.INVITES_MANAGE, CAPABILITIES.SPONSORS_MANAGE],
   });
+
+  api.get(
+    "/api/invites/application-options",
+    {
+      preHandler: requireCapability(CAPABILITIES.INVITES_MANAGE),
+      config: routeAccess({ kind: "capability", capability: CAPABILITIES.INVITES_MANAGE }),
+      schema: {
+        response: {
+          200: z.object({
+            applications: z.array(z.object({ id: z.number(), name: z.string() })),
+          }),
+        },
+        summary: "List form options for participant links",
+        description:
+          "Lists current-edition form names a participant invite link can open late, without exposing form administration (H10).",
+      },
+    },
+    async () => {
+      const { rows } = await pool.query<{ id: number; name: string }>(
+        `SELECT id, name FROM applications WHERE event_key = current_edition() ORDER BY name, id`,
+      );
+      return { applications: rows };
+    },
+  );
 
   api.get(
     "/api/invites/user-links",
@@ -167,6 +220,7 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
         body: z.object({
           kind: inviteKind,
           enterpriseId: z.number().int().positive().optional(),
+          applicationId: z.number().int().positive().optional(),
           roleIds: z.array(z.number().int().positive()).default([]),
           maxRedeems: z.number().int().positive().nullable().default(null),
           // null means no automatic expiry.
@@ -180,11 +234,12 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
         response: { 201: userInviteLinkResponse },
         summary: "Create a reusable user invite link",
         description:
-          "Creates a reusable account-creation link. Each claimant supplies their own email; any kind of link can pre-assign roles on acceptance, a sponsor link auto-links to an enterprise, and a participant link bypasses the closed-application-window check. Sponsor managers without invites:manage may create only sponsor links without roles. Every pre-assigned role must sit below the caller's highest role and grant only capabilities the caller holds (H8, H10, H43).",
+          "Creates a reusable account-creation link. Each claimant supplies their own email; any kind of link can pre-assign roles on acceptance, a sponsor link auto-links to an enterprise, and a participant link lets each account submit its one form outside the window, into review (no waitlist, no auto-confirmation). Sponsor managers without invites:manage may create only sponsor links without roles. Every pre-assigned role must sit below the caller's highest role and grant only capabilities the caller holds (H8, H10, H43).",
       },
     },
     async (req, reply) => {
       const { kind, enterpriseId, maxRedeems, expiresInMinutes } = req.body;
+      const applicationId = req.body.applicationId ?? null;
       const roleIds = [...new Set(req.body.roleIds)];
       assertSponsorScope(await sponsorOnlyCaller(req), { kind, roleIds });
 
@@ -196,10 +251,10 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
       }
       // Roles can be pre-assigned on any kind of reusable link (H8/H10) — a
       // sponsor or participant link can just as well carry a staff-side role.
-      // A staff-derived link (no enterprise, no closed-form bypass) still
+      // A staff-derived link (no enterprise, no late form access) still
       // needs at least one role: that's the only thing a bare "staff" link
       // is for, unlike sponsor (enterprise linking) or participant
-      // (closed-form bypass), which are meaningful with zero roles.
+      // (late form access), which are meaningful with zero roles.
       if (kind === "staff" && roleIds.length === 0) {
         throw new BadRequestError("Staff invite links require at least one role");
       }
@@ -227,14 +282,16 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
           if (!enterprise) throw new NotFoundError("Enterprise not found", { enterpriseId });
         }
 
+        const applicationName = await requireLinkApplication(client, kind, applicationId);
+
         const { rows } = await client.query(
           `INSERT INTO user_invite_links
              (token, kind, enterprise_id, created_by, role_ids, wildcard_authorized,
-              max_redeems, expires_at)
+              max_redeems, expires_at, application_id)
            VALUES ($1, $2, $3, $4, $5, $6, $7,
                    CASE WHEN $8::integer IS NULL THEN NULL
-                        ELSE now() + ($8::integer * interval '1 minute') END)
-           RETURNING id, token, kind, enterprise_id, role_ids, wildcard_authorized,
+                        ELSE now() + ($8::integer * interval '1 minute') END, $9)
+           RETURNING id, token, kind, enterprise_id, application_id, role_ids, wildcard_authorized,
                      max_redeems, redeemed_count, expires_at, revoked_at, created_at`,
           [
             token,
@@ -245,6 +302,7 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
             wildcardAuthorized,
             maxRedeems,
             expiresInMinutes,
+            applicationId,
           ],
         );
         const created = rows[0] as UserInviteLinkRow;
@@ -257,12 +315,18 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
           after: {
             kind,
             enterpriseId: enterpriseId ?? null,
+            applicationId,
             roleIds,
             maxRedeems,
             expiresInMinutes,
           },
         });
-        return { ...created, enterprise_name: enterprise?.name ?? null, redemptions: [] };
+        return {
+          ...created,
+          enterprise_name: enterprise?.name ?? null,
+          application_name: applicationName,
+          redemptions: [],
+        };
       });
 
       return reply.code(201).send(toResponse(result));
@@ -279,6 +343,7 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
         body: z.object({
           kind: inviteKind,
           enterpriseId: z.number().int().positive().nullable(),
+          applicationId: z.number().int().positive().nullable().default(null),
           roleIds: z.array(z.number().int().positive()),
           maxRedeems: z.number().int().positive().nullable(),
           expiresInMinutes: z.number().int().positive().nullable(),
@@ -290,7 +355,7 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => {
-      const { kind, enterpriseId, maxRedeems, expiresInMinutes } = req.body;
+      const { kind, enterpriseId, applicationId, maxRedeems, expiresInMinutes } = req.body;
       const roleIds = [...new Set(req.body.roleIds)];
       const sponsorOnly = await sponsorOnlyCaller(req);
       assertSponsorScope(sponsorOnly, { kind, roleIds });
@@ -305,8 +370,8 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
       const updated = await withTransaction(async (client) => {
         await lockRoleGraph(client);
         const { rows } = await client.query(
-          `SELECT id, token, kind, enterprise_id, role_ids, wildcard_authorized, max_redeems,
-                  redeemed_count, expires_at, revoked_at, created_at
+          `SELECT id, token, kind, enterprise_id, application_id, role_ids, wildcard_authorized,
+                  max_redeems, redeemed_count, expires_at, revoked_at, created_at
              FROM user_invite_links WHERE id = $1 FOR UPDATE`,
           [req.params.id],
         );
@@ -337,14 +402,15 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
             throw new NotFoundError("Enterprise not found", { enterpriseId });
           enterpriseName = (enterprise.rows[0] as { name: string }).name;
         }
+        const applicationName = await requireLinkApplication(client, kind, applicationId);
         const result = await client.query(
           `UPDATE user_invite_links
               SET kind = $2, enterprise_id = $3, role_ids = $4, wildcard_authorized = $5,
-                  max_redeems = $6,
+                  max_redeems = $6, application_id = $8,
                   expires_at = CASE WHEN $7::integer IS NULL THEN NULL
                                     ELSE now() + ($7::integer * interval '1 minute') END
             WHERE id = $1
-          RETURNING id, token, kind, enterprise_id, role_ids, wildcard_authorized, max_redeems,
+          RETURNING id, token, kind, enterprise_id, application_id, role_ids, wildcard_authorized, max_redeems,
                     redeemed_count, expires_at, revoked_at, created_at`,
           [
             req.params.id,
@@ -354,6 +420,7 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
             wildcardAuthorized,
             maxRedeems,
             expiresInMinutes,
+            applicationId,
           ],
         );
         const row = result.rows[0] as UserInviteLinkRow;
@@ -366,13 +433,19 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
           before: {
             kind: link.kind,
             enterpriseId: link.enterprise_id,
+            applicationId: link.application_id,
             roleIds: link.role_ids,
             maxRedeems: link.max_redeems,
             expiresAt: link.expires_at?.toISOString() ?? null,
           },
-          after: { kind, enterpriseId, roleIds, maxRedeems, expiresInMinutes },
+          after: { kind, enterpriseId, applicationId, roleIds, maxRedeems, expiresInMinutes },
         });
-        return { ...row, enterprise_name: enterpriseName, redemptions: [] };
+        return {
+          ...row,
+          enterprise_name: enterpriseName,
+          application_name: applicationName,
+          redemptions: [],
+        };
       });
       return toResponse(updated);
     },
@@ -418,6 +491,7 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
           before: {
             kind: link.kind,
             enterpriseId: link.enterprise_id,
+            applicationId: link.application_id,
             roleIds: link.role_ids,
             maxRedeems: link.max_redeems,
             redeemedCount: link.redeemed_count,

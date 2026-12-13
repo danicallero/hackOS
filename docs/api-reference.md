@@ -274,6 +274,10 @@ window (`GET/PUT/DELETE /api/applications/:id/late-grants[/:userId]`, plus
 of review). It skips the window and the waitlist, applies to that form only, is
 consumed on submit and is audited as `application_late_grant`. The public form
 endpoints return `late_grant: true` to its holder. No notification is sent.
+A reusable `participant` invite link (`applicationId` required on create and
+edit; options from `GET /api/invites/application-options`) grants the same
+permit, without expiry and with review, to every account that redeems it. It
+does not open other forms, unlike a participant email invite.
 
 **Waitlist (H11–H14).** Staff switch a form's `waitlist_enabled` by hand to
 turn applying into joining a waitlist; a closed window still closes the form

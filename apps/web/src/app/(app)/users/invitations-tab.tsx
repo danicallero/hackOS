@@ -140,7 +140,8 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
       header: t("rolesTitle"),
       cell: (row) => (
         <span className="text-muted-foreground text-sm">
-          {row.enterpriseName ??
+          {row.applicationName ??
+            row.enterpriseName ??
             (row.roleIds.length ? `${row.roleIds.length} ${t("rolesTitle").toLowerCase()}` : "—")}
         </span>
       ),
