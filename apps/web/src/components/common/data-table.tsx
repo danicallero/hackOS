@@ -95,6 +95,8 @@ export interface Column<T> {
   cell: (row: T) => React.ReactNode;
   /** Return a comparable value to make the column sortable. */
   sortValue?: (row: T) => string | number;
+  /** Sortable without a `sortValue`: the order comes from the server (see `sort`). */
+  sortable?: boolean;
   align?: "left" | "right" | "center";
   className?: string;
   headerClassName?: string;
@@ -158,6 +160,13 @@ interface DataTableProps<T> {
    * Must be unique per table instance on the page (e.g. "audit-list").
    */
   stateKey?: string;
+  /**
+   * Server-ordered rows: the table shows this sort and reports header clicks
+   * through `onSortChange` instead of reordering `data` itself. Mark the
+   * sortable columns with `sortable`.
+   */
+  sort?: readonly SortKey[];
+  onSortChange?: (sort: SortKey[]) => void;
   /** Fires with the current search/sort-applied (but not yet paginated) row
    *  order — lets a caller page through rows in the order actually on
    *  screen, e.g. prev/next inside a detail modal. */
@@ -378,6 +387,8 @@ export function DataTable<T>({
   onSelectionChange,
   selectionMenu,
   stateKey,
+  sort: controlledSort,
+  onSortChange,
   onVisibleRowsChange,
   renderRow,
 }: DataTableProps<T>) {
@@ -386,7 +397,7 @@ export function DataTable<T>({
   const showTable = !renderMobileRow || wide !== false;
   const showMobile = Boolean(renderMobileRow) && wide !== true;
   const [query, setQuery] = usePersistedState(stateKey ? `${stateKey}:query` : null, "");
-  const [storedSort, setSort] = usePersistedState<SortKey[]>(
+  const [storedSort, setStoredSort] = usePersistedState<SortKey[]>(
     stateKey ? `${stateKey}:sorts` : null,
     [],
   );
@@ -417,18 +428,20 @@ export function DataTable<T>({
     return data.filter((row) => normalizeSearchText(searchable(row)).includes(q));
   }, [data, searchable, query]);
 
+  const serverSorted = controlledSort !== undefined;
+  const setSort = (next: SortKey[]) => (serverSorted ? onSortChange?.(next) : setStoredSort(next));
   // Keys for columns that are hidden or no longer sortable drop out.
   const sort = useMemo(
     () =>
-      (Array.isArray(storedSort) ? storedSort : []).filter((key) =>
-        columns.some((col) => col.id === key.id && col.sortValue),
+      (serverSorted ? controlledSort : Array.isArray(storedSort) ? storedSort : []).filter((key) =>
+        columns.some((col) => col.id === key.id && (col.sortValue || col.sortable)),
       ),
-    [storedSort, columns],
+    [serverSorted, controlledSort, storedSort, columns],
   );
 
   const sorted = useMemo(
-    () => (sort.length ? sortRows(filtered, sort, columns) : filtered),
-    [filtered, sort, columns],
+    () => (sort.length && !serverSorted ? sortRows(filtered, sort, columns) : filtered),
+    [filtered, sort, serverSorted, columns],
   );
 
   const reportedRows = useRef<T[] | null>(null);
@@ -450,7 +463,7 @@ export function DataTable<T>({
   const current = Math.min(page, pageCount - 1);
   const rows = pageSize ? sorted.slice(current * pageSize, current * pageSize + pageSize) : sorted;
 
-  const sortableColumns = columns.filter((col) => col.sortValue);
+  const sortableColumns = columns.filter((col) => col.sortValue || col.sortable);
   const mobileSort = sort[0] ?? null;
   const columnName = (col: Column<T>) =>
     col.sortLabel ?? (typeof col.header === "string" ? col.header : col.id);
@@ -655,7 +668,7 @@ export function DataTable<T>({
                                 ? key.dir === "asc"
                                   ? "ascending"
                                   : "descending"
-                                : col.sortValue
+                                : col.sortValue || col.sortable
                                   ? "none"
                                   : undefined
                             }
@@ -665,7 +678,7 @@ export function DataTable<T>({
                               col.headerClassName,
                             )}
                           >
-                            {col.sortValue ? (
+                            {col.sortValue || col.sortable ? (
                               <Tooltip>
                                 <TooltipTrigger asChild>{button}</TooltipTrigger>
                                 {/* Once a sort exists, hint that Shift+click adds a tiebreaker. */}

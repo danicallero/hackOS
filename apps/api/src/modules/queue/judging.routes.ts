@@ -37,6 +37,7 @@ import {
   assertEntryInScope,
   exportReviewsCsv,
   getReviewDetail,
+  listReviewFacets,
   listReviewsPage,
   resolveReviewScope,
   sendReviewMessage,
@@ -418,15 +419,38 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List evaluations",
         description:
-          "Evaluations of the viewed edition across challenges. Admins see every challenge inside their fixture boundary; sponsor representatives only their own enterprise's, enforced in the query rather than by a capability. Ordered by queue, project, entry. Without `limit` every evaluation is returned; with `limit` (1-200) and `offset` the response is one page and adds `total`, the number of evaluations the filters match. Never cached.",
+          "Evaluations of the viewed edition across challenges. Admins see every challenge inside their fixture boundary; sponsor representatives only their own enterprise's, enforced in the query rather than by a capability. Filters: `challengeId` (any challenge the project applied to), `queueGroupId`, `roomId`, `judgeId` (an author of the evaluation), `status` (`draft`, `submitted`, `none`) and `q` (accent-insensitive words matched against queue, challenges, project, room and judges). `sort` is a comma-separated list of `key:asc|desc` with keys `challenge`, `room`, `project`, `status`, `nota`; ties fall back to queue, project, entry. Without `limit` every evaluation is returned; with `limit` (1-200) and `offset` the response is one page and adds `total`, the number of evaluations all filters match, and `counts`, the matches of every filter except `status` split into `submitted`, `draft` and `none`. Never cached.",
         querystring: reviewsPageQuery,
       },
     },
     async (req, reply) => {
       reply.header("cache-control", "private, no-store");
       const scope = await resolveReviewScope(getRequestAuthorizationContext(req));
-      const { reviews, total } = await listReviewsPage(scope, req.query, req.query);
-      return req.query.limit === undefined ? { reviews } : { reviews, total };
+      const { reviews, total, counts } = await listReviewsPage(scope, req.query, req.query);
+      return req.query.limit === undefined ? { reviews } : { reviews, total, counts };
+    },
+  );
+
+  typed.get(
+    "/api/queue/reviews/facets",
+    {
+      preHandler: requireReviewScopeAccess,
+      config: {
+        routeAccessPolicy: {
+          kind: "contextual",
+          policy: "review-list",
+          resource: { source: "query", field: "challengeId" },
+        },
+      },
+      schema: {
+        summary: "List evaluation filter choices",
+        description:
+          "Queues, challenges, rooms and judges that appear in the evaluations the caller's scope reaches, for the filters of the evaluations list. Independent of any active filter. Never cached.",
+      },
+    },
+    async (req, reply) => {
+      reply.header("cache-control", "private, no-store");
+      return listReviewFacets(await resolveReviewScope(getRequestAuthorizationContext(req)));
     },
   );
 
@@ -533,7 +557,8 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
       },
       schema: {
         summary: "Export evaluations as CSV",
-        description: "CSV download of the evaluations the caller's scope allows (H40).",
+        description:
+          "CSV download of the evaluations the caller's scope allows (H40). Accepts the same filters and `sort` as the evaluations list and is never paged.",
         querystring: reviewsQuery,
       },
     },

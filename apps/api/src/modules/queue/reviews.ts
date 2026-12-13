@@ -1,15 +1,17 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { firstNumericQuestionKey, type Question } from "@hackos/shared/questions";
+import type { Question } from "@hackos/shared/questions";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { type AuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
 import { toCsv } from "../../lib/csv.js";
 import { ForbiddenError, NotFoundError, UnauthorizedError } from "../../lib/errors.js";
+import { likeTokens, matchesAllTokens } from "../../lib/like.js";
 import { type OptionalPage, pageClause } from "../../lib/pagination.js";
 import { RESOLVED_PANEL_SQL } from "./criteria-merge.js";
 import { assertQueueEntryScope } from "./fixture-scope.js";
 import { QUEUE_GROUP_LABEL_JOIN, QUEUE_GROUP_LABEL_SQL } from "./groups.js";
 import { notifyTeamMessage } from "./notify.js";
+import type { ReviewSortKey } from "./schemas.js";
 
 /**
  * H46 + confidentiality requirement: the reviews overview is NOT "anyone with
@@ -126,7 +128,12 @@ export function markEntryScopeVerified(scope: ReviewScope, entryId: number): voi
 export interface ReviewFilters {
   challengeId?: number;
   roomId?: number;
+  queueGroupId?: number;
+  judgeId?: number;
   status?: "draft" | "submitted" | "none";
+  q?: string;
+  /** `key:asc|desc` terms joined by commas, validated by the route schema. */
+  sort?: string;
 }
 
 /** null = no challenge restriction (admin, unfiltered). Never null for a sponsor. */
@@ -184,28 +191,59 @@ function appliedChallengesSql(fixtureMarkerParam: number): string {
     ), '[]'::jsonb)`;
 }
 
-export async function listReviews(
-  scope: ReviewScope,
-  filters: ReviewFilters,
-): Promise<ReviewRow[]> {
-  return (await listReviewsPage(scope, filters, { offset: 0 })).reviews;
+/** Lowercased text sorts like the screen's previous in-browser comparison; nulls rank lowest. */
+const REVIEW_SORT_SQL: Record<ReviewSortKey, string> = {
+  challenge: "lower(filtered.challenge_title)",
+  room: "lower(filtered.room_name)",
+  project: "lower(filtered.repo_name)",
+  status: "filtered.status",
+  nota: "filtered.nota_value",
+};
+
+/** `nota:desc,room:asc` → ORDER BY terms; the default order stays as the final tiebreaker. */
+function reviewOrderBy(sort: string | undefined): string {
+  const terms = (sort ?? "").split(",").flatMap((part) => {
+    const [key, dir] = part.split(":") as [ReviewSortKey, "asc" | "desc"];
+    const expression = REVIEW_SORT_SQL[key];
+    if (!expression) return [];
+    return [`${expression} ${dir === "desc" ? "DESC NULLS LAST" : "ASC NULLS FIRST"}`];
+  });
+  return [...terms, "filtered.challenge_title", "filtered.repo_name", "filtered.entry_id"].join(
+    ", ",
+  );
 }
 
-/** One page of the overview; `total` counts every row the filters match. */
-export async function listReviewsPage(
+/** The first numeric question of the resolved panel decides the nota (shared/questions). */
+const NOTA_SQL = `(
+  SELECT CASE WHEN jsonb_typeof(listed.scores -> (q.elem ->> 'key')) = 'number'
+              THEN (listed.scores ->> (q.elem ->> 'key'))::numeric END
+    FROM jsonb_array_elements(
+           CASE WHEN jsonb_typeof(listed.judging_panel_criteria) = 'array'
+                THEN listed.judging_panel_criteria ELSE '[]'::jsonb END
+         ) WITH ORDINALITY q(elem, ord)
+   WHERE q.elem ->> 'kind' IN ('scale', 'integer', 'float')
+   ORDER BY q.ord
+   LIMIT 1
+)`;
+
+/**
+ * One row per project and queue group, already inside the caller's scope.
+ * `challengeId` and `roomId` narrow the entries before the best review is
+ * picked; everything else filters the row the screen actually shows.
+ */
+function reviewListedCte(
   scope: ReviewScope,
-  filters: ReviewFilters,
-  page: OptionalPage,
-): Promise<{ reviews: ReviewRow[]; total: number }> {
+  filters: Pick<ReviewFilters, "challengeId" | "roomId" | "queueGroupId">,
+  params: unknown[],
+): string | null {
   const challengeIds = resolveChallengeFilter(scope, filters.challengeId);
-  if (challengeIds !== null && challengeIds.length === 0) return { reviews: [], total: 0 };
+  if (challengeIds !== null && challengeIds.length === 0) return null;
 
   const conditions: string[] = [
     "c.is_test_account = $1",
     "r.is_test_account = $1",
     "qe.event_key = current_edition()",
   ];
-  const params: unknown[] = [scope.fixtureMarker];
   if (challengeIds !== null) {
     params.push(challengeIds);
     conditions.push(`EXISTS (
@@ -223,24 +261,22 @@ export async function listReviewsPage(
     params.push(filters.roomId);
     conditions.push(`qe.assigned_room_id = $${params.length}`);
   }
-  if (filters.status === "none") {
-    conditions.push(`ar.status IS NULL`);
-  } else if (filters.status != null) {
-    params.push(filters.status);
-    conditions.push(`ar.status = $${params.length}`);
+  if (filters.queueGroupId != null) {
+    params.push(filters.queueGroupId);
+    conditions.push(`qgc_label.queue_group_id = $${params.length}`);
   }
-  const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
 
-  const { rows: found } = await pool.query(
-    `WITH listed AS MATERIALIZED (
+  return `listed AS MATERIALIZED (
        SELECT DISTINCT ON (qe.repo_id, qgc_label.queue_group_id)
               qe.id AS entry_id, qe.challenge_id, ${QUEUE_GROUP_LABEL_SQL} AS challenge_title,
+              qgc_label.queue_group_id,
               ${appliedChallengesSql(1)} AS applied_challenges,
               ${RESOLVED_PANEL_SQL} AS judging_panel_criteria,
               qe.repo_id, r.name AS repo_name,
               qe.assigned_room_id, room.name AS room_name,
               ar.status, ar.scores, ar.updated_at,
-              COALESCE(judges.names, '{}') AS judges
+              COALESCE(judges.names, '{}') AS judges,
+              COALESCE(judges.ids, '{}') AS judge_ids
          FROM queue_entries qe
          JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = $1
          ${QUEUE_GROUP_LABEL_JOIN}
@@ -248,29 +284,103 @@ export async function listReviewsPage(
          LEFT JOIN rooms room ON room.id = qe.assigned_room_id
          LEFT JOIN attempt_review ar ON ar.attempt_id = qe.id
          LEFT JOIN LATERAL (
-           SELECT array_agg(DISTINCT trim(concat(u.name, ' ', u.surname))) AS names
+           SELECT array_agg(DISTINCT trim(concat(u.name, ' ', u.surname))) AS names,
+                  array_agg(DISTINCT u.id) AS ids
              FROM attempt_review_versions v
              JOIN users u ON u.id = v.author_id
                 AND u.account_state = 'active' AND u.anonymized_at IS NULL
                 AND u.is_test_account = $1
             WHERE v.attempt_id = qe.id
          ) judges ON true
-        ${where}
+        WHERE ${conditions.join(" AND ")}
         ORDER BY qe.repo_id, qgc_label.queue_group_id,
                  CASE WHEN ar.status IS NULL THEN 1 ELSE 0 END,
                  ar.updated_at DESC NULLS LAST,
                  qe.id DESC
-     )
-     SELECT (SELECT count(*)::int FROM listed) AS total, paged.*
+     )`;
+}
+
+export async function listReviews(
+  scope: ReviewScope,
+  filters: ReviewFilters,
+): Promise<ReviewRow[]> {
+  return (await listReviewsPage(scope, filters, { offset: 0 })).reviews;
+}
+
+export interface ReviewStatusCounts {
+  submitted: number;
+  draft: number;
+  none: number;
+}
+
+/**
+ * One page of the overview; `total` counts every row the filters match and
+ * `counts` splits the rows matching every filter except `status` by status,
+ * so a status filter can show what each choice would return.
+ */
+export async function listReviewsPage(
+  scope: ReviewScope,
+  filters: ReviewFilters,
+  page: OptionalPage,
+): Promise<{ reviews: ReviewRow[]; total: number; counts: ReviewStatusCounts }> {
+  const params: unknown[] = [scope.fixtureMarker];
+  const listed = reviewListedCte(scope, filters, params);
+  if (listed === null)
+    return { reviews: [], total: 0, counts: { submitted: 0, draft: 0, none: 0 } };
+
+  const scopedConditions: string[] = [];
+  if (filters.judgeId != null) {
+    params.push(filters.judgeId);
+    scopedConditions.push(`$${params.length}::int = ANY(listed.judge_ids)`);
+  }
+  const terms = filters.q ? likeTokens(filters.q) : [];
+  if (terms.length > 0) {
+    params.push(terms);
+    scopedConditions.push(
+      matchesAllTokens(
+        `concat_ws(' ', listed.challenge_title, listed.repo_name, listed.room_name,
+           (SELECT string_agg(applied ->> 'title', ' ')
+              FROM jsonb_array_elements(listed.applied_challenges) applied),
+           array_to_string(listed.judges, ' '))`,
+        `$${params.length}`,
+      ),
+    );
+  }
+  let statusCondition = "true";
+  if (filters.status === "none") {
+    statusCondition = "scoped.status IS NULL";
+  } else if (filters.status != null) {
+    params.push(filters.status);
+    statusCondition = `scoped.status = $${params.length}`;
+  }
+
+  const { rows: found } = await pool.query(
+    `WITH ${listed},
+     scoped AS (
+       SELECT listed.*, ${NOTA_SQL} AS nota_value
+         FROM listed
+        ${scopedConditions.length ? `WHERE ${scopedConditions.join(" AND ")}` : ""}
+     ),
+     filtered AS (SELECT * FROM scoped WHERE ${statusCondition})
+     SELECT (SELECT count(*)::int FROM filtered) AS total,
+            (SELECT count(*)::int FROM scoped WHERE status = 'submitted') AS submitted_count,
+            (SELECT count(*)::int FROM scoped WHERE status = 'draft') AS draft_count,
+            (SELECT count(*)::int FROM scoped WHERE status IS NULL) AS none_count,
+            paged.*
        FROM (SELECT 1) one
        LEFT JOIN (
-         SELECT * FROM listed
-          ORDER BY listed.challenge_title, listed.repo_name, listed.entry_id
+         SELECT * FROM filtered
+          ORDER BY ${reviewOrderBy(filters.sort)}
           ${pageClause(page, params)}
        ) paged ON true`,
     params,
   );
   const total: number = found[0].total;
+  const counts = {
+    submitted: found[0].submitted_count as number,
+    draft: found[0].draft_count as number,
+    none: found[0].none_count as number,
+  };
   const rows = found.filter((row) => row.entry_id !== null);
 
   const reviews = rows.map(
@@ -279,38 +389,68 @@ export async function listReviewsPage(
       challenge_id: number;
       challenge_title: string;
       applied_challenges: Array<{ id: number; title: string }>;
-      judging_panel_criteria: unknown;
       repo_id: number;
       repo_name: string;
       assigned_room_id: number | null;
       room_name: string | null;
       status: "draft" | "submitted" | null;
-      scores: Record<string, unknown> | null;
+      nota_value: string | null;
       updated_at: Date | null;
       judges: string[];
-    }) => {
-      const criteria = Array.isArray(row.judging_panel_criteria)
-        ? (row.judging_panel_criteria as Question[])
-        : [];
-      const notaKey = firstNumericQuestionKey(criteria);
-      const notaValue = notaKey ? row.scores?.[notaKey] : undefined;
-      return {
-        entryId: row.entry_id,
-        challengeId: row.challenge_id,
-        challengeTitle: row.challenge_title,
-        appliedChallenges: row.applied_challenges ?? [],
-        repoId: row.repo_id,
-        repoName: row.repo_name,
-        roomId: row.assigned_room_id,
-        roomName: row.room_name,
-        status: row.status ?? null,
-        nota: typeof notaValue === "number" ? notaValue : null,
-        judges: row.judges ?? [],
-        updatedAt: row.updated_at ? row.updated_at.toISOString() : null,
-      };
-    },
+    }) => ({
+      entryId: row.entry_id,
+      challengeId: row.challenge_id,
+      challengeTitle: row.challenge_title,
+      appliedChallenges: row.applied_challenges ?? [],
+      repoId: row.repo_id,
+      repoName: row.repo_name,
+      roomId: row.assigned_room_id,
+      roomName: row.room_name,
+      status: row.status ?? null,
+      nota: row.nota_value === null ? null : Number(row.nota_value),
+      judges: row.judges ?? [],
+      updatedAt: row.updated_at ? row.updated_at.toISOString() : null,
+    }),
   );
-  return { reviews, total };
+  return { reviews, total, counts };
+}
+
+export interface ReviewFacets {
+  queues: Array<{ id: number; title: string }>;
+  challenges: Array<{ id: number; title: string }>;
+  rooms: Array<{ id: number; name: string }>;
+  judges: Array<{ id: number; name: string }>;
+}
+
+/** Filter choices over every review the caller's scope reaches, independent of the active filters. */
+export async function listReviewFacets(scope: ReviewScope): Promise<ReviewFacets> {
+  const params: unknown[] = [scope.fixtureMarker];
+  const listed = reviewListedCte(scope, {}, params);
+  if (listed === null) return { queues: [], challenges: [], rooms: [], judges: [] };
+  const { rows } = await pool.query(
+    `WITH ${listed}
+     SELECT
+       COALESCE((SELECT jsonb_agg(jsonb_build_object('id', q.queue_group_id, 'title', q.title)
+                                  ORDER BY q.title, q.queue_group_id)
+                   FROM (SELECT DISTINCT queue_group_id, challenge_title AS title
+                           FROM listed WHERE queue_group_id IS NOT NULL) q), '[]'::jsonb) AS queues,
+       COALESCE((SELECT jsonb_agg(jsonb_build_object('id', ch.id, 'title', ch.title)
+                                  ORDER BY ch.title, ch.id)
+                   FROM (SELECT DISTINCT (applied ->> 'id')::int AS id, applied ->> 'title' AS title
+                           FROM listed, jsonb_array_elements(listed.applied_challenges) applied) ch),
+                '[]'::jsonb) AS challenges,
+       COALESCE((SELECT jsonb_agg(jsonb_build_object('id', rm.id, 'name', rm.name)
+                                  ORDER BY rm.name, rm.id)
+                   FROM (SELECT DISTINCT assigned_room_id AS id, room_name AS name
+                           FROM listed WHERE assigned_room_id IS NOT NULL) rm), '[]'::jsonb) AS rooms,
+       COALESCE((SELECT jsonb_agg(jsonb_build_object('id', j.id, 'name', j.name)
+                                  ORDER BY j.name, j.id)
+                   FROM (SELECT DISTINCT u.id, trim(concat(u.name, ' ', u.surname)) AS name
+                           FROM users u
+                          WHERE u.id IN (SELECT unnest(judge_ids) FROM listed)) j), '[]'::jsonb) AS judges`,
+    params,
+  );
+  return rows[0];
 }
 
 /**

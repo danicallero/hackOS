@@ -428,6 +428,7 @@ Public/token snapshot: public rows are health, telemetry, public content/announc
 | GET | `/api/queue/me/stream` | authenticated |
 | GET | `/api/queue/repos/:repoId/challenges` | contextual:repo-read (params.repoId) |
 | GET | `/api/queue/reviews` | contextual:review-list (query.challengeId) |
+| GET | `/api/queue/reviews/facets` | contextual:review-list (query.challengeId) |
 | GET | `/api/queue/reviews/:entryId` | contextual:review (params.entryId) |
 | PATCH | `/api/queue/reviews/:entryId` | contextual:review (params.entryId) + email-verification:caller |
 | POST | `/api/queue/reviews/:entryId/message` | contextual:review-message (params.entryId) + email-verification:caller |
