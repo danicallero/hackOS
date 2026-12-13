@@ -53,7 +53,7 @@ export function ScheduleCalendar({
     extraDay,
   ]
     .filter(Boolean)
-    .sort();
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   const first = days[0];
   const rowDays = first
     ? Array.from({ length: dayNumber(days[days.length - 1]) - dayNumber(first) + 1 }, (_, index) =>
