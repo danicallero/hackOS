@@ -200,6 +200,7 @@ export interface ResponseRow {
   /** Free-text dietary notes, from the user row. */
   food_intolerance_notes: string | null;
   status: string;
+  waitlist_origin?: "direct" | "staff" | null;
   responses: Record<string, unknown>;
   staff_notes: string | null;
   /** Reason recorded with a rejection (H14); visible to reviewers. */
