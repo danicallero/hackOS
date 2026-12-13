@@ -20,6 +20,7 @@ import { deletePrefix } from "../../lib/storage.js";
 import { translationsOf } from "../challenges/translations.js";
 import { visibleWinnerRows } from "../challenges/winner-publication.js";
 import { validateLibraryAnswers } from "../form-libraries/service.js";
+import { activityWindow, windowFilter } from "../github/service.js";
 import { hasEventAccess } from "../identity/role.js";
 import { notify } from "../notifications/service.js";
 import {
@@ -517,31 +518,67 @@ export async function myProjects(userId: number) {
     rows.map((row) => row.repo_id),
   );
 }
-export async function listReposForScope(
-  scope: RepositoryAccessScope,
-  page: OptionalPage,
-  search?: string,
-) {
+export interface RepoListOptions extends OptionalPage {
+  q?: string | undefined;
+  submission?: "draft" | "submitted" | undefined;
+  challengeId?: number | undefined;
+  memberIds?: number[] | undefined;
+  sort?: "id" | "name" | "commits" | "pullRequests" | undefined;
+  dir?: "asc" | "desc" | undefined;
+}
+
+/** `commits`/`pullRequests` of the activity window; -1 for projects without a linked repository so they sort last. */
+function activitySortSql(kind: "commits" | "pullRequests", from: number, to: number) {
+  const [table, column] =
+    kind === "commits" ? ["github_commits", "committed_at"] : ["github_pull_requests", "opened_at"];
+  return `CASE WHEN EXISTS(SELECT 1 FROM github_repo_links gl WHERE gl.repo_id = r.id)
+      THEN (SELECT count(*)::int FROM ${table} g WHERE g.repo_id = r.id AND ${windowFilter(`g.${column}`, from, to)})
+      ELSE -1 END`;
+}
+
+export async function listReposForScope(scope: RepositoryAccessScope, options: RepoListOptions) {
   const scoped = scope.fullAccess ? null : await repositoryIdsForScope(scope);
   const params: unknown[] = [
     scope.fixtureMarker === true,
     scoped,
-    search ? likeContains(search) : null,
+    options.q ? likeContains(options.q) : null,
+    options.challengeId ?? null,
+    options.memberIds ?? null,
   ];
-  const filter = `is_test_account=$1
-    AND (($2::int[] IS NULL AND event_key=current_edition()) OR id=ANY($2::int[]))
-    AND ($3::text IS NULL OR unaccent(name) ILIKE unaccent($3))`;
+  const universe = `r.is_test_account=$1
+    AND (($2::int[] IS NULL AND r.event_key=current_edition()) OR r.id=ANY($2::int[]))
+    AND ($3::text IS NULL OR unaccent(r.name) ILIKE unaccent($3))
+    AND ($4::int IS NULL OR EXISTS(SELECT 1 FROM project_challenges pc WHERE pc.repo_id=r.id AND pc.challenge_id=$4))
+    AND ($5::int[] IS NULL OR EXISTS(SELECT 1 FROM submissions sm WHERE sm.repo_id=r.id AND sm.status='active' AND sm.user_id=ANY($5)))`;
+  params.push(options.submission ?? null);
+  const filter = `${universe} AND ($6::text IS NULL OR r.submission_status=$6)`;
+  const direction = options.dir === "desc" ? "DESC" : "ASC";
+  let orderBy = "r.id";
+  if (options.sort === "name") orderBy = `lower(unaccent(r.name)) ${direction}, r.id`;
+  else if (options.sort === "id") orderBy = `r.id ${direction}`;
+  else if (options.sort) {
+    const { from, to } = await activityWindow();
+    params.push(from, to);
+    orderBy = `${activitySortSql(options.sort, params.length - 1, params.length)} ${direction}, r.id`;
+  }
   const { rows } = await pool.query(
-    `SELECT id FROM repos WHERE ${filter} ORDER BY id ${pageClause(page, params)}`,
+    `SELECT r.id FROM repos r WHERE ${filter} ORDER BY ${orderBy} ${pageClause(options, params)}`,
     params,
   );
-  const total =
-    page.limit === undefined
-      ? undefined
-      : Number(
-          (await pool.query(`SELECT count(*) FROM repos WHERE ${filter}`, params.slice(0, 3)))
-            .rows[0].count,
-        );
+  let paging: { total: number; counts: { draft: number; submitted: number } } | undefined;
+  if (options.limit !== undefined) {
+    const { rows: counted } = await pool.query(
+      `SELECT count(*) FILTER (WHERE r.submission_status='draft')::int AS draft,
+              count(*) FILTER (WHERE r.submission_status='submitted')::int AS submitted,
+              count(*) FILTER (WHERE $6::text IS NULL OR r.submission_status=$6)::int AS total
+         FROM repos r WHERE ${universe}`,
+      params.slice(0, 6),
+    );
+    paging = {
+      total: counted[0].total,
+      counts: { draft: counted[0].draft, submitted: counted[0].submitted },
+    };
+  }
   const projects = await nativeProjects(
     null,
     rows.map((row) => row.id),
@@ -555,7 +592,7 @@ export async function listReposForScope(
       canSubmit: false,
       canInvite: false,
     })),
-    ...(total === undefined ? {} : { total }),
+    ...paging,
   };
 }
 export async function getRepoForScope(id: number, scope: RepositoryAccessScope) {

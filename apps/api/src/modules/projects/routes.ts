@@ -2,9 +2,15 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { requireAuth, requireCapability } from "../../lib/capabilities.js";
+import {
+  getRequestAuthorizationContext,
+  requireAuth,
+  requireCapability,
+  userHasCapability,
+} from "../../lib/capabilities.js";
+import { ForbiddenError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
-import { optionalPageQuery } from "../../lib/pagination.js";
+import { idListQuery, optionalPageQuery } from "../../lib/pagination.js";
 import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
 import type { RouteAccessPolicy } from "../../lib/route-policy.js";
 import {
@@ -141,13 +147,27 @@ export function registerProjectRoutes(app: FastifyInstance): void {
         querystring: z.object({
           ...optionalPageQuery,
           q: z.string().trim().min(1).max(200).optional(),
+          submission: z.enum(["draft", "submitted"]).optional(),
+          challengeId: z.coerce.number().int().positive().optional(),
+          memberIds: idListQuery,
+          sort: z.enum(["id", "name", "commits", "pullRequests"]).optional(),
+          dir: z.enum(["asc", "desc"]).optional(),
         }),
         summary: "List scoped projects",
         description:
-          "Global project readers see all projects; sponsor representatives and assigned judges see only their exact challenge scope. Challenge rows include mandatory participation, logical queue position, ETA minutes and possible rooms (H20, H38, H46). Ordered by id. Optional `q` filters by project name, ignoring case and accents. Without `limit` every match is returned (published mobile builds); with `limit` (1..200) and `offset` the response is one page plus `total`, the match count before paging.",
+          "Global project readers see all projects; sponsor representatives and assigned judges see only their exact challenge scope. Challenge rows include mandatory participation, logical queue position, ETA minutes and possible rooms (H20, H38, H46). Optional filters, all combinable: `q` (project name, ignoring case and accents), `submission` (draft or submitted), `challengeId` (entered into that challenge), `memberIds` (comma-separated user ids with an active membership). `sort` orders by id (default), name, or GitHub `commits` / `pullRequests` of the activity window (projects without a linked repository last; the activity sorts need `projects:read`), reversed by `dir=desc`; ties break by id. Without `limit` every match is returned (published mobile builds); with `limit` (1..200) and `offset` the response is one page plus `total` (matches of all filters before paging) and `counts` (`draft` and `submitted` matches of every filter except `submission`).",
       },
     },
-    async (req) => listReposForScope(repositoryScopeFor(req), req.query, req.query.q),
+    async (req) => {
+      if (req.query.sort === "commits" || req.query.sort === "pullRequests") {
+        const allowed = await userHasCapability(
+          getRequestAuthorizationContext(req),
+          CAPABILITIES.PROJECTS_READ,
+        );
+        if (!allowed) throw new ForbiddenError("Sorting by GitHub activity needs project access");
+      }
+      return listReposForScope(repositoryScopeFor(req), req.query);
+    },
   );
 
   r.get(

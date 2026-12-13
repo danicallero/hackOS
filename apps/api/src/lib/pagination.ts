@@ -27,3 +27,10 @@ export function pageClause(page: OptionalPage, params: unknown[]): string {
 export function pageSlice<T>(items: T[], page: OptionalPage): T[] {
   return page.limit === undefined ? items : items.slice(page.offset, page.offset + page.limit);
 }
+
+/** Comma-separated ids in a query string (`?repoIds=1,2,3`), parsed to numbers. */
+export const idListQuery = z
+  .string()
+  .regex(/^\d+(,\d+){0,199}$/)
+  .transform((value) => value.split(",").map(Number))
+  .optional();
