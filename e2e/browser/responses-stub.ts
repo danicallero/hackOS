@@ -154,5 +154,3 @@ export function responsesApiJson(
     ? { responses: page, active_decision_wave: activeWave }
     : { responses: page, active_decision_wave: activeWave, total: ordered.length };
 }
-
-export type { ANSWER_KEYS };
