@@ -47,6 +47,7 @@ function entry(id: number): InvitationEntry {
     kind: "staff",
     enterpriseId: null,
     enterpriseName: null,
+    applicationName: null,
     roleIds: [],
     maxRedeems: null,
     redeemedCount: 0,

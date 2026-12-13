@@ -16,6 +16,7 @@ export interface InvitationEntry {
   kind: InviteKind;
   enterpriseId: number | null;
   enterpriseName: string | null;
+  applicationName: string | null;
   roleIds: number[];
   maxRedeems: number | null;
   redeemedCount: number;

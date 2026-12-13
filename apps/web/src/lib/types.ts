@@ -299,6 +299,8 @@ export interface UserInviteLink {
   kind: InviteKind;
   enterpriseId: number | null;
   enterpriseName: string | null;
+  applicationId: number | null;
+  applicationName: string | null;
   roleIds: number[];
   token: string;
   url: string;
