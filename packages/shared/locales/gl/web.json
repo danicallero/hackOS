@@ -45,7 +45,7 @@
   "scheduleList": "Lista",
   "scheduleCalendar": "Calendario",
   "scheduleCalendarAddDay": "Engadir día",
-  "scheduleCalendarKeyboardHint": "Usa as frechas para mover; Maiús + frechas cambia o final, Alt + frechas cambia o inicio. Usa Novo para crear co teclado.",
+  "scheduleCalendarKeyboardHint": "Usa as frechas para mover; Maiús + frechas cambia o final, Alt + frechas cambia o inicio.",
   "scheduleCalendarInvalidTime": "Esta hora non existe no fuso horario do evento.",
   "scheduleCalendarConfirmTitle": "Cambiar actividade publicada?",
   "scheduleCalendarConfirmDescription": "A nova hora será visible para as persoas asistentes.",

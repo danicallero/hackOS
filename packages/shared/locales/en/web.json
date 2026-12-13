@@ -45,7 +45,7 @@
   "scheduleList": "List",
   "scheduleCalendar": "Calendar",
   "scheduleCalendarAddDay": "Add day",
-  "scheduleCalendarKeyboardHint": "Use arrow keys to move; Shift + arrows resize the end, Alt + arrows resize the start. Use New item to create with the keyboard.",
+  "scheduleCalendarKeyboardHint": "Use arrow keys to move; Shift + arrows resize the end, Alt + arrows resize the start.",
   "scheduleCalendarInvalidTime": "This time does not exist in the event time zone.",
   "scheduleCalendarConfirmTitle": "Change published activity?",
   "scheduleCalendarConfirmDescription": "The new time will be visible to attendees.",

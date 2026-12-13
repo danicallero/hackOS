@@ -22,19 +22,20 @@ export function dragged(
   lo: number,
   hi: number,
 ): Span {
+  const shortest = Math.min(SNAP_MINUTES, span.end - span.start);
   if (mode === "move") {
     const moved = Math.min(Math.max(delta, lo - span.start), hi - span.end);
     return { start: span.start + moved, end: span.end + moved };
   }
   if (mode === "start") {
     return {
-      start: Math.min(Math.max(span.start + delta, lo), span.end - SNAP_MINUTES),
+      start: Math.min(Math.max(span.start + delta, lo), span.end - shortest),
       end: span.end,
     };
   }
   return {
     start: span.start,
-    end: Math.min(Math.max(span.end + delta, span.start + SNAP_MINUTES), hi),
+    end: Math.min(Math.max(span.end + delta, span.start + shortest), hi),
   };
 }
 

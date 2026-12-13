@@ -45,7 +45,7 @@
   "scheduleList": "Lista",
   "scheduleCalendar": "Calendario",
   "scheduleCalendarAddDay": "Añadir día",
-  "scheduleCalendarKeyboardHint": "Usa las flechas para mover; Mayús + flechas cambia el final, Alt + flechas cambia el inicio. Usa Nuevo para crear con el teclado.",
+  "scheduleCalendarKeyboardHint": "Usa las flechas para mover; Mayús + flechas cambia el final, Alt + flechas cambia el inicio.",
   "scheduleCalendarInvalidTime": "Esta hora no existe en la zona horaria del evento.",
   "scheduleCalendarConfirmTitle": "¿Cambiar actividad publicada?",
   "scheduleCalendarConfirmDescription": "La nueva hora será visible para las personas asistentes.",

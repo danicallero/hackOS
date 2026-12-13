@@ -375,6 +375,7 @@ export function ScheduleFormModal({
     if (
       !confirmed &&
       confirmTimeChange &&
+      values.visibility !== "hidden" &&
       (values.startsAt !== initial.startsAt || values.endsAt !== initial.endsAt)
     ) {
       setConfirmRetime(true);

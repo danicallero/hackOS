@@ -10,8 +10,6 @@ import { useLocale } from "@/lib/i18n";
 import { dragged, minuteAt, piecesOf, SNAP_MINUTES, type Span } from "@/lib/timeline-geometry";
 import { cn } from "@/lib/utils";
 
-export { dragged, minuteAt, piecesOf, SNAP_MINUTES } from "@/lib/timeline-geometry";
-
 import type { AvailabilityInterval } from "./model";
 import { DAY_MINUTES, daysFrom, nextDayOf } from "./schedule";
 import { HourAxis, NowLine, useDayLabel, useIntervalLabel } from "./schedule-view";

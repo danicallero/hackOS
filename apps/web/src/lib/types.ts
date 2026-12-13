@@ -334,6 +334,8 @@ export interface PublicEvent {
   name: string | null;
   tagline: string | null;
   timezone: string;
+  eventStartsAt?: string | null;
+  eventEndsAt?: string | null;
   hackingStartsAt: string | null;
   hackingEndsAt: string | null;
   showStartCountdown: boolean;

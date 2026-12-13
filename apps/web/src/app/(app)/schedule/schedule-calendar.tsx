@@ -1,12 +1,12 @@
 "use client";
 
-import { instantToWallClock } from "@hackos/shared/event-time";
-import { useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type PublicScheduleItem } from "@/lib/logistics";
+import { getPublicEvent } from "@/lib/public-content";
 import {
   DAY_MINUTES,
   type DragMode,
@@ -16,14 +16,57 @@ import {
   type Span,
 } from "@/lib/timeline-geometry";
 import { toast } from "@/lib/toast";
+import type { PublicEvent } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { dayInstant } from "../help-desk/schedule";
 import { HourAxis } from "../help-desk/schedule-view";
-import { calendarLanes, dayAt, dayNumber, instantAt, minutesFrom } from "./calendar-model";
+import { CalendarItem } from "./calendar-item";
+import {
+  calendarDays,
+  calendarLanes,
+  createdRange,
+  draggedRange,
+  type EditMode,
+  eventDays,
+  nudgedRange,
+  type Range,
+  rowSpan,
+  visualPiece,
+} from "./calendar-model";
 import { scheduleDayLabel } from "./schedule-model";
 
-type Range = { startsAt: string; endsAt: string };
-type Drag = { mode: DragMode; item?: PublicScheduleItem; anchor: number; at: number };
+/** Pointer travel below this, on both axes, is a click. */
+const CLICK_SLOP_PX = 4;
+
+type Drag = {
+  mode: DragMode;
+  item?: PublicScheduleItem;
+  anchor: number;
+  at: number;
+  x: number;
+  y: number;
+  moved: boolean;
+};
+
+const travelled = (drag: Drag, event: React.PointerEvent) =>
+  drag.moved ||
+  Math.abs(event.clientX - drag.x) >= CLICK_SLOP_PX ||
+  Math.abs(event.clientY - drag.y) >= CLICK_SLOP_PX;
+
+function usePublicEvent() {
+  const [event, setEvent] = useState<PublicEvent | null>(null);
+  useEffect(() => {
+    let live = true;
+    getPublicEvent().then(
+      (value) => live && setEvent(value),
+      () => live && setEvent(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  return event;
+}
 
 export function ScheduleCalendar({
   items,
@@ -43,39 +86,44 @@ export function ScheduleCalendar({
   const [extraDay, setExtraDay] = useState("");
   const [drag, setDrag] = useState<Drag | null>(null);
   const [confirm, setConfirm] = useState<{ item: PublicScheduleItem; range: Range } | null>(null);
+  const [refocus, setRefocus] = useState<{ id: number } | null>(null);
   const tracks = useRef<(HTMLDivElement | null)[]>([]);
+  const root = useRef<HTMLDivElement>(null);
   const saving = useRef(false);
-  const days = [
-    ...items.flatMap((item) => [
-      instantToWallClock(item.startsAt, zone).slice(0, 10),
-      instantToWallClock(new Date(Date.parse(item.endsAt) - 1).toISOString(), zone).slice(0, 10),
-    ]),
-    extraDay,
-  ]
-    .filter(Boolean)
-    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-  const first = days[0];
-  const rowDays = first
-    ? Array.from({ length: dayNumber(days[days.length - 1]) - dayNumber(first) + 1 }, (_, index) =>
-        dayAt(first, index),
-      )
-    : [];
-  const rows = first ? calendarLanes(items, first, rowDays.length, zone) : [];
+  const hintId = useId();
+  const publicEvent = usePublicEvent();
+  const rowDays = calendarDays(items, eventDays(publicEvent, zone), extraDay, zone);
+  const rows = calendarLanes(items, rowDays, zone);
   const total = rowDays.length * DAY_MINUTES;
-  const spanOf = (item: PublicScheduleItem): Span => ({
-    start: minutesFrom(item.startsAt, first, zone),
-    end: minutesFrom(item.endsAt, first, zone),
-  });
   const preview = (value: Drag): Span =>
     value.mode === "create"
       ? { start: Math.min(value.anchor, value.at), end: Math.max(value.anchor, value.at) }
       : dragged(
           value.mode,
-          spanOf(value.item as PublicScheduleItem),
+          rowSpan(value.item as PublicScheduleItem, rowDays, zone),
           value.at - value.anchor,
           0,
           total,
         );
+
+  const dragging = drag !== null;
+  useEffect(() => {
+    if (!dragging) return;
+    const cancel = (key: KeyboardEvent) => {
+      if (key.key !== "Escape") return;
+      key.preventDefault();
+      setDrag(null);
+    };
+    window.addEventListener("keydown", cancel, true);
+    return () => window.removeEventListener("keydown", cancel, true);
+  }, [dragging]);
+
+  // A retimed item can be remounted on another row, which drops focus to the body.
+  useEffect(() => {
+    if (!refocus || document.activeElement !== document.body) return;
+    root.current?.querySelector<HTMLElement>(`[data-item-id="${refocus.id}"]`)?.focus();
+  }, [refocus]);
+
   function locate(event: React.PointerEvent) {
     let row = 0;
     let distance = Infinity;
@@ -98,54 +146,77 @@ export function ScheduleCalendar({
     if (!canEdit || saving.current || event.button !== 0) return;
     event.currentTarget.closest("fieldset")?.setPointerCapture(event.pointerId);
     const anchor = locate(event);
-    setDrag({ mode, item, anchor, at: anchor });
+    const { clientX: x, clientY: y } = event;
+    setDrag({ mode, item, anchor, at: anchor, x, y, moved: false });
   }
   async function save(item: PublicScheduleItem, range: Range) {
     if (saving.current) return;
     saving.current = true;
     try {
       onUpdate(await logisticsApi.updateSchedule(item.id, range));
+      setRefocus({ id: item.id });
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotMoveScheduleItem")), t("toastMoveActivity"));
     } finally {
       saving.current = false;
     }
   }
-  function apply(item: PublicScheduleItem, span: Span) {
+  function apply(item: PublicScheduleItem, range: Range | null) {
     if (saving.current) return;
-    const current = spanOf(item);
-    if (span.start === current.start && span.end === current.end) return;
-    const startsAt =
-      span.start === current.start ? item.startsAt : instantAt(span.start, first, zone);
-    const endsAt = span.end === current.end ? item.endsAt : instantAt(span.end, first, zone);
-    if (!startsAt || !endsAt || Date.parse(endsAt) <= Date.parse(startsAt)) {
+    if (!range) {
       toast.error(t("scheduleCalendarInvalidTime"));
       return;
     }
-    const range = { startsAt, endsAt };
+    if (
+      Date.parse(range.startsAt) === Date.parse(item.startsAt) &&
+      Date.parse(range.endsAt) === Date.parse(item.endsAt)
+    )
+      return;
     if (item.visibility === "shown") setConfirm({ item, range });
     else void save(item, range);
   }
   function finish(event: React.PointerEvent) {
     if (!drag) return;
     event.currentTarget.releasePointerCapture(event.pointerId);
-    const done = drag;
     setDrag(null);
-    const span = preview(done);
-    if (done.mode === "create") {
+    if (!travelled(drag, event)) {
+      if (drag.item) onEdit(drag.item);
+      return;
+    }
+    const span = preview({ ...drag, at: locate(event) });
+    if (drag.mode === "create") {
       if (span.end - span.start < SNAP_MINUTES) return;
-      const startsAt = instantAt(span.start, first, zone);
-      const endsAt = instantAt(span.end, first, zone);
-      if (startsAt && endsAt && Date.parse(endsAt) > Date.parse(startsAt))
-        onCreate({ startsAt, endsAt });
+      const range = createdRange(span, rowDays, zone);
+      if (range) onCreate(range);
       else toast.error(t("scheduleCalendarInvalidTime"));
-    } else if (done.item) {
-      if (done.at === done.anchor) onEdit(done.item);
-      else apply(done.item, span);
+    } else if (drag.item) {
+      const current = rowSpan(drag.item, rowDays, zone);
+      if (span.start === current.start && span.end === current.end) return;
+      apply(drag.item, draggedRange(drag.item, drag.mode, span, rowDays, zone));
     }
   }
+  function previewOn(row: number) {
+    if (!drag?.moved) return null;
+    const span = preview(drag);
+    const from = Math.max(0, span.start - row * DAY_MINUTES);
+    const to = Math.min(DAY_MINUTES, span.end - row * DAY_MINUTES);
+    if (to <= from) return null;
+    const { start, end } = drag.item ? visualPiece(from, to) : { start: from, end: to };
+    return (
+      <span
+        data-calendar-preview=""
+        className="pointer-events-none absolute inset-y-1 rounded bg-chart-1/40 px-2 text-xs font-medium"
+        style={{
+          left: `${(start / DAY_MINUTES) * 100}%`,
+          width: `${((end - start) / DAY_MINUTES) * 100}%`,
+        }}
+      >
+        {drag.item?.title}
+      </span>
+    );
+  }
   return (
-    <div className="space-y-4">
+    <div ref={root} className="space-y-4">
       {canEdit && (
         <div className="flex flex-wrap items-center gap-2">
           <label htmlFor="calendar-day" className="text-sm">
@@ -158,10 +229,12 @@ export function ScheduleCalendar({
             value={extraDay}
             onChange={(event) => setExtraDay(event.target.value)}
           />
-          <span className="text-muted-foreground text-sm">{t("scheduleCalendarKeyboardHint")}</span>
+          <span id={hintId} className="text-muted-foreground text-sm">
+            {t("scheduleCalendarKeyboardHint")}
+          </span>
         </div>
       )}
-      {!first ? (
+      {rowDays.length === 0 ? (
         <p className="text-muted-foreground text-sm">{t("noScheduleItemsYet")}</p>
       ) : (
         <div className="overflow-x-auto">
@@ -173,7 +246,7 @@ export function ScheduleCalendar({
                 begin(event, "create");
             }}
             onPointerMove={(event) => {
-              if (drag) setDrag({ ...drag, at: locate(event) });
+              if (drag) setDrag({ ...drag, at: locate(event), moved: travelled(drag, event) });
             }}
             onPointerUp={finish}
             onPointerCancel={() => setDrag(null)}
@@ -196,8 +269,8 @@ export function ScheduleCalendar({
                       }}
                       data-calendar-track=""
                       className={cn(
-                        "relative w-full rounded-control bg-muted touch-pan-y",
-                        canEdit && "cursor-crosshair",
+                        "relative w-full rounded-control bg-muted",
+                        canEdit && "cursor-crosshair touch-pan-y",
                       )}
                       style={{ height: `${lanes * 40 + 8}px` }}
                     >
@@ -208,113 +281,23 @@ export function ScheduleCalendar({
                           style={{ left: `${(hour / 24) * 100}%` }}
                         />
                       ))}
-                      {pieces.map((piece) => {
-                        const start = piece.start;
-                        const end = piece.end;
-                        if (end <= start) return null;
-                        const style = {
-                          left: `${(start / DAY_MINUTES) * 100}%`,
-                          width: `${((end - start) / DAY_MINUTES) * 100}%`,
-                          top: `${piece.lane * 40 + 4}px`,
-                          height: "32px",
-                        };
-                        const label = `${piece.item.title}, ${instantToWallClock(piece.item.startsAt, zone).replace("T", " ")}–${instantToWallClock(piece.item.endsAt, zone).replace("T", " ")}`;
-                        if (!canEdit)
-                          return (
-                            <span
-                              key={piece.item.id}
-                              className="absolute overflow-hidden rounded bg-chart-1 px-2 text-xs leading-8 font-medium text-background text-ellipsis whitespace-nowrap"
-                              style={style}
-                              title={label}
-                            >
-                              <span aria-hidden="true">{piece.item.title}</span>
-                              <span className="sr-only">{label}</span>
-                            </span>
-                          );
-                        return (
-                          <button
-                            key={piece.item.id}
-                            type="button"
-                            className="absolute cursor-grab touch-none overflow-hidden rounded bg-chart-1 px-2 text-left text-xs font-medium text-background text-ellipsis whitespace-nowrap focus-visible:outline-2 focus-visible:outline-ring"
-                            style={{
-                              ...style,
-                              opacity: drag?.item?.id === piece.item.id ? 0.3 : 1,
-                            }}
-                            onPointerDown={(event) => {
-                              if (!canEdit) return;
-                              event.stopPropagation();
-                              const box = event.currentTarget.getBoundingClientRect();
-                              const x = event.clientX - box.left;
-                              const edge = Math.min(8, box.width / 3);
-                              begin(
-                                event,
-                                x <= edge && piece.span.start >= row * DAY_MINUTES
-                                  ? "start"
-                                  : x >= box.width - edge &&
-                                      piece.span.end <= (row + 1) * DAY_MINUTES
-                                    ? "end"
-                                    : "move",
-                                piece.item,
-                              );
-                            }}
-                            onClick={(event) => {
-                              if (canEdit && event.detail === 0) onEdit(piece.item);
-                            }}
-                            onKeyDown={(event) => {
-                              if (
-                                !canEdit ||
-                                (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
-                              )
-                                return;
-                              event.preventDefault();
-                              const mode = event.shiftKey ? "end" : event.altKey ? "start" : "move";
-                              apply(
-                                piece.item,
-                                dragged(
-                                  mode,
-                                  spanOf(piece.item),
-                                  event.key === "ArrowRight" ? SNAP_MINUTES : -SNAP_MINUTES,
-                                  0,
-                                  total,
-                                ),
-                              );
-                            }}
-                            aria-label={label}
-                            title={piece.item.title}
-                          >
-                            {piece.span.start >= row * DAY_MINUTES && (
-                              <span
-                                aria-hidden="true"
-                                className="pointer-events-none absolute inset-y-2 left-0.5 w-0.5 rounded bg-background/70"
-                              />
-                            )}
-                            {piece.span.end <= (row + 1) * DAY_MINUTES && (
-                              <span
-                                aria-hidden="true"
-                                className="pointer-events-none absolute inset-y-2 right-0.5 w-0.5 rounded bg-background/70"
-                              />
-                            )}
-                            {piece.item.title}
-                          </button>
-                        );
-                      })}
-                      {drag &&
-                        (() => {
-                          const span = preview(drag);
-                          const start = Math.max(0, span.start - row * DAY_MINUTES);
-                          const end = Math.min(DAY_MINUTES, span.end - row * DAY_MINUTES);
-                          return end > start ? (
-                            <span
-                              className="pointer-events-none absolute inset-y-1 rounded bg-chart-1/40 px-2 text-xs font-medium"
-                              style={{
-                                left: `${(start / DAY_MINUTES) * 100}%`,
-                                width: `${((end - start) / DAY_MINUTES) * 100}%`,
-                              }}
-                            >
-                              {drag.item?.title}
-                            </span>
-                          ) : null;
-                        })()}
+                      {pieces.map((piece) => (
+                        <CalendarItem
+                          key={piece.item.id}
+                          piece={piece}
+                          row={row}
+                          zone={zone}
+                          canEdit={canEdit}
+                          dragging={Boolean(drag?.moved) && drag?.item?.id === piece.item.id}
+                          hintId={hintId}
+                          onDragStart={(event, mode: EditMode) => begin(event, mode, piece.item)}
+                          onEdit={() => onEdit(piece.item)}
+                          onNudge={(mode, minutes) =>
+                            apply(piece.item, nudgedRange(piece.item, mode, minutes))
+                          }
+                        />
+                      ))}
+                      {previewOn(row)}
                     </div>
                     {row === rowDays.length - 1 && <HourAxis />}
                   </div>
@@ -332,11 +315,14 @@ export function ScheduleCalendar({
           cancelLabel={t("cancel")}
           confirmLabel={t("scheduleCalendarConfirm")}
           onOpenChange={(open) => {
-            if (!open) setConfirm(null);
+            if (open) return;
+            setConfirm(null);
+            setRefocus({ id: confirm.item.id });
           }}
           onConfirm={() => {
             const { item, range } = confirm;
             setConfirm(null);
+            setRefocus({ id: item.id });
             void save(item, range);
           }}
         />
