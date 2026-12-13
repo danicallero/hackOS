@@ -26,7 +26,7 @@ export async function assertActiveMember(userId: number, repoId: number): Promis
  * Event settings describe the current edition; another viewed edition uses
  * its own dates from `editions`.
  */
-async function activityWindow(): Promise<{ from: string | null; to: string | null }> {
+export async function activityWindow(): Promise<{ from: string | null; to: string | null }> {
   const { rows } = await pool.query(
     `SELECT COALESCE(hacking_starts_at, event_starts_at) AS "from",
             COALESCE(hacking_ends_at, event_ends_at) AS "to"
@@ -527,15 +527,16 @@ export interface PersonActivity {
   merged: number;
 }
 
-const windowFilter = (column: string, from: number, to: number) =>
+export const windowFilter = (column: string, from: number, to: number) =>
   `($${from}::timestamptz IS NULL OR ${column} >= $${from}) AND ($${to}::timestamptz IS NULL OR ${column} <= $${to})`;
 
 /** Commit and pull-request totals per linked project of the viewed edition inside its activity window (H18). */
 export async function teamActivity(
   page: OptionalPage,
+  repoIds?: number[],
 ): Promise<{ teams: TeamActivity[]; total?: number }> {
   const { from, to } = await activityWindow();
-  const params: unknown[] = [from, to];
+  const params: unknown[] = [from, to, repoIds ?? null];
   const { rows } = await pool.query(
     `SELECT l.repo_id AS "repoId",
             (SELECT count(*)::int FROM github_commits c
@@ -546,6 +547,7 @@ export async function teamActivity(
               WHERE p.repo_id = l.repo_id AND ${windowFilter("p.opened_at", 1, 2)}) AS merged
        FROM github_repo_links l
        JOIN repos lr ON lr.id = l.repo_id AND lr.event_key = current_edition()
+      WHERE ($3::int[] IS NULL OR l.repo_id = ANY($3))
       ORDER BY l.repo_id ${pageClause(page, params)}`,
     params,
   );
@@ -553,7 +555,9 @@ export async function teamActivity(
   const { rows: counted } = await pool.query(
     `SELECT count(*)::int AS total
        FROM github_repo_links l
-       JOIN repos lr ON lr.id = l.repo_id AND lr.event_key = current_edition()`,
+       JOIN repos lr ON lr.id = l.repo_id AND lr.event_key = current_edition()
+      WHERE ($1::int[] IS NULL OR l.repo_id = ANY($1))`,
+    [repoIds ?? null],
   );
   return { teams: rows, total: counted[0].total as number };
 }

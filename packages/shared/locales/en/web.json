@@ -1203,6 +1203,7 @@
   "projectsCouldNotLoad": "Projects could not be loaded",
   "couldNotLoadUserProjects": "Could not load this user's projects.",
   "noProjectsYet": "No projects yet",
+  "noMatchingProjectsPeriod": "No matching projects.",
   "openProjects": "Open projects",
   "badgeIdInline": "badge {id}",
   "accredit": "Accredit",

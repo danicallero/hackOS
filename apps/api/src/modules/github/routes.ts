@@ -7,7 +7,7 @@ import { pool } from "../../db/pool.js";
 import { requireAuth, requireCapability } from "../../lib/capabilities.js";
 import { AppError, BadRequestError, UnauthorizedError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
-import { optionalPageQuery } from "../../lib/pagination.js";
+import { idListQuery, optionalPageQuery } from "../../lib/pagination.js";
 import { routeAccessOption } from "../../lib/route-policy.js";
 import { sharedCache } from "../../lib/shared-cache.js";
 import { enqueueBackfill } from "./backfill-queue.js";
@@ -360,13 +360,13 @@ export function registerGithubRoutes(app: FastifyInstance) {
     {
       ...projectsRead,
       schema: {
-        querystring: z.object(optionalPageQuery),
+        querystring: z.object({ ...optionalPageQuery, repoIds: idListQuery }),
         summary: "Read every team's GitHub activity",
         description:
-          "Commits, pull requests and merged pull requests inside the activity window for each project of the viewed edition with a linked repository, ordered by project id. Without `limit` every team is returned; with `limit` (1..200) and `offset` the response is one page plus `total`.",
+          "Commits, pull requests and merged pull requests inside the activity window for each project of the viewed edition with a linked repository, ordered by project id. Optional `repoIds` (comma-separated project ids) restricts the result to those projects. Without `limit` every team is returned; with `limit` (1..200) and `offset` the response is one page plus `total`.",
       },
     },
-    async (req) => teamActivity(req.query),
+    async (req) => teamActivity(req.query, req.query.repoIds),
   );
 
   r.get(

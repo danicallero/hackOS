@@ -63,6 +63,8 @@ for (const canExport of [true, false]) {
                 members: [{ userId: 1, name: "Daniel", status: "active" }],
               },
             ],
+            total: 1,
+            counts: { draft: 0, submitted: 1 },
           },
         });
       if (path === "/api/exports/projects.csv") {

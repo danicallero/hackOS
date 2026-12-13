@@ -158,6 +158,20 @@ and enroll or withdraw all projects with
 `POST /api/challenges/:challengeId/repos/bulk-add|bulk-remove` (H21), audited in
 the same transaction.
 
+## Staff project list (H18, H46)
+
+**Manage projects** reads one page at a time from `GET /api/repos` (50 rows):
+the server does the name search (case and accent insensitive), the `submission`
+and `challengeId` filters, the sort (`id`, `name`, `commits`, `pullRequests`
+plus `dir`; ties break by id) and the counts. A paged response returns `total`
+and `counts` (`draft`/`submitted`, computed over every filter except
+`submission`, shown on the status filter). Without `limit` the response is the
+unpaged list published mobile builds expect. `memberIds` lists the projects of
+the people chosen in Create project; sorting by GitHub activity needs
+`projects:read`. The commits and pull-request columns read
+`GET /api/projects/github-activity?repoIds=` for the rows on screen only. The
+winner picker searches the challenge's projects on the server (`challengeId`).
+
 ## Winner publication (H46, #1010)
 
 Challenge winners stay private until revealed. `GET|PUT
