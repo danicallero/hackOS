@@ -113,7 +113,7 @@ describe("sponsor cross-company visibility (H71)", () => {
 
     await put("merch", { shared: true });
     const write = await app.inject({
-      method: "PUT",
+      method: "PATCH",
       url: `/api/enterprises/${theirs.id}/merch/${theirs.merchId}`,
       headers: asUser(rep),
       payload: { location: "stand", item: "Changed", observations: "" },

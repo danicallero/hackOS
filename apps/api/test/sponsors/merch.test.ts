@@ -56,7 +56,7 @@ describe("sponsor merchandising (H72)", () => {
     expect(create.statusCode).toBe(201);
     const id = create.json().id;
     const foreign = await app.inject({
-      method: "PUT",
+      method: "PATCH",
       url: `/api/enterprises/${first}/merch/${id}`,
       headers: asUser(other),
       payload: body,
@@ -69,7 +69,7 @@ describe("sponsor merchandising (H72)", () => {
     });
     expect(mismatch.statusCode).toBe(404);
     const update = await app.inject({
-      method: "PUT",
+      method: "PATCH",
       url: `/api/enterprises/${first}/merch/${id}`,
       headers: asUser(admin),
       payload: { ...body, location: "stand", item: "Pins" },
@@ -108,6 +108,26 @@ describe("sponsor merchandising (H72)", () => {
     expect(JSON.stringify(audits.rows)).not.toContain("Stickers");
     expect(JSON.stringify(audits.rows)).not.toContain("Two boxes");
   });
+  it("lists companies by sponsor priority, then position, then creation", async () => {
+    const app = await getApp();
+    const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
+    const unranked = await company("Unranked", await createUser());
+    const later = await company("Later", await createUser());
+    const top = await company("Top", await createUser());
+    await pool.query(`UPDATE enterprises SET priority = 2 WHERE id = $1`, [later]);
+    await pool.query(`UPDATE enterprises SET priority = 1 WHERE id = $1`, [top]);
+    const listed = await app.inject({
+      method: "GET",
+      url: "/api/sponsor-merch",
+      headers: asUser(admin),
+    });
+    expect(listed.json().enterprises.map((e: { id: number }) => e.id)).toEqual([
+      top,
+      later,
+      unranked,
+    ]);
+  });
+
   it("records each concurrent edit in the order committed", async () => {
     const app = await getApp();
     const rep = await createUser();
@@ -122,7 +142,7 @@ describe("sponsor merchandising (H72)", () => {
     const responses = await Promise.all(
       ["Pins", "Bottles"].map((item) =>
         app.inject({
-          method: "PUT",
+          method: "PATCH",
           url: `/api/enterprises/${enterprise}/merch/${id}`,
           headers: asUser(rep),
           payload: { ...body, item },
@@ -143,6 +163,34 @@ describe("sponsor merchandising (H72)", () => {
     ).toEqual(["Bottles", "Pins"]);
     const current = await pool.query(`SELECT item FROM sponsor_merch WHERE id = $1`, [id]);
     expect(versions.rows[2].snapshot.item).toBe(current.rows[0].item);
+  });
+
+  it("keeps concurrent edits of different fields, and moves a row only between owned companies", async () => {
+    const app = await getApp();
+    const rep = await createUser();
+    const first = await company("Alpha", rep);
+    const second = await company("Beta", rep);
+    const foreign = await company("Gamma", await createUser());
+    const created = await app.inject({
+      method: "POST",
+      url: `/api/enterprises/${first}/merch`,
+      headers: asUser(rep),
+      payload: body,
+    });
+    const url = `/api/enterprises/${first}/merch/${created.json().id}`;
+    const patch = (payload: object) =>
+      app.inject({ method: "PATCH", url, headers: asUser(rep), payload });
+
+    await Promise.all([patch({ item: "Pins" }), patch({ location: "stand" })]);
+    const merged = await pool.query(`SELECT item, location FROM sponsor_merch WHERE id = $1`, [
+      created.json().id,
+    ]);
+    expect(merged.rows[0]).toEqual({ item: "Pins", location: "stand" });
+
+    expect((await patch({ enterpriseId: foreign })).statusCode).toBe(403);
+    const moved = await patch({ enterpriseId: second });
+    expect(moved.statusCode).toBe(200);
+    expect(moved.json().enterpriseId).toBe(second);
   });
 
   it("limits instructions to sponsor readers and managers, and rejects closed-edition writes", async () => {
