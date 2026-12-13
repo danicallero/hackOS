@@ -1,5 +1,6 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { useTestApp } from "./helpers.js";
@@ -36,6 +37,25 @@ describe("certificate PDF font (#1083)", () => {
   it("ships the Arimo files at the cwd-relative path the container uses", () => {
     for (const file of ["Arimo_400Regular.ttf", "Arimo_700Bold.ttf"]) {
       expect(existsSync(join(process.cwd(), "assets", "fonts", file))).toBe(true);
+    }
+  });
+
+  it("pads subset glyphs to even length so the short loca table stays aligned", async () => {
+    const { embedDocumentFont } = await import("../src/lib/pdf-copy-footer.js");
+    for (const [weight, file] of [
+      ["regular", "Arimo_400Regular.ttf"],
+      ["bold", "Arimo_700Bold.ttf"],
+    ] as const) {
+      await embedDocumentFont(await PDFDocument.create(), weight);
+      const font = fontkit.create(readFileSync(join(process.cwd(), "assets", "fonts", file)));
+      const subset = font.createSubset();
+      for (const glyph of font.layout("Carta de invitación — HackUDC 2027").glyphs) {
+        subset.includeGlyph(glyph);
+      }
+      await new Promise((resolve) => subset.encodeStream().on("data", () => {}).on("end", resolve));
+      const glyphs = (subset as unknown as { glyf: Uint8Array[] }).glyf;
+      expect(glyphs.length).toBeGreaterThan(15);
+      expect(glyphs.filter((glyph) => glyph.length % 2 === 1)).toEqual([]);
     }
   });
 
