@@ -253,10 +253,14 @@ rejections and waitlist decisions by wave in the overview, alongside the full st
 
 **Certificate lists (H53).** `GET /api/certificates/participants` and `/issued` filter (`q`, `status`, `universityId`/`guestsOnly`) and sort (`sort`, `dir`) on the server; with `limit` the participants roster also returns `total`, per-status `counts` and the `universities` list. Without `limit` the response is unchanged.
 
-**Paged response list (H13).** `GET /api/applications/:id/responses` returns every
-matching response unless `limit` (1-200) is sent; then it returns that page by `offset`,
-ordered by id, plus `total` for the same `status`/`search` filters. The web review tab
-reads it in pages of 200. Decision pool, late-grant, candidate, per-user and form lists
+**Paged response list (H13, H14).** `GET /api/applications/:id/responses` returns every
+matching response unless `limit` (1-200) is sent; then it returns that page by `offset`
+plus `total` for the same filters. Optional filters: `ids`, `status`/`statuses`, `search`
+(`include_review_notes`), `wave`, `dietary`, `my_review`, `answers`, `score_op`/`score`; optional
+`sort`/`dir` with an id tiebreaker. `GET .../responses/counts` returns totals per status, answer
+facet and outbox wave for the same filters, and `GET .../responses/ids` the ids of the whole
+filtered set in sort order (select-all, export, prev/next). The web review tab reads pages of
+50 and never loads the full list. Decision pool, late-grant, candidate, per-user and form lists
 stay unpaged: they are bounded by waves, manual permits, a 20-row cap, one user's forms
 and the edition's forms.
 

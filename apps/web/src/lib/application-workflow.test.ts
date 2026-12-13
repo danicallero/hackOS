@@ -5,7 +5,7 @@ import {
   availableApplicationWorkspaces,
   defaultApplicationWorkspace,
   generatedFieldKey,
-  rowsForWorkspace,
+  statusesForWorkspace,
 } from "@/lib/application-workflow";
 import type { ResponseRow } from "@/lib/applications";
 import { pickText, type Translate } from "@/lib/i18n";
@@ -78,17 +78,37 @@ describe("application lifecycle presentation", () => {
   ];
 
   it("keeps unsent internal decisions in the outbox and every communicated status in sent", () => {
-    expect(rowsForWorkspace(rows, "outbox").map((item) => item.id)).toEqual([2]);
-    expect(rowsForWorkspace(rows, "sent").map((item) => item.id)).toEqual([3, 4, 5, 6]);
+    expect(
+      rows
+        .filter((item) => statusesForWorkspace("outbox").includes(item.status))
+        .map((item) => item.id),
+    ).toEqual([2]);
+    expect(
+      rows
+        .filter((item) => statusesForWorkspace("sent").includes(item.status))
+        .map((item) => item.id),
+    ).toEqual([3, 4, 5, 6]);
     expect(applicationStatusLabel("accepted_internal", translate)).toBe("acceptedInternalOnly");
     expect(applicationStatusLabel("accepted", translate)).toBe("acceptanceSent");
   });
 
   it("separates waitlisted responses from review", () => {
     const withWaitlist = [...rows, row(7, "waitlist")];
-    expect(rowsForWorkspace(withWaitlist, "review").map((item) => item.id)).toEqual([1]);
-    expect(rowsForWorkspace(withWaitlist, "waitlist").map((item) => item.id)).toEqual([7]);
-    expect(rowsForWorkspace(withWaitlist, "sent").map((item) => item.id)).not.toContain(7);
+    expect(
+      withWaitlist
+        .filter((item) => statusesForWorkspace("review").includes(item.status))
+        .map((item) => item.id),
+    ).toEqual([1]);
+    expect(
+      withWaitlist
+        .filter((item) => statusesForWorkspace("waitlist").includes(item.status))
+        .map((item) => item.id),
+    ).toEqual([7]);
+    expect(
+      withWaitlist
+        .filter((item) => statusesForWorkspace("sent").includes(item.status))
+        .map((item) => item.id),
+    ).not.toContain(7);
     expect(applicationStatusLabel("waitlist", translate)).toBe("waitlist");
   });
 

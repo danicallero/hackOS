@@ -4681,5 +4681,6 @@
   "diaryCompanyVisitBooth": "Visita su stand para conseguirla",
   "helpScheduleEmpty": "Todavía sin rellenar",
   "certificateSearchParticipants": "Nombre, apellidos o universidad",
-  "certificateSearchIssued": "Destinatario, tipo, actividad o código"
+  "certificateSearchIssued": "Destinatario, tipo, actividad o código",
+  "selectAllMatching": "Seleccionar las {count}"
 }
