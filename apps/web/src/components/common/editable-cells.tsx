@@ -221,7 +221,8 @@ export function InlineSelectCell({
           if (open && event.key !== "Tab") return;
           handleEditableTableGridKeyDown(event, grid);
         }}
-        {...{ [`data-${grid}-focusable`]: "true", [`data-${grid}-activate`]: "true" }}
+        // Not activated on arrival: an open menu swallows Tab, which would end the navigation here.
+        {...{ [`data-${grid}-focusable`]: "true" }}
         className={cn(
           "w-full border-0 bg-transparent px-1 shadow-none",
           wrap && "min-h-[var(--control-height-compact)] py-1 text-left",
