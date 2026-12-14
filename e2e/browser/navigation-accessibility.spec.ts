@@ -42,6 +42,7 @@ async function fixture(page: Page, authenticated = true) {
           ],
         },
       });
+    if (path === "/api/me/applications") return route.fulfill({ json: { responses: [] } });
     if (path === "/api/me/notifications/preferences")
       return route.fulfill({ json: { preferences: [] } });
     return route.fulfill({ json: { items: [], total: 0, applications: [] } });

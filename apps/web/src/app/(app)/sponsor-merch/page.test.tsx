@@ -93,9 +93,15 @@ afterEach(() => {
 });
 
 async function renderPage() {
-  const { default: Page } = await import("./page");
+  const { MerchSheet } = await import("./merch-sheet");
+  const { PageHeader } = await import("@/components/common/page-header");
   await act(async () => {
-    root.render(<Page />);
+    root.render(
+      <MerchSheet
+        scope="all"
+        header={(actions) => <PageHeader title="sponsorMerch" secondaryActions={actions} />}
+      />,
+    );
   });
 }
 
@@ -269,10 +275,7 @@ describe("sponsor merchandising page", () => {
     expect(container.textContent).not.toContain("retry");
   });
   it("opens shared version history and restores a deleted merchandising record", async () => {
-    const { default: Page } = await import("./page");
-    await act(async () => {
-      root.render(<Page />);
-    });
+    await renderPage();
     const user = userEvent.setup();
     await act(async () => {
       await user.click(container.querySelector('button[aria-label="versionHistory"]')!);

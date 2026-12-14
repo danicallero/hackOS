@@ -1,6 +1,7 @@
 "use client";
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import type { Icon } from "@phosphor-icons/react";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { ChartBarIcon } from "@phosphor-icons/react/dist/csr/ChartBar";
 import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
@@ -13,6 +14,7 @@ import { UserCircleIcon } from "@phosphor-icons/react/dist/csr/UserCircle";
 import { UsersThreeIcon } from "@phosphor-icons/react/dist/csr/UsersThree";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useRef } from "react";
 import type { HelperCard } from "@/app/(app)/help-desk/model";
 import { HelpdeskClosedNotice } from "@/app/(app)/help-desk/requests/closed-notice";
 import { RequestHelpAction } from "@/app/(app)/help-desk/requests/request-help-action";
@@ -40,7 +42,7 @@ import { cn } from "@/lib/utils";
  * Sibling routes of one workspace share this view-transition name, so the
  * title and tabs stay put while only the content below crossfades.
  */
-const SECTION_HEADER_TRANSITION = { viewTransitionName: "section-header" } as const;
+export const SECTION_HEADER_TRANSITION = { viewTransitionName: "section-header" } as const;
 
 function ProjectsNavigation() {
   const { t } = useLocale();
@@ -91,47 +93,78 @@ function ProjectsNavigation() {
   );
 }
 
+/** A section's sibling views as pills beside its title (`HomeSectionHeader`'s row). */
+export function SectionNavigation({
+  label,
+  items,
+  className,
+}: {
+  label: string;
+  items: ReadonlyArray<{
+    href: string;
+    label: string;
+    icon: Icon;
+    current: boolean;
+    count?: number;
+  }>;
+  className?: string;
+}) {
+  const list = useRef<HTMLDivElement>(null);
+  const currentHref = items.find((item) => item.current)?.href;
+  // A scrolling row (narrow screens) must not hide the view a deep link opened.
+  useEffect(() => {
+    const row = list.current;
+    if (!currentHref || !row || row.scrollWidth <= row.clientWidth) return;
+    row
+      .querySelector('[aria-current="page"]')
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [currentHref]);
+  return (
+    <ActionGroup ref={list} role="navigation" aria-label={label} className={className}>
+      {items.map(({ href, label, icon: Icon, current, count = 0 }) => (
+        <Button key={href} asChild variant={current ? "secondary" : "ghost"} size="sm">
+          <Link href={href} aria-current={current ? "page" : undefined}>
+            <Icon aria-hidden="true" />
+            {label}
+            {count > 0 && <Badge className="min-w-5 px-1.5 tabular-nums">{count}</Badge>}
+          </Link>
+        </Button>
+      ))}
+    </ActionGroup>
+  );
+}
+
 function HomeNavigation() {
   const { t } = useLocale();
   const { isPureApplicant } = useSessionContext();
   const pathname = usePathname();
   const unread = useUnreadCount();
   const items = [
-    { href: "/event", label: t("eventInformation"), icon: InfoIcon },
-    { href: "/timetable", label: t("schedule"), icon: CalendarDotsIcon },
-    ...(!isPureApplicant ? [{ href: "/inbox", label: t("inbox"), icon: TrayIcon }] : []),
+    {
+      href: "/event",
+      label: t("eventInformation"),
+      icon: InfoIcon,
+      current: pathname === "/event" || pathname.startsWith("/challenge/"),
+    },
+    {
+      href: "/timetable",
+      label: t("schedule"),
+      icon: CalendarDotsIcon,
+      current: pathname === "/timetable",
+    },
+    ...(!isPureApplicant
+      ? [
+          {
+            href: "/inbox",
+            label: t("inbox"),
+            icon: TrayIcon,
+            current: pathname === "/inbox",
+            count: unread,
+          },
+        ]
+      : []),
   ];
-  return (
-    <ActionGroup role="navigation" aria-label={t("home")}>
-      {items.map(({ href, label, icon: Icon }) => (
-        <Button
-          key={href}
-          asChild
-          variant={
-            pathname === href || (href === "/event" && pathname.startsWith("/challenge/"))
-              ? "secondary"
-              : "ghost"
-          }
-          size="sm"
-        >
-          <Link
-            href={href}
-            aria-current={
-              pathname === href || (href === "/event" && pathname.startsWith("/challenge/"))
-                ? "page"
-                : undefined
-            }
-          >
-            <Icon aria-hidden="true" />
-            {label}
-            {href === "/inbox" && unread > 0 && (
-              <Badge className="min-w-5 px-1.5 tabular-nums">{unread}</Badge>
-            )}
-          </Link>
-        </Button>
-      ))}
-    </ActionGroup>
-  );
+  return <SectionNavigation label={t("home")} items={items} />;
 }
 
 /** Shared parent headers keep the same title, width and navigation tracks on sibling routes. */
@@ -302,7 +335,7 @@ function HelpDeskOptions() {
     },
     {
       // Eligibility covers accepted mentors before their role is assigned.
-      href: "/settings/profile?tab=public",
+      href: "/settings/profile?tab=mentoring",
       label: t("helpDeskMySupportProfile"),
       icon: UserCircleIcon,
       visible: own.data?.eligible === true,

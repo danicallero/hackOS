@@ -135,10 +135,15 @@ export async function getAssignedRoles(
 export async function computeMembershipFlags(
   db: Queryable,
   userId: number,
-): Promise<{ isEnterpriseJudge: boolean; isSponsorRep: boolean }> {
+): Promise<{
+  isEnterpriseJudge: boolean;
+  isSponsorRep: boolean;
+  soleSponsorEnterpriseId: number | null;
+}> {
   const { rows } = await db.query<{
     is_enterprise_judge: boolean;
     is_sponsor_rep: boolean;
+    sole_sponsor_enterprise_id: number | null;
   }>(
     `SELECT
        EXISTS (
@@ -150,7 +155,12 @@ export async function computeMembershipFlags(
          SELECT 1 FROM sponsors s
            JOIN enterprises e ON e.id = s.enterprise_id
           WHERE s.user_id = u.id AND e.event_key = current_edition()
-       ) AS is_sponsor_rep
+       ) AS is_sponsor_rep,
+       (SELECT CASE WHEN count(DISTINCT s.enterprise_id) = 1 THEN min(s.enterprise_id) END
+          FROM sponsors s
+          JOIN enterprises e ON e.id = s.enterprise_id
+         WHERE s.user_id = u.id AND e.event_key = current_edition()
+       ) AS sole_sponsor_enterprise_id
        FROM users u
       WHERE u.id = $1
         AND u.account_state = 'active'
@@ -161,6 +171,7 @@ export async function computeMembershipFlags(
   return {
     isEnterpriseJudge: row?.is_enterprise_judge === true,
     isSponsorRep: row?.is_sponsor_rep === true,
+    soleSponsorEnterpriseId: row?.sole_sponsor_enterprise_id ?? null,
   };
 }
 

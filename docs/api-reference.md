@@ -723,7 +723,8 @@ closes them. Full detail: [`content-reports.md`](./content-reports.md).
 
 ### rsvps
 Per-activity RSVPs: organizer settings, attendee answers, staff corrections
-and logistics headcounts. The meal-plan routes under identity and logistics
+the read-only view company members have of each other's
+answers (`GET /api/enterprises/:id/rsvps`, no dietary data) and logistics headcounts. The meal-plan routes under identity and logistics
 are facades over this module. Full detail:
 [`catering-rsvp.md`](./catering-rsvp.md).
 
@@ -751,6 +752,11 @@ relationships for display purposes only; it is never the permission source
 (`plan/07` invariant 10). This is also why the mobile app's tabs and the web
 app's workspaces can change for a user the instant their capabilities change,
 with no reinstall or redeploy (H55).
+
+The web names a capability by what it lets a person do, under the menu section
+where that work happens (`apps/web/src/lib/capability-presentation.ts`); keys
+never reach the screen. A new capability needs its `capabilityDescription*`
+title in es/gl/en and its menu section there.
 
 Every request receives one explicit authorization context after identity
 resolution (H8, #714). The context owns the caller id, the database handle,

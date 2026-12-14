@@ -25,11 +25,13 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { useNavVisibility } from "@/hooks/use-nav-visibility";
+import { useOwnCompanyId } from "@/hooks/use-own-company-id";
 import { useUnreadCount } from "@/hooks/use-unread-count";
 import { useLocale } from "@/lib/i18n";
 import { warmRoute } from "@/lib/list-resources";
 import {
   type NavItem,
+  ownCompanyNavItem,
   PERSONAL_NAV,
   readLastWorkspace,
   WORKSPACES,
@@ -273,6 +275,7 @@ export function AppSidebar() {
   const pathname = usePathname();
   const { t } = useLocale();
   const isVisible = useNavVisibility();
+  const ownCompanyId = useOwnCompanyId();
   const { isMobile, setOpenMobile } = useSidebar();
   const unreadCount = useUnreadCount();
   const [lastWorkspace, setLastWorkspace] = useState(() => readLastWorkspace());
@@ -293,7 +296,7 @@ export function AppSidebar() {
 
   const personalItems = PERSONAL_NAV.filter(isVisible);
   const visibleWorkspaces = WORKSPACES.map((workspace) => ({
-    items: workspace.items.filter(isVisible),
+    items: workspace.items.filter(isVisible).map((item) => ownCompanyNavItem(item, ownCompanyId)),
     workspace,
   })).filter(({ items }) => items.length > 0);
 

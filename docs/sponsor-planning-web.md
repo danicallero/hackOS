@@ -16,13 +16,24 @@ link button under the content it completes.
 switching tabs. Each logo variant has its own preview with upload, removal
 (both immediate) and an optional URL field saved with the form. **Members**
 lists everyone who judges the company, the same for staff and representatives:
-members, plus outside judges marked **External**. Only staff add or remove
-members; representatives remove outside judges only. **Tags** is staff-only.
+members, plus outside judges marked **Judge**, whom representatives add with
+**Add judge** (H46). Only staff add or remove members; representatives remove
+outside judges only. **Tags** is staff-only.
+
+A representative of exactly one company (without `sponsors:manage`) reaches its
+page from the **My company** menu entry, and the page has no back link.
+
+In the challenge editor, a representative reads a published challenge's title,
+texts and prizes as text in their language, with a notice to write to the
+organization for changes. Notes to the organisation, the judging panel and
+timing stay editable (H44, H71). Save is enabled only with unsaved changes.
 
 The summary appears for sponsor managers and representatives. Representatives
 load challenges through `GET /api/challenges/mine`, managers through
 `GET /api/challenges`; both read merch through `GET /api/sponsor-merch`. The API
 limits a representative to their own companies and the page scopes the result
 to the company being viewed. Accounts without sponsor access do not see the tab.
+**View all** under Challenges opens `/challenges?company=<id>` for sponsor managers
+and the Logistics Challenges view for representatives.
 
 Activities are not part of this summary until slots own activities (H68-H70).

@@ -70,11 +70,11 @@ representatives; others are listed by name (`guestSpeakers`).
 
 `/schedule` shows `schedule:read` the programme as a sheet (or the [calendar](./schedule-calendar.md), H70). Each row marks, under its title, a free slot, the holding company, "No activity" (a held slot with nothing placed, from `sponsorActivityId` in the staff feed) and a meal reference; the sponsorship filter narrows to any of them. Rows also say how many activities run at once. Day headers count their activities and fold. The header row stays while the sheet scrolls, and start, end and title stay on the left while they are the first three columns. Duration, accreditation, Live Activity and notes columns start hidden. The item editor's Sponsorship section picks one mode (normal item, slot or reference) and, on an already saved slot, the company holding it and the activity placed there. Choosing a company or activity shows at once in the form what the item will say (title, description, type, speakers) and lists the company; Save writes the assignment first and then the item, so later edits reach the activity now placed. taking a slot from a company asks first. The mode cannot change while the slot is held.
 
-A sponsor representative without that capability gets their own page on the
-same route. Its content is `SponsorScheduleTab` (`sponsor-slots-view.tsx`), with
-no page chrome so another page can host it. It covers only the company's part:
-slots, claims and activities. It is not the event programme; the reference items
-are the only other thing shown from it.
+A sponsor representative without that capability books from the Talks view of
+Logistics (`/sponsor-logistics?tab=schedule`); `/schedule` takes them there. Its
+content is `SponsorScheduleTab` (`sponsor-slots-view.tsx`), with no page chrome.
+It covers only the company's part: slots, claims and activities. It is not the
+event programme; the reference items are the only other thing shown from it.
 
 The screen never says "slot" or "activity": a company books an *hour* for its
 *talk*. There is one flow, hour first because hours are scarce and go to whoever

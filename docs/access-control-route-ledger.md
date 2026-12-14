@@ -149,6 +149,7 @@ Public/token snapshot: public rows are health, telemetry, public content/announc
 | POST | `/api/enterprises/:id/queue-groups/:queueGroupId/split` | contextual:enterprise-judge-manage (params.id) + email-verification:caller |
 | POST | `/api/enterprises/:id/queue-groups/merge` | contextual:enterprise-judge-manage (params.id) + email-verification:caller |
 | POST | `/api/enterprises/:id/queue-groups/preview-merge` | contextual:enterprise-judge-manage (params.id) + email-verification:none |
+| GET | `/api/enterprises/:id/rsvps` | contextual:enterprise-access (params.id) |
 | GET | `/api/enterprises/:id/slots` | contextual:enterprise-access (params.id) |
 | PUT | `/api/enterprises/:id/slots/:scheduleId/activity` | contextual:enterprise-access (params.id) + email-verification:caller |
 | POST | `/api/enterprises/:id/slots/:scheduleId/claim` | contextual:enterprise-access (params.id) + email-verification:caller |

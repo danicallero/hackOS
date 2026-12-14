@@ -1,0 +1,134 @@
+import "./env.js";
+import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { describe, expect, it } from "vitest";
+import { pool } from "../../src/db/pool.js";
+import {
+  assignRole,
+  asUser,
+  createRole,
+  createUser,
+  createUserWithCapabilities,
+  seedAttendeeRoles,
+  useTestApp,
+} from "../helpers.js";
+import { seedEventConfig } from "../rsvp-helpers.js";
+
+const getApp = useTestApp();
+
+async function company(name: string) {
+  const { rows } = await pool.query(`INSERT INTO enterprises (name) VALUES ($1) RETURNING id`, [
+    name,
+  ]);
+  return Number(rows[0].id);
+}
+
+async function member(enterpriseId: number, notes: string | null = null) {
+  const userId = await createUser();
+  // Attendance kinds only exist for accounts with event access.
+  await assignRole(userId, await createRole([], { eventAccess: true }));
+  await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
+    enterpriseId,
+    userId,
+  ]);
+  await pool.query(`UPDATE users SET food_intolerance_notes = $2 WHERE id = $1`, [userId, notes]);
+  return userId;
+}
+
+async function activity(startsInHours: number, category: string, kinds: string[]) {
+  const schedule = await pool.query(
+    `INSERT INTO schedule (title, starts_at, ends_at, visibility)
+     VALUES ('Item', now() + make_interval(hours => $1), now() + make_interval(hours => $1 + 1), 'shown')
+     RETURNING id`,
+    [startsInHours],
+  );
+  const row = await pool.query(
+    `INSERT INTO activities (schedule_id, name, category) VALUES ($1, 'Item', $2) RETURNING id`,
+    [schedule.rows[0].id, category],
+  );
+  await pool.query(
+    `INSERT INTO activity_rsvp_settings (activity_id, event_key, enabled, kinds)
+     VALUES ($1, 'default', true, $2)`,
+    [row.rows[0].id, kinds],
+  );
+  return Number(row.rows[0].id);
+}
+
+async function scenario() {
+  const app = await getApp();
+  await seedEventConfig(pool);
+  const acme = await company("Acme");
+  const other = await company("Other");
+  const viewer = await member(acme);
+  const colleague = await member(acme, "No nuts");
+  const outsider = await member(other, "Vegan");
+  const lunch = await activity(72, "meal", ["sponsor", "participant"]);
+  const talk = await activity(96, "talk", ["sponsor", "participant"]);
+  await pool.query(
+    `INSERT INTO activity_rsvps (user_id, activity_id, event_key, attending)
+     VALUES ($1, $2, 'default', true)`,
+    [colleague, talk],
+  );
+  const get = (actor: number) =>
+    app.inject({ url: `/api/enterprises/${acme}/rsvps`, headers: asUser(actor) });
+  return { app, acme, viewer, colleague, outsider, lunch, talk, get };
+}
+
+type Member = { userId: number; items: Array<{ activityId: number; answer: string | null }> };
+
+describe("company members' RSVPs (H43, H55)", () => {
+  it("shows any member the company's answers and no one else's", async () => {
+    const { viewer, colleague, lunch, talk, get } = await scenario();
+    for (const actor of [viewer, colleague]) {
+      const res = await get(actor);
+      expect(res.statusCode).toBe(200);
+      const members: Member[] = res.json().members;
+      expect(members.map((m) => m.userId).sort()).toEqual([viewer, colleague].sort());
+      expect(members.find((m) => m.userId === colleague)?.items).toMatchObject([
+        { activityId: lunch, answer: null },
+        { activityId: talk, answer: "yes" },
+      ]);
+    }
+  });
+
+  it("carries names and answers only, never dietary data", async () => {
+    const { viewer, get } = await scenario();
+    const res = await get(viewer);
+    expect(res.body).not.toMatch(/No nuts|dietary|intoleran|notes|email/i);
+    const [first] = res.json().members;
+    expect(Object.keys(first).sort()).toEqual(["items", "name", "surname", "userId"]);
+  });
+
+  it("includes a member who is also a participant, without meals", async () => {
+    const { viewer, colleague, talk, get } = await scenario();
+    await seedAttendeeRoles();
+    await pool.query(
+      `INSERT INTO user_roles (user_id, role_id, event_key)
+       SELECT $1, id, 'default' FROM roles WHERE name = 'Participant'`,
+      [colleague],
+    );
+    const members: Member[] = (await get(viewer)).json().members;
+    expect(members.find((m) => m.userId === colleague)?.items).toMatchObject([
+      { activityId: talk, answer: "yes" },
+    ]);
+  });
+
+  it("refuses other companies, unaffiliated users and unlinked sponsor managers", async () => {
+    const { outsider, get } = await scenario();
+    const stranger = await createUser();
+    const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
+    for (const actor of [outsider, stranger, admin]) {
+      expect((await get(actor)).statusCode).toBe(403);
+    }
+  });
+
+  it("offers no way to answer for a colleague", async () => {
+    const { app, acme, viewer, colleague, lunch } = await scenario();
+    const res = await app.inject({
+      method: "PUT",
+      url: `/api/enterprises/${acme}/rsvps/${colleague}/${lunch}`,
+      headers: asUser(viewer),
+      payload: { answer: "yes" },
+    });
+    expect(res.statusCode).toBe(404);
+  });
+});

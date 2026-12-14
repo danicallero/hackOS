@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import { LocaleProvider } from "@/lib/i18n";
 import type { SponsorWorkspace } from "@/lib/sponsor-slots";
-import { SponsorSlotsView } from "./sponsor-slots-view";
+import { SponsorScheduleTab } from "./sponsor-slots-view";
 
 const slotsApi = vi.hoisted(() => ({
   claim: vi.fn(),
@@ -53,11 +53,11 @@ const workspace: SponsorWorkspace = {
 
 const view = (
   <LocaleProvider>
-    <SponsorSlotsView />
+    <SponsorScheduleTab />
   </LocaleProvider>
 );
 
-describe("SponsorSlotsView (H68)", () => {
+describe("SponsorScheduleTab (H68)", () => {
   let container: HTMLDivElement;
   let root: Root;
 

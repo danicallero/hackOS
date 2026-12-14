@@ -5,7 +5,7 @@ import type { AuditRow } from "@/lib/notifications";
 import { applicationStatusLabel } from "./application-workflow";
 import { AUDIT_ACTIONS, AUDIT_ENTITIES, AUDIT_SOURCES } from "./audit-catalog";
 import { formatDiffValue } from "./audit-diff";
-import { capabilityDescription } from "./capability-presentation";
+import { capabilityTitle } from "./capability-presentation";
 
 /** "queue_regenerate" -> "Queue regenerate", "queue_group.clear" -> "Queue group · Clear" */
 function humanizeAction(action: string): string {
@@ -140,7 +140,7 @@ function onboardingStepLabel(step: string, t: Translate): string {
 /** H53: known operational fields use the same copy as the review UI. */
 export function getAuditFieldLabel(field: string, t: Translate): string {
   if (field.startsWith("capabilities."))
-    return capabilityDescription(field.slice("capabilities.".length), t) || humanizeAction(field);
+    return capabilityTitle(field.slice("capabilities.".length), t) || humanizeAction(field);
   if (field === "capabilities") return t("permissions");
   if (field.startsWith("steps.")) return onboardingStepLabel(field.slice("steps.".length), t);
   if (field === "status") return t("colStatus");

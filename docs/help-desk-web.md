@@ -15,7 +15,7 @@ of help desk writes.
 | `/help-desk` | Unified request selector: My requests for requesters, Open and My assignments for eligible helpers; directory available to every browser | Any browse capability |
 | `/help-desk/helpers` | Support team: search by name, company or category; Role, Category and current-state filters; role at the right edge, company below the name, green presence dot on the avatar only when inside | Any browse capability |
 | `/help-desk/helpers/:userId` | The helper's public profile (same `PersonProfile` as people), schedule and presence | Any browse capability |
-| `/settings/profile?tab=public` | Public profile tab, Help desk section below the editor: publish, challenge alerts, categories, availability (`/help-desk/profile` redirects here) | API eligibility, including accepted mentors before their role is assigned |
+| `/settings/profile?tab=mentoring` | Mentoring tab: publish, challenge alerts, categories, availability (`/help-desk/profile` redirects here). `?next=` returns there once the profile goes from unpublished to published | API eligibility, including accepted mentors before their role is assigned |
 | `/help-desk/requests` | Create and follow own requests | `HELPDESK_REQUEST` |
 | `/help-desk/requests/:id/requester` | The requester's public profile (same `PersonProfile`), when the API's `requesterProfile` is non-null | Helpers who can read the request |
 | `/help-desk/requests/:id` | Follow a request, including notification links | API-authorized requester, helper or coverage reader |
@@ -23,7 +23,9 @@ of help desk writes.
 | `/help-desk/hours` | Opening hours editor (H64) | `HELPDESK_MANAGE` |
 | `/help-desk/coverage` | Event coverage timeline, category counts and current presence | `HELPDESK_COVERAGE` |
 
-The header's gear menu holds Coverage (`HELPDESK_COVERAGE`) and My support profile (eligible people, → Settings › Help desk); the sibling navigation keeps Requests and Support team, with a live available count on the directory link. My requests, Open and My assignments share one `TabBar` on the entry screen. Open/My assignments require both `HELPDESK_OFFER` and server eligibility; request capability remains additive. Coverage-only viewers retain directory access without querying request lists. Category pickers allow adding to the catalog only in the support profile (`allowAdd`). Coverage bars show their count when slots are 1 h or wider. The personal sidebar entry uses capability constants. Each page renders
+An eligible helper with `HELPDESK_OFFER` whose profile is unpublished sees a notice on the helper list and on other people's open requests, linking to the Mentoring tab (H61, H66).
+
+The header's gear menu holds Coverage (`HELPDESK_COVERAGE`) and My support profile (eligible people, → My profile › Mentoring); the sibling navigation keeps Requests and Support team, with a live available count on the directory link. My requests, Open and My assignments share one `TabBar` on the entry screen. Open/My assignments require both `HELPDESK_OFFER` and server eligibility; request capability remains additive. Coverage-only viewers retain directory access without querying request lists. Category pickers allow adding to the catalog only in the support profile (`allowAdd`). Coverage bars show their count when slots are 1 h or wider. The personal sidebar entry uses capability constants. Each page renders
 `HelpDeskSectionHeader` (title plus sibling links) as Home and Projects do; there
 is no layout. The helper record renders the people reader's `PersonProfile`
 (`people/[userId]/person-detail.tsx`) from the API's `profile`, followed by the

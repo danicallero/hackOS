@@ -66,8 +66,10 @@ states. Record titles and route-specific controls sit below those tracks.
 A **pure applicant** has no role-derived event access, operational capability,
 or room-judge/sponsor-rep association (`isPureApplicant` in `session.tsx`).
 Contacts and the profile's Wallet section hide; Home omits Inbox and Projects opens the gallery instead of
-requesting a private team list. API audience and capability checks still govern
-every destination.
+requesting a private team list. Projects itself hides while the gallery has no
+public opening (`hideWithoutGallery`), since it would lead nowhere; `/gallery`
+then says that a project needs a confirmed place and links to My applications.
+API audience and capability checks still govern every destination.
 
 **Agenda** (es "Agenda", gl "Axenda", en "Contacts"; `/people`, #935,
 address-book icon) is the attendee's event diary:
@@ -89,9 +91,22 @@ is dropped. Tabs stay mounted while hidden, so drafts survive switching.
 `/wallet` redirects to `?tab=wallet`, keeping the email's `add=apple|google`.
 
 `/event` is the default landing destination after sign-in and verification.
-It leads with the current event-phase countdown, then public announcements,
-challenges and sponsors. Schedule remains in `/timetable` without repeating
-its contents in the overview. Explicit return paths still win.
+It answers "what now?" in this order, and each part disappears when it has
+nothing to say:
+
+1. **For you**: what this person has pending, most urgent first. The team was
+   called and which room to go to (live, over the personal stream), a place to
+   confirm, an application unsent, in review or on the waitlist (or an open
+   form, for an account that has none), and a project not submitted with its
+   deadline. Application items show only without event access, and the
+   invitation to apply never reaches judges, sponsor representatives or staff.
+2. **Now** and **Later**: the program's current activities and the ones sharing
+   the next start, with the program's own rows, linked to `/timetable`.
+3. The event-phase countdown, which names what ends, then public announcements,
+   challenges and sponsors.
+
+Home only points: the full program stays in `/timetable`, and applications and
+projects are handled in their own pages. Explicit return paths still win.
 
 My projects stays visible to every admitted participant. Projects have one
 draft-to-submitted lifecycle and one team roster (H19/H20). Live queue status appears
@@ -102,8 +117,8 @@ The server-rendered `/gallery` and `/gallery/:id` use the API’s event phase an
 audience policy; navigation does not grant gallery access. Both gallery routes
 retain the application shell when signed in and public navigation otherwise.
 The public landing also exposes a gallery section. The Home `/event` view
-shows event information, public announcements, challenges and sponsors without
-repeating Schedule, Applications or Gallery. Challenge records retain the same
+links to the pending item or current activity in Applications, Projects and
+Schedule, and never lists their full contents. Challenge records retain the same
 Home navigation for signed-in viewers and return to `/event`; anonymous visitors
 return to the public landing.
 
@@ -119,10 +134,8 @@ workspace never over-grants access.
 | Projects | Projects, Project form | Projects: `projects:read`, `projects:edit`, or an assigned-judge/sponsor-rep association; Project form: `projects:edit` |
 | Live judging | Queue operations (tabs: All rooms overview · Judging queues · Room configuration), Judging, Reviews | `queue:operate`, `queue:admin`, `judge:panel`, an assigned-judge association (Judging); The Room configuration tab is `queue:admin` only — a sponsor rep routes their queues to their pooled rooms from Queue operations' Queues tab, not from room administration |
 | Logistics | Accreditation and presence, Meals and activities (tabs: Activities · Meals), Logistics stats | `accredit:scan` or `presence:scan` (Accreditation and presence — a single unified scan/people-finder/hours station), `activity:scan` (Meals and activities — one unified scan station), `logistics:stats` (each item its own capability — H22-H27 per-station gating) |
-| Program | Manage schedule, TV control, Announcements | `schedule:read` (view-only schedule), `schedule:manage`, `tv:control`, `announcements:manage`, or a sponsor-rep association (Manage schedule only: slots and their company's activities, H68) |
-| Sponsors | Enterprises, Challenges, Company tags (`/company-tags`), Sponsor FAQ | `sponsors:manage`, `queue:admin`, or a sponsor-rep association (Company tags: `sponsors:manage` only — reps see their company's tags on its Tags tab, #935; Sponsor FAQ: `sponsors:manage` only, plus sponsor-rep read access enforced server-side) |
-| Program | Manage schedule, TV control, Announcements | `schedule:read` (view-only schedule), `schedule:manage`, `tv:control`, or `announcements:manage` |
-| Sponsors | Enterprises, Challenges, Company tags (`/company-tags`), Merchandising (`/sponsor-merch`), Sponsor FAQ | `sponsors:manage`, `queue:admin`, or a sponsor-rep association (Company tags: `sponsors:manage` only — reps do not see company tags, #935; Merchandising: `sponsors:manage` or sponsor-rep association, company access enforced server-side; Sponsor FAQ: `sponsors:manage` only, plus sponsor-rep read access enforced server-side) |
+| Program | Manage schedule, TV control, Announcements | `schedule:read` (view-only schedule), `schedule:manage`, `tv:control`, or `announcements:manage`. Representatives without the staff view book their hours from Logistics; `/schedule` takes them there (H68) |
+| Sponsors | Enterprises, Logistics (`/sponsor-logistics`), Challenges, Company tags (`/company-tags`), Merchandising (`/sponsor-merch`), Sponsor FAQ | `sponsors:manage`, `queue:admin`, or a sponsor-rep association (Logistics: sponsor-rep association only; views beside the title, as on Home, with the open view's actions on the same row: Merchandising · Challenges · RSVP · Talks; it replaces the Challenges, Merchandising and schedule entries for representatives, and `/challenges` and `/sponsor-merch` take representatives without a staff capability there; Challenges: `sponsors:manage` or `queue:admin`; Company tags: `sponsors:manage` only — reps see their company's tags on its Tags tab, #935; Merchandising: `sponsors:manage`; Sponsor FAQ: `sponsors:manage` only, plus sponsor-rep read access enforced server-side) |
 | Event setup (`Configuración` in es/gl) | Event settings, Libraries | Event settings: any of `event:manage`, `venue:manage`, `wallet:manage`, `presence:manage`, `invites:manage`, `queue:admin` (judging hours), `projects:edit` (project form) (each section within it individually gated by its own capability — H8); Libraries: `intolerances:manage` for the catalogs, `helpdesk:manage` for the Categories tab |
 | Access and audit | Users, Permissions, Reports, Audit log | `users:read`, `permissions:manage`, `users:write` or `projects:edit` (Reports), `audit:read` |
 
@@ -137,6 +150,11 @@ Users shows **Invite user** as its header action to holders of `invites:manage`
 `sponsors:manage`, who see and create only sponsor links (#929); it
 deliberately does not add a second sidebar destination.
 The invitation list and its record inspector stay together on that route (#777).
+
+A representative of exactly one company, without `sponsors:manage`, sees the
+Enterprises destination as **My company**, linking straight to
+`/enterprises/:id` (`soleSponsorEnterpriseId` from `GET /api/me`,
+`ownCompanyNavItem`); that page has no back link (H73).
 
 The enterprise detail page (`/enterprises/[id]`) has Summary (default for
 representatives), Profile (default for sponsor managers) and Members for
@@ -492,7 +510,7 @@ one labeled sibling link with the live count of available people. Opening hours
 (`/help-desk/hours`, `HELPDESK_MANAGE`), Coverage
 (`HELPDESK_COVERAGE`) and My support profile (server eligibility, including
 accepted mentors before confirmation) stay in the header menu. The latter
-opens `/settings/profile?tab=public` (the help desk settings sit under the public profile editor; `?tab=help-desk` still resolves there); `/help-desk/profile` still redirects.
+opens `/settings/profile?tab=mentoring` (`?tab=help-desk` resolves there too); `/help-desk/profile` redirects there.
 
 Published `/help-desk/requests` and `/help-desk/inbox` entries render the same
 selector. `?tab=mine|open|claims` restores selection; request-row links preserve
@@ -566,7 +584,7 @@ slot (`ProjectsSectionHeader` and the help desk pages use the same one).
 | `/applications/:id` | `/applications` |
 | `/audit/:id` | `/audit` |
 | `/challenges/:id` | `/challenges` |
-| `/enterprises/:id` | `/enterprises` |
+| `/enterprises/:id` | `/enterprises` (none on a representative's only company) |
 | `/gallery/:id` | `/gallery` |
 | `/my-applications/:id` | `/my-applications` |
 | `/my-project/:id` | `/my-project?view=all` |

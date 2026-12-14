@@ -46,7 +46,7 @@ export default function CoveragePage() {
     `/api/helpdesk/coverage?stepMinutes=${step}`,
     allowed,
   );
-  if (!allowed) return <AccessDenied ask={t("noAccessTitle")} />;
+  if (!allowed) return <AccessDenied ask={t("helpDeskDeniedDesc")} />;
   const report = resource.data;
   return (
     <PageLayout>

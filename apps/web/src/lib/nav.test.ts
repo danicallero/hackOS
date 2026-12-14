@@ -4,6 +4,7 @@ import { LANGS, translateMessage } from "./i18n";
 import {
   isNavItemVisible,
   type NavVisibilityContext,
+  ownCompanyNavItem,
   PERSONAL_NAV,
   readLastWorkspace,
   visibleNavGroups,
@@ -22,6 +23,7 @@ function contextFor(
     isPureApplicant?: boolean;
     hasProject?: boolean;
     hasQueueItems?: boolean;
+    hasGallery?: boolean;
   } = {},
 ): NavVisibilityContext {
   const caps = new Set<string>(capabilities);
@@ -34,6 +36,7 @@ function contextFor(
     isPureApplicant: associations.isPureApplicant ?? false,
     hasProject: associations.hasProject ?? true,
     hasQueueItems: associations.hasQueueItems ?? true,
+    hasGallery: associations.hasGallery ?? true,
   };
 }
 
@@ -102,6 +105,15 @@ describe("accounts without current role-derived event access", () => {
       (item) => item.href,
     );
     expect(visible).toEqual(["/event", "/my-project", "/my-applications", "/settings/profile"]);
+  });
+
+  it("hides Projects until the gallery is scheduled to open to them (H18)", () => {
+    const hrefs = (associations: Parameters<typeof contextFor>[1]) =>
+      PERSONAL_NAV.filter((item) => isNavItemVisible(item, contextFor([], associations))).map(
+        (item) => item.href,
+      );
+    expect(hrefs({ isPureApplicant: true, hasGallery: false })).not.toContain("/my-project");
+    expect(hrefs({ isPureApplicant: false, hasGallery: false })).toContain("/my-project");
   });
 
   it("a room judge or sponsor rep still keeps operational workspaces, but not event-only personal nav", () => {
@@ -208,13 +220,29 @@ describe("sponsor queue management (H46/H55)", () => {
   });
 });
 
+describe("sponsor logistics page (H55)", () => {
+  it("replaces the separate challenges and merchandising entries for representatives", () => {
+    const hrefs = visibleHrefs(contextFor([], { isSponsorRep: true }));
+    expect(hrefs).toContain("/sponsor-logistics");
+    expect(hrefs).not.toContain("/challenges");
+    expect(hrefs).not.toContain("/sponsor-merch");
+  });
+
+  it("keeps the global pages, and no portal page, for staff", () => {
+    const hrefs = visibleHrefs(contextFor([CAPABILITIES.SPONSORS_MANAGE]));
+    expect(hrefs).toEqual(expect.arrayContaining(["/challenges", "/sponsor-merch"]));
+    expect(hrefs).not.toContain("/sponsor-logistics");
+  });
+});
+
 describe("admin wildcard (H8)", () => {
   const ctx = contextFor([CAPABILITIES.ADMIN_ALL]);
 
   it("sees every workspace and every item", () => {
     expect(visibleWorkspaceIds(ctx)).toEqual(WORKSPACES.map((w) => w.id));
     for (const item of WORKSPACES.flatMap((w) => w.items)) {
-      expect(isNavItemVisible(item, ctx)).toBe(true);
+      // The representatives' page follows the company link, not capabilities.
+      expect(isNavItemVisible(item, ctx)).toBe(!item.sponsorOnly);
     }
   });
 });
@@ -471,5 +499,21 @@ describe("help desk navigation", () => {
       CAPABILITIES.ADMIN_ALL,
     ])
       expect(isNavItemVisible(item, contextFor([cap]))).toBe(true);
+  });
+});
+
+describe("a representative of one company (H73)", () => {
+  const enterprises = WORKSPACES.flatMap((w) => w.items).find((i) => i.href === "/enterprises")!;
+
+  it("names the destination after their company and opens its page", () => {
+    const item = ownCompanyNavItem(enterprises, 7);
+    expect(item).toMatchObject({ title: "myEnterprise", href: "/enterprises/7" });
+    expect(workspaceForPath(item.href)?.id).toBe("sponsors");
+  });
+
+  it("leaves the list destination for everyone else and other items alone", () => {
+    expect(ownCompanyNavItem(enterprises, null)).toBe(enterprises);
+    const profile = PERSONAL_NAV.find((i) => i.href === "/settings/profile")!;
+    expect(ownCompanyNavItem(profile, 7)).toBe(profile);
   });
 });

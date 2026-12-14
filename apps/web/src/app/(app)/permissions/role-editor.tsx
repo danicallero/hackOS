@@ -39,11 +39,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
-import {
-  capabilityDescription,
-  filterCapabilitiesByDomain,
-  prettifyCapability,
-} from "@/lib/capability-presentation";
+import { capabilityTitle, filterCapabilityGroups } from "@/lib/capability-presentation";
 import { type Translate, useLocale } from "@/lib/i18n";
 import type { PermissionState, RoleSeedDiff, RoleSummary, UserListItem } from "@/lib/types";
 import { useUrlTab } from "@/lib/url-tab";
@@ -83,6 +79,7 @@ function toStateMap(role: RoleSummary): CapabilityStateMap {
  */
 export function RoleEditor({
   role,
+  roles,
   users,
   onSaveDetails,
   onSaveCapabilities,
@@ -98,6 +95,8 @@ export function RoleEditor({
   headerActions,
 }: {
   role: RoleSummary;
+  /** The whole hierarchy, to show what an inherited capability depends on. */
+  roles: RoleSummary[];
   users: Map<number, UserListItem>;
   onSaveDetails: (values: DetailsValues) => Promise<void>;
   onSaveCapabilities: (
@@ -195,7 +194,44 @@ export function RoleEditor({
     }
   }
 
-  const groups = useMemo(() => filterCapabilitiesByDomain(capQuery, t), [capQuery, t]);
+  // Split by the saved state, not the pending one, so a row never moves under the pointer.
+  const groups = useMemo(() => {
+    const allowed = new Set(
+      role.capabilities.filter((c) => c.state === "allow").map((c) => c.capability),
+    );
+    const matching = filterCapabilityGroups(capQuery, t);
+    return [
+      {
+        label: "capabilitiesAllowedByRole" as const,
+        capabilities: matching.flatMap((g) => g.capabilities.filter((cap) => allowed.has(cap))),
+      },
+      ...matching.map((g) => ({
+        label: g.label,
+        capabilities: g.capabilities.filter((cap) => !allowed.has(cap)),
+      })),
+    ].filter((g) => g.capabilities.length > 0);
+  }, [capQuery, role, t]);
+
+  const lowerRoles = useMemo(
+    () =>
+      roles
+        .filter((r) => !r.deletedAt && r.position < role.position)
+        .sort((a, b) => b.position - a.position),
+    [roles, role.position],
+  );
+
+  /** The lower roles that decide `cap` for a member who also holds them (H8). */
+  function inheritedFrom(cap: string): string {
+    const sources = lowerRoles
+      .flatMap((r) => {
+        const state = r.capabilities.find((c) => c.capability === cap)?.state;
+        if (state !== "allow" && state !== "deny") return [];
+        const key = state === "allow" ? "capabilityInheritAllows" : "capabilityInheritDenies";
+        return [t(key, { role: r.name })];
+      })
+      .join(", ");
+    return sources && t("capabilityInheritedFrom", { sources });
+  }
 
   async function submitDetails(values: DetailsValues) {
     await onSaveDetails(values);
@@ -344,6 +380,11 @@ export function RoleEditor({
           ) : undefined
         }
       >
+        {!isProtected && (
+          <p className="text-muted-foreground border-b px-4 py-3 text-sm text-pretty">
+            {t("capabilityInheritRule")}
+          </p>
+        )}
         <div className="relative border-b p-4">
           <MagnifyingGlassIcon
             aria-hidden="true"
@@ -363,10 +404,11 @@ export function RoleEditor({
           <div className="divide-border divide-y">
             {groups.map((group) => (
               <CapabilityGroup
-                key={group.domain}
-                domain={group.domain}
+                key={group.label}
+                label={t(group.label)}
                 capabilities={group.capabilities}
                 caps={caps}
+                inheritedFrom={isProtected ? undefined : inheritedFrom}
                 disabled={isProtected}
                 onChange={(cap, state) => setCaps((prev) => ({ ...prev, [cap]: state }))}
               />
@@ -430,7 +472,7 @@ export function RoleEditor({
               key={entry.capability}
               className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
             >
-              <span className="text-sm">{prettifyCapability(entry.capability, t)}</span>
+              <span className="text-sm">{capabilityTitle(entry.capability, t)}</span>
               <span className="text-muted-foreground shrink-0 text-xs">
                 {t(permissionStateMessageKey(entry.current))} →{" "}
                 {t(permissionStateMessageKey(entry.default))}
@@ -537,15 +579,17 @@ function RoleNavRow({ label, onClick }: { label: string; onClick: () => void }) 
 }
 
 function CapabilityGroup({
-  domain,
+  label,
   capabilities,
   caps,
+  inheritedFrom,
   disabled,
   onChange,
 }: {
-  domain: string;
+  label: string;
   capabilities: string[];
   caps: CapabilityStateMap;
+  inheritedFrom?: (cap: string) => string;
   disabled: boolean;
   onChange: (cap: string, state: PermissionState) => void;
 }) {
@@ -558,7 +602,7 @@ function CapabilityGroup({
           type="button"
           className="button-interaction hover:bg-muted/50 flex w-full items-center justify-between gap-2 px-4 py-3 text-left"
         >
-          <span className="type-label text-muted-foreground">{domain}</span>
+          <span className="type-label text-muted-foreground">{label}</span>
           <CaretDownIcon
             aria-hidden
             className={cn(
@@ -570,19 +614,18 @@ function CapabilityGroup({
       </CollapsibleTrigger>
       <CollapsibleContent className="divide-border divide-y border-t">
         {capabilities.map((cap) => {
-          const description = capabilityDescription(cap, t);
+          const state = caps[cap] ?? "inherit";
+          const source = state === "inherit" ? inheritedFrom?.(cap) : undefined;
           return (
             <div key={cap} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{prettifyCapability(cap, t)}</p>
-                {description && (
-                  <p className="text-muted-foreground truncate text-xs">{description}</p>
-                )}
+              <div className="min-w-0 flex-1 basis-60">
+                <p className="text-sm font-medium text-pretty">{capabilityTitle(cap, t)}</p>
+                {source && <p className="text-muted-foreground text-xs text-pretty">{source}</p>}
               </div>
               <PermissionStateControl
-                state={caps[cap] ?? "inherit"}
+                state={state}
                 disabled={disabled}
-                onChange={(state) => onChange(cap, state)}
+                onChange={(next) => onChange(cap, next)}
               />
             </div>
           );

@@ -48,7 +48,7 @@ describe("company members (H43, H46)", () => {
   it("marks outside judges and removes each link where it lives", async () => {
     await render(true);
     const rows = [...node.querySelectorAll("li")];
-    expect(rows.map((row) => row.textContent?.includes("externalPerson"))).toEqual([false, true]);
+    expect(rows.map((row) => row.textContent?.includes("judgeBadge"))).toEqual([false, true]);
     await click(removeButtons()[0]!);
     await click(removeButtons()[1]!);
     expect(removed()).toEqual(["/api/enterprises/7/members/1", "/api/enterprises/7/judges/2"]);

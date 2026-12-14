@@ -3,30 +3,9 @@ import type { MessageKey, Translate } from "@/lib/i18n";
 import { normalizeSearchText } from "./search-text";
 
 /**
- * Capability presentation helpers (H8). The catalog is derived entirely from
- * `ALL_CAPABILITIES` (the single source in @hackos/shared) so the UI never
- * hardcodes a capability string of its own.
- */
-
-/** Domain a capability belongs to — the part before ":". "*" is the admin wildcard. */
-function capabilityDomain(cap: string): string {
-  return cap === "*" ? "admin" : (cap.split(":")[0] ?? cap);
-}
-
-/** Human-ish label, e.g. "users:read" → "Users · Read", "*" → "All permissions". */
-export function prettifyCapability(cap: string, t: Translate): string {
-  if (cap === "*") return t("allPermissionsLabel");
-  const [domain, action] = cap.split(":");
-  const cap1 = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
-  return action ? `${cap1(domain)} · ${cap1(action)}` : cap1(domain);
-}
-
-/**
- * Maps each catalog capability to its `capabilityDescription*` message key
- * (H8). Descriptions themselves are single-sourced as English prose in
- * `CAPABILITY_DESCRIPTIONS` (`@hackos/shared/capabilities`); this file has no
- * i18n machinery, so the web UI keeps its own es/gl/en translations of the
- * same content under these keys (see `packages/shared/locales/*\/web.json`).
+ * How capabilities are named on screen (H8): each one by what it lets a person
+ * do, grouped under the menu section where that work happens. Keys never reach
+ * the UI (docs/DESIGN.md §10).
  */
 const CAPABILITY_DESCRIPTION_KEYS: Record<Capability, MessageKey> = {
   [CAPABILITIES.HELPDESK_OFFER]: "capabilityDescriptionHelpdeskOffer",
@@ -73,51 +52,97 @@ const CAPABILITY_DESCRIPTION_KEYS: Record<Capability, MessageKey> = {
   [CAPABILITIES.EXPORTS_RUN]: "capabilityDescriptionExportsRun",
 };
 
-/** Short inline description of what a capability grants, or "" if none is defined. */
-export function capabilityDescription(cap: string, t: Translate): string {
+/** Menu section labels, in menu order. */
+const GROUP_LABEL_KEYS = [
+  "helpDeskTitle",
+  "workspaceApplications",
+  "workspaceProjects",
+  "workspaceLiveJudging",
+  "workspaceLogistics",
+  "workspaceProgramme",
+  "workspaceSponsors",
+  "workspaceEventSetup",
+  "workspaceAccessAudit",
+] as const satisfies readonly MessageKey[];
+
+const CAPABILITY_GROUPS: Record<Capability, (typeof GROUP_LABEL_KEYS)[number]> = {
+  [CAPABILITIES.HELPDESK_OFFER]: "helpDeskTitle",
+  [CAPABILITIES.HELPDESK_REQUEST]: "helpDeskTitle",
+  [CAPABILITIES.HELPDESK_COVERAGE]: "helpDeskTitle",
+  [CAPABILITIES.HELPDESK_MANAGE]: "helpDeskTitle",
+  [CAPABILITIES.APPLICATIONS_MANAGE]: "workspaceApplications",
+  [CAPABILITIES.APPLICATIONS_REVIEW]: "workspaceApplications",
+  [CAPABILITIES.APPLICATIONS_DECIDE]: "workspaceApplications",
+  [CAPABILITIES.APPLICATIONS_CONFIRM_OVERRIDE]: "workspaceApplications",
+  [CAPABILITIES.APPLICATIONS_EDIT_RESPONSE]: "workspaceApplications",
+  [CAPABILITIES.PROJECTS_READ]: "workspaceProjects",
+  [CAPABILITIES.PROJECTS_EDIT]: "workspaceProjects",
+  [CAPABILITIES.QUEUE_STATUS]: "workspaceLiveJudging",
+  [CAPABILITIES.QUEUE_OPERATE]: "workspaceLiveJudging",
+  [CAPABILITIES.QUEUE_ADMIN]: "workspaceLiveJudging",
+  [CAPABILITIES.JUDGE_PANEL]: "workspaceLiveJudging",
+  [CAPABILITIES.JUDGING_EXPORT]: "workspaceLiveJudging",
+  [CAPABILITIES.ACCREDIT_SCAN]: "workspaceLogistics",
+  [CAPABILITIES.PRESENCE_SCAN]: "workspaceLogistics",
+  [CAPABILITIES.ACTIVITY_SCAN]: "workspaceLogistics",
+  [CAPABILITIES.LOGISTICS_STATS]: "workspaceLogistics",
+  [CAPABILITIES.STATISTICS_MANAGE]: "workspaceLogistics",
+  [CAPABILITIES.MEAL_PLANS_EXPORT]: "workspaceLogistics",
+  [CAPABILITIES.MEAL_PLANS_MANAGE]: "workspaceLogistics",
+  [CAPABILITIES.SCHEDULE_READ]: "workspaceProgramme",
+  [CAPABILITIES.SCHEDULE_MANAGE]: "workspaceProgramme",
+  [CAPABILITIES.ANNOUNCEMENTS_MANAGE]: "workspaceProgramme",
+  [CAPABILITIES.TV_CONTROL]: "workspaceProgramme",
+  [CAPABILITIES.SPONSORS_MANAGE]: "workspaceSponsors",
+  [CAPABILITIES.CHALLENGES_MANAGE]: "workspaceSponsors",
+  [CAPABILITIES.EVENT_MANAGE]: "workspaceEventSetup",
+  [CAPABILITIES.VENUE_MANAGE]: "workspaceEventSetup",
+  [CAPABILITIES.WALLET_MANAGE]: "workspaceEventSetup",
+  [CAPABILITIES.PRESENCE_MANAGE]: "workspaceEventSetup",
+  [CAPABILITIES.INVITES_MANAGE]: "workspaceEventSetup",
+  [CAPABILITIES.INTOLERANCES_MANAGE]: "workspaceEventSetup",
+  [CAPABILITIES.ADMIN_ALL]: "workspaceAccessAudit",
+  [CAPABILITIES.USERS_READ]: "workspaceAccessAudit",
+  [CAPABILITIES.USERS_WRITE]: "workspaceAccessAudit",
+  [CAPABILITIES.PERMISSIONS_MANAGE]: "workspaceAccessAudit",
+  [CAPABILITIES.NOTIFICATIONS_SEND]: "workspaceAccessAudit",
+  [CAPABILITIES.AUDIT_READ]: "workspaceAccessAudit",
+  [CAPABILITIES.EXPORTS_RUN]: "workspaceAccessAudit",
+};
+
+/** What a capability lets someone do, or "" for one no longer in the catalog. */
+export function capabilityTitle(cap: string, t: Translate): string {
   const key = (CAPABILITY_DESCRIPTION_KEYS as Partial<Record<string, MessageKey>>)[cap];
   return key ? t(key) : "";
 }
 
-/** All capabilities grouped by domain, preserving catalog order. */
-export function capabilitiesByDomain(): { domain: string; capabilities: string[] }[] {
-  const groups: { domain: string; capabilities: string[] }[] = [];
-  for (const cap of selectableCapabilities()) {
-    const domain = capabilityDomain(cap);
-    let group = groups.find((g) => g.domain === domain);
-    if (!group) {
-      group = { domain, capabilities: [] };
-      groups.push(group);
-    }
-    group.capabilities.push(cap);
-  }
-  return groups;
+export interface CapabilityGroupEntry {
+  label: MessageKey;
+  capabilities: Capability[];
 }
 
-/** All capabilities are current catalog entries and may be assigned. */
-export function selectableCapabilities(): string[] {
-  return ALL_CAPABILITIES;
+/** The whole catalog under its menu sections, preserving catalog order inside each. */
+export function capabilityGroups(): CapabilityGroupEntry[] {
+  return GROUP_LABEL_KEYS.map((label) => ({
+    label,
+    capabilities: ALL_CAPABILITIES.filter((cap) => CAPABILITY_GROUPS[cap] === label),
+  }));
 }
 
 /**
- * The capability catalog, grouped by domain, filtered to entries whose
- * code or prettified label matches `query` (case- and accent-insensitive). Empty groups
- * are dropped rather than shown with zero rows.
+ * Groups narrowed to the capabilities whose title or section matches `query`
+ * (case- and accent-insensitive). Empty groups are dropped.
  */
-export function filterCapabilitiesByDomain(
-  query: string,
-  t: Translate,
-): { domain: string; capabilities: string[] }[] {
+export function filterCapabilityGroups(query: string, t: Translate): CapabilityGroupEntry[] {
   const needle = normalizeSearchText(query);
-  if (!needle) return capabilitiesByDomain();
-  return capabilitiesByDomain()
+  if (!needle) return capabilityGroups();
+  const matches = (value: string) => normalizeSearchText(value).includes(needle);
+  return capabilityGroups()
     .map((group) => ({
-      domain: group.domain,
-      capabilities: group.capabilities.filter(
-        (cap) =>
-          normalizeSearchText(cap).includes(needle) ||
-          normalizeSearchText(prettifyCapability(cap, t)).includes(needle),
-      ),
+      label: group.label,
+      capabilities: matches(t(group.label))
+        ? group.capabilities
+        : group.capabilities.filter((cap) => matches(capabilityTitle(cap, t))),
     }))
     .filter((group) => group.capabilities.length > 0);
 }

@@ -1,10 +1,12 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { redirect, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { useLocale } from "@/lib/i18n";
+import { useSessionContext } from "@/lib/session";
 import { ChallengesSheet } from "./challenges-sheet";
 
 /** `?company=<enterpriseId>` opens the page filtered by that company. */
@@ -27,6 +29,13 @@ function FilteredChallenges() {
 }
 
 export default function ChallengesPage() {
+  const { me, canAny } = useSessionContext();
+  const staff = canAny(
+    CAPABILITIES.SPONSORS_MANAGE,
+    CAPABILITIES.QUEUE_ADMIN,
+    CAPABILITIES.CHALLENGES_MANAGE,
+  );
+  if (me?.isSponsorRep && !staff) redirect("/sponsor-logistics?tab=challenges");
   return (
     <PageLayout width="workspace">
       <Suspense>

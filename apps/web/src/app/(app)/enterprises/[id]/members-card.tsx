@@ -45,7 +45,7 @@ export function MembersCard({
   const [selectedUserId, setSelectedUserId] = useState("");
   const [busy, setBusy] = useState(false);
   const base = `/api/enterprises/${enterpriseId}`;
-  const addLabel = t(canManage ? "addMemberLabel" : "addExternalLabel");
+  const addLabel = t(canManage ? "addMemberLabel" : "addJudgeLabel");
 
   const { data, error, refetch } = useLiveQuery(
     async () => (await api.get<{ judges: Person[] }>(`${base}/judges`)).judges,
@@ -133,7 +133,7 @@ export function MembersCard({
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 text-sm font-medium">
                     <span className="truncate">{fullName(person) || person.email}</span>
-                    {person.external && <Badge variant="secondary">{t("externalPerson")}</Badge>}
+                    {person.external && <Badge variant="secondary">{t("judgeBadge")}</Badge>}
                   </p>
                   <p className="text-muted-foreground truncate text-xs">{person.email}</p>
                 </div>

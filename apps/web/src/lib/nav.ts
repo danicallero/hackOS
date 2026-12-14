@@ -46,10 +46,14 @@ export interface NavItem {
   anyCapability?: Capability[];
   /** Visible to linked sponsor representatives (association-based portal, H55). */
   sponsorVisible?: boolean;
+  /** Only for linked sponsor representatives: their portal page (H55). */
+  sponsorOnly?: boolean;
   /** Visible to users assigned as judges to at least one room (association-based, H55). */
   judgeVisible?: boolean;
   /** Hidden from accounts without current role-derived event access. */
   hideForPureApplicant?: boolean;
+  /** H18: hidden from people without a place while the gallery will not open to them. */
+  hideWithoutGallery?: boolean;
   /** Hidden until the caller actually has a project of their own (issue #424). */
   hideIfNoProject?: boolean;
   /** Hidden until the caller actually has a queue entry of their own (issue #424). */
@@ -129,6 +133,8 @@ export interface NavVisibilityContext {
   hasProject: boolean;
   /** Has a queue entry of their own — see NavItem.hideIfNoQueueItems (issue #424). */
   hasQueueItems: boolean;
+  /** The project gallery is, or is scheduled to be, open to this account (H17/H18). */
+  hasGallery: boolean;
   hasStatisticsPanels?: boolean;
 }
 
@@ -139,14 +145,22 @@ export interface NavVisibilityContext {
  */
 export function isNavItemVisible(item: NavItem, ctx: NavVisibilityContext): boolean {
   if (item.hideForPureApplicant && ctx.isPureApplicant) return false;
+  if (item.hideWithoutGallery && ctx.isPureApplicant && !ctx.hasGallery) return false;
   if (item.hideIfNoProject && !ctx.hasProject) return false;
   if (item.hideIfNoQueueItems && !ctx.hasQueueItems) return false;
+  if (item.sponsorOnly) return ctx.isSponsorRep;
   if (item.sponsorVisible && ctx.isSponsorRep) return true;
   if (item.judgeVisible && ctx.isEnterpriseJudge) return true;
   if (item.statisticsVisible && ctx.hasStatisticsPanels) return true;
   if (item.capability) return ctx.can(item.capability);
   if (item.anyCapability) return ctx.canAny(...item.anyCapability);
   return true;
+}
+
+/** A representative of one company opens it directly, under its own name (H73). */
+export function ownCompanyNavItem(item: NavItem, ownCompanyId: number | null): NavItem {
+  if (item.href !== "/enterprises" || ownCompanyId === null) return item;
+  return { ...item, title: "myEnterprise", href: `/enterprises/${ownCompanyId}` };
 }
 
 interface NavGroup {
@@ -351,6 +365,7 @@ export const PERSONAL_NAV: NavItem[] = [
     href: "/my-project",
     icon: FolderSimpleIcon,
     activePaths: ["/gallery"],
+    hideWithoutGallery: true,
   },
   // Event diary (#935): people saved by scanning their badge and sponsor
   // stands. Like the API, it needs current event access only.
@@ -518,8 +533,6 @@ export const WORKSPACES: Workspace[] = [
         href: "/schedule",
         icon: ListNumbersIcon,
         anyCapability: [CAPABILITIES.SCHEDULE_READ, CAPABILITIES.SCHEDULE_MANAGE],
-        // H68: company representatives claim and fill their slots here.
-        sponsorVisible: true,
       },
       {
         title: "announcements",
@@ -548,11 +561,24 @@ export const WORKSPACES: Workspace[] = [
         sponsorVisible: true,
       },
       {
+        // H55/H71/H72: a representative's merchandising, challenges, company
+        // RSVPs and schedule. Staff keep the global pages below.
+        title: "sponsorLogistics",
+        href: "/sponsor-logistics",
+        icon: PackageIcon,
+        sponsorOnly: true,
+        subItems: [
+          sub("sponsorMerch", "/sponsor-logistics?tab=merch", PackageIcon),
+          sub("challenges", "/sponsor-logistics?tab=challenges", TrophyIcon),
+          sub("rsvpOverviewTitle", "/sponsor-logistics?tab=rsvp", UserCheckIcon),
+          sub("sponsorScheduleTab", "/sponsor-logistics?tab=schedule", CalendarDotsIcon),
+        ],
+      },
+      {
         title: "challenges",
         href: "/challenges",
         icon: TrophyIcon,
         anyCapability: [CAPABILITIES.SPONSORS_MANAGE, CAPABILITIES.QUEUE_ADMIN],
-        sponsorVisible: true,
       },
       {
         // #935: which companies attendees can collect by scanning, and the
@@ -568,7 +594,6 @@ export const WORKSPACES: Workspace[] = [
         href: "/sponsor-merch",
         icon: PackageIcon,
         capability: CAPABILITIES.SPONSORS_MANAGE,
-        sponsorVisible: true,
       },
       {
         title: "sponsorFaq",

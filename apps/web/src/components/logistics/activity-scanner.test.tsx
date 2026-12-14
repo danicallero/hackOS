@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   mealBatch: vi.fn(),
   refetch: vi.fn(),
   session: { me: { id: 1 } as { id: number } | null },
+  canManageSchedule: false,
   staleOfflineScanError: vi.fn(() => false),
   updateOfflineQueue: vi.fn(),
   useLiveQuery: vi.fn(),
@@ -18,6 +19,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/session", () => ({
   useSessionContext: () => mocks.session,
+  useCan: () => mocks.canManageSchedule,
 }));
 vi.mock("@/lib/i18n", () => ({
   useLocale: () => ({ t: (key: string) => key }),
@@ -198,5 +200,40 @@ describe("ActivityScannerCard owner fencing", () => {
 
     expect(mocks.clearOfflineQueue).not.toHaveBeenCalled();
     expect(current.map((scan) => scan.clientScanId)).toEqual([]);
+  });
+});
+
+describe("ActivityScannerCard with nothing to scan (H25, H26)", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    mocks.session.me = { id: 1 };
+    mocks.loadOfflineQueue.mockReset().mockResolvedValue([]);
+    mocks.useLiveQuery.mockReset().mockReturnValue({ data: { items: [] }, loading: false });
+  });
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    mocks.canManageSchedule = false;
+  });
+
+  it.each([
+    ["activity", "markActivitiesRequiresScanDesc", "askOrganizersForActivitiesDesc"],
+    ["meal", "mealsCreatedInScheduleDesc", "askOrganizersForMealsDesc"],
+  ] as const)("tells a %s scanner only what they can do", async (category, manage, ask) => {
+    await act(async () => root.render(<ActivityScannerCard category={category} />));
+    expect(container.textContent).toContain(ask);
+    expect(container.textContent).not.toContain(manage);
+    expect(container.querySelector('a[href="/schedule"]')).toBeNull();
+    expect(container.textContent).not.toContain("columnPeople");
+
+    mocks.canManageSchedule = true;
+    await act(async () => root.render(<ActivityScannerCard category={category} />));
+    expect(container.textContent).toContain(manage);
+    expect(container.querySelector('a[href="/schedule"]')).not.toBeNull();
   });
 });

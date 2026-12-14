@@ -2,6 +2,7 @@
 
 import type { I18nText, Question } from "@hackos/shared/questions";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import { useRouter } from "next/navigation";
@@ -26,6 +27,11 @@ import { SubmitButton } from "@/components/common/submit-button";
 import { TabBar } from "@/components/common/tab-bar";
 import { ProjectPicker } from "@/components/projects/project-picker";
 import { TrackTiming } from "@/components/projects/track-timing";
+import {
+  asPrizes as asChallengePrizes,
+  ChallengeContent,
+} from "@/components/public/challenge-view";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -109,7 +115,7 @@ export function EditCard({
   canEditTiming: boolean;
   onSaved: () => void | Promise<void>;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
   const { tab, setTab } = useUrlTab({
@@ -235,6 +241,15 @@ export function EditCard({
   const hasUnsavedChanges =
     form.formState.isDirty || dirtyTabs.content || dirtyTabs.judging || dirtyTabs.publish;
 
+  const notes = (
+    <NotesField
+      id="challenge-observations"
+      label={t("challengeObservations")}
+      value={observations}
+      onChange={setObservations}
+    />
+  );
+
   const preview = challenge.enterprise && (
     <ChallengePreview
       enterprise={challenge.enterprise}
@@ -279,45 +294,54 @@ export function EditCard({
           </TabBar>
 
           <TabsContent value="content" className="divide-y divide-border/60 pt-2">
-            <EditorSection title={t("challengeTextsTitle")}>
-              <fieldset disabled={generalDisabled} className="space-y-5 disabled:opacity-60">
-                {generalDisabled && (
-                  <p className="text-muted-foreground text-sm">{t("publicContentFrozenDesc")}</p>
-                )}
-                <MultilingualInput
-                  label={t("titleLabel")}
-                  value={titleI18n}
-                  onChange={setTitleI18n}
+            {generalDisabled ? (
+              <div className="space-y-8 py-6">
+                <Alert>
+                  <InfoIcon aria-hidden="true" />
+                  <AlertDescription>{t("publicContentFrozenDesc")}</AlertDescription>
+                </Alert>
+                <ChallengeContent
+                  description={textForDisplay(descriptionI18n, language)}
+                  criteria={textForDisplay(criteriaI18n, language)}
+                  prizes={asChallengePrizes(prizes)}
                 />
-                <MultilingualInput
-                  label={t("descriptionLabel")}
-                  optional
-                  textarea
-                  value={descriptionI18n}
-                  onChange={setDescriptionI18n}
-                />
-                <MultilingualInput
-                  label={t("publicCriteria")}
-                  hint={<InfoHint label={t("publicCriteria")}>{t("hintPublicCriteria")}</InfoHint>}
-                  optional
-                  textarea
-                  value={criteriaI18n}
-                  onChange={setCriteriaI18n}
-                />
-              </fieldset>
-              <NotesField
-                id="challenge-observations"
-                label={t("challengeObservations")}
-                value={observations}
-                onChange={setObservations}
-              />
-            </EditorSection>
+                {notes}
+              </div>
+            ) : (
+              <>
+                <EditorSection title={t("challengeTextsTitle")}>
+                  <div className="space-y-5">
+                    <MultilingualInput
+                      label={t("titleLabel")}
+                      value={titleI18n}
+                      onChange={setTitleI18n}
+                    />
+                    <MultilingualInput
+                      label={t("descriptionLabel")}
+                      optional
+                      textarea
+                      value={descriptionI18n}
+                      onChange={setDescriptionI18n}
+                    />
+                    <MultilingualInput
+                      label={t("publicCriteria")}
+                      hint={
+                        <InfoHint label={t("publicCriteria")}>{t("hintPublicCriteria")}</InfoHint>
+                      }
+                      optional
+                      textarea
+                      value={criteriaI18n}
+                      onChange={setCriteriaI18n}
+                    />
+                  </div>
+                  {notes}
+                </EditorSection>
 
-            <EditorSection title={t("prizesLabel")} hint={t("hintPrizes")}>
-              <fieldset disabled={generalDisabled} className="disabled:opacity-60">
-                <PrizeBuilder value={prizes} onChange={setPrizes} />
-              </fieldset>
-            </EditorSection>
+                <EditorSection title={t("prizesLabel")} hint={t("hintPrizes")}>
+                  <PrizeBuilder value={prizes} onChange={setPrizes} />
+                </EditorSection>
+              </>
+            )}
           </TabsContent>
 
           <TabsContent value="judging" className="divide-y divide-border/60 pt-2">
@@ -465,7 +489,9 @@ export function EditCard({
             }
             className="mr-auto"
           />
-          <SubmitButton pending={form.formState.isSubmitting}>{t("saveChanges")}</SubmitButton>
+          <SubmitButton pending={form.formState.isSubmitting} disabled={!hasUnsavedChanges}>
+            {t("saveChanges")}
+          </SubmitButton>
         </div>
       </form>
     </Form>
