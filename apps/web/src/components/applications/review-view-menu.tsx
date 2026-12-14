@@ -87,7 +87,7 @@ export function ReviewViewMenu({
         <SlidersHorizontalIcon aria-hidden="true" />
         {t("customizeReviewView")}
       </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent className="max-h-[60dvh] w-72 overflow-y-auto">
+      <DropdownMenuSubContent className="max-h-[60dvh] w-[min(18rem,var(--radix-dropdown-menu-content-available-width))] overflow-y-auto">
         {groups.map((group, index) => (
           <DropdownMenuGroup key={group.section?.key ?? `ungrouped-${index}`}>
             {group.section && (
