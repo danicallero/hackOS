@@ -28,7 +28,7 @@ async function listOtherCompanyChallenges(userId: number) {
        FROM challenges c
        JOIN sponsors author ON author.id = c.author
        JOIN enterprises ent ON ent.id = author.enterprise_id
-      WHERE c.event_key = current_edition() AND c.is_test_account = $1 AND c.visibility = 'visible'
+      WHERE c.event_key = current_edition() AND c.is_test_account = $1
         AND NOT EXISTS (
           SELECT 1 FROM sponsors mine WHERE mine.enterprise_id = ent.id AND mine.user_id = $2
         )
@@ -54,7 +54,7 @@ export function registerSharedChallengeRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List other companies' challenges",
         description:
-          "Returns the title, description, prizes and observations of other companies' visible challenges in the viewed edition, without criteria, judging or operational data. Representatives need the challenges page to be shared; sponsor managers always can (H71).",
+          "Returns the title, description, prizes and observations of other companies' challenges in the viewed edition, unrevealed ones included, without criteria, judging or operational data. Representatives need the challenges page to be shared; sponsor managers always can (H71).",
       },
     },
     async (req) => ({

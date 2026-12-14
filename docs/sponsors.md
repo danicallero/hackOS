@@ -18,8 +18,8 @@ settings gear (`sponsor-page-settings.tsx`): the sharing switch is a menu item
 and the instructions are edited in a dialog.
 
 When challenge sharing is on, sponsor representatives can read the title,
-description, prizes and notes of other companies' visible challenges, never
-their criteria or anything hidden. The
+description, prizes and notes of other companies' challenges before the
+reveal too, so nobody plans the same one, never their criteria. The
 dedicated `GET /api/sponsor-challenges` route returns an explicit content
 projection without judging panels, evaluations or queue data. It is an
 authenticated portal route and does not add content to public feeds. Turning the

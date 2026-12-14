@@ -86,11 +86,6 @@ describe("sponsor cross-company visibility (H71)", () => {
     await put("merch", { shared: false });
     await put("challenges", { shared: true });
     expect(await merchItems()).toEqual(["Mine pins"]);
-    // A hidden challenge stays with its own company until the reveal (H45).
-    expect((await get("/api/sponsor-challenges", rep)).json().challenges).toEqual([]);
-    await pool.query(`UPDATE challenges SET visibility = 'visible' WHERE id = $1`, [
-      theirs.challengeId,
-    ]);
     const list = await get("/api/sponsor-challenges", rep);
     expect(list.statusCode).toBe(200);
     expect(list.json().challenges.map((c: { id: number }) => c.id)).toEqual([theirs.challengeId]);
@@ -109,6 +104,14 @@ describe("sponsor cross-company visibility (H71)", () => {
     ]);
     expect(list.body).not.toContain("Secret rubric");
     expect(list.body).not.toContain("Originality");
+    // Companies plan against unrevealed challenges; participants and the public never see them (H45, H71).
+    const open = await app.inject({ method: "GET", url: "/api/public/challenges" });
+    expect(open.statusCode).toBe(200);
+    expect(open.json().items).toEqual([]);
+    const participant = await createUser();
+    expect((await get("/api/sponsor-challenges", participant)).statusCode).toBe(403);
+    expect((await get("/api/challenges", participant)).statusCode).toBe(403);
+    expect((await get(`/api/challenges/${theirs.challengeId}`, participant)).statusCode).toBe(403);
     expect((await get(`/api/challenges/${theirs.challengeId}`, rep)).statusCode).toBe(403);
 
     await put("merch", { shared: true });
@@ -140,7 +143,6 @@ describe("sponsor cross-company visibility (H71)", () => {
     expect((await put("challenges", {})).statusCode).toBe(400);
     expect((await put("unknown", { shared: true })).statusCode).toBe(400);
     await put("challenges", { shared: false });
-    await pool.query(`UPDATE challenges SET visibility = 'visible'`);
     expect((await get("/api/sponsor-challenges", admin)).json().challenges).toHaveLength(2);
   });
 
