@@ -107,7 +107,11 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
     [],
   );
 
-  const manyCompanies = companies.length > 1;
+  // `companies` can be only the writable ones, while shared rows bring others (H71).
+  const listed = new Map(companies.map((company) => [company.id, company.name]));
+  for (const row of allRows)
+    if (!listed.has(row.enterpriseId)) listed.set(row.enterpriseId, companyName(companies, row));
+  const manyCompanies = listed.size > 1;
   const order = new Map(companies.map((company, index) => [company.id, index]));
   const needle = normalizeSearchText(query.trim());
   // A remembered company filter must not hide rows from a user who cannot see its control.
@@ -166,10 +170,10 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
           type: "multiple",
           value: companyFilter,
           onChange: setCompanyFilter,
-          options: companies.map((company) => ({
-            value: String(company.id),
-            label: company.name,
-            count: allRows.filter((row) => row.enterpriseId === company.id).length,
+          options: [...listed].map(([companyId, label]) => ({
+            value: String(companyId),
+            label,
+            count: allRows.filter((row) => row.enterpriseId === companyId).length,
           })),
         },
       ]
