@@ -133,10 +133,14 @@ test("review modal honours the standard view, view all and personal choices", as
   await expect(dialog.getByLabel("Age")).toHaveValue("22 years old");
 
   await page.screenshot({ path: testInfo.outputPath("review-standard-view.png") });
-  await dialog.getByRole("button", { name: "View all details" }).click();
+  const viewAll = async () => {
+    await dialog.getByRole("button", { name: "More actions", exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: "View all details" }).click();
+  };
+  await viewAll();
   await expect(dialog.getByText("National ID")).toBeVisible();
   await expect(dialog.getByText("Birth year")).toBeVisible();
-  await dialog.getByRole("button", { name: "View all details" }).click();
+  await viewAll();
 
   await dialog.getByRole("button", { name: "Choose visible answers" }).click();
   await expect(page.getByRole("checkbox", { name: "Home city" })).toBeVisible();
