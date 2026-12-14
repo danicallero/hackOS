@@ -50,6 +50,8 @@ export interface NavItem {
   judgeVisible?: boolean;
   /** Hidden from accounts without current role-derived event access. */
   hideForPureApplicant?: boolean;
+  /** H18: hidden from people without a place while the gallery will not open to them. */
+  hideWithoutGallery?: boolean;
   /** Hidden until the caller actually has a project of their own (issue #424). */
   hideIfNoProject?: boolean;
   /** Hidden until the caller actually has a queue entry of their own (issue #424). */
@@ -129,6 +131,8 @@ export interface NavVisibilityContext {
   hasProject: boolean;
   /** Has a queue entry of their own — see NavItem.hideIfNoQueueItems (issue #424). */
   hasQueueItems: boolean;
+  /** The project gallery is, or is scheduled to be, open to this account (H17/H18). */
+  hasGallery: boolean;
   hasStatisticsPanels?: boolean;
 }
 
@@ -139,6 +143,7 @@ export interface NavVisibilityContext {
  */
 export function isNavItemVisible(item: NavItem, ctx: NavVisibilityContext): boolean {
   if (item.hideForPureApplicant && ctx.isPureApplicant) return false;
+  if (item.hideWithoutGallery && ctx.isPureApplicant && !ctx.hasGallery) return false;
   if (item.hideIfNoProject && !ctx.hasProject) return false;
   if (item.hideIfNoQueueItems && !ctx.hasQueueItems) return false;
   if (item.sponsorVisible && ctx.isSponsorRep) return true;
@@ -351,6 +356,7 @@ export const PERSONAL_NAV: NavItem[] = [
     href: "/my-project",
     icon: FolderSimpleIcon,
     activePaths: ["/gallery"],
+    hideWithoutGallery: true,
   },
   // Event diary (#935): people saved by scanning their badge and sponsor
   // stands. Like the API, it needs current event access only.

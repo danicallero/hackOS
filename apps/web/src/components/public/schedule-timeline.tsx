@@ -11,6 +11,7 @@ import { TabBar } from "@/components/common/tab-bar";
 import { ActivityDetail } from "@/components/public/activity-detail";
 import { ScheduleAgendaRow } from "@/components/public/schedule-agenda-row";
 import { SpeakerStack } from "@/components/public/schedule-links";
+import { currentAndNext } from "@/components/public/schedule-now";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { useNow } from "@/hooks/use-now";
@@ -140,15 +141,12 @@ export function ScheduleTimeline({
   const source = rangeItems ?? items;
   const visibleIds = new Set(items.map((item) => item.id));
   // Red marks what is on right now (like the time marker); primary marks what comes next.
-  const { liveIds, nextId } = useMemo(() => {
-    const live = new Set<number>();
-    let next: PublicScheduleItem | null = null;
-    for (const item of items) {
-      const starts = Date.parse(item.startsAt);
-      if (starts <= now && now < Date.parse(item.endsAt)) live.add(item.id);
-      else if (starts > now && (!next || starts < Date.parse(next.startsAt))) next = item;
-    }
-    return { liveIds: live, nextId: next?.id ?? null };
+  const { liveIds, nextIds } = useMemo(() => {
+    const { live, next } = currentAndNext(items, now);
+    return {
+      liveIds: new Set(live.map((item) => item.id)),
+      nextIds: new Set(next.map((item) => item.id)),
+    };
   }, [items, now]);
   const days = useMemo(() => {
     const grouped = new Map<string, PublicScheduleItem[]>();
@@ -320,7 +318,7 @@ export function ScheduleTimeline({
                       first={index === 0}
                       last={index === shown.length - 1}
                       badge={
-                        liveIds.has(item.id) || item.id === nextId ? (
+                        liveIds.has(item.id) || nextIds.has(item.id) ? (
                           <NowBadge live={liveIds.has(item.id)} />
                         ) : null
                       }
@@ -416,7 +414,7 @@ export function ScheduleTimeline({
                           itemHeight < 42 ? "py-0.5" : itemHeight < 60 ? "py-1" : "py-2",
                           SCHEDULE_CATEGORY_STYLES[toActivityKind(item.type) ?? "activity"],
                           liveIds.has(item.id) && "ring-2 ring-destructive/70",
-                          item.id === nextId && "ring-2 ring-primary/50",
+                          nextIds.has(item.id) && "ring-2 ring-primary/50",
                         )}
                         style={{
                           top,
@@ -434,7 +432,7 @@ export function ScheduleTimeline({
                           >
                             {item.title}
                           </span>
-                          {itemHeight >= 42 && (liveIds.has(item.id) || item.id === nextId) && (
+                          {itemHeight >= 42 && (liveIds.has(item.id) || nextIds.has(item.id)) && (
                             <NowBadge live={liveIds.has(item.id)} />
                           )}
                         </span>
