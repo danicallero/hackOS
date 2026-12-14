@@ -11,7 +11,9 @@ vi.mock("@/components/common/page-title", () => ({ PageTitle: () => null }));
 
 const enterprise = { id: 7, name: "Acme", kind: "sponsor", website: null } as Enterprise;
 const html = () =>
-  renderToStaticMarkup(<EnterpriseHero enterprise={enterprise} canManage={false} />);
+  renderToStaticMarkup(
+    <EnterpriseHero enterprise={enterprise} canManage={false} onEdit={vi.fn()} />,
+  );
 
 describe("company page back link (H73)", () => {
   it("has none on a representative's only company", () => {

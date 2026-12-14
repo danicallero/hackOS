@@ -104,8 +104,8 @@ export function resolveOnboarding(
   const byStep = new Map(states.map((state) => [state.step, state]));
   return ONBOARDING_STEPS.flatMap((step) => {
     const settings = { ...DEFAULTS[step], ...config[step] };
-    // Networking consent is always a choice; configuration cannot make it mandatory.
-    if (step === "networking") settings.required = false;
+    // Networking consent and mentoring are always a choice; configuration cannot make them mandatory.
+    if (step === "networking" || step === "mentor_profile") settings.required = false;
     if (!settings.enabled) return [];
     if (step === "mentor_profile") {
       // Helper eligibility is capability-only, including wildcard holders.

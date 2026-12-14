@@ -2,23 +2,21 @@
 
 import { useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
 import { dayInstant } from "../help-desk/schedule";
 import { type CalendarItemRange, type CalendarPiece, clusterWidths } from "./calendar-model";
 import { scheduleDayLabel } from "./schedule-model";
 
-export const HOUR_PX = 64;
+const HOUR_PX = 56;
 
-export type DayHours = { from: number; to: number };
+type DayHours = { from: number; to: number };
 
-/** The hours a day has in use, with `spare` more on each side. */
-export function hoursInUse(pieces: { start: number; end: number }[], spare = 0): DayHours {
-  const from = Math.floor(Math.min(...pieces.map((piece) => piece.start)) / 60) - spare;
-  const to = Math.ceil(Math.max(...pieces.map((piece) => piece.end)) / 60) + spare;
+export function hoursInUse(pieces: { start: number; end: number }[]): DayHours {
+  const from = Math.floor(Math.min(...pieces.map((piece) => piece.start)) / 60);
+  const to = Math.ceil(Math.max(...pieces.map((piece) => piece.end)) / 60);
   return { from: Math.max(0, from), to: Math.min(24, to) };
 }
 
-export function placeInDay({ from }: DayHours, start: number, end: number): React.CSSProperties {
+function placeInDay({ from }: DayHours, start: number, end: number): React.CSSProperties {
   return {
     top: ((start - from * 60) / 60) * HOUR_PX,
     height: ((end - start) / 60) * HOUR_PX - 2,
@@ -26,7 +24,7 @@ export function placeInDay({ from }: DayHours, start: number, end: number): Reac
 }
 
 /**
- * One day with its hours running down (H70, H68). Pieces at the same time sit
+ * One day with its hours running down (H68). Pieces at the same time sit
  * side by side and a lone one takes the whole width, so concurrency is visible.
  */
 export function CalendarDay<T extends CalendarItemRange>({
@@ -34,20 +32,14 @@ export function CalendarDay<T extends CalendarItemRange>({
   hours,
   pieces,
   laneRem,
-  trackRef,
-  trackClassName,
   renderPiece,
-  children,
 }: {
   day: string;
   hours: DayHours;
   pieces: CalendarPiece<T>[];
   /** Narrowest a lane gets before the day scrolls sideways. */
   laneRem: number;
-  trackRef?: React.Ref<HTMLDivElement>;
-  trackClassName?: string;
   renderPiece: (piece: CalendarPiece<T>, style: React.CSSProperties) => React.ReactNode;
-  children?: React.ReactNode;
 }) {
   const { language } = useLocale();
   const zone = useEventTimeZone();
@@ -74,9 +66,8 @@ export function CalendarDay<T extends CalendarItemRange>({
             ))}
           </div>
           <div
-            ref={trackRef}
             data-calendar-track=""
-            className={cn("relative rounded-control bg-muted/60", trackClassName)}
+            className="relative rounded-control bg-muted/60"
             style={{ height: (to - from) * HOUR_PX }}
           >
             {Array.from({ length: to - from - 1 }, (_, i) => i + 1).map((hour) => (
@@ -94,7 +85,6 @@ export function CalendarDay<T extends CalendarItemRange>({
                 width: `calc(${100 / width}% - 4px)`,
               });
             })}
-            {children}
           </div>
         </div>
       </div>

@@ -215,11 +215,19 @@ export function AnswerCell({ member, activityId }: { member: Member; activityId:
   );
 }
 
-function AnswerBadge({ state, children }: { state: AnswerState; children: React.ReactNode }) {
+function AnswerBadge({
+  state,
+  muted,
+  children,
+}: {
+  state: AnswerState;
+  muted?: boolean;
+  children: React.ReactNode;
+}) {
   const { tone, icon: Icon } = ANSWER_STATES[state];
   return (
     <StatusBadge
-      tone={tone}
+      tone={muted ? "neutral" : tone}
       icon={<Icon aria-hidden="true" weight={state === "unanswered" ? "regular" : "fill"} />}
     >
       {children}
@@ -247,7 +255,7 @@ function CompactTotal({ state, count }: { state: AnswerState; count: number }) {
   const { t } = useLocale();
   const label = t(ANSWER_STATES[state].label);
   return (
-    <AnswerBadge state={state}>
+    <AnswerBadge state={state} muted={count === 0}>
       <span title={label} className="tabular-nums">
         <span className="sr-only">{label} </span>
         {count}

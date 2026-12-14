@@ -2,6 +2,8 @@
 
 import { DEFAULT_ACTIVITY_KIND, toActivityKind } from "@hackos/shared/activity-kinds";
 import { instantToWallClock } from "@hackos/shared/event-time";
+import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
+import { timeBlockClass, timeBlockTitleClass } from "@/components/public/day-columns";
 import { SCHEDULE_CATEGORY_STYLES } from "@/components/public/schedule-category-styles";
 import type { PublicScheduleItem } from "@/lib/logistics";
 import { SNAP_MINUTES } from "@/lib/timeline-geometry";
@@ -40,19 +42,22 @@ export function CalendarItem({
   const time = `${from.slice(11, 16)}–${to.slice(11, 16)}`;
   const label = [item.title, `${from}–${to}`, item.location].filter(Boolean).join(", ");
   const freeSlot = item.sponsorSlot === true && !item.claimedBy;
-  const short = piece.end - piece.start < 45;
+  const height = Number(style.height);
   const className = cn(
-    "absolute flex flex-col justify-start overflow-hidden rounded border border-l-4 px-1.5 py-0.5 text-left text-xs leading-tight",
+    timeBlockClass(height),
     "bg-background",
     SCHEDULE_CATEGORY_STYLES[toActivityKind(item.type) ?? DEFAULT_ACTIVITY_KIND],
     freeSlot && "border-dashed border-chart-1 bg-background",
   );
   const body = (
-    <span aria-hidden="true" className={cn("block", short && "truncate")}>
-      <span className="font-medium tabular-nums">{time}</span>{" "}
-      <span className={cn("font-medium wrap-anywhere", !short && "block")}>{item.title}</span>
-      {!short && item.location && (
-        <span className="block truncate text-muted-foreground">{item.location}</span>
+    <span aria-hidden="true" className="flex w-full min-w-0 flex-col">
+      <span className={timeBlockTitleClass(height)}>{item.title}</span>
+      {height >= 42 && <span className="truncate text-xs tabular-nums opacity-80">{time}</span>}
+      {height >= 88 && item.location && (
+        <span className="mt-1 flex min-w-0 items-center gap-1 text-xs opacity-80">
+          <MapPinIcon aria-hidden="true" className="size-3 shrink-0" />
+          <span className="truncate">{item.location}</span>
+        </span>
       )}
     </span>
   );

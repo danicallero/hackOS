@@ -21,36 +21,49 @@ type Links = Pick<PublicScheduleItem, "speakers" | "guestSpeakers" | "enterprise
 /** Overlapping avatars with a "+N" overflow chip (H48): 1, 3 or 15 speakers take one line. */
 export function SpeakerStack({
   speakers,
+  guests = [],
   max = 4,
   className,
   large = false,
 }: {
   speakers: ScheduleSpeaker[];
+  /** H69: speakers without an account. */
+  guests?: string[];
   max?: number;
   className?: string;
   /** Sits on a pill in the page background, for stacks drawn over colored blocks. */
   large?: boolean;
 }) {
-  if (speakers.length === 0) return null;
-  const shown = speakers.slice(0, max);
-  const rest = speakers.length - shown.length;
+  const people = [
+    ...speakers.map((s) => ({
+      key: String(s.userId),
+      userId: s.userId,
+      name: s.name,
+      image: s.avatarUrl,
+    })),
+    ...guests.map((name) => ({ key: `guest:${name}`, userId: undefined, name, image: null })),
+  ];
+  if (people.length === 0) return null;
+  const shown = people.slice(0, max);
+  const rest = people.length - shown.length;
+  const names = people.map((person) => person.name).join(", ");
   return (
     <span
       role="img"
-      aria-label={speakers.map((s) => s.name).join(", ")}
-      title={speakers.map((s) => s.name).join(", ")}
+      aria-label={names}
+      title={names}
       className={cn(
         "inline-flex items-center -space-x-1.5",
         large && "relative z-20 rounded-full bg-background p-0.5",
         className,
       )}
     >
-      {shown.map((s, i) => (
+      {shown.map((person, i) => (
         <UserAvatar
-          userId={s.userId}
-          key={s.userId}
-          name={s.name}
-          image={s.avatarUrl}
+          userId={person.userId}
+          key={person.key}
+          name={person.name}
+          image={person.image}
           className="relative size-7 ring-2 ring-background"
           style={{ zIndex: shown.length - i + 1 }}
           decorative
@@ -122,8 +135,7 @@ export function ScheduleLinks({
   if (speakers.length === 0 && guests.length === 0 && enterprises.length === 0) return null;
   return (
     <span className={cn("flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5", className)}>
-      <SpeakerStack speakers={speakers} max={maxSpeakers} />
-      {guests.length > 0 && <span className="min-w-0 truncate text-xs">{guests.join(", ")}</span>}
+      <SpeakerStack speakers={speakers} guests={guests} max={maxSpeakers} />
       <CompanyMarks enterprises={enterprises} />
     </span>
   );
@@ -169,7 +181,12 @@ export function ScheduleLinksDetail({ item }: { item: Links }) {
               />
             ))}
             {guests.map((name) => (
-              <PageRow key={name} href={null} title={name} />
+              <PageRow
+                key={name}
+                href={null}
+                title={name}
+                leading={<UserAvatar name={name} image={null} className="size-10" decorative />}
+              />
             ))}
           </RowList>
         </PageSection>

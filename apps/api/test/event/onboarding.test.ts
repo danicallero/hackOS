@@ -38,6 +38,33 @@ describe("HackUDC 2027 onboarding", () => {
     ]);
   });
 
+  it("never asks again after somebody says they are not a technical profile (H61)", async () => {
+    const app = await getApp();
+    await pool.query("INSERT INTO event_config (id) VALUES (1)");
+    const userId = await createUser();
+    await assignRole(userId, await createRole(["helpdesk:offer"], { eventAccess: false }));
+    const declined = await app.inject({
+      method: "PUT",
+      url: "/api/me/onboarding/mentor_profile",
+      headers: asUser(userId),
+      payload: { action: "decline" },
+    });
+    expect(declined.statusCode, declined.body).toBe(200);
+    // The decision as a previous edition left it.
+    await pool.query(
+      "INSERT INTO editions (event_key, name) VALUES ('earlier', 'Earlier') ON CONFLICT DO NOTHING",
+    );
+    await pool.query("UPDATE onboarding_step_states SET event_key='earlier' WHERE user_id=$1", [
+      userId,
+    ]);
+    const later = await app.inject({
+      method: "GET",
+      url: "/api/me/onboarding",
+      headers: asUser(userId),
+    });
+    expect(later.json().steps).toEqual([]);
+  });
+
   it("resolves current-edition steps and reasks after a config revision", async () => {
     const app = await getApp();
     const userId = await attendee();

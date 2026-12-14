@@ -108,9 +108,15 @@ export async function readOnboarding(db: Queryable = pool, userId: number) {
   const offered = await offeredRsvps(db, userId, kind, event.event_key, "en");
   const pending = offered.filter((item) => !item.locked && !item.answered);
   const config: OnboardingConfig = event.onboarding_config;
+  // H61: "not a technical profile" holds for later editions too.
+  const { rowCount: optedOutBefore } = await db.query(
+    `SELECT 1 FROM onboarding_step_states
+      WHERE user_id=$1 AND step='mentor_profile' AND status='declined' AND event_key<>$2`,
+    [userId, event.event_key],
+  );
   const facts = onboardingFacts({
     kind,
-    eligible,
+    eligible: eligible && !optedOutBefore,
     pending,
     user: userRows[0],
     directoryVisible: profileRows[0]?.directory_visible,

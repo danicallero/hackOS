@@ -236,7 +236,7 @@ export function PublicScheduleView() {
              this page reuses that same /api/public/activities payload for
              /timetable for every viewer, so a sponsor rep landing here
              (the "schedule" nav item has no sponsor gate) still sees the
-             contact info the API already sent, matching sponsor-faq. */
+             contact info the API already sent. */
           <ScheduleTimeline
             renderToolbar={(controls) => (
               <ListToolbar

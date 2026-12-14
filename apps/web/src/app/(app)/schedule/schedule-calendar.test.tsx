@@ -50,13 +50,21 @@ async function mount(canEdit: boolean) {
   return { container, unmount: () => act(() => root.unmount()) };
 }
 
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    disconnect() {}
+  },
+);
+
 describe("ScheduleCalendar", () => {
   it("puts overlapping items in side-by-side lanes with time and title", async () => {
     const view = await mount(true);
     const blocks = [...view.container.querySelectorAll<HTMLElement>("[data-item-id]")];
     expect(blocks.map((block) => block.textContent)).toEqual([
-      "10:00–12:00 Item 1",
-      "11:00–11:30 Item 2",
+      "Item 110:00–12:00",
+      "Item 211:00–11:30",
     ]);
     expect(blocks[0].style.left).not.toBe(blocks[1].style.left);
     view.unmount();

@@ -634,7 +634,7 @@ administrator or the company's own representatives (the
 adding one is silent. Outside judges get **no** sponsor-portal/FAQ access.
 Adding or removing a member applies the judge role rules, audit and realtime
 events in the same way; removing one also drops any outside entry, so they stop
-judging. The company's Members tab shows this single list: `sponsors:manage`
+judging. The company page's Members section shows this single list: `sponsors:manage`
 adds and removes members, representatives remove outside judges only.
 `GET /api/enterprises/:id/members` is also readable by the company's own
 representatives.

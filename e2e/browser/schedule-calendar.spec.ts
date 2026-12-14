@@ -138,10 +138,10 @@ test("dragging a free range prefills the creation form and clicking opens an act
   const track = page.locator("[data-calendar-track]").first();
   const box = await track.boundingBox();
   if (!box) throw new Error("Missing calendar track");
-  // The day is cut to 09:00-14:00 (items at 10-13 plus a spare hour), 64px an hour.
-  await page.mouse.move(box.x + box.width - 1, box.y + 0.5 * 64);
+  // The track starts at midnight, 96px an hour.
+  await page.mouse.move(box.x + box.width - 1, box.y + 9.5 * 96);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width - 1, box.y + 1.5 * 64, { steps: 4 });
+  await page.mouse.move(box.x + box.width - 1, box.y + 10.5 * 96, { steps: 4 });
   await page.mouse.up();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.locator("#schedule-starts")).toHaveValue("2026-10-13");
@@ -172,11 +172,11 @@ test("an activity can be dragged onto another day", async ({ page }) => {
   const second = page.getByRole("button", { name: /^Parallel session,/ });
   const item = await second.boundingBox();
   const next = await page.locator("[data-calendar-track]").nth(1).boundingBox();
-  if (!item || !next) throw new Error("Missing calendar rows");
+  if (!item || !next) throw new Error("Missing calendar columns");
   await page.mouse.move(item.x + item.width / 2, item.y + item.height / 2);
   await page.mouse.down();
-  await page.mouse.move(item.x + item.width / 2, next.y + 3 * 64, { steps: 4 });
-  // An empty day opens at 09:00, so three hours down is the 12:00 the grab point came from.
+  // Sideways only, to the next day's column: the hour is kept.
+  await page.mouse.move(next.x + next.width / 2, item.y + item.height / 2, { steps: 4 });
   await page.mouse.up();
   await expect.poll(() => updates.length).toBe(1);
   expect(updates[0]).toMatchObject({

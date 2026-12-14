@@ -5,6 +5,7 @@ import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { instantToWallClock } from "@hackos/shared/event-time";
 import { useEffect, useId, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { DayColumns, DayHeading, HOUR_HEIGHT } from "@/components/public/day-columns";
 import { SCHEDULE_CATEGORY_STYLES } from "@/components/public/schedule-category-styles";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useEventTimeZone } from "@/lib/event-time";
@@ -21,11 +22,12 @@ import {
 import { toast } from "@/lib/toast";
 import type { PublicEvent } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { CalendarDay, HOUR_PX, hoursInUse, placeInDay } from "./calendar-day";
+import { dayInstant } from "../help-desk/schedule";
 import { CalendarItem } from "./calendar-item";
 import {
   calendarDays,
   calendarLanes,
+  clusterWidths,
   createdRange,
   draggedRange,
   type EditMode,
@@ -35,11 +37,12 @@ import {
   rowSpan,
   visualPiece,
 } from "./calendar-model";
+import { scheduleDayLabel } from "./schedule-model";
 
 /** Pointer travel below this, on both axes, is a click. */
 const CLICK_SLOP_PX = 4;
-/** Hours shown when a day has nothing on it yet. */
-const EMPTY_DAY = { from: 9, to: 19 };
+/** Where an empty calendar opens. */
+const MORNING = 8;
 
 function useNow() {
   const [now, setNow] = useState<number | null>(null);
@@ -81,6 +84,11 @@ function usePublicEvent() {
   return event;
 }
 
+const blockBox = (start: number, end: number) => ({
+  top: (start / 60) * HOUR_HEIGHT,
+  height: Math.max(24, ((end - start) / 60) * HOUR_HEIGHT - 4),
+});
+
 export function ScheduleCalendar({
   items,
   canEdit = false,
@@ -94,7 +102,7 @@ export function ScheduleCalendar({
   onEdit?: (item: PublicScheduleItem) => void;
   onUpdate?: (item: PublicScheduleItem) => void;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const zone = useEventTimeZone();
   const [extraDay, setExtraDay] = useState("");
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -107,9 +115,13 @@ export function ScheduleCalendar({
   const publicEvent = usePublicEvent();
   const rowDays = calendarDays(items, eventDays(publicEvent, zone), extraDay, zone);
   const rows = calendarLanes(items, rowDays, zone);
-  const hours = rows.map((pieces) => (pieces.length > 0 ? hoursInUse(pieces, 1) : EMPTY_DAY));
+  const starts = rows.flat().map((piece) => piece.start);
+  // An hour of air above the first block keeps room to create or drag upwards.
+  const scrollHour =
+    starts.length > 0 ? Math.max(0, Math.floor(Math.min(...starts) / 60) - 1) : MORNING;
   const now = useNow();
   const nowWall = now === null ? "" : instantToWallClock(new Date(now).toISOString(), zone);
+  const today = nowWall.slice(0, 10);
   const total = rowDays.length * DAY_MINUTES;
   const preview = (value: Drag): Span =>
     value.mode === "create"
@@ -147,18 +159,17 @@ export function ScheduleCalendar({
       if (!track) return;
       const rect = track.getBoundingClientRect();
       const d =
-        event.clientY < rect.top
-          ? rect.top - event.clientY
-          : Math.max(0, event.clientY - rect.bottom);
+        event.clientX < rect.left
+          ? rect.left - event.clientX
+          : Math.max(0, event.clientX - rect.right);
       if (d < distance) {
         distance = d;
         row = index;
       }
     });
     const rect = tracks.current[row]?.getBoundingClientRect();
-    const range = hours[row];
-    if (!rect || !range) return row * DAY_MINUTES;
-    const minute = range.from * 60 + ((event.clientY - rect.top) / HOUR_PX) * 60;
+    if (!rect) return row * DAY_MINUTES;
+    const minute = ((event.clientY - rect.top) / HOUR_HEIGHT) * 60;
     const snapped = Math.round(minute / SNAP_MINUTES) * SNAP_MINUTES;
     return row * DAY_MINUTES + Math.min(DAY_MINUTES, Math.max(0, snapped));
   }
@@ -225,8 +236,8 @@ export function ScheduleCalendar({
     return (
       <span
         data-calendar-preview=""
-        className="pointer-events-none absolute inset-x-1 z-20 rounded bg-chart-1/40 px-2 text-xs font-medium"
-        style={placeInDay(hours[row], start, end)}
+        className="pointer-events-none absolute inset-x-1 z-20 rounded-sm bg-chart-1/40 px-2 text-xs font-medium"
+        style={blockBox(start, end)}
       >
         {drag.item?.title}
       </span>
@@ -269,7 +280,7 @@ export function ScheduleCalendar({
       ) : (
         <fieldset
           aria-label={t("scheduleCalendar")}
-          className="min-w-0 space-y-6"
+          className="min-w-0"
           onPointerDown={(event) => {
             if ((event.target as HTMLElement).hasAttribute("data-calendar-track"))
               begin(event, "create");
@@ -280,51 +291,60 @@ export function ScheduleCalendar({
           onPointerUp={finish}
           onPointerCancel={() => setDrag(null)}
         >
-          {rowDays.map((day, row) => {
-            const { from, to } = hours[row];
-            const nowMinute = nowWall.startsWith(day)
-              ? Number(nowWall.slice(11, 13)) * 60 + Number(nowWall.slice(14, 16))
-              : null;
-            return (
-              <CalendarDay
-                key={day}
-                day={day}
-                hours={hours[row]}
-                pieces={rows[row]}
-                laneRem={8}
-                trackRef={(node) => {
-                  tracks.current[row] = node;
-                }}
-                trackClassName={cn(canEdit && "cursor-crosshair touch-pan-x touch-pan-y")}
-                renderPiece={(piece, style) => (
-                  <CalendarItem
-                    key={piece.item.id}
-                    piece={piece}
-                    row={row}
-                    zone={zone}
-                    style={style}
-                    canEdit={canEdit}
-                    dragging={Boolean(drag?.moved) && drag?.item?.id === piece.item.id}
-                    hintId={hintId}
-                    onDragStart={(event, mode: EditMode) => begin(event, mode, piece.item)}
-                    onEdit={() => onEdit?.(piece.item)}
-                    onNudge={(mode, minutes) =>
-                      apply(piece.item, nudgedRange(piece.item, mode, minutes))
-                    }
-                  />
-                )}
-              >
-                {nowMinute !== null && nowMinute >= from * 60 && nowMinute <= to * 60 && (
-                  <span
-                    data-calendar-now=""
-                    className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-destructive"
-                    style={{ top: ((nowMinute - from * 60) / 60) * HOUR_PX }}
-                  />
-                )}
-                {previewOn(row)}
-              </CalendarDay>
-            );
-          })}
+          <DayColumns
+            days={rowDays}
+            today={today}
+            nowHour={Number(nowWall.slice(11, 13)) + Number(nowWall.slice(14, 16)) / 60}
+            nowLabel={now === null ? undefined : nowWall.slice(11, 16)}
+            nowIso={now === null ? undefined : new Date(now).toISOString()}
+            scrollKey={rowDays[0]}
+            scrollHour={scrollHour}
+            renderHeader={(day) => (
+              <DayHeading
+                label={scheduleDayLabel(dayInstant(day, zone), language, zone)}
+                isToday={day === today}
+              />
+            )}
+            columnProps={(_, row) => ({
+              ref: (node) => {
+                tracks.current[row] = node;
+              },
+              "data-calendar-track": "",
+              className: cn(canEdit && "cursor-crosshair touch-pan-x touch-pan-y"),
+            })}
+            renderColumn={(_, row) => {
+              const widths = clusterWidths(rows[row]);
+              return (
+                <>
+                  {rows[row].map((piece) => {
+                    const width = widths.get(piece.item.id) ?? 1;
+                    return (
+                      <CalendarItem
+                        key={piece.item.id}
+                        piece={piece}
+                        row={row}
+                        zone={zone}
+                        style={{
+                          ...blockBox(piece.start, piece.end),
+                          left: `calc(${(piece.lane / width) * 100}% + 2px)`,
+                          width: `calc(${100 / width}% - 4px)`,
+                        }}
+                        canEdit={canEdit}
+                        dragging={Boolean(drag?.moved) && drag?.item?.id === piece.item.id}
+                        hintId={hintId}
+                        onDragStart={(event, mode: EditMode) => begin(event, mode, piece.item)}
+                        onEdit={() => onEdit?.(piece.item)}
+                        onNudge={(mode, minutes) =>
+                          apply(piece.item, nudgedRange(piece.item, mode, minutes))
+                        }
+                      />
+                    );
+                  })}
+                  {previewOn(row)}
+                </>
+              );
+            }}
+          />
         </fieldset>
       )}
       {confirm && (

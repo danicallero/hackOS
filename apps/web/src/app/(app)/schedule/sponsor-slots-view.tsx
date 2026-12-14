@@ -17,7 +17,7 @@ import { type SponsorActivity, type SponsorSlot, sponsorSlotsApi } from "@/lib/s
 import { toast } from "@/lib/toast";
 import { type HourLook, SponsorHours } from "./sponsor-hours";
 import { SponsorTalkPanel } from "./sponsor-talk-panel";
-import { type SponsorTalk, SponsorTalks } from "./sponsor-talks";
+import { companyTalks, type SponsorTalk, SponsorTalks } from "./sponsor-talks";
 
 /** The one thing open over the page. */
 type Open =
@@ -61,15 +61,7 @@ export function SponsorScheduleTab() {
   const { enterpriseId, activities, slots, claimsLeft } = data;
   const free = slots.filter((slot) => !slot.claimedBy);
   const withoutHour = activities.filter((activity) => activity.scheduleId === null);
-  const talks: SponsorTalk[] = [
-    ...slots
-      .filter((slot) => slot.claimedBy?.id === enterpriseId)
-      .map((slot) => ({
-        slot,
-        activity: activities.find((activity) => activity.scheduleId === slot.id) ?? null,
-      })),
-    ...withoutHour.map((activity) => ({ slot: null, activity })),
-  ];
+  const talks = companyTalks(data);
 
   function done(booked: boolean) {
     setOpen(null);

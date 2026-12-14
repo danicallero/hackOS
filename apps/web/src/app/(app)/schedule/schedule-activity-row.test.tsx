@@ -56,7 +56,6 @@ function mount(item: PublicScheduleItem, canEdit: boolean, onUpdate = vi.fn()) {
           <ActivityRow
             item={item}
             dayKey="2026-07-22"
-            concurrent={1}
             columns={["liveActivity"]}
             canEdit={canEdit}
             selected={false}

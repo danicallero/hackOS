@@ -887,6 +887,11 @@ function MentorStep({ onDone }: { onDone: () => void }) {
               onPress: () => void decide.answer("skip"),
             },
             {
+              label: t("onboardingNotTechnical"),
+              disabled: decide.busy,
+              onPress: () => void decide.answer("decline"),
+            },
+            {
               label: t("onboardingLater"),
               disabled: decide.busy,
               onPress: () => void decide.later(),

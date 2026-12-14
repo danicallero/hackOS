@@ -40,6 +40,8 @@ export interface ScheduleItem {
   descriptionI18n: Partial<Record<Language, string | null>>;
   /** Speakers (users), ordered; absent on a cached or older payload. */
   speakers?: ScheduleSpeaker[];
+  /** H69: speakers without an account, by name. */
+  guestSpeakers?: string[];
   /** Companies linked to the item, with or without a speaker. */
   enterprises?: CompanyRef[];
 }
