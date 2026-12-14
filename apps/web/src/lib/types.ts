@@ -46,6 +46,7 @@ export interface Me {
   /** Association facts underlying `visibleRoleName` (H55) — a sponsor rep who also judges needs both workspaces. */
   isEnterpriseJudge: boolean;
   isSponsorRep: boolean;
+  soleSponsorEnterpriseId: number | null;
   /** Current role-derived event entitlement — drives ticket/wallet exposure and participant-only nav. */
   hasEventAccess: boolean;
   /** Has a project of their own — drives My project nav visibility (issue #424). */
@@ -182,6 +183,28 @@ export interface PassBackField {
 }
 
 /** GET/PUT /api/event. */
+/** Every event date, read and saved as one resource (`/api/event/dates`). */
+export type EventDatesConfig = Pick<
+  EventConfig,
+  | "name"
+  | "timezone"
+  | "showStartCountdown"
+  | "eventStartsAt"
+  | "eventEndsAt"
+  | "presenceAutoEntryAt"
+  | "hackingStartsAt"
+  | "hackingEndsAt"
+  | "projectDraftsOpenAt"
+  | "projectSubmissionsCloseAt"
+  | "projectGalleryOpensAt"
+  | "judgingStartsAt"
+  | "judgingEndsAt"
+> & {
+  eventReminder: NonNullable<EventConfig["eventReminder"]> | null;
+  /** Empty without access to application forms (H11). */
+  applications: { id: number; name: string; openAt: string | null; closeAt: string | null }[];
+};
+
 export interface EventConfig {
   eventReminder?: {
     id: number;
@@ -334,11 +357,17 @@ export interface PublicEvent {
   name: string | null;
   tagline: string | null;
   timezone: string;
+  eventStartsAt?: string | null;
+  eventEndsAt?: string | null;
   hackingStartsAt: string | null;
   hackingEndsAt: string | null;
   showStartCountdown: boolean;
   judgingStartsAt: string | null;
   judgingEndsAt: string | null;
+  /** H17: when set, overrides `hackingEndsAt` as the end of project submissions. */
+  projectSubmissionsCloseAt?: string | null;
+  projectGalleryOpensAt?: string | null;
+  projectGalleryAudience?: "staff" | "attendees" | "public";
   /** H12: the options every shirt-size picker in the app renders. */
   shirtSizes?: string[];
 }

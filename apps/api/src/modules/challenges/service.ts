@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { Question } from "@hackos/shared/questions";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
@@ -18,6 +20,7 @@ import {
   lockEvaluationEntriesForGroup,
 } from "../queue/evaluation-lock.js";
 import type { ChallengeAccess } from "./access.js";
+import { type ChallengePatch, restorePatch } from "./restore.js";
 import {
   CHALLENGE_GENERAL_FIELDS,
   type ChallengeAlertBody,
@@ -42,6 +45,7 @@ function snapshotOf(row: Record<string, unknown>) {
     criteria: row.criteria,
     criteria_i18n: row.criteria_i18n,
     prizes: row.prizes,
+    observations: row.observations,
     judging_panel_criteria: row.judging_panel_criteria,
     target_seconds_per_team: row.target_seconds_per_team,
     max_in_waiting_area: row.max_in_waiting_area,
@@ -54,17 +58,19 @@ function snapshotOf(row: Record<string, unknown>) {
 const DEFAULT_WAITING_AREA_CAP = 2;
 
 const EDITABLE_COLUMNS = `id, title, title_i18n, description, description_i18n, criteria,
-  criteria_i18n, prizes, judging_panel_criteria, target_seconds_per_team,
-  max_in_waiting_area, mandatory, visibility, available_from, created_at, updated_at`;
+  criteria_i18n, prizes, observations, judging_panel_criteria,
+  target_seconds_per_team, max_in_waiting_area, mandatory, visibility, available_from,
+  created_at, updated_at`;
 
 const EDITABLE_COLUMNS_FROM_CHALLENGE = `c.id, c.title, c.title_i18n, c.description,
-  c.description_i18n, c.criteria, c.criteria_i18n, c.prizes, c.judging_panel_criteria,
+  c.description_i18n, c.criteria, c.criteria_i18n, c.prizes,
+  c.observations, c.judging_panel_criteria,
   c.target_seconds_per_team, c.max_in_waiting_area, c.mandatory, c.visibility, c.available_from,
   c.created_at, c.updated_at`;
 
 const CREATE_RETURNING_COLUMNS = `id, author, title, title_i18n, description, description_i18n,
-  criteria, criteria_i18n, prizes, judging_panel_criteria, target_seconds_per_team,
-  max_in_waiting_area, mandatory, visibility, available_from, created_at, updated_at`;
+  criteria, criteria_i18n, prizes, observations, judging_panel_criteria,
+  target_seconds_per_team, max_in_waiting_area, mandatory, visibility, available_from, created_at, updated_at`;
 
 function challengeReadModel(row: Record<string, unknown>) {
   return {
@@ -84,7 +90,7 @@ export async function judgingStartsAt(): Promise<Date | null> {
 }
 
 /** H44/H46: group lock, then entry locks, the order evaluation submission uses, so the answer holds until commit. */
-async function assertPanelUnlocked(db: Queryable, challengeId: number): Promise<void> {
+async function lockPanel(db: Queryable, challengeId: number): Promise<void> {
   const { rows } = await db.query<{ id: number }>(
     `SELECT qg.id
        FROM queue_group_challenges qgc
@@ -95,6 +101,10 @@ async function assertPanelUnlocked(db: Queryable, challengeId: number): Promise<
   );
   if (rows[0]) await lockEvaluationEntriesForGroup(db, Number(rows[0].id));
   else await lockEvaluationEntriesForChallenges(db, [challengeId]);
+}
+
+/** Only meaningful after `lockPanel` in the same transaction. */
+async function assertPanelUnlocked(db: Queryable, challengeId: number): Promise<void> {
   if (await evaluationStarted(db, challengeId)) {
     throw new ConflictError("Judging panel is locked: a team has already been evaluated", {
       code: "panel_locked",
@@ -207,7 +217,7 @@ export async function sendChallengeAlert(
 export async function listOwnedChallenges(userId: number) {
   const fixtureMarker = await isSyntheticOperator(pool, userId);
   const { rows } = await pool.query(
-    `SELECT ${EDITABLE_COLUMNS_FROM_CHALLENGE}, ent.name AS enterprise_name
+    `SELECT ${EDITABLE_COLUMNS_FROM_CHALLENGE}, ent.name AS enterprise_name, ent.id AS enterprise_id
        FROM challenges c
        JOIN sponsors author ON author.id = c.author
        JOIN enterprises ent ON ent.id = author.enterprise_id
@@ -219,16 +229,16 @@ export async function listOwnedChallenges(userId: number) {
   return rows.map(challengeReadModel);
 }
 
-/** Challenges a user judges through `enterprise_judges` (H46 contextual judge access). */
+/** Challenges of every company the user judges, as member or outside judge (H46). */
 export async function listAssignedJudgeChallenges(userId: number) {
   const fixtureMarker = await isSyntheticOperator(pool, userId);
   const { rows } = await pool.query(
-    `SELECT DISTINCT ${EDITABLE_COLUMNS_FROM_CHALLENGE}, ent.name AS enterprise_name
-       FROM enterprise_judges ej
-       JOIN sponsors author ON author.enterprise_id = ej.enterprise_id
+    `SELECT DISTINCT ${EDITABLE_COLUMNS_FROM_CHALLENGE}, ent.name AS enterprise_name, ent.id AS enterprise_id
+       FROM enterprise_judge_links j
+       JOIN sponsors author ON author.enterprise_id = j.enterprise_id
        JOIN challenges c ON c.author = author.id
        JOIN enterprises ent ON ent.id = author.enterprise_id
-      WHERE ej.user_id = $1 AND c.is_test_account = $2 AND c.event_key = current_edition()
+      WHERE j.user_id = $1 AND c.is_test_account = $2 AND c.event_key = current_edition()
       ORDER BY c.id`,
     [userId, fixtureMarker],
   );
@@ -237,7 +247,7 @@ export async function listAssignedJudgeChallenges(userId: number) {
 
 export async function listAllChallenges(fixtureMarker = false) {
   const { rows } = await pool.query(
-    `SELECT ${EDITABLE_COLUMNS_FROM_CHALLENGE}, ent.name AS enterprise_name
+    `SELECT ${EDITABLE_COLUMNS_FROM_CHALLENGE}, ent.name AS enterprise_name, ent.id AS enterprise_id
        FROM challenges c
        JOIN sponsors author ON author.id = c.author
        JOIN enterprises ent ON ent.id = author.enterprise_id
@@ -298,6 +308,7 @@ function newChallengeValues(input: CreateChallengeBody) {
     input.maxInWaitingArea ?? DEFAULT_WAITING_AREA_CAP,
     input.mandatory ?? false,
     input.availableFrom ?? null,
+    input.observations ?? "",
   ];
 }
 
@@ -327,9 +338,10 @@ export async function createChallenge(input: CreateChallengeBody, actorId: numbe
       `INSERT INTO challenges
          (author, title, title_i18n, description, description_i18n, criteria, criteria_i18n,
           prizes, judging_panel_criteria, target_seconds_per_team, max_in_waiting_area,
-          mandatory, visibility, available_from, is_test_account)
+          mandatory, visibility, available_from, observations,
+          is_test_account)
        VALUES ($1, $2, $3::jsonb, $4, $5::jsonb, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10, $11,
-               $12, 'hidden', $13, $14)
+               $12, 'hidden', $13, $14, $15)
        RETURNING ${CREATE_RETURNING_COLUMNS}`,
       [
         authorId,
@@ -511,7 +523,7 @@ const STAFF_ONLY_FIELDS = [
 function assertOwnerMayEdit(
   access: ChallengeAccess,
   before: { visibility: string },
-  patch: UpdateChallengeBody,
+  patch: ChallengePatch,
   challengeId: number,
 ) {
   if (access !== "owner") return;
@@ -520,6 +532,7 @@ function assertOwnerMayEdit(
     throw new ForbiddenError("Visible challenges can only be edited by admins", {
       challengeId,
       visibility: before.visibility,
+      code: ERROR_REASONS.CHALLENGE_VISIBLE_LOCKED,
     });
   const staffOnly = STAFF_ONLY_FIELDS.find(([field]) => patch[field] !== undefined);
   if (staffOnly) throw new ForbiddenError(staffOnly[1], { challengeId });
@@ -528,39 +541,43 @@ function assertOwnerMayEdit(
 const jsonOrNull = (value: unknown) => (value === null ? null : JSON.stringify(value));
 
 // title/criteria mirror their i18n .en so plain-string consumers keep working.
-function titleColumns(patch: UpdateChallengeBody, before: { title: string }): Column[] {
+function titleColumns(patch: ChallengePatch, before: { title: string }): Column[] {
   if (patch.titleI18n !== undefined)
     return [
       ["title_i18n", jsonOrNull(patch.titleI18n), "::jsonb"],
-      ["title", patch.titleI18n.en.trim() || before.title],
+      ["title", patch.titleI18n?.en.trim() || patch.title || before.title],
     ];
   return patch.title === undefined ? [] : [["title", patch.title]];
 }
 
-function descriptionColumns(patch: UpdateChallengeBody): Column[] {
+function descriptionColumns(patch: ChallengePatch): Column[] {
   if (patch.descriptionI18n !== undefined)
     return [
       ["description_i18n", jsonOrNull(patch.descriptionI18n), "::jsonb"],
-      ["description", patch.descriptionI18n ? patch.descriptionI18n.en : ""],
+      ["description", patch.descriptionI18n?.en ?? patch.description ?? ""],
     ];
   return patch.description === undefined ? [] : [["description", patch.description]];
 }
 
-function criteriaColumns(patch: UpdateChallengeBody): Column[] {
+function criteriaColumns(patch: ChallengePatch): Column[] {
   if (patch.criteriaI18n !== undefined)
     return [
       ["criteria_i18n", jsonOrNull(patch.criteriaI18n), "::jsonb"],
-      ["criteria", patch.criteriaI18n ? patch.criteriaI18n.en.trim() || null : null],
+      [
+        "criteria",
+        patch.criteriaI18n ? patch.criteriaI18n.en.trim() || null : (patch.criteria ?? null),
+      ],
     ];
   return patch.criteria === undefined ? [] : [["criteria", patch.criteria]];
 }
 
 function challengeColumns(
-  patch: UpdateChallengeBody,
+  patch: ChallengePatch,
   before: { title: string },
   waitingAreaCap: number | undefined,
 ): Column[] {
   const plain: Column[] = [
+    ["observations", patch.observations],
     ["target_seconds_per_team", patch.targetSeconds],
     ["max_in_waiting_area", waitingAreaCap],
     ["mandatory", patch.mandatory],
@@ -579,13 +596,7 @@ function challengeColumns(
       : [["prizes", jsonOrNull(patch.prizes), "::jsonb"] as Column]),
     ...(patch.judgingPanelCriteria === undefined
       ? []
-      : [
-          [
-            "judging_panel_criteria",
-            JSON.stringify(patch.judgingPanelCriteria),
-            "::jsonb",
-          ] as Column,
-        ]),
+      : [["judging_panel_criteria", jsonOrNull(patch.judgingPanelCriteria), "::jsonb"] as Column]),
     ...present,
   ];
 }
@@ -607,7 +618,7 @@ async function propagateWaitingAreaCap(client: Queryable, challengeId: number, c
 
 async function newlyMandatoryRepoIds(
   client: Queryable,
-  patch: UpdateChallengeBody,
+  patch: ChallengePatch,
   before: { mandatory: boolean | null },
   editorId: number,
   challengeId: number,
@@ -616,24 +627,31 @@ async function newlyMandatoryRepoIds(
   return editionRepoIds(client, await isSyntheticOperator(client, editorId), challengeId);
 }
 
+interface ChallengeEdit {
+  action: "updated" | "restored";
+  locksPanel: boolean;
+  /** Runs under the challenge row lock, for patches that depend on the current values. */
+  patchFor: (db: Queryable, current: Record<string, unknown>) => Promise<ChallengePatch>;
+}
+
 /**
  * Apply a partial edit (H44). Editing the judging panel after judging has
  * started is rejected. Every successful edit writes one immutable snapshot to
  * challenge_versions ("saber qué decía el reto en cualquier momento") and one
  * audit row, in the same transaction as the write.
  */
-export async function updateChallenge(
+async function editChallenge(
   challengeId: number,
   editorId: number,
-  patch: UpdateChallengeBody,
-  access: ChallengeAccess = "owner",
+  access: ChallengeAccess,
+  edit: ChallengeEdit,
 ) {
   await assertFixtureQueueScope(pool, editorId, "challenge", challengeId);
 
   const result = await withTransaction(async (client) => {
     await assertFixtureQueueScope(client, editorId, "challenge", challengeId);
     // Group and entry locks come before the challenge row lock.
-    if (patch.judgingPanelCriteria !== undefined) await assertPanelUnlocked(client, challengeId);
+    if (edit.locksPanel) await lockPanel(client, challengeId);
     const { rows: currentRows } = await client.query(
       `SELECT ${EDITABLE_COLUMNS} FROM challenges WHERE id = $1 FOR UPDATE`,
       [challengeId],
@@ -641,6 +659,8 @@ export async function updateChallenge(
     const before = currentRows[0];
     if (!before) throw new NotFoundError("Challenge not found", { challengeId });
 
+    const patch = await edit.patchFor(client, before);
+    if (patch.judgingPanelCriteria !== undefined) await assertPanelUnlocked(client, challengeId);
     assertOwnerMayEdit(access, before, patch, challengeId);
 
     const waitingAreaCap =
@@ -670,7 +690,7 @@ export async function updateChallenge(
       actorId: editorId,
       entityType: "challenge",
       entityId: challengeId,
-      action: "updated",
+      action: edit.action,
       changedFields: Object.keys(patch),
       before,
       after,
@@ -684,6 +704,48 @@ export async function updateChallenge(
   });
   await announceQueueOutcomes(result.outcomes);
   return result.after;
+}
+
+export async function updateChallenge(
+  challengeId: number,
+  editorId: number,
+  patch: UpdateChallengeBody,
+  access: ChallengeAccess = "owner",
+) {
+  return editChallenge(challengeId, editorId, access, {
+    action: "updated",
+    locksPanel: patch.judgingPanelCriteria !== undefined,
+    patchFor: async () => patch,
+  });
+}
+
+/** H74: brings back one version's content; visibility, reveal date and mandatory stay. */
+export async function restoreChallengeVersion(
+  challengeId: number,
+  versionId: number,
+  editorId: number,
+  access: ChallengeAccess,
+) {
+  return editChallenge(challengeId, editorId, access, {
+    action: "restored",
+    // Whether the panel differs is only known once the row is locked, too late to take its locks.
+    locksPanel: true,
+    patchFor: async (client, current) => {
+      const { rows } = await client.query(
+        `SELECT snapshot FROM challenge_versions WHERE id = $1 AND challenge_id = $2`,
+        [versionId, challengeId],
+      );
+      if (!rows[0]) throw new NotFoundError("Version not found", { challengeId, versionId });
+      const patch = restorePatch(rows[0].snapshot, current, {
+        maxInWaitingArea: DEFAULT_WAITING_AREA_CAP,
+      });
+      if (isDeepStrictEqual(patch, {}))
+        throw new ConflictError("This version matches the current content", {
+          code: ERROR_REASONS.VERSION_MATCHES_CURRENT,
+        });
+      return patch;
+    },
+  });
 }
 
 /**
@@ -767,6 +829,11 @@ export async function revealDueChallenges(client: Queryable = pool): Promise<num
 }
 
 export async function listVersions(challengeId: number) {
+  const { rows: challengeRows } = await pool.query(
+    `SELECT ${EDITABLE_COLUMNS} FROM challenges WHERE id = $1`,
+    [challengeId],
+  );
+  const current = challengeRows[0];
   const { rows } = await pool.query(
     `SELECT v.id, v.editor_id, v.snapshot, v.created_at, u.name, u.surname
        FROM challenge_versions v
@@ -776,7 +843,17 @@ export async function listVersions(challengeId: number) {
       ORDER BY v.created_at DESC, v.id DESC`,
     [challengeId],
   );
-  return rows;
+  return rows.map((version: Record<string, unknown>) => ({
+    ...version,
+    restorable: Boolean(
+      current &&
+        Object.keys(
+          restorePatch(version.snapshot as Record<string, unknown>, current, {
+            maxInWaitingArea: DEFAULT_WAITING_AREA_CAP,
+          }),
+        ).length,
+    ),
+  }));
 }
 
 /** H44 */

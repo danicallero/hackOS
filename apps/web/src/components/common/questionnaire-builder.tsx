@@ -37,6 +37,7 @@ import {
 } from "@/components/common/drag-handle";
 import { IconButton } from "@/components/common/icon-button";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
+import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -65,6 +66,7 @@ import { type Translate, useLocale } from "@/lib/i18n";
 import { EMPTY_I18N } from "@/lib/i18n-text";
 import { openJudgingDemo } from "@/lib/judging-demo-form";
 import { toast } from "@/lib/toast";
+import type { Language } from "@/lib/types";
 
 type BuilderKind = QuestionKind;
 
@@ -104,7 +106,7 @@ function defaultQuestion(kind: BuilderKind, index: number, t: Translate): Questi
   const base = {
     key: `${kind}_${index + 1}`,
     label: { ...EMPTY_I18N, en: questionTypeLabel(kind, t) },
-    required: false,
+    required: true,
   };
   if (kind === "scale") return { ...base, kind, min: 0, max: 10 };
   if (kind === "integer") return { ...base, kind };
@@ -160,6 +162,10 @@ export function normalizePrizes(prizes: Prize[]): Prize[] {
   return prizes
     .map((prize) => ({ name: prize.name.trim(), link: prize.link?.trim() || null }))
     .filter((prize) => prize.name.length > 0);
+}
+
+function languageKey(language: Language): "englishTag" | "spanishTag" | "galicianTag" {
+  return language === "en" ? "englishTag" : language === "es" ? "spanishTag" : "galicianTag";
 }
 
 export function PrizeBuilder({
@@ -398,12 +404,17 @@ export function JudgingPanelBuilder({
 /** Collapsed-row content, also reused as the floating `DragOverlay` clone
  *  while a question is being dragged. */
 function QuestionRowPreview({ question, index }: { question: Question; index: number }) {
+  const { t, language } = useLocale();
   return (
     <div className="flex items-center gap-2">
       <QuestionIcon kind={question.kind} />
       <div>
-        <div className="font-medium">{question.label.en || `Field ${index + 1}`}</div>
-        <div className="text-muted-foreground text-xs">{question.key}</div>
+        <div className="font-medium">
+          {question.label[language]?.trim() || question.label.en || `Field ${index + 1}`}
+        </div>
+        <div className="text-muted-foreground text-xs">
+          {questionTypeLabel(question.kind, t)}, {t(question.required ? "required" : "optional")}
+        </div>
       </div>
     </div>
   );
@@ -709,7 +720,7 @@ function OptionsBuilder({
   disabled: boolean;
 }) {
   const { t } = useLocale();
-  const [openTranslations, setOpenTranslations] = useState<Record<number, boolean>>({});
+  const [writingLanguages, setWritingLanguages] = useState<Record<number, Language>>({});
   const updateOption = (index: number, patch: Partial<(typeof question.options)[number]>) =>
     onChange({
       ...question,
@@ -744,7 +755,10 @@ function OptionsBuilder({
         </Button>
       </div>
       {question.options.map((option, index) => {
-        const open = openTranslations[index] ?? false;
+        const writingLanguage = writingLanguages[index] ?? "en";
+        const filled = new Set(
+          LOCALES.filter((language) => Boolean(option.label[language].trim())),
+        );
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: options are positional; a stable id would remount inputs and drop focus.
           <div key={index} className="space-y-3 rounded-md border p-3">
@@ -753,15 +767,14 @@ function OptionsBuilder({
                 {t("optionNumberLabel", { index: index + 1 })}
               </span>
               <div className="flex items-center gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
+                <WritingLanguageMenu
+                  writing={writingLanguage}
+                  onWriting={(language) =>
+                    setWritingLanguages((state) => ({ ...state, [index]: language }))
+                  }
+                  filled={filled}
                   disabled={disabled}
-                  onClick={() => setOpenTranslations((state) => ({ ...state, [index]: !open }))}
-                >
-                  {open ? t("hideTranslations") : t("addTranslations")}
-                </Button>
+                />
                 <IconButton
                   variant="ghost"
                   size="icon-sm"
@@ -788,31 +801,18 @@ function OptionsBuilder({
                 onChange={(next) => updateOption(index, { value: slug(next) })}
               />
               <TaggedControl
-                tag={t("englishTag")}
-                value={option.label.en}
-                ariaLabel={t("optionAriaLabel", { index: index + 1 })}
+                tag={t(languageKey(writingLanguage))}
+                value={option.label[writingLanguage]}
+                ariaLabel={`${t("optionAriaLabel", { index: index + 1 })} — ${t(languageKey(writingLanguage))}`}
+                placeholder={
+                  writingLanguage === "en" ? undefined : t("defaultsToEnglishPlaceholder")
+                }
                 disabled={disabled}
-                onChange={(next) => updateOption(index, { label: { ...option.label, en: next } })}
+                onChange={(next) =>
+                  updateOption(index, { label: { ...option.label, [writingLanguage]: next } })
+                }
               />
             </div>
-            {open && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <TaggedControl
-                  tag={t("spanishTag")}
-                  placeholder={t("defaultsToEnglishPlaceholder")}
-                  value={option.label.es}
-                  disabled={disabled}
-                  onChange={(next) => updateOption(index, { label: { ...option.label, es: next } })}
-                />
-                <TaggedControl
-                  tag={t("galicianTag")}
-                  placeholder={t("defaultsToEnglishPlaceholder")}
-                  value={option.label.gl}
-                  disabled={disabled}
-                  onChange={(next) => updateOption(index, { label: { ...option.label, gl: next } })}
-                />
-              </div>
-            )}
           </div>
         );
       })}
@@ -824,8 +824,6 @@ export function MultilingualInput({
   label,
   value,
   onChange,
-  open: openProp,
-  onOpenChange,
   textarea,
   optional,
   hint,
@@ -834,19 +832,16 @@ export function MultilingualInput({
   hint?: React.ReactNode;
   value: I18nText;
   onChange: (value: I18nText) => void;
-  /** Controlled expansion. Omit both to let the control manage its own state. */
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
   textarea?: boolean;
   optional?: boolean;
 }) {
   const { t } = useLocale();
-  const [openState, setOpenState] = useState(false);
-  const open = openProp ?? openState;
-  const setOpen = onOpenChange ?? setOpenState;
+  const [writingLanguage, setWritingLanguage] = useState<Language>("en");
+  const Control = textarea ? Textarea : Input;
+  const filled = new Set(LOCALES.filter((language) => Boolean(value[language].trim())));
   return (
     <div className="space-y-2">
-      <div className="flex min-h-[var(--control-height-compact)] items-center justify-between gap-2">
+      <div className="flex min-h-[var(--control-height-compact)] items-center gap-2">
         <div className="flex items-center gap-1">
           <p className="text-sm font-medium">
             {label}
@@ -854,34 +849,18 @@ export function MultilingualInput({
           </p>
           {hint}
         </div>
-        <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(!open)}>
-          {open ? t("hideTranslations") : t("addTranslations")}
-        </Button>
+        <WritingLanguageMenu
+          writing={writingLanguage}
+          onWriting={setWritingLanguage}
+          filled={filled}
+        />
       </div>
-      <TaggedControl
-        tag={t("englishTag")}
-        textarea={textarea}
-        value={value.en}
-        onChange={(next) => onChange({ ...value, en: next })}
+      <Control
+        value={value[writingLanguage]}
+        placeholder={writingLanguage === "en" ? undefined : t("defaultsToEnglishPlaceholder")}
+        aria-label={`${label} — ${t(languageKey(writingLanguage))}`}
+        onChange={(event) => onChange({ ...value, [writingLanguage]: event.target.value })}
       />
-      {open && (
-        <div className="grid gap-2 sm:grid-cols-2">
-          <TaggedControl
-            tag={t("spanishTag")}
-            placeholder={t("defaultsToEnglishPlaceholder")}
-            textarea={textarea}
-            value={value.es}
-            onChange={(next) => onChange({ ...value, es: next })}
-          />
-          <TaggedControl
-            tag={t("galicianTag")}
-            placeholder={t("defaultsToEnglishPlaceholder")}
-            textarea={textarea}
-            value={value.gl}
-            onChange={(next) => onChange({ ...value, gl: next })}
-          />
-        </div>
-      )}
     </div>
   );
 }

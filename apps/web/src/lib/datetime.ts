@@ -78,6 +78,10 @@ const DATE_PRESETS = {
   weekdayDayMonthText: { weekday: "short", day: "numeric", month: "short" },
   /** "Saturday, 12 October" */
   weekdayDayMonthLong: { weekday: "long", day: "numeric", month: "long" },
+  /** "Saturday" */
+  weekdayLong: { weekday: "long" },
+  /** "12 October 2026" */
+  dateLong: { day: "numeric", month: "long", year: "numeric" },
   /** "Sat, 14:30" */
   weekdayClock: { weekday: "short", hour: "2-digit", minute: "2-digit" },
   /** "Mon" */

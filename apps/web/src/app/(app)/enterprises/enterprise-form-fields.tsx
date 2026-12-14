@@ -67,33 +67,35 @@ export function EnterpriseProfileFields({
   const { t } = useLocale();
   return (
     <>
-      <FormField
-        control={form.control}
-        name="name"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>{t("name")}</FormLabel>
-            <FormControl>
-              <Input disabled={nameDisabled} {...field} />
-            </FormControl>
-            {nameDisabled && <FormDescription>{t("contactStaffToChangeName")}</FormDescription>}
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-      <FormField
-        control={form.control}
-        name="website"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>{t("websiteLabel")}</FormLabel>
-            <FormControl>
-              <Input type="url" {...field} />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
+      <div className="grid items-start gap-5 sm:grid-cols-2">
+        <FormField
+          control={form.control}
+          name="name"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t("name")}</FormLabel>
+              <FormControl>
+                <Input disabled={nameDisabled} {...field} />
+              </FormControl>
+              {nameDisabled && <FormDescription>{t("contactStaffToChangeName")}</FormDescription>}
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="website"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t("websiteLabel")}</FormLabel>
+              <FormControl>
+                <Input type="url" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      </div>
       <FormField
         control={form.control}
         name="description"
@@ -106,40 +108,6 @@ export function EnterpriseProfileFields({
               value={field.value}
               onChange={field.onChange}
             />
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-    </>
-  );
-}
-
-export function EnterpriseLogoUrlFields({ form }: { form: EnterpriseForm }) {
-  const { t } = useLocale();
-  return (
-    <>
-      <FormField
-        control={form.control}
-        name="logoUrl"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>{t("logoUrlLabel")}</FormLabel>
-            <FormControl>
-              <Input type="url" {...field} />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-      <FormField
-        control={form.control}
-        name="logoNegativeUrl"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>{t("darkBackgroundLogoUrlLabel")}</FormLabel>
-            <FormControl>
-              <Input type="url" {...field} />
-            </FormControl>
             <FormMessage />
           </FormItem>
         )}

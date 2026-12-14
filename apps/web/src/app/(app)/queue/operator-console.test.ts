@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { RoomView } from "@/lib/queue";
-import { operatorRows, operatorRowsForRooms, sortOperatorRows } from "./operator-console-model";
+import {
+  operatorRows,
+  operatorRowsForRooms,
+  queuedTeams,
+  sortOperatorRows,
+} from "./operator-console-model";
 
 function room(id: number, overrides: Partial<RoomView> = {}): RoomView {
   return {
@@ -92,5 +97,17 @@ describe("queue operator console model", () => {
     const rows = operatorRowsForRooms([firstRoom, sharedRoom], "waiting");
     expect(rows.map((row) => row.entry.id)).toEqual([40, 41]);
     expect(rows[0]?.destinationRooms?.map((item) => item.room.id)).toEqual([1, 2]);
+  });
+
+  it("counts a team once however many rooms and queues list it, and not the one inside", () => {
+    const rooms = [
+      room(1, {
+        active: entry(9, "presenting"),
+        called: [entry(1, "called")],
+        next: [entry(2, "waiting", 1)],
+      }),
+      room(2, { next: [entry(2, "waiting", 1), entry(3, "waiting", 2)] }),
+    ];
+    expect(queuedTeams(rooms)).toBe(3);
   });
 });

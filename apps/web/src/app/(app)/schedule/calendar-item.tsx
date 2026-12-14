@@ -1,0 +1,106 @@
+"use client";
+
+import { DEFAULT_ACTIVITY_KIND, toActivityKind } from "@hackos/shared/activity-kinds";
+import { instantToWallClock } from "@hackos/shared/event-time";
+import { SCHEDULE_CATEGORY_STYLES } from "@/components/public/schedule-category-styles";
+import type { PublicScheduleItem } from "@/lib/logistics";
+import { SNAP_MINUTES } from "@/lib/timeline-geometry";
+import { cn } from "@/lib/utils";
+import type { CalendarPiece, EditMode } from "./calendar-model";
+
+/** Pointer distance from a block's top or bottom edge that resizes instead of moving. */
+const EDGE_PX = 8;
+
+export function CalendarItem({
+  piece,
+  row,
+  zone,
+  style,
+  canEdit,
+  dragging,
+  hintId,
+  onDragStart,
+  onEdit,
+  onNudge,
+}: {
+  piece: CalendarPiece<PublicScheduleItem>;
+  row: number;
+  zone: string;
+  style: React.CSSProperties;
+  canEdit: boolean;
+  dragging: boolean;
+  hintId: string;
+  onDragStart: (event: React.PointerEvent, mode: EditMode) => void;
+  onEdit: () => void;
+  onNudge: (mode: EditMode, minutes: number) => void;
+}) {
+  const { item } = piece;
+  const from = instantToWallClock(item.startsAt, zone).replace("T", " ");
+  const to = instantToWallClock(item.endsAt, zone).replace("T", " ");
+  const time = `${from.slice(11, 16)}–${to.slice(11, 16)}`;
+  const label = [item.title, `${from}–${to}`, item.location].filter(Boolean).join(", ");
+  const freeSlot = item.sponsorSlot === true && !item.claimedBy;
+  const short = piece.end - piece.start < 45;
+  const className = cn(
+    "absolute flex flex-col justify-start overflow-hidden rounded border border-l-4 px-1.5 py-0.5 text-left text-xs leading-tight",
+    "bg-background",
+    SCHEDULE_CATEGORY_STYLES[toActivityKind(item.type) ?? DEFAULT_ACTIVITY_KIND],
+    freeSlot && "border-dashed border-chart-1 bg-background",
+  );
+  const body = (
+    <span aria-hidden="true" className={cn("block", short && "truncate")}>
+      <span className="font-medium tabular-nums">{time}</span>{" "}
+      <span className={cn("font-medium wrap-anywhere", !short && "block")}>{item.title}</span>
+      {!short && item.location && (
+        <span className="block truncate text-muted-foreground">{item.location}</span>
+      )}
+    </span>
+  );
+
+  if (!canEdit)
+    return (
+      <span role="img" aria-label={label} title={label} className={className} style={style}>
+        {body}
+      </span>
+    );
+
+  const startsHere = piece.span.start >= row * 1440;
+  const endsHere = piece.span.end <= (row + 1) * 1440;
+  return (
+    <button
+      type="button"
+      data-item-id={item.id}
+      className={cn(
+        className,
+        "cursor-grab touch-none focus-visible:outline-2 focus-visible:outline-ring",
+      )}
+      style={{ ...style, opacity: dragging ? 0.3 : 1 }}
+      onPointerDown={(event) => {
+        event.stopPropagation();
+        const box = event.currentTarget.getBoundingClientRect();
+        const y = event.clientY - box.top;
+        const edge = Math.min(EDGE_PX, box.height / 3);
+        onDragStart(
+          event,
+          y <= edge && startsHere ? "start" : y >= box.height - edge && endsHere ? "end" : "move",
+        );
+      }}
+      onClick={(event) => {
+        if (event.detail === 0) onEdit();
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+        event.preventDefault();
+        onNudge(
+          event.shiftKey ? "end" : event.altKey ? "start" : "move",
+          event.key === "ArrowDown" ? SNAP_MINUTES : -SNAP_MINUTES,
+        );
+      }}
+      aria-label={label}
+      aria-describedby={hintId}
+      title={label}
+    >
+      {body}
+    </button>
+  );
+}

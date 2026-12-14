@@ -22,6 +22,23 @@ test("project phases share the event category save and event timezone", async ({
     projectGalleryAudience: "staff",
     projectMaxTeamSize: null,
   };
+  const dates = {
+    name: config.name,
+    timezone: config.timezone,
+    showStartCountdown: false,
+    eventReminder: null,
+    eventStartsAt: null,
+    eventEndsAt: null,
+    presenceAutoEntryAt: null,
+    hackingStartsAt: null,
+    hackingEndsAt: null,
+    projectDraftsOpenAt: null,
+    projectSubmissionsCloseAt: null,
+    projectGalleryOpensAt: null,
+    judgingStartsAt: null,
+    judgingEndsAt: null,
+    applications: [],
+  };
   await page.addInitScript(() => localStorage.setItem("hackos-language", "en"));
   await page.route("**/api/**", (route) => {
     if (new URL(route.request().url()).pathname === "/api/me/public-profile") {
@@ -30,35 +47,29 @@ test("project phases share the event category save and event timezone", async ({
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/me")
       return route.fulfill({ json: { ...shellUser, capabilities: [CAPABILITIES.EVENT_MANAGE] } });
-    if (path === "/api/event") {
-      if (route.request().method() === "PUT") saved = route.request().postDataJSON();
-      return route.fulfill({ json: { ...config, ...saved } });
+    if (path === "/api/event") return route.fulfill({ json: config });
+    if (path === "/api/event/dates") {
+      if (route.request().method() === "PATCH") saved = route.request().postDataJSON();
+      return route.fulfill({ json: { ...dates, ...saved } });
     }
     return route.fulfill({ json: { items: [], total: 0 } });
   });
-  await page.goto("/settings/event?tab=projects");
+  await page.goto("/settings/event?tab=dates");
   const notice = page.locator('aside[aria-labelledby="cookie-notice-title"]');
   if (await notice.isVisible()) await notice.locator("button").first().click();
-  await page.getByLabel("Project creation opens").fill("2027-03-05");
-  await page
-    .getByLabel("Project creation opens")
-    .locator("..")
-    .locator("input[type=time]")
-    .fill("12:00");
-  await page.getByLabel("Submissions close").fill("2027-03-07");
-  await page
-    .getByLabel("Submissions close")
-    .locator("..")
-    .locator("input[type=time]")
-    .fill("12:00");
-  await page.getByLabel("Gallery opens").fill("2027-03-07");
-  await page.getByLabel("Gallery opens").locator("..").locator("input[type=time]").fill("13:00");
-  await page.getByLabel("Maximum team size (optional)").fill("4");
+  for (const [name, day, time] of [
+    ["Project creation opens", "2027-03-05", "12:00"],
+    ["Project submissions close", "2027-03-07", "12:00"],
+    ["Gallery opens", "2027-03-07", "13:00"],
+  ]) {
+    await page.getByRole("button", { name }).click();
+    await page.getByText("Choose date and time", { exact: true }).click();
+    await page.locator("input[type=date]").fill(day);
+    await page.locator("input[type=time]").fill(time);
+  }
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect.poll(() => saved?.projectDraftsOpenAt).toBe("2027-03-05T11:00:00.000Z");
-  expect(saved?.name).toBe("HackUDC");
-  expect(saved?.projectMaxTeamSize).toBe(4);
-  expect(saved).not.toHaveProperty("participantsCanCreateProjects");
+  expect(saved).not.toHaveProperty("name");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );

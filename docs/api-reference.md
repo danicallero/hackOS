@@ -48,7 +48,7 @@ Each domain is a directory under `apps/api/src/modules/<domain>/` exporting
 registerModules(app)
 ├─ applications    (H11-H15, H27)
 ├─ certificates    (#1083 attendance certificates)
-├─ challenges      (H44)
+├─ challenges      (H44, H74)
 ├─ diary           (#935)
 ├─ directory       (#934)
 ├─ event           (H45, H47)
@@ -66,7 +66,7 @@ registerModules(app)
 ├─ realtime        (#892 multiplexed stream)
 ├─ reports         (H18 content reports)
 ├─ rsvps           (per-activity RSVPs)
-├─ sponsors        (H43-H45, H58)
+├─ sponsors        (H43-H45, H58, H72, H74)
 ├─ statistics      (H27)
 └─ telemetry       (#544 browser refetch observations)
 ```
@@ -250,7 +250,8 @@ waves. Sending a wave processes only its selected outcomes, and rechecks the
 wave on each locked response before sending. Outbox readers can switch between
 waves with pending decisions. Communicating the last decision in the active
 wave re-activates the latest wave that still has pending decisions, and starts a new wave only when none is left. The form-wide send endpoint defaults
-to the active wave if none is given. Single-form statistics include pending acceptances,
+to the active wave if none is given. Until a form has had a second wave the web
+hides wave numbers and offers **New wave** in the application settings menu. Single-form statistics include pending acceptances,
 rejections and waitlist decisions by wave in the overview, alongside the full status totals.
 
 **Certificate lists (H53).** `GET /api/certificates/participants` and `/issued` filter (`q`, `status`, `universityId`/`guestsOnly`) and sort (`sort`, `dir`) on the server; with `limit` the participants roster also returns `total`, per-status `counts` and the `universities` list. Without `limit` the response is unchanged.
@@ -329,6 +330,8 @@ The review modal opens on a standard view: `applications.review_hidden_fields` l
 hidden by default (set with `PATCH /api/applications/:id`, `applications:manage`, no form-version
 bump). Reviewers can reveal everything with **View all details** (editing also shows everything) and
 keep their own hidden set in the browser; birth years read as ages in the standard view (H13).
+Its header shows **Decide**; the response link, visible answers, editing and export sit in the
+**…** menu.
 
 Form fields can belong to a named section via `section_key`, or remain ungrouped
 and appear immediately after a section via `after_section_key` (H11). These
@@ -408,12 +411,18 @@ available present helpers (with admin-set opening hours for new requests), singl
 `/api/helpdesk`. Full detail: [`help-desk.md`](./help-desk.md); client
 contract: [`help-desk-contract.md`](./help-desk-contract.md).
 
-### challenges (H44)
+### challenges (H44, H74)
 Sponsor-owned challenge templates bound to an enterprise: draft/published
 status, hidden/visible visibility, a scheduled `available_from` reveal,
 immutable version snapshots on edit, and winners. Admins control publication;
 sponsor reps (via a `sponsors` row on their enterprise, not necessarily an
 explicit capability) edit their own challenge's content and judging panel.
+`GET /api/challenges/:id/versions` lists those snapshots to the challenge owner
+or staff with challenge edit access. `POST /api/challenges/:id/versions/:versionId/restore`
+restores one snapshot's editable content, creates another immutable version,
+and writes an audit entry in the same transaction. Visibility, reveal timing
+and mandatory participation stay as they are; the normal public-content and
+judging-panel locks still apply.
 
 ### queue (H29–H42)
 The judging queue state machine's common path is `waiting → called → in_room →
@@ -427,14 +436,14 @@ selection → default rooms) all
 live here. Every queue action writes exactly one history row and emits
 exactly one broadcast (`plan/07` invariant 5).
 
-Judges are **enterprise-scoped**, not room-scoped: `enterprise_judges`
-(`enterprise_id`, `user_id`) is the roster, and a judge on it reaches every
-challenge that enterprise authored and every room currently serving one of
-those challenges. Contextual queue guards resolve the chain
-`room → room_queue_groups → queue_groups.enterprise_id →
-enterprise_judges` rather than looking a judge up per room. The roster itself
-is managed on the enterprise (`/api/enterprises/:id/judges`, sponsors module);
-the queue module has no room-scoped judge routes.
+Judges are **enterprise-scoped**, not room-scoped. Every member of a company
+judges it (H46); `enterprise_judges` only holds outside judges. The view
+`enterprise_judge_links` (`enterprise_id`, `user_id`, `member`) is the union of
+both and the only thing that decides who judges: a judge reaches every
+challenge that enterprise authored and every room currently serving one.
+Contextual queue guards resolve the chain `room → room_queue_groups →
+queue_groups.enterprise_id → enterprise_judge_links`. People are managed on the
+enterprise (sponsors module); the queue module has no room-scoped judge routes.
 
 Text answers and private judging notes use short-lived, database-clock editing
 leases (`judging_field_leases`) scoped to the queue entry and field. The live
@@ -472,7 +481,8 @@ the caller's own delivery plumbing, so they follow the push-token posture
 
 ### logistics (H22–H28, H59)
 Accreditation (badge issuance, rotation, revocation), presence (door in/out
-with certainty-window derivation and conflict detection), meal/activity
+with certainty-window derivation and conflict detection; `GET /api/presence/conflicts`
+lists every pair to repair, and the person timeline names its subject), meal/activity
 scanning, the pre-event schedule, cross-station people search, and Apple/Google
 Wallet pass issuance + the Apple PassKit web-service protocol. Ticket
 eligibility is read from the identity role graph's `event_access` bit, so
@@ -487,7 +497,8 @@ it is ignored, it never opens presence by itself, and it does not change the
 door in/out state or the in→in conflict check. Staff cannot edit or delete these
 signals; they follow the help request. Scanner
 mutation routes carry `idempotencyGuard` so an offline device's queued retries
-never double-apply.
+never double-apply. The web screens over this module are read and repair only
+([logistics-web.md](./logistics-web.md)).
 
 Schedule items (H48) carry an optional `audiences` set made only of publicly
 visible roles as `role:<id>` (`GET /api/schedule/audience-roles` lists the roles
@@ -541,6 +552,11 @@ may send `participant` (stored as everyone), `sponsor` or `mentor` (the seeded r
 mobile request without the `X-HackOS-Role-Audiences` header reads an empty list as
 `participant` and those two roles under their old names.
 
+**Sponsor slots (H68, H69).** Items marked `sponsorSlot` can be claimed by a
+company, which places its activities in them; see
+[`sponsor-planning.md`](./sponsor-planning.md). Staff can list eligible companies and activities with `GET /api/schedule/:id/assignment-options` and assign or release a slot with `PUT /api/schedule/:id/assignment`; the latter bypasses company claim limits and is audited and idempotency-key protected. Speakers without an account are
+listed by name in `guestSpeakers`.
+
 **Speakers and companies (H44, H48; no dedicated story).** `schedule_speakers`
 (ordered by `position`, users) and `schedule_enterprises` (companies, no speaker
 needed) hang off an item (migration `0709`). Every schedule item shape —
@@ -588,7 +604,7 @@ dispatcher's retry/backoff and dead-letter model. The notification outbox has
 no BullMQ-native retry queue: its durable row state owns retry and parking;
 other event-driven workers are listed separately in `background-workers.md`.
 
-### sponsors (H43–H45, H58)
+### sponsors (H43–H45, H58, H72, H74)
 Enterprises (each with an optional public-logo `priority` — the only tier key, 1 first, e.g. 1 root / 2 admin / 3 user / 4 collaborators — and a `position` manual order inside one priority, set with `POST /api/enterprises/reorder`, which rejects ids of different priorities unless a target `priority` is sent, which moves them into that tier (drag and drop); ties keep that order, then creation order; `kind` (`sponsor`/`collaborator`) is only a label: `GET /api/public/sponsors` returns everything and `?kind=` filters; challenges are not tied to the kind), sponsor (rep) membership on an enterprise, and the
 enterprise-invite-link flow that lets an org self-serve rep accounts without
 staff creating each one by hand. Any invite (email-bound or reusable link) can also be
@@ -596,23 +612,32 @@ redeemed on a signed-in account with `POST /api/invites/link-account` instead of
 one; an email-bound invite only links to the verified account holding that address. Also owns the sponsor-only FAQ singleton
 (`GET/PUT /api/sponsor-faq`, H58) — an ordered `items` array, each item either
 a Q&A pair (`kind: 'qa'`) or a free-form text block (`kind: 'text'`), trilingual,
-saved wholesale (same "admin-edited jsonb array" shape as
+saved wholesale. The web editor can reorder items and preview the unsaved sponsor view; item bodies render Markdown and retain the authored order (same "admin-edited jsonb array" shape as
 `challenges.prizes`/`judging_panel_criteria`). Readable by any linked sponsor
 rep or a `sponsors:manage` admin, writable only by the latter; access is a
 "sponsor-portal-access" contextual policy (any row in `sponsors`, deliberately
 narrower than `challenges`' judge-inclusive `challenge-directory` policy).
 
-Also owns the **judge roster** (`/api/enterprises/:id/judges`,
-`/api/enterprises/:id/judge-candidates`): an enterprise's `enterprise_judges`
-rows, managed by a `queue:admin`/`sponsors:manage` administrator or the
-enterprise's own representatives (the `enterprise-judge-manage` contextual
-policy) and never by the roster judges themselves. The candidate pool is
-deliberately every account — enterprises may bring outside judges (searchable with
-`q`; optional `limit`/`offset` return a page plus `total`) — and adding
-one is silent: no invitation or consent step, the judge simply finds the
-judging workspace on their next login. Roster membership is what grants
-judging access to the enterprise's challenges and rooms (see `queue` above);
-it does **not** grant sponsor-portal/FAQ access.
+**Sponsor planning visibility (H71):** `GET/PUT /api/sponsor-pages/:page` reads or updates per-edition trilingual instructions for `challenges` or `merch`, plus an independent `shared` switch. Sponsor managers alone can change these settings; writes preserve omitted fields and are audited transactionally. Both switches default off. No activity switch is exposed in this release.
+
+When the challenges page is shared, `GET /api/sponsor-challenges` lets sponsor representatives read the titles, descriptions, prizes and notes of other companies’ challenges, unrevealed ones included. The explicit projection excludes criteria, judging panels, evaluations and queue data. `observations` is a note to the organisation: written on challenge create and `PATCH` (at most 5000 characters, also after the reveal), versioned and audited, and never part of public reads. Challenge lists carry `enterprise_id` beside `enterprise_name`. The ordinary challenge routes retain their existing permissions. This portal view is authenticated and is never part of public feeds.
+
+**Merchandising (H71, H72, H74):** `GET /api/sponsor-merch` returns the viewed edition’s companies available to the caller and their rows; sponsor representatives see their own companies, and, while merch is shared, other companies’ rows read-only. The `enterprises` response remains limited to companies the caller may write to, and row mutations still use the enterprise access policy. `sponsors:manage` sees all companies within fixture scope. An optional `location` filter accepts `totebag` or `stand`. Company-scoped `POST /api/enterprises/:enterpriseId/merch` and `PATCH/DELETE /api/enterprises/:enterpriseId/merch/:id` remain edition-guarded and audited transactionally; create uses `idempotencyGuard` so retries replay the original result. `PATCH` changes only the fields sent, so concurrent cell edits do not overwrite each other; `enterpriseId` moves a row and needs access to both companies. Companies are returned in sponsor order (priority, position, creation). `sponsor_merch_versions` retains the editor, action, and snapshot for every create, update and delete, including after the row is deleted. `GET /api/sponsor-merch/versions` lists the caller's company history, supports pagination and optional enterprise/item filters, and `POST /api/enterprises/:enterpriseId/merch/:id/versions/:versionId/restore` restores one record under the same id when it was deleted, adding a new version and transactional audit entry. Account erasure detaches the editor. Instructions use `/api/sponsor-pages/merch`.
+
+Also owns **who judges** (`/api/enterprises/:id/judges`,
+`/api/enterprises/:id/judge-candidates`). `GET /judges` returns every member plus
+the outside judges (`external: true`); `POST` and `DELETE` act on outside judges
+(`enterprise_judges`) only, managed by a `queue:admin`/`sponsors:manage`
+administrator or the company's own representatives (the
+`enterprise-judge-manage` contextual policy). The candidate pool is every account
+(searchable with `q`; optional `limit`/`offset` return a page plus `total`) and
+adding one is silent. Outside judges get **no** sponsor-portal/FAQ access.
+Adding or removing a member applies the judge role rules, audit and realtime
+events in the same way; removing one also drops any outside entry, so they stop
+judging. The company's Members tab shows this single list: `sponsors:manage`
+adds and removes members, representatives remove outside judges only.
+`GET /api/enterprises/:id/members` is also readable by the company's own
+representatives.
 
 ### event (H45, H47)
 The `event_config` singleton: event identity/tagline, the public countdown
@@ -699,8 +724,10 @@ Attendee reports of projects and public profiles, and the organizer inbox that
 closes them. Full detail: [`content-reports.md`](./content-reports.md).
 
 ### rsvps
-Per-activity RSVPs: organizer settings, attendee answers, staff corrections
-and logistics headcounts. The meal-plan routes under identity and logistics
+Per-activity RSVPs: organizer settings, attendee answers, staff corrections,
+the read-only view company members have of each other's
+answers (`GET /api/enterprises/:id/rsvps`, no dietary data), the same for every
+company (`GET /api/logistics/rsvps/enterprises`, `logistics:stats`) and for everyone asked, whatever their role (`GET /api/logistics/rsvps/people`, `logistics:stats`), the dietary list (`meal-plans:export`) and logistics headcounts. The meal-plan routes under identity and logistics
 are facades over this module. Full detail:
 [`catering-rsvp.md`](./catering-rsvp.md).
 
@@ -728,6 +755,11 @@ relationships for display purposes only; it is never the permission source
 (`plan/07` invariant 10). This is also why the mobile app's tabs and the web
 app's workspaces can change for a user the instant their capabilities change,
 with no reinstall or redeploy (H55).
+
+The web names a capability by what it lets a person do, under the menu section
+where that work happens (`apps/web/src/lib/capability-presentation.ts`); keys
+never reach the screen. A new capability needs its `capabilityDescription*`
+title in es/gl/en and its menu section there.
 
 Every request receives one explicit authorization context after identity
 resolution (H8, #714). The context owns the caller id, the database handle,

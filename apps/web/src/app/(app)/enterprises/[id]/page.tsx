@@ -7,38 +7,31 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { Spinner } from "@/components/common/spinner";
-import { SponsorLogo } from "@/components/common/sponsor-logo";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { TabBar } from "@/components/common/tab-bar";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
-import { initials } from "@/lib/initials";
 import { useCan, useSessionContext } from "@/lib/session";
 import { useUrlTab } from "@/lib/url-tab";
 import { ENTERPRISE_TAB_ALIASES, type Enterprise, enterpriseTabs } from "../shared";
-import { ChallengesSummaryCard, EditCard, LogoCard, MembersCard } from "./enterprise-cards";
-import { JudgesCard } from "./judges-card";
+import { EditCard } from "./enterprise-cards";
+import { EnterpriseHero } from "./enterprise-hero";
+import { EnterpriseSummaryTab } from "./enterprise-summary";
+import { MembersCard } from "./members-card";
 import { StandTagsCard } from "./stand-tags-card";
 
 export default function EnterpriseDetailPage() {
   const { t } = useLocale();
-  const isMobile = useIsMobile();
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
   const router = useRouter();
@@ -47,7 +40,7 @@ export default function EnterpriseDetailPage() {
   const tabs = enterpriseTabs({ canManage, isSponsorRep: Boolean(me?.isSponsorRep) });
   const { tab, setTab, requested } = useUrlTab({
     values: tabs,
-    defaultValue: "profile",
+    defaultValue: canManage || !me?.isSponsorRep ? "profile" : "summary",
     aliases: ENTERPRISE_TAB_ALIASES,
   });
 
@@ -103,85 +96,45 @@ export default function EnterpriseDetailPage() {
   }
 
   return (
-    <PageLayout>
-      {stale && <StaleDataNotice onRetry={() => refetch()} />}
-      <PageHeader
-        context={<BackLink href="/enterprises" label={t("enterprises")} />}
-        leading={
-          <Avatar size="lg">
-            {enterprise.logo_url ? (
-              <SponsorLogo
-                logoUrl={enterprise.logo_url}
-                logoNegativeUrl={enterprise.logo_negative_url}
-                alt={enterprise.name}
-                className="size-full object-contain"
-              />
-            ) : (
-              <AvatarFallback>{initials(enterprise.name)}</AvatarFallback>
+    <>
+      <EnterpriseHero enterprise={enterprise} canManage={canManage} />
+      <PageLayout>
+        {stale && <StaleDataNotice onRetry={() => refetch()} />}
+        <Tabs value={tab} onValueChange={setTab}>
+          <TabBar aria-label={t("enterpriseSections")}>
+            {tabs.includes("summary") && (
+              <TabsTrigger value="summary">{t("summaryTab")}</TabsTrigger>
             )}
-          </Avatar>
-        }
-        title={enterprise.name}
-        className="flex-row items-center justify-between gap-2 md:items-center"
-        actions={
-          canManage && (
-            <Button
-              asChild
-              variant="outline"
-              size={isMobile ? "icon" : "default"}
-              aria-label={isMobile ? t("invitationManagement") : undefined}
-            >
-              <Link href="/users/invites">
-                {isMobile ? <EnvelopeSimpleIcon aria-hidden="true" /> : t("invitationManagement")}
-              </Link>
-            </Button>
-          )
-        }
-      />
-
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabBar aria-label={t("enterpriseSections")}>
-          <TabsTrigger value="profile">{t("profileTitle")}</TabsTrigger>
-          {tabs.includes("challenges") && (
-            <TabsTrigger value="challenges">{t("challenges")}</TabsTrigger>
+            <TabsTrigger value="profile">{t("profileTitle")}</TabsTrigger>
+            {tabs.includes("members") && (
+              <TabsTrigger value="members">{t("membersTitle")}</TabsTrigger>
+            )}
+            {tabs.includes("stand") && <TabsTrigger value="stand">{t("standTags")}</TabsTrigger>}
+          </TabBar>
+          <TabsContent value="summary" className="pt-2">
+            <EnterpriseSummaryTab enterprise={enterprise} canManage={canManage} />
+          </TabsContent>
+          {/* Stays mounted so switching tabs never drops unsaved edits. */}
+          <TabsContent value="profile" forceMount className="pt-2 data-[state=inactive]:hidden">
+            <EditCard enterprise={enterprise} canManage={canManage} onSaved={() => refetch()} />
+          </TabsContent>
+          {tabs.includes("members") && (
+            <TabsContent value="members" className="pt-2">
+              <MembersCard enterpriseId={enterprise.id} canManage={canManage} />
+            </TabsContent>
           )}
-          <TabsTrigger value="judges">{t("judges")}</TabsTrigger>
-          {canManage && <TabsTrigger value="members">{t("membersTitle")}</TabsTrigger>}
-          {tabs.includes("stand") && <TabsTrigger value="stand">{t("standTags")}</TabsTrigger>}
-        </TabBar>
-        <TabsContent value="profile" className="space-y-6 pt-2">
-          <EditCard
-            enterprise={enterprise}
-            canManage={canManage}
-            onSaved={() => refetch()}
-            logoUploader={<LogoCard enterprise={enterprise} onChanged={() => refetch()} />}
-          />
-        </TabsContent>
-        {tabs.includes("challenges") && (
-          <TabsContent value="challenges" className="pt-2">
-            <ChallengesSummaryCard enterprise={enterprise} canManage={canManage} />
-          </TabsContent>
-        )}
-        <TabsContent value="judges" className="pt-2">
-          <JudgesCard enterpriseId={enterprise.id} />
-        </TabsContent>
-        {canManage && (
-          <TabsContent value="members" className="pt-2">
-            <MembersCard enterpriseId={enterprise.id} />
-          </TabsContent>
-        )}
-        {tabs.includes("stand") && (
-          <TabsContent value="stand" className="pt-2">
-            <StandTagsCard
-              enterpriseId={enterprise.id}
-              enterpriseName={enterprise.name}
-              scannable={enterprise.stand_scannable}
-              canManage={canManage}
-              onScannableChange={() => refetch()}
-            />
-          </TabsContent>
-        )}
-      </Tabs>
-    </PageLayout>
+          {tabs.includes("stand") && (
+            <TabsContent value="stand" className="pt-2">
+              <StandTagsCard
+                enterpriseId={enterprise.id}
+                enterpriseName={enterprise.name}
+                scannable={enterprise.stand_scannable}
+                onScannableChange={() => refetch()}
+              />
+            </TabsContent>
+          )}
+        </Tabs>
+      </PageLayout>
+    </>
   );
 }

@@ -9,7 +9,9 @@ import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { type Column, DataTable, type SortKey } from "@/components/common/data-table";
+import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
+import { MobileLinkRow } from "@/components/common/mobile-row";
 import { PageHeader } from "@/components/common/page-header";
 import { RangePager } from "@/components/common/range-pager";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
@@ -18,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useLiveReload } from "@/hooks/use-live-reload";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useRoles } from "@/hooks/use-roles";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
@@ -66,6 +69,7 @@ function statusLabel(status: InvitationStatus, t: Translate): string {
 /** The persistent invitation workspace (#777): one composer, one list, one inspector. */
 export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boolean }) {
   const { t, language } = useLocale();
+  const isMobile = useIsMobile();
   const copy = useCopyToClipboard();
   const { roles, error: rolesError, reload: reloadRoles } = useRoles({ enabled: !sponsorOnly });
   const [statusFilter, setStatusFilter] = useState<InvitationStatusFilter>("active");
@@ -122,34 +126,37 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
     setOffset(0);
   };
   const counts = shown?.counts;
+  const recipientOf = (row: Record) => (row.source === "email" ? labelOf(row) : t("inviteLink"));
+  const roleNamesOf = (row: Record) =>
+    row.roleIds.map((roleId) => roleNames.get(roleId) ?? `#${roleId}`).join(", ");
+  const grantsOf = (row: Record) => row.applicationName ?? row.enterpriseName ?? roleNamesOf(row);
+  const usesOf = (row: Record) =>
+    row.maxRedeems === null
+      ? t("redeemedUnlimitedLabel", { used: row.redeemedCount })
+      : t("redeemedCountLabel", { used: row.redeemedCount, maximum: row.maxRedeems });
+  const expiryOf = (row: Record) =>
+    row.expiresAt ? formatEventDate(row.expiresAt, language, "dateTime") : t("linkNeverExpires");
 
   const columns: Column<Record>[] = [
     {
       id: "recipient",
       header: t("recipient"),
       sortable: true,
-      cell: (row) =>
-        row.source === "email" ? (
-          <span className="font-medium">{labelOf(row)}</span>
-        ) : (
-          <span className="font-medium">{t("inviteLink")}</span>
-        ),
+      className: "font-medium",
+      cell: recipientOf,
     },
     {
       id: "grants",
       header: t("rolesTitle"),
-      cell: (row) => (
-        <span className="text-muted-foreground text-sm">
-          {row.applicationName ??
-            row.enterpriseName ??
-            (row.roleIds.length ? `${row.roleIds.length} ${t("rolesTitle").toLowerCase()}` : "—")}
-        </span>
-      ),
+      width: "w-[22%]",
+      className: "whitespace-normal",
+      cell: (row) => grantsOf(row) || <span className="text-muted-foreground">—</span>,
     },
     {
       id: "status",
       header: t("inviteStatus"),
       sortable: true,
+      width: "w-28",
       cell: (row) => (
         <StatusBadge tone={STATUS_TONE[row.status]}>{statusLabel(row.status, t)}</StatusBadge>
       ),
@@ -157,37 +164,28 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
     {
       id: "uses",
       header: t("redemptionsLabel"),
-      cell: (row) => (
-        <span className="tabular-nums text-sm">
-          {row.source === "email"
-            ? "—"
-            : row.maxRedeems === null
-              ? t("redeemedUnlimitedLabel", { used: row.redeemedCount })
-              : t("redeemedCountLabel", { used: row.redeemedCount, maximum: row.maxRedeems })}
-        </span>
-      ),
+      width: "w-32",
+      className: "tabular-nums @max-5xl:hidden",
+      headerClassName: "@max-5xl:hidden",
+      cell: (row) =>
+        row.source === "email" ? <span className="text-muted-foreground">—</span> : usesOf(row),
     },
     {
       id: "expires",
       header: t("colExpires"),
       sortable: true,
-      cell: (row) => (
-        <span className="text-muted-foreground text-sm">
-          {row.expiresAt
-            ? formatEventDate(row.expiresAt, language, "dateTime")
-            : t("linkNeverExpires")}
-        </span>
-      ),
+      width: "w-40",
+      className: "tabular-nums",
+      cell: expiryOf,
     },
     {
       id: "created",
       header: t("created"),
       sortable: true,
-      cell: (row) => (
-        <span className="text-muted-foreground text-sm">
-          {formatEventDate(row.createdAt, language, "dateTime")}
-        </span>
-      ),
+      width: "w-40",
+      className: "tabular-nums @max-5xl:hidden",
+      headerClassName: "@max-5xl:hidden",
+      cell: (row) => formatEventDate(row.createdAt, language, "dateTime"),
     },
   ];
 
@@ -221,11 +219,14 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
     }
   }
 
+  const inviteDialog = <InviteUserDialog onChanged={reload} sponsorOnly={sponsorOnly} />;
+
   return (
     <div className="space-y-6">
       <PageHeader
         title={t("invitationManagement")}
-        actions={<InviteUserDialog onChanged={reload} sponsorOnly={sponsorOnly} />}
+        mobileAction={isMobile && inviteDialog}
+        actions={!isMobile && inviteDialog}
       />
       <ListToolbar
         search={{
@@ -280,7 +281,34 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
         ]}
       />
       <DataTable
+        grid="invitation"
+        tableClassName="min-w-[48rem]"
         columns={columns}
+        renderMobileRow={(row) => (
+          <MobileLinkRow
+            title={recipientOf(row)}
+            onOpen={() => setSelected(row)}
+            control={
+              row.url && (
+                <IconButton
+                  variant="ghost"
+                  size="icon-sm"
+                  label={t("copyInviteLink")}
+                  onClick={() => void copy(row.url as string)}
+                >
+                  <CopyIcon aria-hidden="true" />
+                </IconButton>
+              )
+            }
+          >
+            {grantsOf(row) && <span className="w-full">{grantsOf(row)}</span>}
+            <StatusBadge tone={STATUS_TONE[row.status]}>{statusLabel(row.status, t)}</StatusBadge>
+            {row.source !== "email" && <span className="tabular-nums">{usesOf(row)}</span>}
+            <span className="tabular-nums">
+              {row.expiresAt ? `${t("colExpires")}: ${expiryOf(row)}` : expiryOf(row)}
+            </span>
+          </MobileLinkRow>
+        )}
         rowActions={(row) =>
           row.url
             ? [
@@ -297,7 +325,7 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
         sort={sort}
         onSortChange={changeSort}
         getRowId={(row) => `${row.source}:${row.id}`}
-        getRowLabel={(row) => labelOf(row)}
+        getRowLabel={recipientOf}
         onRowClick={setSelected}
         loading={loading && shown === null}
         error={loadFailure ? { message: loadFailure, onRetry: retryLoad } : undefined}
@@ -377,11 +405,7 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
                 <dt className="text-muted-foreground">{t("rolesTitle")}</dt>
                 <dd className="mt-1">
                   {selected.roleIds.length ? (
-                    <span className="wrap-anywhere">
-                      {selected.roleIds
-                        .map((roleId) => roleNames.get(roleId) ?? `#${roleId}`)
-                        .join(", ")}
-                    </span>
+                    <span className="wrap-anywhere">{roleNamesOf(selected)}</span>
                   ) : (
                     "—"
                   )}
@@ -434,15 +458,15 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
                       <p className="text-muted-foreground text-xs">{redemption.email}</p>
                       <time className="text-muted-foreground text-xs">
                         {formatEventDate(redemption.redeemedAt, language, "dateTime")}
-                        {redemption.redeemedIp ? ` · ${redemption.redeemedIp}` : ""}
-                        {redemption.redeemedUserAgent ? ` · ${redemption.redeemedUserAgent}` : ""}
+                        {redemption.redeemedIp ? `, ${redemption.redeemedIp}` : ""}
+                        {redemption.redeemedUserAgent ? `, ${redemption.redeemedUserAgent}` : ""}
                       </time>
                     </li>
                   ))}
                 <li className="relative pl-5 before:absolute before:-left-1.25 before:top-1 before:size-2 before:rounded-full before:bg-foreground">
                   <p className="font-medium">
                     {selected.createdByName
-                      ? `${selected.createdByName} · ${selected.source === "email" ? t("invitationSent") : t("inviteLinkCreated")}`
+                      ? `${selected.createdByName}, ${selected.source === "email" ? t("invitationSent") : t("inviteLinkCreated")}`
                       : selected.source === "email"
                         ? t("invitationSent")
                         : t("inviteLinkCreated")}

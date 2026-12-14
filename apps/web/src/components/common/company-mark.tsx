@@ -36,3 +36,38 @@ export function CompanyMark({
     </span>
   );
 }
+
+/** The large logo tile a company's hero leads with (H44). */
+export function CompanyLogoTile({
+  name,
+  logoUrl,
+  logoNegativeUrl,
+  className,
+}: {
+  name: string;
+  logoUrl: string | null | undefined;
+  logoNegativeUrl?: string | null;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex size-28 shrink-0 items-center justify-center rounded-surface bg-white p-4 shadow-md sm:size-36 dark:bg-card",
+        className,
+      )}
+    >
+      {logoUrl ? (
+        <SponsorLogo
+          logoUrl={logoUrl}
+          logoNegativeUrl={logoNegativeUrl}
+          alt=""
+          className="max-h-full max-w-full object-contain"
+        />
+      ) : (
+        <span aria-hidden="true" className="text-4xl font-medium text-muted-foreground">
+          {initials(name)}
+        </span>
+      )}
+    </div>
+  );
+}

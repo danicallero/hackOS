@@ -48,7 +48,12 @@ const DOMAIN_RULES: readonly DomainRule[] = [
   // Sponsor-owned enterprises and challenges have their own authenticated
   // workspace topic; public-facing writes are mirrored separately.
   [
-    underPath("/api/enterprises", "/api/challenges", "/api/invites/enterprise-links"),
+    underPath(
+      "/api/enterprises",
+      "/api/challenges",
+      "/api/invites/enterprise-links",
+      "/api/sponsor-pages",
+    ),
     SSE_TOPICS.SPONSORS,
   ],
   // These catalogs are maintained by logistics staff and consumed by the
@@ -111,7 +116,7 @@ export function publicContentMutationForPath(url: string): boolean {
     path === "/api/challenges" ||
     path === "/api/challenges/visibility" ||
     singleResource("/api/challenges") ||
-    /^\/api\/challenges\/[^/]+\/(?:publish|unpublish)$/.test(path)
+    /^\/api\/challenges\/[^/]+\/(?:publish|unpublish|versions\/[^/]+\/restore)$/.test(path)
   );
 }
 
@@ -135,6 +140,6 @@ export function directoryMutationForPath(url: string): boolean {
     /^\/api\/users\/[^/]+$/.test(path) ||
     mutationDomainForPath(path) === SSE_TOPICS.PROJECTS ||
     path === "/api/challenges/visibility" ||
-    /^\/api\/challenges\/[^/]+(?:\/(?:publish|unpublish))?$/.test(path)
+    /^\/api\/challenges\/[^/]+(?:\/(?:publish|unpublish|versions\/[^/]+\/restore))?$/.test(path)
   );
 }

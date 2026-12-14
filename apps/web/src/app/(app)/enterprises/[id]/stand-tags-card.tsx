@@ -2,8 +2,8 @@
 
 // Company tags (#935): NFC tags or wristbands (by serial number) and printable
 // QR codes that attendees scan to collect this company in their event diary.
-// Staff with sponsors:manage define them; the company's own reps only see
-// them. Tags belong to the company, never to a rep's profile.
+// Staff only (sponsors:manage). Tags belong to the company, never to a rep's
+// profile.
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { ContactlessPaymentIcon } from "@phosphor-icons/react/dist/csr/ContactlessPayment";
@@ -172,15 +172,12 @@ export function StandTagsCard({
   enterpriseId,
   enterpriseName,
   scannable,
-  canManage = false,
   onScannableChange,
 }: {
   enterpriseId: number;
   enterpriseName: string;
   /** Staff decide which stands attendees can collect (`stand_scannable`). */
   scannable: boolean;
-  /** `sponsors:manage`: defines the tags and may turn scanning on from here. */
-  canManage?: boolean;
   onScannableChange?: (scannable: boolean) => void;
 }) {
   const { t, language } = useLocale();
@@ -281,67 +278,63 @@ export function StandTagsCard({
             className="bg-muted/50 flex flex-wrap items-center justify-between gap-3 rounded-md border px-4 py-3"
           >
             <p className="text-muted-foreground text-sm">{t("standNotScannableNotice")}</p>
-            {canManage && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={busy !== null}
-                loading={busy === "scannable"}
-                onClick={() => void enableScanning()}
-              >
-                {t("standTurnOnScanning")}
-              </Button>
-            )}
-          </div>
-        )}
-        {canManage && (
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <form onSubmit={linkNfc} className="w-full max-w-md space-y-2" noValidate>
-              <Label htmlFor={uidId}>{t("standTagUid")}</Label>
-              <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-                <Input
-                  id={uidId}
-                  value={uid}
-                  autoComplete="off"
-                  spellCheck={false}
-                  className="font-mono"
-                  aria-invalid={uidError ? true : undefined}
-                  aria-describedby={uidError ? `${uidId}-error` : undefined}
-                  disabled={busy !== null}
-                  onChange={(event) => {
-                    setUid(event.target.value);
-                    setUidError(null);
-                  }}
-                />
-                <Button
-                  type="submit"
-                  size="lg"
-                  disabled={busy !== null || uid.trim() === ""}
-                  loading={busy === "nfc"}
-                >
-                  {t("standTagLinkNfc")}
-                </Button>
-              </div>
-              {uidError && (
-                <p id={`${uidId}-error`} className="text-destructive text-sm">
-                  {uidError}
-                </p>
-              )}
-            </form>
             <Button
               type="button"
               variant="outline"
-              size="lg"
+              size="sm"
               disabled={busy !== null}
-              loading={busy === "qr"}
-              onClick={() => void add({ kind: "qr" })}
+              loading={busy === "scannable"}
+              onClick={() => void enableScanning()}
             >
-              <QrCodeIcon aria-hidden="true" className="size-4" />
-              {t("standTagGenerateQr")}
+              {t("standTurnOnScanning")}
             </Button>
           </div>
         )}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <form onSubmit={linkNfc} className="w-full max-w-md space-y-2" noValidate>
+            <Label htmlFor={uidId}>{t("standTagUid")}</Label>
+            <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+              <Input
+                id={uidId}
+                value={uid}
+                autoComplete="off"
+                spellCheck={false}
+                className="font-mono"
+                aria-invalid={uidError ? true : undefined}
+                aria-describedby={uidError ? `${uidId}-error` : undefined}
+                disabled={busy !== null}
+                onChange={(event) => {
+                  setUid(event.target.value);
+                  setUidError(null);
+                }}
+              />
+              <Button
+                type="submit"
+                size="lg"
+                disabled={busy !== null || uid.trim() === ""}
+                loading={busy === "nfc"}
+              >
+                {t("standTagLinkNfc")}
+              </Button>
+            </div>
+            {uidError && (
+              <p id={`${uidId}-error`} className="text-destructive text-sm">
+                {uidError}
+              </p>
+            )}
+          </form>
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            disabled={busy !== null}
+            loading={busy === "qr"}
+            onClick={() => void add({ kind: "qr" })}
+          >
+            <QrCodeIcon aria-hidden="true" className="size-4" />
+            {t("standTagGenerateQr")}
+          </Button>
+        </div>
 
         {tags === null ? (
           <div className="flex justify-center py-6">
@@ -388,28 +381,24 @@ export function StandTagsCard({
                   {tag.kind === "qr" && (
                     <QrTag tag={tag} label={enterpriseName} enterpriseId={enterpriseId} />
                   )}
-                  {canManage && (
-                    <>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={busy !== null}
-                        onClick={() => setLabelling(tag)}
-                      >
-                        {t("standTagEditLabel")}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={busy !== null}
-                        onClick={() => setRemoving(tag)}
-                      >
-                        {t("remove")}
-                      </Button>
-                    </>
-                  )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy !== null}
+                    onClick={() => setLabelling(tag)}
+                  >
+                    {t("standTagEditLabel")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy !== null}
+                    onClick={() => setRemoving(tag)}
+                  >
+                    {t("remove")}
+                  </Button>
                 </div>
               </li>
             ))}

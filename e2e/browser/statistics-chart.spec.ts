@@ -41,6 +41,11 @@ test("statistics legends show counts and follow the active theme", async ({ page
   const notice = page.locator('aside[aria-labelledby="cookie-notice-title"]');
   if (await notice.isVisible()) await notice.locator("button").click();
   const chart = page.getByRole("img", { name: "T-shirt size distribution", exact: true });
+  // Bars are named on their axis; the legend belongs to the share view.
+  await page
+    .getByRole("group", { name: /T-shirt size distribution/ })
+    .getByRole("button", { name: "Pie", exact: true })
+    .click();
   const legend = chart.locator("svg text").filter({ hasText: /^M$/ }).last();
   await expect(legend).toBeVisible();
   const dataView = chart.locator("../..").locator("details");
@@ -104,14 +109,16 @@ test("statistics legends show counts and follow the active theme", async ({ page
     await page.mouse.move(10, 10);
   }
   const point = await chart.locator("svg").evaluate((svg) => {
-    const bar = [...svg.querySelectorAll("path, rect")].find((element) => {
+    const slice = [...svg.querySelectorAll("path")].find((element) => {
       if (element.closest("defs")) return false;
       const rect = element.getBoundingClientRect();
-      return rect.width > 100 && rect.height >= 15 && rect.height <= 25;
+      return rect.width > 100 && rect.height > 100;
     });
-    if (!bar) throw new Error("No painted statistic bar");
-    const rect = bar.getBoundingClientRect();
-    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    if (!slice) throw new Error("No painted statistic slice");
+    const length = (slice as SVGPathElement).getTotalLength();
+    const rect = slice.getBoundingClientRect();
+    void length;
+    return { x: rect.x + rect.width * 0.9, y: rect.y + rect.height / 2 };
   });
   await page.mouse.move(point.x, point.y);
   await expect(legend).toHaveCSS("font-weight", "700");

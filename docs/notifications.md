@@ -19,6 +19,13 @@ An announcement (`announcements` table) has three mostly-independent axes:
    (inbox/email/push) to its resolved recipients.
 3. **Targeting** — who a delivery reaches, when `notify_users` is true.
 
+Web and mobile create with the notification on and do not save without a
+destination (`announcementDestinationProblem` in
+`packages/shared/src/announcement-form.ts`): a role or person target with
+nothing selected counts as none, because the API reads it as everyone. The API
+accepts an announcement with neither axis so published mobile builds keep
+working; the list shows it as having no recipients.
+
 These are set independently: a purely informational screen banner
 (`notify_users = false`) needs no targeting at all; a pure notification
 (`screen_placement = 'none'`) needs no screen config.
@@ -542,7 +549,11 @@ page's confirmation. Once the email is verified the link answers
 ### Automatic reminder settings (H45, H51)
 
 The schedule-item reminder job is an event-level automation: Event settings →
-Notifications (`/settings/event?tab=notifications`, `event:manage`) has the
+Notifications (`/settings/event?tab=notifications`) holds every automatic
+message: these reminders and the Live Activities (`event:manage`) and the judging
+alerts (`queue:admin`: pre-call and called-too-long minutes, H34, H38). Each part
+keeps its own endpoint; one Save writes the edited ones, and a part that fails
+stays unsaved. Reminders have the
 on/off switch (`schedule_reminders_enabled`, default on) and the lead time
 ("Remind before start", 1–1440 minutes, default 15). Both live in the
 singleton `notification_automation_settings` (migration `0607`), where the lead
@@ -554,7 +565,7 @@ early job run. While off, the job claims nothing, so no `reminded_at` is
 recorded and turning it back on reminds items that are still upcoming. People's
 own opt-ins and channels (`notification_preferences`) are unchanged. Other
 automatic notifications are already event-configurable elsewhere: the queue
-pre-call ETA (judging window settings), the meal-plan lock hours and the
+pre-call ETA (the judging alerts above), the meal-plan lock hours and the
 scheduled entrance reminder (Event settings). Live Activity timings are in
 Event settings → Live Activities ([live-activities.md](./live-activities.md)).
 

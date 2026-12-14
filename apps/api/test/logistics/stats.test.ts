@@ -2,6 +2,7 @@ import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
+import { createSponsor } from "../challenges/fixtures.js";
 import {
   asUser,
   buildTestApp,
@@ -35,6 +36,53 @@ afterAll(async () => {
 });
 
 describe("H27 logistics stats", () => {
+  it("counts submitted projects per chosen challenge, leaving mandatory ones out", async () => {
+    const { pool } = await import("../../src/db/pool.js");
+    const sponsor = await createSponsor(statsStaff);
+    const challenge = async (title: string, mandatory: boolean) =>
+      (
+        await pool.query<{ id: number }>(
+          `INSERT INTO challenges (author, title, visibility, mandatory)
+           VALUES ($1, $2, 'visible', $3) RETURNING id`,
+          [sponsor, title, mandatory],
+        )
+      ).rows[0]?.id;
+    const project = async (name: string, status: string, ids: Array<number | undefined>) => {
+      const repo = await pool.query<{ id: number }>(
+        `INSERT INTO repos (name, submission_status) VALUES ($1, $2) RETURNING id`,
+        [name, status],
+      );
+      for (const id of ids) {
+        await pool.query(`INSERT INTO project_challenges (repo_id, challenge_id) VALUES ($1, $2)`, [
+          repo.rows[0]?.id,
+          id,
+        ]);
+      }
+    };
+    const general = await challenge("General", true);
+    const ai = await challenge("AI", false);
+    const web = await challenge("Web", false);
+    await project("One", "submitted", [general, ai, web]);
+    await project("Two", "submitted", [general, ai]);
+    await project("Draft", "draft", [ai]);
+
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/logistics/stats",
+      headers: asUser(statsStaff),
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().projects).toMatchObject({
+      total: 2,
+      challenges: [
+        { challengeId: ai, title: "AI", projects: 2 },
+        { challengeId: web, title: "Web", projects: 1 },
+      ],
+    });
+    expect(res.json().attendanceByRole).toEqual(expect.any(Array));
+  });
+
   it("reports accredited count, meal served/repeats, and activity attendance", async () => {
     const meal = await createMeal("Lunch");
     const workshop = await createActivity({ requiresScan: true, name: "Talk" });

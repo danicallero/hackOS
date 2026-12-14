@@ -7,13 +7,13 @@ import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
 import { useState } from "react";
 import type { SponsorCollection } from "@/app/(app)/people/company-collection";
 import { BackLink } from "@/components/common/back-link";
+import { CompanyLogoTile } from "@/components/common/company-mark";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { HeroBleed } from "@/components/common/hero-bleed";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { ROUND_ACTION } from "@/components/common/round-action";
-import { SponsorLogo } from "@/components/common/sponsor-logo";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { ChallengeRow } from "@/components/projects/challenge-row";
 import { ActivitySection } from "@/components/public/activity-rows";
@@ -95,25 +95,12 @@ export function CompanyView({ company, context }: { company: Company; context: R
         {context}
         <header className="space-y-3 pt-4">
           <div className="flex items-end justify-between gap-4">
-            <div
-              className={cn(
-                "flex size-28 shrink-0 items-center justify-center rounded-surface bg-white p-4 shadow-md sm:size-36 dark:bg-card",
-                album.uncollected && "opacity-60 grayscale",
-              )}
-            >
-              {company.logoUrl ? (
-                <SponsorLogo
-                  logoUrl={company.logoUrl}
-                  logoNegativeUrl={company.logoNegativeUrl}
-                  alt=""
-                  className="max-h-full max-w-full object-contain"
-                />
-              ) : (
-                <span className="text-4xl font-medium text-muted-foreground">
-                  {company.name.slice(0, 2).toUpperCase()}
-                </span>
-              )}
-            </div>
+            <CompanyLogoTile
+              name={company.name}
+              logoUrl={company.logoUrl}
+              logoNegativeUrl={company.logoNegativeUrl}
+              className={album.uncollected ? "opacity-60 grayscale" : undefined}
+            />
             <div className="flex gap-3">
               {album.entry && (
                 <button

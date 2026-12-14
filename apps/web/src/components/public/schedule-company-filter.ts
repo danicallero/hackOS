@@ -21,6 +21,7 @@ export function matchesScheduleCompanyFilter(
 export function scheduleLinksText(item: PublicScheduleItem): string {
   return [
     ...(item.speakers ?? []).map((s) => s.name),
+    ...(item.guestSpeakers ?? []),
     ...(item.enterprises ?? []).map((e) => e.name),
   ].join(" ");
 }

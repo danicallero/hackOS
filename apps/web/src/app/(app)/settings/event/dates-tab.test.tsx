@@ -1,0 +1,301 @@
+import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetServerStateForTests } from "@/lib/server-state";
+import type { EventDatesConfig } from "@/lib/types";
+import { DatesTab } from "./dates-tab";
+import { EventConfigProvider } from "./event-config-context";
+
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver;
+Element.prototype.scrollIntoView ??= () => {};
+const apiMock = vi.hoisted(() => ({ get: vi.fn(), patch: vi.fn() }));
+vi.mock("@/lib/api", () => ({ ApiError: class ApiError extends Error {}, api: apiMock }));
+const session = vi.hoisted(() => ({ capabilities: [] as string[] }));
+vi.mock("@/lib/session", () => ({
+  useCan: (capability: string) => session.capabilities.includes(capability),
+}));
+const localeValue = { t: (key: string) => key, language: "en" };
+vi.mock("@/lib/i18n", () => ({ useLocale: () => localeValue }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
+  true;
+
+const empty: EventDatesConfig = {
+  name: "Ejemplo",
+  timezone: "Europe/Madrid",
+  showStartCountdown: false,
+  eventReminder: null,
+  eventStartsAt: null,
+  eventEndsAt: null,
+  presenceAutoEntryAt: null,
+  hackingStartsAt: null,
+  hackingEndsAt: null,
+  projectDraftsOpenAt: null,
+  projectSubmissionsCloseAt: null,
+  projectGalleryOpensAt: null,
+  judgingStartsAt: null,
+  judgingEndsAt: null,
+  applications: [],
+};
+const filled: EventDatesConfig = {
+  ...empty,
+  eventStartsAt: "2027-02-26T16:00:00.000Z",
+  presenceAutoEntryAt: "2027-02-26T16:00:00.000Z",
+  hackingStartsAt: "2027-02-26T20:00:00.000Z",
+  hackingEndsAt: "2027-02-28T08:00:00.000Z",
+  judgingStartsAt: "2027-02-28T09:00:00.000Z",
+  judgingEndsAt: "2027-02-28T12:30:00.000Z",
+  projectGalleryOpensAt: "2027-02-28T16:00:00.000Z",
+  eventEndsAt: "2027-02-28T17:00:00.000Z",
+};
+
+let container: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+  resetServerStateForTests();
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  window.scrollBy = () => {};
+  session.capabilities = [
+    CAPABILITIES.EVENT_MANAGE,
+    CAPABILITIES.PRESENCE_MANAGE,
+    CAPABILITIES.QUEUE_ADMIN,
+    CAPABILITIES.APPLICATIONS_MANAGE,
+  ];
+  apiMock.patch.mockReset();
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+async function render(saved: EventDatesConfig) {
+  apiMock.get
+    .mockReset()
+    .mockImplementation(async (path: string) =>
+      path === "/api/event/dates" ? saved : { name: saved.name, timezone: saved.timezone },
+    );
+  apiMock.patch.mockImplementation(async () => saved);
+  await act(async () =>
+    root.render(
+      <EventConfigProvider>
+        <DatesTab onDirtyChange={() => {}} />
+      </EventConfigProvider>,
+    ),
+  );
+  await vi.waitFor(() => expect(container.querySelector("form")).not.toBeNull());
+}
+
+const row = (key: string) => document.getElementById(`date-${key}`) as HTMLButtonElement;
+const toggle = (key: string) => act(async () => row(key).click());
+const rowsInOrder = () =>
+  [...container.querySelectorAll("button[aria-expanded]")].map((button) => button.id.slice(5));
+
+function input(kind: "date" | "time") {
+  return container.querySelector(`input[type="${kind}"]`) as HTMLInputElement;
+}
+
+async function type(target: HTMLInputElement, value: string) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(target, value);
+    target.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+const choice = (label: string) =>
+  [...container.querySelectorAll("label")]
+    .find((node) => node.textContent === label)
+    ?.querySelector("input") as HTMLInputElement;
+const choose = (label: string) => act(async () => choice(label).click());
+const save = () => act(async () => container.querySelector("form")?.requestSubmit());
+
+describe("event dates (H17, H47, H49)", () => {
+  it("lists every date in the order it happens", async () => {
+    await render({
+      ...filled,
+      applications: [
+        { id: 4, name: "Mentoría", openAt: "2026-12-15T09:00:00.000Z", closeAt: null },
+      ],
+    });
+    expect(rowsInOrder()).toEqual([
+      "application:4:openAt",
+      "eventStartsAt",
+      "presenceAutoEntryAt",
+      "hackingStartsAt",
+      "projectDraftsOpenAt",
+      "hackingEndsAt",
+      "projectSubmissionsCloseAt",
+      "judgingStartsAt",
+      "judgingEndsAt",
+      "projectGalleryOpensAt",
+      "eventEndsAt",
+      "application:4:closeAt",
+      "eventReminderScheduledAt",
+    ]);
+  });
+
+  it("proposes the previous day and saves only the dates that were set", async () => {
+    await render(empty);
+    await toggle("eventStartsAt");
+    await type(input("date"), "2027-02-26");
+    await toggle("hackingStartsAt");
+    expect(input("date").value).toBe("2027-02-26");
+    expect(input("time").value).toBe("");
+    await type(input("time"), "12:00");
+    await toggle("hackingEndsAt");
+    await save();
+    expect(apiMock.patch).toHaveBeenCalledExactlyOnceWith("/api/event/dates", {
+      eventStartsAt: "2027-02-25T23:00:00.000Z",
+      presenceAutoEntryAt: "2027-02-25T23:00:00.000Z",
+      hackingStartsAt: "2027-02-26T11:00:00.000Z",
+    });
+  });
+
+  it("keeps an open row in place and moves it to its time once closed", async () => {
+    await render(filled);
+    const before = rowsInOrder();
+    await toggle("projectGalleryOpensAt");
+    await type(input("time"), "18:30");
+    expect(rowsInOrder()).toEqual(before);
+    await toggle("projectGalleryOpensAt");
+    expect(rowsInOrder().slice(-3, -1)).toEqual(["eventEndsAt", "projectGalleryOpensAt"]);
+    expect(document.activeElement).toBe(row("projectGalleryOpensAt"));
+  });
+
+  it("saves the three owners of the dates in one request", async () => {
+    await render({ ...filled, applications: [{ id: 4, name: "A", openAt: null, closeAt: null }] });
+    await toggle("eventEndsAt");
+    await type(input("time"), "19:00");
+    await toggle("judgingEndsAt");
+    await type(input("time"), "14:00");
+    await toggle("application:4:closeAt");
+    await choose("chooseDateAndTime");
+    await type(input("date"), "2027-01-31");
+    await type(input("time"), "23:59");
+    await save();
+    expect(apiMock.patch).toHaveBeenCalledExactlyOnceWith("/api/event/dates", {
+      eventEndsAt: "2027-02-28T18:00:00.000Z",
+      judgingEndsAt: "2027-02-28T13:00:00.000Z",
+      applications: [{ id: 4, closeAt: "2027-01-31T22:59:00.000Z" }],
+    });
+  });
+
+  it("shows only the dates each capability owns (H8)", async () => {
+    session.capabilities = [CAPABILITIES.QUEUE_ADMIN];
+    await render(filled);
+    expect(rowsInOrder()).toEqual(["judgingStartsAt", "judgingEndsAt"]);
+  });
+});
+
+describe("dates that follow another (H17, H24)", () => {
+  it("moves with the date it follows, and only that one is sent", async () => {
+    await render(filled);
+    await toggle("hackingEndsAt");
+    await type(input("time"), "08:00");
+    await toggle("projectSubmissionsCloseAt");
+    expect(choice("whenHackingEnds").checked).toBe(true);
+    await save();
+    expect(apiMock.patch).toHaveBeenCalledWith("/api/event/dates", {
+      hackingEndsAt: "2027-02-28T07:00:00.000Z",
+    });
+  });
+
+  it("takes a date of its own, starting from the one it followed, and can go back", async () => {
+    await render(filled);
+    await toggle("projectSubmissionsCloseAt");
+    await choose("chooseDateAndTime");
+    expect([input("date").value, input("time").value]).toEqual(["2027-02-28", "09:00"]);
+    await type(input("time"), "10:30");
+    await save();
+    expect(apiMock.patch).toHaveBeenCalledWith("/api/event/dates", {
+      projectSubmissionsCloseAt: "2027-02-28T09:30:00.000Z",
+    });
+    await toggle("projectSubmissionsCloseAt");
+    await choose("whenHackingEnds");
+    expect(input("time")).toBeNull();
+    await save();
+    expect(apiMock.patch).toHaveBeenCalledTimes(1);
+  });
+
+  it("follows again when its own date is left blank", async () => {
+    await render({ ...filled, projectSubmissionsCloseAt: "2027-02-28T09:30:00.000Z" });
+    await toggle("projectSubmissionsCloseAt");
+    await type(input("time"), "");
+    expect(input("time").value).toBe("");
+    await toggle("projectSubmissionsCloseAt");
+    expect(row("projectSubmissionsCloseAt").textContent).toContain("whenHackingEnds");
+  });
+
+  it("stops opening the gallery through its own answer (H49)", async () => {
+    await render(filled);
+    await toggle("projectGalleryOpensAt");
+    await choose("projectGalleryNeverOpens");
+    expect(choice("chooseDateAndTime").checked).toBe(false);
+    await save();
+    expect(apiMock.patch).toHaveBeenCalledWith("/api/event/dates", { projectGalleryOpensAt: null });
+  });
+});
+
+describe("dates out of order (H17, H39)", () => {
+  it("names the conflict on its row and opens it instead of saving", async () => {
+    await render(filled);
+    await toggle("judgingEndsAt");
+    await type(input("time"), "09:30");
+    expect(container.textContent).not.toContain("dateMustFollow");
+    await toggle("judgingEndsAt");
+    expect(document.getElementById("date-judgingEndsAt-error")?.textContent).toContain(
+      "dateMustFollow",
+    );
+    await save();
+    expect(apiMock.patch).not.toHaveBeenCalled();
+    expect(row("judgingEndsAt").getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(row("judgingEndsAt"));
+  });
+});
+
+describe("submissions closing after judging starts (H17, H39)", () => {
+  const warning = () => document.getElementById("date-projectSubmissionsCloseAt-warning");
+
+  it("warns on the submissions row before saving and still saves", async () => {
+    await render(filled);
+    expect(warning()).toBeNull();
+    await toggle("projectSubmissionsCloseAt");
+    await choose("chooseDateAndTime");
+    await type(input("time"), "10:00");
+    expect(warning()).toBeNull();
+    await type(input("time"), "10:30");
+    expect(warning()?.textContent).toBe("submissionsCloseDuringJudging");
+    expect(row("projectSubmissionsCloseAt").getAttribute("aria-describedby")).toBe(warning()?.id);
+    await save();
+    expect(apiMock.patch).toHaveBeenCalledExactlyOnceWith("/api/event/dates", {
+      projectSubmissionsCloseAt: "2027-02-28T09:30:00.000Z",
+    });
+  });
+
+  it("warns when judging moves before the hacking end that submissions follow", async () => {
+    await render(filled);
+    await toggle("judgingStartsAt");
+    await type(input("time"), "08:30");
+    expect(warning()).not.toBeNull();
+    await type(input("time"), "09:30");
+    expect(warning()).toBeNull();
+  });
+
+  it("shows the order error alone when the close is also before creation opens", async () => {
+    await render({ ...filled, judgingStartsAt: "2027-02-26T08:00:00.000Z" });
+    await toggle("projectSubmissionsCloseAt");
+    await choose("chooseDateAndTime");
+    await type(input("date"), "2027-02-26");
+    await toggle("projectSubmissionsCloseAt");
+    expect(document.getElementById("date-projectSubmissionsCloseAt-error")).not.toBeNull();
+    expect(warning()).toBeNull();
+  });
+});

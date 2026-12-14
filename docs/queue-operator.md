@@ -6,7 +6,7 @@ in order: which teams are in each waiting room, and which team is coming next?
 Sponsor queue configuration remains in the **Queues** tab and the queue detail
 route. Administrators edit room definitions and enterprise pooling in the
 **Room configuration** tab; `/queue/rooms` remains the standalone stable URL.
-Event-wide judging hours belong to Event settings → Judging window.
+Event-wide judging hours belong to Event settings → Dates and times.
 
 Room configuration supports inline name, location and enterprise edits in the
 desktop table. At narrow widths, each row shows the room name and actions,
@@ -22,6 +22,9 @@ including the queue it serves when assigned.
 
 Judging shows **No judging rooms available** after a successful room lookup
 returns an empty list. A failed setup request shows its error.
+
+With every room paused, the tab says so with the number of distinct teams still
+in a queue and links to `/judging`, where a room is resumed (H35).
 
 Each room card contains the room name, its queue name, one numbered **Waiting
 room** list, and a single **Coming next** entry. Room state, location, waiting
@@ -185,7 +188,19 @@ database connection and should be run during a quiet operational window.
 The top bar of `/judging` holds the room selector, the live numbers (scored,
 average time per team, estimated finish, judging close, pacing target and **Track
 timing**) and two icon actions: the layout toggle (View project) and
-pause/resume. It stays visible in both layouts.
+pause/resume. It stays visible in both layouts. Below `md` the page title sits above
+it, beside the sidebar button.
+
+While nobody is inside, the right column says what the room is waiting for:
+
+| State | Shown |
+|---|---|
+| Queue with evaluated teams and none left, here or in another room | **No teams left to evaluate**, with a link to Reviews for `queue:admin` and sponsor representatives |
+| Room paused, as every room starts | **Room paused** and **Resume** |
+| Otherwise | The next team, to notify or bring in |
+
+A paused room with a team inside keeps that team on screen and says it is paused in a
+notice under the top bar. On phones that notice also holds **Resume**.
 
 The right column is the team in the room. Its header carries the team name and a
 small **Open project** link, then the preparation time as text, one thin
@@ -213,4 +228,9 @@ available); it closes when you return to the judging tab.
 Criteria read in the judge's language, or in English where they are not translated.
 Numeric criteria start unanswered and a cleared one is unanswered again, so a
 required one blocks the submission until a judge scores it. An unticked yes/no
-criterion counts as No.
+criterion counts as No. Criteria added to a judging form start as required.
+
+Submitting asks for confirmation when a criterion has no answer, optional ones
+included, or when the presentation has not started: it lists what is missing and says
+that the team's turn ends (H36). Missing required criteria still block the button. The
+companion window does not check the start, because it reads the team's status only once.

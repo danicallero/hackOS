@@ -72,6 +72,7 @@ export function DateTimeInput({
   className,
   type = "datetime-local",
   nullOption,
+  suggestedDate = "",
   disabled,
   onClear,
   id,
@@ -86,6 +87,8 @@ export function DateTimeInput({
   className?: string;
   type?: "date" | "datetime-local";
   nullOption?: { label: string; defaultValue?: () => string };
+  /** Day shown while `value` is blank; it is stored only once a time or day is picked. */
+  suggestedDate?: string;
   disabled?: boolean;
   onClear?: () => void;
 } & Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "type" | "disabled">) {
@@ -96,6 +99,7 @@ export function DateTimeInput({
   const inputId = id ?? generatedId;
   const isBlank = value === "";
   const [datePart, timePart] = splitDateTimeLocal(value);
+  const shownDate = datePart || suggestedDate;
   const isDisabled = disabled || (nullOption ? isBlank : false);
   const dateFocusHandlers = useOpenPickerOnKeyboardFocus();
   const timeFocusHandlers = useOpenPickerOnKeyboardFocus();
@@ -120,7 +124,7 @@ export function DateTimeInput({
       onChange("");
       return;
     }
-    onChange(`${datePart || toDatetimeLocal(new Date().toISOString()).slice(0, 10)}T${nextTime}`);
+    onChange(`${shownDate || toDatetimeLocal(new Date().toISOString()).slice(0, 10)}T${nextTime}`);
   }
 
   return (
@@ -152,7 +156,7 @@ export function DateTimeInput({
             size={size}
             id={inputId}
             type="date"
-            value={datePart}
+            value={shownDate}
             onChange={(e) => handleDateChange(e.target.value)}
             onBlur={(e) => {
               // Belt-and-braces: keyboard-only entry (type a segment, Tab to
@@ -160,7 +164,7 @@ export function DateTimeInput({
               // native control showing a fully-typed value whose final
               // segment never fired a React onChange — re-sync from the DOM
               // on blur so a value the user can see never fails to save.
-              if (e.target.value !== datePart) handleDateChange(e.target.value);
+              if (e.target.value !== shownDate) handleDateChange(e.target.value);
             }}
             disabled={isDisabled}
             min={minDate || undefined}

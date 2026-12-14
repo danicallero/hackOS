@@ -660,21 +660,20 @@ export async function roomAssignments(roomId: number) {
     [roomId],
   );
 
-  // Judges are rostered per enterprise, not per room: whoever judges for the
-  // enterprise owning the room's queue_group judges in this room. Read-only
-  // here — the roster is managed on the enterprise (`/api/enterprises/:id/judges`).
+  // H46: the members and outside judges of the company owning the room's
+  // queue_group judge in this room; both are managed on the company.
   const judgeAssignments = await pool.query(
-    `SELECT ej.user_id, u.name, u.surname, u.email,
-            ej.added_at AS assigned_at, ej.added_by AS assigned_by,
+    `SELECT j.user_id, u.name, u.surname, u.email,
+            j.added_at AS assigned_at, j.added_by AS assigned_by,
             qg.enterprise_id, rqg.queue_group_id,
             a.name AS assigned_by_name, a.surname AS assigned_by_surname, a.email AS assigned_by_email
        FROM room_queue_groups rqg
        JOIN queue_groups qg ON qg.id = rqg.queue_group_id
-       JOIN enterprise_judges ej ON ej.enterprise_id = qg.enterprise_id
-       JOIN users u ON u.id = ej.user_id
+       JOIN enterprise_judge_links j ON j.enterprise_id = qg.enterprise_id
+       JOIN users u ON u.id = j.user_id
           AND u.account_state = 'active' AND u.anonymized_at IS NULL
           AND u.is_test_account = false
-       LEFT JOIN users a ON a.id = ej.added_by
+       LEFT JOIN users a ON a.id = j.added_by
       WHERE rqg.room_id = $1
       ORDER BY u.name ASC NULLS LAST, u.surname ASC NULLS LAST, u.email ASC`,
     [roomId],

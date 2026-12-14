@@ -7,8 +7,6 @@ import { BrainIcon } from "@phosphor-icons/react/dist/ssr/Brain";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/ssr/CalendarDots";
 import { ChartBarIcon } from "@phosphor-icons/react/dist/ssr/ChartBar";
 import { ClipboardTextIcon } from "@phosphor-icons/react/dist/ssr/ClipboardText";
-import { ClockIcon } from "@phosphor-icons/react/dist/ssr/Clock";
-import { DeviceMobileIcon } from "@phosphor-icons/react/dist/ssr/DeviceMobile";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/ssr/EnvelopeSimple";
 import { FileTextIcon } from "@phosphor-icons/react/dist/ssr/FileText";
 import { FlagIcon } from "@phosphor-icons/react/dist/ssr/Flag";
@@ -28,12 +26,12 @@ import { ShieldCheckIcon } from "@phosphor-icons/react/dist/ssr/ShieldCheck";
 import { StorefrontIcon } from "@phosphor-icons/react/dist/ssr/Storefront";
 import { TagIcon } from "@phosphor-icons/react/dist/ssr/Tag";
 import { TelevisionSimpleIcon } from "@phosphor-icons/react/dist/ssr/TelevisionSimple";
-import { TrophyIcon } from "@phosphor-icons/react/dist/ssr/Trophy";
 import { UserIcon } from "@phosphor-icons/react/dist/ssr/User";
 import { UserCheckIcon } from "@phosphor-icons/react/dist/ssr/UserCheck";
 import { UsersIcon } from "@phosphor-icons/react/dist/ssr/Users";
 import { WalletIcon } from "@phosphor-icons/react/dist/ssr/Wallet";
 import { WarningIcon } from "@phosphor-icons/react/dist/ssr/Warning";
+import { SPONSOR_LOGISTICS_VIEWS, sponsorLogisticsHref } from "./sponsor-logistics";
 
 export interface NavItem {
   title: import("./i18n").MessageKey;
@@ -50,6 +48,8 @@ export interface NavItem {
   judgeVisible?: boolean;
   /** Hidden from accounts without current role-derived event access. */
   hideForPureApplicant?: boolean;
+  /** H18: hidden from people without a place while the gallery will not open to them. */
+  hideWithoutGallery?: boolean;
   /** Hidden until the caller actually has a project of their own (issue #424). */
   hideIfNoProject?: boolean;
   /** Hidden until the caller actually has a queue entry of their own (issue #424). */
@@ -87,9 +87,12 @@ interface Workspace {
 export function workspaceForPath(pathname: string): Workspace | null {
   let best: { workspace: Workspace; length: number } | null = null;
   for (const workspace of WORKSPACES) {
-    for (const item of workspace.items) {
-      if (pathname !== item.href && !pathname.startsWith(`${item.href}/`)) continue;
-      if (!best || item.href.length > best.length) best = { workspace, length: item.href.length };
+    for (const path of workspace.items.flatMap((item) => [
+      item.href,
+      ...(item.activePaths ?? []),
+    ])) {
+      if (pathname !== path && !pathname.startsWith(`${path}/`)) continue;
+      if (!best || path.length > best.length) best = { workspace, length: path.length };
     }
   }
   return best?.workspace ?? null;
@@ -129,6 +132,8 @@ export interface NavVisibilityContext {
   hasProject: boolean;
   /** Has a queue entry of their own — see NavItem.hideIfNoQueueItems (issue #424). */
   hasQueueItems: boolean;
+  /** The project gallery is, or is scheduled to be, open to this account (H17/H18). */
+  hasGallery: boolean;
   hasStatisticsPanels?: boolean;
 }
 
@@ -139,6 +144,7 @@ export interface NavVisibilityContext {
  */
 export function isNavItemVisible(item: NavItem, ctx: NavVisibilityContext): boolean {
   if (item.hideForPureApplicant && ctx.isPureApplicant) return false;
+  if (item.hideWithoutGallery && ctx.isPureApplicant && !ctx.hasGallery) return false;
   if (item.hideIfNoProject && !ctx.hasProject) return false;
   if (item.hideIfNoQueueItems && !ctx.hasQueueItems) return false;
   if (item.sponsorVisible && ctx.isSponsorRep) return true;
@@ -147,6 +153,12 @@ export function isNavItemVisible(item: NavItem, ctx: NavVisibilityContext): bool
   if (item.capability) return ctx.can(item.capability);
   if (item.anyCapability) return ctx.canAny(...item.anyCapability);
   return true;
+}
+
+/** A representative of one company opens it directly, under its own name (H73). */
+export function ownCompanyNavItem(item: NavItem, ownCompanyId: number | null): NavItem {
+  if (item.href !== "/enterprises" || ownCompanyId === null) return item;
+  return { ...item, title: "myEnterprise", href: `/enterprises/${ownCompanyId}` };
 }
 
 interface NavGroup {
@@ -177,7 +189,10 @@ const sub = (
   title: NavItem["title"],
   href: string,
   icon: PhosphorIcon,
-  gate: Pick<NavItem, "capability" | "anyCapability" | "hideForPureApplicant"> = {},
+  gate: Pick<
+    NavItem,
+    "capability" | "anyCapability" | "sponsorVisible" | "hideForPureApplicant"
+  > = {},
 ): NavItem => ({ title, href, icon, ...gate });
 
 /**
@@ -209,20 +224,15 @@ const EVENT_SETTINGS_TABS: NavItem[] = [
   sub("venueSectionTitle", "/settings/event?tab=venue", MapPinIcon, {
     capability: CAPABILITIES.VENUE_MANAGE,
   }),
-  sub("eventDatesTitle", "/settings/event?tab=schedule", CalendarDotsIcon, {
-    capability: CAPABILITIES.EVENT_MANAGE,
+  sub("datesSettingsTitle", "/settings/event?tab=dates", CalendarDotsIcon, {
+    anyCapability: [
+      CAPABILITIES.EVENT_MANAGE,
+      CAPABILITIES.PRESENCE_MANAGE,
+      CAPABILITIES.QUEUE_ADMIN,
+    ],
   }),
-  sub("projectDeadlinesTitle", "/settings/event?tab=projects", FolderSimpleIcon, {
-    capability: CAPABILITIES.EVENT_MANAGE,
-  }),
-  sub("judgingWindowTitle", "/settings/event?tab=judging", ClockIcon, {
-    capability: CAPABILITIES.QUEUE_ADMIN,
-  }),
-  sub("presencePolicyTitle", "/settings/event?tab=presence", UserCheckIcon, {
-    capability: CAPABILITIES.PRESENCE_MANAGE,
-  }),
-  sub("projectFormTitle", "/settings/event?tab=projectForm", FileTextIcon, {
-    capability: CAPABILITIES.PROJECTS_EDIT,
+  sub("projectParticipationTitle", "/settings/event?tab=projects", FolderSimpleIcon, {
+    anyCapability: [CAPABILITIES.EVENT_MANAGE, CAPABILITIES.PROJECTS_EDIT],
   }),
   sub("invitesSectionTitle", "/settings/event?tab=invites", EnvelopeSimpleIcon, {
     capability: CAPABILITIES.INVITES_MANAGE,
@@ -230,14 +240,11 @@ const EVENT_SETTINGS_TABS: NavItem[] = [
   sub("walletPassSectionTitle", "/settings/event?tab=wallet", WalletIcon, {
     capability: CAPABILITIES.WALLET_MANAGE,
   }),
-  sub("certificates", "/settings/event?tab=certificates", SealCheckIcon, {
+  sub("attendanceSettingsTitle", "/settings/event?tab=certificates", SealCheckIcon, {
     capability: CAPABILITIES.PRESENCE_MANAGE,
   }),
   sub("notificationsAutomationTitle", "/settings/event?tab=notifications", BellIcon, {
-    capability: CAPABILITIES.EVENT_MANAGE,
-  }),
-  sub("liveActivitiesTitle", "/settings/event?tab=liveActivities", DeviceMobileIcon, {
-    capability: CAPABILITIES.EVENT_MANAGE,
+    anyCapability: [CAPABILITIES.EVENT_MANAGE, CAPABILITIES.QUEUE_ADMIN],
   }),
   sub("dangerZone", "/settings/event?tab=danger", WarningIcon, {
     capability: CAPABILITIES.ADMIN_ALL,
@@ -266,25 +273,60 @@ export function visibleSubDestinations(isVisible: (item: NavItem) => boolean): S
 
 const inEventTab = (tab: string) => EVENT_SETTINGS_TABS.find((i) => i.href.endsWith(`tab=${tab}`));
 
+/** A field or block inside a section, shown only to whoever may change it. */
+const eventPart =
+  (tab: string, capability: Capability) =>
+  (title: NavItem["title"]): NavItem => ({
+    ...deep(inEventTab(tab), title),
+    capability,
+    anyCapability: undefined,
+  });
+const eventDate = (capability: Capability) => eventPart("dates", capability);
+const projectRule = eventPart("projects", CAPABILITIES.EVENT_MANAGE);
+
+/** Views inside a section that are also search destinations of their own. */
+const EVENT_SETTINGS_VIEWS: NavItem[] = [
+  sub("projectFormTitle", "/settings/event?tab=projects&view=form", FileTextIcon, {
+    capability: CAPABILITIES.PROJECTS_EDIT,
+  }),
+  sub("presencePolicyTitle", "/settings/event?tab=certificates&view=presence", UserCheckIcon, {
+    capability: CAPABILITIES.PRESENCE_MANAGE,
+  }),
+];
+
 const EVENT_SETTINGS_SUBITEMS: NavItem[] = [
   ...EVENT_SETTINGS_TABS,
+  ...EVENT_SETTINGS_VIEWS,
+  eventPart("notifications", CAPABILITIES.QUEUE_ADMIN)("judgingAlertsTitle"),
+  eventPart("notifications", CAPABILITIES.EVENT_MANAGE)("liveActivitiesTitle"),
+  ...(
+    [
+      "eventReminderTitle",
+      "eventStartsLabel",
+      "hackingStartsLabel",
+      "projectDraftsOpenAtLabel",
+      "hackingEndsLabel",
+      "projectSubmissionsCloseAtLabel",
+      "projectGalleryOpensAtLabel",
+      "eventEndsLabel",
+      "countdownToStartLabel",
+    ] as const
+  ).map(eventDate(CAPABILITIES.EVENT_MANAGE)),
+  ...(["judgingStartsLabel", "judgingEndsLabel"] as const).map(eventDate(CAPABILITIES.QUEUE_ADMIN)),
+  eventDate(CAPABILITIES.PRESENCE_MANAGE)("automaticEntryTime"),
   deep(inEventTab("event"), "name"),
   deep(inEventTab("event"), "taglineLabel"),
   deep(inEventTab("event"), "timezoneLabel"),
-  deep(inEventTab("event"), "countdownToStartLabel"),
   deep(inEventTab("venue"), "venueNameLabel"),
   deep(inEventTab("venue"), "venueLatitudeLabel"),
   deep(inEventTab("venue"), "venueLongitudeLabel"),
   deep(inEventTab("venue"), "venueWifiSectionTitle"),
   deep(inEventTab("venue"), "networkNameLabel"),
-  deep(inEventTab("projects"), "projectDraftVisibilityLabel"),
-  deep(inEventTab("projects"), "projectGalleryAudienceLabel"),
-  deep(inEventTab("projects"), "projectGithubRequired"),
-  deep(inEventTab("projects"), "projectMaxTeamSize"),
-  deep(inEventTab("judging"), "judgingStartsLabel"),
-  deep(inEventTab("judging"), "judgingEndsLabel"),
-  deep(inEventTab("presence"), "automaticEntryTime"),
-  deep(inEventTab("presence"), "certaintyWindow"),
+  projectRule("projectDraftVisibilityLabel"),
+  projectRule("projectGalleryAudienceLabel"),
+  projectRule("projectGithubRequired"),
+  projectRule("projectMaxTeamSize"),
+  deep(EVENT_SETTINGS_VIEWS[1], "certaintyWindow"),
   deep(inEventTab("invites"), "invitesSponsorsGroup"),
   deep(inEventTab("invites"), "requireSponsorDietaryLabel"),
   deep(inEventTab("invites"), "requireStaffDietaryLabel"),
@@ -300,7 +342,7 @@ const EVENT_SETTINGS_SUBITEMS: NavItem[] = [
   deep(inEventTab("certificates"), "certificateMinConfirmedHours"),
   deep(inEventTab("certificates"), "certificateMinReviewHours"),
   deep(inEventTab("certificates"), "certificatePolicyAwardHours"),
-  deep(inEventTab("liveActivities"), "liveActivitiesMaxConcurrent"),
+  eventPart("notifications", CAPABILITIES.EVENT_MANAGE)("liveActivitiesMaxConcurrent"),
   deep(inEventTab("danger"), "resetJudgingDataTitle"),
 ];
 
@@ -351,6 +393,7 @@ export const PERSONAL_NAV: NavItem[] = [
     href: "/my-project",
     icon: FolderSimpleIcon,
     activePaths: ["/gallery"],
+    hideWithoutGallery: true,
   },
   // Event diary (#935): people saved by scanning their badge and sponsor
   // stands. Like the API, it needs current event access only.
@@ -454,50 +497,44 @@ export const WORKSPACES: Workspace[] = [
     label: "workspaceLogistics",
     icon: PackageIcon,
     items: [
-      // Logistics is split per physical station (H22-H27); each entry shows
-      // only for operators who hold that station's capability (H55).
-      // Accreditation and presence share one station/page (unified scan +
-      // people finder), so this entry shows for either capability.
+      // Each entry shows only for operators who hold its capability (H55);
+      // scanning itself lives in the mobile app (H22-H26).
       {
         title: "accreditationAndPresence",
         href: "/logistics/presence",
         icon: SealCheckIcon,
         subItems: [
-          sub("certificates", "/logistics/presence?tab=certificates", SealCheckIcon, {
-            capability: CAPABILITIES.PRESENCE_MANAGE,
-          }),
-          sub("presenceScanTab", "/logistics/presence?tab=scan", SealCheckIcon),
+          sub("logisticsOverview", "/logistics/presence?tab=overview", SealCheckIcon),
           sub("peopleTab", "/logistics/presence?tab=people", SealCheckIcon),
-          sub("presenceSessionsTab", "/logistics/presence?tab=sessions", SealCheckIcon, {
-            capability: CAPABILITIES.PRESENCE_SCAN,
-          }),
           sub("presenceHoursTab", "/logistics/presence?tab=hours", SealCheckIcon, {
             capability: CAPABILITIES.PRESENCE_SCAN,
+          }),
+          sub("certificates", "/logistics/presence?tab=certificates", SealCheckIcon, {
+            capability: CAPABILITIES.PRESENCE_MANAGE,
           }),
         ],
         anyCapability: [
           CAPABILITIES.ACCREDIT_SCAN,
           CAPABILITIES.PRESENCE_SCAN,
           CAPABILITIES.PRESENCE_MANAGE,
+          CAPABILITIES.LOGISTICS_STATS,
         ],
       },
       {
-        // Meals and activities share one station/page (unified scanner with
-        // a meal/activity tab), so this single entry covers both (H22-H27).
         title: "mealsAndActivities",
         href: "/logistics/activities",
+        activePaths: ["/logistics/rsvps"],
         icon: ClipboardTextIcon,
         subItems: [
-          sub("activities", "/logistics/activities?tab=activity", ClipboardTextIcon),
-          sub("meals", "/logistics/activities?tab=meal", ClipboardTextIcon),
+          sub("attendanceTab", "/logistics/rsvps?tab=rsvp", UserCheckIcon, {
+            anyCapability: [CAPABILITIES.LOGISTICS_STATS, CAPABILITIES.MEAL_PLANS_EXPORT],
+          }),
         ],
-        capability: CAPABILITIES.ACTIVITY_SCAN,
-      },
-      {
-        title: "rsvpOverviewTitle",
-        href: "/logistics/rsvps",
-        icon: UserCheckIcon,
-        anyCapability: [CAPABILITIES.LOGISTICS_STATS, CAPABILITIES.MEAL_PLANS_EXPORT],
+        anyCapability: [
+          CAPABILITIES.ACTIVITY_SCAN,
+          CAPABILITIES.LOGISTICS_STATS,
+          CAPABILITIES.MEAL_PLANS_EXPORT,
+        ],
       },
       {
         title: "logisticsStats",
@@ -546,16 +583,25 @@ export const WORKSPACES: Workspace[] = [
         sponsorVisible: true,
       },
       {
-        title: "challenges",
-        href: "/challenges",
-        icon: TrophyIcon,
+        // H55/H71/H72: the same page for a company member and for staff, who
+        // see every company. Each view keeps its own gate.
+        title: "sponsorLogistics",
+        href: "/sponsor-logistics",
+        icon: PackageIcon,
+        activePaths: ["/challenges"],
         anyCapability: [CAPABILITIES.SPONSORS_MANAGE, CAPABILITIES.QUEUE_ADMIN],
         sponsorVisible: true,
+        subItems: SPONSOR_LOGISTICS_VIEWS.map((view) =>
+          sub(view.title, sponsorLogisticsHref(view.tab), view.icon, {
+            anyCapability: view.staff,
+            sponsorVisible: true,
+          }),
+        ),
       },
       {
         // #935: which companies attendees can collect by scanning, and the
         // company tags (NFC tags or wristbands, QR codes) staff define for
-        // them. Staff only; reps see their company's tags on its Tags tab.
+        // them. Staff only (#935).
         title: "companyTags",
         href: "/company-tags",
         icon: StorefrontIcon,

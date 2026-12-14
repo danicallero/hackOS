@@ -8,9 +8,8 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
+import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
-import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
-import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
 import { FloppyDiskIcon } from "@phosphor-icons/react/dist/csr/FloppyDisk";
 import { LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
@@ -27,7 +26,6 @@ import {
 import { applicationFiles } from "@/components/applications/application-files";
 import type { DecisionWaves } from "@/components/applications/decision-choices";
 import { DecisionMenu, type RunOptions } from "@/components/applications/decision-menu";
-import { type ReviewAction, ReviewActions } from "@/components/applications/review-actions";
 import {
   FloatingReviewPanel,
   InlineReviewPanel,
@@ -51,7 +49,13 @@ import { Modal } from "@/components/common/modal";
 import { StatusBadge } from "@/components/common/status-badge";
 import { type FieldValue, templateFieldId } from "@/components/common/template-field-control";
 import { Button } from "@/components/ui/button";
-import { dialogIconButtonClass } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -621,35 +625,6 @@ export function ReviewModal({
       waves={decisionWaves}
     />
   ) : undefined;
-  const mobileActions: ReviewAction[] = [
-    ...(showEditAction
-      ? [
-          {
-            id: "edit",
-            label: editing ? t("saveAnswers") : t("editAnswers"),
-            icon: editing ? FloppyDiskIcon : PencilIcon,
-            disabled: savingEdit,
-            run: () => {
-              if (editing) void saveEdit();
-              else startEdit();
-            },
-          },
-        ]
-      : []),
-    { id: "copy", label: t("copyResponseLink"), icon: LinkIcon, run: copyResponseLink },
-    ...(showExportAction
-      ? [
-          {
-            id: "export",
-            label: t("exportAnswers"),
-            icon: DownloadSimpleIcon,
-            run: () => {
-              void exportAnswers(response, answerFields, answerValues, lang, t);
-            },
-          },
-        ]
-      : []),
-  ];
   // Suppressed only while a link-opened popup owns the composer (see
   // openReviewWindow) — a manually opened one leaves this visible too.
   const showInlineReview = canScore && !inlineReviewHidden;
@@ -782,94 +757,73 @@ export function ReviewModal({
         description={response.name ? response.email : undefined}
         headerNavigation={candidateNavigation}
         headerActions={
-          <>
-            <div className="hidden items-center gap-1 sm:flex sm:flex-wrap sm:justify-end">
-              <IconButton
+          <div className="flex w-full min-w-0 items-center gap-1 sm:w-auto sm:justify-end">
+            {onNavigate && (
+              <div className="hidden items-center gap-1 sm:flex">{candidateNavigation}</div>
+            )}
+            {decisionMenu}
+            {editing && (
+              <Button
                 type="button"
-                variant="ghost"
-                size="icon-sm"
-                className={cn("text-muted-foreground", "hidden sm:inline-flex")}
-                label={t("copyResponseLink")}
-                onClick={copyResponseLink}
+                size="sm"
+                variant="outline"
+                loading={savingEdit}
+                onClick={() => void saveEdit()}
               >
-                <LinkIcon aria-hidden="true" />
-              </IconButton>
-              {onNavigate && (
-                <div className="hidden items-center gap-1 sm:flex">{candidateNavigation}</div>
-              )}
-              {decisionMenu}
-              <IconButton
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="text-muted-foreground"
-                onClick={() => setViewAll((current) => !current)}
-                aria-pressed={viewAll || editing}
-                disabled={editing}
-                label={t("viewAllDetails")}
-              >
-                {viewAll || editing ? (
-                  <EyeIcon aria-hidden="true" weight="fill" />
-                ) : (
-                  <EyeSlashIcon aria-hidden="true" />
-                )}
-              </IconButton>
-              {!editing && (
+                <FloppyDiskIcon aria-hidden="true" />
+                {t("saveAnswers")}
+              </Button>
+            )}
+            <DropdownMenu dir="ltr">
+              <DropdownMenuTrigger asChild>
+                <IconButton type="button" variant="ghost" size="icon-sm" label={t("moreActions")}>
+                  <DotsThreeIcon aria-hidden="true" />
+                </IconButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-52">
+                <DropdownMenuItem onSelect={copyResponseLink}>
+                  <LinkIcon aria-hidden="true" />
+                  {t("copyResponseLink")}
+                </DropdownMenuItem>
+                <DropdownMenuCheckboxItem
+                  checked={viewAll || editing}
+                  disabled={editing}
+                  onCheckedChange={(checked) => setViewAll(checked === true)}
+                >
+                  {t("viewAllDetails")}
+                </DropdownMenuCheckboxItem>
                 <ReviewViewMenu
                   groups={groupApplicationFields(answerFields, answerSections)}
                   hidden={reviewView.hidden}
                   customized={reviewView.customized}
                   lang={lang}
+                  disabled={editing}
                   onChange={reviewView.setHidden}
                   onSaveStandard={canManage ? saveStandardView : undefined}
                   savingStandard={savingStandardView}
                 />
-              )}
-              {showEditAction &&
-                (editing ? (
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="ghost"
-                    className={dialogIconButtonClass}
-                    loading={savingEdit}
-                    onClick={() => void saveEdit()}
-                    aria-label={t("saveAnswers")}
-                    title={t("saveAnswers")}
-                  >
-                    <FloppyDiskIcon aria-hidden="true" />
-                  </Button>
-                ) : (
-                  <IconButton
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="text-muted-foreground"
-                    onClick={startEdit}
-                    label={t("editAnswers")}
-                  >
+                {showEditAction && !editing && (
+                  <DropdownMenuItem onSelect={startEdit}>
                     <PencilIcon aria-hidden="true" />
-                  </IconButton>
-                ))}
-              {showExportAction && (
-                <IconButton
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className={cn("text-muted-foreground", "hidden sm:inline-flex")}
-                  onClick={() => void exportAnswers(response, answerFields, answerValues, lang, t)}
-                  label={t("exportAnswers")}
-                >
-                  <DownloadSimpleIcon aria-hidden="true" />
-                </IconButton>
-              )}
+                    {t("editAnswers")}
+                  </DropdownMenuItem>
+                )}
+                {showExportAction && (
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      void exportAnswers(response, answerFields, answerValues, lang, t)
+                    }
+                  >
+                    <DownloadSimpleIcon aria-hidden="true" />
+                    {t("exportAnswers")}
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <div className="ms-auto flex shrink-0 items-center gap-1.5 sm:hidden">
+              <ReviewStatus st={st} returnOnSend={returnOnSend} t={t} />
             </div>
-            <ReviewActions
-              primary={decisionMenu}
-              actions={mobileActions}
-              trailing={<ReviewStatus st={st} returnOnSend={returnOnSend} t={t} />}
-            />
-          </>
+          </div>
         }
         floatingContent={
           <>

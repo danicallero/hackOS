@@ -1,4 +1,6 @@
 import {
+  announcementDestinationProblem,
+  announcementDestinationText,
   emptyAnnouncementForm,
   type TargetingMode,
   targetingModeOf,
@@ -123,6 +125,23 @@ export function AnnouncementFormModal({
   const [translationsOpen, setTranslationsOpen] = useState(false);
 
   const canTargetSpecific = values.screenPlacement === "none";
+  const destinationProblem = announcementDestinationProblem(values, targetingMode);
+  const intoleranceName = (intolerance: (typeof intolerances)[number]) =>
+    intolerance.label[language] ??
+    intolerance.label.es ??
+    intolerance.label.en ??
+    String(intolerance.id);
+  const destinationText = announcementDestinationText(
+    values,
+    targetingMode,
+    {
+      roles: roles.filter((role) => values.roleIds.includes(role.id)).map((role) => role.name),
+      intolerances: intolerances
+        .filter((intolerance) => values.intoleranceIds.includes(intolerance.id))
+        .map(intoleranceName),
+    },
+    t,
+  );
 
   const initialRef = useRef({ initial, initialRecipients });
   initialRef.current = { initial, initialRecipients };
@@ -243,6 +262,7 @@ export function AnnouncementFormModal({
   }
 
   async function save() {
+    if (destinationProblem) return;
     const languages = ["es", "gl", "en"] as const;
     const completeLanguages = languages.filter((language) => {
       const translation = values.translations[language];
@@ -292,6 +312,7 @@ export function AnnouncementFormModal({
       onSave={() => void save()}
       pending={pending}
       placeholder={placeholder}
+      saveDisabled={Boolean(destinationProblem)}
       title={announcementId ? t("announcementEdit") : t("announcementAdd")}
     >
       {targetingLoading ? <RequestFeedback loading compact /> : null}
@@ -302,6 +323,16 @@ export function AnnouncementFormModal({
           onRetry={() => setTargetingAttempt((current) => current + 1)}
         />
       ) : null}
+      <Text
+        accessibilityLiveRegion="polite"
+        style={{
+          color: destinationProblem ? colors.destructive : colors.secondaryLabel,
+          fontSize: type.footnote.fontSize,
+          paddingHorizontal: 16,
+        }}
+      >
+        {destinationText}
+      </Text>
       <Section title={`${t("announcementTitleLabel")} · ${t("spanishTag")}`}>
         <TextInput
           accessibilityLabel={t("announcementTitleLabel")}
@@ -591,12 +622,7 @@ export function AnnouncementFormModal({
                     style={{ backgroundColor: colors.separator, height: 0.5, marginLeft: 16 }}
                   />
                   <ToggleRow
-                    label={
-                      intolerance.label[language] ??
-                      intolerance.label.es ??
-                      intolerance.label.en ??
-                      String(intolerance.id)
-                    }
+                    label={intoleranceName(intolerance)}
                     value={values.intoleranceIds.includes(intolerance.id)}
                     onChange={(checked) =>
                       setValues((current) => ({

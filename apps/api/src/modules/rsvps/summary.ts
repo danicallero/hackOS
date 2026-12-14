@@ -5,6 +5,7 @@ import { NotFoundError } from "../../lib/errors.js";
 import { fixtureReadFilter } from "../../lib/fixture-subject-scope.js";
 import { type OptionalPage, pageSlice } from "../../lib/pagination.js";
 import { currentEventKey } from "../event/context.js";
+import { PERSON_GROUPS_SQL, type PersonGroup } from "./asked-people.js";
 import { mealKinds } from "./service.js";
 
 /**
@@ -236,74 +237,6 @@ export async function exportRsvpCsv(
   );
 }
 
-export interface RsvpPerson {
-  userId: number;
-  name: string | null;
-  surname: string | null;
-  kind: AttendanceKind;
-  enterprise: string | null;
-  state: "yes" | "no" | "unsure" | "unanswered";
-}
-
-/**
- * Who was asked about one activity and what each person answered: the same
- * eligible people the counts use, one row each, including the unanswered. No
- * dietary data (that stays in the catering export).
- */
-export async function rsvpPeople(
-  actorId: number,
-  activityId: number,
-  page: OptionalPage,
-): Promise<{ people: RsvpPerson[]; total?: number }> {
-  const eventKey = await currentEventKey(pool);
-  const people = await peopleSql(actorId, "$1");
-  const { rowCount } = await pool.query(
-    `SELECT 1 FROM activity_rsvp_settings st JOIN activities a ON a.id = st.activity_id
-       JOIN schedule s ON s.id = a.schedule_id AND s.visibility = 'shown'
-      WHERE st.event_key = $1 AND st.enabled AND (cardinality(st.kinds) > 0 OR cardinality(st.role_ids) > 0) AND a.id = $2`,
-    [eventKey, activityId],
-  );
-  if (!rowCount) throw new NotFoundError("Activity not found", { activityId });
-  const { rows } = await pool.query<{
-    id: number;
-    name: string | null;
-    surname: string | null;
-    kind: AttendanceKind;
-    enterprise: string | null;
-    state: RsvpPerson["state"];
-  }>(
-    `WITH ${people}
-     SELECT u.id, u.name, u.surname, p.kind,
-            (SELECT string_agg(DISTINCT e.name, '; ')
-               FROM sponsors sp JOIN enterprises e ON e.id = sp.enterprise_id
-              WHERE sp.user_id = p.id) AS enterprise,
-            CASE WHEN r.user_id IS NULL THEN 'unanswered'
-                 WHEN r.attending IS NULL THEN 'unsure'
-                 WHEN r.attending THEN 'yes' ELSE 'no' END AS state
-       FROM activity_rsvp_settings st
-       JOIN activities a ON a.id = st.activity_id
-       ${ELIGIBLE_JOIN}
-       JOIN users u ON u.id = p.id
-       LEFT JOIN activity_rsvps r
-              ON r.activity_id = st.activity_id AND r.user_id = p.id AND r.event_key = st.event_key
-      WHERE st.event_key = $1 AND st.activity_id = $2
-      ORDER BY u.surname NULLS LAST, u.name NULLS LAST, u.id`,
-    [eventKey, activityId, mealKinds()],
-  );
-  const listed = rows.map((r) => ({
-    userId: r.id,
-    name: r.name,
-    surname: r.surname,
-    kind: r.kind,
-    enterprise: r.enterprise,
-    state: r.state,
-  }));
-  return {
-    people: pageSlice(listed, page),
-    ...(page.limit === undefined ? {} : { total: listed.length }),
-  };
-}
-
 export interface DietaryOverview {
   people: number;
   /** Everyone considered, per attendance kind (kinds with nobody are omitted). */
@@ -316,7 +249,8 @@ export interface DietaryOverview {
     name: string | null;
     surname: string | null;
     kind: AttendanceKind;
-    enterprise: string | null;
+    roles: PersonGroup[];
+    enterprises: PersonGroup[];
     intolerances: Array<{ id: number; label: Record<string, string> }>;
     notes: string | null;
   }>;
@@ -340,15 +274,13 @@ export async function dietaryOverview(
     name: string | null;
     surname: string | null;
     kind: AttendanceKind;
-    enterprise: string | null;
+    roles: PersonGroup[];
+    enterprises: PersonGroup[];
     labels: Array<{ id: number; label: Record<string, string> }> | null;
     notes: string | null;
   }>(
     `WITH ${people}
-     SELECT u.id, u.name, u.surname, p.kind,
-            (SELECT string_agg(DISTINCT e.name, '; ')
-               FROM sponsors sp JOIN enterprises e ON e.id = sp.enterprise_id
-              WHERE sp.user_id = p.id) AS enterprise,
+     SELECT u.id, u.name, u.surname, p.kind, ${PERSON_GROUPS_SQL},
             (SELECT jsonb_agg(jsonb_build_object('id', fi.id, 'label', fi.label) ORDER BY fi.id)
                FROM food_intolerances fi WHERE fi.id = ANY(p.food_intolerances)) AS labels,
             nullif(btrim(p.food_intolerance_notes), '') AS notes
@@ -376,7 +308,8 @@ export async function dietaryOverview(
       name: row.name,
       surname: row.surname,
       kind: row.kind,
-      enterprise: row.enterprise,
+      roles: row.roles,
+      enterprises: row.enterprises,
       intolerances,
       notes: row.notes,
     });

@@ -1,24 +1,30 @@
 "use client";
 
 import {
+  announcementDestinationProblem,
+  announcementDestinationText,
   emptyAnnouncementForm,
   type TargetingMode,
   targetingModeOf,
 } from "@hackos/shared/announcement-form";
-import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
+import { BellRingingIcon } from "@phosphor-icons/react/dist/csr/BellRinging";
+import { CalendarBlankIcon } from "@phosphor-icons/react/dist/csr/CalendarBlank";
+import { ForkKnifeIcon } from "@phosphor-icons/react/dist/csr/ForkKnife";
 import { MegaphoneIcon } from "@phosphor-icons/react/dist/csr/Megaphone";
+import { MonitorIcon } from "@phosphor-icons/react/dist/csr/Monitor";
+import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
+import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useState } from "react";
 import { DateTimeInput } from "@/components/common/datetime-input";
+import { BARE_FIELD, FieldError, Row, RowGroup, SwitchRow } from "@/components/common/form-rows";
 import { MultiSelect } from "@/components/common/multi-select";
-import { SectionCard } from "@/components/common/section-card";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
+import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -27,7 +33,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { getFoodIntolerances, useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -39,6 +44,8 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 const CHANNELS: NotificationChannel[] = ["in_app", "email", "push"];
+const LANGUAGES = ["es", "gl", "en"] as const;
+type ContentLanguage = (typeof LANGUAGES)[number];
 
 function channelLabel(channel: NotificationChannel, t: Translate): string {
   const map: Record<NotificationChannel, string> = {
@@ -53,7 +60,7 @@ export const EMPTY_ANNOUNCEMENT_FORM: AnnouncementInput = emptyAnnouncementForm(
 
 /**
  * Form modal for creating or editing announcements.
- * Handles trilingual content, scheduling, channel delivery, and recipient targeting.
+ * Laid out like the programme creator (H48, H50). Handles trilingual content, scheduling, channel delivery, and recipient targeting.
  * Must be used with a `key` prop that changes when the entity changes (create vs. edit with different IDs) to reset form state on remount.
  */
 export function AnnouncementFormModal({
@@ -92,7 +99,12 @@ export function AnnouncementFormModal({
   // only) on a deployment with no translation provider at all.
   const [translateAvailable, setTranslateAvailable] = useState(false);
   const [translating, setTranslating] = useState(false);
-  const [translationsOpen, setTranslationsOpen] = useState(false);
+  const [writingLanguage, setWritingLanguage] = useState<ContentLanguage>(() => {
+    const filled = LANGUAGES.filter((code) =>
+      code === "es" ? initial.title : initial.translations[code].title,
+    );
+    return filled.length === 0 || filled.includes(language) ? language : (filled[0] ?? language);
+  });
 
   // Check translation provider availability on mount (only once per session, not per entity)
   useEffect(() => {
@@ -126,51 +138,53 @@ export function AnnouncementFormModal({
     };
   }, [t]);
 
-  /**
-   * Staff can write the primary content in whichever of the three languages
-   * comes naturally, not just Spanish — this picks the first non-empty
-   * language as the source and fills every still-empty one from it. Never
-   * overwrites a field someone already typed into, in any language.
-   */
+  const content: Record<ContentLanguage, { title: string; body: string }> = {
+    es: { title: values.title, body: values.body },
+    gl: values.translations.gl,
+    en: values.translations.en,
+  };
+  const isComplete = (code: ContentLanguage) =>
+    Boolean(content[code].title.trim() && content[code].body.trim());
+  const translationSource = LANGUAGES.find(isComplete);
+  const translationTargets = LANGUAGES.filter((code) => !isComplete(code));
+  const filledLanguages = new Set<ContentLanguage>(
+    LANGUAGES.filter((code) => content[code].title.trim() || content[code].body.trim()),
+  );
+
+  function write(field: "title" | "body", value: string) {
+    setValues((v) => ({
+      ...v,
+      ...(writingLanguage === "es" ? { [field]: value } : {}),
+      translations: {
+        ...v.translations,
+        [writingLanguage]: { ...v.translations[writingLanguage], [field]: value },
+      },
+    }));
+  }
+
+  // Fills only the languages still empty, never a text someone typed.
   async function autoTranslate() {
-    const content: Record<"es" | "gl" | "en", { title: string; body: string }> = {
-      es: { title: values.title, body: values.body },
-      gl: values.translations.gl,
-      en: values.translations.en,
-    };
-    const isFilled = (language: "es" | "gl" | "en") =>
-      Boolean(content[language].title.trim() && content[language].body.trim());
-    const source = (["es", "gl", "en"] as const).find(isFilled);
-    const targets = (["es", "gl", "en"] as const).filter((language) => !isFilled(language));
-    if (!source || targets.length === 0) return;
+    if (!translationSource || translationTargets.length === 0) return;
     setTranslating(true);
     try {
       const { translations } = await notificationsApi.translateAnnouncement({
-        title: content[source].title,
-        body: content[source].body,
-        sourceLanguage: source,
-        targetLanguages: targets,
+        title: content[translationSource].title,
+        body: content[translationSource].body,
+        sourceLanguage: translationSource,
+        targetLanguages: translationTargets,
       });
-      setValues((v) => {
-        const nextTranslations = { ...v.translations, ...translations };
-        return {
-          ...v,
-          title: translations.es?.title ?? v.title,
-          body: translations.es?.body ?? v.body,
-          translations: nextTranslations,
-        };
-      });
+      setValues((v) => ({
+        ...v,
+        title: translations.es?.title ?? v.title,
+        body: translations.es?.body ?? v.body,
+        translations: { ...v.translations, ...translations },
+      }));
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotTranslate")), t("toastTranslate"));
     } finally {
       setTranslating(false);
     }
   }
-
-  const canAutoTranslate =
-    (Boolean(values.title.trim()) && Boolean(values.body.trim())) ||
-    (Boolean(values.translations.gl.title.trim()) && Boolean(values.translations.gl.body.trim())) ||
-    (Boolean(values.translations.en.title.trim()) && Boolean(values.translations.en.body.trim()));
 
   const invalidWindow =
     Boolean(values.publishAt) &&
@@ -179,6 +193,19 @@ export function AnnouncementFormModal({
       new Date(values.publishAt as string).getTime();
 
   const canTargetSpecific = values.screenPlacement === "none";
+  const destinationProblem = announcementDestinationProblem(values, targetingMode);
+
+  const destinationText = announcementDestinationText(
+    values,
+    targetingMode,
+    {
+      roles: roles.filter((role) => values.roleIds.includes(role.id)).map((role) => role.name),
+      intolerances: intolerances
+        .filter((intolerance) => values.intoleranceIds.includes(intolerance.id))
+        .map((intolerance) => pickText(intolerance.label, language)),
+    },
+    t,
+  );
 
   function setTargetingMode(mode: TargetingMode) {
     setTargetingModeState(mode);
@@ -227,6 +254,7 @@ export function AnnouncementFormModal({
   }
 
   async function submit() {
+    if (destinationProblem) return;
     const publishAt = values.publishAt ? fromDatetimeLocal(values.publishAt) : null;
     const expiresAt = values.expiresAt ? fromDatetimeLocal(values.expiresAt) : null;
     if ((values.publishAt && !publishAt) || (values.expiresAt && !expiresAt)) {
@@ -237,30 +265,23 @@ export function AnnouncementFormModal({
       document.getElementById("announcement-expires-at")?.focus();
       return;
     }
-    const languages = ["es", "gl", "en"] as const;
-    const completeLanguages = languages.filter((language) => {
-      const translation = values.translations[language];
+    const completeLanguages = LANGUAGES.filter((code) => {
+      const translation = values.translations[code];
       return Boolean(translation.title.trim() && translation.body.trim());
     });
-    const incompleteLanguage = languages.find((language) => {
-      const translation = values.translations[language];
+    const incompleteLanguage = LANGUAGES.find((code) => {
+      const translation = values.translations[code];
       const hasContent = Boolean(translation.title.trim() || translation.body.trim());
-      const isComplete = Boolean(translation.title.trim() && translation.body.trim());
-      return hasContent && !isComplete;
+      return hasContent && !(translation.title.trim() && translation.body.trim());
     });
     if (completeLanguages.length === 0 || incompleteLanguage) {
       setContentError(t("announcementTranslationsRequired"));
-      const firstInvalidLanguage = incompleteLanguage ?? languages[0];
-      const titleId =
-        firstInvalidLanguage === "es"
-          ? "announcement-title"
-          : `announcement-title-${firstInvalidLanguage}`;
-      const bodyId =
-        firstInvalidLanguage === "es"
-          ? "announcement-body"
-          : `announcement-body-${firstInvalidLanguage}`;
+      const invalid = incompleteLanguage ?? writingLanguage;
+      setWritingLanguage(invalid);
       document
-        .getElementById(!values.translations[firstInvalidLanguage].title.trim() ? titleId : bodyId)
+        .getElementById(
+          values.translations[invalid].title.trim() ? "announcement-body" : "announcement-title",
+        )
         ?.focus();
       return;
     }
@@ -290,290 +311,174 @@ export function AnnouncementFormModal({
   return (
     <SidePanelEditor
       size="wide"
+      openHeader
       open={open}
       onOpenChange={onOpenChange}
       title={title}
       icon={MegaphoneIcon}
       footer={
         <>
+          <p
+            aria-live="polite"
+            className={cn("w-full text-sm text-pretty", destinationProblem && "text-destructive")}
+          >
+            {destinationText}
+          </p>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
             {t("cancel")}
           </Button>
-          <SubmitButton pending={pending} onClick={submit} disabled={!values.title}>
+          <SubmitButton
+            pending={pending}
+            onClick={submit}
+            disabled={filledLanguages.size === 0 || Boolean(destinationProblem)}
+          >
             {submitLabel}
           </SubmitButton>
         </>
       }
     >
-      <div className="space-y-6">
-        <SectionCard variant="plain" title={t("announcementContentSection")}>
-          <div className="space-y-4">
-            <Field id="announcement-title" label={`${t("titleLabel")} · ${t("spanishTag")}`}>
-              <Input
-                id="announcement-title"
-                value={values.title}
-                onChange={(e) =>
-                  setValues((v) => ({
-                    ...v,
-                    title: e.target.value,
-                    translations: {
-                      ...v.translations,
-                      es: { ...v.translations.es, title: e.target.value },
-                    },
-                  }))
-                }
-                placeholder={t("dinnerReadyPlaceholder")}
-                aria-invalid={Boolean(contentError)}
-                aria-describedby={contentError ? "announcement-content-error" : undefined}
-              />
-            </Field>
-            <Field id="announcement-body" label={`${t("messageLabel")} · ${t("spanishTag")}`}>
+      <div className="space-y-5">
+        <RowGroup>
+          <div className="pr-2 pl-4">
+            <div className="flex items-center gap-2">
               <Textarea
-                id="announcement-body"
-                rows={4}
-                value={values.body}
-                onChange={(e) =>
-                  setValues((v) => ({
-                    ...v,
-                    body: e.target.value,
-                    translations: {
-                      ...v.translations,
-                      es: { ...v.translations.es, body: e.target.value },
-                    },
-                  }))
-                }
-                placeholder={t("headToMainHallPlaceholder")}
+                id="announcement-title"
+                rows={1}
+                lang={writingLanguage}
+                aria-label={t("titleLabel")}
                 aria-invalid={Boolean(contentError)}
                 aria-describedby={contentError ? "announcement-content-error" : undefined}
+                value={content[writingLanguage].title}
+                onChange={(e) => write("title", e.target.value.replace(/\n/g, " "))}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.preventDefault();
+                }}
+                placeholder={t("titleLabel")}
+                className={cn(
+                  BARE_FIELD,
+                  "min-h-0 min-w-0 flex-1 resize-none py-4 text-2xl font-bold md:text-2xl",
+                )}
               />
-            </Field>
-            <Collapsible open={translationsOpen} onOpenChange={setTranslationsOpen}>
-              <div className="flex w-full items-center justify-between gap-3 rounded-lg border px-4 py-3">
-                <CollapsibleTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="justify-start px-0 text-sm font-medium"
-                    aria-label={t("translationsAndSettings")}
-                  >
-                    <CaretDownIcon
-                      aria-hidden="true"
-                      className={cn(
-                        "size-4 transition-transform",
-                        translationsOpen && "rotate-180",
-                      )}
-                    />
-                    {t("translationsAndSettings")}
-                  </Button>
-                </CollapsibleTrigger>
-                {translateAvailable ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={translating || !canAutoTranslate}
-                    onClick={() => void autoTranslate()}
-                    loading={translating}
-                  >
-                    {t("translateAutomatically")}
-                  </Button>
-                ) : null}
-              </div>
-              <CollapsibleContent className="rounded-b-lg border border-t-0 px-4 pt-3 pb-4">
-                <div className="grid gap-4 md:grid-cols-2">
-                  {(["gl", "en"] as const).map((language) => (
-                    <div key={language} className="grid gap-3">
-                      <Field
-                        id={`announcement-title-${language}`}
-                        label={`${t("titleLabel")} · ${t(language === "gl" ? "galicianTag" : "englishTag")}`}
-                      >
-                        <Input
-                          id={`announcement-title-${language}`}
-                          value={values.translations[language].title}
-                          aria-invalid={Boolean(contentError)}
-                          aria-describedby={contentError ? "announcement-content-error" : undefined}
-                          onChange={(event) =>
-                            setValues((v) => ({
-                              ...v,
-                              translations: {
-                                ...v.translations,
-                                [language]: {
-                                  title: event.target.value,
-                                  body: v.translations[language].body,
-                                },
-                              },
-                            }))
-                          }
-                        />
-                      </Field>
-                      <Field
-                        id={`announcement-body-${language}`}
-                        label={`${t("messageLabel")} · ${t(language === "gl" ? "galicianTag" : "englishTag")}`}
-                      >
-                        <Textarea
-                          id={`announcement-body-${language}`}
-                          rows={3}
-                          value={values.translations[language].body}
-                          aria-invalid={Boolean(contentError)}
-                          aria-describedby={contentError ? "announcement-content-error" : undefined}
-                          onChange={(event) =>
-                            setValues((v) => ({
-                              ...v,
-                              translations: {
-                                ...v.translations,
-                                [language]: {
-                                  title: v.translations[language].title,
-                                  body: event.target.value,
-                                },
-                              },
-                            }))
-                          }
-                        />
-                      </Field>
-                    </div>
-                  ))}
-                </div>
-              </CollapsibleContent>
-            </Collapsible>
+              <WritingLanguageMenu
+                writing={writingLanguage}
+                onWriting={(code) => setWritingLanguage(code as ContentLanguage)}
+                filled={filledLanguages}
+                canTranslate={
+                  translateAvailable && Boolean(translationSource) && translationTargets.length > 0
+                }
+                translating={translating}
+                onTranslate={() => void autoTranslate()}
+              />
+            </div>
+          </div>
+          <div className="border-t px-4">
+            <Textarea
+              id="announcement-body"
+              rows={4}
+              lang={writingLanguage}
+              aria-label={t("messageLabel")}
+              aria-invalid={Boolean(contentError)}
+              aria-describedby={contentError ? "announcement-content-error" : undefined}
+              value={content[writingLanguage].body}
+              onChange={(e) => write("body", e.target.value)}
+              placeholder={t("messageLabel")}
+              className={cn(BARE_FIELD, "py-3")}
+            />
             {contentError && (
-              <p id="announcement-content-error" className="text-destructive text-sm" role="alert">
-                {contentError}
-              </p>
+              <FieldError id="announcement-content-error">{contentError}</FieldError>
             )}
           </div>
-        </SectionCard>
+        </RowGroup>
 
-        <SectionCard variant="plain" title={t("announcementDeliverySection")}>
-          <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-lg border p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <Label htmlFor="announcement-notify-users">{t("announcementNotifyUsers")}</Label>
-                  <Switch
-                    id="announcement-notify-users"
-                    checked={values.notifyUsers}
-                    onCheckedChange={(notifyUsers) => setValues((v) => ({ ...v, notifyUsers }))}
-                  />
-                </div>
-                <p className="text-muted-foreground mt-2 text-sm text-pretty">
-                  {t("announcementNotifyUsersHelp")}
-                </p>
-              </div>
-              <Field id="announcement-screen-placement" label={t("announcementScreenPlacement")}>
+        <RowGroup title={t("announcementDeliverySection")}>
+          <SwitchRow
+            id="announcement-notify-users"
+            icon={BellRingingIcon}
+            label={t("announcementNotifyUsers")}
+            checked={values.notifyUsers}
+            onCheckedChange={(notifyUsers) => setValues((v) => ({ ...v, notifyUsers }))}
+          />
+          {values.notifyUsers && (
+            <>
+              <Row icon={PaperPlaneTiltIcon} className="py-2">
+                <fieldset className="flex flex-wrap gap-4">
+                  <legend className="sr-only">{t("announcementChannelsLabel")}</legend>
+                  {CHANNELS.map((channel) => (
+                    <div key={channel} className="flex items-center gap-2">
+                      <Checkbox
+                        id={`announcement-channel-${channel}`}
+                        checked={values.channels.includes(channel)}
+                        onCheckedChange={(checked) => toggleChannel(channel, checked === true)}
+                      />
+                      <Label htmlFor={`announcement-channel-${channel}`} className="font-normal">
+                        {channelLabel(channel, t)}
+                      </Label>
+                    </div>
+                  ))}
+                </fieldset>
+              </Row>
+              <Row icon={UsersIcon} className="justify-between">
+                <Label htmlFor="announcement-targeting" className="font-normal">
+                  {t("announcementTargetingLabel")}
+                </Label>
                 <Select
-                  value={values.screenPlacement}
-                  onValueChange={(screenPlacement) => {
-                    // Screen-placed announcements can't target specific recipients (H50).
-                    if (screenPlacement !== "none" && targetingMode === "specific") {
-                      setTargetingModeState("everyone");
-                      setRecipients([]);
-                    }
-                    setValues((v) => ({
-                      ...v,
-                      screenPlacement: screenPlacement as AnnouncementInput["screenPlacement"],
-                      recipientUserIds: screenPlacement === "none" ? v.recipientUserIds : [],
-                    }));
-                  }}
+                  value={targetingMode}
+                  onValueChange={(mode) => setTargetingMode(mode as TargetingMode)}
                 >
-                  <SelectTrigger id="announcement-screen-placement" className="w-full">
+                  <SelectTrigger id="announcement-targeting" className={BARE_FIELD}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">{t("announcementPlacementNone")}</SelectItem>
-                    <SelectItem value="embedded">{t("announcementPlacementEmbedded")}</SelectItem>
-                    <SelectItem value="fullscreen">
-                      {t("announcementPlacementFullscreen")}
+                    <SelectItem value="everyone">{t("announcementTargetingEveryone")}</SelectItem>
+                    <SelectItem value="roles">{t("announcementTargetingRoles")}</SelectItem>
+                    <SelectItem value="specific" disabled={!canTargetSpecific}>
+                      {t("announcementTargetingSpecific")}
                     </SelectItem>
                   </SelectContent>
                 </Select>
-              </Field>
-            </div>
-
-            {values.notifyUsers && (
-              <>
-                <Field id="announcement-channels" label={t("announcementChannelsLabel")}>
-                  <div className="flex flex-wrap gap-4">
-                    {CHANNELS.map((channel) => (
-                      <div key={channel} className="flex items-center gap-2">
-                        <Checkbox
-                          id={`announcement-channel-${channel}`}
-                          checked={values.channels.includes(channel)}
-                          onCheckedChange={(checked) => toggleChannel(channel, checked === true)}
-                        />
-                        <Label htmlFor={`announcement-channel-${channel}`} className="font-normal">
-                          {channelLabel(channel, t)}
-                        </Label>
-                      </div>
-                    ))}
-                  </div>
-                </Field>
-
-                <Field id="announcement-targeting" label={t("announcementTargetingLabel")}>
-                  <Select
-                    value={targetingMode}
-                    onValueChange={(mode) => setTargetingMode(mode as TargetingMode)}
-                  >
-                    <SelectTrigger id="announcement-targeting" className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="everyone">{t("announcementTargetingEveryone")}</SelectItem>
-                      <SelectItem value="roles">{t("announcementTargetingRoles")}</SelectItem>
-                      <SelectItem value="specific" disabled={!canTargetSpecific}>
-                        {t("announcementTargetingSpecific")}
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                  {!canTargetSpecific && (
-                    <p className="text-muted-foreground text-sm text-pretty">
-                      {t("announcementScreenTargetingDisabledHint")}
-                    </p>
-                  )}
-                </Field>
-
-                {targetingMode === "roles" && (
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <Field id="announcement-role-picker" label={t("announcementRolesLabel")}>
-                      <MultiSelect
-                        id="announcement-role-picker"
-                        options={roles.map((role) => ({
-                          value: String(role.id),
-                          label: role.name,
-                        }))}
-                        value={values.roleIds.map(String)}
-                        onChange={(roleIds) =>
-                          setValues((v) => ({ ...v, roleIds: roleIds.map(Number) }))
-                        }
-                        placeholder={t("announcementRolesPlaceholder")}
-                        searchPlaceholder={t("searchRoles")}
-                        emptyText={t("noRoles")}
-                        inDialog
-                        maxVisibleBadges={2}
-                      />
-                    </Field>
-                    <Field id="announcement-intolerance-picker" label={t("foodIntolerances")}>
-                      <MultiSelect
-                        id="announcement-intolerance-picker"
-                        options={intolerances.map((intolerance) => ({
-                          value: String(intolerance.id),
-                          label: pickText(intolerance.label, language) || String(intolerance.id),
-                        }))}
-                        value={values.intoleranceIds.map(String)}
-                        onChange={(intoleranceIds) =>
-                          setValues((v) => ({ ...v, intoleranceIds: intoleranceIds.map(Number) }))
-                        }
-                        placeholder={t("selectIntolerances")}
-                        searchPlaceholder={t("searchIntolerances")}
-                        emptyText={t("noIntolerances")}
-                        inDialog
-                        maxVisibleBadges={2}
-                      />
-                    </Field>
-                  </div>
-                )}
-
-                {targetingMode === "specific" && (
-                  <div className="space-y-3">
+              </Row>
+              {targetingMode === "roles" && (
+                <>
+                  <Row icon={UsersIcon} className="py-2">
+                    <MultiSelect
+                      id="announcement-role-picker"
+                      aria-label={t("announcementRolesLabel")}
+                      options={roles.map((role) => ({ value: String(role.id), label: role.name }))}
+                      value={values.roleIds.map(String)}
+                      onChange={(roleIds) =>
+                        setValues((v) => ({ ...v, roleIds: roleIds.map(Number) }))
+                      }
+                      placeholder={t("announcementRolesPlaceholder")}
+                      searchPlaceholder={t("searchRoles")}
+                      emptyText={t("noRoles")}
+                      inDialog
+                      maxVisibleBadges={2}
+                    />
+                  </Row>
+                  <Row icon={ForkKnifeIcon} className="py-2">
+                    <MultiSelect
+                      id="announcement-intolerance-picker"
+                      aria-label={t("foodIntolerances")}
+                      options={intolerances.map((intolerance) => ({
+                        value: String(intolerance.id),
+                        label: pickText(intolerance.label, language) || String(intolerance.id),
+                      }))}
+                      value={values.intoleranceIds.map(String)}
+                      onChange={(intoleranceIds) =>
+                        setValues((v) => ({ ...v, intoleranceIds: intoleranceIds.map(Number) }))
+                      }
+                      placeholder={t("selectIntolerances")}
+                      searchPlaceholder={t("searchIntolerances")}
+                      emptyText={t("noIntolerances")}
+                      inDialog
+                      maxVisibleBadges={2}
+                    />
+                  </Row>
+                </>
+              )}
+              {targetingMode === "specific" && (
+                <Row icon={UsersIcon} className="py-2">
+                  <div className="min-w-0 flex-1 space-y-2">
                     <UserPicker
                       id="announcement-recipient-picker"
                       value=""
@@ -593,7 +498,7 @@ export function AnnouncementFormModal({
                         {recipients.map((user) => (
                           <li
                             key={user.id}
-                            className="flex items-center justify-between gap-2 py-2"
+                            className="flex items-center justify-between gap-2 py-1"
                           >
                             <span className="text-sm">
                               {[user.name, user.surname].filter(Boolean).join(" ").trim() ||
@@ -613,32 +518,79 @@ export function AnnouncementFormModal({
                       </ul>
                     )}
                   </div>
-                )}
-              </>
-            )}
-          </div>
-        </SectionCard>
-
-        <SectionCard variant="plain" title={t("announcementPublicationSection")}>
-          <div className="grid gap-5">
-            <Field
-              id="announcement-publish-at"
-              label={
-                values.screenPlacement === "none" ? t("announcementSendAtLabel") : t("visibleFrom")
-              }
+                </Row>
+              )}
+            </>
+          )}
+          <Row icon={MonitorIcon} className="justify-between">
+            <Label htmlFor="announcement-screen-placement" className="font-normal">
+              {t("announcementScreenPlacement")}
+            </Label>
+            <Select
+              value={values.screenPlacement}
+              onValueChange={(screenPlacement) => {
+                // Screen-placed announcements can't target specific recipients (H50).
+                if (screenPlacement !== "none" && targetingMode === "specific") {
+                  setTargetingModeState("everyone");
+                  setRecipients([]);
+                }
+                setValues((v) => ({
+                  ...v,
+                  screenPlacement: screenPlacement as AnnouncementInput["screenPlacement"],
+                  recipientUserIds: screenPlacement === "none" ? v.recipientUserIds : [],
+                }));
+              }}
             >
+              <SelectTrigger id="announcement-screen-placement" className={BARE_FIELD}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">{t("announcementPlacementNone")}</SelectItem>
+                <SelectItem value="embedded">{t("announcementPlacementEmbedded")}</SelectItem>
+                <SelectItem value="fullscreen">{t("announcementPlacementFullscreen")}</SelectItem>
+              </SelectContent>
+            </Select>
+          </Row>
+        </RowGroup>
+        {values.notifyUsers && !canTargetSpecific && (
+          <p className="text-muted-foreground px-4 text-xs text-pretty">
+            {t("announcementScreenTargetingDisabledHint")}
+          </p>
+        )}
+
+        <RowGroup title={t("announcementPublicationSection")}>
+          <Row
+            icon={CalendarBlankIcon}
+            className="flex-wrap items-start justify-between gap-y-1 py-2"
+          >
+            <Label
+              htmlFor="announcement-publish-at"
+              className="flex min-h-9 items-center font-normal"
+            >
+              {values.screenPlacement === "none" ? t("announcementSendAtLabel") : t("visibleFrom")}
+            </Label>
+            <div className="w-full sm:w-80">
               <DateTimeInput
                 id="announcement-publish-at"
                 value={values.publishAt ?? ""}
                 onChange={(publishAt) => setValues((v) => ({ ...v, publishAt: publishAt || null }))}
                 nullOption={{ label: t("immediatelyLabel") }}
+                className="bg-muted border-0 shadow-none"
               />
-              <p className="text-muted-foreground text-sm text-pretty">
-                {t("publishDestinationsHint", { timezone: getTimeZoneLabel() })}
-              </p>
-            </Field>
-            {values.screenPlacement !== "none" ? (
-              <Field id="announcement-expires-at" label={t("visibleUntil")}>
+            </div>
+          </Row>
+          {values.screenPlacement !== "none" && (
+            <Row
+              icon={CalendarBlankIcon}
+              className="flex-wrap items-start justify-between gap-y-1 py-2"
+            >
+              <Label
+                htmlFor="announcement-expires-at"
+                className="flex min-h-9 items-center font-normal"
+              >
+                {t("visibleUntil")}
+              </Label>
+              <div className="w-full sm:w-80">
                 <DateTimeInput
                   id="announcement-expires-at"
                   value={values.expiresAt ?? ""}
@@ -646,30 +598,17 @@ export function AnnouncementFormModal({
                     setValues((v) => ({ ...v, expiresAt: expiresAt || null }))
                   }
                   nullOption={{ label: t("noEnd") }}
+                  className="bg-muted border-0 shadow-none"
                 />
-              </Field>
-            ) : (
-              <p className="text-muted-foreground self-end text-sm text-pretty">
-                {t("announcementNotifyOnlyHint")}
-              </p>
-            )}
-          </div>
-          {invalidWindow && (
-            <p className="text-destructive mt-4 text-sm" role="alert">
-              {t("endTimeAfterStart")}
-            </p>
+              </div>
+            </Row>
           )}
-        </SectionCard>
+        </RowGroup>
+        <p className="text-muted-foreground px-4 text-xs text-pretty">
+          {t("publishDestinationsHint", { timezone: getTimeZoneLabel() })}
+        </p>
+        {invalidWindow && <FieldError>{t("endTimeAfterStart")}</FieldError>}
       </div>
     </SidePanelEditor>
-  );
-}
-
-function Field({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
-      {children}
-    </div>
   );
 }

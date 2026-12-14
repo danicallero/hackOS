@@ -21,6 +21,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { type MentorProfile, readMentorProfile, saveMentorProfile } from "@/lib/mentor-profile";
 import type { SaveState } from "@/lib/save-state";
+import { expireServerStatePrefix } from "@/lib/server-state";
 import { useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
 
@@ -131,7 +132,12 @@ export function MentorProfileEditor({
       ]);
       if (!saved) throw new Error("mentor profile missing");
       profile.mutate(saved);
-      if (savedHelper) own.mutate(savedHelper);
+      if (savedHelper) {
+        own.mutate(savedHelper);
+        // H66: what each request offers this person depends on their published profile.
+        expireServerStatePrefix(["helpdesk", "home"]);
+        expireServerStatePrefix(["helpdesk", "request"]);
+      }
       setPublished(null);
       setTopics(null);
       setChallengeIds(null);

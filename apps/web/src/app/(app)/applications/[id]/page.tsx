@@ -28,6 +28,7 @@ import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
 import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
+import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -43,6 +44,7 @@ import { Spinner } from "@/components/common/spinner";
 import { StatusBadge } from "@/components/common/status-badge";
 import { TabBar } from "@/components/common/tab-bar";
 import { QuestionsCard } from "@/components/forms/questions-card";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -50,7 +52,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import {
   confirmDiscardUnsavedChanges,
@@ -147,8 +148,9 @@ export default function ApplicationDetailPage() {
   const [responsesReload, setResponsesReload] = useState(0);
   const [sendTarget, setSendTarget] = useState<{
     wave: number;
-    canSend: boolean;
+    count: number;
     waves: number[];
+    numbered: boolean;
   } | null>(null);
 
   // The builder (Form settings + Questions) is the only tab with local
@@ -192,6 +194,26 @@ export default function ApplicationDetailPage() {
     }
     setTab(next);
   }
+
+  async function newDecisionWave(activeWave: number) {
+    try {
+      await api.post(
+        `/api/applications/${id}/decision-waves`,
+        { active_wave: activeWave },
+        { headers: { "Idempotency-Key": crypto.randomUUID() } },
+      );
+    } catch (err) {
+      toast.error(apiErrorText(err, t, t("decisionWaveCreateFailed")), t("newDecisionWave"));
+    } finally {
+      setResponsesReload((n) => n + 1);
+    }
+  }
+
+  const sendLabel =
+    sendTarget &&
+    (sendTarget.numbered
+      ? t("sendDecisionWaveCount", { wave: sendTarget.wave, total: sendTarget.count })
+      : t("sendDecisionsCount", { total: sendTarget.count }));
 
   if (Number.isFinite(id) && formLoading && !form) {
     return (
@@ -287,27 +309,34 @@ export default function ApplicationDetailPage() {
                         {t("duplicatesTab")}
                       </DropdownMenuItem>
                     )}
+                    {canDecide && tab === "outbox" && sendTarget && !sendTarget.numbered && (
+                      <DropdownMenuItem onSelect={() => void newDecisionWave(sendTarget.wave)}>
+                        <PlusIcon aria-hidden="true" />
+                        {t("newDecisionWave")}
+                      </DropdownMenuItem>
+                    )}
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
-              {canDecide && tab === "outbox" && sendTarget && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span>
-                      <IconButton
-                        label={t("sendDecisionWave", { wave: sendTarget.wave })}
-                        variant="outline"
-                        disabled={!sendTarget.canSend}
-                        onClick={() => setSendOpen(true)}
-                      >
-                        <PaperPlaneTiltIcon aria-hidden="true" />
-                      </IconButton>
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    {t("sendDecisionWave", { wave: sendTarget.wave })}
-                  </TooltipContent>
-                </Tooltip>
+              {canDecide && tab === "outbox" && sendTarget && sendLabel && (
+                <>
+                  <Button
+                    className="hidden sm:inline-flex"
+                    disabled={sendTarget.count === 0}
+                    onClick={() => setSendOpen(true)}
+                  >
+                    <PaperPlaneTiltIcon aria-hidden="true" />
+                    {sendLabel}
+                  </Button>
+                  <IconButton
+                    className="sm:hidden"
+                    label={sendLabel}
+                    disabled={sendTarget.count === 0}
+                    onClick={() => setSendOpen(true)}
+                  >
+                    <PaperPlaneTiltIcon aria-hidden="true" />
+                  </IconButton>
+                </>
               )}
             </>
           ) : undefined
@@ -331,6 +360,7 @@ export default function ApplicationDetailPage() {
           id={id}
           wave={sendTarget.wave}
           waves={sendTarget.waves}
+          numbered={sendTarget.numbered}
           open={sendOpen}
           onOpenChange={setSendOpen}
           onSent={() => {

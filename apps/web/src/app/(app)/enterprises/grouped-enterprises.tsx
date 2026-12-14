@@ -5,18 +5,21 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import { createContext, useContext, useMemo } from "react";
 import { type Column, DataTable } from "@/components/common/data-table";
-import { DragHandle } from "@/components/common/drag-handle";
+import { DragHandle, SortableItem } from "@/components/common/drag-handle";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { TableRow } from "@/components/ui/table";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { type Enterprise, groupEnterprises } from "./shared";
+import {
+  ENTERPRISE_GRID,
+  ENTERPRISE_TABLE_CLASS,
+  EnterpriseMobileRow,
+  EnterpriseRowActions,
+} from "./enterprise-columns";
+import { type Enterprise, GROUP_PREFIX, groupEnterprises, moveEnterprise } from "./shared";
 
 type DragBindings = Pick<ReturnType<typeof useSortable>, "attributes" | "listeners">;
 const DragBindingsContext = createContext<DragBindings | null>(null);
-
-const GROUP_PREFIX = "group:";
-const NEW_GROUP = `${GROUP_PREFIX}new`;
 
 function SortableEnterpriseRow({
   id,
@@ -82,48 +85,37 @@ function DropSection({
 /** H45: one table per priority, same columns as the list; drag a row to reorder it or into another priority. */
 export function GroupedEnterprises({
   enterprises,
+  visible,
   columns,
   busy,
   onMove,
+  onVisibility,
 }: {
   enterprises: Enterprise[];
+  /** The ones the search and filters leave on screen. */
+  visible: Enterprise[];
   columns: Column<Enterprise>[];
   busy: boolean;
-  /** Final order of the target priority tier (`priority` undefined keeps the tier's own priority). */
   onMove: (ids: number[], priority: number) => void;
+  onVisibility: (enterprise: Enterprise, visible: boolean) => void;
 }) {
   const { t } = useLocale();
-  const groups = useMemo(() => groupEnterprises(enterprises), [enterprises]);
+  const groups = useMemo(() => groupEnterprises(visible), [visible]);
   const sensors = useSortableSensors();
   const tableColumns = useMemo(
-    () => columns.filter((column) => column.id !== "priority"),
+    // Rows keep their manual order, so these tables do not sort.
+    () =>
+      columns
+        .filter((column) => column.id !== "priority")
+        .map((column) => ({ ...column, sortValue: undefined })),
     [columns],
   );
-  const nextPriority = Math.max(0, ...groups.map((g) => g.priority ?? 0)) + 1;
+  const nextPriority = Math.max(0, ...enterprises.map((e) => e.priority ?? 0)) + 1;
 
   function handleDragEnd({ active, over }: DragEndEvent) {
     if (!over || busy || active.id === over.id) return;
-    const activeId = Number(active.id);
-    const source = groups.find((g) => g.items.some((e) => e.id === activeId));
-    if (!source) return;
-    const overId = String(over.id);
-    let target = source;
-    let index: number;
-    if (overId.startsWith(GROUP_PREFIX)) {
-      const priority =
-        overId === NEW_GROUP ? nextPriority : Number(overId.slice(GROUP_PREFIX.length));
-      target = groups.find((g) => g.priority === priority) ?? { priority, items: [] };
-      index = target.items.length;
-    } else {
-      const found = groups.find((g) => g.items.some((e) => String(e.id) === overId));
-      if (!found) return;
-      target = found;
-      index = found.items.findIndex((e) => String(e.id) === overId);
-    }
-    if (target.priority == null) return;
-    const ids = target.items.map((e) => e.id).filter((id) => id !== activeId);
-    ids.splice(index, 0, activeId);
-    onMove(ids, target.priority);
+    const move = moveEnterprise(enterprises, Number(active.id), String(over.id));
+    if (move) onMove(move.ids, move.priority);
   }
 
   return (
@@ -144,12 +136,34 @@ export function GroupedEnterprises({
               strategy={verticalListSortingStrategy}
             >
               <DataTable
+                grid={ENTERPRISE_GRID}
+                tableClassName={ENTERPRISE_TABLE_CLASS}
                 columns={tableColumns}
                 data={group.items}
                 getRowId={(e) => String(e.id)}
-                getRowHref={(e) => `/enterprises/${e.id}`}
-                getRowLabel={(e) => e.name}
-                rowControl={{ width: "w-12", cell: (e) => <RowHandle name={e.name} /> }}
+                rowControl={{
+                  width: "w-36",
+                  cell: (e) => (
+                    <div className="flex items-center justify-end gap-1">
+                      <EnterpriseRowActions enterprise={e} onVisibility={onVisibility} />
+                      <RowHandle name={e.name} />
+                    </div>
+                  ),
+                }}
+                renderMobileRow={(e) => (
+                  <SortableItem id={String(e.id)}>
+                    {(drag) => (
+                      <EnterpriseMobileRow
+                        enterprise={e}
+                        showPriority={false}
+                        onVisibility={onVisibility}
+                        dragHandle={
+                          <DragHandle {...drag} label={t("dragToReorderAria", { name: e.name })} />
+                        }
+                      />
+                    )}
+                  </SortableItem>
+                )}
                 renderRow={(e, props, cells) => (
                   <SortableEnterpriseRow key={e.id} id={String(e.id)} props={props}>
                     {cells}
@@ -159,7 +173,10 @@ export function GroupedEnterprises({
             </SortableContext>
           </DropSection>
         ))}
-        <DropSection id={NEW_GROUP} title={t("newPriorityGroup", { priority: nextPriority })}>
+        <DropSection
+          id={`${GROUP_PREFIX}${nextPriority}`}
+          title={t("newPriorityGroup", { priority: nextPriority })}
+        >
           <div className="h-12 rounded-lg border border-dashed" />
         </DropSection>
       </div>

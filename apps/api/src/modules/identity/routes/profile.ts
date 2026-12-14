@@ -599,6 +599,9 @@ export function registerProfileRoutes(app: FastifyInstance): void {
             // the single-priority `role` above can't represent on its own.
             isEnterpriseJudge: z.boolean(),
             isSponsorRep: z.boolean(),
+            // H73: the company of a representative of exactly one; its page
+            // is their "My company" destination.
+            soleSponsorEnterpriseId: z.number().int().nullable(),
             // An active, non-anonymized account with any assigned, non-deleted
             // role whose eventAccess=true — drives ticket/wallet exposure and
             // mobile-app entry.

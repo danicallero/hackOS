@@ -10,6 +10,11 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 } as unknown as typeof ResizeObserver;
 
+window.matchMedia = vi.fn().mockReturnValue({
+  matches: false,
+  addEventListener: vi.fn(),
+  removeEventListener: vi.fn(),
+});
 const stream = vi.hoisted(() => ({ onEvent: undefined as undefined | ((e: unknown) => void) }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
@@ -24,11 +29,16 @@ vi.mock("@/lib/i18n", () => {
   };
 });
 vi.mock("@/lib/session", () => ({
-  useSessionContext: () => ({ canAny: () => true, me: { isSponsorRep: false } }),
+  useMe: () => ({ id: 1 }),
+  // A queue admin: sees every challenge, without the sponsor page settings (H71).
+  useSessionContext: () => ({
+    canAny: (...capabilities: string[]) => capabilities.includes("queue:admin"),
+    me: { isSponsorRep: false },
+  }),
 }));
 vi.mock("@/hooks/use-event-source", () => ({
-  useEventSource: (_scope: string, opts: { onEvent: (e: unknown) => void }) => {
-    stream.onEvent = opts.onEvent;
+  useEventSource: (_scope: string, opts: { enabled?: boolean; onEvent: (e: unknown) => void }) => {
+    if (opts.enabled !== false) stream.onEvent = opts.onEvent;
     return { connected: true };
   },
 }));
@@ -49,7 +59,7 @@ vi.mock("@/lib/api", () => ({
 
 import { ApiError, api } from "@/lib/api";
 import { resetServerStateForTests } from "@/lib/server-state";
-import ChallengesPage from "./page";
+import { ChallengesSheet } from "./challenges-sheet";
 
 const challenge = (id: number) => ({
   id,
@@ -58,16 +68,20 @@ const challenge = (id: number) => ({
   criteria: "",
   visibility: "visible",
   available_from: null,
-  enterprise_name: null,
+  enterprise_name: "Example",
+  enterprise_id: 1,
 });
 
-describe("ChallengesPage background refresh (#1012)", () => {
+/** The challenge list reads in order; the company list is always available. */
+const list = vi.fn();
+
+describe("challenges sheet background refresh (#1012)", () => {
   let container: HTMLDivElement;
   let root: Root;
 
   async function render() {
     await act(async () => {
-      root.render(<ChallengesPage />);
+      root.render(<ChallengesSheet scope="all" />);
     });
   }
   async function refresh() {
@@ -84,6 +98,10 @@ describe("ChallengesPage background refresh (#1012)", () => {
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
+    list.mockReset();
+    vi.mocked(api.get).mockImplementation((path: string) =>
+      path === "/api/enterprises" ? Promise.resolve({ enterprises: [] }) : list(),
+    );
   });
 
   afterEach(() => {
@@ -92,41 +110,32 @@ describe("ChallengesPage background refresh (#1012)", () => {
     vi.mocked(api.get).mockReset();
   });
 
-  it("keeps the list and selection and marks it stale when a refresh gets a 429", async () => {
-    vi.mocked(api.get).mockResolvedValueOnce({ challenges: [challenge(1), challenge(2)] });
+  it("keeps the list and marks it stale when a refresh gets a 429", async () => {
+    list.mockResolvedValueOnce({ challenges: [challenge(1), challenge(2)] });
     await render();
     expect(container.textContent).toContain("Challenge 1");
 
-    const boxes = container.querySelectorAll<HTMLElement>('[role="checkbox"]');
-    await act(async () => boxes[1]?.click());
-    expect(container.textContent).toContain("selectedCount");
-
-    vi.mocked(api.get).mockRejectedValueOnce(new ApiError(429, "rate_limited", "Slow down"));
+    list.mockRejectedValueOnce(new ApiError(429, "rate_limited", "Slow down"));
     await refresh();
 
     expect(container.textContent).toContain("Challenge 1");
     expect(container.textContent).toContain("Challenge 2");
-    expect(container.textContent).toContain("selectedCount");
     expect(container.textContent).toContain("staleDataNotice");
     expect(container.textContent).not.toContain("Slow down");
   });
 
-  it("keeps the selection across a successful refresh and drops deleted rows", async () => {
-    vi.mocked(api.get).mockResolvedValueOnce({ challenges: [challenge(1), challenge(2)] });
+  it("drops deleted rows on a successful refresh", async () => {
+    list.mockResolvedValueOnce({ challenges: [challenge(1), challenge(2)] });
     await render();
-    const boxes = container.querySelectorAll<HTMLElement>('[role="checkbox"]');
-    await act(async () => boxes[1]?.click());
-    await act(async () => boxes[2]?.click());
 
-    vi.mocked(api.get).mockResolvedValueOnce({ challenges: [challenge(1)] });
+    list.mockResolvedValueOnce({ challenges: [challenge(1)] });
     await refresh();
 
     expect(container.textContent).not.toContain("Challenge 2");
-    expect(container.textContent).toContain("selectedCount");
   });
 
   it("shows the error only when the first load fails", async () => {
-    vi.mocked(api.get).mockRejectedValueOnce(new ApiError(429, "rate_limited", "Slow down"));
+    list.mockRejectedValueOnce(new ApiError(429, "rate_limited", "Slow down"));
     await render();
     expect(container.textContent).toContain("apiErrorRateLimited");
     expect(container.textContent).not.toContain("staleDataNotice");

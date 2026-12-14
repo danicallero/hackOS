@@ -144,7 +144,8 @@ export function useReviewAutosave(
     responseId: draftResponseId,
     score,
     notes,
-    saveState,
+    // H13: until the caller reseeds, the state still describes the previous applicant.
+    saveState: draftResponseId === responseId ? saveState : "saved",
     isDirty: () => draftRef.current.dirty,
     setScore: (value: number | null) => edit({ score: value, notes }),
     setNotes: (value: string) => edit({ score, notes: value }),

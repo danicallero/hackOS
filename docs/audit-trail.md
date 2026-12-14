@@ -62,6 +62,8 @@ Actor search includes initiating users and ignores case and accents when matchin
 account names and email addresses. Relationships needed for subject erasure remain
 internal IDs; private content is not needed to locate those relationships.
 
+Merchandising changes use the localized merchandising and instructions subjects. Item text and observations remain private in audit snapshots; the separate version history stores the full company-scoped record for H74. Challenge restores use the challenge subject and record the actor, entity and before/after content in the same transaction as the restored snapshot.
+
 ## Related actions and editing noise
 
 Each request receives a server-generated UUID. Audit entries share that

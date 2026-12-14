@@ -1,0 +1,327 @@
+import userEvent from "@testing-library/user-event";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "@/lib/api";
+
+vi.mock("@/lib/session", () => ({ useMe: () => ({ isSponsorRep: true }), useCan: () => false }));
+vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key, language: "en" }) }));
+vi.mock("@/lib/api", () => {
+  class ApiError extends Error {
+    constructor(
+      public status: number,
+      public code: string,
+      message: string,
+    ) {
+      super(message);
+    }
+  }
+  return {
+    api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() },
+    ApiError,
+  };
+});
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), prefetch: vi.fn() }) }));
+vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
+vi.mock("@/lib/viewed-edition", () => ({ subscribeViewedEdition: () => () => {} }));
+vi.mock("@/components/common/page-header", () => ({
+  PageHeader: ({
+    title,
+    primaryAction,
+    secondaryActions,
+  }: {
+    title: string;
+    primaryAction: React.ReactNode;
+    secondaryActions?: React.ReactNode;
+  }) => (
+    <header>
+      <h1>{title}</h1>
+      {secondaryActions}
+      {primaryAction}
+    </header>
+  ),
+}));
+
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
+  true;
+let root: Root;
+let container: HTMLDivElement;
+beforeEach(() => {
+  vi.resetAllMocks();
+  // Persisted filters/sort/page live in web storage; a leftover value would leak
+  // into the next test's rows.
+  window.sessionStorage.clear();
+  vi.mocked(api.get).mockImplementation((async (path: string) =>
+    path === "/api/sponsor-pages/merch"
+      ? { body: { en: "Bring items", es: "", gl: "" }, shared: false }
+      : path.endsWith("instructions")
+        ? { body: { en: "Bring items", es: "", gl: "" } }
+        : path.includes("/versions")
+          ? {
+              total: 1,
+              versions: [
+                {
+                  id: 11,
+                  merchId: 7,
+                  enterpriseId: 1,
+                  action: "deleted",
+                  snapshot: { item: "Deleted Tote", location: "totebag", observations: "" },
+                  previousSnapshot: null,
+                  createdAt: "2026-12-13T10:00:00.000Z",
+                  name: "Pat",
+                  surname: "Rep",
+                  restorable: true,
+                },
+              ],
+            }
+          : {
+              enterprises: [{ id: 1, name: "Example" }],
+              items: [
+                { id: 4, enterpriseId: 1, item: "Pins", location: "stand", observations: "Box" },
+              ],
+            }) as typeof api.get);
+  vi.mocked(api.post).mockResolvedValue({});
+  vi.mocked(api.put).mockResolvedValue({});
+  vi.mocked(api.delete).mockResolvedValue(undefined);
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+afterEach(() => {
+  if (root) act(() => root.unmount());
+  container?.remove();
+});
+
+async function renderPage() {
+  const { MerchSheet } = await import("./merch-sheet");
+  const { PageHeader } = await import("@/components/common/page-header");
+  await act(async () => {
+    root.render(
+      <MerchSheet
+        scope="all"
+        header={(actions) => <PageHeader title="sponsorMerch" secondaryActions={actions} />}
+      />,
+    );
+  });
+}
+
+const buttons = () => [...document.querySelectorAll("button")];
+
+async function click(target: string | Element) {
+  const element =
+    typeof target === "string"
+      ? (buttons().find((candidate) => candidate.textContent === target) ??
+        buttons().find((candidate) => candidate.getAttribute("aria-label")?.startsWith(target))!)
+      : target;
+  const user = userEvent.setup();
+  await act(async () => {
+    await user.click(element);
+  });
+}
+
+async function type(target: string, text: string) {
+  const user = userEvent.setup();
+  const field = document.querySelector<HTMLElement>(target)!;
+  await act(async () => {
+    await user.type(field, text);
+    // Enter hands focus back to the cell on the next frame.
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  });
+}
+
+function twoCompanies() {
+  vi.mocked(api.get).mockImplementation((async (path: string) =>
+    path === "/api/sponsor-pages/merch"
+      ? { body: { en: "Bring items", es: "", gl: "" }, shared: false }
+      : {
+          enterprises: [
+            { id: 2, name: "Globex" },
+            { id: 1, name: "Acme" },
+          ],
+          items: [
+            { id: 4, enterpriseId: 1, item: "Pins", location: "stand", observations: "" },
+            { id: 5, enterpriseId: 2, item: "Mugs", location: "totebag", observations: "" },
+          ],
+        }) as typeof api.get);
+}
+
+describe("sponsor merchandising page", () => {
+  it("adds a row inline for a single-company rep", async () => {
+    await renderPage();
+    expect(container.textContent).toContain("Example");
+    await click("sponsorPageInstructions");
+    expect(document.body.textContent).toContain("Bring items");
+    await act(async () => {
+      await userEvent.setup().keyboard("{Escape}");
+    });
+    await click("merchAdd");
+    await type("#merch-draft-item", "Stickers{Enter}");
+    expect(api.post).toHaveBeenCalledWith("/api/enterprises/1/merch", {
+      location: "totebag",
+      item: "Stickers",
+      observations: "",
+    });
+    expect(document.querySelector("#merch-draft-item")).toBeNull();
+  });
+  it("saves or cancels a new row with the icons at its end", async () => {
+    await renderPage();
+    await click("merchAdd");
+    const save = () => document.querySelector<HTMLButtonElement>('tbody [aria-label="save"]');
+    expect(save()?.disabled).toBe(true);
+    await click(document.querySelector('tbody [aria-label="cancel"]')!);
+    expect(document.querySelector("#merch-draft-item")).toBeNull();
+    await click("merchAdd");
+    await type("#merch-draft-item", "Stickers");
+    await click(save()!);
+    expect(api.post).toHaveBeenCalledWith("/api/enterprises/1/merch", {
+      location: "totebag",
+      item: "Stickers",
+      observations: "",
+    });
+    await click("merchAdd");
+    await type("#merch-draft-item", "{Escape}");
+    expect(document.querySelector("#merch-draft-item")).toBeNull();
+  });
+  it("lists rows grouped in the company order the server sends", async () => {
+    twoCompanies();
+    await renderPage();
+    const items = [...container.querySelectorAll('[data-merch-column="item"]')];
+    expect(items.map((cell) => cell.textContent)).toEqual(["Mugs", "Pins"]);
+  });
+  it("shows another company's row without write controls when sharing is enabled", async () => {
+    vi.mocked(api.get).mockImplementation((async (path: string) =>
+      path === "/api/sponsor-pages/merch"
+        ? { body: { en: "Bring items", es: "", gl: "" }, shared: true }
+        : {
+            enterprises: [{ id: 1, name: "Example" }],
+            items: [
+              {
+                id: 9,
+                enterpriseId: 2,
+                enterpriseName: "Rival",
+                item: "Mugs",
+                location: "stand",
+                observations: "",
+              },
+            ],
+          }) as typeof api.get);
+    await renderPage();
+    expect(container.textContent).toContain("Rival");
+    expect(container.textContent).toContain("Mugs");
+    expect(container.querySelector('[aria-label="merchDeleteNamed"]')).toBeNull();
+    expect(container.querySelector('[data-slot="editable-cell-trigger"]')).toBeNull();
+  });
+  it("opens a draft under the company it was inserted into", async () => {
+    twoCompanies();
+    await renderPage();
+    const inserts = container.querySelectorAll('[aria-label="merchAddFor"]');
+    await click(inserts[0]!);
+    await type("#merch-draft-item", "Caps{Enter}");
+    expect(api.post).toHaveBeenCalledWith("/api/enterprises/2/merch", {
+      location: "totebag",
+      item: "Caps",
+      observations: "",
+    });
+  });
+  it("saves only the edited cell", async () => {
+    vi.mocked(api.patch).mockResolvedValue({ item: "Badges" });
+    await renderPage();
+    await click("editScheduleFieldAria: Pins");
+    await type('textarea[aria-label="merchItem"]', "{Control>}a{/Control}Badges{Enter}");
+    expect(api.patch).toHaveBeenCalledWith("/api/enterprises/1/merch/4", { item: "Badges" });
+    expect(container.textContent).toContain("Badges");
+  });
+  it("does not save an emptied item or an unchanged note", async () => {
+    await renderPage();
+    await click("editScheduleFieldAria: Pins");
+    await type('textarea[aria-label="merchItem"]', "{Control>}a{/Control}{Backspace}{Enter}");
+    await click("editScheduleFieldAria: Box");
+    await type('textarea[aria-label="merchObservations"]', "{Enter}");
+    expect(api.patch).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("Pins");
+  });
+  it("keeps the editor open when a save fails", async () => {
+    vi.mocked(api.patch).mockRejectedValue(new Error("boom"));
+    await renderPage();
+    await click("editScheduleFieldAria: Box");
+    await type('textarea[aria-label="merchObservations"]', "es{Enter}");
+    expect(document.querySelector('textarea[aria-label="merchObservations"]')).not.toBeNull();
+  });
+  it("keeps the draft when creating fails", async () => {
+    vi.mocked(api.post).mockRejectedValue(new Error("boom"));
+    await renderPage();
+    await click("merchAdd");
+    await type("#merch-draft-item", "Stickers{Enter}");
+    expect(document.querySelector<HTMLInputElement>("#merch-draft-item")?.value).toBe("Stickers");
+  });
+  it("filters rows by search and clears filters from the empty state", async () => {
+    await renderPage();
+    await type("#merch-search", "zzz");
+    expect(container.textContent).not.toContain("Pins");
+    await click("clearFilters");
+    expect(container.textContent).toContain("Pins");
+  });
+  it("deletes a row through the confirm dialog", async () => {
+    await renderPage();
+    await click("merchDeleteNamed");
+    await click("merchDelete");
+    expect(api.delete).toHaveBeenCalledWith("/api/enterprises/1/merch/4");
+  });
+  it("shows a deterministic load error without retry", async () => {
+    const { ApiError } = await import("@/lib/api");
+    vi.mocked(api.get).mockRejectedValue(new ApiError(403, "forbidden", "Forbidden"));
+    await renderPage();
+    expect(container.textContent).toContain("apiErrorForbidden");
+    expect(container.textContent).not.toContain("retry");
+  });
+  it("opens shared version history and restores a deleted merchandising record", async () => {
+    await renderPage();
+    const user = userEvent.setup();
+    await act(async () => {
+      await user.click(container.querySelector('button[aria-label="versionHistory"]')!);
+    });
+    expect(await document.body.textContent).toContain("Deleted Tote");
+    expect(document.body.textContent).toContain("merchHistoryDeleted");
+    await act(async () => {
+      await user.click(
+        document.body.querySelector<HTMLButtonElement>("button[aria-label='restoreVersionNamed']")!,
+      );
+    });
+    await act(async () => {
+      await user.click(
+        [
+          ...document.body
+            .querySelector('[data-slot="alert-dialog-content"]')!
+            .querySelectorAll("button"),
+        ].find((button) => button.textContent === "restore")!,
+      );
+    });
+    expect(api.post).toHaveBeenCalledWith(
+      "/api/enterprises/1/merch/7/versions/11/restore",
+      {},
+      expect.objectContaining({
+        headers: expect.objectContaining({ "Idempotency-Key": expect.any(String) }),
+      }),
+    );
+    const reads = vi.mocked(api.get).mock.calls.map(([path]) => String(path));
+    expect(reads.filter((path) => path === "/api/sponsor-merch")).toHaveLength(2);
+  });
+  it("reloads the history each time the panel is opened (H74)", async () => {
+    await renderPage();
+    const reads = () =>
+      vi.mocked(api.get).mock.calls.filter(([path]) => String(path).includes("/versions")).length;
+    await click("versionHistory");
+    await act(async () => {
+      await userEvent.setup().keyboard("{Escape}");
+    });
+    await click("versionHistory");
+    expect(reads()).toBe(2);
+  });
+  it("offers retry for a transient load error", async () => {
+    const { ApiError } = await import("@/lib/api");
+    vi.mocked(api.get).mockRejectedValue(new ApiError(503, "unavailable", "Unavailable"));
+    await renderPage();
+    expect(container.textContent).toContain("apiErrorServer");
+    expect(container.textContent).toContain("retry");
+  });
+});

@@ -83,6 +83,7 @@
   "apiError_onboarding_step_required": "Este paso é obrigatorio.",
   "apiError_onboarding_fact_incomplete": "Completa a tarefa antes de marcala como rematada.",
   "apiError_rsvp_locked": "O prazo para responder rematou.",
+  "apiError_not_enterprise_member": "Só as persoas da empresa poden velo.",
   "apiError_rsvp_participants_excluded": "As persoas participantes non confirman asistencia ás comidas.",
   "apiError_meal_plan_not_eligible": "Este plan de comidas non está dispoñible para esta conta.",
   "apiError_project_frozen": "Retira a entrega para editar o proxecto.",
@@ -141,5 +142,16 @@
   "apiError_duplicate_merge_expired": "Esta ligazón caducou. Escríbenos se aínda queres fusionar as túas solicitudes.",
   "apiError_duplicate_merge_outdated": "Unha das solicitudes cambiou despois de propoñer a fusión. Escríbenos para revisala de novo.",
   "apiError_duplicate_merge_needs_staff": "A outra conta xa ten actividade no evento. Escríbenos e resolvémolo.",
-  "apiError_duplicate_removal_not_applicable": "Só cando unha solicitude está aceptada, ou ambas o están e comparten o mesmo DNI."
+  "apiError_duplicate_removal_not_applicable": "Só cando unha solicitude está aceptada, ou ambas o están e comparten o mesmo DNI.",
+  "apiError_sponsor_slot_not_found": "Esta hora xa non existe.",
+  "apiError_sponsor_slot_taken": "Outra empresa xa reservou esta hora. Escolle outra.",
+  "apiError_sponsor_slot_limit": "A túa empresa non pode reservar máis horas.",
+  "apiError_sponsor_slot_not_yours": "A túa empresa non ten reservada esta hora.",
+  "apiError_sponsor_slot_speaker_outside": "Os relatores con conta deben ser da túa empresa.",
+  "apiError_sponsor_slot_meal": "Unha comida non pode ser un oco para patrocinadores.",
+  "apiError_sponsor_reference_slot": "Un oco para patrocinadores non pode ser tamén unha referencia.",
+  "apiError_sponsor_activity_not_found": "Esta actividade xa non existe.",
+  "apiError_sponsor_activity_placed": "A actividade está nun oco.",
+  "apiError_version_matches_current": "Esta versión xa coincide co contido actual.",
+  "apiError_challenge_visible_locked": "Este reto xa é público: agora só a organización pode editar o contido público."
 }

@@ -93,7 +93,7 @@ test("outbox sends only the selected decision types with a stubbed API", async (
     page.getByRole("menuitem", { name: /^Wave 2/ }).click(),
   ]);
   expect(move.postDataJSON()).toEqual({ response_ids: [21], from_wave: 1, to_wave: 2 });
-  await page.getByRole("button", { name: "Send wave 1", exact: true }).click();
+  await page.getByRole("button", { name: /^Send wave 1 \(\d+\)$/ }).click();
   const dialog = page.getByRole("dialog", { name: "Send wave 1", exact: true });
   await expect(dialog).toBeVisible();
   if (process.env.HACKOS_WAVE_SCREENSHOTS)
@@ -234,9 +234,9 @@ test("wave screens with statistics", async ({ page }) => {
   await page.getByRole("button", { name: "Decision waves" }).click();
   await shot("6-wave-dropdown-other-selected");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Send wave 1", exact: true }).hover();
+  await page.getByRole("button", { name: /^Send wave 1 \(\d+\)$/ }).hover();
   await shot("7-send-tooltip");
-  await page.getByRole("button", { name: "Send wave 1", exact: true }).click();
+  await page.getByRole("button", { name: /^Send wave 1 \(\d+\)$/ }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await shot("8-send-modal");
   await page.getByRole("dialog").getByRole("button", { name: "Decision waves" }).click();

@@ -14,7 +14,7 @@ export default function HelpdeskHoursPage() {
   const { t } = useLocale();
   const allowed = useCan(CAPABILITIES.HELPDESK_MANAGE);
   const resource = useHelpdeskSchedule(allowed);
-  if (!allowed) return <AccessDenied ask={t("noAccessTitle")} />;
+  if (!allowed) return <AccessDenied ask={t("helpDeskDeniedDesc")} />;
   return (
     <PageLayout>
       <HelpDeskSectionHeader />

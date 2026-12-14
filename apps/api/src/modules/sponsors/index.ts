@@ -1,5 +1,9 @@
 import type { FastifyInstance } from "fastify";
+import { registerMerchRoutes } from "./merch.js";
+import { registerMerchHistoryRoutes } from "./merch-history.js";
+import { registerSponsorPageRoutes } from "./pages.js";
 import { registerSponsorRoutes } from "./routes.js";
+import { registerSharedChallengeRoutes } from "./shared-challenges.js";
 
 /**
  * WS-G — sponsor (enterprise) management and public reveal (H43-H45): profile
@@ -8,4 +12,8 @@ import { registerSponsorRoutes } from "./routes.js";
  */
 export async function registerSponsorsModule(app: FastifyInstance): Promise<void> {
   registerSponsorRoutes(app);
+  registerMerchRoutes(app);
+  registerSponsorPageRoutes(app);
+  registerSharedChallengeRoutes(app);
+  registerMerchHistoryRoutes(app);
 }

@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   read: vi.fn(),
   save: vi.fn(),
   putHelper: vi.fn(),
+  expire: vi.fn(),
   helper: null as unknown,
 }));
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
@@ -15,6 +16,7 @@ vi.mock("@/lib/mentor-profile", async (importOriginal) => ({
   readMentorProfile: mocks.read,
   saveMentorProfile: mocks.save,
 }));
+vi.mock("@/lib/server-state", () => ({ expireServerStatePrefix: mocks.expire }));
 vi.mock("@/lib/api", () => ({ api: { put: mocks.putHelper } }));
 vi.mock("@/lib/session", () => ({ useSessionContext: () => ({ canAny: () => false }) }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn() } }));
@@ -97,7 +99,7 @@ class ResizeObserverStub {
 
 beforeEach(() => {
   (globalThis as { ResizeObserver?: unknown }).ResizeObserver = ResizeObserverStub;
-  for (const mock of [mocks.read, mocks.save, mocks.putHelper]) mock.mockReset();
+  for (const mock of [mocks.read, mocks.save, mocks.putHelper, mocks.expire]) mock.mockReset();
   mocks.helper = helperProfile();
   mocks.putHelper.mockResolvedValue(helperProfile());
   container = document.createElement("div");
@@ -134,6 +136,9 @@ describe("MentorProfileEditor", () => {
       challengeIds: [3],
     });
     expect(onSaved).toHaveBeenCalledTimes(1);
+    // The request lists behind this page must offer "claim" again (H66).
+    expect(mocks.expire).toHaveBeenCalledWith(["helpdesk", "home"]);
+    expect(mocks.expire).toHaveBeenCalledWith(["helpdesk", "request"]);
   });
 
   it("offers one always-enabled primary action in a guided flow and hides the save status", async () => {

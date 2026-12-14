@@ -9,6 +9,11 @@ backend, one workstream at a time.
 > served by, or routed together with, the API. See the `web` service in
 > `deploy/docker-compose.yml`.
 
+Views that share one header (Home, Sponsor logistics) keep it in their route
+`layout.tsx` with `SectionNavigation`. To put a view's buttons on that title
+row, wrap them in `HeaderActions`; a `PageHeader` rendered inside such a host
+does this for its own actions, and drops its `state` and `meta`.
+
 ## Stack
 
 - **Next.js 16** (App Router, RSC, Turbopack), **React 19**, TypeScript.
@@ -399,8 +404,7 @@ and public-profile controls live in `components/profile/`; the project draft hoo
 lives in `hooks/use-project-draft.ts`. Queue route shells render
 `components/queue/room-management.tsx`; the legacy judging-window redirect stays
 in the `/queue/rooms` route. Event settings own the project-form and judging-window
-editors. Offline queue encryption and owner isolation live in `lib/offline-queue.ts`,
-and `components/logistics/offline-queue.tsx` only renders queue status.
+editors.
 
 Profile settings, onboarding and moderation reuse the visibility/text field groups
 in `components/profile/public-profile-form.tsx`, with layout classes supplied by
@@ -455,7 +459,13 @@ hand-roll tinted boxes), `ContextualError`,
 `FullPageError`,
 `AccessDenied`, `Spinner`, `SubmitButton`, `PasswordInput`,
 `QrCode`, `MultiSelect`, `TemplateFieldControl`, `FileUploadField`, `UserPicker`,
-`EntityCombobox`, `ActionGroup`, `IconButton`, `UserAvatar`.
+`EntityCombobox`, `ActionGroup`, `IconButton`, `UserAvatar`,
+`SponsorSheet` (company planning sheets, `docs/sponsors.md`),
+`WritingLanguageMenu`.
+
+Trilingual writing fields use `WritingLanguageMenu` to select one locale at a
+time. Filled locales carry a marker, and the active locale carries a check.
+Use the shared menu instead of adding a separate expandable translation grid.
 
 The schedule's fixed-layout table sets its minimum width to the sum of its
 visible column widths, including selection/actions for editors. Avoid intrinsic
@@ -528,9 +538,9 @@ use category rows with channel menus; mandatory queue delivery stays read-only, 
 Password changes open a focused modal from the profile section. Static metadata is
 text, not a badge. See `docs/DESIGN.md` §3.
 
-Settings → Libraries uses a local `LibraryToolbar` for universities, degrees and
-dietary restrictions: search, clear action, result count and add action sit above
-the table. `LibraryAddButton` adapts its label to container width (full label,
+Settings → Libraries shares `LibraryTable` and `LibraryToolbar` (search and add in one
+row) across its catalogs. A name is renamed in place (`libraryNameColumn`); merge and
+delete are in the row menu; only dietary restrictions, with three languages, open an editor. `LibraryAddButton` adapts its label to container width (full label,
 short add label, then icon only) without forcing a second row. Keep filtering
 with the owning manager: universities/degrees query the API, dietary restrictions
 filter the loaded trilingual catalog.
@@ -543,6 +553,11 @@ selected criteria, not categories. Its visible-field picker is called Columns on
 desktop and Tags on mobile. Mobile entries keep the name as their drill-down
 title and render each selected remaining field as a labeled tag, using the same
 column selection as the table (including presence when authorized).
+
+`MarkdownField` is the editor for authored descriptions: a minimal format bar,
+a Write/Preview toggle rendering through `Markdown`, and the editing rules the
+mobile app uses (`@hackos/shared/markdown-edit`). One-line summaries of such text
+use `plainPreview` from the same module, never the raw Markdown.
 
 `SidePanelEditor` is the focused-record counterpart to `Modal`: it opens a
 right-side editor over the current workspace, with a fixed title/actions area
@@ -801,7 +816,7 @@ never overwrite newer edits; conflicts retain local answers and stop autosave.
 Required fields block submission, not draft persistence. Submitted projects
 remain editable until the server closes editing; resubmission snapshots answers.
 
-The project form editor (`/settings/event?tab=projectForm`; `/projects/form` redirects there) reuses the applications `QuestionsCard`, `TemplateField` and
+The project form editor (`/settings/event?tab=projects&view=form`; `/projects/form` redirects there) reuses the applications `QuestionsCard`, `TemplateField` and
 section model. `saveDefinition` supplies the project persistence endpoint and
 skips application-specific reserved-key nudges. `TemplateFieldControl` and
 `FileUploadField` accept the project-scoped upload path. Staff and participants
@@ -1053,6 +1068,28 @@ therefore retains each applicant’s score and notes without a request loop (H13
 Tables that show one server page pass `sort`/`onSortChange` to DataTable so header clicks
 report the next sort to the caller instead of reordering the loaded rows, and pair it
 with `ListToolbar`, `usePagedResource` and `RangePager` (see the certificate lists).
+
+### Management table (`DataTable grid`)
+
+Every management list is the one shared `DataTable` (`components/common/data-table.tsx`)
+with `grid="<prefix>"`: frameless, tinted header, arrow-key navigation. Do not build a
+per-screen table or row layout.
+
+| Need | API |
+| --- | --- |
+| Columns | `columns: Column<T>[]`: `id`, `header`, `cell`, `sortValue`/`sortable`, `align`, `width`, `editable` |
+| Totals row | `footer` on the columns; totals cover all of `data`, not the page. Not shown by `renderMobileRow` |
+| Rows | `data`, `getRowId`, `loading`, `error`, `empty`, `filteredEmpty` |
+| Open a record | `getRowHref` or `onRowClick`, with `getRowLabel` |
+| Inline editing | `editable: true` on the column; `InlineTextCell`/`InlineSelectCell` (`editable-cells`) with the same `grid` |
+| Row actions | `rowControl={{ width: EDITABLE_ROW_ACTIONS_WIDTH, cell }}` rendering `EditableRowActions` (omit `onEdit` without an editor), or `rowActions` (icons, up to three) |
+| Icons instead of "Edit" + "⋯" | `<EditableRowActions icons>` when a row has at most three actions and the menu would only hide them |
+| Narrow screens | `renderMobileRow` returning `MobileRow` (`leading`, `title`, `name`, `control`, `actions`, `trailing`, facts as children) or `MobileLinkRow` (`title`, `href`/`onOpen`, `control`) from `mobile-row` |
+
+Change the look in those shared files, not in screens; spacing after a right-aligned
+column belongs to `DataTable`. A table with `renderRow` (sortable rows) mounts one
+layout at a time, because sortable rows register their id on mount. Manage schedule and
+the sponsor sheet are spreadsheets and do not use it.
 
 DataTable reports `onVisibleRowsChange` only when the row objects or their order
 change. Parent components may store that sequence and recreate column definitions
