@@ -1,11 +1,13 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { resolveUrlTab } from "@/lib/url-tab";
+import { useSessionContext } from "@/lib/session";
+import { sponsorLogisticsViews } from "@/lib/sponsor-logistics";
 
-const TABS = ["merch", "challenges", "rsvp", "schedule"] as const;
-
-export function useSponsorLogisticsTab() {
+/** The views this person has, and the open one: their first when the link names another. */
+export function useSponsorLogistics() {
+  const { me, canAny } = useSessionContext();
   const requested = useSearchParams().get("tab");
-  return resolveUrlTab(requested, { values: TABS, defaultValue: "merch" });
+  const views = me ? sponsorLogisticsViews({ canAny, isSponsorRep: me.isSponsorRep }) : [];
+  return { views, current: views.find((view) => view.tab === requested) ?? views[0] };
 }

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/api", () => ({ api: { get: vi.fn(async () => ({ ok: true })) } }));
 
 import { api } from "@/lib/api";
-import { challengesResource, enterprisesResource, warmRoute } from "./list-resources";
+import { enterprisesResource, warmRoute } from "./list-resources";
 import { peekServerState, resetServerStateForTests, setServerStateIdentity } from "./server-state";
 
 const holds =
@@ -30,14 +30,6 @@ describe("navigation warm-up", () => {
     warmRoute("/enterprises", holds());
     warmRoute("/users", holds());
     expect(api.get).not.toHaveBeenCalled();
-  });
-
-  it("reads the sponsor's own challenges when not an admin", async () => {
-    warmRoute("/challenges", holds());
-    await vi.waitFor(() =>
-      expect(peekServerState(challengesResource(false).key)).toEqual({ ok: true }),
-    );
-    expect(api.get).toHaveBeenCalledWith("/api/challenges/mine", expect.anything());
   });
 
   it("does not refetch a fresh entry and ignores unknown routes", async () => {

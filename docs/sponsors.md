@@ -33,14 +33,13 @@ Challenges and merchandising are two instances of one sheet,
 company, with inline editors for short values, a labelled detail view per row and
 quick row creation. `ChallengesSheet` and `MerchSheet` are content only, so a
 hosting page supplies layout and heading; `scope` is `"all"` for the
-organisation's pages (`/challenges`, `/sponsor-merch`) or `{ enterpriseId }`,
-which makes only that company's rows editable. A
-host passes `header` to put the instructions, history, settings gear and add
-button in its heading (without it they sit in the toolbar). Representatives use
-both sheets from Logistics (`/sponsor-logistics`), where a hosted `PageHeader`
-places those actions beside the title; the organisation's two routes take them
-there. `/challenges?company=<id>` opens the challenges page filtered by a
-company, linked from the company summary for sponsor managers.
+organisation or `{ enterpriseId }`, which makes only that company's rows
+editable. A host passes `header` to put the instructions, history, settings gear
+and add button in its heading (without it they sit in the toolbar). Everyone
+uses both sheets from [Logistics](./navigation.md#sponsor-logistics)
+(`/sponsor-logistics`), where a hosted `PageHeader` places those actions beside
+the title. `?company=<id>` opens either sheet filtered by a company, linked from
+the company summary for sponsor managers.
 
 | Spreadsheet column | Field | Edited |
 |---|---|---|

@@ -3,8 +3,9 @@ import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import { HeaderHostContext } from "@/components/common/header-actions";
 import { PageHeader } from "@/components/common/page-header";
-import { companyActivities, type Member, RsvpMatrix } from "./rsvp-tab";
+import { askedActivities, FilteredMatrix, type Member, RsvpMatrix } from "./rsvp-tab";
 
+vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/lib/session", () => ({ useMe: () => ({ id: 2 }) }));
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key, language: "en" }) }));
 vi.mock("@/components/common/user-avatar", () => ({ UserAvatar: () => null }));
@@ -33,7 +34,7 @@ const members: Member[] = [
 
 describe("company RSVP matrix (H43)", () => {
   it("totals each activity by state, ordered by start", () => {
-    expect(companyActivities(members).map((r) => [r.item.activityId, r.totals])).toEqual([
+    expect(askedActivities(members).map((r) => [r.item.activityId, r.totals])).toEqual([
       [1, { yes: 0, no: 0, unsure: 1, unanswered: 0 }],
       [2, { yes: 1, no: 0, unsure: 0, unanswered: 1 }],
     ]);
@@ -42,7 +43,7 @@ describe("company RSVP matrix (H43)", () => {
   it("puts the viewer first with the only link, and names every cell's state", () => {
     const container = document.createElement("div");
     const root = createRoot(container);
-    act(() => root.render(<RsvpMatrix members={members} />));
+    act(() => root.render(<RsvpMatrix companies={[{ id: 1, name: null, members }]} />));
     const rows = [...container.querySelectorAll("tbody tr")];
     expect(rows.map((row) => row.querySelector("th")?.textContent)).toEqual([
       expect.stringContaining("Bea"),
@@ -53,6 +54,46 @@ describe("company RSVP matrix (H43)", () => {
     expect(container.querySelectorAll("a")).toHaveLength(1);
     expect(container.querySelector("select, button")).toBeNull();
     act(() => root.unmount());
+  });
+});
+
+describe("every company's RSVPs (H43, H55)", () => {
+  const cleo = {
+    userId: 3,
+    name: "Cleo",
+    surname: null,
+    items: [item(2, "no", "2027-01-02T12:00:00Z")],
+  };
+  const companies = [
+    { id: 1, name: "Acme", members },
+    { id: 2, name: "Globex", members: [cleo, members[0] as Member] },
+    { id: 3, name: "Empty", members: [] },
+  ];
+  const render = (companyId?: number) => {
+    window.sessionStorage.clear();
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    act(() => root.render(<FilteredMatrix companies={companies} companyId={companyId} />));
+    const groups = [...container.querySelectorAll('[scope="rowgroup"]')].map((g) => g.textContent);
+    const people = [...container.querySelectorAll('tbody [scope="row"]')].map((p) => p.textContent);
+    act(() => root.unmount());
+    return { groups, people };
+  };
+
+  it("groups people by company, leaving out companies with nobody", () => {
+    expect(render()).toEqual({
+      groups: ["Acme", "Globex"],
+      people: [expect.stringContaining("Bea"), "Ada", "Cleo", "Ada"],
+    });
+  });
+
+  it("opens on the company a link names", () => {
+    expect(render(2)).toEqual({ groups: ["Globex"], people: ["Cleo", "Ada"] });
+  });
+
+  it("counts a person of two companies once", () => {
+    const everyone = companies.flatMap((company) => company.members);
+    expect(askedActivities(everyone).map((r) => r.totals.yes)).toEqual([0, 1]);
   });
 });
 

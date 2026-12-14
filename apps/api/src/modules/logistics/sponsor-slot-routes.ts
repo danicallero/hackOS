@@ -3,7 +3,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { requireCapability } from "../../lib/capabilities.js";
+import { requireAnyCapability, requireCapability } from "../../lib/capabilities.js";
 import { UnauthorizedError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { routeAccessOption as routeAccess } from "../../lib/route-policy.js";
@@ -19,6 +19,7 @@ import {
   listActivities,
   listCompanyClaimLimits,
   listSlotsForEnterprise,
+  listSponsorProgramme,
   placeInSlot,
   releaseSlot,
   setClaimLimit,
@@ -121,6 +122,23 @@ export function registerSponsorSlotRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => setCompanyClaimLimit(actor(req.userId), req.params.id, req.body.claimLimit),
+  );
+
+  typed.get(
+    "/api/schedule/sponsor-slots",
+    {
+      ...routeAccess({
+        kind: "capability",
+        anyOf: [CAPABILITIES.SCHEDULE_MANAGE, CAPABILITIES.SPONSORS_MANAGE],
+      }),
+      preHandler: requireAnyCapability(CAPABILITIES.SCHEDULE_MANAGE, CAPABILITIES.SPONSORS_MANAGE),
+      schema: {
+        summary: "List every company's slots and activities",
+        description:
+          "The organisation's view of the viewed edition: every slot with its holder and content, every company's activities, placed or not, each with its `enterprise`, and the `references` companies see. For `schedule:manage`, which assigns the slots, or `sponsors:manage`, which can already open each company's (H68, H69). Within the review-fixture boundary.",
+      },
+    },
+    async (req) => listSponsorProgramme(actor(req.userId)),
   );
 
   typed.get(

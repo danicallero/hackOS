@@ -22,6 +22,7 @@ import {
   textForDisplay,
 } from "@/lib/challenges";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import type { Enterprise } from "../shared";
 
 type NextAction = NonNullable<ReturnType<typeof challengeNextAction>>;
@@ -107,13 +108,7 @@ export function EnterpriseSummaryTab({
           )}
         </Records>
         <Button asChild variant="link" size="sm" className="px-0">
-          <Link
-            href={
-              canManage
-                ? `/challenges?company=${enterprise.id}`
-                : "/sponsor-logistics?tab=challenges"
-            }
-          >
+          <Link href={sponsorLogisticsHref("challenges", canManage ? enterprise.id : undefined)}>
             {t("summaryAllChallenges")}
           </Link>
         </Button>
@@ -147,7 +142,7 @@ export function EnterpriseSummaryTab({
           )}
         </Records>
         <Button asChild variant="link" size="sm" className="px-0">
-          <Link href={canManage ? "/sponsor-merch" : "/sponsor-logistics?tab=merch"}>
+          <Link href={sponsorLogisticsHref("merch", canManage ? enterprise.id : undefined)}>
             {t(merch.data?.length === 0 ? "merchAdd" : "summaryManageMerch")}
           </Link>
         </Button>

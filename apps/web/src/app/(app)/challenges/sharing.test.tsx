@@ -18,9 +18,6 @@ window.matchMedia = vi.fn().mockReturnValue({
 });
 const session = vi.hoisted(() => ({ rep: true, manager: false }));
 vi.mock("next/navigation", () => ({
-  redirect: (url: string) => {
-    throw new Error(url);
-  },
   useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
   usePathname: () => "/challenges",
   useSearchParams: () => new URLSearchParams(),
@@ -58,7 +55,6 @@ import { PageHeader } from "@/components/common/page-header";
 import { ApiError, api } from "@/lib/api";
 import { resetServerStateForTests } from "@/lib/server-state";
 import { ChallengesSheet } from "./challenges-sheet";
-import ChallengesPage from "./page";
 
 const mine = {
   id: 1,
@@ -215,9 +211,5 @@ describe("cross-company challenges (H71)", () => {
     await render(sheet);
     expect(container.textContent).toContain(message);
     expect(container.textContent?.includes("retry")).toBe(retry);
-  });
-
-  it("sends a representative from the organisation's page to Logistics (H55)", async () => {
-    await expect(render(<ChallengesPage />)).rejects.toThrow("/sponsor-logistics?tab=challenges");
   });
 });

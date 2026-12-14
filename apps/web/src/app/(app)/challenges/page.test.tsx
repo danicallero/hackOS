@@ -59,7 +59,7 @@ vi.mock("@/lib/api", () => ({
 
 import { ApiError, api } from "@/lib/api";
 import { resetServerStateForTests } from "@/lib/server-state";
-import ChallengesPage from "./page";
+import { ChallengesSheet } from "./challenges-sheet";
 
 const challenge = (id: number) => ({
   id,
@@ -75,13 +75,13 @@ const challenge = (id: number) => ({
 /** The challenge list reads in order; the company list is always available. */
 const list = vi.fn();
 
-describe("ChallengesPage background refresh (#1012)", () => {
+describe("challenges sheet background refresh (#1012)", () => {
   let container: HTMLDivElement;
   let root: Root;
 
   async function render() {
     await act(async () => {
-      root.render(<ChallengesPage />);
+      root.render(<ChallengesSheet scope="all" />);
     });
   }
   async function refresh() {

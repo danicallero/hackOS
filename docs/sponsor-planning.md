@@ -56,6 +56,7 @@ Transactions lock in the order company, slots by ascending id, activity.
 | `POST /api/enterprises/:id/slots/:scheduleId/release` | same |
 | `GET`, `POST /api/enterprises/:id/activities` (optional `scheduleId`) | same |
 | `PATCH` (optional `scheduleId`), `DELETE /api/enterprises/:id/activities/:activityId` | same (no delete while placed) |
+| `GET /api/schedule/sponsor-slots` (every company's slots and activities) | `schedule:manage` or `sponsors:manage` |
 | `GET`, `PUT /api/schedule/slot-settings` | `schedule:manage` |
 | `GET /api/schedule/slot-settings/enterprises`, `PUT …/enterprises/:id` (per-company cap, `null` clears) | `schedule:manage` |
 | `GET /api/schedule/:id/assignment-options`, `PUT /api/schedule/:id/assignment` | `schedule:manage` |
@@ -76,7 +77,15 @@ content is `SponsorScheduleTab` (`sponsor-slots-view.tsx`), with no page chrome.
 It covers only the company's part: slots, claims and activities. It is not the
 event programme; the reference items are the only other thing shown from it.
 
-The screen never says "slot" or "activity": a company books an *hour* for its
+For the organisation the same view is `SponsorProgramme`
+(`sponsor-programme.tsx`), with every company: the same hours and talks, each
+naming its company, including hours without a talk and talks without an hour.
+With `schedule:manage`, pressing an hour opens the item editor's own assignment
+fields, with the same confirmation before taking it from a company;
+`sponsors:manage` alone reads. Everything else about an item is edited in
+`/schedule`, linked from the header.
+
+The representative's screen never says "slot" or "activity": a company books an *hour* for its
 *talk*. There is one flow, hour first because hours are scarce and go to whoever
 books first: pick an hour, describe the talk, book. Both are one save.
 

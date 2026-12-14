@@ -33,7 +33,7 @@ load challenges through `GET /api/challenges/mine`, managers through
 `GET /api/challenges`; both read merch through `GET /api/sponsor-merch`. The API
 limits a representative to their own companies and the page scopes the result
 to the company being viewed. Accounts without sponsor access do not see the tab.
-**View all** under Challenges opens `/challenges?company=<id>` for sponsor managers
-and the Logistics Challenges view for representatives.
+The links under Challenges and Merchandising open that Logistics view
+(`/sponsor-logistics`), filtered by the company for sponsor managers.
 
 Activities are not part of this summary until slots own activities (H68-H70).

@@ -79,6 +79,11 @@ RSVPs offered to each.
   also participants (who are never offered meals). Food intolerances, dietary
   notes and other health or personal data are not part of the response: each
   person sees only their own, where they already do.
+- **The organisation** gets the same for every company from
+  `GET /api/logistics/rsvps/enterprises` (`logistics:stats`), grouped by company
+  with a company filter and a search. The fields are the same, so no dietary
+  data here either. Somebody linked to two companies appears under both and
+  counts once in the totals.
 - **Read-only:** nobody answers for a colleague. The viewer's own row links to
   My profile › RSVP (`/settings/profile?tab=attendance`).
 - **Layout:** one sheet, members by activity in time order with a totals row;
