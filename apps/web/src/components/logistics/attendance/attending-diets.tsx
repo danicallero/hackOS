@@ -27,7 +27,12 @@ export function AttendingDiets({ activity }: { activity: RsvpSummary | undefined
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button type="button" variant="ghost" size="sm" className="-ml-3.5">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="-ml-2 px-2 has-[>svg:first-child]:pl-2"
+        >
           <ForkKnifeIcon aria-hidden="true" />
           {t("rsvpTabDietary")}
           <span className="sr-only">, {activity.name}</span>
