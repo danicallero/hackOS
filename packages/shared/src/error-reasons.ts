@@ -121,6 +121,10 @@ export const ERROR_REASONS = {
   DUPLICATE_MERGE_NEEDS_STAFF: "duplicate_merge_needs_staff",
   /** 409: a removal needs one accepted application, or both with the same DNI (H13). */
   DUPLICATE_REMOVAL_NOT_APPLICABLE: "duplicate_removal_not_applicable",
+  /** 409: the restored version has the same content as the record (H74). */
+  VERSION_MATCHES_CURRENT: "version_matches_current",
+  /** 403: a company cannot change the public content of a visible challenge (H44). */
+  CHALLENGE_VISIBLE_LOCKED: "challenge_visible_locked",
 } as const;
 
 export type ErrorReason = (typeof ERROR_REASONS)[keyof typeof ERROR_REASONS];
