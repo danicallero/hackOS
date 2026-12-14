@@ -43,6 +43,7 @@ import { Spinner } from "@/components/common/spinner";
 import { StatusBadge } from "@/components/common/status-badge";
 import { TabBar } from "@/components/common/tab-bar";
 import { QuestionsCard } from "@/components/forms/questions-card";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -50,7 +51,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import {
   confirmDiscardUnsavedChanges,
@@ -291,23 +291,24 @@ export default function ApplicationDetailPage() {
                 </DropdownMenu>
               )}
               {canDecide && tab === "outbox" && sendTarget && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span>
-                      <IconButton
-                        label={t("sendDecisionWave", { wave: sendTarget.wave })}
-                        variant="outline"
-                        disabled={!sendTarget.canSend}
-                        onClick={() => setSendOpen(true)}
-                      >
-                        <PaperPlaneTiltIcon aria-hidden="true" />
-                      </IconButton>
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>
+                <>
+                  <Button
+                    className="hidden sm:inline-flex"
+                    disabled={!sendTarget.canSend}
+                    onClick={() => setSendOpen(true)}
+                  >
+                    <PaperPlaneTiltIcon aria-hidden="true" />
                     {t("sendDecisionWave", { wave: sendTarget.wave })}
-                  </TooltipContent>
-                </Tooltip>
+                  </Button>
+                  <IconButton
+                    className="sm:hidden"
+                    label={t("sendDecisionWave", { wave: sendTarget.wave })}
+                    disabled={!sendTarget.canSend}
+                    onClick={() => setSendOpen(true)}
+                  >
+                    <PaperPlaneTiltIcon aria-hidden="true" />
+                  </IconButton>
+                </>
               )}
             </>
           ) : undefined

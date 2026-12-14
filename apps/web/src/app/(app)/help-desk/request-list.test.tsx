@@ -264,6 +264,21 @@ describe("claiming help (H66)", () => {
     const link = container.querySelector('a[href="/help-desk/helpers/7"]');
     expect(link?.textContent).toBe("Bea");
   });
+  it("tells only the requester that nobody is available for their request", async () => {
+    const show = (canCancel: boolean) =>
+      act(async () =>
+        root.render(
+          <RequestDetail
+            request={{ ...request, routing: "none", viewer: { ...request.viewer, canCancel } }}
+            reload={vi.fn()}
+          />,
+        ),
+      );
+    await show(true);
+    expect(container.textContent).toContain("helpDeskNoAudience");
+    await show(false);
+    expect(container.textContent).not.toContain("helpDeskNoAudience");
+  });
   it("shows the challenge and the sponsor preference", async () => {
     await act(async () =>
       root.render(

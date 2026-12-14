@@ -106,7 +106,7 @@ function defaultQuestion(kind: BuilderKind, index: number, t: Translate): Questi
   const base = {
     key: `${kind}_${index + 1}`,
     label: { ...EMPTY_I18N, en: questionTypeLabel(kind, t) },
-    required: false,
+    required: true,
   };
   if (kind === "scale") return { ...base, kind, min: 0, max: 10 };
   if (kind === "integer") return { ...base, kind };

@@ -17,30 +17,7 @@ import type { PublicScheduleItem } from "@/lib/logistics";
 import { buildScheduleCsv, defaultExportColumns, scheduleCsvFilename } from "./schedule-export";
 import { COLUMN_LABEL_KEYS, type ColumnId, type TableConfig } from "./schedule-table-config";
 
-export function ScheduleExportButton({
-  items,
-  config,
-}: {
-  /** The rows currently shown: search and filters already applied. */
-  items: PublicScheduleItem[];
-  config: TableConfig;
-}) {
-  const { t } = useLocale();
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-        <FileCsvIcon aria-hidden="true" className="size-4" />
-        {t("exportCsvAction")}
-      </Button>
-      {open && (
-        <ScheduleExportDialog items={items} config={config} onClose={() => setOpen(false)} />
-      )}
-    </>
-  );
-}
-
-function ScheduleExportDialog({
+export function ScheduleExportDialog({
   items,
   config,
   onClose,

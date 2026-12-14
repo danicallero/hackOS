@@ -524,6 +524,8 @@ export const WORKSPACES: Workspace[] = [
         href: "/schedule",
         icon: ListNumbersIcon,
         anyCapability: [CAPABILITIES.SCHEDULE_READ, CAPABILITIES.SCHEDULE_MANAGE],
+        // H68: company representatives claim and fill their slots here.
+        sponsorVisible: true,
       },
       {
         title: "announcements",
