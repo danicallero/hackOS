@@ -7,8 +7,6 @@ import {
   type VersionHistoryEntry,
   VersionHistoryPanel,
 } from "@/components/common/version-history-panel";
-import { Button } from "@/components/ui/button";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -31,7 +29,6 @@ const PAGE_SIZE = 50;
 
 export function MerchVersionHistory({ onRestored }: { onRestored: () => Promise<void> }) {
   const { t } = useLocale();
-  const isMobile = useIsMobile();
   const [versions, setVersions] = useState<MerchVersion[] | null>(null);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<unknown>(null);
@@ -126,15 +123,9 @@ export function MerchVersionHistory({ onRestored }: { onRestored: () => Promise<
       description={t("restoreMerchVersionDesc")}
       recordName={t("sponsorMerch")}
       trigger={
-        isMobile ? (
-          <IconButton label={t("versionHistory")} variant="outline" onClick={() => void load()}>
-            <ClockCounterClockwiseIcon aria-hidden="true" />
-          </IconButton>
-        ) : (
-          <Button variant="outline" onClick={() => void load()}>
-            {t("versionHistory")}
-          </Button>
-        )
+        <IconButton label={t("versionHistory")} variant="outline" onClick={() => void load()}>
+          <ClockCounterClockwiseIcon aria-hidden="true" />
+        </IconButton>
       }
       onRestore={async (entry, idempotencyKey) => {
         const version = versions?.find((item) => item.id === entry.id);

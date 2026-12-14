@@ -32,6 +32,9 @@ export function restorePatch(
     patch[field] = snapshot[`${column}_i18n`];
   }
   if (differs("prizes")) patch.prizes = snapshot.prizes;
+  // Snapshots taken before the column existed say nothing about the note.
+  if (snapshot.observations !== undefined && differs("observations"))
+    patch.observations = snapshot.observations;
   if (differs("judging_panel_criteria"))
     patch.judgingPanelCriteria = snapshot.judging_panel_criteria;
   if (differs("target_seconds_per_team")) patch.targetSeconds = snapshot.target_seconds_per_team;

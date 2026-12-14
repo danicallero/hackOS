@@ -1,12 +1,13 @@
 "use client";
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ClockCounterClockwise";
 import { useMemo } from "react";
+import { IconButton } from "@/components/common/icon-button";
 import {
   type VersionHistoryEntry,
   VersionHistoryPanel,
 } from "@/components/common/version-history-panel";
-import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -44,6 +45,7 @@ const FIELD_LABELS: Record<string, MessageKey> = {
   description: "versionFieldDescription",
   criteria: "versionFieldCriteria",
   prizes: "versionFieldPrizes",
+  observations: "challengeObservations",
   judging_panel_criteria: "versionFieldJudgingPanel",
   target_seconds_per_team: "versionFieldTiming",
   max_in_waiting_area: "versionFieldWaitingAreaCap",
@@ -163,7 +165,11 @@ export function VersionHistory({
       description={t("restoreChallengeVersionDesc")}
       restoreWarning={t("restoreChallengeUnsavedDesc")}
       recordName={challengeName}
-      trigger={<Button variant="outline">{t("versionHistory")}</Button>}
+      trigger={
+        <IconButton label={t("versionHistory")} variant="outline">
+          <ClockCounterClockwiseIcon aria-hidden="true" />
+        </IconButton>
+      }
       onRestore={async (entry, idempotencyKey) => {
         try {
           await api.post(

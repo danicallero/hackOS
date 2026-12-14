@@ -45,6 +45,7 @@ function snapshotOf(row: Record<string, unknown>) {
     criteria: row.criteria,
     criteria_i18n: row.criteria_i18n,
     prizes: row.prizes,
+    observations: row.observations,
     judging_panel_criteria: row.judging_panel_criteria,
     target_seconds_per_team: row.target_seconds_per_team,
     max_in_waiting_area: row.max_in_waiting_area,
@@ -57,17 +58,19 @@ function snapshotOf(row: Record<string, unknown>) {
 const DEFAULT_WAITING_AREA_CAP = 2;
 
 const EDITABLE_COLUMNS = `id, title, title_i18n, description, description_i18n, criteria,
-  criteria_i18n, prizes, judging_panel_criteria, target_seconds_per_team,
-  max_in_waiting_area, mandatory, visibility, available_from, created_at, updated_at`;
+  criteria_i18n, prizes, observations, judging_panel_criteria,
+  target_seconds_per_team, max_in_waiting_area, mandatory, visibility, available_from,
+  created_at, updated_at`;
 
 const EDITABLE_COLUMNS_FROM_CHALLENGE = `c.id, c.title, c.title_i18n, c.description,
-  c.description_i18n, c.criteria, c.criteria_i18n, c.prizes, c.judging_panel_criteria,
+  c.description_i18n, c.criteria, c.criteria_i18n, c.prizes,
+  c.observations, c.judging_panel_criteria,
   c.target_seconds_per_team, c.max_in_waiting_area, c.mandatory, c.visibility, c.available_from,
   c.created_at, c.updated_at`;
 
 const CREATE_RETURNING_COLUMNS = `id, author, title, title_i18n, description, description_i18n,
-  criteria, criteria_i18n, prizes, judging_panel_criteria, target_seconds_per_team,
-  max_in_waiting_area, mandatory, visibility, available_from, created_at, updated_at`;
+  criteria, criteria_i18n, prizes, observations, judging_panel_criteria,
+  target_seconds_per_team, max_in_waiting_area, mandatory, visibility, available_from, created_at, updated_at`;
 
 function challengeReadModel(row: Record<string, unknown>) {
   return {
@@ -214,7 +217,7 @@ export async function sendChallengeAlert(
 export async function listOwnedChallenges(userId: number) {
   const fixtureMarker = await isSyntheticOperator(pool, userId);
   const { rows } = await pool.query(
-    `SELECT ${EDITABLE_COLUMNS_FROM_CHALLENGE}, ent.name AS enterprise_name
+    `SELECT ${EDITABLE_COLUMNS_FROM_CHALLENGE}, ent.name AS enterprise_name, ent.id AS enterprise_id
        FROM challenges c
        JOIN sponsors author ON author.id = c.author
        JOIN enterprises ent ON ent.id = author.enterprise_id
@@ -230,7 +233,7 @@ export async function listOwnedChallenges(userId: number) {
 export async function listAssignedJudgeChallenges(userId: number) {
   const fixtureMarker = await isSyntheticOperator(pool, userId);
   const { rows } = await pool.query(
-    `SELECT DISTINCT ${EDITABLE_COLUMNS_FROM_CHALLENGE}, ent.name AS enterprise_name
+    `SELECT DISTINCT ${EDITABLE_COLUMNS_FROM_CHALLENGE}, ent.name AS enterprise_name, ent.id AS enterprise_id
        FROM enterprise_judge_links j
        JOIN sponsors author ON author.enterprise_id = j.enterprise_id
        JOIN challenges c ON c.author = author.id
@@ -244,7 +247,7 @@ export async function listAssignedJudgeChallenges(userId: number) {
 
 export async function listAllChallenges(fixtureMarker = false) {
   const { rows } = await pool.query(
-    `SELECT ${EDITABLE_COLUMNS_FROM_CHALLENGE}, ent.name AS enterprise_name
+    `SELECT ${EDITABLE_COLUMNS_FROM_CHALLENGE}, ent.name AS enterprise_name, ent.id AS enterprise_id
        FROM challenges c
        JOIN sponsors author ON author.id = c.author
        JOIN enterprises ent ON ent.id = author.enterprise_id
@@ -305,6 +308,7 @@ function newChallengeValues(input: CreateChallengeBody) {
     input.maxInWaitingArea ?? DEFAULT_WAITING_AREA_CAP,
     input.mandatory ?? false,
     input.availableFrom ?? null,
+    input.observations ?? "",
   ];
 }
 
@@ -334,9 +338,10 @@ export async function createChallenge(input: CreateChallengeBody, actorId: numbe
       `INSERT INTO challenges
          (author, title, title_i18n, description, description_i18n, criteria, criteria_i18n,
           prizes, judging_panel_criteria, target_seconds_per_team, max_in_waiting_area,
-          mandatory, visibility, available_from, is_test_account)
+          mandatory, visibility, available_from, observations,
+          is_test_account)
        VALUES ($1, $2, $3::jsonb, $4, $5::jsonb, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10, $11,
-               $12, 'hidden', $13, $14)
+               $12, 'hidden', $13, $14, $15)
        RETURNING ${CREATE_RETURNING_COLUMNS}`,
       [
         authorId,
@@ -572,6 +577,7 @@ function challengeColumns(
   waitingAreaCap: number | undefined,
 ): Column[] {
   const plain: Column[] = [
+    ["observations", patch.observations],
     ["target_seconds_per_team", patch.targetSeconds],
     ["max_in_waiting_area", waitingAreaCap],
     ["mandatory", patch.mandatory],

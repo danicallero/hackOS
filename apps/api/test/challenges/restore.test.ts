@@ -127,6 +127,23 @@ describe("restore a challenge version (H74)", () => {
     expect((await restore(owner, id, 999_999)).statusCode).toBe(404);
   });
 
+  it("restores the private note and ignores versions taken before it existed", async () => {
+    const { owner, id } = await seedHistory();
+    await patch(owner, id, { observations: "Needs a socket" });
+    const noted = await latestVersion(id);
+    await patch(owner, id, { observations: "Changed" });
+    expect((await restore(owner, id, noted)).statusCode).toBe(200);
+    expect((await row(id)).observations).toBe("Needs a socket");
+
+    await pool.query(
+      `UPDATE challenge_versions SET snapshot = snapshot - 'observations' WHERE id = $1`,
+      [noted],
+    );
+    await patch(owner, id, { titleI18n: i18n("Third") });
+    expect((await restore(owner, id, noted)).statusCode).toBe(200);
+    expect((await row(id)).observations).toBe("Needs a socket");
+  });
+
   it("fails explicitly when nothing differs", async () => {
     const { owner, id } = await seedHistory();
     const res = await restore(owner, id, await latestVersion(id));

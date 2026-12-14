@@ -143,7 +143,11 @@ describe("sponsor merchandising page", () => {
   it("adds a row inline for a single-company rep", async () => {
     await renderPage();
     expect(container.textContent).toContain("Example");
-    expect(container.textContent).toContain("Bring items");
+    await click("sponsorPageInstructions");
+    expect(document.body.textContent).toContain("Bring items");
+    await act(async () => {
+      await userEvent.setup().keyboard("{Escape}");
+    });
     await click("merchAdd");
     await type("#merch-draft-item", "Stickers{Enter}");
     expect(api.post).toHaveBeenCalledWith("/api/enterprises/1/merch", {
@@ -151,6 +155,25 @@ describe("sponsor merchandising page", () => {
       item: "Stickers",
       observations: "",
     });
+    expect(document.querySelector("#merch-draft-item")).toBeNull();
+  });
+  it("saves or cancels a new row with the icons at its end", async () => {
+    await renderPage();
+    await click("merchAdd");
+    const save = () => document.querySelector<HTMLButtonElement>('tbody [aria-label="save"]');
+    expect(save()?.disabled).toBe(true);
+    await click(document.querySelector('tbody [aria-label="cancel"]')!);
+    expect(document.querySelector("#merch-draft-item")).toBeNull();
+    await click("merchAdd");
+    await type("#merch-draft-item", "Stickers");
+    await click(save()!);
+    expect(api.post).toHaveBeenCalledWith("/api/enterprises/1/merch", {
+      location: "totebag",
+      item: "Stickers",
+      observations: "",
+    });
+    await click("merchAdd");
+    await type("#merch-draft-item", "{Escape}");
     expect(document.querySelector("#merch-draft-item")).toBeNull();
   });
   it("lists rows grouped in the company order the server sends", async () => {
@@ -252,11 +275,7 @@ describe("sponsor merchandising page", () => {
     });
     const user = userEvent.setup();
     await act(async () => {
-      await user.click(
-        [...container.querySelectorAll("button")].find(
-          (button) => button.textContent === "versionHistory",
-        )!,
-      );
+      await user.click(container.querySelector('button[aria-label="versionHistory"]')!);
     });
     expect(await document.body.textContent).toContain("Deleted Tote");
     expect(document.body.textContent).toContain("merchHistoryDeleted");
@@ -301,32 +320,5 @@ describe("sponsor merchandising page", () => {
     await renderPage();
     expect(container.textContent).toContain("apiErrorServer");
     expect(container.textContent).toContain("retry");
-  });
-  it("keeps the collapse control reachable after long instructions", async () => {
-    vi.mocked(api.get).mockImplementation((async (path: string) =>
-      path === "/api/sponsor-pages/merch"
-        ? { body: { en: "Instructions. ".repeat(80), es: "", gl: "" }, shared: false }
-        : { enterprises: [{ id: 1, name: "Example" }], items: [] }) as typeof api.get);
-    const scroll = vi.fn();
-    const original = HTMLElement.prototype.scrollIntoView;
-    HTMLElement.prototype.scrollIntoView = scroll;
-    try {
-      await renderPage();
-      await act(async () => {
-        const user = userEvent.setup();
-        await user.click(
-          [...container.querySelectorAll("button")].find(
-            (button) => button.textContent === "hideInstructions",
-          )!,
-        );
-      });
-      expect(
-        container.querySelector('[data-slot="accordion-trigger"]')?.getAttribute("aria-expanded"),
-      ).toBe("false");
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-      expect(scroll).toHaveBeenCalled();
-    } finally {
-      HTMLElement.prototype.scrollIntoView = original;
-    }
   });
 });

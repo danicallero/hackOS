@@ -38,6 +38,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText, errorText } from "@/lib/api-error-text";
@@ -132,6 +133,7 @@ export function EditCard({
   const [criteriaI18n, setCriteriaI18n] = useState<I18nText>(
     asI18n(challenge.criteria_i18n ?? challenge.criteria, textForDisplay(challenge.criteria)),
   );
+  const [observations, setObservations] = useState(challenge.observations ?? "");
   const form = useForm<EditValues>({
     mode: "onBlur",
     reValidateMode: "onBlur",
@@ -151,6 +153,7 @@ export function EditCard({
     setScheduledPublish(challenge.visibility === "hidden" && Boolean(challenge.available_from));
     setSaveError(false);
     setPrizes(asPrizes(challenge.prizes));
+    setObservations(challenge.observations ?? "");
     setQuestions(asQuestions(challenge.judging_panel_criteria));
     setTitleI18n(asI18n(challenge.title_i18n ?? challenge.title, textForDisplay(challenge.title)));
     setDescriptionI18n(
@@ -189,6 +192,7 @@ export function EditCard({
               prizes: normalizePrizes(prizes),
             }
           : {}),
+        observations,
         // Only send judgingPanelCriteria when it actually changed — the API
         // rejects any patch that touches it once judging has started (H44),
         // and this field is otherwise always present since Content/Judging
@@ -221,7 +225,8 @@ export function EditCard({
       JSON.stringify(descriptionI18n) !==
         initial(challenge.description_i18n, challenge.description) ||
       JSON.stringify(criteriaI18n) !== initial(challenge.criteria_i18n, challenge.criteria) ||
-      JSON.stringify(prizes) !== JSON.stringify(asPrizes(challenge.prizes)),
+      JSON.stringify(prizes) !== JSON.stringify(asPrizes(challenge.prizes)) ||
+      observations !== (challenge.observations ?? ""),
     judging:
       Boolean(dirtyFields.maxInWaitingArea) ||
       JSON.stringify(questions) !== JSON.stringify(asQuestions(challenge.judging_panel_criteria)),
@@ -300,6 +305,12 @@ export function EditCard({
                   onChange={setCriteriaI18n}
                 />
               </fieldset>
+              <NotesField
+                id="challenge-observations"
+                label={t("challengeObservations")}
+                value={observations}
+                onChange={setObservations}
+              />
             </EditorSection>
 
             <EditorSection title={t("prizesLabel")} hint={t("hintPrizes")}>
@@ -382,12 +393,17 @@ export function EditCard({
                 <BulkEnrollment challengeId={challenge.id} />
               </EditorSection>
             )}
-            <EditorSection title={t("historyTabLabel")}>
-              <VersionHistory
-                challengeId={challenge.id}
-                challengeName={textForDisplay(challenge.title)}
-                onRestored={onSaved}
-              />
+            <EditorSection
+              title={t("historyTabLabel")}
+              action={
+                <VersionHistory
+                  challengeId={challenge.id}
+                  challengeName={textForDisplay(challenge.title)}
+                  onRestored={onSaved}
+                />
+              }
+            >
+              {null}
             </EditorSection>
             {canAdmin && (
               <EditorSection title={t("dangerZoneTitle")}>
@@ -453,6 +469,32 @@ export function EditCard({
         </div>
       </form>
     </Form>
+  );
+}
+
+/** Notes to the organisation stay editable after the reveal: they are never public (H71). */
+function NotesField({
+  id,
+  label,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="space-y-2 pt-5">
+      <Label htmlFor={id}>{label}</Label>
+      <Textarea
+        id={id}
+        rows={3}
+        maxLength={5000}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </div>
   );
 }
 

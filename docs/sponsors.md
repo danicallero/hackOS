@@ -18,12 +18,39 @@ settings gear (`sponsor-page-settings.tsx`): the sharing switch is a menu item
 and the instructions are edited in a dialog.
 
 When challenge sharing is on, sponsor representatives can read the title,
-description, criteria and prizes of other companies' challenges. The dedicated
-`/api/sponsor-challenges` routes return an explicit content projection without
-judging panels, evaluations or queue data. They are authenticated portal routes
-and do not add content to public feeds. Turning the switch off makes these
-routes return 403 to representatives; a representative's own records remain in
-the existing company-scoped challenge workspace.
+description, prizes and notes of other companies' challenges before the
+reveal too, so nobody plans the same one, never their criteria. The
+dedicated `GET /api/sponsor-challenges` route returns an explicit content
+projection without judging panels, evaluations or queue data. It is an
+authenticated portal route and does not add content to public feeds. Turning the
+switch off makes it return 403 to representatives; a representative's own
+records stay editable.
+
+## Planning sheets (H71, H72)
+
+Challenges and merchandising are two instances of one sheet,
+`apps/web/src/components/common/sponsor-sheet/`: one row per record, grouped by
+company, with inline editors for short values, a labelled detail view per row and
+quick row creation. `ChallengesSheet` and `MerchSheet` are content only, so a
+hosting page supplies layout and heading; `scope` is `"all"` for the
+organisation's pages (`/challenges`, `/sponsor-merch`) or `{ enterpriseId }`,
+which makes only that company's rows editable. A
+standalone page passes `header` to put the instructions, history and settings
+gear in its heading; an embedding host omits it and they sit in the toolbar. `/challenges?company=<id>` opens
+the challenges page filtered by a company.
+
+| Spreadsheet column | Field | Edited |
+|---|---|---|
+| Sponsor | owning company | on creation |
+| Challenge | `title_i18n`, `description_i18n` | title inline, description in the full editor |
+| Challenge notes | `observations` | inline |
+| Prizes | `prizes` | full editor |
+
+The notes are private to the company and the organisation (and to other
+companies while the page is shared), never public, and stay editable after the
+reveal. Criteria and visibility are not on the sheet; they are edited in the full
+editor. A title typed inline replaces every language while it has never been
+translated, and only the reader's language afterwards.
 
 When merch sharing is on, the merchandising list includes other companies'
 rows. Those rows have no edit or delete actions, and the response's
