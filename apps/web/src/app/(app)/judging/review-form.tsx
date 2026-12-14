@@ -12,6 +12,7 @@ import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { WifiSlashIcon } from "@phosphor-icons/react/dist/csr/WifiSlash";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { AlertModal } from "@/components/common/alert-modal";
 import { IconButton } from "@/components/common/icon-button";
 import { QuestionField } from "@/components/common/question-field";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
@@ -24,8 +25,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useEventSource } from "@/hooks/use-event-source";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { apiErrorText } from "@/lib/api-error-text";
-import { changedFieldLabel, requiredUnanswered } from "@/lib/attempt-review";
-import type { Challenge } from "@/lib/challenges";
+import { changedFieldLabel, requiredUnanswered, unanswered } from "@/lib/attempt-review";
+import { type Challenge, textForDisplay } from "@/lib/challenges";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { collaborationState } from "@/lib/judging-workspace";
@@ -148,7 +149,12 @@ export function ReviewForm({
   const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [externalUpdate, setExternalUpdate] = useState<string | null>(null);
+  const [confirmingSubmit, setConfirmingSubmit] = useState(false);
   const requiredUnansweredCount = requiredUnanswered(panel, scores);
+  const missing = unanswered(panel, scores);
+  // The companion window reads the team's status once, so only the room can tell.
+  const notStarted = !standalone && entry.status === "in_room";
+  const endsTurn = entry.status === "in_room" || entry.status === "presenting";
   const fieldLabel = useCallback(
     (field: string) => changedFieldLabel(field, panel, t, language),
     [language, panel, t],
@@ -628,7 +634,11 @@ export function ReviewForm({
           <Button
             {...judgingAnchor(JUDGING_ANCHORS.submitReview, entryId)}
             disabled={!canJudge || !online || saving || loading || requiredUnansweredCount > 0}
-            onClick={() => save(true)}
+            variant={notStarted ? "outline" : "default"}
+            onClick={() => {
+              if (missing.length > 0 || notStarted) setConfirmingSubmit(true);
+              else void save(true);
+            }}
             loading={saving}
           >
             <CheckCircleIcon aria-hidden="true" className="size-4 max-sm:hidden" />
@@ -636,6 +646,33 @@ export function ReviewForm({
           </Button>
         )}
       </footer>
+      <AlertModal
+        open={confirmingSubmit}
+        onOpenChange={setConfirmingSubmit}
+        title={t(missing.length > 0 ? "submitIncompleteReview" : "submitReview")}
+        description={[
+          notStarted && t("submitReviewNotStarted"),
+          endsTurn && t("submitReviewEndsTurn"),
+          t("submitReviewCorrectable"),
+        ]
+          .filter(Boolean)
+          .join(" ")}
+        cancelLabel={t("cancel")}
+        confirmLabel={t("submitReview")}
+        autoClose
+        onConfirm={() => void save(true)}
+      >
+        {missing.length > 0 && (
+          <div className="text-sm">
+            <p className="font-medium">{t("unansweredCriteria")}</p>
+            <ul className="mt-1 list-disc pl-5">
+              {missing.map((question) => (
+                <li key={question.key}>{textForDisplay(question.label, language)}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </AlertModal>
     </aside>
   );
 
