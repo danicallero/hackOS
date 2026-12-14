@@ -942,6 +942,9 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
           rsvp: req.body.rsvp,
           speakerUserIds: req.body.speakerUserIds,
           enterpriseIds: req.body.enterpriseIds,
+          guestSpeakers: req.body.guestSpeakers,
+          sponsorSlot: req.body.sponsorSlot,
+          sponsorReference: req.body.sponsorReference,
         }),
       ),
   );
@@ -981,6 +984,9 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         titleLanguage: req.body.titleLanguage,
         speakerUserIds: req.body.speakerUserIds,
         enterpriseIds: req.body.enterpriseIds,
+        guestSpeakers: req.body.guestSpeakers,
+        sponsorSlot: req.body.sponsorSlot,
+        sponsorReference: req.body.sponsorReference,
       }),
   );
 

@@ -142,6 +142,15 @@
   "apiError_duplicate_merge_outdated": "Unha das solicitudes cambiou despois de propoñer a fusión. Escríbenos para revisala de novo.",
   "apiError_duplicate_merge_needs_staff": "A outra conta xa ten actividade no evento. Escríbenos e resolvémolo.",
   "apiError_duplicate_removal_not_applicable": "Só cando unha solicitude está aceptada, ou ambas o están e comparten o mesmo DNI.",
+  "apiError_sponsor_slot_not_found": "Este oco xa non existe.",
+  "apiError_sponsor_slot_taken": "O oco xa está reservado.",
+  "apiError_sponsor_slot_limit": "A túa empresa non pode reservar máis ocos.",
+  "apiError_sponsor_slot_not_yours": "A túa empresa non ten este oco.",
+  "apiError_sponsor_slot_speaker_outside": "Os relatores con conta deben ser da túa empresa.",
+  "apiError_sponsor_slot_meal": "Unha comida non pode ser un oco para patrocinadores.",
+  "apiError_sponsor_reference_slot": "Un oco para patrocinadores non pode ser tamén unha referencia.",
+  "apiError_sponsor_activity_not_found": "Esta actividade xa non existe.",
+  "apiError_sponsor_activity_placed": "A actividade está nun oco.",
   "apiError_version_matches_current": "Esta versión xa coincide co contido actual.",
   "apiError_challenge_visible_locked": "Este reto xa é público: agora só a organización pode editar o contido público."
 }

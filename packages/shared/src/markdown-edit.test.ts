@@ -1,3 +1,4 @@
+import { describe, expect, it } from "vitest";
 import {
   continueList,
   insertLink,
@@ -6,7 +7,7 @@ import {
   toggleHeading,
   toggleList,
   toggleWrap,
-} from "@/lib/markdown-edit";
+} from "./markdown-edit.js";
 
 describe("markdown editing", () => {
   it("wraps a selection and unwraps it again", () => {

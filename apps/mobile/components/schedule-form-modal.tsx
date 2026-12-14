@@ -4,6 +4,7 @@ import {
   isMealActivityKind,
 } from "@hackos/shared/activity-kinds";
 import type { Language } from "@hackos/shared/locale";
+import { plainPreview } from "@hackos/shared/markdown-edit";
 import { roleAudienceId } from "@hackos/shared/schedule-form";
 import {
   type ComponentProps,
@@ -50,7 +51,6 @@ import { alert } from "@/lib/alert";
 import { showError as toastFailure } from "@/lib/error-toast";
 import { eventDayKey } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
-import { plainPreview } from "@/lib/markdown-edit";
 import {
   type AdminScheduleItem,
   addScheduleOwner,

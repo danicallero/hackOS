@@ -1,6 +1,7 @@
 "use client";
 
 import { useDroppable } from "@dnd-kit/core";
+import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -20,10 +21,15 @@ export function DayGroupHeaderRow({
   group,
   colSpan,
   droppable,
+  collapsed = false,
+  onToggle,
 }: {
   group: DayGroup;
   colSpan: number;
   droppable: boolean;
+  collapsed?: boolean;
+  /** Absent on a day that only holds a draft row, which cannot be folded. */
+  onToggle?: () => void;
 }) {
   const { t } = useLocale();
   const { setNodeRef, isOver } = useDroppable({
@@ -41,7 +47,22 @@ export function DayGroupHeaderRow({
         colSpan={colSpan}
         className="bg-muted/50 text-muted-foreground py-1.5 text-xs font-medium"
       >
-        {group.label}
+        {onToggle ? (
+          <button
+            type="button"
+            aria-expanded={!collapsed}
+            onClick={onToggle}
+            className="button-interaction sticky left-2 inline-flex items-center gap-2 rounded"
+          >
+            <CaretDownIcon
+              aria-hidden="true"
+              className={cn("size-3 transition-transform", collapsed && "-rotate-90")}
+            />
+            <span>{group.label}</span>
+          </button>
+        ) : (
+          group.label
+        )}
       </TableCell>
     </TableRow>
   );

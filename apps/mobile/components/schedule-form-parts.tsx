@@ -1,5 +1,16 @@
 import type { Language } from "@hackos/shared/locale";
 import {
+  continueList,
+  insertLink,
+  type RunKind,
+  type Selection,
+  styledRuns,
+  type TextEdit,
+  toggleHeading,
+  toggleList,
+  toggleWrap,
+} from "@hackos/shared/markdown-edit";
+import {
   Children,
   type ComponentProps,
   isValidElement,
@@ -38,17 +49,6 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
-import {
-  continueList,
-  insertLink,
-  type RunKind,
-  type Selection,
-  styledRuns,
-  type TextEdit,
-  toggleHeading,
-  toggleList,
-  toggleWrap,
-} from "@/lib/markdown-edit";
 import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, radius, space, type } from "@/theme";
 

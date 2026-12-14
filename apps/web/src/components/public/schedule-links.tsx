@@ -16,7 +16,7 @@ import {
 import { useSessionContext } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
-type Links = Pick<PublicScheduleItem, "speakers" | "enterprises">;
+type Links = Pick<PublicScheduleItem, "speakers" | "guestSpeakers" | "enterprises">;
 
 /** Overlapping avatars with a "+N" overflow chip (H48): 1, 3 or 15 speakers take one line. */
 export function SpeakerStack({
@@ -117,11 +117,13 @@ export function ScheduleLinks({
   maxSpeakers?: number;
 }) {
   const speakers = item.speakers ?? [];
+  const guests = item.guestSpeakers ?? [];
   const enterprises = item.enterprises ?? [];
-  if (speakers.length === 0 && enterprises.length === 0) return null;
+  if (speakers.length === 0 && guests.length === 0 && enterprises.length === 0) return null;
   return (
     <span className={cn("flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5", className)}>
       <SpeakerStack speakers={speakers} max={maxSpeakers} />
+      {guests.length > 0 && <span className="min-w-0 truncate text-xs">{guests.join(", ")}</span>}
       <CompanyMarks enterprises={enterprises} />
     </span>
   );
@@ -136,14 +138,15 @@ export function ScheduleLinksDetail({ item }: { item: Links }) {
   const { status } = useSessionContext();
   const linked = status === "authenticated";
   const speakers = item.speakers ?? [];
+  const guests = item.guestSpeakers ?? [];
   const enterprises = item.enterprises ?? [];
   useEffect(() => {
     for (const e of item.enterprises ?? []) precomputeLogoColor(e.logoUrl);
   }, [item.enterprises]);
-  if (speakers.length === 0 && enterprises.length === 0) return null;
+  if (speakers.length === 0 && guests.length === 0 && enterprises.length === 0) return null;
   return (
     <>
-      {speakers.length > 0 && (
+      {speakers.length + guests.length > 0 && (
         <PageSection title={t("scheduleSpeakersLabel")}>
           <RowList>
             {speakers.map((s) => (
@@ -164,6 +167,9 @@ export function ScheduleLinksDetail({ item }: { item: Links }) {
                   />
                 }
               />
+            ))}
+            {guests.map((name) => (
+              <PageRow key={name} href={null} title={name} />
             ))}
           </RowList>
         </PageSection>
