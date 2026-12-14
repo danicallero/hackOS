@@ -9,6 +9,13 @@ import { EmptyState } from "@/components/common/empty-state";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { TabBar } from "@/components/common/tab-bar";
 import { ActivityDetail } from "@/components/public/activity-detail";
+import {
+  DayColumns,
+  DayHeading,
+  HOUR_HEIGHT,
+  timeBlockClass,
+  timeBlockTitleClass,
+} from "@/components/public/day-columns";
 import { ScheduleAgendaRow } from "@/components/public/schedule-agenda-row";
 import { SpeakerStack } from "@/components/public/schedule-links";
 import { currentAndNext } from "@/components/public/schedule-now";
@@ -22,7 +29,6 @@ import type { PublicScheduleItem } from "@/lib/logistics";
 import { cn } from "@/lib/utils";
 import { SCHEDULE_CATEGORY_STYLES } from "./schedule-category-styles";
 
-const HOUR_HEIGHT = 96;
 const LANE_GAP = 4;
 interface PositionedItem {
   item: PublicScheduleItem;
@@ -180,7 +186,6 @@ export function ScheduleTimeline({
   };
   const startHour = 0;
   const endHour = 24;
-  const height = 24 * HOUR_HEIGHT;
   const nowHour = hour(new Date(now).toISOString());
   const showNow = visible.some(([key]) => key === today);
   const openItem = (item: PublicScheduleItem) =>
@@ -225,26 +230,6 @@ export function ScheduleTimeline({
       );
     }
   }, [activeKey, view, focusHour]);
-  const hours = Array.from({ length: endHour - startHour }, (_, index) => startHour + index);
-  const halfHours = Array.from(
-    { length: (endHour - startHour) * 2 },
-    (_, index) => startHour * 2 + index,
-  );
-  useEffect(() => {
-    const element = scroller.current;
-    if (!element || !activeKey) return;
-    const resize = () => {
-      element.style.height = `${Math.max(320, window.innerHeight - element.getBoundingClientRect().top - 16)}px`;
-    };
-    resize();
-    const observer = new ResizeObserver(resize);
-    if (element.parentElement) observer.observe(element.parentElement);
-    window.addEventListener("resize", resize);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", resize);
-    };
-  }, [activeKey]);
   if (!activeDay || items.length === 0)
     return (
       <div className="space-y-3">
@@ -296,197 +281,127 @@ export function ScheduleTimeline({
     >
       {renderToolbar ? renderToolbar(controls) : controls}
       <TabsContent value={view}>
-        <div
-          ref={scroller}
-          className="h-[calc(100dvh-19rem)] min-h-96 overflow-auto rounded-surface border bg-background"
-        >
-          {view === "day" && (
-            <div className="pb-2 sm:hidden">
-              <div className="sticky top-0 z-10 bg-background">{dayHeader}</div>
-              {activeDay[1].some((item) => visibleIds.has(item.id)) ? (
-                activeDay[1]
-                  .filter((item) => visibleIds.has(item.id))
-                  .map((item, index, shown) => (
-                    <ScheduleAgendaRow
-                      key={item.id}
-                      item={item}
-                      kind={toActivityKind(item.type) ?? "activity"}
-                      start={timeFormatter.format(new Date(item.startsAt))}
-                      end={timeFormatter.format(new Date(item.endsAt))}
-                      live={liveIds.has(item.id)}
-                      past={Date.parse(item.endsAt) <= now}
-                      first={index === 0}
-                      last={index === shown.length - 1}
-                      badge={
-                        liveIds.has(item.id) || nextIds.has(item.id) ? (
-                          <NowBadge live={liveIds.has(item.id)} />
-                        ) : null
-                      }
-                      onOpen={() => openItem(item)}
-                    />
-                  ))
-              ) : (
-                <EmptyState title={emptyTitle ?? t("schedulePending")} className="py-10" />
-              )}
-            </div>
-          )}
-          <div
-            className={cn("grid", view === "day" && "hidden sm:grid")}
-            style={{
-              gridTemplateColumns: `3.5rem repeat(${visible.length}, minmax(10rem, 1fr))`,
-              minWidth: 56 + visible.length * 220,
-            }}
-          >
-            <div className="sticky top-0 left-0 z-30 border-r border-b bg-background" />
-            {visible.map(([key, entries]) => (
-              <div
-                key={`header-${key}`}
-                className="sticky top-0 z-20 border-r border-b bg-background"
-              >
-                {view === "day" ? (
-                  dayHeader
-                ) : (
-                  <div className="flex h-11 items-center justify-center gap-2 text-sm font-medium capitalize">
-                    <span>{shortDate.format(new Date(entries[0].startsAt))}</span>
-                    {key === today && (
-                      <span
-                        className="size-2 rounded-full bg-primary"
-                        role="img"
-                        aria-label={t("today")}
+        <DayColumns
+          days={visible.map(([key]) => key)}
+          today={today}
+          nowHour={nowHour}
+          nowLabel={timeFormatter.format(new Date(now))}
+          nowIso={new Date(now).toISOString()}
+          scrollerRef={scroller}
+          gridClassName={cn(view === "day" && "hidden sm:grid")}
+          above={
+            view === "day" && (
+              <div className="pb-2 sm:hidden">
+                <div className="sticky top-0 z-10 bg-background">{dayHeader}</div>
+                {activeDay[1].some((item) => visibleIds.has(item.id)) ? (
+                  activeDay[1]
+                    .filter((item) => visibleIds.has(item.id))
+                    .map((item, index, shown) => (
+                      <ScheduleAgendaRow
+                        key={item.id}
+                        item={item}
+                        kind={toActivityKind(item.type) ?? "activity"}
+                        start={timeFormatter.format(new Date(item.startsAt))}
+                        end={timeFormatter.format(new Date(item.endsAt))}
+                        live={liveIds.has(item.id)}
+                        past={Date.parse(item.endsAt) <= now}
+                        first={index === 0}
+                        last={index === shown.length - 1}
+                        badge={
+                          liveIds.has(item.id) || nextIds.has(item.id) ? (
+                            <NowBadge live={liveIds.has(item.id)} />
+                          ) : null
+                        }
+                        onOpen={() => openItem(item)}
                       />
-                    )}
-                  </div>
+                    ))
+                ) : (
+                  <EmptyState title={emptyTitle ?? t("schedulePending")} className="py-10" />
                 )}
               </div>
-            ))}
-            <div className="sticky left-0 z-10 border-r bg-background" style={{ height }}>
-              {hours.map((tick) => (
-                <span
-                  key={tick}
-                  className="absolute right-2 text-xs text-muted-foreground tabular-nums"
-                  style={{ top: (tick - startHour) * HOUR_HEIGHT + 4 }}
-                >
-                  {String(tick).padStart(2, "0")}:00
-                </span>
-              ))}
-              {showNow && (
-                <time
-                  role="img"
-                  dateTime={new Date(now).toISOString()}
-                  aria-label={`${t("currentTime")}: ${timeFormatter.format(new Date(now))}`}
-                  className="pointer-events-none absolute right-1 z-30 -translate-y-1/2 rounded-full bg-destructive px-1 py-0.5 text-xs font-semibold leading-none text-destructive-foreground tabular-nums"
-                  style={{ top: nowHour * HOUR_HEIGHT }}
-                >
-                  {timeFormatter.format(new Date(now))}
-                </time>
-              )}
-            </div>
-            {visible.map(([key, entries]) => {
-              const toY = (instant: number) => {
-                const iso = new Date(instant).toISOString();
-                const wall = instantToWallClock(iso, timezone);
-                return ((wall.slice(0, 10) > key ? 24 : hour(iso)) - startHour) * HOUR_HEIGHT;
-              };
-              const positioned = positionDayItems(
-                entries.filter((item) => visibleIds.has(item.id)),
-                toY,
-              );
-              return (
-                <div key={key} className="relative border-r" style={{ height }}>
-                  {halfHours.map((tick) => (
-                    <div
-                      key={tick}
-                      className={cn(
-                        "pointer-events-none absolute inset-x-0 border-t",
-                        tick % 2 ? "border-border/30" : "border-border/70",
-                      )}
-                      style={{ top: ((tick - startHour * 2) * HOUR_HEIGHT) / 2 }}
-                    />
-                  ))}
-                  {positioned.map(
-                    ({ item, top, height: itemHeight, lane, laneCount, laneSpan }) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => openItem(item)}
-                        className={cn(
-                          "button-interaction absolute z-[5] flex flex-col items-start justify-start overflow-hidden rounded-sm border border-l-[3px] px-2 text-left",
-                          itemHeight < 42 ? "py-0.5" : itemHeight < 60 ? "py-1" : "py-2",
-                          SCHEDULE_CATEGORY_STYLES[toActivityKind(item.type) ?? "activity"],
-                          liveIds.has(item.id) && "ring-2 ring-destructive/70",
-                          nextIds.has(item.id) && "ring-2 ring-primary/50",
-                        )}
-                        style={{
-                          top,
-                          height: itemHeight,
-                          width: `calc(${(100 * laneSpan) / laneCount}% - ${LANE_GAP}px)`,
-                          left: `calc(${(lane * 100) / laneCount}% + 2px)`,
-                        }}
-                      >
-                        <span className="flex w-full min-w-0 shrink-0 items-center gap-1.5">
-                          <span
-                            className={cn(
-                              "block min-w-0 truncate font-semibold",
-                              itemHeight < 60 ? "text-xs leading-4" : "text-sm",
-                            )}
-                          >
-                            {item.title}
-                          </span>
-                          {itemHeight >= 42 && (liveIds.has(item.id) || nextIds.has(item.id)) && (
-                            <NowBadge live={liveIds.has(item.id)} />
-                          )}
-                        </span>
-                        {itemHeight >= 42 && (
-                          <span className="block max-w-full shrink-0 truncate text-xs opacity-80">
-                            {/* Side-by-side items are narrow: the time is the useful part. */}
-                            {laneCount === 1 &&
-                              `${t(activityKindLabelKey(toActivityKind(item.type) ?? "activity"))}, `}
-                            {`${timeFormatter.format(new Date(item.startsAt))}–${timeFormatter.format(new Date(item.endsAt))}`}
-                          </span>
-                        )}
-                        {itemHeight >= 88 && item.location && (
-                          <span
-                            className={cn(
-                              "mt-1 flex min-w-0 max-w-full shrink-0 items-center gap-1 text-xs opacity-80",
-                              (item.speakers?.length ?? 0) > 0 &&
-                                laneCount === 1 &&
-                                "max-w-[calc(100%-6.5rem)]",
-                            )}
-                          >
-                            <MapPinIcon aria-hidden="true" className="size-3 shrink-0" />
-                            <span className="truncate">{item.location}</span>
-                          </span>
-                        )}
-                        {itemHeight >= 72 && (item.speakers?.length ?? 0) > 0 && (
-                          <SpeakerStack
-                            speakers={item.speakers ?? []}
-                            max={laneCount > 1 ? 2 : 3}
-                            large
-                            className="absolute right-1.5 bottom-1.5"
-                          />
-                        )}
-                      </button>
-                    ),
+            )
+          }
+          renderHeader={(key, index) =>
+            view === "day" ? (
+              dayHeader
+            ) : (
+              <DayHeading
+                label={shortDate.format(new Date(visible[index][1][0].startsAt))}
+                isToday={key === today}
+              />
+            )
+          }
+          renderColumn={(key, index) => {
+            const entries = visible[index][1];
+            const toY = (instant: number) => {
+              const iso = new Date(instant).toISOString();
+              const wall = instantToWallClock(iso, timezone);
+              return ((wall.slice(0, 10) > key ? 24 : hour(iso)) - startHour) * HOUR_HEIGHT;
+            };
+            const positioned = positionDayItems(
+              entries.filter((item) => visibleIds.has(item.id)),
+              toY,
+            );
+            return positioned.map(
+              ({ item, top, height: itemHeight, lane, laneCount, laneSpan }) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => openItem(item)}
+                  className={cn(
+                    "button-interaction",
+                    timeBlockClass(itemHeight),
+                    SCHEDULE_CATEGORY_STYLES[toActivityKind(item.type) ?? "activity"],
+                    liveIds.has(item.id) && "ring-2 ring-destructive/70",
+                    nextIds.has(item.id) && "ring-2 ring-primary/50",
                   )}
-                  {showNow && (
-                    <div
-                      aria-hidden="true"
+                  style={{
+                    top,
+                    height: itemHeight,
+                    width: `calc(${(100 * laneSpan) / laneCount}% - ${LANE_GAP}px)`,
+                    left: `calc(${(lane * 100) / laneCount}% + 2px)`,
+                  }}
+                >
+                  <span className="flex w-full min-w-0 shrink-0 items-center gap-1.5">
+                    <span className={timeBlockTitleClass(itemHeight)}>{item.title}</span>
+                    {itemHeight >= 42 && (liveIds.has(item.id) || nextIds.has(item.id)) && (
+                      <NowBadge live={liveIds.has(item.id)} />
+                    )}
+                  </span>
+                  {itemHeight >= 42 && (
+                    <span className="block max-w-full shrink-0 truncate text-xs opacity-80">
+                      {/* Side-by-side items are narrow: the time is the useful part. */}
+                      {laneCount === 1 &&
+                        `${t(activityKindLabelKey(toActivityKind(item.type) ?? "activity"))}, `}
+                      {`${timeFormatter.format(new Date(item.startsAt))}–${timeFormatter.format(new Date(item.endsAt))}`}
+                    </span>
+                  )}
+                  {itemHeight >= 88 && item.location && (
+                    <span
                       className={cn(
-                        "pointer-events-none absolute inset-x-0 z-[6] border-t",
-                        key === today ? "border-t-2 border-destructive" : "border-destructive/20",
+                        "mt-1 flex min-w-0 max-w-full shrink-0 items-center gap-1 text-xs opacity-80",
+                        (item.speakers?.length ?? 0) > 0 &&
+                          laneCount === 1 &&
+                          "max-w-[calc(100%-6.5rem)]",
                       )}
-                      style={{ top: nowHour * HOUR_HEIGHT }}
                     >
-                      {key === today && (
-                        <span className="absolute -top-1.5 -left-1 size-2.5 rounded-full bg-destructive" />
-                      )}
-                    </div>
+                      <MapPinIcon aria-hidden="true" className="size-3 shrink-0" />
+                      <span className="truncate">{item.location}</span>
+                    </span>
                   )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
+                  {itemHeight >= 72 && (item.speakers?.length ?? 0) > 0 && (
+                    <SpeakerStack
+                      speakers={item.speakers ?? []}
+                      max={laneCount > 1 ? 2 : 3}
+                      large
+                      className="absolute right-1.5 bottom-1.5"
+                    />
+                  )}
+                </button>
+              ),
+            );
+          }}
+        />
       </TabsContent>
       <SidePanelEditor
         open={selectedItem !== null}

@@ -26,14 +26,14 @@ import { toast } from "@/lib/toast";
  * was a badge, or a tag of another company, stays in the dialog with an
  * inline error.
  */
-export function LinkNfcDialog({
+export function LinkNfcDialog<S extends Pick<StandSummary, "enterpriseId" | "name">>({
   stand,
   onOpenChange,
   onLinked,
 }: {
-  stand: StandSummary | null;
+  stand: S | null;
   onOpenChange: (open: boolean) => void;
-  onLinked: (stand: StandSummary, tag: StandTag) => void;
+  onLinked: (stand: S, tag: StandTag) => void;
 }) {
   const { t } = useLocale();
   const inputId = useId();
