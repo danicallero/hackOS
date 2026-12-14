@@ -117,7 +117,7 @@ export function MembersCard({
   const transient = !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
 
   return (
-    <SectionCard variant="plain" className="max-w-2xl" bodyClassName="pt-0">
+    <SectionCard variant="plain" bodyClassName="pt-0">
       <div className="space-y-4">
         <div className="space-y-2">
           <Label htmlFor={`enterprise-member-${enterpriseId}`}>{t("addMemberLabel")}</Label>

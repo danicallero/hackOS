@@ -109,14 +109,11 @@ export function EditCard({
 
   return (
     <Form {...form}>
-      <form
-        id="profile-edit"
-        onSubmit={form.handleSubmit(onSubmit)}
-        className="max-w-3xl scroll-mt-6"
-      >
+      <form id="profile-edit" onSubmit={form.handleSubmit(onSubmit)} className="scroll-mt-6">
         <SectionCard
           variant="plain"
           stickyFooter
+          footerClassName="border-t"
           footer={
             <FormActions
               pending={isSubmitting}
@@ -126,37 +123,52 @@ export function EditCard({
           }
         >
           <div className="space-y-6">
-            <section aria-labelledby="enterprise-details" className="space-y-5">
+            <section
+              aria-labelledby="enterprise-details"
+              className="grid gap-5 lg:grid-cols-[14rem_minmax(0,1fr)]"
+            >
               <h2 id="enterprise-details" className="type-section-title">
                 {t("enterpriseDetailsTab")}
               </h2>
-              <EnterpriseProfileFields form={form} nameDisabled={!canManage} />
-              {canManage && (
-                <div className="grid items-start gap-5 sm:grid-cols-2">
-                  <EnterpriseKindPriorityFields form={form} />
-                </div>
-              )}
+              <div className="min-w-0 space-y-5">
+                <EnterpriseProfileFields form={form} nameDisabled={!canManage} />
+                {canManage && (
+                  <div className="grid items-start gap-5 sm:grid-cols-2">
+                    <EnterpriseKindPriorityFields form={form} />
+                  </div>
+                )}
+              </div>
             </section>
-            <section aria-labelledby="enterprise-logos" className="space-y-5 border-t pt-6">
+            <section
+              aria-labelledby="enterprise-logos"
+              className="grid gap-5 lg:grid-cols-[14rem_minmax(0,1fr)] border-t pt-6"
+            >
               <h2 id="enterprise-logos" className="type-section-title">
                 {t("logoTitle")}
               </h2>
-              <LogoFields form={form} enterprise={enterprise} onChanged={onSaved} />
+              <div className="min-w-0 space-y-5">
+                <LogoFields form={form} enterprise={enterprise} onChanged={onSaved} />
+              </div>
             </section>
-            <section aria-labelledby="enterprise-publication" className="space-y-5 border-t pt-6">
+            <section
+              aria-labelledby="enterprise-publication"
+              className="grid gap-5 lg:grid-cols-[14rem_minmax(0,1fr)] border-t pt-6"
+            >
               <h2 id="enterprise-publication" className="type-section-title">
                 {t("publicationTitle")}
               </h2>
-              {canManage ? (
-                <PublicationFormFields
-                  id="enterprise-publication"
-                  form={form}
-                  scheduled={scheduledPublish}
-                  setScheduled={setScheduledPublish}
-                />
-              ) : (
-                <PublicationSummary enterprise={enterprise} />
-              )}
+              <div className="min-w-0 space-y-5">
+                {canManage ? (
+                  <PublicationFormFields
+                    id="enterprise-publication"
+                    form={form}
+                    scheduled={scheduledPublish}
+                    setScheduled={setScheduledPublish}
+                  />
+                ) : (
+                  <PublicationSummary enterprise={enterprise} />
+                )}
+              </div>
             </section>
           </div>
         </SectionCard>

@@ -84,7 +84,7 @@ export function EnterpriseSummaryTab({
   );
 
   return (
-    <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,40rem)_minmax(0,22rem)] lg:gap-12">
+    <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-12">
       <PageSection title={t("challenges")}>
         <Records
           query={challenges}
