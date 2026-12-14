@@ -47,7 +47,7 @@ function computeEventPhase(event: PublicEvent | null, now: number, t: Translate)
     // No start configured: keep the legacy plain countdown-to-end behavior.
     return {
       kind: "hacking-remaining",
-      label: t("timeRemaining"),
+      label: t("hackingEndsIn"),
       target: event.hackingEndsAt as string,
     };
   }
@@ -65,7 +65,7 @@ function computeEventPhase(event: PublicEvent | null, now: number, t: Translate)
   if (now < end) {
     return {
       kind: "hacking-remaining",
-      label: t("timeRemaining"),
+      label: t("hackingEndsIn"),
       target: event.hackingEndsAt as string,
     };
   }

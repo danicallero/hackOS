@@ -342,6 +342,10 @@ export interface PublicEvent {
   showStartCountdown: boolean;
   judgingStartsAt: string | null;
   judgingEndsAt: string | null;
+  /** H17: when set, overrides `hackingEndsAt` as the end of project submissions. */
+  projectSubmissionsCloseAt?: string | null;
+  projectGalleryOpensAt?: string | null;
+  projectGalleryAudience?: "staff" | "attendees" | "public";
   /** H12: the options every shirt-size picker in the app renders. */
   shirtSizes?: string[];
 }

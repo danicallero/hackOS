@@ -27,6 +27,7 @@ vi.mock("@/hooks/use-nav-visibility", () => ({
       isPureApplicant: false,
       hasProject: true,
       hasQueueItems: true,
+      hasGallery: true,
       hasStatisticsPanels: false,
     });
   },

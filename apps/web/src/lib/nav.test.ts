@@ -23,6 +23,7 @@ function contextFor(
     isPureApplicant?: boolean;
     hasProject?: boolean;
     hasQueueItems?: boolean;
+    hasGallery?: boolean;
   } = {},
 ): NavVisibilityContext {
   const caps = new Set<string>(capabilities);
@@ -35,6 +36,7 @@ function contextFor(
     isPureApplicant: associations.isPureApplicant ?? false,
     hasProject: associations.hasProject ?? true,
     hasQueueItems: associations.hasQueueItems ?? true,
+    hasGallery: associations.hasGallery ?? true,
   };
 }
 
@@ -103,6 +105,15 @@ describe("accounts without current role-derived event access", () => {
       (item) => item.href,
     );
     expect(visible).toEqual(["/event", "/my-project", "/my-applications", "/settings/profile"]);
+  });
+
+  it("hides Projects until the gallery is scheduled to open to them (H18)", () => {
+    const hrefs = (associations: Parameters<typeof contextFor>[1]) =>
+      PERSONAL_NAV.filter((item) => isNavItemVisible(item, contextFor([], associations))).map(
+        (item) => item.href,
+      );
+    expect(hrefs({ isPureApplicant: true, hasGallery: false })).not.toContain("/my-project");
+    expect(hrefs({ isPureApplicant: false, hasGallery: false })).toContain("/my-project");
   });
 
   it("a room judge or sponsor rep still keeps operational workspaces, but not event-only personal nav", () => {

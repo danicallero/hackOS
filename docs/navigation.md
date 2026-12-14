@@ -66,8 +66,10 @@ states. Record titles and route-specific controls sit below those tracks.
 A **pure applicant** has no role-derived event access, operational capability,
 or room-judge/sponsor-rep association (`isPureApplicant` in `session.tsx`).
 Contacts and the profile's Wallet section hide; Home omits Inbox and Projects opens the gallery instead of
-requesting a private team list. API audience and capability checks still govern
-every destination.
+requesting a private team list. Projects itself hides while the gallery has no
+public opening (`hideWithoutGallery`), since it would lead nowhere; `/gallery`
+then says that a project needs a confirmed place and links to My applications.
+API audience and capability checks still govern every destination.
 
 **Agenda** (es "Agenda", gl "Axenda", en "Contacts"; `/people`, #935,
 address-book icon) is the attendee's event diary:
@@ -89,9 +91,22 @@ is dropped. Tabs stay mounted while hidden, so drafts survive switching.
 `/wallet` redirects to `?tab=wallet`, keeping the email's `add=apple|google`.
 
 `/event` is the default landing destination after sign-in and verification.
-It leads with the current event-phase countdown, then public announcements,
-challenges and sponsors. Schedule remains in `/timetable` without repeating
-its contents in the overview. Explicit return paths still win.
+It answers "what now?" in this order, and each part disappears when it has
+nothing to say:
+
+1. **For you**: what this person has pending, most urgent first. The team was
+   called and which room to go to (live, over the personal stream), a place to
+   confirm, an application unsent, in review or on the waitlist (or an open
+   form, for an account that has none), and a project not submitted with its
+   deadline. Application items show only without event access, and the
+   invitation to apply never reaches judges, sponsor representatives or staff.
+2. **Now** and **Later**: the program's current activities and the ones sharing
+   the next start, with the program's own rows, linked to `/timetable`.
+3. The event-phase countdown, which names what ends, then public announcements,
+   challenges and sponsors.
+
+Home only points: the full program stays in `/timetable`, and applications and
+projects are handled in their own pages. Explicit return paths still win.
 
 My projects stays visible to every admitted participant. Projects have one
 draft-to-submitted lifecycle and one team roster (H19/H20). Live queue status appears
@@ -102,8 +117,8 @@ The server-rendered `/gallery` and `/gallery/:id` use the API’s event phase an
 audience policy; navigation does not grant gallery access. Both gallery routes
 retain the application shell when signed in and public navigation otherwise.
 The public landing also exposes a gallery section. The Home `/event` view
-shows event information, public announcements, challenges and sponsors without
-repeating Schedule, Applications or Gallery. Challenge records retain the same
+links to the pending item or current activity in Applications, Projects and
+Schedule, and never lists their full contents. Challenge records retain the same
 Home navigation for signed-in viewers and return to `/event`; anonymous visitors
 return to the public landing.
 
