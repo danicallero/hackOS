@@ -1,10 +1,9 @@
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
-import { resetServerStateForTests } from "@/lib/server-state";
 import { NotificationsTab } from "./notifications-tab";
+import { sectionHarness } from "./notifications-test-harness";
 
 // #966: the Live Activities part of Notifications — priority is list order, every kind is
 // sent exactly once, and all edits share the section's one save (R011).
@@ -15,19 +14,7 @@ vi.mock("@/lib/api", () => ({
 }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/session", () => ({ useCan: (cap: string) => cap === "event:manage" }));
-const t = (key: string, values?: Record<string, string | number>) =>
-  values ? Object.entries(values).reduce((s, [k, v]) => s.replace(`{${k}}`, String(v)), key) : key;
-vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t }) }));
-
-(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
-  true;
-class StubResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-(globalThis as typeof globalThis & { ResizeObserver: typeof ResizeObserver }).ResizeObserver =
-  StubResizeObserver as unknown as typeof ResizeObserver;
+vi.mock("@/lib/i18n", () => import("./notifications-test-harness"));
 
 const KINDS = ["activity", "attendee_activity", "queue", "accreditation", "deadline"];
 
@@ -59,34 +46,21 @@ const roles = [
   { id: 2, name: "Participants" },
 ];
 
-let container: HTMLDivElement;
-let root: Root;
-let onDirtyChange: ReturnType<typeof vi.fn<(dirty: boolean) => void>>;
-
-async function render() {
-  await act(async () => {
-    root.render(<NotificationsTab onDirtyChange={onDirtyChange} />);
-  });
-}
-
-function button(label: string): HTMLButtonElement {
-  const match = [...container.querySelectorAll("button")].find(
-    (b) => b.textContent?.trim() === label || b.getAttribute("aria-label") === label,
-  );
-  if (!match) throw new Error(`no button "${label}"`);
-  return match;
-}
+const section = sectionHarness((onDirtyChange) => (
+  <NotificationsTab onDirtyChange={onDirtyChange} />
+));
+const { render, button } = section;
 
 function rowButton(name: string): HTMLButtonElement {
-  const match = [...container.querySelectorAll<HTMLButtonElement>("li button[aria-expanded]")].find(
-    (b) => b.querySelector("span span")?.textContent === name,
-  );
+  const match = [
+    ...section.container.querySelectorAll<HTMLButtonElement>("li button[aria-expanded]"),
+  ].find((b) => b.querySelector("span span")?.textContent === name);
   if (!match) throw new Error(`no row "${name}"`);
   return match;
 }
 
 const rowNames = () =>
-  [...container.querySelectorAll("li button[aria-expanded]")].map(
+  [...section.container.querySelectorAll("li button[aria-expanded]")].map(
     (b) => b.querySelector("span span")?.textContent,
   );
 
@@ -99,11 +73,7 @@ const lastPutBody = () =>
   };
 
 beforeEach(() => {
-  resetServerStateForTests();
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
-  onDirtyChange = vi.fn<(dirty: boolean) => void>();
+  section.mount();
   vi.mocked(api.get).mockImplementation((path: string) =>
     Promise.resolve(
       path === "/api/live-activities/settings"
@@ -135,8 +105,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
+  section.unmount();
   vi.mocked(api.put).mockReset();
   vi.mocked(api.get).mockReset();
 });
@@ -151,14 +120,14 @@ describe("LiveActivitiesTab", () => {
       "liveActivityKindAccreditation",
       "liveActivityKindDeadline",
     ]);
-    expect(container.textContent).toContain("Staff");
-    expect(container.textContent).toContain("liveActivityNoRoles");
-    expect(container.textContent).toContain("liveActivityAllRoles");
-    expect(container.textContent).not.toContain("liveActivityRequiredPermission");
+    expect(section.container.textContent).toContain("Staff");
+    expect(section.container.textContent).toContain("liveActivityNoRoles");
+    expect(section.container.textContent).toContain("liveActivityAllRoles");
+    expect(section.container.textContent).not.toContain("liveActivityRequiredPermission");
     await act(async () => userEvent.click(rowButton("liveActivityKindActivity")));
-    expect(container.textContent).toContain("liveActivityRequiredPermission");
+    expect(section.container.textContent).toContain("liveActivityRequiredPermission");
     expect(button("saveChanges").disabled).toBe(true);
-    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+    expect(section.onDirtyChange).toHaveBeenLastCalledWith(false);
   });
 
   it("moves a kind down and sends the new order as priority", async () => {
@@ -169,7 +138,7 @@ describe("LiveActivitiesTab", () => {
     await act(async () => user.click(button("moveDown")));
     expect(rowNames()[0]).toBe("liveActivityKindAttendeeActivity");
     expect(rowNames()[1]).toBe("liveActivityKindActivity");
-    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    expect(section.onDirtyChange).toHaveBeenLastCalledWith(true);
 
     await act(async () => user.click(button("saveChanges")));
     expect(api.get).toHaveBeenCalledTimes(2);
@@ -189,7 +158,7 @@ describe("LiveActivitiesTab", () => {
   it("disables a kind from its row switch", async () => {
     const user = userEvent.setup();
     await render();
-    const rowSwitches = [...container.querySelectorAll("li button[role='switch']")];
+    const rowSwitches = [...section.container.querySelectorAll("li button[role='switch']")];
     expect(rowSwitches).toHaveLength(KINDS.length);
     await act(async () => user.click(rowSwitches[2]));
     await act(async () => user.click(button("saveChanges")));
@@ -202,7 +171,9 @@ describe("LiveActivitiesTab", () => {
     const user = userEvent.setup();
     await render();
     await act(async () => user.click(rowButton("liveActivityKindQueue")));
-    const participants = container.querySelector<HTMLButtonElement>("#live-activity-queue-role-2");
+    const participants = section.container.querySelector<HTMLButtonElement>(
+      "#live-activity-queue-role-2",
+    );
     expect(participants).not.toBeNull();
     await act(async () => user.click(participants as HTMLButtonElement));
     await act(async () => user.click(button("saveChanges")));
@@ -216,9 +187,9 @@ describe("LiveActivitiesTab", () => {
   it("edits the lead time, validates its range and resets to the default", async () => {
     const user = userEvent.setup();
     await render();
-    const input = container.querySelector<HTMLInputElement>("#live-activities-lead");
+    const input = section.container.querySelector<HTMLInputElement>("#live-activities-lead");
     expect(input?.value).toBe("15");
-    expect(container.textContent).not.toContain("liveActivitiesLeadReset");
+    expect(section.container.textContent).not.toContain("liveActivitiesLeadReset");
 
     await act(async () => user.clear(input as HTMLInputElement));
     await act(async () => user.type(input as HTMLInputElement, "300"));
@@ -241,25 +212,25 @@ describe("LiveActivitiesTab", () => {
     const user = userEvent.setup();
     await render();
     // Only the deadline and accreditation editors carry timing fields.
-    expect(container.querySelector("#live-activity-timing-deadlineLead")).toBeNull();
+    expect(section.container.querySelector("#live-activity-timing-deadlineLead")).toBeNull();
 
     await act(async () => user.click(rowButton("liveActivityKindDeadline")));
-    const closing = container.querySelector<HTMLInputElement>(
+    const closing = section.container.querySelector<HTMLInputElement>(
       "#live-activity-timing-deadlineClosing",
     );
     expect(closing?.value).toBe("15");
-    expect(container.textContent).toContain("liveActivityTimingDeadlineLeadHint");
+    expect(section.container.textContent).toContain("liveActivityTimingDeadlineLeadHint");
 
     await act(async () => user.clear(closing as HTMLInputElement));
     await act(async () => user.type(closing as HTMLInputElement, "999"));
     expect(closing?.value).toBe("999");
     expect(closing?.getAttribute("aria-invalid")).toBe("true");
-    expect(container.textContent).toContain("timingRangeError");
+    expect(section.container.textContent).toContain("timingRangeError");
     expect(button("saveChanges").disabled).toBe(true);
 
     await act(async () => user.clear(closing as HTMLInputElement));
     await act(async () => user.type(closing as HTMLInputElement, "30"));
-    expect(container.textContent).not.toContain("timingRangeError");
+    expect(section.container.textContent).not.toContain("timingRangeError");
     await act(async () => user.click(button("saveChanges")));
     expect(lastPutBody().timings).toEqual({
       deadlineLead: 180,
@@ -274,8 +245,12 @@ describe("LiveActivitiesTab", () => {
     expect(lastPutBody().timings.deadlineClosing).toBe(15);
 
     await act(async () => user.click(rowButton("liveActivityKindAccreditation")));
-    expect(container.querySelector("#live-activity-timing-accreditationLead")).not.toBeNull();
-    expect(container.querySelector("#live-activity-timing-accreditationTail")).not.toBeNull();
+    expect(
+      section.container.querySelector("#live-activity-timing-accreditationLead"),
+    ).not.toBeNull();
+    expect(
+      section.container.querySelector("#live-activity-timing-accreditationTail"),
+    ).not.toBeNull();
   });
 
   it("keeps the draft and reports an error when saving fails", async () => {
@@ -285,7 +260,7 @@ describe("LiveActivitiesTab", () => {
     await act(async () => user.click(rowButton("liveActivityKindActivity")));
     await act(async () => user.click(button("moveDown")));
     await act(async () => user.click(button("saveChanges")));
-    expect(container.textContent).toContain("saveStateError");
+    expect(section.container.textContent).toContain("saveStateError");
     expect(rowNames()[0]).toBe("liveActivityKindAttendeeActivity");
     expect(button("saveChanges").disabled).toBe(false);
   });
@@ -300,7 +275,7 @@ describe("LiveActivitiesTab", () => {
       return Promise.reject(new Error("down"));
     });
     await render();
-    expect(container.textContent).toContain("couldNotLoadLiveActivities");
+    expect(section.container.textContent).toContain("couldNotLoadLiveActivities");
     await act(async () => user.click(button("retry")));
     expect(rowNames()).toHaveLength(KINDS.length);
   });
@@ -308,8 +283,6 @@ describe("LiveActivitiesTab", () => {
 
 it("reuses the settled read across a screen remount (#1503)", async () => {
   await render();
-  act(() => root.unmount());
-  root = createRoot(container);
-  await render();
+  await section.remount();
   expect(vi.mocked(api.get)).toHaveBeenCalledTimes(2);
 });

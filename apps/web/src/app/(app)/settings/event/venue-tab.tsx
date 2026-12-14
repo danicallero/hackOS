@@ -4,26 +4,20 @@
 // lock-screen arrival prompt. Previews the pin so a typo in the coordinates
 // is caught before saving instead of at the venue.
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
-import { useEffect } from "react";
-import { Controller, useForm, useWatch } from "react-hook-form";
+import { Controller, useWatch } from "react-hook-form";
 import { z } from "zod";
-import { FormActions } from "@/components/common/form-actions";
 import { FieldRow, RowGroup } from "@/components/common/form-rows";
 import { PasswordInput } from "@/components/common/password-input";
-import { SectionCard } from "@/components/common/section-card";
 import { Input } from "@/components/ui/input";
-import { useCategorySaveState } from "@/hooks/use-category-save-state";
-import { api } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import { parseCoordinate, parseCoordinatePair } from "@/lib/coords";
 import { type Translate, useLocale } from "@/lib/i18n";
-import { toast } from "@/lib/toast";
 import type { EventConfig } from "@/lib/types";
-import { EventConfigLoadState, useEventConfig } from "./event-config-context";
+import { ConfigForm } from "./config-form";
+import { EventConfigLoadState } from "./event-config-context";
 import { SettingsSection } from "./settings-section";
+import { useConfigForm } from "./use-config-form";
 
 const createSchema = (t: Translate) =>
   z.object({
@@ -96,11 +90,8 @@ function VenuePreview({
 
 export function VenueTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const { t } = useLocale();
-  const { config, status, applyConfig } = useEventConfig();
-  const form = useForm<Values>({
-    mode: "onBlur",
-    reValidateMode: "onBlur",
-    resolver: zodResolver(createSchema(t)),
+  const { form, saveState, save, ready } = useConfigForm<Values>({
+    schema: createSchema(t),
     defaultValues: {
       venueName: "",
       venueLatitude: "",
@@ -108,17 +99,12 @@ export function VenueTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =>
       wifiSsid: "",
       wifiPassword: "",
     },
+    fromConfig,
+    toastKey: "toastVenueSettings",
+    onDirtyChange,
   });
-  const { reset, formState, control } = form;
-  const dirtyFields = formState.dirtyFields;
-  // The subscription lets react-hook-form preserve dirty values during reset.
-  void dirtyFields;
+  const { control, formState } = form;
   const values = useWatch({ control });
-  const [saveState, setSaveState] = useCategorySaveState(formState.isDirty, onDirtyChange);
-
-  useEffect(() => {
-    if (config) reset(fromConfig(config), { keepDirtyValues: true });
-  }, [config, reset]);
 
   function handleCoordinateInput(raw: string, field: { onChange: (value: string) => void }) {
     const pair = parseCoordinatePair(raw);
@@ -154,26 +140,16 @@ export function VenueTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =>
     }
     if (badCoordinate) return;
 
-    setSaveState("saving");
-    try {
-      const next = await api.put<EventConfig>("/api/event", {
-        venueName: values.venueName.trim() || null,
-        venueLatitude,
-        venueLongitude,
-        wifiSsid: values.wifiSsid.trim() || null,
-        wifiPassword: values.wifiPassword.trim() || null,
-      });
-      applyConfig(next);
-      reset(fromConfig(next));
-      setSaveState("saved");
-      toast.success(t("saved"), { compactTitle: t("toastVenueSettings") });
-    } catch (err) {
-      setSaveState("error");
-      toast.error(apiErrorText(err, t, t("couldNotSaveEventSettings")), t("toastVenueSettings"));
-    }
+    await save({
+      venueName: values.venueName.trim() || null,
+      venueLatitude,
+      venueLongitude,
+      wifiSsid: values.wifiSsid.trim() || null,
+      wifiPassword: values.wifiPassword.trim() || null,
+    });
   }
 
-  if (!config || status === "error") {
+  if (!ready) {
     return <EventConfigLoadState />;
   }
   const venueLatitude = values.venueLatitude ?? "";
@@ -182,83 +158,76 @@ export function VenueTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =>
   const previewLon = venueLongitude.trim() ? parseCoordinate(venueLongitude, "lon") : null;
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="max-w-4xl">
-      <SectionCard
-        variant="plain"
-        stickyFooter
-        bodyClassName="space-y-6 pt-0"
-        footer={<FormActions pending={formState.isSubmitting} state={saveState} />}
-      >
-        <SettingsSection title={t("locationLabel")}>
-          <div className="min-w-0 space-y-2">
-            <RowGroup>
-              <FieldRow
-                id="venue-name"
-                label={t("venueNameLabel")}
-                error={formState.errors.venueName?.message}
-              >
-                <Input id="venue-name" className="w-full" {...form.register("venueName")} />
-              </FieldRow>
-              {COORDINATES.map(({ name, id, labelKey, axis }) => (
-                <FieldRow
-                  key={name}
-                  id={id}
-                  label={t(labelKey)}
-                  error={formState.errors[name]?.message}
-                >
-                  <Controller
-                    control={control}
-                    name={name}
-                    render={({ field }) => (
-                      <Input
-                        {...field}
-                        id={id}
-                        className="w-full"
-                        onChange={(event) => handleCoordinateInput(event.target.value, field)}
-                        onBlur={() => {
-                          normalizeCoordinateField(name, axis);
-                          field.onBlur();
-                        }}
-                      />
-                    )}
-                  />
-                </FieldRow>
-              ))}
-            </RowGroup>
-            <p className="px-4 text-muted-foreground text-sm">{t("coordsFormatsHint")}</p>
-            <VenuePreview
-              name={(values.venueName ?? "").trim()}
-              lat={previewLat}
-              lon={previewLon}
-            />
-          </div>
-        </SettingsSection>
-        <SettingsSection title={t("venueWifiSectionTitle")}>
+    <ConfigForm
+      onSubmit={form.handleSubmit(onSubmit)}
+      pending={formState.isSubmitting}
+      state={saveState}
+    >
+      <SettingsSection title={t("locationLabel")}>
+        <div className="min-w-0 space-y-2">
           <RowGroup>
             <FieldRow
-              id="wifi-ssid"
-              label={t("networkNameLabel")}
-              error={formState.errors.wifiSsid?.message}
+              id="venue-name"
+              label={t("venueNameLabel")}
+              error={formState.errors.venueName?.message}
             >
-              <Input id="wifi-ssid" className="w-full" {...form.register("wifiSsid")} />
+              <Input id="venue-name" className="w-full" {...form.register("venueName")} />
             </FieldRow>
-            <FieldRow
-              id="wifi-password"
-              label={t("password")}
-              hint={t("venueWifiVisibilityWarning")}
-              error={formState.errors.wifiPassword?.message}
-            >
-              <div className="w-full">
-                <PasswordInput
-                  id="wifi-password"
-                  aria-describedby="wifi-password-hint"
-                  {...form.register("wifiPassword")}
+            {COORDINATES.map(({ name, id, labelKey, axis }) => (
+              <FieldRow
+                key={name}
+                id={id}
+                label={t(labelKey)}
+                error={formState.errors[name]?.message}
+              >
+                <Controller
+                  control={control}
+                  name={name}
+                  render={({ field }) => (
+                    <Input
+                      {...field}
+                      id={id}
+                      className="w-full"
+                      onChange={(event) => handleCoordinateInput(event.target.value, field)}
+                      onBlur={() => {
+                        normalizeCoordinateField(name, axis);
+                        field.onBlur();
+                      }}
+                    />
+                  )}
                 />
-              </div>
-            </FieldRow>
+              </FieldRow>
+            ))}
           </RowGroup>
-        </SettingsSection>
-      </SectionCard>
-    </form>
+          <p className="px-4 text-muted-foreground text-sm">{t("coordsFormatsHint")}</p>
+          <VenuePreview name={(values.venueName ?? "").trim()} lat={previewLat} lon={previewLon} />
+        </div>
+      </SettingsSection>
+      <SettingsSection title={t("venueWifiSectionTitle")}>
+        <RowGroup>
+          <FieldRow
+            id="wifi-ssid"
+            label={t("networkNameLabel")}
+            error={formState.errors.wifiSsid?.message}
+          >
+            <Input id="wifi-ssid" className="w-full" {...form.register("wifiSsid")} />
+          </FieldRow>
+          <FieldRow
+            id="wifi-password"
+            label={t("password")}
+            hint={t("venueWifiVisibilityWarning")}
+            error={formState.errors.wifiPassword?.message}
+          >
+            <div className="w-full">
+              <PasswordInput
+                id="wifi-password"
+                aria-describedby="wifi-password-hint"
+                {...form.register("wifiPassword")}
+              />
+            </div>
+          </FieldRow>
+        </RowGroup>
+      </SettingsSection>
+    </ConfigForm>
   );
 }

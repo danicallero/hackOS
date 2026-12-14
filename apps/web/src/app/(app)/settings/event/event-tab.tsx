@@ -3,13 +3,9 @@
 // Event identity and project participation settings (EVENT_MANAGE, H19).
 // Their dates live in the dates section (dates-tab.tsx).
 
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller } from "react-hook-form";
 import { z } from "zod";
-import { FormActions } from "@/components/common/form-actions";
 import { FieldRow, RowGroup, SwitchRow } from "@/components/common/form-rows";
-import { SectionCard } from "@/components/common/section-card";
 import { TimezonePicker } from "@/components/common/timezone-picker";
 import { Input } from "@/components/ui/input";
 import {
@@ -19,13 +15,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useCategorySaveState } from "@/hooks/use-category-save-state";
-import { api } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import { type Translate, useLocale } from "@/lib/i18n";
-import { toast } from "@/lib/toast";
 import type { EventConfig } from "@/lib/types";
-import { EventConfigLoadState, useEventConfig } from "./event-config-context";
+import { ConfigForm } from "./config-form";
+import { EventConfigLoadState } from "./event-config-context";
+import { useConfigForm } from "./use-config-form";
 
 const createSchema = (t: Translate) =>
   z.object({
@@ -113,11 +107,8 @@ export function EventTab({
   onDirtyChange: (dirty: boolean) => void;
 }) {
   const { t } = useLocale();
-  const { config, status, applyConfig } = useEventConfig();
-  const form = useForm<Values>({
-    mode: "onBlur",
-    reValidateMode: "onBlur",
-    resolver: zodResolver(createSchema(t)),
+  const { form, saveState, save, ready } = useConfigForm<Values>({
+    schema: createSchema(t),
     defaultValues: {
       name: "",
       tagline: "",
@@ -127,145 +118,126 @@ export function EventTab({
       projectMaxTeamSize: "",
       projectGithubRequired: false,
     },
+    fromConfig,
+    toastKey: "toastEventSettings",
+    onDirtyChange,
   });
-  const { reset, formState } = form;
-  const dirtyFields = formState.dirtyFields;
-  // The subscription lets react-hook-form preserve dirty values during reset.
-  void dirtyFields;
-  const [saveState, setSaveState] = useCategorySaveState(formState.isDirty, onDirtyChange);
-
-  useEffect(() => {
-    if (config) reset(fromConfig(config), { keepDirtyValues: true });
-  }, [config, reset]);
+  const { formState } = form;
 
   async function onSubmit(values: Values) {
-    setSaveState("saving");
-    try {
-      const next = await api.put<EventConfig>(
-        "/api/event",
-        view === "general"
-          ? {
-              name: values.name.trim() || null,
-              tagline: values.tagline.trim() || null,
-              timezone: values.timezone.trim(),
-            }
-          : {
-              projectDraftVisibility: values.projectDraftVisibility,
-              projectGalleryAudience: values.projectGalleryAudience,
-              projectMaxTeamSize: values.projectMaxTeamSize
-                ? Number(values.projectMaxTeamSize)
-                : null,
-              projectGithubRequired: values.projectGithubRequired,
-            },
-      );
-      applyConfig(next);
-      reset(fromConfig(next));
-      setSaveState("saved");
-      toast.success(t("saved"), { compactTitle: t("toastEventSettings") });
-    } catch (err) {
-      setSaveState("error");
-      toast.error(apiErrorText(err, t, t("couldNotSaveEventSettings")), t("toastEventSettings"));
-    }
+    await save(
+      view === "general"
+        ? {
+            name: values.name.trim() || null,
+            tagline: values.tagline.trim() || null,
+            timezone: values.timezone.trim(),
+          }
+        : {
+            projectDraftVisibility: values.projectDraftVisibility,
+            projectGalleryAudience: values.projectGalleryAudience,
+            projectMaxTeamSize: values.projectMaxTeamSize
+              ? Number(values.projectMaxTeamSize)
+              : null,
+            projectGithubRequired: values.projectGithubRequired,
+          },
+    );
   }
 
-  if (!config || status === "error") {
+  if (!ready) {
     return <EventConfigLoadState />;
   }
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="max-w-4xl">
-      <SectionCard
-        variant="plain"
-        stickyFooter
-        bodyClassName="pt-0"
-        footer={<FormActions pending={formState.isSubmitting} state={saveState} />}
-      >
-        {view === "general" && (
-          <RowGroup>
-            <FieldRow id="event-name" label={t("name")} error={formState.errors.name?.message}>
-              <Input id="event-name" className="w-full" {...form.register("name")} />
-            </FieldRow>
-            <FieldRow
-              id="event-tagline"
-              label={t("taglineLabel")}
-              error={formState.errors.tagline?.message}
-            >
-              <Input id="event-tagline" className="w-full" {...form.register("tagline")} />
-            </FieldRow>
-            <Controller
-              control={form.control}
-              name="timezone"
-              render={({ field, fieldState }) => (
-                <FieldRow
+    <ConfigForm
+      onSubmit={form.handleSubmit(onSubmit)}
+      pending={formState.isSubmitting}
+      state={saveState}
+    >
+      {view === "general" && (
+        <RowGroup>
+          <FieldRow id="event-name" label={t("name")} error={formState.errors.name?.message}>
+            <Input id="event-name" className="w-full" {...form.register("name")} />
+          </FieldRow>
+          <FieldRow
+            id="event-tagline"
+            label={t("taglineLabel")}
+            error={formState.errors.tagline?.message}
+          >
+            <Input id="event-tagline" className="w-full" {...form.register("tagline")} />
+          </FieldRow>
+          <Controller
+            control={form.control}
+            name="timezone"
+            render={({ field, fieldState }) => (
+              <FieldRow
+                id="event-timezone"
+                label={t("timezoneLabel")}
+                error={fieldState.error?.message}
+              >
+                <TimezonePicker
                   id="event-timezone"
-                  label={t("timezoneLabel")}
-                  error={fieldState.error?.message}
-                >
-                  <TimezonePicker
-                    id="event-timezone"
-                    className="w-full"
-                    value={field.value}
-                    onChange={field.onChange}
-                  />
+                  className="w-full"
+                  value={field.value}
+                  onChange={field.onChange}
+                />
+              </FieldRow>
+            )}
+          />
+        </RowGroup>
+      )}
+      {view === "participants" && (
+        <RowGroup>
+          {AUDIENCES.map(({ name, id, labelKey, options }) => (
+            <Controller
+              key={name}
+              control={form.control}
+              name={name}
+              render={({ field }) => (
+                <FieldRow id={id} label={t(labelKey)}>
+                  <Select value={field.value} onValueChange={audienceChange(field.onChange)}>
+                    <SelectTrigger id={id} className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {options.map(([value, key]) => (
+                        <SelectItem key={value} value={value}>
+                          {t(key)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </FieldRow>
               )}
             />
-          </RowGroup>
-        )}
-        {view === "participants" && (
-          <RowGroup>
-            {AUDIENCES.map(({ name, id, labelKey, options }) => (
-              <Controller
-                key={name}
-                control={form.control}
-                name={name}
-                render={({ field }) => (
-                  <FieldRow id={id} label={t(labelKey)}>
-                    <Select value={field.value} onValueChange={audienceChange(field.onChange)}>
-                      <SelectTrigger id={id} className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {options.map(([value, key]) => (
-                          <SelectItem key={value} value={value}>
-                            {t(key)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </FieldRow>
-                )}
-              />
-            ))}
-            <FieldRow
+          ))}
+          <FieldRow
+            id="project-max-team-size"
+            label={t("projectMaxTeamSize")}
+            error={formState.errors.projectMaxTeamSize?.message}
+          >
+            <Input
               id="project-max-team-size"
-              label={t("projectMaxTeamSize")}
-              error={formState.errors.projectMaxTeamSize?.message}
-            >
-              <Input
-                id="project-max-team-size"
-                type="number"
-                min={1}
-                max={100}
-                className="w-24"
-                {...form.register("projectMaxTeamSize")}
-              />
-            </FieldRow>
-            <Controller
-              control={form.control}
-              name="projectGithubRequired"
-              render={({ field }) => (
-                <SwitchRow
-                  id="project-github-required"
-                  label={t("projectGithubRequired")}
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                />
-              )}
+              type="number"
+              min={1}
+              max={100}
+              className="w-24"
+              {...form.register("projectMaxTeamSize")}
             />
-          </RowGroup>
-        )}
-      </SectionCard>
-    </form>
+          </FieldRow>
+          <Controller
+            control={form.control}
+            name="projectGithubRequired"
+            render={({ field }) => (
+              <SwitchRow
+                id="project-github-required"
+                label={t("projectGithubRequired")}
+                checked={field.value}
+                onCheckedChange={field.onChange}
+              />
+            )}
+          />
+        </RowGroup>
+      )}
+    </ConfigForm>
   );
 }

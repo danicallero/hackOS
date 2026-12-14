@@ -8,21 +8,15 @@
 // (food intolerances, universities) that feed application forms and
 // profiles — this tab only owns the two invite-claim requirement toggles.
 
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller } from "react-hook-form";
 import { z } from "zod";
-import { FormActions } from "@/components/common/form-actions";
 import { RowGroup, SwitchRow } from "@/components/common/form-rows";
-import { SectionCard } from "@/components/common/section-card";
-import { useCategorySaveState } from "@/hooks/use-category-save-state";
-import { api } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
-import { toast } from "@/lib/toast";
 import type { EventConfig } from "@/lib/types";
-import { EventConfigLoadState, useEventConfig } from "./event-config-context";
+import { ConfigForm } from "./config-form";
+import { EventConfigLoadState } from "./event-config-context";
 import { SettingsSection } from "./settings-section";
+import { useConfigForm } from "./use-config-form";
 
 const schema = z.object({
   requireSponsorShirtSize: z.boolean(),
@@ -61,76 +55,55 @@ function fromConfig(cfg: EventConfig): Values {
 
 export function InvitesTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const { t } = useLocale();
-  const { config, status, applyConfig } = useEventConfig();
-  const form = useForm<Values>({
-    mode: "onBlur",
-    reValidateMode: "onBlur",
-    resolver: zodResolver(schema),
+  const { form, saveState, save, ready } = useConfigForm<Values>({
+    schema: schema,
     defaultValues: {
       requireSponsorShirtSize: false,
       requireSponsorDietary: false,
       requireStaffShirtSize: false,
       requireStaffDietary: false,
     },
+    fromConfig,
+    toastKey: "toastInviteSettings",
+    onDirtyChange,
   });
-  const { reset, formState } = form;
-  const dirtyFields = formState.dirtyFields;
-  // The subscription lets react-hook-form preserve dirty values during reset.
-  void dirtyFields;
-  const [saveState, setSaveState] = useCategorySaveState(formState.isDirty, onDirtyChange);
-
-  useEffect(() => {
-    if (config) reset(fromConfig(config), { keepDirtyValues: true });
-  }, [config, reset]);
+  const { formState } = form;
 
   async function onSubmit(values: Values) {
-    setSaveState("saving");
-    try {
-      const next = await api.put<EventConfig>("/api/event", values);
-      applyConfig(next);
-      reset(fromConfig(next));
-      setSaveState("saved");
-      toast.success(t("saved"), { compactTitle: t("toastInviteSettings") });
-    } catch (err) {
-      setSaveState("error");
-      toast.error(apiErrorText(err, t, t("couldNotSaveEventSettings")), t("toastInviteSettings"));
-    }
+    await save(values);
   }
 
-  if (!config || status === "error") {
+  if (!ready) {
     return <EventConfigLoadState />;
   }
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="max-w-4xl">
-      <SectionCard
-        variant="plain"
-        stickyFooter
-        bodyClassName="space-y-6 pt-0"
-        footer={<FormActions pending={formState.isSubmitting} state={saveState} />}
-      >
-        {GROUPS.map(({ titleKey, fields }) => (
-          <SettingsSection key={titleKey} title={t(titleKey)}>
-            <RowGroup>
-              {fields.map(({ name, labelKey }) => (
-                <Controller
-                  key={name}
-                  control={form.control}
-                  name={name}
-                  render={({ field }) => (
-                    <SwitchRow
-                      id={name}
-                      label={t(labelKey)}
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  )}
-                />
-              ))}
-            </RowGroup>
-          </SettingsSection>
-        ))}
-      </SectionCard>
-    </form>
+    <ConfigForm
+      onSubmit={form.handleSubmit(onSubmit)}
+      pending={formState.isSubmitting}
+      state={saveState}
+    >
+      {GROUPS.map(({ titleKey, fields }) => (
+        <SettingsSection key={titleKey} title={t(titleKey)}>
+          <RowGroup>
+            {fields.map(({ name, labelKey }) => (
+              <Controller
+                key={name}
+                control={form.control}
+                name={name}
+                render={({ field }) => (
+                  <SwitchRow
+                    id={name}
+                    label={t(labelKey)}
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                  />
+                )}
+              />
+            ))}
+          </RowGroup>
+        </SettingsSection>
+      ))}
+    </ConfigForm>
   );
 }
