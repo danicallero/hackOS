@@ -291,6 +291,11 @@ collapsed **and** expanded; for a toggle, both positions; for anything
 conditional, the case where the new UI is absent. Screenshots of a running app
 are the point — mockups and cropped design files are not a substitute.
 
+On the web, take the onboarding notice out of the picture by removing its
+element, or its `data-shell-notice` attribute along with it. Hiding it only with
+CSS makes a narrow page look broken: `PageHeader` still finds the notice, gives
+up the room beside the sidebar control, and the control covers the title.
+
 ### Native: build, drive, capture
 
 ```sh

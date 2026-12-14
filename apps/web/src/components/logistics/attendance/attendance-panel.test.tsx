@@ -6,6 +6,7 @@ import { resetServerStateForTests } from "@/lib/server-state";
 
 const mocks = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock("next/navigation", () => ({
+  useRouter: () => ({}),
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 vi.mock("next/link", () => ({
@@ -31,8 +32,9 @@ vi.mock("@/lib/api", () => ({
 vi.mock("@/components/common/user-avatar", () => ({ UserAvatar: () => null }));
 
 import { ApiError } from "@/lib/api";
+import type { RsvpSummary } from "@/lib/rsvp";
+import type { AskedPerson } from "./asked-people";
 import { AttendancePanel } from "./attendance-panel";
-import { type AskedPerson, askedActivities } from "./rsvp-sheet";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -55,6 +57,7 @@ const people: AskedPerson[] = [
     name: "Ada",
     surname: null,
     roles: [SPONSOR],
+    kind: "sponsor",
     enterprises: [ACME],
     items: [item(2, "yes"), item(1, "unsure")],
   },
@@ -72,6 +75,7 @@ const people: AskedPerson[] = [
     name: "José",
     surname: "Núñez",
     roles: [MENTOR],
+    kind: "mentor",
     enterprises: [],
     items: [item(2, "no")],
   },
@@ -118,20 +122,45 @@ const diets = {
   ],
 };
 
+const summary = (activityId: number, over: Partial<RsvpSummary> = {}): RsvpSummary => ({
+  activityId,
+  scheduleId: activityId,
+  name: `a${activityId}`,
+  nameI18n: {},
+  startsAt: `2027-01-0${activityId}T12:00:00Z`,
+  isMeal: true,
+  eligible: 0,
+  attending: 0,
+  notAttending: 0,
+  unsure: 0,
+  unanswered: 0,
+  byKind: {},
+  intolerances: [],
+  withNotes: 0,
+  ...over,
+});
+const summaries = [
+  summary(1),
+  summary(2, {
+    attending: 1,
+    intolerances: [{ id: 5, label: { en: "Gluten" }, n: 1 }],
+    withNotes: 1,
+  }),
+  summary(3),
+];
+
 let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
   window.sessionStorage.clear();
-  window.history.replaceState(null, "", "/sponsor-logistics?tab=rsvp");
+  window.history.replaceState(null, "", "/logistics/rsvps");
   resetServerStateForTests();
   mocks.get.mockReset();
   mocks.get.mockImplementation(async (path: string) => {
     if (path === "/api/logistics/dietary") return { ...diets, total: diets.entries.length };
     if (path === "/api/logistics/rsvps/people") return { people, total: people.length };
-    return {
-      members: people.map(({ roles: _roles, enterprises: _enterprises, ...member }) => member),
-    };
+    return { activities: summaries };
   });
   container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
@@ -163,31 +192,25 @@ const names = () =>
   [...container.querySelectorAll('tbody [scope="row"]')].map(
     (cell) => cell.querySelector(".break-words")?.textContent,
   );
+const headers = () =>
+  [...container.querySelectorAll("thead tr:first-child th")].slice(1).map((th) => th.textContent);
 const tile = (label: string) =>
   [...container.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")].find((button) =>
     button.textContent?.startsWith(label),
   );
+/** The narrow layout: the test DOM has no width. */
 const listed = () =>
-  [...container.querySelectorAll("tbody tr")].map(
-    (row) => row.querySelector(".font-semibold")?.textContent,
-  );
+  [...container.querySelectorAll("li .font-semibold.block")].map((name) => name.textContent);
 
 describe("everyone's RSVPs (H43, H55)", () => {
-  it("totals each activity by state, in time order", () => {
-    expect(askedActivities(people).map((row) => [row.item.activityId, row.totals])).toEqual([
-      [1, { yes: 0, no: 0, unsure: 1, unanswered: 0 }],
-      [2, { yes: 1, no: 1, unsure: 0, unanswered: 1 }],
-    ]);
-  });
-
   it("shows people of every role with their role and company, read-only", async () => {
-    await mount({ views: ["rsvp"], scope: "all" });
+    await mount({ views: ["rsvp"] });
     expect(names()).toEqual(["Bea", "Ada", "José Núñez"]);
     const rows = [...container.querySelectorAll("tbody tr")].map((row) => row.textContent);
     expect(rows[0]).toContain("rsvpKindStaff");
     expect(rows[0]).toContain("sponsorRsvpNotAsked");
     expect(rows[1]).toContain("Sponsor, Acme");
-    expect(container.querySelector("table button, table select")).toBeNull();
+    expect(container.querySelector("tbody button, tbody select, tbody input")).toBeNull();
     expect(container.querySelector('[role="tab"]')).toBeNull();
   });
 
@@ -197,13 +220,41 @@ describe("everyone's RSVPs (H43, H55)", () => {
     ["colEnterprise", "Acme", ["Ada"]],
     ["rsvpAnswerFilter", "rsvpNo", ["José Núñez"]],
   ])("filters by %s", async (category, option, expected) => {
-    await mount({ views: ["rsvp"], scope: "all" });
+    await mount({ views: ["rsvp"] });
     await choose(category, option);
     expect(names()).toEqual(expected);
   });
 
+  it("finds who gave one answer to one activity, the old per-activity list", async () => {
+    await mount({ views: ["rsvp"] });
+    await choose("activity", "a2");
+    expect(headers()).toEqual([expect.stringContaining("a2")]);
+    await choose("rsvpAnswerFilter", "rsvpYes");
+    expect(names()).toEqual(["Ada"]);
+    expect(container.querySelector("tbody")?.textContent).not.toContain("rsvpUnsure");
+  });
+
+  it("keeps an activity that reaches nobody, until a filter narrows the sheet", async () => {
+    await mount({ views: ["rsvp"] });
+    expect(headers().map((text) => text?.slice(0, 2))).toEqual(["a1", "a2", "a3"]);
+    await choose("colRole", "Mentor");
+    expect(headers().map((text) => text?.slice(0, 2))).toEqual(["a2"]);
+  });
+
+  it("counts the diets of those attending an activity, without asking for anybody's", async () => {
+    await mount({ views: ["rsvp"] });
+    const triggers = [...container.querySelectorAll("thead button")];
+    expect(triggers.map((button) => button.textContent)).toEqual(["rsvpTabDietary, a2"]);
+    await click(triggers[0]);
+    expect([...document.querySelectorAll("dl > div")].map((row) => row.textContent)).toEqual([
+      "Gluten1",
+      "dietaryWithNotes1",
+    ]);
+    expect(mocks.get.mock.calls.map(([path]) => path)).not.toContain("/api/logistics/dietary");
+  });
+
   it("searches without case or accents, and clears an empty result", async () => {
-    await mount({ views: ["rsvp"], scope: "all" });
+    await mount({ views: ["rsvp"] });
     const search = container.querySelector<HTMLInputElement>('input[type="search"]');
     await act(async () => userEvent.setup().type(search as HTMLInputElement, "JOSE nunez"));
     expect(names()).toEqual(["José Núñez"]);
@@ -215,18 +266,13 @@ describe("everyone's RSVPs (H43, H55)", () => {
     expect(names()).toHaveLength(3);
   });
 
-  it("opens on the company a link names", async () => {
-    await mount({ views: ["rsvp"], scope: "all", companyId: 10 });
-    expect(names()).toEqual(["Ada"]);
-  });
-
   it("pages a long list but totals everyone", async () => {
     const many = Array.from({ length: 60 }, (_, index) => ({
       ...(people[2] as AskedPerson),
       userId: 100 + index,
     }));
-    mocks.get.mockResolvedValue({ people: many, total: many.length });
-    await mount({ views: ["rsvp"], scope: "all" });
+    mocks.get.mockResolvedValue({ people: many, total: many.length, activities: [] });
+    await mount({ views: ["rsvp"] });
     expect(names()).toHaveLength(50);
     expect(container.querySelector("thead")?.textContent).toContain("rsvpNo 60");
     await click([...container.querySelectorAll("button")].find((b) => b.textContent === "next"));
@@ -239,29 +285,25 @@ describe("everyone's RSVPs (H43, H55)", () => {
         new (ApiError as unknown as new (status: number, message: string) => Error)(status, "why"),
       );
     fail(403);
-    await mount({ views: ["rsvp"], scope: "all" });
+    await mount({ views: ["rsvp"] });
     expect(container.textContent).toContain("why");
     expect(container.textContent).not.toContain("retry");
     act(() => root.unmount());
     root = createRoot(container);
     resetServerStateForTests();
     fail(503);
-    await mount({ views: ["rsvp"], scope: "all" });
+    await mount({ views: ["rsvp"] });
     expect(container.textContent).toContain("retry");
   });
 });
 
-describe("a representative's company (H43, H55)", () => {
-  it("shows only the sheet, the viewer first with the only link, and never asks for diets", async () => {
-    await mount({ views: ["rsvp"], scope: { enterpriseId: 7 } });
-    expect(names()).toEqual(["Bea", "Ada", "José Núñez"]);
-    expect(container.querySelector('input, button, [role="tab"]')).toBeNull();
-    expect(container.querySelectorAll("a")).toHaveLength(1);
-    expect(mocks.get.mock.calls.map(([path]) => path)).toEqual(["/api/enterprises/7/rsvps"]);
-  });
-});
-
 describe("diets (H27)", () => {
+  it("opens from the link the page used before", async () => {
+    window.history.replaceState(null, "", "/logistics/rsvps?tab=dietary");
+    await mount({ views: ["rsvp", "diets"] });
+    expect(tile("Gluten")).toBeDefined();
+  });
+
   it("counts each diet, and a tile filters the people below", async () => {
     await mount({ views: ["diets"] });
     expect(tile("Gluten")?.textContent).toBe("Gluten2");
@@ -291,7 +333,7 @@ describe("diets (H27)", () => {
   });
 
   it("keeps the search and people filters, and the toolbar, when changing view", async () => {
-    await mount({ views: ["rsvp", "diets"], scope: "all" });
+    await mount({ views: ["rsvp", "diets"] });
     expect(mocks.get).not.toHaveBeenCalledWith("/api/logistics/dietary", expect.anything());
     await choose("colEnterprise", "Acme");
     const search = container.querySelector('input[type="search"]');
@@ -299,6 +341,6 @@ describe("diets (H27)", () => {
     await act(async () => undefined);
     expect(container.querySelector('input[type="search"]')).toBe(search);
     expect(listed()).toEqual(["Ada"]);
-    expect(window.location.search).toBe("?tab=rsvp&view=diets");
+    expect(window.location.search).toBe("?tab=diets");
   });
 });

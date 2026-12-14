@@ -13,15 +13,11 @@ export interface Person {
   userId: number;
   name: string | null;
   surname: string | null;
-  /** Absent in a company's own view, which does not tell its members apart. */
-  kind?: RsvpKind;
+  kind: RsvpKind;
   /** Publicly visible roles; `kind` stands in for whoever holds none (judges, internal teams). */
   roles: PersonGroup[];
   enterprises: PersonGroup[];
 }
-
-export const personName = (person: Pick<Person, "name" | "surname">) =>
-  [person.name, person.surname].filter(Boolean).join(" ");
 
 export const groupNames = (groups: readonly PersonGroup[]) =>
   groups.map((group) => group.name).join(", ");
@@ -37,7 +33,7 @@ export function roleOptions(
   { roles, kind }: Pick<Person, "roles" | "kind">,
   t: (key: MessageKey) => string,
 ): FilterOption[] {
-  if (roles.length > 0 || !kind) return groupOptions(roles);
+  if (roles.length > 0) return groupOptions(roles);
   return [{ value: `kind:${kind}`, label: t(KIND_LABEL[kind]) }];
 }
 

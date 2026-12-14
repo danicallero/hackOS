@@ -153,16 +153,14 @@ company's side of the rest.
 | --- | --- |
 | Merchandising (`merch`) | `sponsors:manage` |
 | Challenges (`challenges`) | `sponsors:manage`, `queue:admin` or `challenges:manage` |
-| Asistencia (`rsvp`) | `logistics:stats` (RSVP), `meal-plans:export` (Dietas) |
+| RSVP (`rsvp`) | `logistics:stats` |
 | Talks (`schedule`) | `schedule:manage` or `sponsors:manage` |
 
 The views and their capabilities are declared once, in
 `apps/web/src/lib/sponsor-logistics.ts`. The sidebar entry needs
 `sponsors:manage`, `queue:admin` or the company association; holders of only
 another view's capability can still open the page by link. `?company=<id>` opens
-Merchandising, Challenges or Asistencia filtered by that company. Asistencia
-holds two views, RSVP and Dietas (`?view=rsvp|diets`); a company member never
-gets Dietas ([`catering-rsvp.md`](./catering-rsvp.md#attendance-in-logistics)). `/challenges` and
+Merchandising, Challenges or RSVP filtered by that company. `/challenges` and
 `/sponsor-merch` redirect to their view, keeping `company`; `/challenges/:id`
 is still the challenge editor.
 
@@ -578,7 +576,7 @@ separate saves. Explicit help desk publication makes the helper and stated
 schedule browsable without creating a diary contact or changing networking
 sharing consent (H61–H63).
 
-The Logistics `/logistics/rsvps` destination is labeled **RSVP** in both the sidebar and page header (H59). It shows answers per activity; answers per person live in Sponsors › Logistics › Asistencia.
+The Logistics `/logistics/rsvps` destination is labeled **Asistencia** in both the sidebar and page header, and holds the RSVP and Dietas views ([`catering-rsvp.md`](./catering-rsvp.md#attendance-page)).
 
 At the end of Event data, Mobile Account shows RSVP only when the API offers an activity to the person’s roles. It opens personal RSVP answers at `/others/rsvps`, using the same root-stack push and native back navigation as notification preferences (H59, H55).
 
@@ -631,12 +629,18 @@ live-activities settings): it is a state change, not a route, and is styled like
 
 ### Dates and times
 
-`?tab=dates` holds every event date in chronological order: application windows,
-pre-event email, doors open, hacking, judging, event end and gallery opening.
-`event:manage`, `presence:manage`, `queue:admin` and `applications:manage` each
-show their own rows; `applications:manage` alone does not open the section.
+`?tab=dates` is the event's calendar: one row per date, grouped by the day it
+falls on and ordered by time, with undated rows last. A row opens in place to
+change its date, one at a time, and moves to its new day when it closes; until
+the save it shows the previous date. `event:manage`, `presence:manage`,
+`queue:admin` and `applications:manage` each show their own rows;
+`applications:manage` alone does not open the section. Quick search finds each
+date by name, opening on its row.
 
-Doors open / common entry time, hacking start / project creation and hacking end
-/ submissions close share one field until unlinked. An empty row shows the day of
-the row above it; that day is saved only once a time or day is picked, and a
-saved date never follows later changes above it.
+The common entry time, project creation and project submissions follow the event
+start, hacking start and hacking end. Their row says so, and opening it offers
+that or a date of its own. An undated row proposes the day of the closest date
+before it; that day is saved only once a time or day is picked.
+
+All rows save together through `PATCH /api/event/dates`
+([event configuration](./event-config-wallet.md)).

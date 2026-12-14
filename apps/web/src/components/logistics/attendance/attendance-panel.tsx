@@ -1,25 +1,47 @@
 "use client";
 
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
+import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { ChatCircleIcon } from "@phosphor-icons/react/dist/csr/ChatCircle";
 import { ForkKnifeIcon } from "@phosphor-icons/react/dist/csr/ForkKnife";
 import { UserIcon } from "@phosphor-icons/react/dist/csr/User";
-import { useEffect } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
+import { useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { ListToolbar } from "@/components/common/list-toolbar";
-import type { SheetScope } from "@/components/common/sponsor-sheet/scope";
+import { RangePager } from "@/components/common/range-pager";
 import { TabBar } from "@/components/common/tab-bar";
+import { PendingList } from "@/components/logistics/pending-list";
+import {
+  ANSWER_ORDER,
+  ANSWER_STATES,
+  askedActivities,
+  type MemberItem,
+  memberName,
+  ownFirst,
+  RsvpMatrix,
+} from "@/components/logistics/rsvp-matrix";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsTrigger } from "@/components/ui/tabs";
 import { usePersistedState } from "@/hooks/use-persisted-state";
-import { ApiError } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
+import { rsvpWhen } from "@/lib/rsvp";
+import { useMe } from "@/lib/session";
 import { useUrlTab } from "@/lib/url-tab";
-import type { DietEntry } from "./diets-view";
-import { DietsTable, DietTiles, dietLabel, useDiets, WITH_NOTES } from "./diets-view";
+import {
+  type AskedPeople,
+  type AskedPerson,
+  activitiesAskingNobody,
+  useAskedPeople,
+} from "./asked-people";
+import { AttendingDiets } from "./attending-diets";
+import {
+  type DietEntry,
+  DietsTable,
+  DietTiles,
+  dietLabel,
+  useDiets,
+  WITH_NOTES,
+} from "./diets-view";
 import {
   applyFacets,
   type Choice,
@@ -28,63 +50,42 @@ import {
   facetFilters,
   groupNames,
   groupOptions,
+  optionNames,
   type Person,
-  personName,
   roleOptions,
   searchPeople,
 } from "./people";
-import {
-  ANSWER_ORDER,
-  ANSWER_STATES,
-  type AskedPerson,
-  answerStates,
-  RsvpSheet,
-  useAskedPeople,
-} from "./rsvp-sheet";
 
 export type AttendanceView = "rsvp" | "diets";
 
 const VIEW_LABEL = { rsvp: "rsvpOverviewTitle", diets: "rsvpTabDietary" } as const;
+/** The tabs this page had before its two views, still reached from saved links. */
+const OLD_TABS = { activities: "rsvp", dietary: "diets" } as const;
+const PEOPLE_PER_PAGE = 50;
+
+const isChosen = (chosen: readonly Choice[], value: string) =>
+  chosen.length === 0 || chosen.some((choice) => choice.value === value);
 
 /**
  * RSVP answers and diets over one toolbar, whose search, role and company
  * survive changing view (H43, H55). The caller decides `views` by capability.
  */
-export function AttendancePanel({
-  views,
-  scope = null,
-  companyId,
-}: {
-  views: readonly AttendanceView[];
-  /** Whose RSVPs the first view shows. */
-  scope?: SheetScope | null;
-  companyId?: number;
-}) {
+export function AttendancePanel({ views }: { views: readonly AttendanceView[] }) {
   const { t, language } = useLocale();
   const { tab: view, setTab } = useUrlTab<AttendanceView>({
     values: views,
     defaultValue: views[0] ?? "rsvp",
-    param: "view",
+    aliases: OLD_TABS,
   });
   const [query, setQuery] = usePersistedState("attendance:q", "");
   const [roles, setRoles] = usePersistedState<Choice[]>("attendance:role", []);
   const [companies, setCompanies] = usePersistedState<Choice[]>("attendance:company", []);
+  const [activities, setActivities] = usePersistedState<Choice[]>("attendance:activity", []);
   const [answers, setAnswers] = usePersistedState<Choice[]>("attendance:answer", []);
   const [chosenDiets, setChosenDiets] = usePersistedState<Choice[]>("attendance:diet", []);
-  useEffect(() => {
-    if (companyId !== undefined) setCompanies([{ value: String(companyId), label: "" }]);
-  }, [companyId, setCompanies]);
 
-  const rsvps = useAskedPeople(scope, view === "rsvp");
+  const rsvps = useAskedPeople(view === "rsvp");
   const diets = useDiets(view === "diets");
-
-  // A representative's own company is short enough to read whole.
-  if (views.length === 1 && view === "rsvp" && scope !== "all")
-    return rsvps.data ? (
-      <RsvpSheet people={rsvps.data} />
-    ) : (
-      <Pending error={rsvps.error} fallback="couldNotLoadRsvps" onRetry={rsvps.refetch} />
-    );
 
   const personFacets: Facet<Person>[] = [
     {
@@ -104,20 +105,48 @@ export function AttendancePanel({
       optionsOf: (person) => groupOptions(person.enterprises),
     },
   ];
-  const answerFacet: Facet<AskedPerson> = {
-    id: "answer",
-    label: t("rsvpAnswerFilter"),
-    icon: ChatCircleIcon,
-    chosen: answers,
-    onChange: setAnswers,
-    optionsOf: (person) =>
-      answerStates(person).map((state) => ({
-        value: state,
-        label: t(ANSWER_STATES[state].label),
-        tone: ANSWER_STATES[state].tone,
-      })),
-    order: ANSWER_ORDER,
-  };
+  const allActivities = askedActivities(rsvps.data?.people ?? []);
+  const activityNames = allActivities.map(({ item }) => item.name);
+  const repeatedNames = new Set(
+    activityNames.filter((name, index) => activityNames.indexOf(name) !== index),
+  );
+  const stateOf = (item: MemberItem) => item.answer ?? "unanswered";
+  const inActivities = (item: MemberItem) => isChosen(activities, String(item.activityId));
+  // Activity and answer look at the same cells, so "Saturday lunch" and "No" finds its noes.
+  const rsvpFacets: Facet<AskedPerson>[] = [
+    ...personFacets,
+    {
+      id: "activity",
+      label: t("activity"),
+      icon: CalendarDotsIcon,
+      chosen: activities,
+      onChange: setActivities,
+      optionsOf: (person) =>
+        person.items
+          .filter((item) => isChosen(answers, stateOf(item)))
+          .map((item) => ({
+            value: String(item.activityId),
+            label: repeatedNames.has(item.name)
+              ? `${item.name}, ${rsvpWhen(item, language)}`
+              : item.name,
+          })),
+      order: allActivities.map(({ item }) => String(item.activityId)),
+    },
+    {
+      id: "answer",
+      label: t("rsvpAnswerFilter"),
+      icon: ChatCircleIcon,
+      chosen: answers,
+      onChange: setAnswers,
+      optionsOf: (person) =>
+        [...new Set(person.items.filter(inActivities).map(stateOf))].map((state) => ({
+          value: state,
+          label: t(ANSWER_STATES[state].label),
+          tone: ANSWER_STATES[state].tone,
+        })),
+      order: ANSWER_ORDER,
+    },
+  ];
   const dietFacet: Facet<DietEntry> = {
     id: "diet",
     label: t("dietaryFilter"),
@@ -133,23 +162,25 @@ export function AttendancePanel({
     ],
     order: [...(diets.data?.byIntolerance ?? []).map(({ id }) => String(id)), WITH_NOTES],
   };
+  const dietFacets = [...personFacets, dietFacet];
 
-  const asked = searchPeople(rsvps.data ?? [], query, (person) =>
-    [personName(person), groupNames(person.enterprises)].join(" "),
+  const asked = searchPeople(rsvps.data?.people ?? [], query, (person) =>
+    [memberName(person), groupNames(person.enterprises)].join(" "),
   );
   const restricted = searchPeople(diets.data?.entries ?? [], query, (entry) =>
     [
-      personName(entry),
+      memberName(entry),
       groupNames(entry.enterprises),
       entry.notes,
       ...entry.intolerances.map((item) => dietLabel(item.label, language)),
     ].join(" "),
   );
-  const rsvpFacets = [...personFacets, answerFacet];
-  const dietFacets = [...personFacets, dietFacet];
   const isRsvp = view === "rsvp";
   const filters = isRsvp ? facetFilters(asked, rsvpFacets) : facetFilters(restricted, dietFacets);
-  const shownAsked = applyFacets(asked, rsvpFacets);
+  const shownAsked = applyFacets(asked, rsvpFacets).map((person) => ({
+    ...person,
+    items: person.items.filter(inActivities),
+  }));
   const shownRestricted = applyFacets(restricted, dietFacets);
   const loaded = isRsvp ? rsvps.data !== null : diets.data !== null;
   const shownCount = isRsvp ? shownAsked.length : shownRestricted.length;
@@ -158,10 +189,15 @@ export function AttendancePanel({
     filters.some((filter) => filter.type === "multiple" && filter.value.length > 0);
   const clear = () => {
     setQuery("");
-    for (const reset of [setRoles, setCompanies, isRsvp ? setAnswers : setChosenDiets]) reset([]);
+    for (const reset of [
+      setRoles,
+      setCompanies,
+      ...(isRsvp ? [setActivities, setAnswers] : [setChosenDiets]),
+    ])
+      reset([]);
   };
   // Any change of filter starts again from the first page.
-  const pageKey = JSON.stringify([query, roles, companies, answers, chosenDiets]);
+  const pageKey = JSON.stringify([query, roles, companies, activities, answers, chosenDiets]);
 
   return (
     <div className="space-y-4">
@@ -193,7 +229,7 @@ export function AttendancePanel({
         }
       />
       {!loaded ? (
-        <Pending
+        <PendingList
           error={isRsvp ? rsvps.error : diets.error}
           fallback={isRsvp ? "couldNotLoadRsvps" : "couldNotLoadDietary"}
           onRetry={isRsvp ? rsvps.refetch : diets.reload}
@@ -224,7 +260,12 @@ export function AttendancePanel({
               }
             />
           ) : isRsvp ? (
-            <RsvpSheet key={pageKey} people={shownAsked} />
+            <AskedSheet
+              key={pageKey}
+              people={shownAsked}
+              summaries={rsvps.data?.activities ?? []}
+              everyone={!filtered}
+            />
           ) : shownCount === 0 ? (
             <EmptyState title={t("dietaryNone")} />
           ) : (
@@ -236,29 +277,50 @@ export function AttendancePanel({
   );
 }
 
-function Pending({
-  error,
-  fallback,
-  onRetry,
+function AskedSheet({
+  people,
+  summaries,
+  everyone,
 }: {
-  error: unknown;
-  fallback: "couldNotLoadRsvps" | "couldNotLoadDietary";
-  onRetry: () => void;
+  people: AskedPerson[];
+  summaries: AskedPeople["activities"];
+  everyone: boolean;
 }) {
-  const { t } = useLocale();
-  if (!error)
-    return (
-      <div className="space-y-2">
-        {["head", "one", "two", "three", "four"].map((row) => (
-          <Skeleton key={row} className="h-11 w-full" />
-        ))}
-      </div>
-    );
-  const transient = !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
+  const { t, language } = useLocale();
+  const me = useMe();
+  const [offset, setOffset] = useState(0);
+  const asked = askedActivities(people);
+  const activities = everyone
+    ? [...asked, ...activitiesAskingNobody(summaries, asked, language)].sort((a, b) =>
+        a.item.startsAt.localeCompare(b.item.startsAt),
+      )
+    : asked;
+  const page = ownFirst(people, me?.id).slice(offset, offset + PEOPLE_PER_PAGE);
   return (
-    <ContextualError
-      message={apiErrorText(error, t, t(fallback))}
-      onRetry={transient ? () => onRetry() : undefined}
-    />
+    <div className="space-y-3">
+      <RsvpMatrix
+        companies={[{ id: 0, name: null, members: page }]}
+        summary={{
+          activities,
+          describe: (person) =>
+            [optionNames(roleOptions(person, t)), groupNames(person.enterprises)]
+              .filter(Boolean)
+              .join(", "),
+          detail: (activityId) => (
+            <AttendingDiets
+              activity={summaries.find((summary) => summary.activityId === activityId)}
+            />
+          ),
+        }}
+      />
+      {people.length > PEOPLE_PER_PAGE && (
+        <RangePager
+          offset={offset}
+          pageSize={PEOPLE_PER_PAGE}
+          total={people.length}
+          onOffsetChange={setOffset}
+        />
+      )}
+    </div>
   );
 }

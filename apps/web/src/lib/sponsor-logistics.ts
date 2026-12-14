@@ -8,17 +8,12 @@ import type { MessageKey } from "./i18n";
 
 export type SponsorLogisticsTab = "merch" | "challenges" | "rsvp" | "schedule";
 
-/** Whose companies a view shows; null when the person only reaches its part with another gate. */
-export type SponsorLogisticsScope = "all" | "company" | null;
-
 export interface SponsorLogisticsView {
   tab: SponsorLogisticsTab;
   title: MessageKey;
   icon: PhosphorIcon;
   /** Any of these opens the view with every company's data (H8, H55). */
   staff: Capability[];
-  /** Opens the view without any company's data, for a part of it with its own gate. */
-  alsoOpens?: Capability[];
 }
 
 export const SPONSOR_LOGISTICS_VIEWS: readonly SponsorLogisticsView[] = [
@@ -36,11 +31,9 @@ export const SPONSOR_LOGISTICS_VIEWS: readonly SponsorLogisticsView[] = [
   },
   {
     tab: "rsvp",
-    title: "attendanceTab",
+    title: "rsvpOverviewTitle",
     icon: UserCheckIcon,
     staff: [CAPABILITIES.LOGISTICS_STATS],
-    // Diets (H27): never opened by the company link alone.
-    alsoOpens: [CAPABILITIES.MEAL_PLANS_EXPORT],
   },
   {
     tab: "schedule",
@@ -66,8 +59,7 @@ export function sponsorLogisticsViews(ctx: {
 }) {
   return SPONSOR_LOGISTICS_VIEWS.flatMap((view) => {
     const staff = ctx.canAny(...view.staff);
-    if (!staff && !ctx.isSponsorRep && !ctx.canAny(...(view.alsoOpens ?? []))) return [];
-    const scope: SponsorLogisticsScope = staff ? "all" : ctx.isSponsorRep ? "company" : null;
-    return [{ ...view, scope }];
+    if (!staff && !ctx.isSponsorRep) return [];
+    return [{ ...view, scope: staff ? ("all" as const) : ("company" as const) }];
   });
 }

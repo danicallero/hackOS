@@ -20,7 +20,6 @@ vi.mock("@/lib/session", () => ({
     me: { id: 1, isSponsorRep: session.rep },
     canAny: (...caps: string[]) => caps.some((cap) => session.held.includes(cap)),
   }),
-  useCan: (cap: string) => session.held.includes(cap),
 }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/lib/api", () => ({
@@ -32,9 +31,7 @@ const shown = vi.hoisted(
 );
 vi.mock("../sponsor-merch/merch-sheet", () => ({ MerchSheet: shown("merch") }));
 vi.mock("../challenges/challenges-sheet", () => ({ ChallengesSheet: shown("challenges") }));
-vi.mock("@/components/logistics/attendance/attendance-panel", () => ({
-  AttendancePanel: shown("attendance"),
-}));
+vi.mock("./rsvp-tab", () => ({ RsvpTab: shown("rsvp") }));
 vi.mock("../schedule/sponsor-programme", () => ({ SponsorProgramme: shown("all-talks") }));
 vi.mock("../schedule/sponsor-slots-view", () => ({ SponsorScheduleTab: shown("own-talks") }));
 
@@ -68,7 +65,7 @@ async function open(search: string) {
   return result;
 }
 
-const ALL = ["sponsorMerch", "challenges", "attendanceTab", "sponsorScheduleTab"];
+const ALL = ["sponsorMerch", "challenges", "rsvpOverviewTitle", "sponsorScheduleTab"];
 
 beforeEach(() => {
   session.rep = false;
@@ -92,7 +89,7 @@ describe("whose data Logistics shows (H8, H55)", () => {
       session.rep = rep;
       expect(await open("tab=rsvp")).toMatchObject({
         views: ALL,
-        content: 'attendance {"views":["rsvp"],"scope":"all"}',
+        content: 'rsvp {"scope":"all"}',
       });
       expect((await open("tab=schedule")).content).toBe("all-talks {}");
     }
@@ -102,9 +99,7 @@ describe("whose data Logistics shows (H8, H55)", () => {
     session.rep = true;
     session.held = ["queue:admin"];
     expect((await open("tab=challenges")).content).toBe('challenges {"scope":"all"}');
-    expect((await open("tab=rsvp")).content).toBe(
-      'attendance {"views":["rsvp"],"scope":{"enterpriseId":7}}',
-    );
+    expect((await open("tab=rsvp")).content).toBe('rsvp {"scope":{"enterpriseId":7}}');
   });
 
   it("offers staff only the views their capabilities open", async () => {
@@ -112,21 +107,6 @@ describe("whose data Logistics shows (H8, H55)", () => {
     expect(await open("tab=rsvp")).toMatchObject({
       views: ["sponsorMerch", "challenges", "sponsorScheduleTab"],
       content: 'merch {"scope":"all"}',
-    });
-  });
-
-  it("opens diets by capability only, never by the company link (H8)", async () => {
-    session.rep = true;
-    expect((await open("tab=rsvp")).content).not.toContain("diets");
-    session.held = ["logistics:stats", "meal-plans:export"];
-    expect((await open("tab=rsvp")).content).toBe(
-      'attendance {"views":["rsvp","diets"],"scope":"all"}',
-    );
-    session.rep = false;
-    session.held = ["meal-plans:export"];
-    expect(await open("tab=rsvp")).toMatchObject({
-      views: ["attendanceTab"],
-      content: 'attendance {"views":["diets"],"scope":null}',
     });
   });
 

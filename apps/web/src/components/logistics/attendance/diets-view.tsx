@@ -2,23 +2,15 @@
 
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
+import { type Column, DataTable } from "@/components/common/data-table";
 import { UserAvatar } from "@/components/common/user-avatar";
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { memberName } from "@/components/logistics/rsvp-matrix";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { loadAllPages } from "@/lib/load-all-pages";
 import { cn } from "@/lib/utils";
-import { PagedPeople, TABLE_FRAME } from "./paged-people";
-import { groupNames, optionNames, type Person, personName, roleOptions } from "./people";
+import { groupNames, optionNames, type Person, roleOptions } from "./people";
 
 type Label = Record<string, string>;
 
@@ -141,87 +133,93 @@ export function DietTiles({
   );
 }
 
-/** Who has each restriction, in the geometry of the room configuration table. */
-export function DietsTable({ people }: { people: DietEntry[] }) {
-  const { t, language } = useLocale();
-  return (
-    <PagedPeople people={people}>
-      {(page) => (
-        <div className="@container">
-          <div className={cn("@max-2xl:rounded-none @max-2xl:border-0", TABLE_FRAME)}>
-            <Table className="table-fixed">
-              <TableCaption className="sr-only">{t("rsvpTabDietary")}</TableCaption>
-              <TableHeader className="bg-muted @max-2xl:sr-only">
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-[25%] pl-4">{t("columnPerson")}</TableHead>
-                  <TableHead className="w-[14%]">{t("colRole")}</TableHead>
-                  <TableHead className="w-[16%]">{t("colEnterprise")}</TableHead>
-                  <TableHead className="w-[20%]">{t("dietaryFilter")}</TableHead>
-                  <TableHead className="pr-4">{t("notesLabel")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {page.map((entry) => (
-                  <DietRow key={entry.userId} entry={entry} diets={dietNames(entry, language)} />
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </div>
-      )}
-    </PagedPeople>
-  );
-}
-
 const Blank = () => <span className="text-muted-foreground">—</span>;
 
-const WIDE_CELL = "py-2.5 whitespace-normal wrap-anywhere @max-2xl:hidden";
+const WRAP = "whitespace-normal wrap-anywhere";
 
-function DietRow({ entry, diets }: { entry: DietEntry; diets: string }) {
-  const { t } = useLocale();
-  const name = personName(entry);
-  const roles = optionNames(roleOptions(entry, t));
-  const companies = groupNames(entry.enterprises);
-  return (
-    <TableRow>
-      <TableCell colSpan={5} className="space-y-1 px-1 py-2.5 whitespace-normal @2xl:hidden">
-        <span className="block font-semibold wrap-anywhere">{name}</span>
-        {diets && <span className="block wrap-anywhere">{diets}</span>}
-        {entry.notes && (
-          <span className="block whitespace-pre-line wrap-anywhere">{entry.notes}</span>
-        )}
-        {(roles || companies) && (
-          <span className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground text-xs">
-            {roles}
-            {companies && (
-              <span className="inline-flex min-w-0 items-center gap-1 wrap-anywhere">
-                <BuildingsIcon className="size-3.5 shrink-0" aria-label={t("colEnterprise")} />
-                {companies}
-              </span>
-            )}
-          </span>
-        )}
-      </TableCell>
-      <TableCell className={cn(WIDE_CELL, "pl-4 font-medium")}>
+/** Who has each restriction, in the shape of the management tables (Rooms). */
+export function DietsTable({ people }: { people: DietEntry[] }) {
+  const { t, language } = useLocale();
+  const rolesOf = (entry: DietEntry) => optionNames(roleOptions(entry, t));
+  const columns: Column<DietEntry>[] = [
+    {
+      id: "person",
+      header: t("columnPerson"),
+      width: "w-[25%]",
+      headerClassName: "pl-4",
+      className: `${WRAP} pl-4 font-medium`,
+      cell: (entry) => (
         <span className="flex items-center gap-2">
           <UserAvatar
             decorative
-            name={name}
+            name={memberName(entry)}
             userId={entry.userId}
             image={null}
             className="size-7"
           />
-          <span className="min-w-0">{name}</span>
+          <span className="min-w-0">{memberName(entry)}</span>
         </span>
-      </TableCell>
-      <TableCell className={cn(WIDE_CELL, "text-muted-foreground")}>{roles || <Blank />}</TableCell>
-      <TableCell className={cn(WIDE_CELL, "text-muted-foreground")}>
-        {companies || <Blank />}
-      </TableCell>
-      <TableCell className={WIDE_CELL}>{diets || <Blank />}</TableCell>
-      <TableCell className={cn(WIDE_CELL, "whitespace-pre-line pr-4")}>
-        {entry.notes ?? <Blank />}
-      </TableCell>
-    </TableRow>
+      ),
+    },
+    {
+      id: "role",
+      header: t("colRole"),
+      width: "w-[14%]",
+      className: `${WRAP} text-muted-foreground`,
+      cell: (entry) => rolesOf(entry) || <Blank />,
+    },
+    {
+      id: "company",
+      header: t("colEnterprise"),
+      width: "w-[16%]",
+      className: `${WRAP} text-muted-foreground`,
+      cell: (entry) => groupNames(entry.enterprises) || <Blank />,
+    },
+    {
+      id: "diet",
+      header: t("dietaryFilter"),
+      width: "w-[20%]",
+      className: WRAP,
+      cell: (entry) => dietNames(entry, language) || <Blank />,
+    },
+    {
+      id: "notes",
+      header: t("notesLabel"),
+      className: "whitespace-pre-line wrap-anywhere pr-4",
+      cell: (entry) => entry.notes ?? <Blank />,
+    },
+  ];
+  return (
+    <DataTable
+      grid="diet"
+      columns={columns}
+      data={people}
+      getRowId={(entry) => String(entry.userId)}
+      pageSize={50}
+      renderMobileRow={(entry) => {
+        const roles = rolesOf(entry);
+        const companies = groupNames(entry.enterprises);
+        return (
+          <div className="space-y-1 px-1 py-2.5 text-sm">
+            <span className="block font-semibold wrap-anywhere">{memberName(entry)}</span>
+            {entry.intolerances.length > 0 && (
+              <span className="block wrap-anywhere">{dietNames(entry, language)}</span>
+            )}
+            {entry.notes && (
+              <span className="block whitespace-pre-line wrap-anywhere">{entry.notes}</span>
+            )}
+            <span className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground text-xs">
+              {roles}
+              {companies && (
+                <span className="inline-flex min-w-0 items-center gap-1 wrap-anywhere">
+                  <BuildingsIcon className="size-3.5 shrink-0" aria-label={t("colEnterprise")} />
+                  {companies}
+                </span>
+              )}
+            </span>
+          </div>
+        );
+      }}
+    />
   );
 }

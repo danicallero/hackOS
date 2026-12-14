@@ -45,7 +45,8 @@ export async function withAnswers<T extends OfferedPerson>(
     `SELECT language FROM users WHERE id = $1`,
     [viewerId],
   );
-  const offered = await offeredRsvpsByUser(pool, people, eventKey, rows[0]?.language ?? "en");
+  const distinct = [...new Map(people.map((person) => [person.userId, person])).values()];
+  const offered = await offeredRsvpsByUser(pool, distinct, eventKey, rows[0]?.language ?? "en");
   return people.map((person) => ({
     ...person,
     items: (offered.get(person.userId) ?? []).map(

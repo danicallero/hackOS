@@ -6,55 +6,13 @@ import { z } from "zod";
 import { requireCapability } from "../../lib/capabilities.js";
 import { optionalPageQuery } from "../../lib/pagination.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
-import { requireEnterpriseAccess } from "../sponsors/access.js";
 import { askedPeople } from "./asked-people.js";
-import { enterpriseRsvps } from "./enterprise.js";
+import { rsvpMember } from "./enterprise.routes.js";
 
-const enterpriseParam = { source: "params", field: "id" } as const;
-
-const person = z.object({
-  userId: z.number(),
-  name: z.string().nullable(),
-  surname: z.string().nullable(),
-  items: z.array(
-    z.object({
-      activityId: z.number(),
-      name: z.string(),
-      date: z.string(),
-      startsAt: z.string(),
-      isMeal: z.boolean(),
-      answer: z.enum(["yes", "no", "unsure"]).nullable(),
-    }),
-  ),
-});
 export const groups = z.array(z.object({ id: z.number(), name: z.string() }));
 
 export function registerPeopleRsvpRoutes(app: FastifyInstance): void {
   const api = app.withTypeProvider<ZodTypeProvider>();
-
-  api.get(
-    "/api/enterprises/:id/rsvps",
-    {
-      preHandler: requireEnterpriseAccess(enterpriseParam),
-      config: routeAccess({
-        kind: "contextual",
-        policy: "enterprise-access",
-        resource: enterpriseParam,
-      }),
-      schema: {
-        params: z.object({ id: z.coerce.number().int().positive() }),
-        summary: "A company's members and their RSVPs",
-        description:
-          "For any member of this company (403 `not_enterprise_member` otherwise, including " +
-          "sponsors:manage holders who are not linked to it). Every active member with the RSVPs offered to them " +
-          "(same eligibility as GET /api/me/rsvps, meals or not), names in the caller's language. Read-only: " +
-          "each person answers through their own RSVP. Carries names and answers only, never food " +
-          "intolerances, dietary notes or other personal data.",
-        response: { 200: z.object({ members: z.array(person) }) },
-      },
-    },
-    async (req) => enterpriseRsvps(req.userId as number, req.params.id),
-  );
 
   api.get(
     "/api/logistics/rsvps/people",
@@ -74,7 +32,7 @@ export function registerPeopleRsvpRoutes(app: FastifyInstance): void {
         response: {
           200: z.object({
             people: z.array(
-              person.extend({
+              rsvpMember.extend({
                 kind: z.enum(ATTENDANCE_KINDS),
                 roles: groups,
                 enterprises: groups,

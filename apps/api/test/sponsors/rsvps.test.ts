@@ -133,6 +133,58 @@ describe("company members' RSVPs (H43, H55)", () => {
   });
 });
 
+describe("every company's RSVPs for the organisation (H43, H55)", () => {
+  const getAll = async (actor: number) =>
+    (await getApp()).inject({
+      url: "/api/logistics/rsvps/enterprises",
+      headers: asUser(actor),
+    });
+  const organiser = () => createUserWithCapabilities([CAPABILITIES.LOGISTICS_STATS]);
+
+  it("groups every company's members, each as their own company sees them", async () => {
+    const { acme, other, viewer, outsider, lunch, talk, get } = await scenario();
+    const empty = await company("Zeta");
+    const res = await getAll(await organiser());
+    expect(res.statusCode).toBe(200);
+    const { enterprises } = res.json();
+    expect(enterprises.map((e: { id: number; name: string }) => [e.id, e.name])).toEqual([
+      [acme, "Acme"],
+      [other, "Other"],
+      [empty, "Zeta"],
+    ]);
+    expect(enterprises[0].members).toEqual((await get(viewer)).json().members);
+    expect(enterprises[1].members).toMatchObject([
+      {
+        userId: outsider,
+        items: [
+          { activityId: lunch, answer: null },
+          { activityId: talk, answer: null },
+        ],
+      },
+    ]);
+    expect(enterprises[2].members).toEqual([]);
+  });
+
+  it("carries no dietary data", async () => {
+    await scenario();
+    const res = await getAll(await organiser());
+    expect(res.body).not.toMatch(/No nuts|Vegan|dietary|intoleran|notes|email/i);
+  });
+
+  it("refuses members and sponsor managers without logistics statistics", async () => {
+    const { viewer } = await scenario();
+    const manager = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
+    for (const actor of [viewer, manager]) expect((await getAll(actor)).statusCode).toBe(403);
+  });
+
+  it("leaves out review-fixture companies", async () => {
+    const { acme, outsider } = await scenario();
+    await pool.query(`UPDATE users SET is_test_account = true WHERE id = $1`, [outsider]);
+    const { enterprises } = (await getAll(await organiser())).json();
+    expect(enterprises.map((e: { id: number }) => e.id)).toEqual([acme]);
+  });
+});
+
 describe("everyone asked an RSVP, for the organization (H43, H55)", () => {
   type Asked = Member & {
     roles: Array<{ id: number; name: string }>;
@@ -205,17 +257,6 @@ describe("everyone asked an RSVP, for the organization (H43, H55)", () => {
       roles: [],
     });
     expect(res.body).not.toContain("Secret role");
-  });
-
-  it("pages the same list", async () => {
-    await scenario();
-    const actor = await organizer();
-    const everyone: Asked[] = (await getAll(actor)).json().people;
-    const pages = await Promise.all(
-      [0, 2].map(async (offset) => (await getAll(actor, `?limit=2&offset=${offset}`)).json()),
-    );
-    expect(pages.map((page) => page.total)).toEqual([everyone.length, everyone.length]);
-    expect(pages.flatMap((page) => page.people)).toEqual(everyone);
   });
 
   it("carries no dietary data", async () => {

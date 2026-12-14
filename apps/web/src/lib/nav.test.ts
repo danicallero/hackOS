@@ -249,10 +249,6 @@ describe("sponsor logistics page (H55)", () => {
       "schedule",
     ]);
     expect(views(contextFor([CAPABILITIES.QUEUE_ADMIN]))).toEqual(["challenges"]);
-    expect(views(contextFor([CAPABILITIES.QUEUE_ADMIN, CAPABILITIES.MEAL_PLANS_EXPORT]))).toEqual([
-      "challenges",
-      "rsvp",
-    ]);
   });
 });
 

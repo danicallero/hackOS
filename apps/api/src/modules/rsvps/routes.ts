@@ -12,7 +12,7 @@ import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
 import { groups } from "./people.routes.js";
 import { getRsvps, submitRsvps, toRsvpItem } from "./service.js";
 import { getRsvpSettings, putRsvpSettings } from "./settings.js";
-import { dietaryOverview, rsvpPeople, rsvpSummaries } from "./summary.js";
+import { dietaryOverview, rsvpSummaries } from "./summary.js";
 
 const i18nSchema = z.record(z.string(), z.string().max(2000));
 
@@ -251,41 +251,6 @@ export function registerRsvpRoutes(app: FastifyInstance): void {
     async (req) => ({
       activities: await rsvpSummaries(req.userId as number, { activityId: req.query.activityId }),
     }),
-  );
-
-  api.get(
-    "/api/logistics/rsvps/:activityId/people",
-    {
-      preHandler: requireCapability(CAPABILITIES.LOGISTICS_STATS),
-      config: routeAccess({ kind: "capability", capability: CAPABILITIES.LOGISTICS_STATS }),
-      schema: {
-        params: z.object({ activityId: z.coerce.number().int().positive() }),
-        querystring: z.object(optionalPageQuery),
-        summary: "Who answered an RSVP",
-        description:
-          "Per-person list for one activity asking at least one kind (enabled RSVP settings): every eligible person asked (same rule as " +
-          "`GET /api/logistics/rsvps`) with their kind, enterprise and answer (`yes`, `no`, `unsure` or `unanswered`), " +
-          "ordered by surname then id. No dietary data (that stays in the catering export). 404 when the activity is not asked. " +
-          "Without `limit` everyone is returned; with `limit` (1..200) and `offset` the response is one page plus `total`. " +
-          "Requires logistics statistics access.",
-        response: {
-          200: z.object({
-            people: z.array(
-              z.object({
-                userId: z.number(),
-                name: z.string().nullable(),
-                surname: z.string().nullable(),
-                kind: z.enum(ATTENDANCE_KINDS),
-                enterprise: z.string().nullable(),
-                state: z.enum(["yes", "no", "unsure", "unanswered"]),
-              }),
-            ),
-            total: z.number().optional(),
-          }),
-        },
-      },
-    },
-    async (req) => rsvpPeople(req.userId as number, req.params.activityId, req.query),
   );
 
   api.get(

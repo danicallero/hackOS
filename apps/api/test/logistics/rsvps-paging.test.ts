@@ -40,7 +40,7 @@ async function mentors(count: number): Promise<number[]> {
   return ids;
 }
 
-async function askedMeal(): Promise<number> {
+async function askedMeal() {
   const pool = await db();
   const { rows: schedule } = await pool.query(
     `INSERT INTO schedule (title, starts_at, ends_at, visibility, audiences)
@@ -55,18 +55,17 @@ async function askedMeal(): Promise<number> {
      SELECT $1, event_key, true, ARRAY['mentor']::text[] FROM event_config WHERE id = 1`,
     [rows[0].id],
   );
-  return rows[0].id;
 }
 
 describe("RSVP people list opt-in paging (H8)", () => {
   it("returns the unpaged shape, then complete non-overlapping pages with total", async () => {
     const stats = await createUserWithCapabilities([CAPABILITIES.LOGISTICS_STATS]);
     await mentors(7);
-    const meal = await askedMeal();
+    await askedMeal();
     const get = (query = "") =>
       app.inject({
         method: "GET",
-        url: `/api/logistics/rsvps/${meal}/people${query}`,
+        url: `/api/logistics/rsvps/people${query}`,
         headers: asUser(stats),
       });
     const unpaged = await get();

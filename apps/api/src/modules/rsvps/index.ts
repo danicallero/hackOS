@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { registerEnterpriseRsvpRoutes } from "./enterprise.routes.js";
 import { registerPeopleRsvpRoutes } from "./people.routes.js";
 import { registerRsvpRoutes } from "./routes.js";
 
@@ -9,5 +10,6 @@ import { registerRsvpRoutes } from "./routes.js";
  */
 export function registerRsvpsModule(app: FastifyInstance): void {
   registerRsvpRoutes(app);
+  registerEnterpriseRsvpRoutes(app);
   registerPeopleRsvpRoutes(app);
 }
