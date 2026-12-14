@@ -9,6 +9,7 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import type { FilterDefinition } from "@/components/common/filter-menu";
 import { IconButton } from "@/components/common/icon-button";
+import { PageInstructions } from "@/components/common/page-instructions";
 import { type SponsorPage, SponsorPageSettings } from "@/components/common/sponsor-page-settings";
 import { inScope, type SheetScope, scopeFirst } from "@/components/common/sponsor-sheet/scope";
 import { SponsorSheet } from "@/components/common/sponsor-sheet/sponsor-sheet";
@@ -25,7 +26,13 @@ import { MerchVersionHistory } from "./version-history";
 type Data = { enterprises: SheetCompany[]; items: Item[]; settings: SponsorPage };
 
 /** H72: merchandising as an embeddable sheet; the host supplies layout and heading. */
-export function MerchSheet({ scope }: { scope: SheetScope }) {
+export function MerchSheet({
+  scope,
+  header,
+}: {
+  scope: SheetScope;
+  header?: (actions: React.ReactNode) => React.ReactNode;
+}) {
   const { t } = useLocale();
   const me = useMe();
   const canManage = useCan(CAPABILITIES.SPONSORS_MANAGE);
@@ -63,7 +70,13 @@ export function MerchSheet({ scope }: { scope: SheetScope }) {
       }),
     [canView, load],
   );
-  if (!canView) return <AccessDenied ask={t("sponsorMerch")} />;
+  if (!canView)
+    return (
+      <>
+        {header?.(null)}
+        <AccessDenied ask={t("sponsorMerch")} />
+      </>
+    );
 
   const companies = data?.enterprises ?? [];
   const items = data?.items ?? [];
@@ -146,17 +159,21 @@ export function MerchSheet({ scope }: { scope: SheetScope }) {
           />
         ) : undefined
       }
-      settings={
-        data && (
-          <SponsorPageSettings
-            page="merch"
-            settings={data.settings}
-            canManage={canManage}
-            onChange={(settings) => setData((current) => current && { ...current, settings })}
-          />
-        )
+      header={header}
+      actions={
+        <>
+          {data && <PageInstructions page="merch" body={data.settings.body} variant="button" />}
+          <MerchVersionHistory onRestored={load} />
+          {data && (
+            <SponsorPageSettings
+              page="merch"
+              settings={data.settings}
+              canManage={canManage}
+              onChange={(settings) => setData((current) => current && { ...current, settings })}
+            />
+          )}
+        </>
       }
-      settingsAction={<MerchVersionHistory onRestored={load} />}
       searchLabel={t("merchSearch")}
       searchText={(row) => `${row.item} ${row.observations}`}
       filters={filters}

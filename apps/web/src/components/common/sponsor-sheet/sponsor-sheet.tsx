@@ -41,11 +41,14 @@ export interface SponsorSheetProps<R extends SheetRow, D extends SheetDraft>
   extends TableProps<R, D> {
   /** Prefixes element ids, persisted filters and keyboard navigation. */
   id: string;
-  /** Sheet-level settings, beside the add button. */
-  settingsAction?: React.ReactNode;
+  /** Page-wide controls: instructions, history and the settings gear (H71). */
+  actions?: React.ReactNode;
+  /**
+   * The hosting page's heading, holding `actions`. Without it they sit in the
+   * toolbar, so an embedding host brings no second header.
+   */
+  header?: (actions: React.ReactNode) => React.ReactNode;
   notice?: React.ReactNode;
-  /** The organisation's instructions and sharing (H71). */
-  settings?: React.ReactNode;
   /** Replaces the sheet when its records cannot be read. */
   failure?: React.ReactNode;
   searchLabel: string;
@@ -66,9 +69,9 @@ export interface SponsorSheetProps<R extends SheetRow, D extends SheetDraft>
  */
 export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
   id,
-  settingsAction,
+  actions,
+  header,
   notice,
-  settings,
   failure,
   searchLabel,
   searchText,
@@ -186,61 +189,59 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
 
   return (
     <div className="min-w-0 space-y-(--page-section-gap)">
+      {header?.(actions)}
       {notice}
       {failure ?? (
-        <>
-          {settings}
-          <div className="space-y-4">
-            <ListToolbar
-              search={{
-                id: `${id}-search`,
-                label: searchLabel,
-                value: query,
-                onValueChange: setQuery,
-              }}
-              filters={[...filters, ...companyFilters]}
-              actions={
-                <div className="flex items-center justify-end gap-2">
-                  <span
-                    role="status"
-                    aria-live="polite"
-                    className="text-muted-foreground text-xs whitespace-nowrap tabular-nums"
-                  >
-                    {hasFilters &&
-                      t("sheetFilteredCount", { shown: rows.length, total: allRows.length })}
-                  </span>
-                  {settingsAction}
-                  {addButton}
-                </div>
-              }
-            />
-            <SheetTable
-              {...table}
-              grid={id}
-              rows={rows}
-              empty={
-                hasFilters ? (
-                  <EmptyState
-                    title={t("noFilteredResults")}
-                    action={
-                      <Button variant="outline" onClick={clearFilters}>
-                        {t("clearFilters")}
-                      </Button>
-                    }
-                  />
-                ) : (
-                  <EmptyState title={emptyTitle} />
-                )
-              }
-              draft={draft}
-              saving={saving}
-              onDraftChange={setDraft}
-              onInsert={insert}
-              onCreate={create}
-              onOpen={(row) => setOpenId(row.id)}
-            />
-          </div>
-        </>
+        <div className="space-y-4">
+          <ListToolbar
+            search={{
+              id: `${id}-search`,
+              label: searchLabel,
+              value: query,
+              onValueChange: setQuery,
+            }}
+            filters={[...filters, ...companyFilters]}
+            actions={
+              <div className="flex items-center justify-end gap-2">
+                <span
+                  role="status"
+                  aria-live="polite"
+                  className="text-muted-foreground text-xs whitespace-nowrap tabular-nums"
+                >
+                  {hasFilters &&
+                    t("sheetFilteredCount", { shown: rows.length, total: allRows.length })}
+                </span>
+                {!header && actions}
+                {addButton}
+              </div>
+            }
+          />
+          <SheetTable
+            {...table}
+            grid={id}
+            rows={rows}
+            empty={
+              hasFilters ? (
+                <EmptyState
+                  title={t("noFilteredResults")}
+                  action={
+                    <Button variant="outline" onClick={clearFilters}>
+                      {t("clearFilters")}
+                    </Button>
+                  }
+                />
+              ) : (
+                <EmptyState title={emptyTitle} />
+              )
+            }
+            draft={draft}
+            saving={saving}
+            onDraftChange={setDraft}
+            onInsert={insert}
+            onCreate={create}
+            onOpen={(row) => setOpenId(row.id)}
+          />
+        </div>
       )}
       {opened && (
         <Modal

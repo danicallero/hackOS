@@ -25,9 +25,18 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), prefetch:
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/lib/viewed-edition", () => ({ subscribeViewedEdition: () => () => {} }));
 vi.mock("@/components/common/page-header", () => ({
-  PageHeader: ({ title, primaryAction }: { title: string; primaryAction: React.ReactNode }) => (
+  PageHeader: ({
+    title,
+    primaryAction,
+    secondaryActions,
+  }: {
+    title: string;
+    primaryAction: React.ReactNode;
+    secondaryActions?: React.ReactNode;
+  }) => (
     <header>
       <h1>{title}</h1>
+      {secondaryActions}
       {primaryAction}
     </header>
   ),
@@ -134,7 +143,11 @@ describe("sponsor merchandising page", () => {
   it("adds a row inline for a single-company rep", async () => {
     await renderPage();
     expect(container.textContent).toContain("Example");
-    expect(container.textContent).toContain("Bring items");
+    await click("sponsorPageInstructions");
+    expect(document.body.textContent).toContain("Bring items");
+    await act(async () => {
+      await userEvent.setup().keyboard("{Escape}");
+    });
     await click("merchAdd");
     await type("#merch-draft-item", "Stickers{Enter}");
     expect(api.post).toHaveBeenCalledWith("/api/enterprises/1/merch", {
@@ -292,32 +305,5 @@ describe("sponsor merchandising page", () => {
     await renderPage();
     expect(container.textContent).toContain("apiErrorServer");
     expect(container.textContent).toContain("retry");
-  });
-  it("keeps the collapse control reachable after long instructions", async () => {
-    vi.mocked(api.get).mockImplementation((async (path: string) =>
-      path === "/api/sponsor-pages/merch"
-        ? { body: { en: "Instructions. ".repeat(80), es: "", gl: "" }, shared: false }
-        : { enterprises: [{ id: 1, name: "Example" }], items: [] }) as typeof api.get);
-    const scroll = vi.fn();
-    const original = HTMLElement.prototype.scrollIntoView;
-    HTMLElement.prototype.scrollIntoView = scroll;
-    try {
-      await renderPage();
-      await act(async () => {
-        const user = userEvent.setup();
-        await user.click(
-          [...container.querySelectorAll("button")].find(
-            (button) => button.textContent === "hideInstructions",
-          )!,
-        );
-      });
-      expect(
-        container.querySelector('[data-slot="accordion-trigger"]')?.getAttribute("aria-expanded"),
-      ).toBe("false");
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-      expect(scroll).toHaveBeenCalled();
-    } finally {
-      HTMLElement.prototype.scrollIntoView = original;
-    }
   });
 });

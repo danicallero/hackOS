@@ -413,19 +413,18 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
   );
 
   // ── #935: company tags that attendees scan into their event diary ───────────
-  // Staff (sponsors:manage) define a company's tags; they belong to the
-  // company, never to a representative's or participant's profile. The
-  // company's own reps may only read them.
+  // A company's tags belong to the company, never to a representative's or
+  // participant's profile, and are staff-only (sponsors:manage).
   r.get(
     "/api/enterprises/:id/stand-tags",
     {
-      ...access({ kind: "contextual", policy: "enterprise-access", resource: enterpriseParam }),
-      preHandler: requireEnterpriseAccess(enterpriseParam),
+      ...access({ kind: "capability", capability: CAPABILITIES.SPONSORS_MANAGE }),
+      preHandler: manage,
       schema: {
         params: enterpriseIdParam,
         summary: "List company tags",
         description:
-          "The company's tags: NFC tags or wristbands (by serial number, the 7-byte UID) and printable QR tokens, each with its kind, code, optional staff label and creation time. Attendees scan one to collect the company's badge in their event diary. Readable by the company's own sponsor representatives or a global sponsor administrator (#935).",
+          "The company's tags: NFC tags or wristbands (by serial number, the 7-byte UID) and printable QR tokens, each with its kind, code, optional staff label and creation time. Attendees scan one to collect the company's badge in their event diary. Global sponsor administrators only (#935).",
       },
     },
     async (req) => ({ tags: await listStandTags(actor(req.userId), req.params.id) }),
@@ -497,13 +496,13 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
   r.get(
     "/api/enterprises/:id/stand-tags/:tagId/qr.svg",
     {
-      ...access({ kind: "contextual", policy: "enterprise-access", resource: enterpriseParam }),
-      preHandler: requireEnterpriseAccess(enterpriseParam),
+      ...access({ kind: "capability", capability: CAPABILITIES.SPONSORS_MANAGE }),
+      preHandler: manage,
       schema: {
         params: standTagParams,
         summary: "Download a company QR as SVG",
         description:
-          "A print-quality vector SVG (80 mm wide) of one QR company tag. The QR holds the tag link `https://<web host>/s/<token>`; the company name and the token are printed underneath. NFC tags and other companies' tags answer 404. The company's own sponsor representatives or a global sponsor administrator (#935).",
+          "A print-quality vector SVG (80 mm wide) of one QR company tag. The QR holds the tag link `https://<web host>/s/<token>`; the company name and the token are printed underneath. NFC tags and other companies' tags answer 404. Global sponsor administrators only (#935).",
       },
     },
     async (req, reply) => {

@@ -24,10 +24,10 @@ import { useLocale } from "@/lib/i18n";
 import { useCan, useSessionContext } from "@/lib/session";
 import { useUrlTab } from "@/lib/url-tab";
 import { ENTERPRISE_TAB_ALIASES, type Enterprise, enterpriseTabs } from "../shared";
-import { EditCard, LogoCard, MembersCard } from "./enterprise-cards";
+import { EditCard } from "./enterprise-cards";
 import { EnterpriseHero } from "./enterprise-hero";
 import { EnterpriseSummaryTab } from "./enterprise-summary";
-import { JudgesCard } from "./judges-card";
+import { MembersCard } from "./members-card";
 import { StandTagsCard } from "./stand-tags-card";
 
 export default function EnterpriseDetailPage() {
@@ -106,27 +106,21 @@ export default function EnterpriseDetailPage() {
               <TabsTrigger value="summary">{t("summaryTab")}</TabsTrigger>
             )}
             <TabsTrigger value="profile">{t("profileTitle")}</TabsTrigger>
-            <TabsTrigger value="judges">{t("judges")}</TabsTrigger>
-            {canManage && <TabsTrigger value="members">{t("membersTitle")}</TabsTrigger>}
+            {tabs.includes("members") && (
+              <TabsTrigger value="members">{t("membersTitle")}</TabsTrigger>
+            )}
             {tabs.includes("stand") && <TabsTrigger value="stand">{t("standTags")}</TabsTrigger>}
           </TabBar>
           <TabsContent value="summary" className="pt-2">
             <EnterpriseSummaryTab enterprise={enterprise} canManage={canManage} />
           </TabsContent>
-          <TabsContent value="profile" className="space-y-6 pt-2">
-            <EditCard
-              enterprise={enterprise}
-              canManage={canManage}
-              onSaved={() => refetch()}
-              logoUploader={<LogoCard enterprise={enterprise} onChanged={() => refetch()} />}
-            />
+          {/* Stays mounted so switching tabs never drops unsaved edits. */}
+          <TabsContent value="profile" forceMount className="pt-2 data-[state=inactive]:hidden">
+            <EditCard enterprise={enterprise} canManage={canManage} onSaved={() => refetch()} />
           </TabsContent>
-          <TabsContent value="judges" className="pt-2">
-            <JudgesCard enterpriseId={enterprise.id} />
-          </TabsContent>
-          {canManage && (
+          {tabs.includes("members") && (
             <TabsContent value="members" className="pt-2">
-              <MembersCard enterpriseId={enterprise.id} />
+              <MembersCard enterpriseId={enterprise.id} canManage={canManage} />
             </TabsContent>
           )}
           {tabs.includes("stand") && (
@@ -135,7 +129,6 @@ export default function EnterpriseDetailPage() {
                 enterpriseId={enterprise.id}
                 enterpriseName={enterprise.name}
                 scannable={enterprise.stand_scannable}
-                canManage={canManage}
                 onScannableChange={() => refetch()}
               />
             </TabsContent>

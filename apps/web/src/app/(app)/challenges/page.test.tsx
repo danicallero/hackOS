@@ -29,6 +29,7 @@ vi.mock("@/lib/i18n", () => {
   };
 });
 vi.mock("@/lib/session", () => ({
+  useMe: () => ({ id: 1 }),
   // A queue admin: sees every challenge, without the sponsor page settings (H71).
   useSessionContext: () => ({
     canAny: (...capabilities: string[]) => capabilities.includes("queue:admin"),

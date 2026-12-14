@@ -148,7 +148,7 @@ describe("stand tags", () => {
     expect((await del(tag.id)).statusCode).toBe(404);
   });
 
-  it("lets a sponsor rep read only their own company's tags, never write them", async () => {
+  it("keeps company tags staff-only: a representative gets 403, staff 200 (#935)", async () => {
     const rep = await createUser();
     await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
       enterpriseId,
@@ -163,8 +163,20 @@ describe("stand tags", () => {
       url: `/api/enterprises/${enterpriseId}/stand-tags`,
       headers: asUser(rep),
     });
-    expect(listed.statusCode).toBe(200);
-    expect(listed.json().tags).toEqual([
+    expect(listed.statusCode).toBe(403);
+    const image = await app.inject({
+      method: "GET",
+      url: `/api/enterprises/${enterpriseId}/stand-tags/${tag.id}/qr.svg`,
+      headers: asUser(rep),
+    });
+    expect(image.statusCode).toBe(403);
+    const staff = await app.inject({
+      method: "GET",
+      url: `/api/enterprises/${enterpriseId}/stand-tags`,
+      headers: asUser(admin),
+    });
+    expect(staff.statusCode).toBe(200);
+    expect(staff.json().tags).toEqual([
       expect.objectContaining({ id: tag.id, kind: "qr", label: "Table 3" }),
     ]);
     const removed = await app.inject({
@@ -180,21 +192,6 @@ describe("stand tags", () => {
       payload: { label: "Mine" },
     });
     expect(relabel.statusCode).toBe(403);
-
-    // Another company's tags are out of reach.
-    const { rows } = await pool.query(
-      `INSERT INTO enterprises (name) VALUES ('Other') RETURNING id`,
-    );
-    const otherId = rows[0].id as number;
-    expect(
-      (
-        await app.inject({
-          method: "GET",
-          url: `/api/enterprises/${otherId}/stand-tags`,
-          headers: asUser(rep),
-        })
-      ).statusCode,
-    ).toBe(403);
   });
 
   it("labels a tag, audited once per change, and clears it", async () => {

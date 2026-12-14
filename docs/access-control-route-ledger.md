@@ -146,11 +146,11 @@ Public/token snapshot: public rows are health, telemetry, public content/announc
 | POST | `/api/enterprises/:id/queue-groups/merge` | contextual:enterprise-judge-manage (params.id) + email-verification:caller |
 | POST | `/api/enterprises/:id/queue-groups/preview-merge` | contextual:enterprise-judge-manage (params.id) + email-verification:none |
 | PUT | `/api/enterprises/:id/stand-scannable` | capability:sponsors:manage + email-verification:caller |
-| GET | `/api/enterprises/:id/stand-tags` | contextual:enterprise-access (params.id) |
+| GET | `/api/enterprises/:id/stand-tags` | capability:sponsors:manage |
 | POST | `/api/enterprises/:id/stand-tags` | capability:sponsors:manage + email-verification:caller |
 | DELETE | `/api/enterprises/:id/stand-tags/:tagId` | capability:sponsors:manage + email-verification:caller |
 | PATCH | `/api/enterprises/:id/stand-tags/:tagId` | capability:sponsors:manage + email-verification:caller |
-| GET | `/api/enterprises/:id/stand-tags/:tagId/qr.svg` | contextual:enterprise-access (params.id) |
+| GET | `/api/enterprises/:id/stand-tags/:tagId/qr.svg` | capability:sponsors:manage |
 | GET | `/api/enterprises/mine` | authenticated |
 | POST | `/api/enterprises/reorder` | capability:sponsors:manage + email-verification:caller |
 | GET | `/api/enterprises/stands` | capability:sponsors:manage |

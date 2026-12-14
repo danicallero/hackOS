@@ -624,7 +624,10 @@ deliberately every account — enterprises may bring outside judges (searchable 
 one is silent: no invitation or consent step, the judge simply finds the
 judging workspace on their next login. Roster membership is what grants
 judging access to the enterprise's challenges and rooms (see `queue` above);
-it does **not** grant sponsor-portal/FAQ access.
+it does **not** grant sponsor-portal/FAQ access. The web shows this roster
+inside the company's Members tab: sponsor managers see members and roster-only
+people in one list, add members, and removing a person deletes both links;
+representatives, who cannot read `/members`, manage the roster there.
 
 ### event (H45, H47)
 The `event_config` singleton: event identity/tagline, the public countdown

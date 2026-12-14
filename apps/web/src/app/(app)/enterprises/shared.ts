@@ -36,19 +36,19 @@ export const LOGO_CONTENT_TYPES = [
 
 export const LOGO_ACCEPT = LOGO_CONTENT_TYPES.join(",");
 
-type EnterpriseTab = "summary" | "profile" | "judges" | "members" | "stand";
+type EnterpriseTab = "summary" | "profile" | "members" | "stand";
 
 /** Removed tabs keep old deep links working (#928, #929). */
 export const ENTERPRISE_TAB_ALIASES: Partial<Record<string, EnterpriseTab>> = {
   overview: "profile",
   invitations: "profile",
   challenges: "summary",
+  judges: "members",
 };
 
 /**
- * The summary lists only what a manager or the enterprise's own rep can load;
- * anyone else would get an empty tab (H43, H44, H73). Reps also generate their
- * own stand tags (#935); the page itself only loads for their own enterprise.
+ * The summary and members list only what a manager or the enterprise's own rep
+ * can load (H43, H46, H73). Company tags are staff-only (#935).
  */
 export function enterpriseTabs({
   canManage,
@@ -57,12 +57,12 @@ export function enterpriseTabs({
   canManage: boolean;
   isSponsorRep: boolean;
 }): EnterpriseTab[] {
+  const affiliated = canManage || isSponsorRep;
   return [
-    ...(canManage || isSponsorRep ? (["summary"] as const) : []),
+    ...(affiliated ? (["summary"] as const) : []),
     "profile",
-    "judges",
-    ...(canManage ? (["members"] as const) : []),
-    ...(canManage || isSponsorRep ? (["stand"] as const) : []),
+    ...(affiliated ? (["members"] as const) : []),
+    ...(canManage ? (["stand"] as const) : []),
   ];
 }
 

@@ -1,7 +1,6 @@
 "use client";
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
 import { ToteIcon } from "@phosphor-icons/react/dist/csr/Tote";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
@@ -85,7 +84,7 @@ export function EnterpriseSummaryTab({
   );
 
   return (
-    <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12">
+    <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-12">
       <PageSection title={t("challenges")}>
         <Records
           query={challenges}
@@ -93,6 +92,7 @@ export function EnterpriseSummaryTab({
           empty={
             <EmptyState
               inline
+              className="py-3"
               title={t("noChallengesYetTitle")}
               description={canManage ? undefined : t("noChallengeAssignedYet")}
             />
@@ -112,7 +112,7 @@ export function EnterpriseSummaryTab({
         <Records
           query={merch}
           failure={t("merchLoadError")}
-          empty={<EmptyState inline title={t("merchEmpty")} />}
+          empty={<EmptyState inline className="py-3" title={t("merchEmpty")} />}
         >
           {(rows) => (
             <RowList>
@@ -121,7 +121,6 @@ export function EnterpriseSummaryTab({
                 return (
                   <PageRow
                     key={row.id}
-                    compact
                     href={null}
                     title={row.item}
                     leading={
@@ -136,7 +135,7 @@ export function EnterpriseSummaryTab({
             </RowList>
           )}
         </Records>
-        <Button asChild variant="outline" size="sm" className="mt-2">
+        <Button asChild variant="link" size="sm" className="px-0">
           <Link href="/sponsor-merch">
             {t(merch.data?.length === 0 ? "merchAdd" : "summaryManageMerch")}
           </Link>
@@ -155,43 +154,38 @@ function ChallengeEntry({ challenge }: { challenge: Challenge }) {
   const prizes = challenge.prizes ?? [];
 
   return (
-    <div className="pb-4">
+    <div className="pb-2">
       <PageRow
         prominent
         href={href}
         title={textForDisplay(challenge.title, language)}
         subtitle={textForDisplay(challenge.description, language)}
       />
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-          <StatusBadge tone={STATE_TONE[state]} className="capitalize">
-            {t(`challengeState_${state}` as MessageKey)}
-          </StatusBadge>
-          {prizes.length > 0 && (
-            <ul aria-label={t("prizesLabel")} className="contents">
-              {prizes.map((prize, index) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: prizes carry no id and may share a name
-                <li key={index} className="flex min-w-0 items-start gap-1.5">
-                  <TrophyIcon
-                    aria-hidden="true"
-                    weight="fill"
-                    className="mt-0.5 size-4 shrink-0 text-primary"
-                  />
-                  <span className="min-w-0 wrap-anywhere">{prize.name}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        {next && (
-          <Button asChild size="sm" variant="outline" className="ml-auto">
-            <Link href={tab ? `${href}?tab=${tab}` : href}>
-              {t(ACTION_COPY[next])}
-              <ArrowRightIcon aria-hidden="true" className="size-4" />
-            </Link>
-          </Button>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+        <StatusBadge tone={STATE_TONE[state]} className="capitalize">
+          {t(`challengeState_${state}` as MessageKey)}
+        </StatusBadge>
+        {prizes.length > 0 && (
+          <ul aria-label={t("prizesLabel")} className="contents">
+            {prizes.map((prize, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: prizes carry no id and may share a name
+              <li key={index} className="flex min-w-0 items-start gap-1.5">
+                <TrophyIcon
+                  aria-hidden="true"
+                  weight="fill"
+                  className="mt-0.5 size-4 shrink-0 text-primary"
+                />
+                <span className="min-w-0 wrap-anywhere">{prize.name}</span>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
+      {next && (
+        <Button asChild size="sm" variant="link" className="mt-1 px-0">
+          <Link href={tab ? `${href}?tab=${tab}` : href}>{t(ACTION_COPY[next])}</Link>
+        </Button>
+      )}
     </div>
   );
 }

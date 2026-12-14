@@ -27,6 +27,7 @@ vi.mock("@/lib/i18n", () => {
   return { LOCALE_CODES: { en: "en-GB" }, useLocale: () => value };
 });
 vi.mock("@/lib/session", () => ({
+  useMe: () => ({ id: 1 }),
   useSessionContext: () => ({
     canAny: () => session.admin,
     me: { isSponsorRep: !session.admin },

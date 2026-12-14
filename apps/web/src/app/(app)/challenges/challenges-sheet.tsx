@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useCallback, useMemo } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
+import { PageInstructions } from "@/components/common/page-instructions";
 import { type SponsorPage, SponsorPageSettings } from "@/components/common/sponsor-page-settings";
 import { inScope, type SheetScope, scopeFirst } from "@/components/common/sponsor-sheet/scope";
 import { SponsorSheet } from "@/components/common/sponsor-sheet/sponsor-sheet";
@@ -37,7 +38,15 @@ import {
 } from "./challenge-columns";
 
 /** H44/H71: challenges and prizes as an embeddable sheet; the host supplies layout and heading. */
-export function ChallengesSheet({ scope, companyId }: { scope: SheetScope; companyId?: number }) {
+export function ChallengesSheet({
+  scope,
+  companyId,
+  header,
+}: {
+  scope: SheetScope;
+  companyId?: number;
+  header?: (actions: React.ReactNode) => React.ReactNode;
+}) {
   const { t, language } = useLocale();
   const { canAny, me } = useSessionContext();
   const canAdmin = canAny(
@@ -130,7 +139,13 @@ export function ChallengesSheet({ scope, companyId }: { scope: SheetScope; compa
     [resource.key],
   );
 
-  if (!canSee) return <AccessDenied ask={t("challengesAccessDeniedDesc")} />;
+  if (!canSee)
+    return (
+      <>
+        {header?.(null)}
+        <AccessDenied ask={t("challengesAccessDeniedDesc")} />
+      </>
+    );
 
   const sharingError = sharing.data === null ? sharing.error : null;
   const loadError = error && (data === null || isNotFoundError(error)) ? error : null;
@@ -141,34 +156,15 @@ export function ChallengesSheet({ scope, companyId }: { scope: SheetScope; compa
       id="challenges"
       stack="5xl"
       stackedLabels
+      header={header}
       notice={
-        (stale || sharing.stale) && (
-          <StaleDataNotice
-            onRetry={() => {
-              load();
-              sharing.refetch();
-            }}
-          />
-        )
-      }
-      failure={
-        loadError ? (
-          <ContextualError
-            message={apiErrorText(loadError, t, t("couldNotLoadChallenges"))}
-            onRetry={transient(loadError) ? () => load() : undefined}
-          />
-        ) : undefined
-      }
-      settings={
         <>
-          {sharing.data && (
-            <SponsorPageSettings
-              page="challenges"
-              settings={sharing.data.settings}
-              canManage={canManage}
-              onChange={(settings) =>
-                writeServerState(sharingKey, { others: sharing.data?.others ?? [], settings })
-              }
+          {(stale || sharing.stale) && (
+            <StaleDataNotice
+              onRetry={() => {
+                load();
+                sharing.refetch();
+              }}
             />
           )}
           {sharingError ? (
@@ -178,6 +174,33 @@ export function ChallengesSheet({ scope, companyId }: { scope: SheetScope; compa
             />
           ) : null}
         </>
+      }
+      failure={
+        loadError ? (
+          <ContextualError
+            message={apiErrorText(loadError, t, t("couldNotLoadChallenges"))}
+            onRetry={transient(loadError) ? () => load() : undefined}
+          />
+        ) : undefined
+      }
+      actions={
+        sharing.data && (
+          <>
+            <PageInstructions
+              page="challenges"
+              body={sharing.data.settings.body}
+              variant="button"
+            />
+            <SponsorPageSettings
+              page="challenges"
+              settings={sharing.data.settings}
+              canManage={canManage}
+              onChange={(settings) =>
+                writeServerState(sharingKey, { others: sharing.data?.others ?? [], settings })
+              }
+            />
+          </>
+        )
       }
       searchLabel={t("searchChallengesPlaceholder")}
       searchText={(value) =>

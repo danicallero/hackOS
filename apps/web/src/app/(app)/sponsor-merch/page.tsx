@@ -9,8 +9,10 @@ export default function SponsorMerchPage() {
   const { t } = useLocale();
   return (
     <PageLayout>
-      <PageHeader title={t("sponsorMerch")} />
-      <MerchSheet scope="all" />
+      <MerchSheet
+        scope="all"
+        header={(actions) => <PageHeader title={t("sponsorMerch")} secondaryActions={actions} />}
+      />
     </PageLayout>
   );
 }

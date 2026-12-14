@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -134,7 +135,7 @@ describe("cross-company challenges (H71)", () => {
     expect(container.querySelector('a[href="/challenges/1"]')).not.toBeNull();
     expect(container.querySelector('a[href="/challenges/2"]')).toBeNull();
     expect(container.querySelector('[data-challenges-row="2"] button')).toBeNull();
-    expect(container.querySelector('[role="switch"]')).toBeNull();
+    expect(container.querySelector('[aria-label="sponsorPageSettings"]')).toBeNull();
     expect(container.querySelector('[role="checkbox"]')).toBeNull();
     expect(labelled("newChallenge")).toBeUndefined();
   });
@@ -178,16 +179,21 @@ describe("cross-company challenges (H71)", () => {
     expect(requested().filter((path) => path.startsWith("/api/sponsor"))).toEqual([]);
   });
 
-  it("gives sponsor managers the sharing switch", async () => {
+  it("gives sponsor managers the sharing switch in the page settings", async () => {
     session.rep = false;
     session.manager = true;
     respond(false);
     vi.mocked(api.put).mockResolvedValue({ body: { en: "", es: "", gl: "" }, shared: true });
     await render(<ChallengesPage />);
-    const toggle = container.querySelector<HTMLButtonElement>('[role="switch"]')!;
-    await act(async () => toggle.click());
+    const user = userEvent.setup();
+    await act(async () =>
+      user.click(container.querySelector('[aria-label="sponsorPageSettings"]')!),
+    );
+    const toggle = () => document.querySelector('[role="menuitemcheckbox"]')!;
+    await act(async () => user.click(toggle()));
     expect(api.put).toHaveBeenCalledWith("/api/sponsor-pages/challenges", { shared: true });
-    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    // The menu stays open, showing the new state.
+    expect(toggle().getAttribute("aria-checked")).toBe("true");
   });
 
   it.each([
