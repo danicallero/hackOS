@@ -1860,10 +1860,20 @@ In the mobile editor, top to bottom:
 Every option row shows its current value, with "and N more" for lists, so the
 form can be reviewed without opening anything.
 
-The web editor keeps the same fields and rules in a side panel: title, times,
-type, location and description first; then audience, publication, scanning and
-Live Activity; speakers, companies, RSVP, notes and coordinators under "More
-options".
+The web editor is the same creator in a side panel, with its grouped cards, row
+symbols, round check rows and full-width Confirm in subviews, the header symbol in a
+circle with no rule under it
+(`components/common/form-rows.tsx`): title and language menu;
+starts and ends; location and description; then Options with type, audience,
+publishing, attendance, speakers and companies, sponsorship and staff
+information. Every row shows its current value. A row opens its subview in the
+same panel, with a back control, Done and Escape returning to that row; one Save
+on the main view persists everything. Sponsorship (normal item, slot, reference
+and the company that holds the slot) exists only on web. An invalid save shows
+the reason at its field or row, opens the group that holds it and focuses it,
+and closing with edits asks before discarding them. Publishing is Draft, Scheduled
+or Published in one click, with the date under Scheduled; the title and the
+description are written without a box.
 
 ### Wallet pass (H28)
 

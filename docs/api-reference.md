@@ -550,6 +550,11 @@ may send `participant` (stored as everyone), `sponsor` or `mentor` (the seeded r
 mobile request without the `X-HackOS-Role-Audiences` header reads an empty list as
 `participant` and those two roles under their old names.
 
+**Sponsor slots (H68, H69).** Items marked `sponsorSlot` can be claimed by a
+company, which places its activities in them; see
+[`sponsor-planning.md`](./sponsor-planning.md). Staff can list eligible companies and activities with `GET /api/schedule/:id/assignment-options` and assign or release a slot with `PUT /api/schedule/:id/assignment`; the latter bypasses company claim limits and is audited and idempotency-key protected. Speakers without an account are
+listed by name in `guestSpeakers`.
+
 **Speakers and companies (H44, H48; no dedicated story).** `schedule_speakers`
 (ordered by `position`, users) and `schedule_enterprises` (companies, no speaker
 needed) hang off an item (migration `0709`). Every schedule item shape —

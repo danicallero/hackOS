@@ -30,6 +30,7 @@
     "./request-timeout": "./src/request-timeout.ts",
     "./wallet-settings": "./src/wallet-settings.ts",
     "./schedule-form": "./src/schedule-form.ts",
+    "./markdown-edit": "./src/markdown-edit.ts",
     "./announcement-form": "./src/announcement-form.ts",
     "./localized-text": "./src/localized-text.ts",
     "./presence-timeline": "./src/presence-timeline.ts",

@@ -27,7 +27,7 @@ vi.mock("@/lib/datetime", () => ({
   fromDatetimeLocal: (v: string) => (v ? `${v}:00.000Z` : null),
 }));
 vi.mock("@/components/common/rsvp-audience-select", () => ({
-  RsvpAudienceSelect: ({ value }: { value: number[] }) => (
+  RsvpAudienceRows: ({ value }: { value: number[] }) => (
     <div data-testid="audience">{value.join(",")}</div>
   ),
 }));
@@ -100,7 +100,7 @@ function render(s: RsvpSettings) {
 }
 
 describe("CateringSettingsPanel", () => {
-  it("asks who is asked with the roles dropdown and notes meals skip participants", () => {
+  it("asks who is asked with the role rows and notes meals skip participants", () => {
     render(settings({ roleIds: [4, 9] }));
     expect(container.querySelector('[data-testid="audience"]')?.textContent).toBe("4,9");
     expect(container.textContent).toContain("rsvpMealsNoParticipants");
