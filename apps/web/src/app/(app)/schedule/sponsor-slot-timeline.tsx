@@ -3,8 +3,6 @@
 import { resolveScheduleText } from "@hackos/shared/localized-text";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import type { SponsorReference, SponsorSlot } from "@/lib/sponsor-slots";
@@ -12,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { dayInstant, eventDay, minuteOfDay } from "../help-desk/schedule";
 import { scheduleDayLabel, scheduleTimeOfDay } from "./schedule-model";
 
-const HOUR_PX = 88;
+const HOUR_PX = 64;
 const DAY_END = 24 * 60;
 
 interface Piece {
@@ -67,26 +65,32 @@ export function SponsorSlotTimeline({
   const { t, language } = useLocale();
   const zone = useEventTimeZone();
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [onlyFree, setOnlyFree] = useState(false);
 
   const free = slots.filter((slot) => !slot.claimedBy);
-  const shown = onlyFree ? free : slots;
   const byStart = (a: { startsAt: string }, b: { startsAt: string }) =>
     Date.parse(a.startsAt) - Date.parse(b.startsAt);
-  const days = Map.groupBy([...shown].sort(byStart), (slot) => eventDay(slot.startsAt, zone));
+  const days = Map.groupBy([...slots].sort(byStart), (slot) => eventDay(slot.startsAt, zone));
   const referencesByDay = Map.groupBy(references, (ref) => eventDay(ref.startsAt, zone));
   const selected = free.find((slot) => slot.id === selectedId);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="type-label tabular-nums">{t("slotsFreeCount", { count: free.length })}</p>
-        <div className="flex items-center gap-2">
-          <Label htmlFor="only-free-slots" className="font-normal">
-            {t("slotsOnlyFree")}
-          </Label>
-          <Switch id="only-free-slots" checked={onlyFree} onCheckedChange={setOnlyFree} />
-        </div>
+      <div className="type-label flex flex-wrap items-center gap-x-5 gap-y-1">
+        <span className="inline-flex items-center gap-1.5">
+          <span
+            aria-hidden="true"
+            className="size-3 rounded-sm border-2 border-dashed border-chart-1"
+          />
+          {t("slotFree")}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" className="bg-chart-1 size-3 rounded-sm" />
+          {t("slotMine")}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" className="bg-border size-3 rounded-sm" />
+          {t("slotTaken")}
+        </span>
       </div>
 
       {[...days].map(([day, daySlots]) => {
@@ -165,28 +169,6 @@ export function SponsorSlotTimeline({
         );
       })}
 
-      <div className="type-label flex flex-wrap items-center gap-x-5 gap-y-1">
-        <span className="inline-flex items-center gap-1.5">
-          <span
-            aria-hidden="true"
-            className="size-3 rounded-sm border-2 border-dashed border-chart-1"
-          />
-          {t("slotFree")}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="bg-chart-1 size-3 rounded-sm" />
-          {t("slotMine")}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="bg-border size-3 rounded-sm" />
-          {t("slotTaken")}
-        </span>
-      </div>
-
-      {!canClaim && free.length > 0 && (
-        <p className="text-muted-foreground text-sm">{t("slotLimitReached")}</p>
-      )}
-
       {selected && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
           <div className="min-w-0">
@@ -204,10 +186,12 @@ export function SponsorSlotTimeline({
                 .join(", ")}
             </p>
           </div>
-          {canClaim && (
+          {canClaim ? (
             <Button loading={claiming === selected.id} onClick={() => onClaim(selected)}>
               {t("slotClaim")}
             </Button>
+          ) : (
+            <p className="text-muted-foreground text-sm">{t("slotLimitReached")}</p>
           )}
         </div>
       )}

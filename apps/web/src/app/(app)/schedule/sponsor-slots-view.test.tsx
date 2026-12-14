@@ -121,14 +121,17 @@ describe("SponsorSlotsView (H68)", () => {
     expect(slotsApi.claim).toHaveBeenCalledWith(1, 10);
   });
 
-  it("stops offering claims at the limit and says why", () => {
+  it("stops offering claims at the limit and says why", async () => {
     query.data = held(true);
     act(() => root.render(view));
+    await act(async () =>
+      document.body.querySelector<HTMLButtonElement>('button[aria-label*="Libre"]')?.click(),
+    );
     expect(buttons("Reservar")).toHaveLength(0);
     expect(container.textContent).toContain("Libera uno de tus huecos");
     expect(container.textContent).toContain("Our talk");
     expect(container.textContent).toContain("Grace Guest");
-    expect(buttons("Liberar")).toHaveLength(1);
+    expect(document.body.querySelector("button[aria-label='Más acciones']")).not.toBeNull();
   });
 
   it("places an activity written from a pending slot, in the slot's category", async () => {
@@ -137,7 +140,7 @@ describe("SponsorSlotsView (H68)", () => {
     slotsApi.place.mockResolvedValue({ id: 12 });
     act(() => root.render(view));
 
-    await act(async () => buttons("Nueva actividad")[0]?.click());
+    await act(async () => buttons("Nueva actividad").at(-1)?.click());
     const title = document.querySelector<HTMLInputElement>("#activity-title");
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(

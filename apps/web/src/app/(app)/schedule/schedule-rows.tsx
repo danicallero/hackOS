@@ -59,9 +59,6 @@ export function DayGroupHeaderRow({
               className={cn("size-3 transition-transform", collapsed && "-rotate-90")}
             />
             <span>{group.label}</span>
-            <span className="font-normal">
-              {t("scheduleDayCount", { count: group.items.length })}
-            </span>
           </button>
         ) : (
           group.label

@@ -3,7 +3,7 @@
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { resolveScheduleText } from "@hackos/shared/localized-text";
 import { plainPreview } from "@hackos/shared/markdown-edit";
-import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
+import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { StatusDot } from "@/components/common/status-dot";
@@ -12,6 +12,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useLocale } from "@/lib/i18n";
@@ -58,7 +60,7 @@ export function SponsorOwnSlot({
           </p>
         )}
       </div>
-      <div className="flex min-w-0 flex-1 flex-col justify-between gap-4">
+      <div className="min-w-0 flex-1">
         {activity && content ? (
           <div className="space-y-1">
             <h3 className="type-subheading wrap-anywhere">{content.title}</h3>
@@ -83,26 +85,30 @@ export function SponsorOwnSlot({
             <StatusDot tone="warning">{t("sponsorSlotPending")}</StatusDot>
           </div>
         )}
-        <div className="flex flex-wrap items-center gap-2">
-          {activity ? (
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => onEdit(activity)}>
-              {t("edit")}
+      </div>
+      <div className="flex shrink-0 items-start gap-1">
+        {activity ? (
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => onEdit(activity)}>
+            {t("edit")}
+          </Button>
+        ) : (
+          <Button size="sm" disabled={busy} onClick={onNew}>
+            <PlusIcon aria-hidden="true" className="size-4" />
+            {t("sponsorNewActivity")}
+          </Button>
+        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="icon" variant="ghost" disabled={busy} aria-label={t("moreActions")}>
+              <DotsThreeIcon aria-hidden="true" className="size-5" />
             </Button>
-          ) : (
-            <Button size="sm" disabled={busy} onClick={onNew}>
-              <PlusIcon aria-hidden="true" className="size-4" />
-              {t("sponsorNewActivity")}
-            </Button>
-          )}
-          {(activity || unplaced.length > 0) && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="outline" disabled={busy}>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="max-w-72">
+            {unplaced.length > 0 && (
+              <>
+                <DropdownMenuLabel>
                   {activity ? t("slotChangeActivity") : t("slotChooseActivity")}
-                  <CaretDownIcon aria-hidden="true" className="size-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="max-w-72">
+                </DropdownMenuLabel>
                 {unplaced.map((option) => (
                   <DropdownMenuItem key={option.id} onSelect={() => onPlace(option.id)}>
                     <span className="min-w-0 truncate">
@@ -110,25 +116,59 @@ export function SponsorOwnSlot({
                     </span>
                   </DropdownMenuItem>
                 ))}
-                {activity && (
-                  <DropdownMenuItem onSelect={onNew}>
-                    <PlusIcon aria-hidden="true" className="size-4" />
-                    {t("sponsorNewActivity")}
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-          <Button
-            size="sm"
-            variant="ghost"
-            className="ml-auto text-destructive"
-            disabled={busy}
-            onClick={onRelease}
-          >
-            {t("slotRelease")}
-          </Button>
-        </div>
+                <DropdownMenuSeparator />
+              </>
+            )}
+            {activity && (
+              <DropdownMenuItem onSelect={onNew}>{t("sponsorNewActivity")}</DropdownMenuItem>
+            )}
+            <DropdownMenuItem variant="destructive" onSelect={onRelease}>
+              {t("slotRelease")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </li>
+  );
+}
+
+/** H69: an activity of the company that no slot holds yet. */
+export function SponsorUnplacedActivity({
+  activity,
+  onEdit,
+  onDelete,
+}: {
+  activity: SponsorActivity;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const { t, language } = useLocale();
+  const { title } = resolveScheduleText(activity, language);
+  return (
+    <li className="flex flex-col gap-3 py-4 sm:flex-row sm:gap-6">
+      <p className="text-muted-foreground text-sm sm:w-44 sm:shrink-0">{t("sponsorNoSlotYet")}</p>
+      <div className="min-w-0 flex-1">
+        <h3 className="type-subheading wrap-anywhere">{title}</h3>
+        {activity.type && (
+          <p className="text-muted-foreground text-sm">{scheduleTypeLabel(activity.type, t)}</p>
+        )}
+      </div>
+      <div className="flex shrink-0 items-start gap-1">
+        <Button size="sm" variant="outline" onClick={onEdit}>
+          {t("edit")}
+        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="icon" variant="ghost" aria-label={`${t("moreActions")}: ${title}`}>
+              <DotsThreeIcon aria-hidden="true" className="size-5" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+              {t("deleteAction")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </li>
   );

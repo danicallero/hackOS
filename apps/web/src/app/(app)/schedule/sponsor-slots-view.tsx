@@ -1,16 +1,12 @@
 "use client";
 
-import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { resolveScheduleText } from "@hackos/shared/localized-text";
-import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { SectionCard } from "@/components/common/section-card";
@@ -23,7 +19,7 @@ import { useLocale } from "@/lib/i18n";
 import { type SponsorActivity, type SponsorSlot, sponsorSlotsApi } from "@/lib/sponsor-slots";
 import { toast } from "@/lib/toast";
 import { SponsorActivityEditor } from "./sponsor-activity-editor";
-import { SponsorOwnSlot } from "./sponsor-own-slot";
+import { SponsorOwnSlot, SponsorUnplacedActivity } from "./sponsor-own-slot";
 import { SponsorSlotTimeline } from "./sponsor-slot-timeline";
 
 type Confirmation =
@@ -102,7 +98,53 @@ export function SponsorScheduleTab() {
         </div>
       ) : (
         <div className="space-y-10">
-          <SectionCard variant="plain" title={t("sponsorSlotsOverview")}>
+          <SectionCard
+            variant="plain"
+            title={t("sponsorYourSlots")}
+            state={
+              data.slots.length > 0 && (
+                <span className="type-meta text-muted-foreground tabular-nums">
+                  {t("slotsClaimedCount", { held: own.length, limit: data.claimLimit })}
+                </span>
+              )
+            }
+            action={
+              <Button variant="outline" size="sm" onClick={() => setEditing({ activity: null })}>
+                <PlusIcon aria-hidden="true" className="size-4" />
+                {t("sponsorNewActivity")}
+              </Button>
+            }
+          >
+            {own.length === 0 && unplaced.length === 0 ? (
+              <EmptyState inline title={t("sponsorNoneClaimed")} />
+            ) : (
+              <ul className="divide-y divide-border/60">
+                {own.map((slot) => (
+                  <SponsorOwnSlot
+                    key={slot.id}
+                    slot={slot}
+                    activity={data.activities.find((a) => a.scheduleId === slot.id)}
+                    unplaced={unplaced}
+                    busy={busy}
+                    onPlace={(activityId) => void place(data.enterpriseId, slot.id, activityId)}
+                    onNew={() => setEditing({ activity: null, slot })}
+                    onEdit={(activity) => setEditing({ activity })}
+                    onRelease={() => setConfirmation({ kind: "release", slot })}
+                  />
+                ))}
+                {unplaced.map((activity) => (
+                  <SponsorUnplacedActivity
+                    key={activity.id}
+                    activity={activity}
+                    onEdit={() => setEditing({ activity })}
+                    onDelete={() => setConfirmation({ kind: "delete", activity })}
+                  />
+                ))}
+              </ul>
+            )}
+          </SectionCard>
+
+          <SectionCard variant="plain" title={t("sponsorAgenda")}>
             {data.slots.length === 0 ? (
               <EmptyState inline title={t("sponsorNoSlots")} />
             ) : (
@@ -124,83 +166,6 @@ export function SponsorScheduleTab() {
                   );
                 }}
               />
-            )}
-          </SectionCard>
-
-          {data.slots.length > 0 && (
-            <SectionCard
-              variant="plain"
-              title={t("sponsorYourSlots")}
-              state={
-                <span className="type-meta text-muted-foreground tabular-nums">
-                  {t("slotsClaimedCount", { held: own.length, limit: data.claimLimit })}
-                </span>
-              }
-            >
-              {own.length === 0 ? (
-                <EmptyState inline title={t("sponsorNoneClaimed")} />
-              ) : (
-                <ul className="divide-y divide-border/60">
-                  {own.map((slot) => (
-                    <SponsorOwnSlot
-                      key={slot.id}
-                      slot={slot}
-                      activity={data.activities.find((a) => a.scheduleId === slot.id)}
-                      unplaced={unplaced}
-                      busy={busy}
-                      onPlace={(activityId) => void place(data.enterpriseId, slot.id, activityId)}
-                      onNew={() => setEditing({ activity: null, slot })}
-                      onEdit={(activity) => setEditing({ activity })}
-                      onRelease={() => setConfirmation({ kind: "release", slot })}
-                    />
-                  ))}
-                </ul>
-              )}
-            </SectionCard>
-          )}
-
-          <SectionCard
-            variant="plain"
-            title={t("sponsorUnplacedActivities")}
-            action={
-              <Button variant="outline" size="sm" onClick={() => setEditing({ activity: null })}>
-                <PlusIcon aria-hidden="true" className="size-4" />
-                {t("sponsorNewActivity")}
-              </Button>
-            }
-          >
-            {unplaced.length > 0 && (
-              <ul className="divide-y divide-border/60">
-                {unplaced.map((activity) => {
-                  const { title } = resolveScheduleText(activity, language);
-                  return (
-                    <li key={activity.id} className="flex items-center gap-1 py-2">
-                      <div className="min-w-0 flex-1">
-                        <p className="font-medium wrap-anywhere">{title}</p>
-                        {activity.type && (
-                          <p className="text-muted-foreground text-sm">
-                            {scheduleTypeLabel(activity.type, t)}
-                          </p>
-                        )}
-                      </div>
-                      <IconButton
-                        label={`${t("edit")}: ${title}`}
-                        variant="ghost"
-                        onClick={() => setEditing({ activity })}
-                      >
-                        <PencilSimpleIcon className="size-4" />
-                      </IconButton>
-                      <IconButton
-                        label={`${t("deleteAction")}: ${title}`}
-                        variant="ghost"
-                        onClick={() => setConfirmation({ kind: "delete", activity })}
-                      >
-                        <TrashIcon className="size-4" />
-                      </IconButton>
-                    </li>
-                  );
-                })}
-              </ul>
             )}
           </SectionCard>
         </div>
