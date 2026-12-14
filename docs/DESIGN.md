@@ -548,8 +548,9 @@ ordinary text, not status pills; reserve badges for meaningful changing state.
 **Counts beside titles.** A number earns its place only when it changes what
 the reader does: progress against a quota ("1 of 3"), pending items that need
 action (including tab and filter badges), or the size of a result while a
-search or filter is active. Never total the rows of a list that is already on
-screen. A count or state beside a section title goes in `SectionCard`'s
+search or filter is active. Never total the rows of a short list that is
+already on screen; the size of a paginated population that organizers track
+(registered people) stays under the page title. A count or state beside a section title goes in `SectionCard`'s
 `state`, which shares the title's baseline (`.heading-pair` in `globals.css`);
 do not build a second title-plus-count row.
 

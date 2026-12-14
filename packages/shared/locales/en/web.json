@@ -610,6 +610,7 @@
   "couldNotRemoveJudge": "Could not remove judge.",
   "remove": "Remove",
   "noJudgesAssigned": "No judges assigned.",
+  "peopleCountOne": "{count} person",
   "peopleCountOther": "{count} people",
   "showingFirst": "showing first {shown}, refine your search",
   "searchUsersPlaceholder": "Search by name, surname or email…",
