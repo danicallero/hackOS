@@ -24,7 +24,7 @@ import { EditCard } from "./challenge-cards";
 export default function ChallengeDetailPage() {
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const { canAny, me } = useSessionContext();
   const canAdmin = canAny(
     CAPABILITIES.SPONSORS_MANAGE,
@@ -78,7 +78,7 @@ export default function ChallengeDetailPage() {
     );
   }
 
-  const title = textForDisplay(challenge.title);
+  const title = textForDisplay(challenge.title_i18n ?? challenge.title, language);
 
   return (
     <EditCard

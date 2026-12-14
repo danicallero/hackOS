@@ -83,6 +83,31 @@ describe("GET /api/users/:id meal-plan eligibility (#933)", () => {
 });
 
 describe("GET /api/me (H7)", () => {
+  it("names the company only of a representative of exactly one (H73)", async () => {
+    const app = await getApp();
+    const { pool } = await import("../../src/db/pool.js");
+    const user = await createUser();
+    const me = async () =>
+      (await app.inject({ method: "GET", url: "/api/me", headers: asUser(user) })).json();
+    const link = async (name: string) => {
+      const { rows } = await pool.query<{ id: number }>(
+        "INSERT INTO enterprises (name) VALUES ($1) RETURNING id",
+        [name],
+      );
+      await pool.query("INSERT INTO sponsors (user_id, enterprise_id) VALUES ($1, $2)", [
+        user,
+        rows[0]?.id,
+      ]);
+      return rows[0]?.id;
+    };
+
+    expect((await me()).soleSponsorEnterpriseId).toBeNull();
+    const first = await link("Solo Co");
+    expect((await me()).soleSponsorEnterpriseId).toBe(first);
+    await link("Second Co");
+    expect((await me()).soleSponsorEnterpriseId).toBeNull();
+  });
+
   it("lets staff manually classify a user as participant or mentor and issues a ticket", async () => {
     const a = await getApp();
     await seedAttendeeRoles();
