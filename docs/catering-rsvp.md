@@ -132,8 +132,8 @@ Each has its own capability, and whoever holds only one sees no switch.
 
 - **RSVP** (`logistics:stats`): a sheet of people by activity in time order,
   with everyone asked at least one RSVP whatever their role
-  (`GET /api/logistics/rsvps/people`). It shares its table with Company members
-  above.
+  (`GET /api/logistics/rsvps/people`). Both views use the shared management table
+  (`DataTable`).
   - Filters: role, company, activity, answer and a search. Activity and answer
     read the same cells, so "Saturday lunch" with "No" lists who said no to it.
   - The header totals each activity by answer, over the people the filters

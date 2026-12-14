@@ -189,7 +189,7 @@ const choose = async (category: string, option: string) => {
   await act(async () => userEvent.setup().keyboard("{Escape}"));
 };
 const names = () =>
-  [...container.querySelectorAll('tbody [scope="row"]')].map(
+  [...container.querySelectorAll("tbody td:first-child")].map(
     (cell) => cell.querySelector(".break-words")?.textContent,
   );
 const headers = () =>
@@ -200,7 +200,7 @@ const tile = (label: string) =>
   );
 /** The narrow layout: the test DOM has no width. */
 const listed = () =>
-  [...container.querySelectorAll("li .font-semibold.block")].map((name) => name.textContent);
+  [...container.querySelectorAll("li div.font-semibold")].map((name) => name.textContent);
 
 describe("everyone's RSVPs (H43, H55)", () => {
   it("shows people of every role with their role and company, read-only", async () => {

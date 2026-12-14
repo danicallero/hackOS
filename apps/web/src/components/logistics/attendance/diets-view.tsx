@@ -3,6 +3,7 @@
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { type Column, DataTable } from "@/components/common/data-table";
+import { MobileRow } from "@/components/common/mobile-row";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { memberName } from "@/components/logistics/rsvp-matrix";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -137,6 +138,16 @@ const Blank = () => <span className="text-muted-foreground">—</span>;
 
 const WRAP = "whitespace-normal wrap-anywhere";
 
+const avatar = (entry: DietEntry) => (
+  <UserAvatar
+    decorative
+    name={memberName(entry)}
+    userId={entry.userId}
+    image={null}
+    className="size-7"
+  />
+);
+
 /** Who has each restriction, in the shape of the management tables (Rooms). */
 export function DietsTable({ people }: { people: DietEntry[] }) {
   const { t, language } = useLocale();
@@ -150,13 +161,7 @@ export function DietsTable({ people }: { people: DietEntry[] }) {
       className: `${WRAP} pl-4 font-medium`,
       cell: (entry) => (
         <span className="flex items-center gap-2">
-          <UserAvatar
-            decorative
-            name={memberName(entry)}
-            userId={entry.userId}
-            image={null}
-            className="size-7"
-          />
+          {avatar(entry)}
           <span className="min-w-0">{memberName(entry)}</span>
         </span>
       ),
@@ -200,24 +205,23 @@ export function DietsTable({ people }: { people: DietEntry[] }) {
         const roles = rolesOf(entry);
         const companies = groupNames(entry.enterprises);
         return (
-          <div className="space-y-1 px-1 py-2.5 text-sm">
-            <span className="block font-semibold wrap-anywhere">{memberName(entry)}</span>
+          <MobileRow name={memberName(entry)} title={memberName(entry)} leading={avatar(entry)}>
             {entry.intolerances.length > 0 && (
-              <span className="block wrap-anywhere">{dietNames(entry, language)}</span>
+              <span className="w-full text-foreground text-sm">{dietNames(entry, language)}</span>
             )}
             {entry.notes && (
-              <span className="block whitespace-pre-line wrap-anywhere">{entry.notes}</span>
+              <span className="w-full whitespace-pre-line text-foreground text-sm">
+                {entry.notes}
+              </span>
             )}
-            <span className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground text-xs">
-              {roles}
-              {companies && (
-                <span className="inline-flex min-w-0 items-center gap-1 wrap-anywhere">
-                  <BuildingsIcon className="size-3.5 shrink-0" aria-label={t("colEnterprise")} />
-                  {companies}
-                </span>
-              )}
-            </span>
-          </div>
+            {roles}
+            {companies && (
+              <span className="inline-flex min-w-0 items-center gap-1">
+                <BuildingsIcon className="size-3.5 shrink-0" aria-label={t("colEnterprise")} />
+                {companies}
+              </span>
+            )}
+          </MobileRow>
         );
       }}
     />

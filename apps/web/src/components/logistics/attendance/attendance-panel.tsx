@@ -5,20 +5,23 @@ import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { ChatCircleIcon } from "@phosphor-icons/react/dist/csr/ChatCircle";
 import { ForkKnifeIcon } from "@phosphor-icons/react/dist/csr/ForkKnife";
 import { UserIcon } from "@phosphor-icons/react/dist/csr/User";
-import { useState } from "react";
+import { type Column, DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
 import { ListToolbar } from "@/components/common/list-toolbar";
-import { RangePager } from "@/components/common/range-pager";
 import { TabBar } from "@/components/common/tab-bar";
 import { PendingList } from "@/components/logistics/pending-list";
 import {
+  ActivityName,
   ANSWER_ORDER,
   ANSWER_STATES,
+  AnswerCell,
   askedActivities,
+  CompactTotals,
   type MemberItem,
   memberName,
   ownFirst,
-  RsvpMatrix,
+  PersonCell,
+  STICKY,
 } from "@/components/logistics/rsvp-matrix";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsTrigger } from "@/components/ui/tabs";
@@ -27,6 +30,7 @@ import { useLocale } from "@/lib/i18n";
 import { rsvpWhen } from "@/lib/rsvp";
 import { useMe } from "@/lib/session";
 import { useUrlTab } from "@/lib/url-tab";
+import { cn } from "@/lib/utils";
 import {
   type AskedPeople,
   type AskedPerson,
@@ -288,39 +292,52 @@ function AskedSheet({
 }) {
   const { t, language } = useLocale();
   const me = useMe();
-  const [offset, setOffset] = useState(0);
   const asked = askedActivities(people);
   const activities = everyone
     ? [...asked, ...activitiesAskingNobody(summaries, asked, language)].sort((a, b) =>
         a.item.startsAt.localeCompare(b.item.startsAt),
       )
     : asked;
-  const page = ownFirst(people, me?.id).slice(offset, offset + PEOPLE_PER_PAGE);
-  return (
-    <div className="space-y-3">
-      <RsvpMatrix
-        companies={[{ id: 0, name: null, members: page }]}
-        summary={{
-          activities,
-          describe: (person) =>
-            [optionNames(roleOptions(person, t)), groupNames(person.enterprises)]
-              .filter(Boolean)
-              .join(", "),
-          detail: (activityId) => (
-            <AttendingDiets
-              activity={summaries.find((summary) => summary.activityId === activityId)}
-            />
-          ),
-        }}
-      />
-      {people.length > PEOPLE_PER_PAGE && (
-        <RangePager
-          offset={offset}
-          pageSize={PEOPLE_PER_PAGE}
-          total={people.length}
-          onOffsetChange={setOffset}
+  if (activities.length === 0) return <EmptyState title={t("rsvpNoAskedActivities")} />;
+  const columns: Column<AskedPerson>[] = [
+    {
+      id: "person",
+      header: t("columnPerson"),
+      headerClassName: cn(STICKY, "min-w-36 bg-muted py-2.5 pl-4 align-bottom md:w-64 md:min-w-56"),
+      className: cn(STICKY, "h-14 whitespace-normal py-2 pl-4 font-medium"),
+      cell: (person) => (
+        <PersonCell
+          member={person}
+          description={[optionNames(roleOptions(person, t)), groupNames(person.enterprises)]
+            .filter(Boolean)
+            .join(", ")}
         />
-      )}
-    </div>
+      ),
+    },
+    ...activities.map(({ item, totals }) => ({
+      id: String(item.activityId),
+      header: (
+        <div className="space-y-1.5">
+          <div>
+            <ActivityName item={item} />
+          </div>
+          <CompactTotals totals={totals} />
+          <AttendingDiets
+            activity={summaries.find((summary) => summary.activityId === item.activityId)}
+          />
+        </div>
+      ),
+      headerClassName: "h-auto min-w-36 whitespace-normal py-2.5 align-bottom",
+      cell: (person: AskedPerson) => <AnswerCell member={person} activityId={item.activityId} />,
+    })),
+  ];
+  return (
+    <DataTable
+      grid="rsvp"
+      columns={columns}
+      data={ownFirst(people, me?.id)}
+      getRowId={(person) => String(person.userId)}
+      pageSize={PEOPLE_PER_PAGE}
+    />
   );
 }
