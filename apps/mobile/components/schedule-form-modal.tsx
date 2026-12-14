@@ -681,7 +681,14 @@ export function ScheduleFormModal({
           title={peopleLabel}
           onClose={() => setSheet(null)}
         >
-          <SpeakersField speakers={speakers} onChange={setSpeakers} />
+          <SpeakersField
+            speakers={speakers}
+            onChange={setSpeakers}
+            guests={values.guestSpeakers ?? []}
+            onGuestsChange={(guestSpeakers) =>
+              setValues((current) => ({ ...current, guestSpeakers }))
+            }
+          />
           <CompaniesField
             companies={companies}
             enterpriseIds={enterpriseIds}
@@ -1017,6 +1024,7 @@ export function ScheduleFormModal({
             onPress={() => setSheet("people")}
             value={firstAndMore([
               ...speakers.map((speaker) => speaker.name),
+              ...(values.guestSpeakers ?? []),
               ...chosenCompanies(companies.options, enterpriseIds).map((company) => company.name),
             ])}
           />

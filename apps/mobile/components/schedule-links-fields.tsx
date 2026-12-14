@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { companyEntity, EntityPicker, personEntity } from "@/components/entity-picker";
+import {
+  companyEntity,
+  EntityPicker,
+  type PickerEntity,
+  personEntity,
+} from "@/components/entity-picker";
 import { apiFetch } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { fetchScheduleOwnerCandidates } from "@/lib/schedule";
@@ -10,13 +15,19 @@ export type SpeakerEntry = { userId: number; name: string };
 const speakerEntity = (speaker: SpeakerEntry) =>
   personEntity({ id: speaker.userId, name: speaker.name, surname: null });
 
-/** Ordered speakers. They travel with the item itself, in create and edit alike. */
+const GUEST_NAME_MAX = 120;
+
+/** Ordered speakers, then those without an account (H69): the item stores the two apart. */
 export function SpeakersField({
   speakers,
   onChange,
+  guests,
+  onGuestsChange,
 }: {
   speakers: SpeakerEntry[];
   onChange: (speakers: SpeakerEntry[]) => void;
+  guests: string[];
+  onGuestsChange: (guests: string[]) => void;
 }) {
   const { t } = useLocale();
   const source = useMemo(
@@ -36,20 +47,35 @@ export function SpeakersField({
       title={t("scheduleSpeakersLabel")}
       addLabel={t("pickerAddSpeaker")}
       searchPlaceholder={t("scheduleOwnerSearchPlaceholder")}
-      items={speakers.map(speakerEntity)}
+      items={[
+        ...speakers.map(speakerEntity),
+        ...guests.map(
+          (name): PickerEntity => ({
+            key: `text:${name}`,
+            kind: "text",
+            name,
+            detail: t("pickerNotInHackos"),
+          }),
+        ),
+      ]}
       source={source}
       onAdd={(entity) => {
         if (entity.userId === undefined) return;
         onChange([...speakers, { userId: entity.userId, name: entity.name }]);
       }}
-      onRemove={(entity) =>
-        onChange(speakers.filter((speaker) => speaker.userId !== entity.userId))
-      }
-      onReorder={(order) =>
+      onAddText={(name) => onGuestsChange([...guests, name.slice(0, GUEST_NAME_MAX)])}
+      onRemove={(entity) => {
+        if (entity.kind === "text") onGuestsChange(guests.filter((name) => name !== entity.name));
+        else onChange(speakers.filter((speaker) => speaker.userId !== entity.userId));
+      }}
+      onReorder={(order) => {
         onChange(
           order.flatMap((entity) => speakers.filter((speaker) => speaker.userId === entity.userId)),
-        )
-      }
+        );
+        onGuestsChange(
+          order.filter((entity) => entity.kind === "text").map((entity) => entity.name),
+        );
+      }}
     />
   );
 }

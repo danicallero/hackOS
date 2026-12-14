@@ -57,6 +57,21 @@ describe("SpeakerStack", () => {
   });
 });
 
+describe("speakers without an account (H69)", () => {
+  it("get an avatar beside the account speakers", async () => {
+    await show(<ScheduleLinks item={{ speakers: speakers(1), guestSpeakers: ["Alan"] }} />);
+    expect(container.querySelector('[data-avatar="Alan"]')).not.toBeNull();
+    expect(container.querySelector("[role=img]")?.getAttribute("aria-label")).toBe(
+      "Speaker 1, Alan",
+    );
+  });
+
+  it("get an avatar in the detail list", async () => {
+    await show(<ScheduleLinksDetail item={{ guestSpeakers: ["Alan"] }} />);
+    expect(container.querySelector('[data-avatar="Alan"]')).not.toBeNull();
+  });
+});
+
 describe("CompanyMarks", () => {
   it("shows logos and counts the overflow", async () => {
     await show(
