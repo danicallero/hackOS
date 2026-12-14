@@ -453,11 +453,11 @@ export function RequestDetail({
         {request.preferSponsor ? (
           <p className="text-muted-foreground text-sm">{t("helpDeskSponsorPreferred")}</p>
         ) : null}
-        {request.status === "open" &&
-        (request.routing === "none" || request.routing === "fallback") ? (
-          <p className="text-muted-foreground text-sm">
-            {t(request.routing === "none" ? "helpDeskNoAudience" : "helpDeskFallback")}
-          </p>
+        {request.status === "open" && request.routing === "none" && request.viewer.canCancel ? (
+          <p className="text-muted-foreground text-sm">{t("helpDeskNoAudience")}</p>
+        ) : null}
+        {request.status === "open" && request.routing === "fallback" ? (
+          <p className="text-muted-foreground text-sm">{t("helpDeskFallback")}</p>
         ) : null}
       </div>
       {request.claim ? (

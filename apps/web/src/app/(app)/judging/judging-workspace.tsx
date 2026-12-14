@@ -414,6 +414,12 @@ export function JudgingWorkspace({ banner }: { banner?: React.ReactNode }) {
         }
       />
 
+      {activeRoomId !== null && view && isPaused && (
+        <Alert variant="warning" role="status">
+          <AlertDescription>{t("roomPaused")}</AlertDescription>
+        </Alert>
+      )}
+
       {actionError && (
         <Alert variant="destructive">
           <AlertDescription className="flex items-start justify-between gap-3">
