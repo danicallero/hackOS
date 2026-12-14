@@ -110,6 +110,7 @@ describe("domain mutation routing", () => {
       SSE_TOPICS.SPONSORS,
     );
     expect(mutationDomainForPath("/api/challenges/3/publish")).toBe(SSE_TOPICS.SPONSORS);
+    expect(mutationDomainForPath("/api/sponsor-pages/merch")).toBe(SSE_TOPICS.SPONSORS);
     expect(mutationDomainForPath("/api/food-intolerances/2")).toBe(SSE_TOPICS.LOGISTICS);
     expect(mutationDomainForPath("/api/applications")).toBe(SSE_TOPICS.APPLICATIONS);
     expect(mutationDomainForPath("/api/applicationship/2")).toBeNull();

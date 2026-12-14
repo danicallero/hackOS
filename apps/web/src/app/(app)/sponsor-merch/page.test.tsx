@@ -43,8 +43,8 @@ beforeEach(() => {
   // into the next test's rows.
   window.sessionStorage.clear();
   vi.mocked(api.get).mockImplementation((async (path: string) =>
-    path.endsWith("instructions")
-      ? { body: { en: "Bring items", es: "", gl: "" } }
+    path === "/api/sponsor-pages/merch"
+      ? { body: { en: "Bring items", es: "", gl: "" }, shared: false }
       : {
           enterprises: [{ id: 1, name: "Example" }],
           items: [{ id: 4, enterpriseId: 1, item: "Pins", location: "stand", observations: "Box" }],
@@ -94,8 +94,8 @@ async function type(target: string, text: string) {
 
 function twoCompanies() {
   vi.mocked(api.get).mockImplementation((async (path: string) =>
-    path.endsWith("instructions")
-      ? { body: { en: "Bring items", es: "", gl: "" } }
+    path === "/api/sponsor-pages/merch"
+      ? { body: { en: "Bring items", es: "", gl: "" }, shared: false }
       : {
           enterprises: [
             { id: 2, name: "Globex" },
@@ -127,6 +127,29 @@ describe("sponsor merchandising page", () => {
     await renderPage();
     const items = [...container.querySelectorAll('[data-merch-column="item"]')];
     expect(items.map((cell) => cell.textContent)).toEqual(["Mugs", "Pins"]);
+  });
+  it("shows another company's row without write controls when sharing is enabled", async () => {
+    vi.mocked(api.get).mockImplementation((async (path: string) =>
+      path === "/api/sponsor-pages/merch"
+        ? { body: { en: "Bring items", es: "", gl: "" }, shared: true }
+        : {
+            enterprises: [{ id: 1, name: "Example" }],
+            items: [
+              {
+                id: 9,
+                enterpriseId: 2,
+                enterpriseName: "Rival",
+                item: "Mugs",
+                location: "stand",
+                observations: "",
+              },
+            ],
+          }) as typeof api.get);
+    await renderPage();
+    expect(container.textContent).toContain("Rival");
+    expect(container.textContent).toContain("Mugs");
+    expect(container.querySelector('[aria-label="merchDeleteNamed"]')).toBeNull();
+    expect(container.querySelector('[data-slot="editable-cell-trigger"]')).toBeNull();
   });
   it("opens a draft under the company it was inserted into", async () => {
     twoCompanies();
@@ -200,8 +223,8 @@ describe("sponsor merchandising page", () => {
   });
   it("keeps the collapse control reachable after long instructions", async () => {
     vi.mocked(api.get).mockImplementation((async (path: string) =>
-      path.endsWith("instructions")
-        ? { body: { en: "Instructions. ".repeat(80), es: "", gl: "" } }
+      path === "/api/sponsor-pages/merch"
+        ? { body: { en: "Instructions. ".repeat(80), es: "", gl: "" }, shared: false }
         : { enterprises: [{ id: 1, name: "Example" }], items: [] }) as typeof api.get);
     const scroll = vi.fn();
     const original = HTMLElement.prototype.scrollIntoView;

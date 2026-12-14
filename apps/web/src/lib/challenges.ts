@@ -41,6 +41,19 @@ export interface Challenge {
   updated_at: string;
 }
 
+/** H71: another company's challenge, without judging or publication data. */
+export type SharedChallenge = Pick<
+  Challenge,
+  | "id"
+  | "title"
+  | "title_i18n"
+  | "description"
+  | "description_i18n"
+  | "criteria"
+  | "criteria_i18n"
+  | "prizes"
+> & { enterpriseId: number; enterpriseName: string };
+
 export function visibilityTone(v: Visibility): Tone {
   return v === "visible" ? "success" : "neutral";
 }

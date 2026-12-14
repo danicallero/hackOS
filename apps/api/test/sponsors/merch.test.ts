@@ -210,7 +210,7 @@ describe("sponsor merchandising (H72)", () => {
       (
         await app.inject({
           method: "PUT",
-          url: "/api/sponsor-merch/instructions",
+          url: "/api/sponsor-pages/merch",
           headers: asUser(rep),
           payload: instructions,
         })
@@ -220,7 +220,7 @@ describe("sponsor merchandising (H72)", () => {
       (
         await app.inject({
           method: "PUT",
-          url: "/api/sponsor-merch/instructions",
+          url: "/api/sponsor-pages/merch",
           headers: asUser(admin),
           payload: instructions,
         })
@@ -230,11 +230,11 @@ describe("sponsor merchandising (H72)", () => {
       (
         await app.inject({
           method: "GET",
-          url: "/api/sponsor-merch/instructions",
+          url: "/api/sponsor-pages/merch",
           headers: asUser(rep),
         })
       ).json(),
-    ).toEqual(instructions);
+    ).toEqual({ ...instructions, shared: false });
     await pool.query(
       `UPDATE editions SET status = 'closed', closed_at = now() WHERE event_key = 'default'`,
     );
@@ -252,7 +252,7 @@ describe("sponsor merchandising (H72)", () => {
       (
         await app.inject({
           method: "PUT",
-          url: "/api/sponsor-merch/instructions",
+          url: "/api/sponsor-pages/merch",
           headers: asUser(admin),
           payload: instructions,
         })

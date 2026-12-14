@@ -79,6 +79,7 @@ route schemas. Root [`README.md`](../README.md) covers local setup,
 | [Notifications & announcements](./notifications.md) | Announcement model, targeting, and the outbox/dispatch pipeline (H50–H53) |
 | [Onboarding](./onboarding.md) | Edition identity, resumable steps, RSVP answers, mentor publication |
 | [Public profile](./directory.md) | The opt-in profile, who sees it, moderation (#934) |
+| [Sponsors](./sponsors.md) | Sponsor records, merchandising and H71 cross-company read boundaries |
 | [Question-owned libraries](./form-libraries.md) | Library fields, participant proposals, curation |
 | [Queue groups](./queue-groups.md) | Enterprise-scoped grouping of challenges into shared judging queues (H46) |
 | [Judging demo](./judging-demo.md) | Practice Judging in the browser: data seam, simulation engine, tutorial (H29-H39) |
@@ -86,6 +87,7 @@ route schemas. Root [`README.md`](../README.md) covers local setup,
 | [Schedule calendar](./schedule-calendar.md) | Staff list/calendar views and interactions (H70) |
 | [Schedule rundown research](./schedule-rundown-research.md) | How programme tools show time and overlaps, and what hackOS takes from them (H47, H70) |
 | [Schedule categories](./schedule-categories.md) | The activity-kind registry and how to add or retire a kind |
+| [Sponsor planning, web](./sponsor-planning-web.md) | Company summary links, missing challenge content and merchandising visibility (H73) |
 | [Statistics dashboard](./statistics-dashboard.md) | Scopes, panel catalog, aggregation, statistics ACLs |
 | [Synthetic reviewer fixtures](./reviewer-fixtures.md) | Isolated reviewer accounts for store review |
 | [TV screens](./tv-screens.md) | Modes, manual/default precedence, the combined live screen |

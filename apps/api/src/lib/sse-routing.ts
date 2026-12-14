@@ -48,7 +48,12 @@ const DOMAIN_RULES: readonly DomainRule[] = [
   // Sponsor-owned enterprises and challenges have their own authenticated
   // workspace topic; public-facing writes are mirrored separately.
   [
-    underPath("/api/enterprises", "/api/challenges", "/api/invites/enterprise-links"),
+    underPath(
+      "/api/enterprises",
+      "/api/challenges",
+      "/api/invites/enterprise-links",
+      "/api/sponsor-pages",
+    ),
     SSE_TOPICS.SPONSORS,
   ],
   // These catalogs are maintained by logistics staff and consumed by the
