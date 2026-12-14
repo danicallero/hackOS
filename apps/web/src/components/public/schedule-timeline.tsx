@@ -448,7 +448,8 @@ export function ScheduleTimeline({
                           <span
                             className={cn(
                               "mt-1 flex min-w-0 max-w-full shrink-0 items-center gap-1 text-xs opacity-80",
-                              (item.speakers?.length ?? 0) > 0 &&
+                              (item.speakers?.length ?? 0) + (item.guestSpeakers?.length ?? 0) >
+                                0 &&
                                 laneCount === 1 &&
                                 "max-w-[calc(100%-6.5rem)]",
                             )}
@@ -457,9 +458,10 @@ export function ScheduleTimeline({
                             <span className="truncate">{item.location}</span>
                           </span>
                         )}
-                        {itemHeight >= 72 && (item.speakers?.length ?? 0) > 0 && (
+                        {itemHeight >= 72 && (
                           <SpeakerStack
                             speakers={item.speakers ?? []}
+                            guests={item.guestSpeakers}
                             max={laneCount > 1 ? 2 : 3}
                             large
                             className="absolute right-1.5 bottom-1.5"
