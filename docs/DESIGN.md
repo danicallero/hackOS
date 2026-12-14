@@ -850,7 +850,9 @@ repeats the active state (Today appears only when it moves you somewhere).
   settings does not add a second vertical rail beside the app sidebar:
   `/settings/event` is a plain list of the sections the caller may manage, and
   `?tab=<section>` opens one section with a back link in the header context slot; a section's own views
-  stay horizontal tabs. The same layout serves desktop and mobile. Use
+  stay horizontal tabs. Settings forms are titled blocks of rows
+  (`SettingsSection` with `RowGroup`), title beside the rows from `md`, on the
+  open page without an outer card, with one Save per section. The same layout serves desktop and mobile. Use
   meaningful labels and keyboard arrow navigation. Deep links, per-category save
   scope and the dirty-section guard (links, browser Back and unload) are
   retained (#932).

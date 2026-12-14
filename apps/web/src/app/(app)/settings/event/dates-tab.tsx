@@ -42,6 +42,7 @@ import {
   withoutBlanks,
 } from "./dates-model";
 import { useEventConfig } from "./event-config-context";
+import { SettingsSection } from "./settings-section";
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
@@ -98,30 +99,14 @@ export function DatesTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =>
       <div className="max-w-4xl space-y-6" role="status" aria-busy="true" aria-label={t("loading")}>
         {[1, 4, 4].map((rows, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: fixed placeholder geometry.
-          <DaySection key={index} title={<Skeleton className="h-5 w-36" />}>
+          <SettingsSection key={index} title={<Skeleton className="h-5 w-36" />}>
             <Skeleton style={{ height: `${rows * 3.25}rem` }} className="w-full" />
-          </DaySection>
+          </SettingsSection>
         ))}
       </div>
     );
   }
   return <DatesForm saved={saved} access={access} onSaved={mutate} onDirtyChange={onDirtyChange} />;
-}
-
-/** The day on the left and what happens on it; stacked where there is no room. */
-function DaySection({ title, children }: { title: React.ReactNode; children: React.ReactNode }) {
-  const id = useId();
-  return (
-    <section
-      aria-labelledby={id}
-      className="grid grid-cols-[minmax(0,1fr)] gap-2 md:grid-cols-[11rem_minmax(0,1fr)] md:gap-6"
-    >
-      <h2 id={id} className="type-subheading px-4 text-balance md:px-0 md:pt-4">
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
 }
 
 function CountdownRow({ values, saved }: { values: Values; saved: EventDatesConfig }) {
@@ -293,7 +278,7 @@ function DatesForm({
         footer={<FormActions pending={pending} state={saveState} />}
       >
         {groupByDay(moments, placed).map(({ day, moments: rows }) => (
-          <DaySection
+          <SettingsSection
             key={day}
             title={
               day ? (
@@ -346,10 +331,10 @@ function DatesForm({
                 );
               })}
             </RowGroup>
-          </DaySection>
+          </SettingsSection>
         ))}
         {access.event && (
-          <DaySection title={t("countdownTitle")}>
+          <SettingsSection title={t("countdownTitle")}>
             <RowGroup>
               <SwitchRow
                 id={countdownId}
@@ -361,7 +346,7 @@ function DatesForm({
               />
               <CountdownRow values={values} saved={{ ...saved, showStartCountdown }} />
             </RowGroup>
-          </DaySection>
+          </SettingsSection>
         )}
       </SectionCard>
     </form>

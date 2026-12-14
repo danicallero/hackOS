@@ -102,7 +102,7 @@ export function EditionsTab() {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{edition.name}</p>
                 <p className="text-muted-foreground truncate text-xs">
-                  {[edition.eventKey, dates].filter(Boolean).join(" · ")}
+                  {[edition.eventKey, dates].filter(Boolean).join(", ")}
                 </p>
               </div>
               <StatusBadge tone={STATUS_TONE[edition.status]}>

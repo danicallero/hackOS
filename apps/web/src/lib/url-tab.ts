@@ -8,6 +8,8 @@ interface UrlTabOptions<T extends string> {
   defaultValue: T;
   /** Legacy values remain valid deep links while the UI uses the new grouping. */
   aliases?: Partial<Record<string, T>>;
+  /** Query parameter that holds the selection. */
+  param?: string;
 }
 
 export function resolveUrlTab<T extends string>(
@@ -25,8 +27,13 @@ export function resolveUrlTab<T extends string>(
  * bookmark remains inspectable; the next explicit selection writes the
  * canonical value (UX-03, H8/H55).
  */
-export function useUrlTab<T extends string>({ values, defaultValue, aliases }: UrlTabOptions<T>) {
-  const requested = useSearchParams().get("tab");
+export function useUrlTab<T extends string>({
+  values,
+  defaultValue,
+  aliases,
+  param = "tab",
+}: UrlTabOptions<T>) {
+  const requested = useSearchParams().get(param);
   const valuesKey = values.join("\u0000");
   const resolved = resolveUrlTab(requested, { values, defaultValue, aliases });
 
@@ -47,13 +54,13 @@ export function useUrlTab<T extends string>({ values, defaultValue, aliases }: U
       if (!valuesKey.split("\u0000").includes(next)) return;
       setTabState(next as T);
       const url = new URL(window.location.href);
-      if (url.searchParams.get("tab") === next) return;
-      url.searchParams.set("tab", next);
+      if (url.searchParams.get(param) === next) return;
+      url.searchParams.set(param, next);
       // Peer panels already live on this route (H55). A router navigation would
       // request a new server payload just to synchronize the query string.
       window.history.replaceState(null, "", url);
     },
-    [valuesKey],
+    [valuesKey, param],
   );
 
   return { tab, setTab, requested };
