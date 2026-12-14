@@ -11,7 +11,7 @@ import {
   type DecisionWaves,
   ReturnToDraftItems,
 } from "@/components/applications/decision-choices";
-import { IconButton } from "@/components/common/icon-button";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -308,16 +308,10 @@ export function DecisionMenu({
   return (
     <DropdownMenu dir="ltr" open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <IconButton
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className="text-muted-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground"
-          disabled={busy}
-          label={t("decisionMenuLabel")}
-        >
+        <Button type="button" size="sm" disabled={busy}>
           <GavelIcon aria-hidden="true" />
-        </IconButton>
+          {t("decide")}
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-52" style={{ direction: "ltr" }}>
         {items}

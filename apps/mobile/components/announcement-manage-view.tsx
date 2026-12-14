@@ -1,3 +1,4 @@
+import { announcementLacksDestination } from "@hackos/shared/announcement-form";
 import { type ReactNode, useEffect, useState } from "react";
 import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { AnnouncementFormModal, announcementToForm } from "@/components/announcement-form-modal";
@@ -228,7 +229,13 @@ export function ManageAnnouncementsView({
                         >
                           {item.title}
                         </Text>
-                        <StatusPill tone={statusTone(status)}>{statusLabel(status, t)}</StatusPill>
+                        {status !== "expired" && announcementLacksDestination(item) ? (
+                          <StatusPill tone="warning">{t("announcementNoDestination")}</StatusPill>
+                        ) : (
+                          <StatusPill tone={statusTone(status)}>
+                            {statusLabel(status, t)}
+                          </StatusPill>
+                        )}
                       </View>
                       <Text
                         selectable

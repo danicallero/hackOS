@@ -4,7 +4,7 @@
 // window and current/scheduled/expired status. Gated by announcements:manage;
 // consumes the CRUD API in apps/api/src/modules/notifications/routes/announcements.ts.
 
-import { announcementToForm } from "@hackos/shared/announcement-form";
+import { announcementLacksDestination, announcementToForm } from "@hackos/shared/announcement-form";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
@@ -60,10 +60,10 @@ function statusLabel(status: AnnouncementStatus, t: Translate): string {
   return map[status];
 }
 
-type DeliveryState = "delivered" | "sending" | "notSent";
+type DeliveryState = "delivered" | "sending" | "notSent" | "none";
 
 function deliveryState(a: Announcement): DeliveryState {
-  if (!a.notify_users) return "notSent";
+  if (!a.notify_users) return "none";
   if (a.fanned_out_at) return "delivered";
   return announcementStatus(a) === "scheduled" ? "notSent" : "sending";
 }
@@ -73,6 +73,7 @@ function deliveryLabel(state: DeliveryState, t: Translate): string {
     delivered: t("deliveryDelivered"),
     sending: t("deliverySending"),
     notSent: t("deliveryNotSent"),
+    none: t("deliveryNone"),
   };
   return map[state];
 }
@@ -155,6 +156,8 @@ export default function AnnouncementsPage() {
       sortValue: (a) => announcementStatus(a),
       cell: (a) => {
         const status = announcementStatus(a);
+        if (status !== "expired" && announcementLacksDestination(a))
+          return <StatusBadge tone="warning">{t("announcementNoDestination")}</StatusBadge>;
         return <StatusBadge tone={STATUS_TONE[status]}>{statusLabel(status, t)}</StatusBadge>;
       },
     },
@@ -180,7 +183,7 @@ export default function AnnouncementsPage() {
           <span className="inline-flex items-center gap-1.5 text-xs">
             {state === "delivered" ? (
               <CheckCircleIcon className="text-success size-3.5" aria-hidden="true" />
-            ) : (
+            ) : state === "none" ? null : (
               <ClockIcon className="text-muted-foreground size-3.5" aria-hidden="true" />
             )}
             {deliveryLabel(state, t)}

@@ -2,13 +2,11 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
-import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { PublicationFormFields } from "@/components/common/publication-form-fields";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
-import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { api, apiUpload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -19,11 +17,11 @@ import {
   descriptionPayload,
   type EnterpriseFormValues,
   EnterpriseKindPriorityFields,
-  EnterpriseLogoUrlFields,
   EnterpriseProfileFields,
   enterpriseFormSchema,
 } from "./enterprise-form-fields";
-import { type Enterprise, LOGO_ACCEPT, LOGO_CONTENT_TYPES } from "./shared";
+import { LogoSlot } from "./logo-slot";
+import type { Enterprise } from "./shared";
 
 export function CreateEnterpriseModal({
   open,
@@ -52,10 +50,10 @@ export function CreateEnterpriseModal({
     },
   });
   const { reset } = form;
-  const defaultLogoInputRef = useRef<HTMLInputElement>(null);
-  const darkLogoInputRef = useRef<HTMLInputElement>(null);
   const [defaultLogo, setDefaultLogo] = useState<File | null>(null);
   const [darkLogo, setDarkLogo] = useState<File | null>(null);
+  const defaultPreview = useObjectUrl(defaultLogo);
+  const darkPreview = useObjectUrl(darkLogo);
   const [scheduledPublish, setScheduledPublish] = useState(false);
 
   // Reset the form each time the modal opens so stale input never lingers.
@@ -67,16 +65,6 @@ export function CreateEnterpriseModal({
       setScheduledPublish(false);
     }
   }, [open, reset]);
-
-  function selectLogo(file: File | undefined, variant: "default" | "negative") {
-    if (!file) return;
-    if (!LOGO_CONTENT_TYPES.includes(file.type as (typeof LOGO_CONTENT_TYPES)[number])) {
-      toast.error(t("unsupportedFileType"), t("uploadLogo"));
-      return;
-    }
-    if (variant === "default") setDefaultLogo(file);
-    else setDarkLogo(file);
-  }
 
   async function uploadLogo(enterpriseId: number, file: File, variant: "default" | "negative") {
     const data = new FormData();
@@ -131,52 +119,25 @@ export function CreateEnterpriseModal({
           className="space-y-5"
         >
           <EnterpriseProfileFields form={form} />
-          <div className="space-y-5 border-t pt-5">
-            <EnterpriseLogoUrlFields form={form} />
-            <div className="space-y-2">
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={form.formState.isSubmitting}
-                  onClick={() => defaultLogoInputRef.current?.click()}
-                >
-                  <UploadSimpleIcon aria-hidden="true" />
-                  {defaultLogo ? defaultLogo.name : t("uploadLogo")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={form.formState.isSubmitting}
-                  onClick={() => darkLogoInputRef.current?.click()}
-                >
-                  <UploadSimpleIcon aria-hidden="true" />
-                  {darkLogo ? darkLogo.name : t("uploadDarkLogo")}
-                </Button>
-              </div>
-              <input
-                ref={defaultLogoInputRef}
-                type="file"
-                accept={LOGO_ACCEPT}
-                className="sr-only"
-                aria-label={t("uploadLogo")}
-                onChange={(event) => {
-                  selectLogo(event.target.files?.[0], "default");
-                  event.target.value = "";
-                }}
-              />
-              <input
-                ref={darkLogoInputRef}
-                type="file"
-                accept={LOGO_ACCEPT}
-                className="sr-only"
-                aria-label={t("uploadDarkLogo")}
-                onChange={(event) => {
-                  selectLogo(event.target.files?.[0], "negative");
-                  event.target.value = "";
-                }}
-              />
-            </div>
+          <div className="grid items-start gap-5 border-t pt-5 sm:grid-cols-2">
+            <LogoSlot
+              form={form}
+              variant="default"
+              preview={defaultPreview}
+              hasLogo={defaultLogo !== null}
+              disabled={form.formState.isSubmitting}
+              onFile={(_body, file) => setDefaultLogo(file)}
+              onRemove={() => setDefaultLogo(null)}
+            />
+            <LogoSlot
+              form={form}
+              variant="negative"
+              preview={darkPreview ?? defaultPreview}
+              hasLogo={darkLogo !== null}
+              disabled={form.formState.isSubmitting}
+              onFile={(_body, file) => setDarkLogo(file)}
+              onRemove={() => setDarkLogo(null)}
+            />
           </div>
           <div className="space-y-5 border-t pt-5">
             <EnterpriseKindPriorityFields form={form} />
@@ -191,4 +152,15 @@ export function CreateEnterpriseModal({
       </Form>
     </SidePanelEditor>
   );
+}
+
+function useObjectUrl(file: File | null): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!file) return setUrl(null);
+    const next = URL.createObjectURL(file);
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [file]);
+  return url;
 }

@@ -39,6 +39,8 @@ test("project phases share the event category save and event timezone", async ({
   await page.goto("/settings/event?tab=projects");
   const notice = page.locator('aside[aria-labelledby="cookie-notice-title"]');
   if (await notice.isVisible()) await notice.locator("button").first().click();
+  for (const blank of ["When hacking starts", "When hacking ends", "Does not open"])
+    await page.getByRole("checkbox", { name: blank, exact: true }).click();
   await page.getByLabel("Project creation opens").fill("2027-03-05");
   await page
     .getByLabel("Project creation opens")

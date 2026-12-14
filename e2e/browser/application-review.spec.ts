@@ -141,10 +141,11 @@ for (const entry of ["application", "user"] as const) {
     } else {
       await page.getByRole("button", { name: "Open", exact: true }).click();
     }
-    await expect(page.getByRole("button", { name: "Edit answers" })).toBeVisible();
+    await page.getByRole("button", { name: "More actions", exact: true }).click();
+    await expect(page.getByRole("menuitem", { name: "Edit answers" })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("application-response-before-edit.png") });
 
-    await page.getByRole("button", { name: "Edit answers" }).click();
+    await page.getByRole("menuitem", { name: "Edit answers" }).click();
     await expect(
       page.getByRole("button", { name: "CV", description: "CV: choose file" }),
     ).toBeVisible();

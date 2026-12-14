@@ -217,8 +217,9 @@ export function InviteUserDialog({
         if (!next) reset();
       }}
       trigger={
-        <Button>
-          <UserPlusIcon className="size-4" aria-hidden="true" /> {t("inviteUser")}
+        <Button className="max-sm:w-(--control-height-default) max-sm:px-0 max-sm:has-[>svg:first-child]:pl-0">
+          <UserPlusIcon className="size-4" aria-hidden="true" />
+          <span className="max-sm:sr-only">{t("inviteUser")}</span>
         </Button>
       }
       className="w-[min(40rem,calc(100vw-1rem))] sm:w-[min(40rem,calc(100vw-2rem))]"
