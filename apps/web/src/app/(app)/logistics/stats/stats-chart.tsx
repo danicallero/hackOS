@@ -38,6 +38,8 @@ export interface StatsChartDatum {
   label: string;
   n: number;
   daily?: number;
+  /** Flow only: a stable palette slot, so a part keeps its colour as the ranking moves. */
+  colorIndex?: number;
   /** Optional series name for a shared tooltip/data key. */
   series?: string;
 }
@@ -416,6 +418,8 @@ function createStatsChartOption(
   }
 
   if (type === "flow") {
+    const colorOf = (row: StatsChartDatum, index: number) =>
+      palette.colors[(row.colorIndex ?? index) % palette.colors.length];
     return {
       ...common,
       legend: { show: false },
@@ -432,8 +436,8 @@ function createStatsChartOption(
           layoutIterations: 0,
           draggable: false,
           emphasis: { focus: "adjacency" },
-          lineStyle: { color: palette.colors[0], opacity: 0.22, curveness: 0.5 },
-          itemStyle: { color: palette.colors[0], borderWidth: 0 },
+          lineStyle: { opacity: 0.4, curveness: 0.5 },
+          itemStyle: { color: palette.muted, borderWidth: 0 },
           label: { color: palette.foreground, fontSize: 12, width: 176, overflow: "truncate" },
           data: [
             { name: "total", label: { position: "right", formatter: title } },
@@ -441,12 +445,14 @@ function createStatsChartOption(
             ...data.map((row, index) => ({
               name: String(index),
               label: { formatter: `${row.label}: ${row.n}` },
+              itemStyle: { color: colorOf(row, index) },
             })),
           ],
           links: data.map((row, index) => ({
             source: "total",
             target: String(index),
             value: row.n,
+            lineStyle: { color: colorOf(row, index) },
           })),
           tooltip: {
             formatter: (params: unknown) => {

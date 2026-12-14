@@ -144,7 +144,10 @@ export function DuringPanel({
   const error = stats.error
     ? { message: errorMessage(stats.error, t, t("couldNotLoadStatistics")) }
     : undefined;
-  const challenges = (data?.projects?.challenges ?? []).map((row) => ({
+  const challengeRows = data?.projects?.challenges ?? [];
+  const challengeIds = challengeRows.map((row) => row.challengeId).sort((a, b) => a - b);
+  const challenges = challengeRows.map((row) => ({
+    colorIndex: challengeIds.indexOf(row.challengeId),
     label: row.titleI18n?.[language] || row.title,
     n: row.projects,
   }));
