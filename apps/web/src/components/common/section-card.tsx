@@ -88,10 +88,12 @@ export function SectionCard({
                   {Icon && !leading && (
                     <Icon className="text-muted-foreground size-5 shrink-0" aria-hidden="true" />
                   )}
-                  <h2 id={titleId} className="type-section-title wrap-break-word text-balance">
-                    {title}
-                  </h2>
-                  {state && <div className="shrink-0">{state}</div>}
+                  <div className="heading-pair">
+                    <h2 id={titleId} className="type-section-title wrap-break-word text-balance">
+                      {title}
+                    </h2>
+                    {state && <div className="shrink-0">{state}</div>}
+                  </div>
                 </div>
               )}
               {title === undefined && state && <div>{state}</div>}

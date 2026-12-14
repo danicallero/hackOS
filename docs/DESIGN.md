@@ -545,6 +545,15 @@ bounded unit to justify it. Never put a bordered card around every member or
 challenge inside another section. Names, preferences and mandatory flags are
 ordinary text, not status pills; reserve badges for meaningful changing state.
 
+**Counts beside titles.** A number earns its place only when it changes what
+the reader does: progress against a quota ("1 of 3"), pending items that need
+action (including tab and filter badges), or the size of a result while a
+search or filter is active. Never total the rows of a short list that is
+already on screen; the size of a paginated population that organizers track
+(registered people) stays under the page title. A count or state beside a section title goes in `SectionCard`'s
+`state`, which shares the title's baseline (`.heading-pair` in `globals.css`);
+do not build a second title-plus-count row.
+
 ### Authenticated navigation
 
 **Navigation explains the available work without becoming another dashboard.**
@@ -586,8 +595,8 @@ ordinary text, not status pills; reserve badges for meaningful changing state.
 
 ```tsx
 <SectionCard
-  title={t("roomQueues")}
-  state={<span className="type-meta tabular-nums">{rooms.length}</span>}
+  title={t("yourSlots")}
+  state={<span className="type-meta tabular-nums">{t("slotsClaimedCount", { held, limit })}</span>}
   action={<Button variant="outline">{t("viewAll")}</Button>}
 >
   {children}

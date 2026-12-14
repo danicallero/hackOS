@@ -57,7 +57,7 @@ export default function CoveragePage() {
               {[
                 t("helpDeskPublishedCount", { count: report.totals.publishedHelpers }),
                 ...KINDS.map(([kind, label]) => `${t(label)} ${report.totals.byKind[kind]}`),
-              ].join(" · ")}
+              ].join(", ")}
             </span>
           ) : undefined
         }
