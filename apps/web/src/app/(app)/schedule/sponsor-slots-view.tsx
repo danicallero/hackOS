@@ -15,6 +15,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { type SponsorActivity, type SponsorSlot, sponsorSlotsApi } from "@/lib/sponsor-slots";
 import { toast } from "@/lib/toast";
+import { useScheduleInstructions } from "./schedule-instructions";
 import { type HourLook, SponsorHours } from "./sponsor-hours";
 import { SponsorTalkPanel } from "./sponsor-talk-panel";
 import { companyTalks, type SponsorTalk, SponsorTalks } from "./sponsor-talks";
@@ -40,6 +41,7 @@ export function SponsorScheduleTab() {
   const [open, setOpen] = useState<Open | null>(null);
   const [busy, setBusy] = useState(false);
   const top = useRef<HTMLDivElement>(null);
+  const instructions = useScheduleInstructions(true);
 
   if (!data) {
     if (!error)
@@ -126,6 +128,7 @@ export function SponsorScheduleTab() {
 
   return (
     <div ref={top} className="max-w-3xl space-y-10">
+      {instructions.notice}
       {talks.length > 0 && (
         <SectionCard variant="plain" title={t("sponsorYourTalks", { count: talks.length })}>
           <SponsorTalks

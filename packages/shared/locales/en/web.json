@@ -4729,6 +4729,7 @@
   "logoRemove": "Remove logo",
   "noMembersAdded": "Nobody added yet",
   "sponsorPageSaveError": "Unable to save changes.",
+  "couldNotLoadInstructions": "Could not load the instructions.",
   "sharedChallengesLoadError": "Unable to load other companies’ challenges.",
   "auditEntitySponsorPage": "Sponsor page",
   "sponsorLogistics": "Logistics",

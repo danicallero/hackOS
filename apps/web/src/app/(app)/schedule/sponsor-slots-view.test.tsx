@@ -13,13 +13,26 @@ const slotsApi = vi.hoisted(() => ({
   updateActivity: vi.fn(),
   workspace: vi.fn(),
 }));
-const query = vi.hoisted(() => ({ data: null as unknown, refetch: vi.fn() }));
+const query = vi.hoisted(() => ({
+  data: null as unknown,
+  instructions: null as unknown,
+  refetch: vi.fn(),
+}));
 
 vi.mock("@/lib/session", () => ({ useMe: () => null }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/schedule" }));
 vi.mock("@/lib/sponsor-slots", () => ({ sponsorSlotsApi: slotsApi }));
 vi.mock("@/hooks/use-live-query", () => ({
-  useLiveQuery: () => ({ data: query.data, error: null, refetch: query.refetch }),
+  useLiveQuery: (
+    _fetcher: unknown,
+    _scope: unknown,
+    _events: unknown,
+    { resourceKey }: { resourceKey: string[] },
+  ) => ({
+    data: resourceKey[0] === "sponsor-pages" ? query.instructions : query.data,
+    error: null,
+    refetch: query.refetch,
+  }),
 }));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -68,6 +81,20 @@ describe("SponsorScheduleTab (H68)", () => {
     for (const method of Object.values(slotsApi)) method.mockReset().mockResolvedValue({ id: 1 });
     query.refetch.mockReset();
     query.data = workspace;
+    query.instructions = null;
+  });
+
+  it("shows the organisation's instructions above the hours", async () => {
+    query.instructions = {
+      body: {
+        en: "One talk per company",
+        es: "Una charla por empresa",
+        gl: "Unha charla por empresa",
+      },
+      shared: false,
+    };
+    await act(async () => root.render(view));
+    expect(container.textContent).toContain("Una charla por empresa");
   });
 
   afterEach(() => {

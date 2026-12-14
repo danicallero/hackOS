@@ -11,12 +11,13 @@ import { usePersistedState } from "@/hooks/use-persisted-state";
 import { textForDisplay } from "@/lib/challenges";
 import { type I18nText, useLocale } from "@/lib/i18n";
 import { useMe } from "@/lib/session";
+import type { SponsorPageKey } from "./sponsor-page-settings";
 
 /**
  * H71: the organisation's instructions for a planning page; nothing when
  * unwritten. One collapsible line that remembers each account's choice.
  */
-export function PageInstructions({ page, body }: { page: "challenges" | "merch"; body: I18nText }) {
+export function PageInstructions({ page, body }: { page: SponsorPageKey; body: I18nText }) {
   const { t, language } = useLocale();
   const me = useMe();
   const [open, setOpen] = usePersistedState(`sponsor-instructions:${me?.id ?? 0}:${page}`, true, {

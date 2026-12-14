@@ -146,6 +146,19 @@ describe("sponsor cross-company visibility (H71)", () => {
     expect((await get("/api/sponsor-challenges", admin)).json().challenges).toHaveLength(2);
   });
 
+  it("gives the schedule page instructions and no sharing switch", async () => {
+    const { rep, get, put } = await setup();
+    const body = {
+      en: "One talk per company",
+      es: "Una charla por empresa",
+      gl: "Unha charla por empresa",
+    };
+    expect((await put("schedule", { body }, rep)).statusCode).toBe(403);
+    expect((await put("schedule", { body })).statusCode).toBe(200);
+    expect((await get("/api/sponsor-pages/schedule", rep)).json()).toEqual({ body, shared: false });
+    expect((await put("schedule", { shared: true })).statusCode).toBe(400);
+  });
+
   it("keeps omitted fields and audits each change with before and after", async () => {
     const { admin, get, put } = await setup();
     const body = { en: "Do not repeat prizes", es: "No repitáis", gl: "Non repitades" };
