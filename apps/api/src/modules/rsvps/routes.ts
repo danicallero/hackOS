@@ -9,6 +9,7 @@ import { assertFixtureSubjectScope } from "../../lib/fixture-subject-scope.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { optionalPageQuery } from "../../lib/pagination.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
+import { groups } from "./people.routes.js";
 import { getRsvps, submitRsvps, toRsvpItem } from "./service.js";
 import { getRsvpSettings, putRsvpSettings } from "./settings.js";
 import { dietaryOverview, rsvpPeople, rsvpSummaries } from "./summary.js";
@@ -297,7 +298,7 @@ export function registerRsvpRoutes(app: FastifyInstance): void {
         summary: "All dietary restrictions",
         description:
           "Global catering view: every current attendee (active, non-anonymized, with a current attendance kind) who declared " +
-          "food intolerances or dietary notes, with kind, enterprise, intolerance labels and the free-text notes, plus " +
+          "food intolerances or dietary notes, with kind, publicly visible roles, enterprises, intolerance labels and the free-text notes, plus " +
           "totals, everyone considered per kind (`peopleByKind`) and the count for every catalog intolerance, including " +
           "those nobody declared (`byIntolerance`, n = 0). Carries per-person dietary data, so it needs the meal-plans:export " +
           "capability. This read-only view does not create audit entries. A synthetic review operator only sees test accounts. " +
@@ -318,7 +319,8 @@ export function registerRsvpRoutes(app: FastifyInstance): void {
                 name: z.string().nullable(),
                 surname: z.string().nullable(),
                 kind: z.enum(ATTENDANCE_KINDS),
-                enterprise: z.string().nullable(),
+                roles: groups,
+                enterprises: groups,
                 intolerances: z.array(
                   z.object({ id: z.number(), label: z.record(z.string(), z.string()) }),
                 ),

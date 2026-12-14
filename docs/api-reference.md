@@ -722,10 +722,10 @@ Attendee reports of projects and public profiles, and the organizer inbox that
 closes them. Full detail: [`content-reports.md`](./content-reports.md).
 
 ### rsvps
-Per-activity RSVPs: organizer settings, attendee answers, staff corrections
+Per-activity RSVPs: organizer settings, attendee answers, staff corrections,
 the read-only view company members have of each other's
-answers (`GET /api/enterprises/:id/rsvps`, no dietary data), the same for every
-company (`GET /api/logistics/rsvps/enterprises`, `logistics:stats`) and logistics headcounts. The meal-plan routes under identity and logistics
+answers (`GET /api/enterprises/:id/rsvps`, no dietary data), the same for everyone
+asked, whatever their role (`GET /api/logistics/rsvps/people`, `logistics:stats`), the dietary list (`meal-plans:export`) and logistics headcounts. The meal-plan routes under identity and logistics
 are facades over this module. Full detail:
 [`catering-rsvp.md`](./catering-rsvp.md).
 

@@ -578,7 +578,7 @@ export const WORKSPACES: Workspace[] = [
         sponsorVisible: true,
         subItems: SPONSOR_LOGISTICS_VIEWS.map((view) =>
           sub(view.title, sponsorLogisticsHref(view.tab), view.icon, {
-            anyCapability: view.staff,
+            anyCapability: [...view.staff, ...(view.alsoOpens ?? [])],
             sponsorVisible: true,
           }),
         ),

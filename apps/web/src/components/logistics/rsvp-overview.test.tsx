@@ -1,4 +1,3 @@
-import userEvent from "@testing-library/user-event";
 import { act, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -22,7 +21,6 @@ vi.mock("@/hooks/use-server-resource", () => ({
   },
 }));
 
-import { DietaryOverview } from "@/components/logistics/dietary-overview";
 import { RsvpOverview } from "@/components/logistics/rsvp-overview";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -118,122 +116,6 @@ describe("RsvpOverview", () => {
     ) as HTMLButtonElement;
     await act(async () => filter.click());
     expect(container.textContent).toContain("Bea Nada");
-  });
-});
-
-describe("DietaryOverview search", () => {
-  it("finds attendees without case or accent sensitivity", async () => {
-    mocks.get.mockResolvedValue({
-      people: 2,
-      peopleByKind: { participant: 2 },
-      withRestrictions: 0,
-      withNotes: 0,
-      byIntolerance: [],
-      entries: [
-        {
-          userId: 1,
-          name: "José",
-          surname: "Núñez",
-          kind: "participant",
-          enterprise: null,
-          intolerances: [],
-          notes: null,
-        },
-        {
-          userId: 2,
-          name: "Ana",
-          surname: "Other",
-          kind: "participant",
-          enterprise: null,
-          intolerances: [],
-          notes: null,
-        },
-      ],
-    });
-    await mount(<DietaryOverview />);
-    const search = container.querySelector<HTMLInputElement>('input[type="search"]')!;
-    await act(async () => userEvent.setup().type(search, "JOSE nunez"));
-    expect(container.textContent).toContain("José Núñez");
-    expect(container.textContent).not.toContain("Ana Other");
-  });
-});
-
-const dietary = {
-  people: 5,
-  peopleByKind: { participant: 3, sponsor: 2 },
-  withRestrictions: 1,
-  withNotes: 2,
-  byIntolerance: [
-    { id: 1, label: { es: "Gluten" }, n: 1 },
-    { id: 2, label: { es: "Lactosa" }, n: 0 },
-  ],
-  entries: [
-    {
-      userId: 1,
-      name: "Ana",
-      surname: "Celíaca",
-      kind: "participant",
-      enterprise: null,
-      intolerances: [{ id: 1, label: { es: "Gluten" } }],
-      notes: "sin trazas",
-    },
-    {
-      userId: 2,
-      name: "Beto",
-      surname: "Kiwi",
-      kind: "sponsor",
-      enterprise: "Acme",
-      intolerances: [],
-      notes: "alergia al kiwi",
-    },
-    {
-      userId: 3,
-      name: "Carla",
-      surname: "Sinnotas",
-      kind: "participant",
-      enterprise: null,
-      intolerances: [{ id: 1, label: { es: "Gluten" } }],
-      notes: null,
-    },
-  ],
-};
-const tallyRow = (text: RegExp) =>
-  [...container.querySelectorAll("li > button")].find((b) =>
-    text.test(b.textContent ?? ""),
-  ) as HTMLButtonElement;
-
-describe("DietaryOverview", () => {
-  it("tallies the whole catalog and filters the list from a tally row", async () => {
-    mocks.get.mockResolvedValue(dietary);
-    await mount(<DietaryOverview />);
-    expect(tallyRow(/^Gluten2$/)).toBeDefined();
-    // Nobody declared it, but it is in the catalog: shown as 0 and not selectable.
-    expect(tallyRow(/^Lactosa0$/).disabled).toBe(true);
-    await act(async () => tallyRow(/^Gluten/).click());
-    expect(tallyRow(/^Gluten/).getAttribute("aria-pressed")).toBe("true");
-    expect(container.textContent).toContain("Ana Celíaca");
-    expect(container.textContent).not.toContain("Beto Kiwi");
-    await act(async () => tallyRow(/^Gluten/).click());
-    expect(container.textContent).toContain("Beto Kiwi");
-  });
-
-  it("lists only the people who wrote notes from the notes row", async () => {
-    mocks.get.mockResolvedValue(dietary);
-    await mount(<DietaryOverview />);
-    await act(async () => tallyRow(/^dietaryWithNotes2$/).click());
-    expect(container.textContent).toContain("alergia al kiwi");
-    expect(container.textContent).toContain("sin trazas");
-    expect(container.textContent).not.toContain("Carla Sinnotas");
-  });
-
-  it("scopes the tally and the list to one attendee type", async () => {
-    mocks.get.mockResolvedValue(dietary);
-    await mount(<DietaryOverview />);
-    await click(/rsvpKindSponsor · 2/);
-    expect(tallyRow(/^Gluten/).textContent).toBe("Gluten0");
-    expect(tallyRow(/^dietaryWithNotes/).textContent).toBe("dietaryWithNotes1");
-    expect(container.textContent).toContain("Beto Kiwi");
-    expect(container.textContent).not.toContain("Ana Celíaca");
   });
 });
 

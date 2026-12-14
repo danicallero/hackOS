@@ -153,14 +153,16 @@ company's side of the rest.
 | --- | --- |
 | Merchandising (`merch`) | `sponsors:manage` |
 | Challenges (`challenges`) | `sponsors:manage`, `queue:admin` or `challenges:manage` |
-| RSVP (`rsvp`) | `logistics:stats` |
+| Asistencia (`rsvp`) | `logistics:stats` (RSVP), `meal-plans:export` (Dietas) |
 | Talks (`schedule`) | `schedule:manage` or `sponsors:manage` |
 
 The views and their capabilities are declared once, in
 `apps/web/src/lib/sponsor-logistics.ts`. The sidebar entry needs
 `sponsors:manage`, `queue:admin` or the company association; holders of only
 another view's capability can still open the page by link. `?company=<id>` opens
-Merchandising, Challenges or RSVP filtered by that company. `/challenges` and
+Merchandising, Challenges or Asistencia filtered by that company. Asistencia
+holds two views, RSVP and Dietas (`?view=rsvp|diets`); a company member never
+gets Dietas ([`catering-rsvp.md`](./catering-rsvp.md#attendance-in-logistics)). `/challenges` and
 `/sponsor-merch` redirect to their view, keeping `company`; `/challenges/:id`
 is still the challenge editor.
 
@@ -576,7 +578,7 @@ separate saves. Explicit help desk publication makes the helper and stated
 schedule browsable without creating a diary contact or changing networking
 sharing consent (H61–H63).
 
-The Logistics `/logistics/rsvps` destination is labeled **RSVP** in both the sidebar and page header (H59).
+The Logistics `/logistics/rsvps` destination is labeled **RSVP** in both the sidebar and page header (H59). It shows answers per activity; answers per person live in Sponsors › Logistics › Asistencia.
 
 At the end of Event data, Mobile Account shows RSVP only when the API offers an activity to the person’s roles. It opens personal RSVP answers at `/others/rsvps`, using the same root-stack push and native back navigation as notification preferences (H59, H55).
 

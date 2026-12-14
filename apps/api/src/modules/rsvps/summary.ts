@@ -5,6 +5,7 @@ import { NotFoundError } from "../../lib/errors.js";
 import { fixtureReadFilter } from "../../lib/fixture-subject-scope.js";
 import { type OptionalPage, pageSlice } from "../../lib/pagination.js";
 import { currentEventKey } from "../event/context.js";
+import { PERSON_GROUPS_SQL, type PersonGroup } from "./asked-people.js";
 import { mealKinds } from "./service.js";
 
 /**
@@ -316,7 +317,8 @@ export interface DietaryOverview {
     name: string | null;
     surname: string | null;
     kind: AttendanceKind;
-    enterprise: string | null;
+    roles: PersonGroup[];
+    enterprises: PersonGroup[];
     intolerances: Array<{ id: number; label: Record<string, string> }>;
     notes: string | null;
   }>;
@@ -340,15 +342,13 @@ export async function dietaryOverview(
     name: string | null;
     surname: string | null;
     kind: AttendanceKind;
-    enterprise: string | null;
+    roles: PersonGroup[];
+    enterprises: PersonGroup[];
     labels: Array<{ id: number; label: Record<string, string> }> | null;
     notes: string | null;
   }>(
     `WITH ${people}
-     SELECT u.id, u.name, u.surname, p.kind,
-            (SELECT string_agg(DISTINCT e.name, '; ')
-               FROM sponsors sp JOIN enterprises e ON e.id = sp.enterprise_id
-              WHERE sp.user_id = p.id) AS enterprise,
+     SELECT u.id, u.name, u.surname, p.kind, ${PERSON_GROUPS_SQL},
             (SELECT jsonb_agg(jsonb_build_object('id', fi.id, 'label', fi.label) ORDER BY fi.id)
                FROM food_intolerances fi WHERE fi.id = ANY(p.food_intolerances)) AS labels,
             nullif(btrim(p.food_intolerance_notes), '') AS notes
@@ -376,7 +376,8 @@ export async function dietaryOverview(
       name: row.name,
       surname: row.surname,
       kind: row.kind,
-      enterprise: row.enterprise,
+      roles: row.roles,
+      enterprises: row.enterprises,
       intolerances,
       notes: row.notes,
     });

@@ -5,7 +5,7 @@ import { AccessDenied } from "@/components/common/access-denied";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { TabBar } from "@/components/common/tab-bar";
-import { DietaryOverview } from "@/components/logistics/dietary-overview";
+import { AttendancePanel } from "@/components/logistics/attendance/attendance-panel";
 import { RsvpOverview } from "@/components/logistics/rsvp-overview";
 import { Tabs, TabsTrigger } from "@/components/ui/tabs";
 import { useLocale } from "@/lib/i18n";
@@ -40,7 +40,7 @@ export default function RsvpsPage() {
           </TabBar>
         )}
       </Tabs>
-      {tab === "dietary" ? <DietaryOverview /> : <RsvpOverview />}
+      {tab === "dietary" ? <AttendancePanel views={["diets"]} /> : <RsvpOverview />}
     </PageLayout>
   );
 }
