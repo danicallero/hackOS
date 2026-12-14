@@ -6,7 +6,7 @@ in order: which teams are in each waiting room, and which team is coming next?
 Sponsor queue configuration remains in the **Queues** tab and the queue detail
 route. Administrators edit room definitions and enterprise pooling in the
 **Room configuration** tab; `/queue/rooms` remains the standalone stable URL.
-Event-wide judging hours belong to Event settings → Judging window.
+Event-wide judging hours belong to Event settings → Dates and times.
 
 Room configuration supports inline name, location and enterprise edits in the
 desktop table. At narrow widths, each row shows the room name and actions,

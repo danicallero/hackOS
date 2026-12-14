@@ -1,7 +1,7 @@
 "use client";
 
-// Presence policy category (H24): the two knobs behind automatic presence
-// estimation. Keep each policy's consequence beside its control (H24).
+// Presence policy category (H24): the certainty window behind automatic presence
+// estimation. Keep the policy's consequence beside its control (H24).
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -9,7 +9,6 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { DateTimeInput } from "@/components/common/datetime-input";
 import { FormActions } from "@/components/common/form-actions";
 import { SectionCard } from "@/components/common/section-card";
 import { AttendanceEvidenceExports } from "@/components/exports/attendance-evidence-exports";
@@ -27,7 +26,6 @@ import { Input } from "@/components/ui/input";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { fromLocalInputValue, toLocalInputValue } from "@/lib/datetime";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
@@ -36,7 +34,6 @@ import { EventConfigLoadState, useEventConfig } from "./event-config-context";
 
 const createSchema = (t: Translate) =>
   z.object({
-    presenceAutoEntryAt: z.string(),
     presenceCertaintyWindowMinutes: z
       .number({ error: t("fieldMustBeNumber") })
       .int(t("fieldMustBeNumber"))
@@ -48,7 +45,6 @@ type Values = z.infer<ReturnType<typeof createSchema>>;
 
 function fromConfig(cfg: EventConfig): Values {
   return {
-    presenceAutoEntryAt: toLocalInputValue(cfg.presenceAutoEntryAt, cfg.timezone),
     presenceCertaintyWindowMinutes: cfg.presenceCertaintyWindowMinutes,
   };
 }
@@ -61,7 +57,7 @@ export function PresenceTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean)
     mode: "onBlur",
     reValidateMode: "onBlur",
     resolver: zodResolver(createSchema(t)),
-    defaultValues: { presenceAutoEntryAt: "", presenceCertaintyWindowMinutes: 720 },
+    defaultValues: { presenceCertaintyWindowMinutes: 720 },
   });
   const { reset, formState } = form;
   const dirtyFields = formState.dirtyFields;
@@ -77,7 +73,6 @@ export function PresenceTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean)
     setSaveState("saving");
     try {
       const next = await api.put<EventConfig>("/api/event", {
-        presenceAutoEntryAt: fromLocalInputValue(values.presenceAutoEntryAt, config?.timezone),
         presenceCertaintyWindowMinutes: values.presenceCertaintyWindowMinutes,
       });
       applyConfig(next);
@@ -115,20 +110,6 @@ export function PresenceTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean)
             footer={<FormActions pending={formState.isSubmitting} state={saveState} />}
           >
             <div className="grid items-start gap-4 sm:grid-cols-2">
-              <FormField
-                control={form.control}
-                name="presenceAutoEntryAt"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("automaticEntryTime")}</FormLabel>
-                    <FormControl>
-                      <DateTimeInput value={field.value} onChange={field.onChange} />
-                    </FormControl>
-                    <FormDescription>{t("automaticEntryTimeDesc")}</FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
               <FormField
                 control={form.control}
                 name="presenceCertaintyWindowMinutes"

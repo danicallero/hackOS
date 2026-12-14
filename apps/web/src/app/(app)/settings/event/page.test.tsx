@@ -89,9 +89,9 @@ describe("EventSettingsPage", () => {
     await render();
     expect(links()).toEqual([
       "/settings/event?tab=event",
+      "/settings/event?tab=dates",
       "/settings/event?tab=editions",
       "/settings/event?tab=onboarding",
-      "/settings/event?tab=schedule",
       "/settings/event?tab=projects",
       "/settings/event?tab=wallet",
       "/settings/event?tab=notifications",

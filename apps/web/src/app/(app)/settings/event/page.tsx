@@ -38,6 +38,7 @@ import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { CertificatesTab } from "./certificates-tab";
+import { DatesTab } from "./dates-tab";
 import { EditionsTab } from "./editions-tab";
 import { EventConfigProvider } from "./event-config-context";
 import { EventTab } from "./event-tab";
@@ -51,19 +52,18 @@ import { VenueTab } from "./venue-tab";
 import { WalletTab } from "./wallet-tab";
 
 // Grouped by what an organizer is trying to change, not by the module that
-// stores it: every date and deadline sits under "dates".
+// stores it: every event date and deadline sits in "dates".
 const GROUPS = [
   {
     id: "general",
     label: "settingsGroupGeneral",
-    categories: ["event", "editions", "venue", "onboarding"],
+    categories: ["event", "dates", "editions", "venue", "onboarding"],
   },
   {
-    id: "dates",
-    label: "settingsGroupDates",
-    categories: ["schedule", "projects", "judging", "presence"],
+    id: "participation",
+    label: "settingsGroupParticipation",
+    categories: ["projects", "projectForm", "judging", "presence"],
   },
-  { id: "forms", label: "settingsGroupForms", categories: ["projectForm"] },
   { id: "access", label: "settingsGroupAccess", categories: ["invites", "wallet", "certificates"] },
   {
     id: "messaging",
@@ -78,7 +78,7 @@ const CATEGORIES = GROUPS.flatMap((g) => g.categories) as Category[];
 const CATEGORY_ICONS = {
   event: TagIcon,
   editions: StackIcon,
-  schedule: CalendarDotsIcon,
+  dates: CalendarDotsIcon,
   projects: FolderSimpleIcon,
   projectForm: FileTextIcon,
   venue: MapPinIcon,
@@ -97,7 +97,7 @@ const CATEGORY_ICONS = {
 const SECTIONS: Record<Category, (onDirtyChange: (dirty: boolean) => void) => ReactNode> = {
   event: (onDirtyChange) => <EventTab view="general" onDirtyChange={onDirtyChange} />,
   editions: () => <EditionsTab />,
-  schedule: (onDirtyChange) => <EventTab view="schedule" onDirtyChange={onDirtyChange} />,
+  dates: (onDirtyChange) => <DatesTab onDirtyChange={onDirtyChange} />,
   projects: (onDirtyChange) => <EventTab view="participants" onDirtyChange={onDirtyChange} />,
   projectForm: (onDirtyChange) => <ProjectFormSection onDirtyChange={onDirtyChange} />,
   venue: (onDirtyChange) => <VenueTab onDirtyChange={onDirtyChange} />,
@@ -129,7 +129,7 @@ export default function EventSettingsPage() {
   const canByCategory: Record<Category, boolean> = {
     event: canEvent,
     editions: canEvent,
-    schedule: canEvent,
+    dates: canEvent || canPresence || canJudging,
     projects: canEvent,
     projectForm: canProjectForm,
     venue: canVenue,
@@ -151,15 +151,15 @@ export default function EventSettingsPage() {
   const labels: Record<Category, string> = {
     event: t("eventTitle"),
     editions: t("editions"),
-    schedule: t("eventDatesTitle"),
-    projects: t("projectDeadlinesTitle"),
+    dates: t("datesSettingsTitle"),
+    projects: t("projectParticipationTitle"),
     projectForm: t("projectFormTitle"),
     venue: t("venueSectionTitle"),
     wallet: t("walletPassSectionTitle"),
     presence: t("presencePolicyTitle"),
     certificates: t("certificates"),
     invites: t("invitesSectionTitle"),
-    judging: t("judgingWindowTitle"),
+    judging: t("judgingAlertsTitle"),
     liveActivities: t("liveActivitiesTitle"),
     notifications: t("notificationsAutomationTitle"),
     onboarding: t("onboardingSettingsTitle"),
@@ -170,7 +170,8 @@ export default function EventSettingsPage() {
   // to write back and nothing to loop on (R003). A `?tab=` the caller cannot
   // manage shows the list; a lone visible section opens directly when no tab
   // is requested, since there is no list to return to.
-  const requested = searchParams.get("tab");
+  const tab = searchParams.get("tab");
+  const requested = tab === "schedule" ? "dates" : tab;
   const active: Category | null = requested
     ? (visibleCategories.find((c) => c === requested) ?? null)
     : visibleCategories.length === 1

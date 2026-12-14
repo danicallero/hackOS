@@ -252,7 +252,7 @@ header. A shared save footer pairs the submit button with the persistent save
 state; successful saves also use the app's Sileo toast. Forms retain native Enter
 submission from inputs. Multi-column fields align at the start so helpers do not
 move neighboring labels or controls. The danger zone keeps the three-stage event-wide reset
-confirmation (H16–H40/H53). Judging timing lives in Event settings → Judging window, on the separate
+confirmation (H16–H40/H53). Judging hours live in Event settings → Dates and times, on the separate
 `/api/queue/settings` resource (`QUEUE_ADMIN`, audited as `queue_settings`): the judging hours, the pre-call
 notice (notify a team when its estimated wait is under N minutes, 0–240) and the called-too-long staff warning
 (1–240). The automatic reminder and Live Activity timings are in Event settings → Notifications and → Live Activities.
@@ -484,8 +484,7 @@ Primary provider references:
 ## Web category ownership
 
 Event settings is a list of capability-gated categories (`/settings/event`) and
-opens one bounded category at a time (`?tab=`) with a back link; leaving a category with unsaved edits (back link, browser Back, sidebar) asks for confirmation. Judging hours live at `?tab=judging`, require `queue:admin`,
-and save the separate queue settings resource. Wallet has one Save changes
+opens one bounded category at a time (`?tab=`) with a back link; leaving a category with unsaved edits (back link, browser Back, sidebar) asks for confirmation. Every event date lives at `?tab=dates`; judging hours there require `queue:admin` and save the separate queue settings resource. Wallet has one Save changes
 action shared by its Fields and Appearance views. Images and delivery are
 separate views; `?tab=wallet&wallet=appearance|artwork|delivery` preserves
 shareable subview links and browser history. It saves the two

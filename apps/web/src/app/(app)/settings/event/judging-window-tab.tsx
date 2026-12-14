@@ -1,33 +1,23 @@
 "use client";
 
-// H39: event-wide judging hours; access is gated by QUEUE_ADMIN in Event settings.
+// H34, H38: judging notification timings; access is gated by QUEUE_ADMIN in Event settings.
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
-import { type Control, useForm, useWatch } from "react-hook-form";
+import { type Control, useForm } from "react-hook-form";
 import { z } from "zod";
-import { DateTimeInput } from "@/components/common/datetime-input";
 import { FormActions } from "@/components/common/form-actions";
 import { SectionCard } from "@/components/common/section-card";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { useNow } from "@/hooks/use-now";
 import { apiErrorText } from "@/lib/api-error-text";
-import { fromDatetimeLocal, fromLocalInputValue, toDatetimeLocal } from "@/lib/datetime";
-import { type Translate, useLocale } from "@/lib/i18n";
+import { useLocale } from "@/lib/i18n";
 import { getQueueSettings, type QueueSettings, updateQueueSettings } from "@/lib/queue";
 import type { SaveState } from "@/lib/save-state";
 import { toast } from "@/lib/toast";
 
 // Pre-call and called-too-long minutes (H38, H34): the automatic "you're up
-// soon" notification and the staff warning, edited next to the judging hours.
+// soon" notification and the staff warning.
 const PRE_CALL_RANGE = { min: 0, max: 240 };
 const CALLED_TOO_LONG_RANGE = { min: 1, max: 240 };
 
@@ -35,8 +25,6 @@ const inRange = (value: string, { min, max }: { min: number; max: number }) =>
   /^\d+$/.test(value) && Number(value) >= min && Number(value) <= max;
 
 const schema = z.object({
-  judgingStartsAt: z.string(),
-  judgingEndsAt: z.string(),
   preCallMinutes: z.string().refine((v) => inRange(v, PRE_CALL_RANGE), "range"),
   calledTooLongMinutes: z.string().refine((v) => inRange(v, CALLED_TOO_LONG_RANGE), "range"),
 });
@@ -45,65 +33,9 @@ type Values = z.infer<typeof schema>;
 
 function fromSettings(settings: QueueSettings): Values {
   return {
-    judgingStartsAt: toDatetimeLocal(settings.schedule_start_at),
-    judgingEndsAt: toDatetimeLocal(settings.schedule_end_at),
     preCallMinutes: String(settings.pre_call_notification_eta_minutes),
     calledTooLongMinutes: String(settings.called_too_long_threshold_minutes),
   };
-}
-
-function formatDuration(ms: number, t: Translate): string {
-  const totalMinutes = Math.round(ms / 60000);
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  if (hours <= 0) return t("durationMinutes", { minutes });
-  if (minutes === 0) return t("durationHours", { hours });
-  return t("durationHoursMinutes", { hours, minutes });
-}
-
-function PacePreview({ startsAt, endsAt }: { startsAt: string; endsAt: string }) {
-  const { t } = useLocale();
-  const now = useNow(1000);
-
-  const start = fromLocalInputValue(startsAt);
-  const end = fromLocalInputValue(endsAt);
-
-  return (
-    <div className="rounded-lg border p-4">
-      {!start || !end ? (
-        <p className="text-muted-foreground text-sm">{t("judgingWindowUnsetDesc")}</p>
-      ) : (
-        (() => {
-          const startMs = new Date(start).getTime();
-          const endMs = new Date(end).getTime();
-          if (endMs <= startMs)
-            return <p className="text-destructive text-sm">{t("mustBeAfterStartTime")}</p>;
-          if (now < startMs) {
-            return (
-              <p className="text-sm">
-                {t("judgingPaceStartsIn", { duration: formatDuration(startMs - now, t) })}
-              </p>
-            );
-          }
-          if (now < endMs) {
-            return (
-              <p className="text-sm">
-                {t("judgingPaceRemaining", { duration: formatDuration(endMs - now, t) })}
-              </p>
-            );
-          }
-          return <p className="text-muted-foreground text-sm">{t("judgingPaceEnded")}</p>;
-        })()
-      )}
-      {start && end && (
-        <p className="text-muted-foreground mt-2 text-xs">
-          {t("judgingPaceTotalWindow", {
-            duration: formatDuration(new Date(end).getTime() - new Date(start).getTime(), t),
-          })}
-        </p>
-      )}
-    </div>
-  );
 }
 
 function MinutesField({
@@ -155,8 +87,6 @@ export function JudgingWindowTab({ onDirtyChange }: { onDirtyChange?: (dirty: bo
     reValidateMode: "onBlur",
     resolver: zodResolver(schema),
     defaultValues: {
-      judgingStartsAt: "",
-      judgingEndsAt: "",
       preCallMinutes: "10",
       calledTooLongMinutes: "10",
     },
@@ -170,7 +100,7 @@ export function JudgingWindowTab({ onDirtyChange }: { onDirtyChange?: (dirty: bo
         setLoaded(true);
       })
       .catch((err) =>
-        toast.error(apiErrorText(err, t, t("couldNotLoadJudgingWindow")), t("toastJudgingHours")),
+        toast.error(apiErrorText(err, t, t("couldNotLoadJudgingAlerts")), t("judgingAlertsTitle")),
       );
   }, [reset, t]);
 
@@ -183,8 +113,6 @@ export function JudgingWindowTab({ onDirtyChange }: { onDirtyChange?: (dirty: bo
     setSaveState("saving");
     try {
       const next = await updateQueueSettings({
-        scheduleStartAt: fromDatetimeLocal(values.judgingStartsAt),
-        scheduleEndAt: fromDatetimeLocal(values.judgingEndsAt),
         preCallNotificationEtaMinutes: Number(values.preCallMinutes),
         calledTooLongThresholdMinutes: Number(values.calledTooLongMinutes),
       });
@@ -192,11 +120,9 @@ export function JudgingWindowTab({ onDirtyChange }: { onDirtyChange?: (dirty: bo
       setSaveState("saved");
     } catch (err) {
       setSaveState("error");
-      toast.error(apiErrorText(err, t, t("couldNotSaveJudgingWindow")), t("toastJudgingHours"));
+      toast.error(apiErrorText(err, t, t("couldNotSaveJudgingAlerts")), t("judgingAlertsTitle"));
     }
   }
-
-  const values = useWatch({ control: form.control });
 
   if (!loaded) return null;
 
@@ -212,32 +138,6 @@ export function JudgingWindowTab({ onDirtyChange }: { onDirtyChange?: (dirty: bo
             />
           }
         >
-          <FormField
-            control={form.control}
-            name="judgingStartsAt"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t("judgingStartsLabel")}</FormLabel>
-                <FormControl>
-                  <DateTimeInput value={field.value} onChange={field.onChange} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="judgingEndsAt"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t("judgingEndsLabel")}</FormLabel>
-                <FormControl>
-                  <DateTimeInput value={field.value} onChange={field.onChange} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
           <MinutesField
             control={form.control}
             name="preCallMinutes"
@@ -249,10 +149,6 @@ export function JudgingWindowTab({ onDirtyChange }: { onDirtyChange?: (dirty: bo
             name="calledTooLongMinutes"
             label={t("judgingCalledTooLongMinutes")}
             range={CALLED_TOO_LONG_RANGE}
-          />
-          <PacePreview
-            startsAt={values.judgingStartsAt ?? ""}
-            endsAt={values.judgingEndsAt ?? ""}
           />
         </SectionCard>
       </form>

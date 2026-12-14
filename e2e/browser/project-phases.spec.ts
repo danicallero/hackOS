@@ -36,31 +36,33 @@ test("project phases share the event category save and event timezone", async ({
     }
     return route.fulfill({ json: { items: [], total: 0 } });
   });
-  await page.goto("/settings/event?tab=projects");
+  await page.goto("/settings/event?tab=dates");
   const notice = page.locator('aside[aria-labelledby="cookie-notice-title"]');
   if (await notice.isVisible()) await notice.locator("button").first().click();
-  for (const blank of ["When hacking starts", "When hacking ends", "Does not open"])
-    await page.getByRole("checkbox", { name: blank, exact: true }).click();
-  await page.getByLabel("Project creation opens").fill("2027-03-05");
+  for (const name of ["Project creation opens", "Submissions close"])
+    await page.getByRole("button", { name: `Set a separate time for ${name}` }).click();
+  await page.getByRole("checkbox", { name: "Does not open", exact: true }).click();
+  await page.getByLabel("Project creation opens", { exact: true }).fill("2027-03-05");
   await page
-    .getByLabel("Project creation opens")
+    .getByLabel("Project creation opens", { exact: true })
     .locator("..")
     .locator("input[type=time]")
     .fill("12:00");
-  await page.getByLabel("Submissions close").fill("2027-03-07");
+  await page.getByLabel("Submissions close", { exact: true }).fill("2027-03-07");
   await page
-    .getByLabel("Submissions close")
+    .getByLabel("Submissions close", { exact: true })
     .locator("..")
     .locator("input[type=time]")
     .fill("12:00");
-  await page.getByLabel("Gallery opens").fill("2027-03-07");
-  await page.getByLabel("Gallery opens").locator("..").locator("input[type=time]").fill("13:00");
-  await page.getByLabel("Maximum team size (optional)").fill("4");
+  await page.getByLabel("Gallery opens", { exact: true }).fill("2027-03-07");
+  await page
+    .getByLabel("Gallery opens", { exact: true })
+    .locator("..")
+    .locator("input[type=time]")
+    .fill("13:00");
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect.poll(() => saved?.projectDraftsOpenAt).toBe("2027-03-05T11:00:00.000Z");
-  expect(saved?.name).toBe("HackUDC");
-  expect(saved?.projectMaxTeamSize).toBe(4);
-  expect(saved).not.toHaveProperty("participantsCanCreateProjects");
+  expect(saved).not.toHaveProperty("name");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
