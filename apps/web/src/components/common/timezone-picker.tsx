@@ -72,12 +72,14 @@ function offsetLabel(zone: string): string {
 }
 
 export function TimezonePicker({
+  id,
   value,
   onChange,
   disabled,
   inDialog = false,
   className,
 }: {
+  id?: string;
   /** Selected IANA zone name (e.g. "Europe/Madrid"), or "" when unset. */
   value: string;
   onChange: (value: string) => void;
@@ -149,6 +151,7 @@ export function TimezonePicker({
     <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
       <PopoverPrimitive.Trigger asChild>
         <Button
+          id={id}
           ref={anchorRef}
           type="button"
           variant="outline"

@@ -10,18 +10,10 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { FormActions } from "@/components/common/form-actions";
+import { FieldRow, RowGroup } from "@/components/common/form-rows";
 import { SectionCard } from "@/components/common/section-card";
 import { AttendanceEvidenceExports } from "@/components/exports/attendance-evidence-exports";
 import { Button } from "@/components/ui/button";
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
 import { api } from "@/lib/api";
@@ -90,54 +82,43 @@ export function PresenceTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean)
   }
 
   return (
-    <>
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        <AttendanceEvidenceExports />
-        {canReview && (
-          <Button asChild variant="outline">
-            <Link href="/logistics/presence?tab=certificates">
-              {t("certificateReviewAttendance")}
-            </Link>
-          </Button>
-        )}
-      </div>
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)}>
-          <SectionCard
-            variant="plain"
-            footerClassName="justify-start"
-            stickyFooter
-            footer={<FormActions pending={formState.isSubmitting} state={saveState} />}
+    <form onSubmit={form.handleSubmit(onSubmit)} className="max-w-4xl">
+      <SectionCard
+        variant="plain"
+        stickyFooter
+        bodyClassName="space-y-6 pt-0"
+        footer={<FormActions pending={formState.isSubmitting} state={saveState} />}
+      >
+        <RowGroup>
+          <FieldRow
+            id="presence-certainty-window"
+            label={t("certaintyWindow")}
+            hint={t("certaintyWindowDesc")}
+            error={formState.errors.presenceCertaintyWindowMinutes?.message}
           >
-            <div className="grid items-start gap-4 sm:grid-cols-2">
-              <FormField
-                control={form.control}
-                name="presenceCertaintyWindowMinutes"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("certaintyWindow")}</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        min={15}
-                        max={10080}
-                        step={15}
-                        value={field.value}
-                        onChange={(event) => field.onChange(event.target.valueAsNumber)}
-                        onBlur={field.onBlur}
-                        name={field.name}
-                        ref={field.ref}
-                      />
-                    </FormControl>
-                    <FormDescription>{t("certaintyWindowDesc")}</FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-          </SectionCard>
-        </form>
-      </Form>
-    </>
+            <Input
+              id="presence-certainty-window"
+              type="number"
+              min={15}
+              max={10080}
+              step={15}
+              className="w-24"
+              aria-describedby="presence-certainty-window-hint"
+              {...form.register("presenceCertaintyWindowMinutes", { valueAsNumber: true })}
+            />
+          </FieldRow>
+        </RowGroup>
+        <div className="flex flex-wrap items-center gap-2">
+          <AttendanceEvidenceExports />
+          {canReview && (
+            <Button asChild variant="outline">
+              <Link href="/logistics/presence?tab=certificates">
+                {t("certificateReviewAttendance")}
+              </Link>
+            </Button>
+          )}
+        </div>
+      </SectionCard>
+    </form>
   );
 }

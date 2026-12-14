@@ -29,8 +29,15 @@ vi.mock("./event-config-context", () => ({
   EventConfigProvider: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("./event-tab", () => ({ EventTab: () => <div data-testid="event-form" /> }));
-vi.mock("@/app/(app)/settings/event/project-form-section", () => ({
-  ProjectFormSection: () => null,
+vi.mock("./projects-tab", () => ({
+  ProjectsTab: ({ initialView }: { initialView?: string }) => (
+    <div data-testid="projects" data-view={initialView} />
+  ),
+}));
+vi.mock("./certificates-tab", () => ({
+  CertificatesTab: ({ initialView }: { initialView?: string }) => (
+    <div data-testid="certificates" data-view={initialView} />
+  ),
 }));
 vi.mock("./venue-tab", () => ({
   VenueTab: ({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) => (
@@ -38,12 +45,9 @@ vi.mock("./venue-tab", () => ({
   ),
 }));
 vi.mock("./wallet-tab", () => ({ WalletTab: () => <div data-testid="wallet-form" /> }));
-vi.mock("./presence-tab", () => ({ PresenceTab: () => null }));
 vi.mock("./invites-tab", () => ({ InvitesTab: () => null }));
-vi.mock("./live-activities-tab", () => ({ LiveActivitiesTab: () => null }));
 vi.mock("./notifications-tab", () => ({ NotificationsTab: () => null }));
 vi.mock("./reset-judging-data-tab", () => ({ ResetJudgingDataTab: () => null }));
-vi.mock("@/app/(app)/settings/event/judging-window-tab", () => ({ JudgingWindowTab: () => null }));
 
 const confirmSpy = vi.fn();
 const register = () => () => {};
@@ -90,12 +94,11 @@ describe("EventSettingsPage", () => {
     expect(links()).toEqual([
       "/settings/event?tab=event",
       "/settings/event?tab=dates",
+      "/settings/event?tab=notifications",
       "/settings/event?tab=editions",
       "/settings/event?tab=onboarding",
       "/settings/event?tab=projects",
       "/settings/event?tab=wallet",
-      "/settings/event?tab=notifications",
-      "/settings/event?tab=liveActivities",
     ]);
     expect(container.querySelector("[data-testid]")).toBeNull();
   });
@@ -111,7 +114,7 @@ describe("EventSettingsPage", () => {
     search = "tab=venue";
     await render();
     expect(container.querySelector("[data-testid=venue-form]")).toBeNull();
-    expect(links()).toHaveLength(8);
+    expect(links()).toHaveLength(7);
     expect(replace).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
   });
@@ -213,6 +216,18 @@ describe("EventSettingsPage", () => {
       expect(await clickBack()).toBe(1);
       expect(confirmSpy).not.toHaveBeenCalled();
     });
+  });
+
+  it.each([
+    ["projectForm", "projects:edit", "projects", "form"],
+    ["presence", "presence:manage", "certificates", "presence"],
+  ])("opens the saved ?tab=%s link on its view", async (tab, cap, testId, view) => {
+    caps = new Set([cap]);
+    search = `tab=${tab}`;
+    await render();
+    expect(container.querySelector(`[data-testid=${testId}]`)?.getAttribute("data-view")).toBe(
+      view,
+    );
   });
 
   it("gives the back link a back label and no duplicate title", async () => {

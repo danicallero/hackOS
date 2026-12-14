@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { CertificateTypesManager } from "@/components/certificates/certificate-types-manager";
@@ -30,6 +30,8 @@ import { apiErrorText } from "@/lib/api-error-text";
 import type { CertificateSettings } from "@/lib/certificates";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
+import { useUrlTab } from "@/lib/url-tab";
+import { PresenceTab } from "./presence-tab";
 
 const schema = (t: Translate) =>
   z
@@ -76,10 +78,31 @@ const fromSettings = (settings: CertificateSettings): Values => ({
   issuerTaxId: settings.issuerTaxId ?? "",
 });
 
-/** #1083: the certificate policy has one capability and one category Save. */
-export function CertificatesTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
+const VIEWS = ["issued", "types", "policy", "presence"] as const;
+
+/**
+ * Certificates and the presence policy that decides their hours (H24, #1083):
+ * one capability; each view with a form keeps its own save.
+ */
+export function CertificatesTab({
+  onDirtyChange,
+  initialView = "issued",
+}: {
+  onDirtyChange: (dirty: boolean) => void;
+  initialView?: (typeof VIEWS)[number];
+}) {
   const { t } = useLocale();
-  const [view, setView] = useState("issued");
+  const { tab: view, setTab: setView } = useUrlTab({
+    values: VIEWS,
+    defaultValue: initialView,
+    param: "view",
+  });
+  const [policyDirty, setPolicyDirty] = useState(false);
+  const [presenceDirty, setPresenceDirty] = useState(false);
+  const dirty = policyDirty || presenceDirty;
+  useEffect(() => {
+    onDirtyChange(dirty);
+  }, [dirty, onDirtyChange]);
   const resource = useServerResource(["certificate-settings"], () =>
     api.get<CertificateSettings>("/api/certificates/settings"),
   );
@@ -102,6 +125,7 @@ export function CertificatesTab({ onDirtyChange }: { onDirtyChange: (dirty: bool
         <TabsTrigger value="issued">{t("certificateIssuedRegister")}</TabsTrigger>
         <TabsTrigger value="types">{t("certificateTypes")}</TabsTrigger>
         <TabsTrigger value="policy">{t("certificatePolicy")}</TabsTrigger>
+        <TabsTrigger value="presence">{t("presencePolicyTitle")}</TabsTrigger>
       </TabBar>
       {/* Mounted while hidden so unsaved policy edits survive switching views. */}
       <TabsContent value="issued" forceMount className="data-[state=inactive]:hidden">
@@ -114,8 +138,11 @@ export function CertificatesTab({ onDirtyChange }: { onDirtyChange: (dirty: bool
         <CertificatePolicyForm
           settings={resource.data}
           onSaved={resource.mutate}
-          onDirtyChange={onDirtyChange}
+          onDirtyChange={setPolicyDirty}
         />
+      </TabsContent>
+      <TabsContent value="presence" forceMount className="data-[state=inactive]:hidden">
+        <PresenceTab onDirtyChange={setPresenceDirty} />
       </TabsContent>
     </Tabs>
   );

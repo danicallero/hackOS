@@ -8,20 +8,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { useEffect } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { FormActions } from "@/components/common/form-actions";
+import { FieldRow, RowGroup } from "@/components/common/form-rows";
 import { PasswordInput } from "@/components/common/password-input";
 import { SectionCard } from "@/components/common/section-card";
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
 import { api } from "@/lib/api";
@@ -31,6 +23,7 @@ import { type Translate, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import type { EventConfig } from "@/lib/types";
 import { EventConfigLoadState, useEventConfig } from "./event-config-context";
+import { SettingsSection } from "./settings-section";
 
 const createSchema = (t: Translate) =>
   z.object({
@@ -45,6 +38,11 @@ const createSchema = (t: Translate) =>
   });
 
 type Values = z.infer<ReturnType<typeof createSchema>>;
+
+const COORDINATES = [
+  { name: "venueLatitude", id: "venue-latitude", labelKey: "venueLatitudeLabel", axis: "lat" },
+  { name: "venueLongitude", id: "venue-longitude", labelKey: "venueLongitudeLabel", axis: "lon" },
+] as const;
 
 function fromConfig(cfg: EventConfig): Values {
   return {
@@ -69,7 +67,7 @@ function VenuePreview({
   const hasPin = lat !== null && lon !== null;
 
   return (
-    <div className="rounded-lg border p-4">
+    <div className="rounded-surface border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-2">
           <MapPinIcon aria-hidden="true" className="text-muted-foreground mt-0.5 size-4 shrink-0" />
@@ -184,106 +182,83 @@ export function VenueTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =>
   const previewLon = venueLongitude.trim() ? parseCoordinate(venueLongitude, "lon") : null;
 
   return (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)}>
-        <SectionCard variant="plain" footerClassName="justify-start">
-          <FormField
-            control={form.control}
-            name="venueName"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t("venueNameLabel")}</FormLabel>
-                <FormControl>
-                  <Input {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <div className="grid items-start gap-4 sm:grid-cols-2">
-            <FormField
-              control={form.control}
-              name="venueLatitude"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("venueLatitudeLabel")}</FormLabel>
-                  <FormControl>
-                    <Input
-                      {...field}
-                      onChange={(event) => handleCoordinateInput(event.target.value, field)}
-                      onBlur={() => {
-                        normalizeCoordinateField("venueLatitude", "lat");
-                        field.onBlur();
-                      }}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="venueLongitude"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("venueLongitudeLabel")}</FormLabel>
-                  <FormControl>
-                    <Input
-                      {...field}
-                      onChange={(event) => handleCoordinateInput(event.target.value, field)}
-                      onBlur={() => {
-                        normalizeCoordinateField("venueLongitude", "lon");
-                        field.onBlur();
-                      }}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+    <form onSubmit={form.handleSubmit(onSubmit)} className="max-w-4xl">
+      <SectionCard
+        variant="plain"
+        stickyFooter
+        bodyClassName="space-y-6 pt-0"
+        footer={<FormActions pending={formState.isSubmitting} state={saveState} />}
+      >
+        <SettingsSection title={t("locationLabel")}>
+          <div className="min-w-0 space-y-2">
+            <RowGroup>
+              <FieldRow
+                id="venue-name"
+                label={t("venueNameLabel")}
+                error={formState.errors.venueName?.message}
+              >
+                <Input id="venue-name" className="w-full" {...form.register("venueName")} />
+              </FieldRow>
+              {COORDINATES.map(({ name, id, labelKey, axis }) => (
+                <FieldRow
+                  key={name}
+                  id={id}
+                  label={t(labelKey)}
+                  error={formState.errors[name]?.message}
+                >
+                  <Controller
+                    control={control}
+                    name={name}
+                    render={({ field }) => (
+                      <Input
+                        {...field}
+                        id={id}
+                        className="w-full"
+                        onChange={(event) => handleCoordinateInput(event.target.value, field)}
+                        onBlur={() => {
+                          normalizeCoordinateField(name, axis);
+                          field.onBlur();
+                        }}
+                      />
+                    )}
+                  />
+                </FieldRow>
+              ))}
+            </RowGroup>
+            <p className="px-4 text-muted-foreground text-sm">{t("coordsFormatsHint")}</p>
+            <VenuePreview
+              name={(values.venueName ?? "").trim()}
+              lat={previewLat}
+              lon={previewLon}
             />
           </div>
-          <p className="text-muted-foreground text-sm">{t("coordsFormatsHint")}</p>
-          <VenuePreview name={(values.venueName ?? "").trim()} lat={previewLat} lon={previewLon} />
-        </SectionCard>
-        <SectionCard
-          variant="plain"
-          footerClassName="justify-start"
-          className="mt-6"
-          title={t("venueWifiSectionTitle")}
-          stickyFooter
-          footer={<FormActions pending={formState.isSubmitting} state={saveState} />}
-        >
-          <div className="grid items-start gap-4 sm:grid-cols-2">
-            <FormField
-              control={form.control}
-              name="wifiSsid"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("networkNameLabel")}</FormLabel>
-                  <FormControl>
-                    <Input {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="wifiPassword"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("password")}</FormLabel>
-                  <FormControl>
-                    <PasswordInput {...field} />
-                  </FormControl>
-                  <FormDescription>{t("venueWifiVisibilityWarning")}</FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </div>
-        </SectionCard>
-      </form>
-    </Form>
+        </SettingsSection>
+        <SettingsSection title={t("venueWifiSectionTitle")}>
+          <RowGroup>
+            <FieldRow
+              id="wifi-ssid"
+              label={t("networkNameLabel")}
+              error={formState.errors.wifiSsid?.message}
+            >
+              <Input id="wifi-ssid" className="w-full" {...form.register("wifiSsid")} />
+            </FieldRow>
+            <FieldRow
+              id="wifi-password"
+              label={t("password")}
+              hint={t("venueWifiVisibilityWarning")}
+              error={formState.errors.wifiPassword?.message}
+            >
+              <div className="w-full">
+                <PasswordInput
+                  id="wifi-password"
+                  aria-describedby="wifi-password-hint"
+                  {...form.register("wifiPassword")}
+                />
+              </div>
+            </FieldRow>
+          </RowGroup>
+        </SettingsSection>
+      </SectionCard>
+    </form>
   );
 }

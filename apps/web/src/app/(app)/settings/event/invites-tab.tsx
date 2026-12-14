@@ -10,12 +10,11 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import { FormActions } from "@/components/common/form-actions";
+import { RowGroup, SwitchRow } from "@/components/common/form-rows";
 import { SectionCard } from "@/components/common/section-card";
-import { Form, FormControl, FormField, FormItem, FormLabel } from "@/components/ui/form";
-import { Switch } from "@/components/ui/switch";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -23,6 +22,7 @@ import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import type { EventConfig } from "@/lib/types";
 import { EventConfigLoadState, useEventConfig } from "./event-config-context";
+import { SettingsSection } from "./settings-section";
 
 const schema = z.object({
   requireSponsorShirtSize: z.boolean(),
@@ -32,6 +32,23 @@ const schema = z.object({
 });
 
 type Values = z.infer<typeof schema>;
+
+const GROUPS = [
+  {
+    titleKey: "invitesSponsorsGroup",
+    fields: [
+      { name: "requireSponsorShirtSize", labelKey: "requireSponsorShirtSizeLabel" },
+      { name: "requireSponsorDietary", labelKey: "requireSponsorDietaryLabel" },
+    ],
+  },
+  {
+    titleKey: "invitesStaffGroup",
+    fields: [
+      { name: "requireStaffShirtSize", labelKey: "requireStaffShirtSizeLabel" },
+      { name: "requireStaffDietary", labelKey: "requireStaffDietaryLabel" },
+    ],
+  },
+] as const;
 
 function fromConfig(cfg: EventConfig): Values {
   return {
@@ -85,84 +102,35 @@ export function InvitesTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) 
   }
 
   return (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)}>
-        <SectionCard
-          variant="plain"
-          footerClassName="justify-start"
-          stickyFooter
-          footer={<FormActions pending={formState.isSubmitting} state={saveState} />}
-        >
-          <h3 className="type-subheading text-balance">{t("invitesSponsorsGroup")}</h3>
-          <FormField
-            control={form.control}
-            name="requireSponsorShirtSize"
-            render={({ field }) => (
-              <FormItem>
-                <div className="flex items-center justify-between gap-4 py-3">
-                  <div>
-                    <FormLabel className="font-normal">
-                      {t("requireSponsorShirtSizeLabel")}
-                    </FormLabel>
-                  </div>
-                  <FormControl>
-                    <Switch checked={field.value} onCheckedChange={field.onChange} />
-                  </FormControl>
-                </div>
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="requireSponsorDietary"
-            render={({ field }) => (
-              <FormItem>
-                <div className="flex items-center justify-between gap-4 py-3">
-                  <div>
-                    <FormLabel className="font-normal">{t("requireSponsorDietaryLabel")}</FormLabel>
-                  </div>
-                  <FormControl>
-                    <Switch checked={field.value} onCheckedChange={field.onChange} />
-                  </FormControl>
-                </div>
-              </FormItem>
-            )}
-          />
-          <h3 className="type-subheading border-t pt-4 text-balance">{t("invitesStaffGroup")}</h3>
-          <FormField
-            control={form.control}
-            name="requireStaffShirtSize"
-            render={({ field }) => (
-              <FormItem>
-                <div className="flex items-center justify-between gap-4 py-3">
-                  <div>
-                    <FormLabel className="font-normal">{t("requireStaffShirtSizeLabel")}</FormLabel>
-                  </div>
-                  <FormControl>
-                    <Switch checked={field.value} onCheckedChange={field.onChange} />
-                  </FormControl>
-                </div>
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="requireStaffDietary"
-            render={({ field }) => (
-              <FormItem>
-                <div className="flex items-center justify-between gap-4 py-3">
-                  <div>
-                    <FormLabel className="font-normal">{t("requireStaffDietaryLabel")}</FormLabel>
-                  </div>
-                  <FormControl>
-                    <Switch checked={field.value} onCheckedChange={field.onChange} />
-                  </FormControl>
-                </div>
-              </FormItem>
-            )}
-          />
-        </SectionCard>
-      </form>
-    </Form>
+    <form onSubmit={form.handleSubmit(onSubmit)} className="max-w-4xl">
+      <SectionCard
+        variant="plain"
+        stickyFooter
+        bodyClassName="space-y-6 pt-0"
+        footer={<FormActions pending={formState.isSubmitting} state={saveState} />}
+      >
+        {GROUPS.map(({ titleKey, fields }) => (
+          <SettingsSection key={titleKey} title={t(titleKey)}>
+            <RowGroup>
+              {fields.map(({ name, labelKey }) => (
+                <Controller
+                  key={name}
+                  control={form.control}
+                  name={name}
+                  render={({ field }) => (
+                    <SwitchRow
+                      id={name}
+                      label={t(labelKey)}
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  )}
+                />
+              ))}
+            </RowGroup>
+          </SettingsSection>
+        ))}
+      </SectionCard>
+    </form>
   );
 }

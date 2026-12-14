@@ -3,16 +3,21 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
+import { getQueueSettings, updateQueueSettings } from "@/lib/queue";
 import { resetServerStateForTests } from "@/lib/server-state";
+import { toast } from "@/lib/toast";
 import { NotificationsTab } from "./notifications-tab";
 
-// H45, H51: the automatic schedule reminder's switch and lead are event
-// settings sharing the category's one save (R011).
+// H34, H38, H45, H51: reminders and judging alerts share the Notifications
+// section's one save, each gated by its own capability (H8, R011).
 
 vi.mock("@/lib/api", () => ({
   api: { get: vi.fn(), put: vi.fn() },
   ApiError: class ApiError extends Error {},
 }));
+let caps = new Set<string>();
+vi.mock("@/lib/session", () => ({ useCan: (cap: string) => caps.has(cap) }));
+vi.mock("@/lib/queue", () => ({ getQueueSettings: vi.fn(), updateQueueSettings: vi.fn() }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const t = (key: string, values?: Record<string, string | number>) =>
   values ? Object.entries(values).reduce((s, [k, v]) => s.replace(`{${k}}`, String(v)), key) : key;
@@ -35,6 +40,16 @@ const settings = (over: Record<string, unknown> = {}) => ({
   scheduleReminderLeadCustom: false,
   ...over,
 });
+
+const queueSettings = {
+  id: 1,
+  handoff_buffer_minutes: 5,
+  schedule_start_at: null,
+  schedule_end_at: null,
+  pre_call_notification_eta_minutes: 10,
+  called_too_long_threshold_minutes: 10,
+  requeue_prompt_default: "ask" as const,
+};
 
 let container: HTMLDivElement;
 let root: Root;
@@ -62,7 +77,16 @@ beforeEach(() => {
   document.body.append(container);
   root = createRoot(container);
   onDirtyChange = vi.fn<(dirty: boolean) => void>();
-  vi.mocked(api.get).mockImplementation(() => Promise.resolve(settings()));
+  caps = new Set(["event:manage"]);
+  vi.mocked(getQueueSettings).mockResolvedValue(queueSettings);
+  vi.mocked(updateQueueSettings).mockImplementation(async (body) => ({
+    ...queueSettings,
+    pre_call_notification_eta_minutes: body.preCallNotificationEtaMinutes ?? 10,
+    called_too_long_threshold_minutes: body.calledTooLongThresholdMinutes ?? 10,
+  }));
+  vi.mocked(api.get).mockImplementation((path: string) =>
+    path === "/api/notifications/automation" ? Promise.resolve(settings()) : new Promise(() => {}),
+  );
   vi.mocked(api.put).mockImplementation((_path: string, body: unknown) => {
     const b = body as { scheduleRemindersEnabled: boolean; scheduleReminderLeadMinutes?: number };
     return Promise.resolve(
@@ -80,6 +104,7 @@ afterEach(() => {
   container.remove();
   vi.mocked(api.put).mockReset();
   vi.mocked(api.get).mockReset();
+  vi.mocked(updateQueueSettings).mockReset();
 });
 
 describe("NotificationsTab", () => {
@@ -144,10 +169,69 @@ describe("NotificationsTab", () => {
   });
 });
 
+describe("judging alerts", () => {
+  const field = (id: string) => container.querySelector<HTMLInputElement>(`#${id}`);
+
+  const retype = async (id: string, value: string) => {
+    const input = field(id) as HTMLInputElement;
+    await act(async () => userEvent.clear(input));
+    await act(async () => userEvent.type(input, value));
+  };
+
+  it("shows only the judging alerts to a queue administrator and saves both minutes", async () => {
+    caps = new Set(["queue:admin"]);
+    await render();
+    expect(api.get).not.toHaveBeenCalled();
+    expect(container.querySelector("#schedule-reminders-enabled")).toBeNull();
+    expect(field("judging-pre-call")?.value).toBe("10");
+
+    await retype("judging-pre-call", "20");
+    await retype("judging-called-too-long", "25");
+    await act(async () => userEvent.click(button("saveChanges")));
+    expect(updateQueueSettings).toHaveBeenCalledWith({
+      preCallNotificationEtaMinutes: 20,
+      calledTooLongThresholdMinutes: 25,
+    });
+  });
+
+  it("blocks an out-of-range value", async () => {
+    caps = new Set(["queue:admin"]);
+    await render();
+    await retype("judging-called-too-long", "0");
+    expect(container.textContent).toContain("timingRangeError");
+    expect(button("saveChanges").disabled).toBe(true);
+  });
+
+  it("writes only the edited parts and keeps the one that failed unsaved", async () => {
+    caps = new Set(["event:manage", "queue:admin"]);
+    vi.mocked(updateQueueSettings).mockRejectedValue(new Error("boom"));
+    await render();
+    await act(async () =>
+      userEvent.click(container.querySelector("#schedule-reminders-enabled") as Element),
+    );
+    await retype("judging-pre-call", "20");
+    await act(async () => userEvent.click(button("saveChanges")));
+    expect(api.put).toHaveBeenCalledTimes(1);
+    expect(updateQueueSettings).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalledWith("couldNotSaveJudgingAlerts", "judgingAlertsTitle");
+    expect(container.textContent).toContain("saveStateError");
+    expect(field("judging-pre-call")?.value).toBe("20");
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+
+    vi.mocked(updateQueueSettings).mockResolvedValue({
+      ...queueSettings,
+      pre_call_notification_eta_minutes: 20,
+    });
+    await act(async () => userEvent.click(button("saveChanges")));
+    expect(api.put).toHaveBeenCalledTimes(1);
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+  });
+});
+
 it("reuses the settled read across a screen remount (#1503)", async () => {
   await render();
   act(() => root.unmount());
   root = createRoot(container);
   await render();
-  expect(vi.mocked(api.get)).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(api.get)).toHaveBeenCalledTimes(2);
 });

@@ -5,19 +5,12 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import { FormActions } from "@/components/common/form-actions";
+import { FieldRow, RowGroup, SwitchRow } from "@/components/common/form-rows";
 import { SectionCard } from "@/components/common/section-card";
 import { TimezonePicker } from "@/components/common/timezone-picker";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -26,7 +19,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -67,6 +59,29 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback
 const audienceChange = (onChange: (value: string) => void) => (value: string) => {
   if (value) onChange(value);
 };
+
+const AUDIENCES = [
+  {
+    name: "projectDraftVisibility",
+    id: "project-draft-visibility",
+    labelKey: "projectDraftVisibilityLabel",
+    options: [
+      ["team_only", "projectAudienceTeam"],
+      ["attendees", "projectAudienceAttendees"],
+      ["public", "projectAudiencePublic"],
+    ],
+  },
+  {
+    name: "projectGalleryAudience",
+    id: "project-gallery-audience",
+    labelKey: "projectGalleryAudienceLabel",
+    options: [
+      ["staff", "projectAudienceStaff"],
+      ["attendees", "projectAudienceAttendees"],
+      ["public", "projectAudiencePublic"],
+    ],
+  },
+] as const;
 
 function fromConfig(cfg: EventConfig): Values {
   return {
@@ -158,138 +173,99 @@ export function EventTab({
   }
 
   return (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)}>
-        <SectionCard
-          variant="plain"
-          footerClassName="justify-start"
-          stickyFooter
-          footer={<FormActions pending={formState.isSubmitting} state={saveState} />}
-        >
-          {view === "general" && (
-            <div className="space-y-(--space-within-section)">
-              <div className="grid items-start gap-4 sm:grid-cols-2">
-                <FormField
-                  control={form.control}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t("name")}</FormLabel>
-                      <FormControl>
-                        <Input {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
+    <form onSubmit={form.handleSubmit(onSubmit)} className="max-w-4xl">
+      <SectionCard
+        variant="plain"
+        stickyFooter
+        bodyClassName="pt-0"
+        footer={<FormActions pending={formState.isSubmitting} state={saveState} />}
+      >
+        {view === "general" && (
+          <RowGroup>
+            <FieldRow id="event-name" label={t("name")} error={formState.errors.name?.message}>
+              <Input id="event-name" className="w-full" {...form.register("name")} />
+            </FieldRow>
+            <FieldRow
+              id="event-tagline"
+              label={t("taglineLabel")}
+              error={formState.errors.tagline?.message}
+            >
+              <Input id="event-tagline" className="w-full" {...form.register("tagline")} />
+            </FieldRow>
+            <Controller
+              control={form.control}
+              name="timezone"
+              render={({ field, fieldState }) => (
+                <FieldRow
+                  id="event-timezone"
+                  label={t("timezoneLabel")}
+                  error={fieldState.error?.message}
+                >
+                  <TimezonePicker
+                    id="event-timezone"
+                    className="w-full"
+                    value={field.value}
+                    onChange={field.onChange}
+                  />
+                </FieldRow>
+              )}
+            />
+          </RowGroup>
+        )}
+        {view === "participants" && (
+          <RowGroup>
+            {AUDIENCES.map(({ name, id, labelKey, options }) => (
+              <Controller
+                key={name}
+                control={form.control}
+                name={name}
+                render={({ field }) => (
+                  <FieldRow id={id} label={t(labelKey)}>
+                    <Select value={field.value} onValueChange={audienceChange(field.onChange)}>
+                      <SelectTrigger id={id} className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {options.map(([value, key]) => (
+                          <SelectItem key={value} value={value}>
+                            {t(key)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FieldRow>
+                )}
+              />
+            ))}
+            <FieldRow
+              id="project-max-team-size"
+              label={t("projectMaxTeamSize")}
+              error={formState.errors.projectMaxTeamSize?.message}
+            >
+              <Input
+                id="project-max-team-size"
+                type="number"
+                min={1}
+                max={100}
+                className="w-24"
+                {...form.register("projectMaxTeamSize")}
+              />
+            </FieldRow>
+            <Controller
+              control={form.control}
+              name="projectGithubRequired"
+              render={({ field }) => (
+                <SwitchRow
+                  id="project-github-required"
+                  label={t("projectGithubRequired")}
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
                 />
-                <FormField
-                  control={form.control}
-                  name="tagline"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t("taglineLabel")}</FormLabel>
-                      <FormControl>
-                        <Input {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="timezone"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t("timezoneLabel")}</FormLabel>
-                      <FormControl>
-                        <TimezonePicker value={field.value} onChange={field.onChange} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-            </div>
-          )}
-          {view === "participants" && (
-            <div className="space-y-(--space-within-section)">
-              <div className="grid items-start gap-4 sm:grid-cols-2">
-                <FormField
-                  control={form.control}
-                  name="projectDraftVisibility"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t("projectDraftVisibilityLabel")}</FormLabel>
-                      <Select value={field.value} onValueChange={audienceChange(field.onChange)}>
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="team_only">{t("projectAudienceTeam")}</SelectItem>
-                          <SelectItem value="attendees">{t("projectAudienceAttendees")}</SelectItem>
-                          <SelectItem value="public">{t("projectAudiencePublic")}</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="projectGalleryAudience"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t("projectGalleryAudienceLabel")}</FormLabel>
-                      <Select value={field.value} onValueChange={audienceChange(field.onChange)}>
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="staff">{t("projectAudienceStaff")}</SelectItem>
-                          <SelectItem value="attendees">{t("projectAudienceAttendees")}</SelectItem>
-                          <SelectItem value="public">{t("projectAudiencePublic")}</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="projectMaxTeamSize"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t("projectMaxTeamSize")}</FormLabel>
-                      <FormControl>
-                        <Input type="number" min={1} max={100} {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="projectGithubRequired"
-                  render={({ field }) => (
-                    <FormItem>
-                      <div className="flex items-center justify-between gap-4 py-3">
-                        <FormLabel className="font-normal">{t("projectGithubRequired")}</FormLabel>
-                        <FormControl>
-                          <Switch checked={field.value} onCheckedChange={field.onChange} />
-                        </FormControl>
-                      </div>
-                    </FormItem>
-                  )}
-                />
-              </div>
-            </div>
-          )}
-        </SectionCard>
-      </form>
-    </Form>
+              )}
+            />
+          </RowGroup>
+        )}
+      </SectionCard>
+    </form>
   );
 }
