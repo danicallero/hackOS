@@ -17,8 +17,8 @@ import { SHARE_NEXT_HEADER, SHARE_PATH_HEADER } from "@/lib/share-headers";
  * nothing private can leak into it.
  */
 export interface ShareCard {
-  /** Shown beside the mark; null when the headline is the event itself. */
-  event: string | null;
+  /** Names the link in its tags; the image draws the event lockup instead. */
+  event: string;
   headline: string;
   detail: string | null;
 }
@@ -129,9 +129,10 @@ export async function getShareCard(
     const event = await api.get<PublicEvent>("/api/public/event", PUBLIC_READ);
     const name = event.name?.trim() || PRODUCT;
     if (destination.kind === "home") {
-      const detail = [eventDates(event, language), event.venueName].filter(Boolean).join("\n");
+      // The lockup already names the event, so its own card leads with the dates.
+      const dates = eventDates(event, language);
       return {
-        card: { event: null, headline: name, detail: detail || null },
+        card: { event: name, headline: dates ?? name, detail: event.venueName },
         available: true,
       };
     }
@@ -145,7 +146,7 @@ export async function getShareCard(
     return { card: { event: name, ...content }, available: true };
   } catch (error) {
     console.error("[share-card] public data unavailable", error);
-    return { card: { event: null, headline: PRODUCT, detail: null }, available: false };
+    return { card: { event: PRODUCT, headline: PRODUCT, detail: null }, available: false };
   }
 }
 
@@ -171,14 +172,17 @@ export async function shareMetadata(destination?: Destination): Promise<Metadata
     destinationOf(request.get(SHARE_PATH_HEADER) ?? "/", request.get(SHARE_NEXT_HEADER));
   const language = await shareLanguage();
   const { card } = await getShareCard(language, target);
-  const title = card.event ? `${card.event}: ${card.headline}` : card.headline;
-  const description = card.detail?.replaceAll("\n", ", ") || undefined;
+  const isEvent = target.kind === "home" || card.headline === card.event;
+  const title = isEvent ? card.event : `${card.event}: ${card.headline}`;
+  const facts =
+    isEvent && card.headline !== card.event ? [card.headline, card.detail] : [card.detail];
+  const description = facts.filter(Boolean).join(", ") || undefined;
   const image = shareImagePath(card, language, target);
   return {
     description,
     openGraph: {
       type: "website",
-      siteName: card.event ?? card.headline,
+      siteName: card.event,
       title,
       description,
       images: [{ url: image, width: 1200, height: 630, alt: title }],

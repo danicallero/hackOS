@@ -23,11 +23,13 @@ export const BRAND_ARTWORK: BrandArtwork | null = {
 };
 
 /**
- * The link share card (app/og): the mark, and TrueType copies of the display
- * face because the image renderer cannot read woff2.
+ * The link share card (app/og): the event lockup, the mark drawn oversized, and
+ * TrueType copies of the display face because the image renderer cannot read woff2.
  */
 export const BRAND_SHARE = {
-  mark: "/icons/brand-mark.svg",
+  lockup: { src: "/brand/hackudc-lockup.svg", width: 2004.75, height: 306.68 },
+  /** `towerAxis` is the lighthouse's centre as a fraction of the width: it sits on the card's edge. */
+  mark: { src: "/icons/brand-mark.svg", width: 431.4, height: 378, towerAxis: 0.5 },
   fonts: [
     { src: "/fonts/hackudc-2027/arvo-regular.ttf", weight: 400 },
     { src: "/fonts/hackudc-2027/arvo-bold.ttf", weight: 700 },

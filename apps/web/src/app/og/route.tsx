@@ -9,13 +9,16 @@ import { decodeDestination } from "@/lib/share-destination";
 const WIDTH = 1200;
 const HEIGHT = 630;
 const MARGIN = 72;
-const TEXT_WIDTH = 780;
+const TEXT_WIDTH = 700;
+const LOCKUP_HEIGHT = 80;
+const { lockup, mark: brandMark } = BRAND_SHARE;
+const LOCKUP_WIDTH = Math.round((LOCKUP_HEIGHT * lockup.width) / lockup.height);
 /**
- * The large mark enters from the right at full height: its top and bottom
- * strokes (the edges of its 431.4 x 378 box) run along the card's edges.
+ * The large mark enters from the right at full height, so its top and bottom
+ * strokes run along the card's edges, until half of its lighthouse shows.
  */
-const WATERMARK_LEFT = 868;
-const WATERMARK_WIDTH = Math.round((HEIGHT * 431.4) / 378);
+const WATERMARK_WIDTH = Math.round((HEIGHT * brandMark.width) / brandMark.height);
+const WATERMARK_LEFT = Math.round(WIDTH - WATERMARK_WIDTH * brandMark.towerAxis);
 
 /** Statically rooted in public/, so the build does not trace the whole project. */
 const publicFile = (file: string) => readFile(path.join(process.cwd(), "public", file));
@@ -31,14 +34,10 @@ async function palette() {
   return { ink: token("ink"), sky: token("blue"), paper: token("cream") };
 }
 
-/** The mark recolored, as the web does (components/common/brand.tsx). */
-async function marks(ink: string, sky: string) {
-  const svg = String(await publicFile(BRAND_SHARE.mark));
-  const tinted = (color: string) =>
-    `data:image/svg+xml;base64,${Buffer.from(
-      svg.replace(/fill:\s*#[0-9a-fA-F]+/g, `fill:${color}`),
-    ).toString("base64")}`;
-  return { ink: tinted(ink), sky: tinted(sky) };
+/** Brand SVGs recolored from the palette, as the web does (components/common/brand.tsx). */
+async function tinted(file: string, color: string) {
+  const svg = String(await publicFile(file)).replace(/fill:\s*#[0-9a-fA-F]+/g, `fill:${color}`);
+  return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
 }
 
 /** Sizes are picked by length so long names stay whole and short ones fill the card. */
@@ -50,11 +49,11 @@ function headlineSize(headline: string): number {
 function Card({
   card,
   colors,
-  mark,
+  art,
 }: {
   card: ShareCard;
   colors: Awaited<ReturnType<typeof palette>>;
-  mark: Awaited<ReturnType<typeof marks>>;
+  art: { lockup: string; watermark: string };
 }) {
   return (
     <div
@@ -73,7 +72,7 @@ function Card({
       <img
         alt=""
         height={HEIGHT}
-        src={mark.sky}
+        src={art.watermark}
         style={{ left: WATERMARK_LEFT, position: "absolute", top: 0 }}
         width={WATERMARK_WIDTH}
       />
@@ -89,15 +88,8 @@ function Card({
           width: TEXT_WIDTH,
         }}
       >
-        <div style={{ alignItems: "center", display: "flex", gap: 24 }}>
-          {/* biome-ignore lint/performance/noImgElement: next/og requires a native image element. */}
-          <img alt="" height={80} src={mark.ink} width={91} />
-          {card.event && (
-            <div style={{ display: "block", fontSize: 40, lineClamp: 1, maxWidth: 640 }}>
-              {card.event}
-            </div>
-          )}
-        </div>
+        {/* biome-ignore lint/performance/noImgElement: next/og requires a native image element. */}
+        <img alt="" height={LOCKUP_HEIGHT} src={art.lockup} width={LOCKUP_WIDTH} />
         <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
           <div
             style={{
@@ -138,8 +130,9 @@ export async function GET(request: Request) {
     decodeDestination(query.get("to")),
   );
   const colors = await palette();
-  const [mark, fonts] = await Promise.all([
-    marks(colors.ink, colors.sky),
+  const [lockupSrc, watermark, fonts] = await Promise.all([
+    tinted(lockup.src, colors.ink),
+    tinted(brandMark.src, colors.sky),
     Promise.all(
       BRAND_SHARE.fonts.map(async ({ src, weight }) => ({
         name: "Brand",
@@ -148,10 +141,13 @@ export async function GET(request: Request) {
       })),
     ),
   ]);
-  return new ImageResponse(<Card card={card} colors={colors} mark={mark} />, {
-    width: WIDTH,
-    height: HEIGHT,
-    fonts,
-    headers: { "Cache-Control": available ? "public, max-age=3600" : "no-store" },
-  });
+  return new ImageResponse(
+    <Card card={card} colors={colors} art={{ lockup: lockupSrc, watermark }} />,
+    {
+      width: WIDTH,
+      height: HEIGHT,
+      fonts,
+      headers: { "Cache-Control": available ? "public, max-age=3600" : "no-store" },
+    },
+  );
 }

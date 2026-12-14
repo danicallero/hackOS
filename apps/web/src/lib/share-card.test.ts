@@ -68,13 +68,14 @@ describe("share card (H11, H45)", () => {
     expect(card).toMatchObject({ headline: "Blue challenge", detail: "Acme" });
   });
 
-  it("previews the event itself with its dates and venue", async () => {
+  it("leads the event's own card with its dates and venue, titled by name", async () => {
     answer();
     const { card } = await getShareCard("es", { kind: "home" });
-    expect(card.event).toBeNull();
-    expect(card.headline).toBe("Test Hack 2030");
-    expect(card.detail).toContain("marzo");
-    expect(card.detail).toContain("Test venue");
+    expect(card.headline).toContain("marzo");
+    expect(card.detail).toBe("Test venue");
+    const metadata = await shareMetadata({ kind: "home" });
+    expect(metadata.openGraph?.title).toBe("Test Hack 2030");
+    expect(metadata.description).toContain("Test venue");
   });
 
   it("degrades to the product card, uncacheable, when the API fails", async () => {

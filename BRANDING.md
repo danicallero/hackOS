@@ -16,7 +16,7 @@ event's deployment must replace them with its own before going live.
 | Palette, typefaces | `apps/web/src/styles/theme.css`, `apps/web/public/fonts` |
 | Hexagon mark and wordmark | `apps/web/public/icons/brand-mark.svg`, `apps/web/src/components/common/brand.tsx`, mobile splash/icon assets |
 | Auth and error illustration | `apps/web/src/lib/brand-artwork.ts`, `apps/web/public/brand`, `apps/web/public/errors` |
-| Link preview card | `BRAND_SHARE` in `apps/web/src/lib/brand-artwork.ts`, `apps/web/public/icons/brand-mark.svg` |
+| Link preview card | `BRAND_SHARE` in `apps/web/src/lib/brand-artwork.ts`, `apps/web/public/icons/brand-mark.svg`, `apps/web/public/brand/hackudc-lockup.svg` |
 | Cookie notice, onboarding and share-card art | `apps/web/public/ursula-cookie.png`, `apps/web/public/onboarding` |
 | Mascot avatars | `packages/shared/src/mascot-avatars.ts`, `packages/shared/assets/avatars` |
 | Store identity: bundle/package `com.hackudc.os`, App Store ID | `apps/mobile/app.json`, `apps/mobile/eas.json` (`ascAppId`), `apps/mobile/lib/env.ts` (override `EXPO_PUBLIC_IOS_APP_STORE_ID`) |
