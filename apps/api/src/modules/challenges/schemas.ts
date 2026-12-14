@@ -11,6 +11,9 @@ const prizeSchema = z.object({
   link: z.string().url().nullish(),
 });
 
+/** Notes to the organisation; editable after reveal because they are never public. */
+const notes = z.string().max(5000);
+
 /**
  * Partial edit of the sponsor-owned surface of a challenge. `judgingPanelCriteria`
  * is the typed questionnaire the judges will fill in; it is validated against
@@ -26,6 +29,8 @@ export const updateChallengeBody = z
     criteria: z.string().nullable().optional(), // public-facing criteria text
     criteriaI18n: i18nTextSchema.nullish(), // per-language criteria
     prizes: z.array(prizeSchema).nullable().optional(),
+    observations: notes.optional(),
+    prizeObservations: notes.optional(),
     judgingPanelCriteria: questionnaireSchema.optional(),
     targetSeconds: z.number().int().min(30).max(7200).nullable().optional(), // presentation time per team
     maxInWaitingArea: z.number().int().min(0).nullable().optional(),
@@ -74,6 +79,8 @@ export const createChallengeBody = z
     criteria: z.string().nullable().optional(),
     criteriaI18n: i18nTextSchema.nullish(),
     prizes: z.array(prizeSchema).nullable().optional(),
+    observations: notes.optional(),
+    prizeObservations: notes.optional(),
     judgingPanelCriteria: questionnaireSchema.optional(),
     targetSeconds: z.number().int().min(30).max(7200).nullable().optional(), // presentation time per team
     maxInWaitingArea: z.number().int().min(0).nullable().optional(),

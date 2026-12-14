@@ -456,6 +456,7 @@ hand-roll tinted boxes), `ContextualError`,
 `AccessDenied`, `Spinner`, `SubmitButton`, `PasswordInput`,
 `QrCode`, `MultiSelect`, `TemplateFieldControl`, `FileUploadField`, `UserPicker`,
 `EntityCombobox`, `ActionGroup`, `IconButton`, `UserAvatar`,
+`SponsorSheet` (company planning sheets, `docs/sponsors.md`),
 `WritingLanguageMenu`.
 
 Trilingual writing fields use `WritingLanguageMenu` to select one locale at a

@@ -44,6 +44,8 @@ const TRACKED_FIELDS: { key: keyof VersionSnapshot; labelKey: MessageKey }[] = [
   { key: "description", labelKey: "versionFieldDescription" },
   { key: "criteria", labelKey: "versionFieldCriteria" },
   { key: "prizes", labelKey: "versionFieldPrizes" },
+  { key: "observations", labelKey: "challengeObservations" },
+  { key: "prize_observations", labelKey: "prizeObservations" },
   { key: "judging_panel_criteria", labelKey: "versionFieldJudgingPanel" },
   { key: "available_from", labelKey: "versionFieldReveal" },
 ];

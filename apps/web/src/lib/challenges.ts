@@ -21,6 +21,9 @@ export interface Challenge {
   criteria: TranslatedText | null;
   criteria_i18n: I18nText | null;
   prizes: Prize[] | null;
+  /** Notes to the organisation, never public (H71). */
+  observations?: string;
+  prize_observations?: string;
   judging_panel_criteria: Question[] | null;
   /** Presentation time per team (H39). */
   target_seconds_per_team: number | null;
@@ -37,6 +40,7 @@ export interface Challenge {
   };
   /** Owning enterprise, joined by the list endpoints. */
   enterprise_name?: string | null;
+  enterprise_id?: number;
   created_at: string;
   updated_at: string;
 }
@@ -52,6 +56,8 @@ export type SharedChallenge = Pick<
   | "criteria"
   | "criteria_i18n"
   | "prizes"
+  | "observations"
+  | "prize_observations"
 > & { enterpriseId: number; enterpriseName: string };
 
 export function visibilityTone(v: Visibility): Tone {
