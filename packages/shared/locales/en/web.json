@@ -3929,6 +3929,7 @@
   "withoutDate": "No date",
   "dateBefore": "Before: {value}",
   "dateMustFollow": "Must be after “{name}” ({date}).",
+  "submissionsCloseDuringJudging": "Judging starts earlier ({date}). Projects submitted after that don’t join the queues on their own.",
   "countdownTitle": "Countdown",
   "couldNotLoadDates": "Could not load the dates.",
   "couldNotSaveDates": "Could not save the dates.",
