@@ -629,12 +629,18 @@ live-activities settings): it is a state change, not a route, and is styled like
 
 ### Dates and times
 
-`?tab=dates` holds every event date in chronological order: application windows,
-pre-event email, doors open, hacking, judging, event end and gallery opening.
-`event:manage`, `presence:manage`, `queue:admin` and `applications:manage` each
-show their own rows; `applications:manage` alone does not open the section.
+`?tab=dates` is the event's calendar: one row per date, grouped by the day it
+falls on and ordered by time, with undated rows last. A row opens in place to
+change its date, one at a time, and moves to its new day when it closes; until
+the save it shows the previous date. `event:manage`, `presence:manage`,
+`queue:admin` and `applications:manage` each show their own rows;
+`applications:manage` alone does not open the section. Quick search finds each
+date by name, opening on its row.
 
-Doors open / common entry time, hacking start / project creation and hacking end
-/ submissions close share one field until unlinked. An empty row shows the day of
-the row above it; that day is saved only once a time or day is picked, and a
-saved date never follows later changes above it.
+The common entry time, project creation and project submissions follow the event
+start, hacking start and hacking end. Their row says so, and opening it offers
+that or a date of its own. An undated row proposes the day of the closest date
+before it; that day is saved only once a time or day is picked.
+
+All rows save together through `PATCH /api/event/dates`
+([event configuration](./event-config-wallet.md)).

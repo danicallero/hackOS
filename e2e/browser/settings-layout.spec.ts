@@ -43,6 +43,24 @@ test.beforeEach(async ({ page }) => {
       };
     if (path === "/api/exports/activities/catalog") body = { activities: [] };
     if (path === "/api/me/removal-eligibility") body = { action: "delete" };
+    if (path === "/api/event/dates")
+      body = {
+        name: "HackUDC",
+        timezone: "Europe/Madrid",
+        showStartCountdown: true,
+        eventReminder: null,
+        eventStartsAt: "2027-02-26T16:00:00.000Z",
+        eventEndsAt: "2027-02-28T17:00:00.000Z",
+        presenceAutoEntryAt: "2027-02-26T16:00:00.000Z",
+        hackingStartsAt: "2027-02-26T20:00:00.000Z",
+        hackingEndsAt: "2027-02-28T08:00:00.000Z",
+        projectDraftsOpenAt: null,
+        projectSubmissionsCloseAt: null,
+        projectGalleryOpensAt: null,
+        judgingStartsAt: null,
+        judgingEndsAt: null,
+        applications: [{ id: 1, name: "Participants", openAt: null, closeAt: null }],
+      };
     if (path === "/api/event")
       body = {
         name: "HackUDC",
@@ -244,6 +262,11 @@ for (const tab of [
       await expect(panel.getByLabel("Value", { exact: true })).toHaveValue(
         "https://example.com/schedule",
       );
+    }
+    if (tab === "dates") {
+      await panel.getByRole("button", { name: "Project submissions close" }).click();
+      await panel.getByText("Choose date and time", { exact: true }).click();
+      await expect(panel.locator("input[type=time]")).toHaveValue("09:00");
     }
     if (tab === "presence") {
       await expect(panel.getByText(webEn.certaintyWindowDesc)).toBeVisible();
