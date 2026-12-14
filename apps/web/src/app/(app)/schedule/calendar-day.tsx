@@ -7,7 +7,7 @@ import { dayInstant } from "../help-desk/schedule";
 import { type CalendarItemRange, type CalendarPiece, clusterWidths } from "./calendar-model";
 import { scheduleDayLabel } from "./schedule-model";
 
-export const HOUR_PX = 64;
+export const HOUR_PX = 56;
 
 export type DayHours = { from: number; to: number };
 

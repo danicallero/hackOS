@@ -98,7 +98,7 @@ function HourBlock({
   const { t, language } = useLocale();
   const zone = useEventTimeZone();
   const time = hourRange(entry, language, zone);
-  const place = entry.location ?? (look && look.state !== "other" ? t("sponsorRoomPending") : null);
+  const place = entry.location ?? (look?.state === "filled" ? t("sponsorRoomPending") : null);
   const name = look ? look.name : resolveScheduleText(entry as SponsorReference, language).title;
   const label = [time, look?.note, name, look?.detail, place].filter(Boolean).join(", ");
   const className = cn(

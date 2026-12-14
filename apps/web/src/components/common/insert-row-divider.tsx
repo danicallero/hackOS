@@ -21,13 +21,13 @@ export function InsertRowDivider({
 }) {
   return (
     <TableRow className={cn("group/insert border-0 hover:bg-transparent", className)}>
-      <TableCell colSpan={colSpan} className="relative h-2 border-0 p-0">
+      <TableCell colSpan={colSpan} className="relative h-0 border-0 p-0">
         <button
           type="button"
           onClick={onInsert}
           aria-label={label}
           title={label}
-          className="button-interaction absolute inset-x-0 top-1/2 flex h-[var(--control-height-tiny)] -translate-y-1/2 cursor-pointer items-center gap-1 px-3 opacity-0 transition-opacity group-hover/insert:opacity-100 focus-visible:opacity-100"
+          className="button-interaction absolute inset-x-0 top-1/2 z-10 flex h-[var(--control-height-tiny)] -translate-y-1/2 cursor-pointer items-center gap-1 px-3 opacity-0 transition-opacity group-hover/insert:opacity-100 focus-visible:opacity-100"
         >
           <span className="bg-primary text-primary-foreground flex size-[var(--control-height-tiny)] shrink-0 items-center justify-center rounded-full">
             <PlusIcon aria-hidden="true" className="size-3" />

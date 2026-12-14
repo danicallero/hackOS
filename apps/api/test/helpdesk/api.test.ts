@@ -392,27 +392,26 @@ describe("H63 helper profile detail", () => {
     });
   });
 
-  it("shows no affiliation for a hidden enterprise", async () => {
+  it("lists a company's people only once the company is published", async () => {
     const viewer = await createUserWithCapabilities(participantCaps);
     const h = await helper([], { scheduled: false, present: false });
     const { rows } = await pool.query(
-      `INSERT INTO enterprises (name, visibility, logo_url, logo_negative_url)
-       VALUES ('Hidden Co', 'hidden', 'https://example.com/a.png', 'https://example.com/b.png')
-       RETURNING id`,
+      `INSERT INTO enterprises (name, visibility) VALUES ('Unannounced', 'hidden') RETURNING id`,
     );
     await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [
       rows[0].id,
       h,
     ]);
-    const hidden = await call("GET", `/api/helpdesk/helpers/${h}`, viewer);
-    expect(hidden.json()).toMatchObject({
-      affiliation: null,
-      affiliationLogoUrl: null,
-      affiliationLogoNegativeUrl: null,
-    });
+    const listed = async () =>
+      (await call("GET", "/api/helpdesk/helpers", viewer))
+        .json()
+        .helpers.map((card: { userId: number }) => card.userId);
+    expect(await listed()).toEqual([]);
+    expect((await call("GET", `/api/helpdesk/helpers/${h}`, viewer)).statusCode).toBe(404);
     await pool.query(`UPDATE enterprises SET visibility = 'visible' WHERE id = $1`, [rows[0].id]);
-    const visible = await call("GET", `/api/helpdesk/helpers/${h}`, viewer);
-    expect(visible.json()).toMatchObject({ affiliation: "Hidden Co" });
+    expect(await listed()).toEqual([h]);
+    const shown = await call("GET", `/api/helpdesk/helpers/${h}`, viewer);
+    expect(shown.json()).toMatchObject({ affiliation: "Unannounced" });
   });
 
   it("returns the public-profile entry honoring switches, without scan consent or diary rows", async () => {

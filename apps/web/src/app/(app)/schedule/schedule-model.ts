@@ -457,26 +457,6 @@ export function filterScheduleItems(
  * that is. Returns null when no language has a title.
  */
 
-/** For each item, the most items running at any one moment of it, itself included (H48). */
-export function concurrentCounts(items: PublicScheduleItem[]): ReadonlyMap<number, number> {
-  const spans = items.map((item) => ({
-    id: item.id,
-    start: Date.parse(item.startsAt),
-    end: Date.parse(item.endsAt),
-  }));
-  return new Map(
-    spans.map((span) => {
-      const others = spans.filter((other) => other.start < span.end && other.end > span.start);
-      // The count only rises where something starts.
-      const peaks = others.map((other) => {
-        const at = Math.max(other.start, span.start);
-        return others.filter((o) => o.start <= at && o.end > at).length;
-      });
-      return [span.id, Math.max(1, ...peaks)];
-    }),
-  );
-}
-
 export const SPONSORSHIP_STATES = ["free", "held", "noActivity", "reference"] as const;
 export type SponsorshipState = (typeof SPONSORSHIP_STATES)[number];
 

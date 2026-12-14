@@ -1,40 +1,26 @@
 "use client";
 
-// Sponsor info hub (H58, H59): a structured FAQ (question/answer pairs,
-// collapsible, plus free-form text blocks) admins author for sponsor reps,
-// and a "Sponsor events" panel: the sponsor-tagged slice of the schedule
-// (deadlines, sponsor reception, etc.), shown with the same day-grouped
-// timeline the public schedule uses, extended to reveal each item's
-// responsible person(s)/contact note. A sponsor rep's own /api/public/activities
-// call already returns the entire public schedule too (H59 — sponsor is
-// additive, never a narrower view of the general program). Deliberately
-// not public (unlike /timetable) and not judge-visible (unlike challenges'
-// challenge-directory access) — see requireSponsorPortalAccess.
+// H58: where the organisation writes the FAQ that each company reads on its overview.
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
 import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
-import { EmptyState } from "@/components/common/empty-state";
-import { Markdown } from "@/components/common/markdown";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { MultilingualInput } from "@/components/common/questionnaire-builder";
-import { SectionCard } from "@/components/common/section-card";
 import { Spinner } from "@/components/common/spinner";
-import { SubmitButton } from "@/components/common/submit-button";
-import type { PublicEvent } from "@/components/public/public-types";
-import { ScheduleTimeline } from "@/components/public/schedule-timeline";
 import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
+  type FaqItem,
+  FaqItemsDisplay,
+  type SponsorFaqResponse,
+} from "@/components/common/sponsor-faq";
+import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -46,30 +32,17 @@ import {
 import { Surface } from "@/components/ui/surface";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { textForDisplay } from "@/lib/challenges";
-import { type I18nText, useLocale } from "@/lib/i18n";
+import { useLocale } from "@/lib/i18n";
 import { EMPTY_I18N } from "@/lib/i18n-text";
-import { logisticsApi, type PublicScheduleItem } from "@/lib/logistics";
-import { getPublicEvent } from "@/lib/public-content";
 import { useCan, useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
-
-type FaqItemKind = "qa" | "text";
-interface FaqItem {
-  kind: FaqItemKind;
-  heading: I18nText;
-  body: I18nText;
-}
-
-interface SponsorFaqResponse {
-  items: FaqItem[];
-}
 
 export default function SponsorFaqPage() {
   const { t } = useLocale();
   const me = useMe();
   const canManage = useCan(CAPABILITIES.SPONSORS_MANAGE);
-  const canView = canManage || Boolean(me?.isSponsorRep);
+  const isSponsorRep = Boolean(me?.isSponsorRep);
+  const router = useRouter();
 
   const [items, setItems] = useState<FaqItem[] | null>(null);
   const [draft, setDraft] = useState<FaqItem[]>([]);
@@ -91,10 +64,15 @@ export default function SponsorFaqPage() {
   }, [t]);
 
   useEffect(() => {
-    if (canView) load();
-  }, [canView, load]);
+    if (canManage) load();
+  }, [canManage, load]);
 
-  if (!canView) return <AccessDenied ask={t("sponsorFaq")} />;
+  // Sponsors read the FAQ on their company's overview; old links land there.
+  useEffect(() => {
+    if (!canManage && isSponsorRep) router.replace("/enterprises");
+  }, [canManage, isSponsorRep, router]);
+
+  if (!canManage) return isSponsorRep ? null : <AccessDenied ask={t("sponsorFaq")} />;
   if (error) return <ContextualError message={error} onRetry={load} />;
   if (items === null) return <Spinner className="size-5" />;
 
@@ -114,22 +92,21 @@ export default function SponsorFaqPage() {
 
   return (
     <PageLayout>
-      <PageHeader title={t("sponsorFaq")} />
-      {canManage && (
-        <div>
+      <PageHeader
+        title={t("sponsorFaq")}
+        secondaryActions={
           <Button type="button" variant="outline" onClick={() => setPreview(!preview)}>
             {preview ? t("editFaq") : t("viewAsSponsor")}
           </Button>
-        </div>
-      )}
+        }
+      />
       <Surface padding="default">
-        {canManage && !preview ? (
+        {!preview ? (
           <FaqItemBuilder items={draft} onChange={setDraft} onSave={save} saving={saving} />
         ) : (
-          <FaqItemsDisplay items={canManage ? draft : items} />
+          <FaqItemsDisplay items={draft} />
         )}
       </Surface>
-      <SponsorScheduleCard />
     </PageLayout>
   );
 }
@@ -156,14 +133,14 @@ function FaqItemBuilder({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="divide-y">
       {items.map((item, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: rows have no stable id, edited/reordered in place.
-        <div key={index} className="space-y-3 rounded-md border p-3">
+        <div key={index} className="space-y-3 py-6 first:pt-0">
           <div className="flex items-center justify-between gap-2">
             <Select
               value={item.kind}
-              onValueChange={(kind) => update(index, { kind: kind as FaqItemKind })}
+              onValueChange={(kind) => update(index, { kind: kind as FaqItem["kind"] })}
             >
               <SelectTrigger className="w-48" aria-label={t("kindLabel")}>
                 <SelectValue />
@@ -226,7 +203,7 @@ function FaqItemBuilder({
           />
         </div>
       ))}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 pt-6">
         <Button type="button" variant="outline" onClick={() => onChange([...items, emptyItem()])}>
           <PlusIcon aria-hidden="true" className="size-4" />
           {t("addFaqItem")}
@@ -236,90 +213,5 @@ function FaqItemBuilder({
         </SubmitButton>
       </div>
     </div>
-  );
-}
-
-function FaqItemsDisplay({ items }: { items: FaqItem[] }) {
-  const { t } = useLocale();
-  if (items.length === 0) {
-    return <p className="text-muted-foreground text-sm">{t("noSponsorFaqYet")}</p>;
-  }
-  return (
-    <div className="space-y-6">
-      {items.map((item, index) =>
-        item.kind === "text" ? (
-          // biome-ignore lint/suspicious/noArrayIndexKey: static content has no stable id.
-          <div key={index} className="space-y-1">
-            <h3 className="type-subheading">{textForDisplay(item.heading)}</h3>
-            <Markdown className="text-muted-foreground text-sm">
-              {textForDisplay(item.body)}
-            </Markdown>
-          </div>
-        ) : (
-          // biome-ignore lint/suspicious/noArrayIndexKey: static content has no stable id.
-          <Accordion key={index} type="multiple">
-            <AccordionItem value={String(index)}>
-              <AccordionTrigger>{textForDisplay(item.heading)}</AccordionTrigger>
-              <AccordionContent>
-                <Markdown>{textForDisplay(item.body)}</Markdown>
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
-        ),
-      )}
-    </div>
-  );
-}
-
-/**
- * H59: the sponsor-tagged slice of the schedule (deadlines, sponsor
- * reception, etc.) — a sponsor rep's `/api/public/activities` call already
- * returns the entire public schedule (they see everything a participant
- * does), so this filters client-side to just the items that involve
- * sponsors, and renders them with the same day-grouped timeline the public
- * `/timetable` page uses, extended to reveal each item's responsible
- * person(s)/contact note (never shown on the public timeline).
- */
-function SponsorScheduleCard() {
-  const { t } = useLocale();
-  const tRef = useRef(t);
-  useEffect(() => {
-    tRef.current = t;
-  }, [t]);
-  const [event, setEvent] = useState<PublicEvent | null>(null);
-  const [items, setItems] = useState<PublicScheduleItem[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(() => {
-    setError(null);
-    Promise.all([getPublicEvent(), logisticsApi.publicSchedule()])
-      .then(([eventData, schedule]) => {
-        setEvent(eventData);
-        setItems(schedule.items);
-      })
-      .catch((err) => {
-        const tr = tRef.current;
-        setError(apiErrorText(err, tr, tr("couldNotLoadSchedule")));
-      });
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const sponsorItems = items?.filter((item) => (item.audiences ?? []).length > 0) ?? null;
-
-  return (
-    <SectionCard title={t("whatsHappeningTitle")}>
-      {error ? (
-        <ContextualError message={error} onRetry={load} />
-      ) : sponsorItems === null || !event ? (
-        <Spinner className="size-5" />
-      ) : sponsorItems.length === 0 ? (
-        <EmptyState title={t("noSponsorScheduleItemsYet")} />
-      ) : (
-        <ScheduleTimeline items={sponsorItems} timezone={event.timezone} showResponsible />
-      )}
-    </SectionCard>
   );
 }

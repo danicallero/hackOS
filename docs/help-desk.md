@@ -106,7 +106,8 @@ payload-free `domain:helpdesk` refresh.
 ## Browsing (H63)
 
 `GET /api/helpdesk/helpers` lists published, eligible, real (non-fixture)
-helpers with categories, stated schedule, `scheduledNow`, `present` and
+helpers, leaving out people whose companies are all unpublished (their profile
+answers 404 too), with categories, stated schedule, `scheduledNow`, `present` and
 `availableNow` (actual presence; the stated schedule is advisory). Exposing `present` for published helpers is a
 deliberate H63 requirement; nobody else's presence is exposed. Browsing
 creates no diary contact and returns nothing beyond the card. Without `limit`

@@ -8,6 +8,7 @@ import Link from "next/link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
+import { FaqItemsDisplay, type SponsorFaqResponse } from "@/components/common/sponsor-faq";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -53,7 +54,7 @@ interface MerchRow {
   item: string;
 }
 
-/** The company's challenges and merchandising, with what each still needs (H73). */
+/** The company's challenges and merchandising, with what each still needs, and the FAQ (H58, H73). */
 export function EnterpriseSummaryTab({
   enterprise,
   canManage,
@@ -82,6 +83,13 @@ export function EnterpriseSummaryTab({
     domainScope(SSE_TOPICS.SPONSORS),
     [EVENTS.DOMAIN_CHANGED],
     { resourceKey: ["enterprise", enterprise.id, "summary", "merch"] },
+  );
+
+  const faq = useLiveQuery(
+    async () => (await api.get<SponsorFaqResponse>("/api/sponsor-faq")).items,
+    domainScope(SSE_TOPICS.SPONSORS),
+    [EVENTS.DOMAIN_CHANGED],
+    { resourceKey: ["sponsor-faq"], enabled: !canManage },
   );
 
   return (
@@ -147,6 +155,16 @@ export function EnterpriseSummaryTab({
           </Link>
         </Button>
       </PageSection>
+
+      {!canManage && (faq.error || faq.data?.length) ? (
+        <div className="min-w-0 lg:col-span-2">
+          <PageSection title={t("sponsorFaq")}>
+            <Records query={faq} failure={t("couldNotLoadSponsorFaq")} empty={null}>
+              {(items) => <FaqItemsDisplay items={items} />}
+            </Records>
+          </PageSection>
+        </div>
+      ) : null}
     </div>
   );
 }

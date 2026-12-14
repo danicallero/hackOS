@@ -612,7 +612,6 @@ export const WORKSPACES: Workspace[] = [
         href: "/sponsor-faq",
         icon: QuestionIcon,
         capability: CAPABILITIES.SPONSORS_MANAGE,
-        sponsorVisible: true,
       },
     ],
   },

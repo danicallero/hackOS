@@ -101,6 +101,13 @@ export const LISTED_HELPER_WHERE = `
   AND u.is_test_account = false
   AND ${eligibleSql("u.id")}`;
 
+/** H63: a company's people stay out of the directory until the company is published. Binds `u`. */
+const PUBLISHED_AFFILIATION = `(
+  NOT EXISTS (SELECT 1 FROM sponsors s JOIN enterprises e ON e.id = s.enterprise_id
+               WHERE s.user_id = u.id AND e.event_key = current_edition())
+  OR EXISTS (SELECT 1 FROM sponsors s JOIN enterprises e ON e.id = s.enterprise_id
+              WHERE s.user_id = u.id AND e.event_key = current_edition() AND e.visibility = 'visible'))`;
+
 /** Display category: sponsor > mentor > staff; binds `u`. */
 export const KIND_SQL = `
   CASE
@@ -629,7 +636,7 @@ export interface HelperFilter {
 /** H63: published helpers, available now first, then by name. */
 export async function listHelpers(filter: HelperFilter): Promise<HelperCard[]> {
   const params: unknown[] = [];
-  const where = [LISTED_HELPER_WHERE];
+  const where = [LISTED_HELPER_WHERE, PUBLISHED_AFFILIATION];
   if (filter.topicId !== undefined) {
     params.push(filter.topicId);
     where.push(
@@ -673,7 +680,7 @@ const LISTED_HELPER_SQL = `
   FROM helper_profiles hp
   JOIN users u ON u.id = hp.user_id
   LEFT JOIN user_public_profiles pp ON pp.user_id = u.id
- WHERE hp.event_key = current_edition() AND ${LISTED_HELPER_WHERE}`;
+ WHERE hp.event_key = current_edition() AND ${LISTED_HELPER_WHERE} AND ${PUBLISHED_AFFILIATION}`;
 
 /** Whether `userId` is a helper browsers can see (published, eligible, active). */
 export async function isListedHelper(db: Queryable, userId: number): Promise<boolean> {
