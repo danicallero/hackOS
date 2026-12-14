@@ -99,8 +99,7 @@ export function LibraryManager({
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 id={`library-title-${libraryId}`} className="type-subheading text-balance">
-          {t("fieldKindLibrary")}{" "}
-          <span className="text-muted-foreground text-sm tabular-nums">{items.length}</span>
+          {t("fieldKindLibrary")}
         </h3>
         <Button
           type="button"

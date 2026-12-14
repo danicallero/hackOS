@@ -549,15 +549,6 @@ export default function UsersPage() {
       <PageHeader
         className="flex-row items-center justify-between gap-2 md:items-center"
         title={t("users")}
-        state={
-          total > 0 ? (
-            <span className="text-muted-foreground text-xs tabular-nums">
-              {total === 1
-                ? t("peopleCountOne", { count: total })
-                : t("peopleCountOther", { count: total })}
-            </span>
-          ) : undefined
-        }
         description={total > users.length ? t("showingFirst", { shown: users.length }) : undefined}
         actions={<UsersActions users={filteredUsers} />}
       />

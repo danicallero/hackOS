@@ -220,13 +220,43 @@
     text-box: trim-both cap alphabetic;
   }
 
-  .heading-row > div {
+  .heading-row > div:not(.heading-pair) {
     display: flex;
     align-items: center;
   }
 
   .heading-row > div > .type-meta {
     display: block;
+  }
+
+  /* A title and the count or state beside it share one baseline; the pair is centred as a block. */
+  .heading-pair {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-related);
+  }
+
+  .heading-pair > h2 {
+    text-box: trim-both cap alphabetic;
+  }
+
+  /* The state hangs off the baseline without making the pair taller than its title. */
+  .heading-pair > div {
+    display: flex;
+    align-items: baseline;
+    margin-block: -0.375rem;
+  }
+
+  /* A control has no text baseline of its own to share. */
+  .heading-pair > div:has(> button) {
+    align-self: center;
+  }
+
+  .heading-pair > div > .type-meta {
+    display: block;
+    text-box: trim-both cap alphabetic;
   }
 
   /* Grouped app routes keep their horizontal geometry when content starts scrolling. */

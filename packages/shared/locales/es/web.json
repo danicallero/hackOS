@@ -610,7 +610,6 @@
   "couldNotRemoveJudge": "No se ha podido eliminar el juez.",
   "remove": "Quitar",
   "noJudgesAssigned": "Ningún juez asignado.",
-  "peopleCountOne": "{count} persona",
   "peopleCountOther": "{count} personas",
   "showingFirst": "mostrando las primeras {shown}, afina tu búsqueda",
   "searchUsersPlaceholder": "Buscar por nombre, apellidos o correo…",
