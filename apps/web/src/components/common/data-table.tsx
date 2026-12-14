@@ -561,7 +561,8 @@ export function DataTable<T>({
                 aria-live="polite"
                 className="text-muted-foreground text-xs tabular-nums"
               >
-                {t("tableResultCount", { count: filtered.length })}
+                {(query.trim() || filteredEmpty?.active) &&
+                  t("tableResultCount", { count: filtered.length })}
               </span>
             </div>
           )}

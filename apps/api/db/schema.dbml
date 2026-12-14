@@ -670,6 +670,16 @@ Table enterprise_invite_links {
   updated_at "timestamp with time zone" [not null, default: `now()`]
 }
 
+Table enterprise_judge_links {
+  added_at "timestamp with time zone"
+  added_by integer
+  enterprise_id integer
+  member boolean
+  user_id integer
+
+  Note: 'Read-only database view.'
+}
+
 Table enterprise_judges {
   added_at "timestamp with time zone" [not null, default: `now()`]
   added_by integer

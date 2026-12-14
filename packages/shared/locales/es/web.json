@@ -1600,6 +1600,8 @@
   "revealPublicNowDesc": "Ya es público en la web y las pantallas.",
   "untitledChallenge": "Reto sin título",
   "judgingModeTitle": "Modo de evaluación",
+  "addExternalLabel": "Añadir externo",
+  "externalPerson": "Externo",
   "externalJudgingBadge": "Evaluación externa",
   "externalJudgingDesc": "Sin sala asignada: este reto no bloquea la llamada de otras salas. Usa el CSV de evaluaciones para gestionarlo por tu cuenta.",
   "queueJudgingBadge": "Cola de sala",

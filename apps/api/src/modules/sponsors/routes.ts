@@ -282,15 +282,27 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
   r.get(
     "/api/enterprises/:id/members",
     {
-      ...access({ kind: "capability", capability: CAPABILITIES.SPONSORS_MANAGE }),
-      preHandler: manage,
+      ...access({ kind: "contextual", policy: "enterprise-access", resource: enterpriseParam }),
+      preHandler: requireEnterpriseAccess(enterpriseParam),
       schema: {
         params: enterpriseIdParam,
         summary: "List enterprise members",
-        description: "Lists sponsor affiliations for a globally managed enterprise (H43).",
+        description:
+          "The accounts affiliated with an enterprise (H43, H46), readable by its own representatives and a global sponsor administrator. Representatives get only `userId`, `name`, `surname` and `email`; administrators also get `sponsorId` and `joinedAt`.",
       },
     },
-    async (req) => ({ members: await listEnterpriseMembers(req.params.id, actor(req.userId)) }),
+    async (req) => {
+      const members = await listEnterpriseMembers(req.params.id, actor(req.userId));
+      if (enterpriseAccessFor(req) === "admin") return { members };
+      return {
+        members: members.map(({ userId, name, surname, email }) => ({
+          userId,
+          name,
+          surname,
+          email,
+        })),
+      };
+    },
   );
 
   r.post(
@@ -349,7 +361,7 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
         params: enterpriseIdParam,
         summary: "List enterprise judges",
         description:
-          "The enterprise's judge roster. Roster membership grants judging access to every room currently serving one of the enterprise's challenges (H46). Readable by a queue:admin or the enterprise's own representatives.",
+          "Everyone who judges the enterprise (H46): all its members plus the outside judges added with POST, flagged `external`. They judge every room currently serving one of the enterprise's challenges. Readable by a queue:admin or the enterprise's own representatives.",
       },
     },
     async (req) => ({ judges: await listEnterpriseJudges(req.params.id, actor(req.userId)) }),

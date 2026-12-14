@@ -309,6 +309,9 @@ async function linkSponsorToEnterprise(
   await applyRoleGrantRule(client, userId, TRIGGER_EVENTS.SPONSOR_ENTERPRISE_LINKED, null, {
     enterpriseId,
   });
+  await applyRoleGrantRule(client, userId, TRIGGER_EVENTS.JUDGE_ENTERPRISE_ASSIGNED, null, {
+    enterpriseId,
+  });
 }
 
 /** The two reusable-link tables share one redemption shape (H9, H10, H43). */
