@@ -191,7 +191,7 @@ function SheetDraftRow<R extends SheetRow, D extends SheetDraft>({
 
   return (
     <TableRow className={cn(stack.row, "bg-muted/40 hover:bg-muted/40")}>
-      <TableCell className={cn(CELL, stack.cell, stack.wide, "font-medium")}>
+      <TableCell className={cn(CELL, stack.cell, "font-medium")}>
         {add.companies.length > 1 ? (
           <Select
             value={String(draft.enterpriseId)}
