@@ -82,13 +82,7 @@ export function PageHeader({
     return (
       <>
         <h2 className="sr-only">{title}</h2>
-        {(state || meta || actionContent) && (
-          <HeaderActions>
-            {state}
-            {meta}
-            {actionContent}
-          </HeaderActions>
-        )}
+        {actionContent && <HeaderActions>{actionContent}</HeaderActions>}
       </>
     );
   }

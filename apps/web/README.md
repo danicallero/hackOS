@@ -12,7 +12,7 @@ backend, one workstream at a time.
 Views that share one header (Home, Sponsor logistics) keep it in their route
 `layout.tsx` with `SectionNavigation`. To put a view's buttons on that title
 row, wrap them in `HeaderActions`; a `PageHeader` rendered inside such a host
-does this for its own actions.
+does this for its own actions, and drops its `state` and `meta`.
 
 ## Stack
 

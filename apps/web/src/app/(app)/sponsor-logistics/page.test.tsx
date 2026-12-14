@@ -57,7 +57,7 @@ describe("company RSVP matrix (H43)", () => {
 });
 
 describe("a view under the shared header (H55)", () => {
-  it("puts its action, handler attached, on that header's row", () => {
+  it("puts only its action, handler attached, on that header's row", () => {
     const host = document.body.appendChild(document.createElement("div"));
     const container = document.body.appendChild(document.createElement("div"));
     const add = vi.fn();
@@ -67,6 +67,7 @@ describe("a view under the shared header (H55)", () => {
         <HeaderHostContext value={host}>
           <PageHeader
             title="Merch"
+            state="2 items"
             primaryAction={
               <button type="button" onClick={add}>
                 Add
@@ -77,6 +78,7 @@ describe("a view under the shared header (H55)", () => {
       ),
     );
     expect(container.querySelector("header, button")).toBeNull();
+    expect(host.textContent).toBe("Add");
     act(() => host.querySelector("button")?.click());
     expect(add).toHaveBeenCalledOnce();
     act(() => root.unmount());
