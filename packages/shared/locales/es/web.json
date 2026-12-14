@@ -4850,5 +4850,13 @@
   "sheetOpenRow": "Ver {name}",
   "challengeObservations": "Observaciones",
   "sheetEditField": "Editar {field} de {name}",
-  "challengeAddFor": "Añadir un reto de {company}"
+  "challengeAddFor": "Añadir un reto de {company}",
+  "shareRegistrationOpenUntil": "Inscripción abierta hasta el {date}",
+  "shareForgotPassword": "Recupera tu contraseña",
+  "shareResetPassword": "Nueva contraseña",
+  "shareClaimAccount": "Activa tu cuenta",
+  "shareConfirmPlace": "Confirma tu plaza",
+  "shareDeclinePlace": "Renuncia a tu plaza",
+  "shareDuplicate": "Solicitud duplicada",
+  "shareTerms": "Términos de uso"
 }

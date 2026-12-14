@@ -21,3 +21,15 @@ export const BRAND_ARTWORK: BrandArtwork | null = {
   cloud: { src: "/errors/nube.png", width: 900, height: 457 },
   mascot: { src: "/errors/emilia-404.png", width: 310, height: 720 },
 };
+
+/**
+ * The link share card (app/og): the mark, and TrueType copies of the display
+ * face because the image renderer cannot read woff2.
+ */
+export const BRAND_SHARE = {
+  mark: "/icons/brand-mark.svg",
+  fonts: [
+    { src: "/fonts/hackudc-2027/arvo-regular.ttf", weight: 400 },
+    { src: "/fonts/hackudc-2027/arvo-bold.ttf", weight: 700 },
+  ],
+} as const;

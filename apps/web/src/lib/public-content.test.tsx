@@ -84,11 +84,12 @@ describe("public feeds share one request per endpoint (#1227)", () => {
 
   it("keeps every other reader off the raw endpoints", () => {
     const root = join(__dirname, "..");
-    // The kiosk must always refetch fresh projections, and the gallery runs on the server.
+    // The kiosk must always refetch fresh projections; the gallery and share card run on the server.
     const exempt = new Set([
       "lib/public-content.ts",
       "app/(public)/tv/tv-display.tsx",
       "app/(app)/gallery/page.tsx",
+      "lib/share-card.ts",
     ]);
     const offenders: string[] = [];
     const walk = (dir: string) => {
