@@ -404,8 +404,7 @@ and public-profile controls live in `components/profile/`; the project draft hoo
 lives in `hooks/use-project-draft.ts`. Queue route shells render
 `components/queue/room-management.tsx`; the legacy judging-window redirect stays
 in the `/queue/rooms` route. Event settings own the project-form and judging-window
-editors. Offline queue encryption and owner isolation live in `lib/offline-queue.ts`,
-and `components/logistics/offline-queue.tsx` only renders queue status.
+editors.
 
 Profile settings, onboarding and moderation reuse the visibility/text field groups
 in `components/profile/public-profile-form.tsx`, with layout classes supplied by

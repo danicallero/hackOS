@@ -43,7 +43,7 @@ describe("logistics, event and notifications route policy ledger", () => {
     // Fastify synthesizes a matching HEAD route for each GET; the 97 explicit
     // declarations below are the reviewable API policy delta.
     const declared = app.routePolicyLedger.filter((row) => row.method !== "HEAD");
-    expect(declared).toHaveLength(98);
+    expect(declared).toHaveLength(99);
     expect(declared).toContainEqual({
       method: "POST",
       url: "/api/me/notifications/:id/unread",

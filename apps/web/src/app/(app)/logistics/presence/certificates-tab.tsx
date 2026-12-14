@@ -325,5 +325,5 @@ function CertificateEvidence({ userId }: { userId: number }) {
         <Spinner className="size-6" />
       </div>
     );
-  return <PresenceTimeline data={evidence.data} />;
+  return <PresenceTimeline compact data={evidence.data} />;
 }

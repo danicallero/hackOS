@@ -8,23 +8,20 @@ import { Spinner } from "@/components/common/spinner";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 
-/** First station a user can reach, in operator-priority order. */
-const STATIONS: { href: string; capability: Capability }[] = [
-  { href: "/logistics/accreditation", capability: CAPABILITIES.ACCREDIT_SCAN },
-  { href: "/logistics/meals", capability: CAPABILITIES.ACTIVITY_SCAN },
+/** First logistics screen a user can open, in priority order. */
+const SCREENS: { href: string; capability: Capability }[] = [
+  { href: "/logistics/presence", capability: CAPABILITIES.ACCREDIT_SCAN },
   { href: "/logistics/presence", capability: CAPABILITIES.PRESENCE_SCAN },
-  { href: "/logistics/stats", capability: CAPABILITIES.LOGISTICS_STATS },
+  { href: "/logistics/presence", capability: CAPABILITIES.LOGISTICS_STATS },
+  { href: "/logistics/activities", capability: CAPABILITIES.ACTIVITY_SCAN },
+  { href: "/logistics/rsvps", capability: CAPABILITIES.MEAL_PLANS_EXPORT },
 ];
 
-/**
- * Logistics is split into per-station pages (H22-H27). This legacy entry point
- * redirects to the first station the operator can access so old links resolve.
- */
 export default function LogisticsIndexPage() {
   const router = useRouter();
   const { t } = useLocale();
   const { status, can } = useSessionContext();
-  const target = STATIONS.find((s) => can(s.capability))?.href;
+  const target = SCREENS.find((s) => can(s.capability))?.href;
 
   useEffect(() => {
     if (status === "loading") return;

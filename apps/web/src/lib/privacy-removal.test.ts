@@ -89,9 +89,7 @@ describe("account removal eligibility", () => {
 
     expect(window.localStorage.getItem("hackos:profile")).toBeNull();
     expect(window.localStorage.getItem("queue-ops-arrival-hints")).toBeNull();
-    expect(window.localStorage.getItem("hackos:logistics:meal-scans:v2:other-owner")).toBe(
-      "encrypted",
-    );
+    expect(window.localStorage.getItem("hackos:logistics:meal-scans:v2:other-owner")).toBeNull();
     expect(window.localStorage.getItem("hackos:logistics:meal-scans")).toBeNull();
     expect(window.localStorage.getItem("unrelated-app")).toBe("keep");
     expect(window.sessionStorage.length).toBe(0);

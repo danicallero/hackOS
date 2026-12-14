@@ -37,7 +37,7 @@ export const rotateBody = z
     userId: z.coerce.number().int().positive().optional(),
     currentBadgeId: z.string().min(1).optional(),
     newBadgeId: z.string().min(1),
-    reason: z.string().min(1),
+    reason: z.string().min(1).optional(),
     assignedAt: z.coerce.date().optional(),
   })
   .refine((b) => b.userId != null || b.currentBadgeId != null, {
@@ -46,7 +46,7 @@ export const rotateBody = z
 
 export const removeBadgeBody = z.object({
   userId: z.coerce.number().int().positive(),
-  reason: z.string().min(1),
+  reason: z.string().min(1).optional(),
 });
 
 export const presenceLookupBody = z.object({ badgeId: z.string().min(1) });

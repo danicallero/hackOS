@@ -10,26 +10,27 @@ import type {
   PresenceTimelineSignal,
 } from "./logistics";
 
-interface PresenceTimelineRow {
+export interface PresenceTimelineRow {
   signal: PresenceTimelineSignal;
   window: PresenceCertaintyWindow | null;
 }
 
 /**
- * Pair each entry/activity with the certainty window it opened, keeping exits
- * in the same chronological list. The newest signal is shown first for the
- * profile workflow (H24).
+ * Newest first, each signal with the certainty window it opened. Matching by
+ * instant and kind because exits and help checkpoints (H66) may open none.
  */
 export function timelineRows(
   signals: PresenceTimelineSignal[],
   windows: PresenceCertaintyWindow[],
 ): PresenceTimelineRow[] {
-  let windowIndex = 0;
+  const unmatched = [...windows];
   return signals
-    .map((signal) => ({
-      signal,
-      window: signal.kind === "out" ? null : (windows[windowIndex++] ?? null),
-    }))
+    .map((signal) => {
+      const index = unmatched.findIndex(
+        (window) => window.start === signal.occurredAt && window.openedBy === signal.kind,
+      );
+      return { signal, window: index < 0 ? null : (unmatched.splice(index, 1)[0] ?? null) };
+    })
     .reverse();
 }
 

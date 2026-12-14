@@ -97,6 +97,7 @@ route schemas. Root [`README.md`](../README.md) covers local setup,
 | Doc | Read it for |
 |---|---|
 | [Accessibility audit](./accessibility-audit.md) | The 2026-11-01 audit: fixed defects, per-route coverage, limits |
+| [Logistics, web](./logistics-web.md) | Overview, person corrections and what is left to the mobile app (H22–H26) |
 | [Help desk, web](./help-desk-web.md) | Web screens for helpers, requests, inbox and coverage |
 | [Onboarding, web](./onboarding-web.md) | The `/onboarding` journey and organizer settings |
 | [Onboarding social sharing](./onboarding-social-sharing.md) | The share step's card component |

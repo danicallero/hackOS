@@ -497,50 +497,44 @@ export const WORKSPACES: Workspace[] = [
     label: "workspaceLogistics",
     icon: PackageIcon,
     items: [
-      // Logistics is split per physical station (H22-H27); each entry shows
-      // only for operators who hold that station's capability (H55).
-      // Accreditation and presence share one station/page (unified scan +
-      // people finder), so this entry shows for either capability.
+      // Each entry shows only for operators who hold its capability (H55);
+      // scanning itself lives in the mobile app (H22-H26).
       {
         title: "accreditationAndPresence",
         href: "/logistics/presence",
         icon: SealCheckIcon,
         subItems: [
-          sub("certificates", "/logistics/presence?tab=certificates", SealCheckIcon, {
-            capability: CAPABILITIES.PRESENCE_MANAGE,
-          }),
-          sub("presenceScanTab", "/logistics/presence?tab=scan", SealCheckIcon),
+          sub("logisticsOverview", "/logistics/presence?tab=overview", SealCheckIcon),
           sub("peopleTab", "/logistics/presence?tab=people", SealCheckIcon),
-          sub("presenceSessionsTab", "/logistics/presence?tab=sessions", SealCheckIcon, {
-            capability: CAPABILITIES.PRESENCE_SCAN,
-          }),
           sub("presenceHoursTab", "/logistics/presence?tab=hours", SealCheckIcon, {
             capability: CAPABILITIES.PRESENCE_SCAN,
+          }),
+          sub("certificates", "/logistics/presence?tab=certificates", SealCheckIcon, {
+            capability: CAPABILITIES.PRESENCE_MANAGE,
           }),
         ],
         anyCapability: [
           CAPABILITIES.ACCREDIT_SCAN,
           CAPABILITIES.PRESENCE_SCAN,
           CAPABILITIES.PRESENCE_MANAGE,
+          CAPABILITIES.LOGISTICS_STATS,
         ],
       },
       {
-        // Meals and activities share one station/page (unified scanner with
-        // a meal/activity tab), so this single entry covers both (H22-H27).
         title: "mealsAndActivities",
         href: "/logistics/activities",
+        activePaths: ["/logistics/rsvps"],
         icon: ClipboardTextIcon,
         subItems: [
-          sub("activities", "/logistics/activities?tab=activity", ClipboardTextIcon),
-          sub("meals", "/logistics/activities?tab=meal", ClipboardTextIcon),
+          sub("attendanceTab", "/logistics/rsvps?tab=rsvp", UserCheckIcon, {
+            anyCapability: [CAPABILITIES.LOGISTICS_STATS, CAPABILITIES.MEAL_PLANS_EXPORT],
+          }),
         ],
-        capability: CAPABILITIES.ACTIVITY_SCAN,
-      },
-      {
-        title: "attendanceTab",
-        href: "/logistics/rsvps",
-        icon: UserCheckIcon,
-        anyCapability: [CAPABILITIES.LOGISTICS_STATS, CAPABILITIES.MEAL_PLANS_EXPORT],
+        anyCapability: [
+          CAPABILITIES.ACTIVITY_SCAN,
+          CAPABILITIES.LOGISTICS_STATS,
+          CAPABILITIES.MEAL_PLANS_EXPORT,
+        ],
       },
       {
         title: "logisticsStats",

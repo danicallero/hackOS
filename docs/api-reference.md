@@ -481,7 +481,8 @@ the caller's own delivery plumbing, so they follow the push-token posture
 
 ### logistics (H22–H28, H59)
 Accreditation (badge issuance, rotation, revocation), presence (door in/out
-with certainty-window derivation and conflict detection), meal/activity
+with certainty-window derivation and conflict detection; `GET /api/presence/conflicts`
+lists every pair to repair, and the person timeline names its subject), meal/activity
 scanning, the pre-event schedule, cross-station people search, and Apple/Google
 Wallet pass issuance + the Apple PassKit web-service protocol. Ticket
 eligibility is read from the identity role graph's `event_access` bit, so
@@ -496,7 +497,8 @@ it is ignored, it never opens presence by itself, and it does not change the
 door in/out state or the in→in conflict check. Staff cannot edit or delete these
 signals; they follow the help request. Scanner
 mutation routes carry `idempotencyGuard` so an offline device's queued retries
-never double-apply.
+never double-apply. The web screens over this module are read and repair only
+([logistics-web.md](./logistics-web.md)).
 
 Schedule items (H48) carry an optional `audiences` set made only of publicly
 visible roles as `role:<id>` (`GET /api/schedule/audience-roles` lists the roles

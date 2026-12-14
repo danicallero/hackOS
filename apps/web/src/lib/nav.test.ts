@@ -322,6 +322,7 @@ describe("route stability (deep links, issue #187)", () => {
       // redirect server-side (see their page.tsx files) instead of being
       // live nav items — deep links still resolve, just not via nav.
       "/logistics/activities",
+      "/logistics/rsvps",
       "/logistics/presence",
       "/logistics/stats",
       "/schedule",
@@ -496,8 +497,9 @@ describe("quick search sub-destinations (#1182)", () => {
 
   it("points every view at its destination with a tab", () => {
     for (const item of WORKSPACES.flatMap((w) => w.items)) {
+      const pages = [item.href, ...(item.activePaths ?? [])];
       for (const subItem of item.subItems ?? []) {
-        expect(subItem.href.startsWith(`${item.href}?tab=`)).toBe(true);
+        expect(pages.some((page) => subItem.href.startsWith(`${page}?tab=`))).toBe(true);
       }
     }
   });
