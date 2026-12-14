@@ -1,5 +1,11 @@
 import type { Question } from "@hackos/shared/questions";
-import { fireEvent, getAllByRole, getByLabelText, getByRole } from "@testing-library/dom";
+import {
+  fireEvent,
+  getAllByRole,
+  getByLabelText,
+  getByRole,
+  queryByRole,
+} from "@testing-library/dom";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -165,10 +171,19 @@ it("does not reload local edits when the room read model refreshes (H36)", async
   await act(async () => fireEvent.click(getByRole(document.body, "button", { name: "saveDraft" })));
   expect(queue.saveReview).toHaveBeenCalledWith(501, { scores: { score: 6 }, submit: false });
 });
-it("submits without inventing scores or claiming untouched text (H36)", async () => {
+/** Presses Submit and accepts the confirmation an incomplete evaluation asks for. */
+async function submitAnyway() {
   await act(async () =>
     fireEvent.click(getByRole(document.body, "button", { name: "submitReview" })),
   );
+  const dialog = getByRole(document.body, "alertdialog");
+  expect(queue.saveReview).not.toHaveBeenCalled();
+  await act(async () => fireEvent.click(getByRole(dialog, "button", { name: "submitReview" })));
+  return dialog;
+}
+
+it("submits without inventing scores or claiming untouched text (H36)", async () => {
+  await submitAnyway();
   expect(queue.saveReview).toHaveBeenCalledWith(501, { scores: {}, submit: true });
   expect(queue.acquireReviewFieldLease).not.toHaveBeenCalled();
 });
@@ -250,9 +265,7 @@ it("ignores a late review response for a previous entry (#1014)", async () => {
   await act(async () => second.resolve({ scores: {}, notes: "Team B", status: "draft" }));
   await act(async () => first.resolve({ scores: { score: 9 }, notes: "Team A", status: "draft" }));
   expect((getByLabelText(document.body, "notesLabel") as HTMLTextAreaElement).value).toBe("Team B");
-  await act(async () =>
-    fireEvent.click(getByRole(document.body, "button", { name: "submitReview" })),
-  );
+  await submitAnyway();
   expect(queue.saveReview).toHaveBeenCalledWith(503, { scores: {}, submit: true });
 });
 
@@ -289,7 +302,11 @@ it("assumes no score: a required criterion blocks the submission until it is sco
   const required = panel.map((question) =>
     question.key === "score" ? { ...question, required: true } : question,
   );
-  const optional = { ...panel[0], key: "extra" } as Question;
+  const optional = {
+    ...panel[0],
+    key: "extra",
+    label: { en: "Extra", es: "Extra", gl: "Extra" },
+  } as Question;
   await act(async () =>
     root.render(
       <ReviewForm
@@ -308,5 +325,50 @@ it("assumes no score: a required criterion blocks the submission until it is sco
   await act(async () => fireEvent.click(getAllByRole(document.body, "button", { name: "0" })[0]));
   expect(submit.disabled).toBe(false);
   await act(async () => fireEvent.click(submit));
+  const dialog = getByRole(document.body, "alertdialog");
+  expect(getAllByRole(dialog, "listitem").map((item) => item.textContent)).toEqual([
+    "Text",
+    "Extra",
+  ]);
+  await act(async () => fireEvent.click(getByRole(dialog, "button", { name: "submitReview" })));
   expect(queue.saveReview).toHaveBeenLastCalledWith(502, { scores: { score: 0 }, submit: true });
+});
+
+const showScored = (status: string) => {
+  queue.getReview.mockResolvedValue({
+    scores: { score: 4, text: "Solid" },
+    notes: null,
+    status: "draft",
+  });
+  return act(async () =>
+    root.render(
+      <ReviewForm
+        entry={{ id: 502, status } as QueueEntry}
+        challenge={null}
+        panel={panel}
+        roomId={7}
+        canJudge
+      />,
+    ),
+  );
+};
+const pressSubmit = () =>
+  act(async () => fireEvent.click(getByRole(document.body, "button", { name: "submitReview" })));
+
+it("submits a complete evaluation of a presenting team at once (H36)", async () => {
+  await showScored("presenting");
+  await pressSubmit();
+  expect(queryByRole(document.body, "alertdialog")).toBeNull();
+  expect(queue.saveReview).toHaveBeenCalledWith(502, { scores: {}, submit: true });
+});
+
+it("confirms before ending the turn of a team that has not started, and cancel keeps it (H36)", async () => {
+  await showScored("in_room");
+  await pressSubmit();
+  const dialog = getByRole(document.body, "alertdialog");
+  expect(dialog.textContent).toContain("submitReviewNotStarted");
+  expect(queryByRole(dialog, "list")).toBeNull();
+  await act(async () => fireEvent.click(getByRole(dialog, "button", { name: "cancel" })));
+  expect(queryByRole(document.body, "alertdialog")).toBeNull();
+  expect(queue.saveReview).not.toHaveBeenCalled();
 });

@@ -198,29 +198,18 @@ export function JudgingTopBar({
             </>
           )}
           {isPaused ? (
-            <>
-              <Button
-                {...judgingAnchor(JUDGING_ANCHORS.pauseRoom)}
-                className="hidden sm:inline-flex"
-                disabled={pauseToggleDisabled}
-                onClick={onResume}
-                loading={busy === "pause"}
-              >
-                <PlayIcon aria-hidden="true" className="size-4" />
-                {t("resume")}
-              </Button>
-              <IconButton
-                {...judgingAnchor(JUDGING_ANCHORS.pauseRoom)}
-                className="sm:hidden"
-                label={t("resume")}
-                title={t("resume")}
-                disabled={pauseToggleDisabled}
-                onClick={onResume}
-                loading={busy === "pause"}
-              >
-                <PlayIcon aria-hidden="true" className="size-4" />
-              </IconButton>
-            </>
+            // Below sm the paused notice carries it, with room for its label.
+            <Button
+              {...judgingAnchor(JUDGING_ANCHORS.pauseRoom)}
+              className="hidden sm:inline-flex"
+              variant="outline"
+              disabled={pauseToggleDisabled}
+              onClick={onResume}
+              loading={busy === "pause"}
+            >
+              <PlayIcon aria-hidden="true" className="size-4" />
+              {t("resume")}
+            </Button>
           ) : (
             <AlertModal
               title={t("pauseRoomTitle")}

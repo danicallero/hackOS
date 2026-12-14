@@ -1,6 +1,6 @@
 import type { Question } from "@hackos/shared/questions";
 import { describe, expect, it } from "vitest";
-import { changedFieldLabel, requiredUnanswered } from "./attempt-review";
+import { changedFieldLabel, requiredUnanswered, unanswered } from "./attempt-review";
 
 const i18n = (en: string) => ({ en, es: en, gl: en });
 
@@ -26,6 +26,11 @@ describe("attempt review shared rules (H36, H46)", () => {
     expect(requiredUnanswered(panel, { score: 5, tags: ["a"], ship: true, notes_free: "" })).toBe(
       0,
     );
+  });
+
+  it("lists every unanswered criterion, optional ones included", () => {
+    const missing = unanswered(panel, { score: 0, tags: [], ship: false, notes_free: "" });
+    expect(missing.map((question) => question.key)).toEqual(["notes_free", "tags"]);
   });
 
   it("resolves changed_fields keys to human labels", () => {
