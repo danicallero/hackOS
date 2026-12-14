@@ -1,5 +1,5 @@
-import { CAPABILITIES } from "../../packages/shared/src/capabilities";
-import { expect, shellUser, test } from "./fixtures";
+import { expect, test } from "./fixtures";
+import { openSponsorTalks } from "./sponsor-talks-stub";
 
 const text = {
   description: null,
@@ -20,38 +20,21 @@ for (const size of [
 ]) {
   test(`sponsor hours are not cut at ${size.width}px`, async ({ page }, info) => {
     await page.setViewportSize(size);
-    await page.addInitScript(() => {
-      localStorage.setItem("hackos-language", "en");
-      localStorage.setItem("hackos.cookie-notice.dismissed", "true");
-    });
-    await page.route("**/api/**", (route) => {
-      const path = new URL(route.request().url()).pathname;
-      if (path === "/api/me/public-profile") return route.fallback();
-      if (path === "/api/me")
-        return route.fulfill({
-          json: { ...shellUser, capabilities: [CAPABILITIES.SCHEDULE_MANAGE] },
-        });
-      if (path === "/api/schedule/sponsor-slots")
-        return route.fulfill({
-          json: {
-            activities: [],
-            references: [{ ...text, ...hour(10), id: 1, title: "Breakfast", type: "meal" }],
-            slots: [
-              {
-                ...hour(11),
-                id: 2,
-                claimedBy: { id: 1, name: "Acme" },
-                content: { ...text, title: "Open talk", type: "talk", activityId: null },
-              },
-              { ...hour(12), id: 3, claimedBy: null, content: null },
-            ],
+    await openSponsorTalks(page, {
+      "/api/schedule/sponsor-slots": {
+        activities: [],
+        references: [{ ...text, ...hour(10), id: 1, title: "Breakfast", type: "meal" }],
+        slots: [
+          {
+            ...hour(11),
+            id: 2,
+            claimedBy: { id: 1, name: "Acme" },
+            content: { ...text, title: "Open talk", type: "talk", activityId: null },
           },
-        });
-      if (path === "/api/events/stream")
-        return route.fulfill({ contentType: "text/event-stream", body: ": ready\n\n" });
-      return route.fulfill({ json: {} });
+          { ...hour(12), id: 3, claimedBy: null, content: null },
+        ],
+      },
     });
-    await page.goto("/sponsor-logistics?tab=schedule");
     const track = page.locator("[data-calendar-track]");
     await expect(track.locator("[aria-label]")).toHaveCount(3);
     await page.evaluate(() => document.fonts.ready);

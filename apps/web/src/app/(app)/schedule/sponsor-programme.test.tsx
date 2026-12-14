@@ -3,14 +3,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "@/lib/i18n";
 import type { SponsorProgrammeData } from "@/lib/sponsor-slots";
+import { query } from "./live-query-mock";
 import { SponsorProgramme } from "./sponsor-programme";
 
 const slotsApi = vi.hoisted(() => ({ assignAsStaff: vi.fn(), assignmentOptions: vi.fn() }));
-const query = vi.hoisted(() => ({
-  data: null as unknown,
-  instructions: null as unknown,
-  refetch: vi.fn(),
-}));
 const session = vi.hoisted(() => ({ held: ["schedule:manage"] }));
 
 vi.mock("@/lib/session", () => ({
@@ -22,18 +18,7 @@ vi.mock("@/lib/session", () => ({
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/sponsor-logistics" }));
 vi.mock("@/lib/sponsor-slots", () => ({ sponsorSlotsApi: slotsApi }));
-vi.mock("@/hooks/use-live-query", () => ({
-  useLiveQuery: (
-    _fetcher: unknown,
-    _scope: unknown,
-    _events: unknown,
-    { resourceKey }: { resourceKey: string[] },
-  ) => ({
-    data: resourceKey[0] === "sponsor-pages" ? query.instructions : query.data,
-    error: null,
-    refetch: query.refetch,
-  }),
-}));
+vi.mock("@/hooks/use-live-query", () => import("./live-query-mock"));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
