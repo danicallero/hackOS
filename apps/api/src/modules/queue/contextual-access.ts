@@ -35,21 +35,15 @@ async function hasAnyCapability(
   return false;
 }
 
-/**
- * A judge belongs to an enterprise roster (`enterprise_judges`), while a
- * sponsor representative judges their own enterprise by default. Judging a
- * challenge therefore means belonging to its enterprise through either link.
- */
+/** H46: a company's judges are its members plus its outside judges. */
 async function judgesChallenge(userId: number, challengeId: number): Promise<boolean> {
   const { rowCount } = await pool.query(
     `SELECT 1
        FROM challenges c
        JOIN sponsors author ON author.id = c.author
-       LEFT JOIN enterprise_judges ej
-              ON ej.enterprise_id = author.enterprise_id AND ej.user_id = $1
-       LEFT JOIN sponsors mine
-              ON mine.enterprise_id = author.enterprise_id AND mine.user_id = $1
-      WHERE c.id = $2 AND (ej.user_id = $1 OR mine.user_id = $1)
+       JOIN enterprise_judge_links j
+         ON j.enterprise_id = author.enterprise_id AND j.user_id = $1
+      WHERE c.id = $2
       LIMIT 1`,
     [userId, challengeId],
   );
@@ -66,11 +60,9 @@ async function judgesRoomEnterprise(userId: number, roomId: number): Promise<boo
     `SELECT 1
        FROM room_queue_groups rqg
        JOIN queue_groups qg ON qg.id = rqg.queue_group_id
-       LEFT JOIN enterprise_judges ej
-              ON ej.enterprise_id = qg.enterprise_id AND ej.user_id = $1
-       LEFT JOIN sponsors mine
-              ON mine.enterprise_id = qg.enterprise_id AND mine.user_id = $1
-      WHERE rqg.room_id = $2 AND (ej.user_id = $1 OR mine.user_id = $1)
+       JOIN enterprise_judge_links j
+         ON j.enterprise_id = qg.enterprise_id AND j.user_id = $1
+      WHERE rqg.room_id = $2
       LIMIT 1`,
     [userId, roomId],
   );
@@ -95,22 +87,16 @@ async function ownsRoomEnterprise(userId: number, roomId: number): Promise<boole
   return rowCount !== 0;
 }
 
-/**
- * Entry-level relationship in ONE query (it used to be entry -> challenge id,
- * then the roster check): the caller belongs to the enterprise of the entry's
- * challenge through the judge roster or as a sponsor representative.
- */
+/** Entry-level relationship in ONE query. */
 async function judgesEntry(userId: number, entryId: number): Promise<boolean> {
   const { rowCount } = await pool.query(
     `SELECT 1
        FROM queue_entries qe
        JOIN challenges c ON c.id = qe.challenge_id
        JOIN sponsors author ON author.id = c.author
-       LEFT JOIN enterprise_judges ej
-              ON ej.enterprise_id = author.enterprise_id AND ej.user_id = $1
-       LEFT JOIN sponsors mine
-              ON mine.enterprise_id = author.enterprise_id AND mine.user_id = $1
-      WHERE qe.id = $2 AND (ej.user_id = $1 OR mine.user_id = $1)
+       JOIN enterprise_judge_links j
+         ON j.enterprise_id = author.enterprise_id AND j.user_id = $1
+      WHERE qe.id = $2
       LIMIT 1`,
     [userId, entryId],
   );
@@ -124,11 +110,9 @@ async function judgesRepoChallenge(userId: number, repoId: number): Promise<bool
        FROM queue_entries qe
        JOIN challenges c ON c.id = qe.challenge_id
        JOIN sponsors author ON author.id = c.author
-       LEFT JOIN enterprise_judges ej
-              ON ej.enterprise_id = author.enterprise_id AND ej.user_id = $1
-       LEFT JOIN sponsors mine
-              ON mine.enterprise_id = author.enterprise_id AND mine.user_id = $1
-      WHERE qe.repo_id = $2 AND (ej.user_id = $1 OR mine.user_id = $1)
+       JOIN enterprise_judge_links j
+         ON j.enterprise_id = author.enterprise_id AND j.user_id = $1
+      WHERE qe.repo_id = $2
       LIMIT 1`,
     [userId, repoId],
   );
@@ -277,11 +261,9 @@ async function loadAccessibleRoomIdsAnyEdition(req: FastifyRequest): Promise<num
     `SELECT DISTINCT rqg.room_id
        FROM room_queue_groups rqg
        JOIN queue_groups qg ON qg.id = rqg.queue_group_id
-       LEFT JOIN enterprise_judges ej
-              ON ej.enterprise_id = qg.enterprise_id AND ej.user_id = $1
-       LEFT JOIN sponsors mine ON mine.enterprise_id = qg.enterprise_id
-      WHERE (ej.user_id = $1 OR mine.user_id = $1)
-        AND rqg.room_id = ANY($2::int[])
+       JOIN enterprise_judge_links j
+         ON j.enterprise_id = qg.enterprise_id AND j.user_id = $1
+      WHERE rqg.room_id = ANY($2::int[])
       ORDER BY rqg.room_id ASC`,
     [userId, scopedRoomIds],
   );
@@ -371,8 +353,6 @@ export async function assertEntryJudgeAccess(
   const granted = started(hasAnyCapability(req, capabilities));
   await assertQueueEntryScope(pool, userId, entryId, actorMarker(req));
   if (await granted) return;
-  // Sponsor representatives judge their own enterprise by default; external
-  // judges reach the same scope through the enterprise roster.
   if (await judgesEntry(userId, entryId)) return;
   denied("queue entry", { entryId, capabilities });
 }

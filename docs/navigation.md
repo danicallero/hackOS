@@ -120,7 +120,7 @@ workspace never over-grants access.
 | Live judging | Queue operations (tabs: All rooms overview · Judging queues · Room configuration), Judging, Reviews | `queue:operate`, `queue:admin`, `judge:panel`, an assigned-judge association (Judging); The Room configuration tab is `queue:admin` only — a sponsor rep routes their queues to their pooled rooms from Queue operations' Queues tab, not from room administration |
 | Logistics | Accreditation and presence, Meals and activities (tabs: Activities · Meals), Logistics stats | `accredit:scan` or `presence:scan` (Accreditation and presence — a single unified scan/people-finder/hours station), `activity:scan` (Meals and activities — one unified scan station), `logistics:stats` (each item its own capability — H22-H27 per-station gating) |
 | Program | Manage schedule, TV control, Announcements | `schedule:read` (view-only schedule), `schedule:manage`, `tv:control`, or `announcements:manage` |
-| Sponsors | Enterprises, Challenges, Company tags (`/company-tags`), Merchandising (`/sponsor-merch`), Sponsor FAQ | `sponsors:manage`, `queue:admin`, or a sponsor-rep association (Company tags: `sponsors:manage` only — reps see their company's tags on its Tags tab, #935; Merchandising: `sponsors:manage` or sponsor-rep association, company access enforced server-side; Sponsor FAQ: `sponsors:manage` only, plus sponsor-rep read access enforced server-side) |
+| Sponsors | Enterprises, Challenges, Company tags (`/company-tags`), Merchandising (`/sponsor-merch`), Sponsor FAQ | `sponsors:manage`, `queue:admin`, or a sponsor-rep association (Company tags: `sponsors:manage` only — reps do not see company tags, #935; Merchandising: `sponsors:manage` or sponsor-rep association, company access enforced server-side; Sponsor FAQ: `sponsors:manage` only, plus sponsor-rep read access enforced server-side) |
 | Event setup (`Configuración` in es/gl) | Event settings, Libraries | Event settings: any of `event:manage`, `venue:manage`, `wallet:manage`, `presence:manage`, `invites:manage`, `queue:admin` (judging hours), `projects:edit` (project form) (each section within it individually gated by its own capability — H8); Libraries: `intolerances:manage` for the catalogs, `helpdesk:manage` for the Categories tab |
 | Access and audit | Users, Permissions, Reports, Audit log | `users:read`, `permissions:manage`, `users:write` or `projects:edit` (Reports), `audit:read` |
 
@@ -133,11 +133,14 @@ workspace, `ClipboardText` for Activities, `Flag` for Reports and `Log` for the 
 deliberately does not add a second sidebar destination.
 The invitation list and its record inspector stay together on that route (#777).
 
-The enterprise detail page (`/enterprises/[id]`) has Profile (default), Challenges
-(for `sponsors:manage` and the enterprise's own reps), Judges, and Members for
-`sponsors:manage`. Overview and Invitations were removed (#928, #929): an old
-`?tab=overview` link renders Profile, and `?tab=invitations` sends sponsor
-managers to `/users/invites` (others see Profile).
+The enterprise detail page (`/enterprises/[id]`) has Summary (default for
+representatives), Profile (default for sponsor managers) and Members for
+`sponsors:manage` and the enterprise's own representatives, plus Tags for
+`sponsors:manage` only (#935). Overview, Invitations, Challenges and Judges are
+not tabs: `?tab=overview` renders Profile, `?tab=challenges` Summary,
+`?tab=judges` Members, and `?tab=invitations` sends sponsor managers to
+`/users/invites` (others see Profile). A link to a tab the caller may not see
+renders their default tab.
 
 The admin wildcard (`*`) passes every capability check and therefore sees
 every workspace and every item (`apps/web/src/lib/session.tsx`).
@@ -399,7 +402,7 @@ Several domain pages gate access on association facts (`isEnterpriseJudge`,
 `isSponsorRep`) in addition to capabilities, because a judge or sponsor
 rep can be granted access to a domain without holding the matching
 capability directly — the backend already authorizes them through the
-association (`enterprise_judges`, sponsor-rep links), so the frontend gate must
+association (`enterprise_judge_links`, sponsor-rep links), so the frontend gate must
 check the same fact or it strands them on a client-side "no access" screen
 despite a working API.
 

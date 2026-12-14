@@ -433,14 +433,14 @@ selection → default rooms) all
 live here. Every queue action writes exactly one history row and emits
 exactly one broadcast (`plan/07` invariant 5).
 
-Judges are **enterprise-scoped**, not room-scoped: `enterprise_judges`
-(`enterprise_id`, `user_id`) is the roster, and a judge on it reaches every
-challenge that enterprise authored and every room currently serving one of
-those challenges. Contextual queue guards resolve the chain
-`room → room_queue_groups → queue_groups.enterprise_id →
-enterprise_judges` rather than looking a judge up per room. The roster itself
-is managed on the enterprise (`/api/enterprises/:id/judges`, sponsors module);
-the queue module has no room-scoped judge routes.
+Judges are **enterprise-scoped**, not room-scoped. Every member of a company
+judges it (H46); `enterprise_judges` only holds outside judges. The view
+`enterprise_judge_links` (`enterprise_id`, `user_id`, `member`) is the union of
+both and the only thing that decides who judges: a judge reaches every
+challenge that enterprise authored and every room currently serving one.
+Contextual queue guards resolve the chain `room → room_queue_groups →
+queue_groups.enterprise_id → enterprise_judge_links`. People are managed on the
+enterprise (sponsors module); the queue module has no room-scoped judge routes.
 
 Text answers and private judging notes use short-lived, database-clock editing
 leases (`judging_field_leases`) scoped to the queue entry and field. The live
@@ -614,17 +614,20 @@ When the challenges page is shared, `GET /api/sponsor-challenges` and `GET /api/
 
 **Merchandising (H71, H72, H74):** `GET /api/sponsor-merch` returns the viewed edition’s companies available to the caller and their rows; sponsor representatives see their own companies, and, while merch is shared, other companies’ rows read-only. The `enterprises` response remains limited to companies the caller may write to, and row mutations still use the enterprise access policy. `sponsors:manage` sees all companies within fixture scope. An optional `location` filter accepts `totebag` or `stand`. Company-scoped `POST /api/enterprises/:enterpriseId/merch` and `PATCH/DELETE /api/enterprises/:enterpriseId/merch/:id` remain edition-guarded and audited transactionally; create uses `idempotencyGuard` so retries replay the original result. `PATCH` changes only the fields sent, so concurrent cell edits do not overwrite each other; `enterpriseId` moves a row and needs access to both companies. Companies are returned in sponsor order (priority, position, creation). `sponsor_merch_versions` retains the editor, action, and snapshot for every create, update and delete, including after the row is deleted. `GET /api/sponsor-merch/versions` lists the caller's company history, supports pagination and optional enterprise/item filters, and `POST /api/enterprises/:enterpriseId/merch/:id/versions/:versionId/restore` restores one record under the same id when it was deleted, adding a new version and transactional audit entry. Account erasure detaches the editor. Instructions use `/api/sponsor-pages/merch`.
 
-Also owns the **judge roster** (`/api/enterprises/:id/judges`,
-`/api/enterprises/:id/judge-candidates`): an enterprise's `enterprise_judges`
-rows, managed by a `queue:admin`/`sponsors:manage` administrator or the
-enterprise's own representatives (the `enterprise-judge-manage` contextual
-policy) and never by the roster judges themselves. The candidate pool is
-deliberately every account — enterprises may bring outside judges (searchable with
-`q`; optional `limit`/`offset` return a page plus `total`) — and adding
-one is silent: no invitation or consent step, the judge simply finds the
-judging workspace on their next login. Roster membership is what grants
-judging access to the enterprise's challenges and rooms (see `queue` above);
-it does **not** grant sponsor-portal/FAQ access.
+Also owns **who judges** (`/api/enterprises/:id/judges`,
+`/api/enterprises/:id/judge-candidates`). `GET /judges` returns every member plus
+the outside judges (`external: true`); `POST` and `DELETE` act on outside judges
+(`enterprise_judges`) only, managed by a `queue:admin`/`sponsors:manage`
+administrator or the company's own representatives (the
+`enterprise-judge-manage` contextual policy). The candidate pool is every account
+(searchable with `q`; optional `limit`/`offset` return a page plus `total`) and
+adding one is silent. Outside judges get **no** sponsor-portal/FAQ access.
+Adding or removing a member applies the judge role rules, audit and realtime
+events in the same way; removing one also drops any outside entry, so they stop
+judging. The company's Members tab shows this single list: `sponsors:manage`
+adds and removes members, representatives remove outside judges only.
+`GET /api/enterprises/:id/members` is also readable by the company's own
+representatives.
 
 ### event (H45, H47)
 The `event_config` singleton: event identity/tagline, the public countdown

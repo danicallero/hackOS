@@ -282,15 +282,27 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
   r.get(
     "/api/enterprises/:id/members",
     {
-      ...access({ kind: "capability", capability: CAPABILITIES.SPONSORS_MANAGE }),
-      preHandler: manage,
+      ...access({ kind: "contextual", policy: "enterprise-access", resource: enterpriseParam }),
+      preHandler: requireEnterpriseAccess(enterpriseParam),
       schema: {
         params: enterpriseIdParam,
         summary: "List enterprise members",
-        description: "Lists sponsor affiliations for a globally managed enterprise (H43).",
+        description:
+          "The accounts affiliated with an enterprise (H43, H46), readable by its own representatives and a global sponsor administrator. Representatives get only `userId`, `name`, `surname` and `email`; administrators also get `sponsorId` and `joinedAt`.",
       },
     },
-    async (req) => ({ members: await listEnterpriseMembers(req.params.id, actor(req.userId)) }),
+    async (req) => {
+      const members = await listEnterpriseMembers(req.params.id, actor(req.userId));
+      if (enterpriseAccessFor(req) === "admin") return { members };
+      return {
+        members: members.map(({ userId, name, surname, email }) => ({
+          userId,
+          name,
+          surname,
+          email,
+        })),
+      };
+    },
   );
 
   r.post(
@@ -349,7 +361,7 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
         params: enterpriseIdParam,
         summary: "List enterprise judges",
         description:
-          "The enterprise's judge roster. Roster membership grants judging access to every room currently serving one of the enterprise's challenges (H46). Readable by a queue:admin or the enterprise's own representatives.",
+          "Everyone who judges the enterprise (H46): all its members plus the outside judges added with POST, flagged `external`. They judge every room currently serving one of the enterprise's challenges. Readable by a queue:admin or the enterprise's own representatives.",
       },
     },
     async (req) => ({ judges: await listEnterpriseJudges(req.params.id, actor(req.userId)) }),
@@ -413,19 +425,18 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
   );
 
   // ── #935: company tags that attendees scan into their event diary ───────────
-  // Staff (sponsors:manage) define a company's tags; they belong to the
-  // company, never to a representative's or participant's profile. The
-  // company's own reps may only read them.
+  // A company's tags belong to the company, never to a representative's or
+  // participant's profile, and are staff-only (sponsors:manage).
   r.get(
     "/api/enterprises/:id/stand-tags",
     {
-      ...access({ kind: "contextual", policy: "enterprise-access", resource: enterpriseParam }),
-      preHandler: requireEnterpriseAccess(enterpriseParam),
+      ...access({ kind: "capability", capability: CAPABILITIES.SPONSORS_MANAGE }),
+      preHandler: manage,
       schema: {
         params: enterpriseIdParam,
         summary: "List company tags",
         description:
-          "The company's tags: NFC tags or wristbands (by serial number, the 7-byte UID) and printable QR tokens, each with its kind, code, optional staff label and creation time. Attendees scan one to collect the company's badge in their event diary. Readable by the company's own sponsor representatives or a global sponsor administrator (#935).",
+          "The company's tags: NFC tags or wristbands (by serial number, the 7-byte UID) and printable QR tokens, each with its kind, code, optional staff label and creation time. Attendees scan one to collect the company's badge in their event diary. Global sponsor administrators only (#935).",
       },
     },
     async (req) => ({ tags: await listStandTags(actor(req.userId), req.params.id) }),
@@ -497,13 +508,13 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
   r.get(
     "/api/enterprises/:id/stand-tags/:tagId/qr.svg",
     {
-      ...access({ kind: "contextual", policy: "enterprise-access", resource: enterpriseParam }),
-      preHandler: requireEnterpriseAccess(enterpriseParam),
+      ...access({ kind: "capability", capability: CAPABILITIES.SPONSORS_MANAGE }),
+      preHandler: manage,
       schema: {
         params: standTagParams,
         summary: "Download a company QR as SVG",
         description:
-          "A print-quality vector SVG (80 mm wide) of one QR company tag. The QR holds the tag link `https://<web host>/s/<token>`; the company name and the token are printed underneath. NFC tags and other companies' tags answer 404. The company's own sponsor representatives or a global sponsor administrator (#935).",
+          "A print-quality vector SVG (80 mm wide) of one QR company tag. The QR holds the tag link `https://<web host>/s/<token>`; the company name and the token are printed underneath. NFC tags and other companies' tags answer 404. Global sponsor administrators only (#935).",
       },
     },
     async (req, reply) => {

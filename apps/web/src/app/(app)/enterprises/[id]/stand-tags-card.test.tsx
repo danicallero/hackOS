@@ -56,16 +56,11 @@ afterEach(() => {
   container.remove();
 });
 
-async function render(props: { scannable?: boolean; canManage?: boolean } = {}) {
+async function render(props: { scannable?: boolean } = {}) {
   const { StandTagsCard } = await import("./stand-tags-card");
   await act(async () => {
     root.render(
-      <StandTagsCard
-        enterpriseId={5}
-        enterpriseName="Acme"
-        scannable={props.scannable ?? true}
-        canManage={props.canManage ?? true}
-      />,
+      <StandTagsCard enterpriseId={5} enterpriseName="Acme" scannable={props.scannable ?? true} />,
     );
   });
 }
@@ -153,30 +148,9 @@ describe("StandTagsCard (#935)", () => {
   });
 
   it("says when attendees cannot collect the stand, and lets staff turn scanning on", async () => {
-    // A rep sees the company's tags but defines none of them.
-    tags = [
-      {
-        id: 7,
-        kind: "nfc",
-        code: "04A1B2C3D4E5F6",
-        label: "Lanyard Ana",
-        createdAt: "2026-10-10T10:00:00.000Z",
-      },
-    ];
-    await render({ scannable: false, canManage: false });
-    expect(container.textContent).toContain("standNotScannableNotice");
-    expect(container.textContent).toContain("Lanyard Ana");
-    expect(button("standTurnOnScanning")).toBeUndefined();
-    expect(button("standTagLinkNfc")).toBeUndefined();
-    expect(button("standTagGenerateQr")).toBeUndefined();
-    expect(button("remove")).toBeUndefined();
-    expect(button("standTagEditLabel")).toBeUndefined();
-    tags = [];
-
-    act(() => root.unmount());
-    root = createRoot(container);
     put.mockResolvedValue({ enterpriseId: 5, scannable: true, changed: true });
-    await render({ scannable: false, canManage: true });
+    await render({ scannable: false });
+    expect(container.textContent).toContain("standNotScannableNotice");
     const user = userEvent.setup();
     await act(async () => user.click(button("standTurnOnScanning")));
     expect(put).toHaveBeenCalledWith("/api/enterprises/5/stand-scannable", { scannable: true });

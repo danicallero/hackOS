@@ -832,10 +832,11 @@ export function MultilingualInput({
 }) {
   const { t } = useLocale();
   const [writingLanguage, setWritingLanguage] = useState<Language>("en");
+  const Control = textarea ? Textarea : Input;
   const filled = new Set(LOCALES.filter((language) => Boolean(value[language].trim())));
   return (
     <div className="space-y-2">
-      <div className="flex min-h-[var(--control-height-compact)] items-center justify-between gap-2">
+      <div className="flex min-h-[var(--control-height-compact)] items-center gap-2">
         <div className="flex items-center gap-1">
           <p className="text-sm font-medium">
             {label}
@@ -849,13 +850,11 @@ export function MultilingualInput({
           filled={filled}
         />
       </div>
-      <TaggedControl
-        tag={t(languageKey(writingLanguage))}
-        textarea={textarea}
-        placeholder={writingLanguage === "en" ? undefined : t("defaultsToEnglishPlaceholder")}
+      <Control
         value={value[writingLanguage]}
-        ariaLabel={`${label} — ${t(languageKey(writingLanguage))}`}
-        onChange={(next) => onChange({ ...value, [writingLanguage]: next })}
+        placeholder={writingLanguage === "en" ? undefined : t("defaultsToEnglishPlaceholder")}
+        aria-label={`${label} — ${t(languageKey(writingLanguage))}`}
+        onChange={(event) => onChange({ ...value, [writingLanguage]: event.target.value })}
       />
     </div>
   );

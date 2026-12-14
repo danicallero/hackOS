@@ -67,33 +67,35 @@ export function EnterpriseProfileFields({
   const { t } = useLocale();
   return (
     <>
-      <FormField
-        control={form.control}
-        name="name"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>{t("name")}</FormLabel>
-            <FormControl>
-              <Input disabled={nameDisabled} {...field} />
-            </FormControl>
-            {nameDisabled && <FormDescription>{t("contactStaffToChangeName")}</FormDescription>}
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-      <FormField
-        control={form.control}
-        name="website"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>{t("websiteLabel")}</FormLabel>
-            <FormControl>
-              <Input type="url" {...field} />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
+      <div className="grid items-start gap-5 sm:grid-cols-2">
+        <FormField
+          control={form.control}
+          name="name"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t("name")}</FormLabel>
+              <FormControl>
+                <Input disabled={nameDisabled} {...field} />
+              </FormControl>
+              {nameDisabled && <FormDescription>{t("contactStaffToChangeName")}</FormDescription>}
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="website"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t("websiteLabel")}</FormLabel>
+              <FormControl>
+                <Input type="url" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      </div>
       <FormField
         control={form.control}
         name="description"
