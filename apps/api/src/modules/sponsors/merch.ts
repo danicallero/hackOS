@@ -1,9 +1,9 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { i18nTextSchema } from "@hackos/shared/questions";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { pool, withTransaction } from "../../db/pool.js";
+import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import {
   getRequestAuthorizationContext,
@@ -21,7 +21,7 @@ import {
 import { isSponsorPageShared } from "./pages.js";
 import { listEnterprises, listUserEnterprises } from "./service.js";
 
-const enterpriseParam = { source: "params", field: "enterpriseId" } as const;
+export const enterpriseParam = { source: "params", field: "enterpriseId" } as const;
 const params = z.object({
   enterpriseId: z.coerce.number().int().positive(),
   id: z.coerce.number().int().positive(),
@@ -35,12 +35,35 @@ const input = z
   })
   .strict();
 const update = input.partial().extend({ enterpriseId: z.number().int().positive().optional() });
-const columns = `id, enterprise_id AS "enterpriseId", location, item, observations, created_at AS "createdAt", updated_at AS "updatedAt"`;
-const ownerPolicy = access({
+export const merchColumns = `id, enterprise_id AS "enterpriseId", location, item, observations, created_at AS "createdAt", updated_at AS "updatedAt"`;
+export const ownerPolicy = access({
   kind: "contextual",
   policy: "enterprise-access",
   resource: enterpriseParam,
 });
+
+/** H74: one immutable snapshot per write, inside that write's transaction. */
+export async function recordMerchVersion(
+  db: Queryable,
+  actorId: number,
+  action: "created" | "updated" | "deleted",
+  row: { id: number; enterpriseId: number },
+): Promise<void> {
+  await db.query(
+    `INSERT INTO sponsor_merch_versions (event_key, enterprise_id, merch_id, editor_id, action, snapshot) VALUES (current_edition(), $1, $2, $3, $4, $5::jsonb)`,
+    [row.enterpriseId, row.id, actorId, action, JSON.stringify(row)],
+  );
+}
+
+/** Companies whose merchandising the caller reads: all for sponsor managers, else their own. */
+export async function merchCompanies(req: FastifyRequest) {
+  if (req.userId == null) throw new UnauthorizedError();
+  const admin = await userHasCapability(
+    getRequestAuthorizationContext(req),
+    CAPABILITIES.SPONSORS_MANAGE,
+  );
+  return admin ? listEnterprises(req.userId) : listUserEnterprises(req.userId, req.userId);
+}
 
 export function registerMerchRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -115,14 +138,11 @@ export function registerMerchRoutes(app: FastifyInstance): void {
       if (actorId == null) throw new UnauthorizedError();
       const row = await withTransaction(async (client) => {
         const { rows } = await client.query(
-          `INSERT INTO sponsor_merch (enterprise_id, location, item, observations) VALUES ($1, $2, $3, $4) RETURNING ${columns}`,
+          `INSERT INTO sponsor_merch (enterprise_id, location, item, observations) VALUES ($1, $2, $3, $4) RETURNING ${merchColumns}`,
           [req.params.enterpriseId, req.body.location, req.body.item, req.body.observations],
         );
         const row = rows[0];
-        await client.query(
-          `INSERT INTO sponsor_merch_versions (event_key, enterprise_id, merch_id, editor_id, action, snapshot) VALUES (current_edition(), $1, $2, $3, 'created', $4::jsonb)`,
-          [req.params.enterpriseId, row.id, actorId, JSON.stringify(row)],
-        );
+        await recordMerchVersion(client, actorId, "created", row);
         await audit(client, {
           actorId,
           entityType: "sponsor_merch",
@@ -161,20 +181,17 @@ export function registerMerchRoutes(app: FastifyInstance): void {
       if (actorId == null) throw new UnauthorizedError();
       return withTransaction(async (client) => {
         const before = await client.query(
-          `SELECT ${columns} FROM sponsor_merch WHERE id = $1 AND enterprise_id = $2 AND event_key = current_edition() FOR UPDATE`,
+          `SELECT ${merchColumns} FROM sponsor_merch WHERE id = $1 AND enterprise_id = $2 AND event_key = current_edition() FOR UPDATE`,
           [req.params.id, req.params.enterpriseId],
         );
         if (!before.rows[0]) throw new NotFoundError("Merchandising row not found");
         const next = { ...before.rows[0], ...req.body };
         const { rows } = await client.query(
-          `UPDATE sponsor_merch SET enterprise_id = $2, location = $3, item = $4, observations = $5 WHERE id = $1 RETURNING ${columns}`,
+          `UPDATE sponsor_merch SET enterprise_id = $2, location = $3, item = $4, observations = $5 WHERE id = $1 RETURNING ${merchColumns}`,
           [req.params.id, next.enterpriseId, next.location, next.item, next.observations],
         );
         const row = rows[0];
-        await client.query(
-          `INSERT INTO sponsor_merch_versions (event_key, enterprise_id, merch_id, editor_id, action, snapshot) VALUES (current_edition(), $1, $2, $3, 'updated', $4::jsonb)`,
-          [row.enterpriseId, row.id, actorId, JSON.stringify(row)],
-        );
+        await recordMerchVersion(client, actorId, "updated", row);
         await audit(client, {
           actorId,
           entityType: "sponsor_merch",
@@ -203,15 +220,12 @@ export function registerMerchRoutes(app: FastifyInstance): void {
       if (actorId == null) throw new UnauthorizedError();
       return withTransaction(async (client) => {
         const { rows } = await client.query(
-          `DELETE FROM sponsor_merch WHERE id = $1 AND enterprise_id = $2 AND event_key = current_edition() RETURNING ${columns}`,
+          `DELETE FROM sponsor_merch WHERE id = $1 AND enterprise_id = $2 AND event_key = current_edition() RETURNING ${merchColumns}`,
           [req.params.id, req.params.enterpriseId],
         );
         const row = rows[0];
         if (!row) throw new NotFoundError("Merchandising row not found");
-        await client.query(
-          `INSERT INTO sponsor_merch_versions (event_key, enterprise_id, merch_id, editor_id, action, snapshot) VALUES (current_edition(), $1, $2, $3, 'deleted', $4::jsonb)`,
-          [req.params.enterpriseId, row.id, actorId, JSON.stringify(row)],
-        );
+        await recordMerchVersion(client, actorId, "deleted", row);
         await audit(client, {
           actorId,
           entityType: "sponsor_merch",

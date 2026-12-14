@@ -150,5 +150,7 @@
   "apiError_sponsor_slot_meal": "Una comida no puede ser un hueco para patrocinadores.",
   "apiError_sponsor_reference_slot": "Un hueco para patrocinadores no puede ser también una referencia.",
   "apiError_sponsor_activity_not_found": "Esta actividad ya no existe.",
-  "apiError_sponsor_activity_placed": "La actividad está en un hueco."
+  "apiError_sponsor_activity_placed": "La actividad está en un hueco.",
+  "apiError_version_matches_current": "Esta versión ya coincide con el contenido actual.",
+  "apiError_challenge_visible_locked": "Este reto ya es público: ahora solo la organización puede editar el contenido público."
 }

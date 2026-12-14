@@ -150,5 +150,7 @@
   "apiError_sponsor_slot_meal": "Unha comida non pode ser un oco para patrocinadores.",
   "apiError_sponsor_reference_slot": "Un oco para patrocinadores non pode ser tamén unha referencia.",
   "apiError_sponsor_activity_not_found": "Esta actividade xa non existe.",
-  "apiError_sponsor_activity_placed": "A actividade está nun oco."
+  "apiError_sponsor_activity_placed": "A actividade está nun oco.",
+  "apiError_version_matches_current": "Esta versión xa coincide co contido actual.",
+  "apiError_challenge_visible_locked": "Este reto xa é público: agora só a organización pode editar o contido público."
 }

@@ -150,5 +150,7 @@
   "apiError_sponsor_slot_meal": "A meal cannot be a sponsor slot.",
   "apiError_sponsor_reference_slot": "A sponsor slot cannot also be a reference.",
   "apiError_sponsor_activity_not_found": "This activity no longer exists.",
-  "apiError_sponsor_activity_placed": "The activity is in a slot."
+  "apiError_sponsor_activity_placed": "The activity is in a slot.",
+  "apiError_version_matches_current": "This version already matches the current content.",
+  "apiError_challenge_visible_locked": "This challenge is already public: only admins can edit the public content now."
 }

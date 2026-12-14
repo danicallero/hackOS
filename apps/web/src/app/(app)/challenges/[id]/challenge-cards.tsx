@@ -383,7 +383,11 @@ export function EditCard({
               </EditorSection>
             )}
             <EditorSection title={t("historyTabLabel")}>
-              <VersionHistory challengeId={challenge.id} />
+              <VersionHistory
+                challengeId={challenge.id}
+                challengeName={textForDisplay(challenge.title)}
+                onRestored={onSaved}
+              />
             </EditorSection>
             {canAdmin && (
               <EditorSection title={t("dangerZoneTitle")}>
