@@ -136,19 +136,23 @@ test("review modal honours the standard view, view all and personal choices", as
   const viewAll = async () => {
     await dialog.getByRole("button", { name: "More actions", exact: true }).click();
     await page.getByRole("menuitemcheckbox", { name: "View all details" }).click();
+    // The menu swallows a second open while it is still closing.
+    await expect(page.getByRole("menu")).toHaveCount(0);
   };
   await viewAll();
   await expect(dialog.getByText("National ID")).toBeVisible();
   await expect(dialog.getByText("Birth year")).toBeVisible();
   await viewAll();
 
-  await dialog.getByRole("button", { name: "Choose visible answers" }).click();
-  await expect(page.getByRole("checkbox", { name: "Home city" })).toBeVisible();
+  await dialog.getByRole("button", { name: "More actions", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Choose visible answers" }).click();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Home city" })).toBeVisible();
   await page.screenshot({
     animations: "disabled",
     path: testInfo.outputPath("review-choose-answers.png"),
   });
-  await page.getByRole("checkbox", { name: "Home city" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Home city" }).click();
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(dialog.getByText("Home city")).toHaveCount(0);
 

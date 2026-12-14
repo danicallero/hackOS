@@ -250,7 +250,7 @@ waves. Sending a wave processes only its selected outcomes, and rechecks the
 wave on each locked response before sending. Outbox readers can switch between
 waves with pending decisions. Communicating the last decision in the active
 wave re-activates the latest wave that still has pending decisions, and starts a new wave only when none is left. The form-wide send endpoint defaults
-to the active wave if none is given. While a form has a single wave the web
+to the active wave if none is given. Until a form has had a second wave the web
 hides wave numbers and offers **New wave** in the application settings menu. Single-form statistics include pending acceptances,
 rejections and waitlist decisions by wave in the overview, alongside the full status totals.
 

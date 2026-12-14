@@ -150,6 +150,7 @@ export default function ApplicationDetailPage() {
     wave: number;
     count: number;
     waves: number[];
+    numbered: boolean;
   } | null>(null);
 
   // The builder (Form settings + Questions) is the only tab with local
@@ -210,7 +211,7 @@ export default function ApplicationDetailPage() {
 
   const sendLabel =
     sendTarget &&
-    (sendTarget.waves.length > 1
+    (sendTarget.numbered
       ? t("sendDecisionWaveCount", { wave: sendTarget.wave, total: sendTarget.count })
       : t("sendDecisionsCount", { total: sendTarget.count }));
 
@@ -308,7 +309,7 @@ export default function ApplicationDetailPage() {
                         {t("duplicatesTab")}
                       </DropdownMenuItem>
                     )}
-                    {canDecide && tab === "outbox" && sendTarget?.waves.length === 1 && (
+                    {canDecide && tab === "outbox" && sendTarget && !sendTarget.numbered && (
                       <DropdownMenuItem onSelect={() => void newDecisionWave(sendTarget.wave)}>
                         <PlusIcon aria-hidden="true" />
                         {t("newDecisionWave")}
@@ -359,6 +360,7 @@ export default function ApplicationDetailPage() {
           id={id}
           wave={sendTarget.wave}
           waves={sendTarget.waves}
+          numbered={sendTarget.numbered}
           open={sendOpen}
           onOpenChange={setSendOpen}
           onSent={() => {

@@ -25,6 +25,7 @@ export function SendDecisionsModal({
   id,
   wave: defaultWave,
   waves,
+  numbered,
   open,
   onOpenChange,
   onSent,
@@ -32,6 +33,7 @@ export function SendDecisionsModal({
   id: number;
   wave: number;
   waves: number[];
+  numbered: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSent: () => void | Promise<void>;
@@ -91,11 +93,9 @@ export function SendDecisionsModal({
       open={open}
       onOpenChange={changeOpen}
       icon={PaperPlaneTiltIcon}
-      title={waves.length > 1 ? t("sendDecisionWave", { wave }) : t("sendDecisions")}
+      title={numbered ? t("sendDecisionWave", { wave }) : t("sendDecisions")}
       description={
-        waves.length > 1
-          ? t("sendDecisionWaveDescription", { wave })
-          : t("sendDecisionsDescription")
+        numbered ? t("sendDecisionWaveDescription", { wave }) : t("sendDecisionsDescription")
       }
       footer={
         <>
