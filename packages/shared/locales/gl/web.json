@@ -55,6 +55,8 @@
   "enterprises": "Empresas",
   "challenges": "Retos",
   "sponsorFaq": "FAQ",
+  "editFaq": "Editar",
+  "viewAsSponsor": "Ver como patrocinador",
   "noSponsorFaqYet": "Aínda non se publicou información de loxística.",
   "couldNotLoadSponsorFaq": "Non se puido cargar a FAQ de patrocinadores.",
   "couldNotSaveSponsorFaq": "Non se puido gardar a FAQ de patrocinadores.",
