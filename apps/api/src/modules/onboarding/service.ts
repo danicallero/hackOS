@@ -1,6 +1,7 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import {
   type AttendanceKind,
+  canOptOutOfMentoring,
   type OnboardingConfig,
   type OnboardingFacts,
   type OnboardingState,
@@ -116,7 +117,8 @@ export async function readOnboarding(db: Queryable = pool, userId: number) {
   );
   const facts = onboardingFacts({
     kind,
-    eligible: eligible && !optedOutBefore,
+    eligible:
+      eligible && !(optedOutBefore && canOptOutOfMentoring(config, kind as AttendanceKind | null)),
     pending,
     user: userRows[0],
     directoryVisible: profileRows[0]?.directory_visible,
