@@ -8,21 +8,20 @@ import { BARE_FIELD, Row, RowGroup } from "@/components/common/form-rows";
 import { IconButton } from "@/components/common/icon-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useLocale } from "@/lib/i18n";
 
 /** H69: speakers without an account, listed by name. */
 export function GuestSpeakersField({
   value,
   onChange,
-  grouped = false,
+  title,
 }: {
   value: string[];
   onChange: (next: string[]) => void;
-  /** Drawn as a card of the schedule creator's rows. */
-  grouped?: boolean;
+  title?: string;
 }) {
   const { t } = useLocale();
+  const label = title ?? t("guestSpeakersLabel");
   const [name, setName] = useState("");
 
   function add() {
@@ -31,52 +30,29 @@ export function GuestSpeakersField({
     setName("");
   }
 
-  if (grouped)
-    return (
-      <RowGroup title={t("guestSpeakersLabel")}>
-        {value.map((guest) => (
-          <Row key={guest} icon={UserIcon}>
-            <span className="min-w-0 flex-1 truncate text-sm">{guest}</span>
-            <IconButton
-              label={`${t("removeSpeakerAria")}: ${guest}`}
-              size="icon-sm"
-              variant="ghost"
-              onClick={() => onChange(value.filter((x) => x !== guest))}
-            >
-              <XIcon className="size-4" />
-            </IconButton>
-          </Row>
-        ))}
-        <Row icon={PlusIcon}>
-          <Input
-            id="guest-speaker-name"
-            aria-label={t("guestSpeakersLabel")}
-            placeholder={t("name")}
-            value={name}
-            maxLength={120}
-            className={BARE_FIELD}
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key !== "Enter") return;
-              e.preventDefault();
-              add();
-            }}
-          />
-          <Button type="button" variant="ghost" size="sm" disabled={!name.trim()} onClick={add}>
-            {t("addAction")}
-          </Button>
-        </Row>
-      </RowGroup>
-    );
-
   return (
-    <div className="space-y-2">
-      <Label htmlFor="guest-speaker-name">{t("guestSpeakersLabel")}</Label>
-      <div className="flex gap-2">
+    <RowGroup title={label}>
+      {value.map((guest) => (
+        <Row key={guest} icon={UserIcon}>
+          <span className="min-w-0 flex-1 truncate text-sm">{guest}</span>
+          <IconButton
+            label={`${t("removeSpeakerAria")}: ${guest}`}
+            size="icon-sm"
+            variant="ghost"
+            onClick={() => onChange(value.filter((x) => x !== guest))}
+          >
+            <XIcon className="size-4" />
+          </IconButton>
+        </Row>
+      ))}
+      <Row icon={PlusIcon}>
         <Input
           id="guest-speaker-name"
+          aria-label={label}
+          placeholder={t("name")}
           value={name}
           maxLength={120}
+          className={BARE_FIELD}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== "Enter") return;
@@ -84,27 +60,10 @@ export function GuestSpeakersField({
             add();
           }}
         />
-        <Button type="button" variant="outline" disabled={!name.trim()} onClick={add}>
+        <Button type="button" variant="ghost" size="sm" disabled={!name.trim()} onClick={add}>
           {t("addAction")}
         </Button>
-      </div>
-      {value.length > 0 && (
-        <ul className="divide-y">
-          {value.map((guest) => (
-            <li key={guest} className="flex items-center gap-2 py-1">
-              <span className="min-w-0 flex-1 truncate text-sm">{guest}</span>
-              <IconButton
-                label={`${t("removeSpeakerAria")}: ${guest}`}
-                size="icon-sm"
-                variant="ghost"
-                onClick={() => onChange(value.filter((x) => x !== guest))}
-              >
-                <XIcon className="size-4" />
-              </IconButton>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+      </Row>
+    </RowGroup>
   );
 }

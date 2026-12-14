@@ -1,6 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/lib/api";
 import { LocaleProvider } from "@/lib/i18n";
 import type { SponsorWorkspace } from "@/lib/sponsor-slots";
 import { SponsorSlotsView } from "./sponsor-slots-view";
@@ -8,17 +9,17 @@ import { SponsorSlotsView } from "./sponsor-slots-view";
 const slotsApi = vi.hoisted(() => ({
   claim: vi.fn(),
   createActivity: vi.fn(),
-  place: vi.fn(),
+  release: vi.fn(),
   updateActivity: vi.fn(),
   workspace: vi.fn(),
 }));
-const query = vi.hoisted(() => ({ data: null as unknown }));
+const query = vi.hoisted(() => ({ data: null as unknown, refetch: vi.fn() }));
 
 vi.mock("@/lib/session", () => ({ useMe: () => null }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/schedule" }));
 vi.mock("@/lib/sponsor-slots", () => ({ sponsorSlotsApi: slotsApi }));
 vi.mock("@/hooks/use-live-query", () => ({
-  useLiveQuery: () => ({ data: query.data, error: null, refetch: vi.fn() }),
+  useLiveQuery: () => ({ data: query.data, error: null, refetch: query.refetch }),
 }));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -35,7 +36,7 @@ const text = {
 const workspace: SponsorWorkspace = {
   enterpriseId: 1,
   representatives: [],
-  claimLimit: 1,
+  claimsLeft: 1,
   references: [],
   activities: [],
   slots: [
@@ -64,7 +65,8 @@ describe("SponsorSlotsView (H68)", () => {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
-    slotsApi.claim.mockReset().mockResolvedValue({ id: 10 });
+    for (const method of Object.values(slotsApi)) method.mockReset().mockResolvedValue({ id: 1 });
+    query.refetch.mockReset();
     query.data = workspace;
   });
 
@@ -78,6 +80,7 @@ describe("SponsorSlotsView (H68)", () => {
 
   const held = (activity: boolean): SponsorWorkspace => ({
     ...workspace,
+    claimsLeft: 0,
     activities: activity
       ? [
           {
@@ -108,63 +111,98 @@ describe("SponsorSlotsView (H68)", () => {
     ],
   });
 
-  it("offers a claim only on free slots and names other holders", async () => {
-    act(() => root.render(view));
-    expect(container.textContent).toContain("Globex");
-    expect(buttons("Reservar")).toHaveLength(0);
+  const hours = (state: string) => [
+    ...container.querySelectorAll<HTMLButtonElement>(
+      `[data-calendar-track] button[aria-label*="${state}"]`,
+    ),
+  ];
 
-    await act(async () =>
-      document.body.querySelector<HTMLButtonElement>('button[aria-label*="Libre"]')?.click(),
-    );
-    expect(buttons("Reservar")).toHaveLength(1);
-    await act(async () => buttons("Reservar")[0]?.click());
-    expect(slotsApi.claim).toHaveBeenCalledWith(1, 10);
-  });
+  const pickHour = () => act(async () => hours("Reservar")[0]?.click());
 
-  it("stops offering claims at the limit and says why", async () => {
-    query.data = held(true);
-    act(() => root.render(view));
-    await act(async () =>
-      document.body.querySelector<HTMLButtonElement>('button[aria-label*="Libre"]')?.click(),
-    );
-    expect(buttons("Reservar")).toHaveLength(0);
-    expect(container.textContent).toContain("Libera uno de tus huecos");
-    expect(container.textContent).toContain("Our talk");
-    expect(container.textContent).toContain("Grace Guest");
-    expect(document.body.querySelector("button[aria-label='Más acciones']")).not.toBeNull();
-  });
+  const click = (name: string) => act(async () => buttons(name)[0]?.click());
 
-  it("places an activity written from a pending slot, in the slot's category", async () => {
-    query.data = held(false);
-    slotsApi.createActivity.mockResolvedValue({ id: 8 });
-    slotsApi.place.mockResolvedValue({ id: 12 });
-    act(() => root.render(view));
-
-    await act(async () => buttons("Nueva actividad").at(-1)?.click());
-    const title = document.querySelector<HTMLInputElement>("#activity-title");
+  const typeTitle = (value: string) =>
     act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
-        title,
-        "Soldering",
-      );
+      const title = document.querySelector<HTMLInputElement>("#talk-title");
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(title, value);
       title?.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await act(async () => buttons("Guardar")[0]?.click());
+
+  it("books a free hour with its talk in one save", async () => {
+    act(() => root.render(view));
+    expect(container.textContent).toContain("Globex");
+    expect(hours("Reservar")).toHaveLength(1);
+
+    await pickHour();
+    await act(async () => buttons("Reservar").at(-1)?.click());
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe("Escribe el título.");
+    expect(slotsApi.createActivity).not.toHaveBeenCalled();
+    typeTitle("Soldering");
+    await act(async () => buttons("Reservar").at(-1)?.click());
+
+    expect(slotsApi.createActivity).toHaveBeenCalledWith(1, {
+      title: "Soldering",
+      description: null,
+      type: "talk",
+      guestSpeakers: [],
+      speakerUserIds: [],
+      scheduleId: 10,
+    });
+    expect(slotsApi.claim).not.toHaveBeenCalled();
+    expect(document.querySelector("#talk-title")).toBeNull();
+  });
+
+  it("books the hour alone when the talk is not decided yet", async () => {
+    act(() => root.render(view));
+    await pickHour();
+    await click("Reservar y completar luego");
+    expect(slotsApi.claim).toHaveBeenCalledWith(1, 10);
+    expect(slotsApi.createActivity).not.toHaveBeenCalled();
+  });
+
+  it("keeps what was typed when another company takes the hour first", async () => {
+    slotsApi.createActivity.mockRejectedValue(
+      new ApiError(409, "conflict", "taken", { code: "sponsor_slot_taken" }),
+    );
+    act(() => root.render(view));
+    await pickHour();
+    typeTitle("Soldering");
+    await act(async () => buttons("Reservar").at(-1)?.click());
+
+    expect(document.querySelector<HTMLInputElement>("#talk-title")?.value).toBe("Soldering");
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("Otra empresa");
+    expect(query.refetch).toHaveBeenCalled();
+  });
+
+  it("stops offering hours at the cap and says why", () => {
+    query.data = held(true);
+    act(() => root.render(view));
+    expect(hours("Reservar")).toHaveLength(0);
+    expect(container.textContent).toContain("No te quedan reservas");
+    expect(container.textContent).toContain("Our talk");
+    expect(container.textContent).toContain("Grace Guest");
+  });
+
+  it("writes the talk for an hour booked without one, in the hour's category", async () => {
+    query.data = held(false);
+    act(() => root.render(view));
+
+    await click("Completar charla");
+    typeTitle("Soldering");
+    await click("Guardar");
 
     expect(slotsApi.createActivity).toHaveBeenCalledWith(
       1,
-      expect.objectContaining({ title: "Soldering", type: "workshop" }),
+      expect.objectContaining({ title: "Soldering", type: "workshop", scheduleId: 12 }),
     );
-    expect(slotsApi.place).toHaveBeenCalledWith(1, 12, 8);
   });
 
-  it("edits the claimed activity in place, sending only the company's fields (H69)", async () => {
+  it("edits the talk, sending only the company's fields (H69)", async () => {
     query.data = held(true);
-    slotsApi.updateActivity.mockResolvedValue({ id: 7 });
     act(() => root.render(view));
 
-    await act(async () => buttons("Editar")[0]?.click());
-    await act(async () => buttons("Guardar")[0]?.click());
+    await click("Editar o cambiar hora");
+    await click("Guardar");
 
     expect(slotsApi.updateActivity).toHaveBeenCalledWith(1, 7, {
       title: "Our talk",
@@ -172,6 +210,52 @@ describe("SponsorSlotsView (H68)", () => {
       type: "talk",
       guestSpeakers: ["Grace Guest"],
       speakerUserIds: [],
+      scheduleId: 12,
     });
+  });
+
+  it("gives a talk without an hour the one picked from the list", async () => {
+    const own = held(true).activities.map((talk) => ({ ...talk, scheduleId: null }));
+    query.data = { ...workspace, activities: own };
+    act(() => root.render(view));
+    expect(container.textContent).toContain("Sin hora");
+
+    await pickHour();
+    await act(async () => buttons("Reservar").at(-1)?.click());
+
+    expect(slotsApi.updateActivity).toHaveBeenCalledWith(
+      1,
+      7,
+      expect.objectContaining({ title: "Our talk", scheduleId: 10 }),
+    );
+  });
+
+  it("opens the company's own talk from its hour", async () => {
+    query.data = held(true);
+    act(() => root.render(view));
+    await act(async () => hours("Tu reserva")[0]?.click());
+    expect(document.querySelector<HTMLInputElement>("#talk-title")?.value).toBe("Our talk");
+  });
+
+  it("puts hours at the same time side by side and gives a lone one the full width", () => {
+    const later = { startsAt: "2030-05-01T12:00:00.000Z", endsAt: "2030-05-01T13:00:00.000Z" };
+    query.data = {
+      ...workspace,
+      slots: [...workspace.slots, { ...workspace.slots[0], id: 13, ...later }],
+    };
+    act(() => root.render(view));
+    expect(hours("Reservar").map((block) => block.style.width)).toEqual([
+      "calc(50% - 4px)",
+      "calc(100% - 4px)",
+    ]);
+  });
+
+  it("cancels a booking only after confirming", async () => {
+    query.data = held(true);
+    act(() => root.render(view));
+    await click("Anular reserva");
+    expect(slotsApi.release).not.toHaveBeenCalled();
+    await act(async () => buttons("Anular reserva").at(-1)?.click());
+    expect(slotsApi.release).toHaveBeenCalledWith(1, 12);
   });
 });

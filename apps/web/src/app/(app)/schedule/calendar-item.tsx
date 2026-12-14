@@ -3,6 +3,7 @@
 import { DEFAULT_ACTIVITY_KIND, toActivityKind } from "@hackos/shared/activity-kinds";
 import { instantToWallClock } from "@hackos/shared/event-time";
 import { SCHEDULE_CATEGORY_STYLES } from "@/components/public/schedule-category-styles";
+import type { PublicScheduleItem } from "@/lib/logistics";
 import { SNAP_MINUTES } from "@/lib/timeline-geometry";
 import { cn } from "@/lib/utils";
 import type { CalendarPiece, EditMode } from "./calendar-model";
@@ -22,7 +23,7 @@ export function CalendarItem({
   onEdit,
   onNudge,
 }: {
-  piece: CalendarPiece;
+  piece: CalendarPiece<PublicScheduleItem>;
   row: number;
   zone: string;
   style: React.CSSProperties;

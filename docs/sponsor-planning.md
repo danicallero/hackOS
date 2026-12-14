@@ -19,8 +19,8 @@ defines. Code: `apps/api/src/modules/logistics/sponsor-*.ts`, web
   organisation wrote.
 - Meals cannot be slots or activity categories. Staff can instead mark any
   public, audience-free item (a meal, the opening ceremony) as a *reference*
-  (`schedule.sponsor_reference`): it appears in the companies' agenda as a band
-  across the day, never claimable and never both slot and reference.
+  (`schedule.sponsor_reference`): it appears among the companies' hours as
+  context, never claimable and never both slot and reference.
 - `schedule.slot_template` exists while the slot is claimed: whether the
   company was already listed, and the item's content from before the first
   activity was placed. Release restores it, keeps the current time, place and
@@ -36,7 +36,15 @@ defines. Code: `apps/api/src/modules/logistics/sponsor-*.ts`, web
 - Staff can assign or reassign a slot without consuming or respecting the company cap, optionally placing an existing activity belonging to the selected company. Reassignment releases the previous activity to its owner.
 - `sponsor_activity_versions` stores a snapshot after every change (H74).
 
-Transactions lock in the order company, slot, activity.
+- An activity can carry its slot: `scheduleId` on create claims and places in
+  one transaction, and on edit swaps the slot it had for the new one. A swap
+  leaves the number of claims unchanged, so the cap does not apply to it, and a
+  slot staff gave stays outside the cap. If the new slot is taken nothing
+  changes, the old slot included.
+- `claimsLeft` in the slot list is the cap minus the company's own claims;
+  slots staff gave do not count.
+
+Transactions lock in the order company, slots by ascending id, activity.
 
 ## Routes
 
@@ -46,8 +54,8 @@ Transactions lock in the order company, slot, activity.
 | `POST /api/enterprises/:id/slots/:scheduleId/claim` (optional `activityId`) | same |
 | `PUT /api/enterprises/:id/slots/:scheduleId/activity` | same |
 | `POST /api/enterprises/:id/slots/:scheduleId/release` | same |
-| `GET`, `POST /api/enterprises/:id/activities` | same |
-| `PATCH`, `DELETE /api/enterprises/:id/activities/:activityId` | same (no delete while placed) |
+| `GET`, `POST /api/enterprises/:id/activities` (optional `scheduleId`) | same |
+| `PATCH` (optional `scheduleId`), `DELETE /api/enterprises/:id/activities/:activityId` | same (no delete while placed) |
 | `GET`, `PUT /api/schedule/slot-settings` | `schedule:manage` |
 | `GET /api/schedule/slot-settings/enterprises`, `PUT …/enterprises/:id` (per-company cap, `null` clears) | `schedule:manage` |
 | `GET /api/schedule/:id/assignment-options`, `PUT /api/schedule/:id/assignment` | `schedule:manage` |
@@ -66,23 +74,28 @@ A sponsor representative without that capability gets their own page on the
 same route. Its content is `SponsorScheduleTab` (`sponsor-slots-view.tsx`), with
 no page chrome so another page can host it. It covers only the company's part:
 slots, claims and activities. It is not the event programme; the reference items
-in the agenda are the only other thing shown from it. Activities are written and
-edited in a side panel on the same page, limited to title, description,
-category and speakers.
+are the only other thing shown from it.
 
-- **Your slots**: each held slot with its time, place and activity; write a new
-  activity (it takes the slot's category and is placed on save), choose or
-  change one, or release.
-- **All slots**: a day agenda, time running down. Slots that overlap sit in
-  separate columns (concurrent slots never share a place, so the place does not
-  have to be decided yet; it is written in the block when known). A block's
-  height is its duration. Free slots are dashed outlines, the company's own are
-  filled, other companies' are grey with the holder's name. Reference items
-  appear as hatched bands across all columns. A counter and an "only free"
-  switch narrow it down to what can still be claimed. Selecting a free slot
-  shows its details and the claim button; at the claim limit it says so instead.
-- **Activities without a slot**: create, edit and delete. A placed activity is
-  edited from its slot.
+The screen never says "slot" or "activity": a company books an *hour* for its
+*talk*. There is one flow, hour first because hours are scarce and go to whoever
+books first: pick an hour, describe the talk, book. Both are one save.
+
+- **Your talk** (`sponsor-talks.tsx`), only once there is one: title, day, time,
+  place and speakers, with edit and cancel. It also holds what is half done, an
+  hour booked without a talk and a talk left without an hour, each with the
+  button that completes it.
+- **Hours** (`sponsor-hours.tsx`): each day drawn like the staff
+  [calendar](./schedule-calendar.md), on the same `calendar-day.tsx`. Hours at
+  the same time sit side by side, a lone one takes the whole width and height is
+  duration. A free block says Book and opens the panel; the company's own opens
+  its talk; taken ones name the company and references have no action. An
+  undecided place says so.
+- **One panel** (`sponsor-talk-panel.tsx`) books, completes and edits. The hour
+  is a field of the talk, so moving it is an edit and never risks losing the
+  current one. "Book and fill in later" claims the hour alone. If another
+  company books it first, the panel keeps what was typed and asks for another
+  hour. Fields are limited to title, description, category and speakers; texts
+  are translated by machine because the company routes accept no translations.
 
 Machine translations of an activity are written only where the text they were
 made from still is, so a release or swap during translation never overwrites

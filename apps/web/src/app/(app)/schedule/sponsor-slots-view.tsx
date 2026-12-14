@@ -2,15 +2,13 @@
 
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { resolveScheduleText } from "@hackos/shared/localized-text";
-import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { SectionCard } from "@/components/common/section-card";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { ApiError } from "@/lib/api";
@@ -18,16 +16,15 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { type SponsorActivity, type SponsorSlot, sponsorSlotsApi } from "@/lib/sponsor-slots";
 import { toast } from "@/lib/toast";
-import { SponsorActivityEditor } from "./sponsor-activity-editor";
-import { SponsorOwnSlot, SponsorUnplacedActivity } from "./sponsor-own-slot";
-import { SponsorSlotTimeline } from "./sponsor-slot-timeline";
+import { SponsorHours } from "./sponsor-hours";
+import { SponsorTalkPanel } from "./sponsor-talk-panel";
+import { type SponsorTalk, SponsorTalks } from "./sponsor-talks";
 
-type Confirmation =
-  | { kind: "release"; slot: SponsorSlot }
+/** The one thing open over the page. */
+type Open =
+  | { kind: "talk"; talk: SponsorTalk }
+  | { kind: "cancel"; slot: SponsorSlot }
   | { kind: "delete"; activity: SponsorActivity };
-
-/** `slotId` places a new activity in that slot once saved. */
-type Editing = { activity: SponsorActivity } | { activity: null; slot?: SponsorSlot };
 
 /** H68: the representative's page on /schedule. */
 export function SponsorSlotsView() {
@@ -41,8 +38,8 @@ export function SponsorSlotsView() {
 }
 
 /**
- * H68/H69: a company's slots and its activities, not the event programme.
- * Content only, so whatever hosts it supplies the page and the heading.
+ * H68/H69: a company books an hour and says what it gives there. Content only,
+ * so whatever hosts it supplies the page and the heading.
  */
 export function SponsorScheduleTab() {
   const { t, language } = useLocale();
@@ -52,181 +49,184 @@ export function SponsorScheduleTab() {
     [EVENTS.DATA_CHANGED],
     { resourceKey: ["sponsor-slots"] },
   );
-  const [editing, setEditing] = useState<Editing | null>(null);
-  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const [open, setOpen] = useState<Open | null>(null);
   const [busy, setBusy] = useState(false);
-  const [claiming, setClaiming] = useState<number | null>(null);
+  const top = useRef<HTMLDivElement>(null);
 
-  async function run(action: () => Promise<unknown>, fallback: string, toastTitle: string) {
+  if (!data) {
+    if (!error)
+      return (
+        <div className="max-w-3xl space-y-4">
+          <Skeleton className="h-8 w-72" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+      );
+    const transient = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
+    return (
+      <ContextualError
+        message={apiErrorText(error, t, t("couldNotLoadSchedule"))}
+        onRetry={transient ? () => refetch() : undefined}
+      />
+    );
+  }
+
+  const { enterpriseId, activities, slots, claimsLeft } = data;
+  const free = slots.filter((slot) => !slot.claimedBy);
+  const withoutHour = activities.filter((activity) => activity.scheduleId === null);
+  const talks: SponsorTalk[] = [
+    ...slots
+      .filter((slot) => slot.claimedBy?.id === enterpriseId)
+      .map((slot) => ({
+        slot,
+        activity: activities.find((activity) => activity.scheduleId === slot.id) ?? null,
+      })),
+    ...withoutHour.map((activity) => ({ slot: null, activity })),
+  ];
+
+  function done(booked: boolean) {
+    setOpen(null);
+    refetch();
+    if (!booked) return;
+    toast.success(t("sponsorBooked"), { compactTitle: t("sponsorBookTitle") });
+    top.current?.scrollIntoView({ block: "center" });
+  }
+
+  async function confirm(action: () => Promise<unknown>, fallback: string, heading: string) {
     setBusy(true);
     try {
       await action();
     } catch (err) {
-      toast.error(apiErrorText(err, t, fallback), toastTitle);
+      toast.error(apiErrorText(err, t, fallback), heading);
     } finally {
-      refetch();
       setBusy(false);
-      setClaiming(null);
-      setConfirmation(null);
+      done(false);
     }
   }
 
-  function place(enterpriseId: number, slotId: number, activityId: number) {
-    return run(
-      () => sponsorSlotsApi.place(enterpriseId, slotId, activityId),
-      t("couldNotSaveScheduleItem"),
-      t("toastSaveActivity"),
-    );
+  /** A lost race shows the hour as taken at once, behind the panel that keeps what was typed. */
+  function refreshAndThrow(err: unknown): never {
+    refetch();
+    throw err;
   }
 
-  const transient = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
-  const own = data?.slots.filter((slot) => slot.claimedBy?.id === data.enterpriseId) ?? [];
-  const unplaced = data?.activities.filter((activity) => activity.scheduleId === null) ?? [];
-  const canClaim = data !== undefined && data !== null && own.length < data.claimLimit;
+  function hoursFor({ slot, activity }: SponsorTalk): SponsorSlot[] {
+    if (slot?.claimedBy?.id !== enterpriseId) return claimsLeft > 0 ? free : [];
+    if (!activity) return [slot];
+    return slots.filter((option) => option.id === slot.id || !option.claimedBy);
+  }
+
+  const talk = open?.kind === "talk" ? open.talk : null;
+  const booked = talk?.slot?.claimedBy?.id === enterpriseId;
 
   return (
-    <>
-      {error && !data ? (
-        <ContextualError
-          message={apiErrorText(error, t, t("couldNotLoadSchedule"))}
-          onRetry={transient ? () => refetch() : undefined}
-        />
-      ) : !data ? (
-        <div className="space-y-4">
-          <Skeleton className="h-36 w-full" />
-          <Skeleton className="h-36 w-full" />
-        </div>
-      ) : (
-        <div className="space-y-10">
-          <SectionCard
-            variant="plain"
-            title={t("sponsorYourSlots")}
-            state={
-              data.slots.length > 0 && (
-                <span className="type-meta text-muted-foreground tabular-nums">
-                  {t("slotsClaimedCount", { held: own.length, limit: data.claimLimit })}
-                </span>
-              )
-            }
-            action={
-              <Button variant="outline" size="sm" onClick={() => setEditing({ activity: null })}>
-                <PlusIcon aria-hidden="true" className="size-4" />
-                {t("sponsorNewActivity")}
-              </Button>
-            }
-          >
-            {own.length === 0 && unplaced.length === 0 ? (
-              <EmptyState inline title={t("sponsorNoneClaimed")} />
-            ) : (
-              <ul className="divide-y divide-border/60">
-                {own.map((slot) => (
-                  <SponsorOwnSlot
-                    key={slot.id}
-                    slot={slot}
-                    activity={data.activities.find((a) => a.scheduleId === slot.id)}
-                    unplaced={unplaced}
-                    busy={busy}
-                    onPlace={(activityId) => void place(data.enterpriseId, slot.id, activityId)}
-                    onNew={() => setEditing({ activity: null, slot })}
-                    onEdit={(activity) => setEditing({ activity })}
-                    onRelease={() => setConfirmation({ kind: "release", slot })}
-                  />
-                ))}
-                {unplaced.map((activity) => (
-                  <SponsorUnplacedActivity
-                    key={activity.id}
-                    activity={activity}
-                    onEdit={() => setEditing({ activity })}
-                    onDelete={() => setConfirmation({ kind: "delete", activity })}
-                  />
-                ))}
-              </ul>
-            )}
-          </SectionCard>
-
-          <SectionCard variant="plain" title={t("sponsorAgenda")}>
-            {data.slots.length === 0 ? (
-              <EmptyState inline title={t("sponsorNoSlots")} />
-            ) : (
-              <SponsorSlotTimeline
-                slots={data.slots}
-                references={data.references}
-                enterpriseId={data.enterpriseId}
-                canClaim={canClaim}
-                claiming={claiming}
-                onClaim={(slot) => {
-                  setClaiming(slot.id);
-                  void run(
-                    async () => {
-                      await sponsorSlotsApi.claim(data.enterpriseId, slot.id);
-                      toast.success(t("slotClaimed"), { compactTitle: t("toastClaimSlot") });
-                    },
-                    t("couldNotClaimSlot"),
-                    t("toastClaimSlot"),
-                  );
-                }}
-              />
-            )}
-          </SectionCard>
-        </div>
+    <div ref={top} className="max-w-3xl space-y-10">
+      {talks.length > 0 && (
+        <SectionCard variant="plain" title={t("sponsorYourTalks", { count: talks.length })}>
+          <SponsorTalks
+            talks={talks}
+            busy={busy}
+            onEdit={(next) => setOpen({ kind: "talk", talk: next })}
+            onCancel={(slot) => setOpen({ kind: "cancel", slot })}
+            onDelete={(activity) => setOpen({ kind: "delete", activity })}
+          />
+        </SectionCard>
       )}
 
-      {data && editing && (
-        <SponsorActivityEditor
-          activity={editing.activity}
-          defaultType={editing.activity ? null : (editing.slot?.content?.type ?? null)}
-          representatives={data.representatives}
-          onClose={() => setEditing(null)}
-          onSave={async (input) => {
-            if (editing.activity) {
-              await sponsorSlotsApi.updateActivity(data.enterpriseId, editing.activity.id, input);
-              setEditing(null);
-              refetch();
-              return;
+      {slots.length === 0 ? (
+        <EmptyState title={t("sponsorNoHours")} />
+      ) : (
+        <SectionCard
+          variant="plain"
+          title={t(talks.length === 0 && claimsLeft > 0 ? "sponsorPickHour" : "sponsorAllHours")}
+          state={
+            <span className="text-muted-foreground text-sm">
+              {claimsLeft > 0
+                ? t("sponsorClaimsLeft", { count: claimsLeft })
+                : t("sponsorNoClaimsLeft")}
+            </span>
+          }
+        >
+          <SponsorHours
+            slots={slots}
+            references={data.references}
+            enterpriseId={enterpriseId}
+            canBook={claimsLeft > 0}
+            busy={busy}
+            onBook={(slot) =>
+              setOpen({ kind: "talk", talk: { slot, activity: withoutHour[0] ?? null } })
             }
-            const { id } = await sponsorSlotsApi.createActivity(data.enterpriseId, input);
-            setEditing(null);
-            if (editing.slot) await place(data.enterpriseId, editing.slot.id, id);
-            else refetch();
+            onEdit={(slot) =>
+              setOpen({
+                kind: "talk",
+                talk: talks.find((own) => own.slot?.id === slot.id) ?? { slot, activity: null },
+              })
+            }
+          />
+        </SectionCard>
+      )}
+
+      {talk && (
+        <SponsorTalkPanel
+          key={talk.activity?.id ?? "new"}
+          talk={talk}
+          booked={booked}
+          hours={hoursFor(talk)}
+          withoutHour={talk.slot && !booked ? withoutHour : []}
+          representatives={data.representatives}
+          onTalk={(activity) => setOpen({ kind: "talk", talk: { ...talk, activity } })}
+          onClose={() => setOpen(null)}
+          onBookOnly={async (slot) => {
+            await sponsorSlotsApi.claim(enterpriseId, slot.id).catch(refreshAndThrow);
+            done(true);
+          }}
+          onSave={async (input) => {
+            await (talk.activity
+              ? sponsorSlotsApi.updateActivity(enterpriseId, talk.activity.id, input)
+              : sponsorSlotsApi.createActivity(enterpriseId, input)
+            ).catch(refreshAndThrow);
+            done(!booked);
           }}
         />
       )}
 
-      {data && confirmation && (
+      {open?.kind === "cancel" && (
         <AlertModal
           open
-          onOpenChange={(open) => {
-            if (!open && !busy) setConfirmation(null);
-          }}
-          title={
-            confirmation.kind === "release"
-              ? t("slotReleaseTitle")
-              : t("sponsorDeleteActivityTitle")
-          }
-          description={
-            confirmation.kind === "release"
-              ? t("slotReleaseConsequence")
-              : resolveScheduleText(confirmation.activity, language).title
-          }
-          cancelLabel={t("cancel")}
-          confirmLabel={confirmation.kind === "release" ? t("slotRelease") : t("deleteAction")}
+          onOpenChange={(next) => !next && !busy && setOpen(null)}
+          title={t("sponsorCancelTitle")}
+          description={t("sponsorCancelConsequence")}
+          cancelLabel={t("sponsorKeepBooking")}
+          confirmLabel={t("sponsorCancelBooking")}
           destructive
           pending={busy}
           onConfirm={() =>
-            void (confirmation.kind === "release"
-              ? run(
-                  () => sponsorSlotsApi.release(data.enterpriseId, confirmation.slot.id),
-                  t("couldNotReleaseSlot"),
-                  t("toastReleaseSlot"),
-                )
-              : run(
-                  () => sponsorSlotsApi.deleteActivity(data.enterpriseId, confirmation.activity.id),
-                  t("couldNotDeleteScheduleItem"),
-                  t("toastDeleteActivity"),
-                ))
+            void confirm(
+              () => sponsorSlotsApi.release(enterpriseId, open.slot.id),
+              t("couldNotCancelBooking"),
+              t("sponsorCancelBooking"),
+            )
           }
         />
       )}
-    </>
+      {open?.kind === "delete" && (
+        <AlertModal
+          open
+          onOpenChange={(next) => !next && !busy && setOpen(null)}
+          title={t("sponsorDeleteTalkTitle")}
+          description={resolveScheduleText(open.activity, language).title}
+          cancelLabel={t("cancel")}
+          confirmLabel={t("deleteAction")}
+          destructive
+          pending={busy}
+          onConfirm={() =>
+            void confirm(
+              () => sponsorSlotsApi.deleteActivity(enterpriseId, open.activity.id),
+              t("couldNotDeleteTalk"),
+              t("deleteAction"),
+            )
+          }
+        />
+      )}
+    </div>
   );
 }
