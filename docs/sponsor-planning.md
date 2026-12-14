@@ -33,6 +33,7 @@ defines. Code: `apps/api/src/modules/logistics/sponsor-*.ts`, web
 - Each company may claim `sponsor_slot_settings.claim_limit` slots per edition
   (default 1), unless staff gave it its own cap in `enterprises.slot_claim_limit`,
   which replaces the edition limit for that company; null goes back to it. Lowering it keeps existing claims.
+- Staff can assign or reassign a slot without consuming or respecting the company cap, optionally placing an existing activity belonging to the selected company. Reassignment releases the previous activity to its owner.
 - `sponsor_activity_versions` stores a snapshot after every change (H74).
 
 Transactions lock in the order company, slot, activity.
@@ -49,6 +50,7 @@ Transactions lock in the order company, slot, activity.
 | `PATCH`, `DELETE /api/enterprises/:id/activities/:activityId` | same (no delete while placed) |
 | `GET`, `PUT /api/schedule/slot-settings` | `schedule:manage` |
 | `GET /api/schedule/slot-settings/enterprises`, `PUT …/enterprises/:id` (per-company cap, `null` clears) | `schedule:manage` |
+| `GET /api/schedule/:id/assignment-options`, `PUT /api/schedule/:id/assignment` | `schedule:manage` |
 | `POST /api/schedule/:id/release` | `schedule:manage` |
 
 Company routes never accept time, place, publication, audiences, owners,
@@ -58,12 +60,15 @@ representatives; others are listed by name (`guestSpeakers`).
 
 ## Web
 
-`/schedule` shows the staff table to `schedule:read`: the slot and reference switches in the
-item editor, "free slot" or the holder on the row, release in the editor, and
-the claim limit in the toolbar (edition-wide, with an optional cap per company).
+`/schedule` shows `schedule:read` the programme as a sheet (or the [calendar](./schedule-calendar.md), H70). Each row marks, under its title, a free slot, the holding company, "No activity" (a held slot with nothing placed, from `sponsorActivityId` in the staff feed) and a meal reference; the sponsorship filter narrows to any of them. Rows also say how many activities run at once. Day headers count their activities and fold. The header row stays while the sheet scrolls, and start, end and title stay on the left while they are the first three columns. Duration, accreditation, Live Activity and notes columns start hidden. The item editor's Sponsorship section picks one mode (normal item, slot or reference) and, on an already saved slot, the company holding it and the activity placed there. The assignment is staged and written by the editor's Save, after the item itself; taking a slot from a company asks first. The mode cannot change while the slot is held.
 
 A sponsor representative without that capability gets their own page on the
-same route:
+same route. Its content is `SponsorScheduleTab` (`sponsor-slots-view.tsx`), with
+no page chrome so another page can host it. It covers only the company's part:
+slots, claims and activities. It is not the event programme; the reference items
+in the agenda are the only other thing shown from it. Activities are written and
+edited in a side panel on the same page, limited to title, description,
+category and speakers.
 
 - **Your slots**: each held slot with its time, place and activity; write a new
   activity (it takes the slot's category and is placed on save), choose or
@@ -76,7 +81,8 @@ same route:
   appear as hatched bands across all columns. A counter and an "only free"
   switch narrow it down to what can still be claimed. Selecting a free slot
   shows its details and the claim button; at the claim limit it says so instead.
-- **Activities without a slot**: create, edit and delete.
+- **Activities without a slot**: create, edit and delete. A placed activity is
+  edited from its slot.
 
 Machine translations of an activity are written only where the text they were
 made from still is, so a release or swap during translation never overwrites

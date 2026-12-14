@@ -9,6 +9,7 @@ const slotsApi = vi.hoisted(() => ({
   claim: vi.fn(),
   createActivity: vi.fn(),
   place: vi.fn(),
+  updateActivity: vi.fn(),
   workspace: vi.fn(),
 }));
 const query = vi.hoisted(() => ({ data: null as unknown }));
@@ -152,5 +153,22 @@ describe("SponsorSlotsView (H68)", () => {
       expect.objectContaining({ title: "Soldering", type: "workshop" }),
     );
     expect(slotsApi.place).toHaveBeenCalledWith(1, 12, 8);
+  });
+
+  it("edits the claimed activity in place, sending only the company's fields (H69)", async () => {
+    query.data = held(true);
+    slotsApi.updateActivity.mockResolvedValue({ id: 7 });
+    act(() => root.render(view));
+
+    await act(async () => buttons("Editar")[0]?.click());
+    await act(async () => buttons("Guardar")[0]?.click());
+
+    expect(slotsApi.updateActivity).toHaveBeenCalledWith(1, 7, {
+      title: "Our talk",
+      description: null,
+      type: "talk",
+      guestSpeakers: ["Grace Guest"],
+      speakerUserIds: [],
+    });
   });
 });

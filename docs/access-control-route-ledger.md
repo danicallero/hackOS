@@ -523,6 +523,8 @@ Public/token snapshot: public rows are health, telemetry, public content/announc
 | GET | `/api/schedule/:id/owners` | capability:anyOf(schedule:read,schedule:manage) |
 | POST | `/api/schedule/:id/owners` | capability:schedule:manage + email-verification:caller |
 | DELETE | `/api/schedule/:id/owners/:ownerId` | capability:schedule:manage + email-verification:caller |
+| GET | `/api/schedule/:id/assignment-options` | capability:schedule:manage |
+| PUT | `/api/schedule/:id/assignment` | capability:schedule:manage + email-verification:caller |
 | POST | `/api/schedule/:id/release` | capability:schedule:manage + email-verification:caller |
 | GET | `/api/schedule/:id/rsvp` | capability:schedule:manage |
 | PUT | `/api/schedule/:id/rsvp` | capability:schedule:manage + email-verification:caller |

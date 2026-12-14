@@ -346,6 +346,8 @@ export interface PublicScheduleItem {
   sponsorSlot?: boolean;
   sponsorReference?: boolean;
   claimedBy?: { id: number; name: string } | null;
+  /** H68: the company activity placed here; absent when the feed does not say. */
+  sponsorActivityId?: number | null;
   /** Companies linked to the activity (only visible ones for non-staff). */
   enterprises?: ScheduleEnterprise[];
   /** Language `title`/`description` are authored in — every viewer resolves their own display text: preferred language, else English, else this. */

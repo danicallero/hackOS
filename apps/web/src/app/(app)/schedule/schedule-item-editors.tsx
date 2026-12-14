@@ -1,10 +1,8 @@
 "use client";
 
 import { scheduleItemToTranslations } from "@hackos/shared/schedule-form";
-import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type PublicScheduleItem } from "@/lib/logistics";
-import { sponsorSlotsApi } from "@/lib/sponsor-slots";
 import { toast } from "@/lib/toast";
 import {
   cleanScheduleForm,
@@ -43,25 +41,8 @@ export function ScheduleItemEditors({
           initialSpeakers={editingItem.speakers}
           scheduleId={editingItem.id}
           confirmTimeChange={editingItem.visibility === "shown"}
-          claim={
-            editingItem.claimedBy
-              ? {
-                  name: editingItem.claimedBy.name,
-                  onRelease: async () => {
-                    try {
-                      await sponsorSlotsApi.releaseAsStaff(editingItem.id);
-                      setEditingItem(null);
-                      onSaved();
-                    } catch (err) {
-                      toast.error(
-                        apiErrorText(err, t, t("couldNotReleaseSlot")),
-                        t("toastReleaseSlot"),
-                      );
-                    }
-                  },
-                }
-              : undefined
-          }
+          claim={editingItem.claimedBy}
+          onAssigned={onSaved}
           onSubmit={async (values) => {
             const updated = await logisticsApi.updateSchedule(
               editingItem.id,

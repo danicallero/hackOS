@@ -5,58 +5,29 @@
 // it here for a full edit, including moving an item to a different day via
 // its full Starts date).
 
-import { ACTIVITY_KINDS, isMealActivityKind } from "@hackos/shared/activity-kinds";
-import { scheduleTypeLabel } from "@hackos/shared/display-labels";
+import { isMealActivityKind } from "@hackos/shared/activity-kinds";
 import {
   prepareScheduleSubmission,
   type ScheduleAudience,
   scheduleItemToForm as sharedScheduleItemToForm,
 } from "@hackos/shared/schedule-form";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
-import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
-import { TranslateIcon } from "@phosphor-icons/react/dist/csr/Translate";
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
-import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
-import { GuestSpeakersField } from "@/components/common/guest-speakers-field";
 import { MultiSelect } from "@/components/common/multi-select";
 import { PublicationControls } from "@/components/common/publication-controls";
 import { RsvpAudienceSelect } from "@/components/common/rsvp-audience-select";
-import { SectionCard } from "@/components/common/section-card";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
-import { Spinner } from "@/components/common/spinner";
-import { StatusDot } from "@/components/common/status-dot";
 import { SubmitButton } from "@/components/common/submit-button";
-import { type UserOption, UserPicker } from "@/components/common/user-picker";
 import {
   CateringSettingsPanel,
   type RsvpSaveController,
 } from "@/components/onboarding/catering-settings";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useAudienceRoles } from "@/hooks/use-audience-roles";
-import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
 import { type Translate, useLocale } from "@/lib/i18n";
@@ -64,21 +35,20 @@ import {
   logisticsApi,
   type PublicScheduleItem,
   type ScheduleInput,
-  type ScheduleOwner,
   type ScheduleSpeaker,
   type ScheduleTranslations,
 } from "@/lib/logistics";
 import type { RsvpKind } from "@/lib/rsvp";
+import { sponsorSlotsApi } from "@/lib/sponsor-slots";
 import { toast } from "@/lib/toast";
 import type { Language } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { LANGUAGES, ScheduleContentSection } from "./schedule-content-section";
+import { CoordinatorField, type PendingOwner } from "./schedule-coordinator-field";
+import { Field, FormSection, SwitchRow } from "./schedule-form-section";
 import { ScheduleLinksFields } from "./schedule-links-fields";
+import { SponsorshipSection, sponsorMode, useSlotAssignment } from "./schedule-sponsorship-section";
 
-const LANGUAGES = ["es", "gl", "en"] as const;
-
-function languageTag(language: Language, t: Translate): string {
-  return t(language === "es" ? "spanishTag" : language === "gl" ? "galicianTag" : "englishTag");
-}
+export { pendingOwnerToInput } from "./schedule-coordinator-field";
 
 export const EMPTY_SCHEDULE_FORM: ScheduleInput = {
   title: "",
@@ -163,16 +133,6 @@ export function cleanScheduleForm(form: ScheduleInput): ScheduleInput {
   };
 }
 
-function hasSecondaryContent(form: ScheduleInput): boolean {
-  return Boolean(
-    form.speakerUserIds?.length ||
-      form.enterpriseIds?.length ||
-      form.guestSpeakers?.length ||
-      form.notes?.trim() ||
-      form.contactNote?.trim(),
-  );
-}
-
 function sameValue(left: unknown, right: unknown): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
 }
@@ -224,7 +184,8 @@ export function ScheduleFormModal({
   initialSpeakers = [],
   onSubmit,
   scheduleId,
-  claim,
+  claim = null,
+  onAssigned,
   confirmTimeChange = false,
 }: {
   open: boolean;
@@ -255,15 +216,16 @@ export function ScheduleFormModal({
   ) => Promise<{ id: number }>;
   /** Present only when editing an existing item — owner assignment needs a real id. */
   scheduleId?: number;
-  /** H68: the company holding this slot, and how to free it. */
-  claim?: { name: string; onRelease: () => Promise<void> };
+  /** H68: the company holding this slot. */
+  claim?: { id: number; name: string } | null;
+  /** H68: called after the slot changes hands, which happens after `onSubmit`. */
+  onAssigned?: () => void;
   confirmTimeChange?: boolean;
 }) {
   const { t, language: accountLanguage } = useLocale();
   const [values, setValues] = useState(initial);
   const [pending, setPending] = useState(false);
-  const [confirmRetime, setConfirmRetime] = useState(false);
-  const [advancedOpen, setAdvancedOpen] = useState(() => hasSecondaryContent(initial));
+  const [confirming, setConfirming] = useState<"retime" | "release" | null>(null);
   const [scheduledPublish, setScheduledPublish] = useState(Boolean(initial.publishAt));
   const [pendingOwners, setPendingOwners] = useState<PendingOwner[]>([]);
   // Create mode only: mark the activity as asking attendance before it exists.
@@ -274,9 +236,11 @@ export function ScheduleFormModal({
   // H50 extension: staged locally so translations can be filled in before
   // the item even exists — persisted right after create/update below.
   const [translations, setTranslations] = useState<ScheduleTranslations>(initialTranslations ?? {});
-  const [translateAvailable, setTranslateAvailable] = useState(false);
-  const [translating, setTranslating] = useState(false);
   const [writingLanguage, setWritingLanguage] = useState<Language>(accountLanguage);
+  const assignment = useSlotAssignment(
+    initial.sponsorSlot === true ? scheduleId : undefined,
+    claim,
+  );
   const previousInitialRef = useRef({
     scheduleId,
     initial,
@@ -289,7 +253,6 @@ export function ScheduleFormModal({
     if (previous.scheduleId !== scheduleId) {
       // Switching records resets the editor to that record's server snapshot.
       setValues(initial);
-      setAdvancedOpen(hasSecondaryContent(initial));
       setWritingLanguage(accountLanguage);
       setScheduledPublish(Boolean(initial.publishAt));
       setPendingOwners([]);
@@ -316,78 +279,19 @@ export function ScheduleFormModal({
     };
   }, [initial, initialTranslations, scheduleId, accountLanguage]);
 
-  useEffect(() => {
-    let cancelled = false;
-    logisticsApi
-      .scheduleTranslateAvailability()
-      .then((result) => {
-        if (!cancelled) setTranslateAvailable(result.available);
-      })
-      .catch(() => {
-        if (!cancelled) setTranslateAvailable(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const targetLanguages = LANGUAGES.filter((language) => language !== accountLanguage);
-  // Automatic translation only ever fills a blank locale — once one has
-  // translated text, redoing it means clearing it by hand first (mirrors
-  // announcements' "only fill languages that are still empty" rule).
-  const blankTargetLanguages = targetLanguages.filter((language) => !translations[language]?.title);
-
-  async function autoTranslate() {
-    if (blankTargetLanguages.length === 0) return;
-    setTranslating(true);
-    try {
-      const result = await logisticsApi.translateScheduleContent({
-        title: values.title,
-        description: values.description,
-        targetLanguages: blankTargetLanguages,
-      });
-      setTranslations((prev) => ({ ...prev, ...result }));
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotTranslate")), t("toastTranslate"));
-    } finally {
-      setTranslating(false);
-    }
-  }
-
-  const writingOwn = writingLanguage === accountLanguage;
-  const titleValue = writingOwn ? values.title : (translations[writingLanguage]?.title ?? "");
-  const descriptionValue = writingOwn
-    ? (values.description ?? "")
-    : (translations[writingLanguage]?.description ?? "");
-  function writeField(field: "title" | "description", value: string) {
-    if (writingOwn) setValues((v) => ({ ...v, [field]: value }));
-    else setTranslationField(writingLanguage, field, value);
-  }
-  const filledLanguages = new Set<Language>(
-    LANGUAGES.filter((language) =>
-      language === accountLanguage
-        ? Boolean(values.title.trim() || values.description?.trim())
-        : Boolean(
-            translations[language]?.title?.trim() || translations[language]?.description?.trim(),
-          ),
-    ),
-  );
-
-  function setTranslationField(language: Language, field: "title" | "description", value: string) {
-    setTranslations((prev) => ({
-      ...prev,
-      [language]: { ...prev[language as keyof ScheduleTranslations], [field]: value },
-    }));
-  }
-
-  async function submit(confirmed = false) {
+  async function submit(confirmed: ReadonlySet<"retime" | "release"> = new Set()) {
+    const assigning = sponsorMode(values) === "slot" && assignment.dirty;
     if (
-      !confirmed &&
+      !confirmed.has("retime") &&
       confirmTimeChange &&
       values.visibility !== "hidden" &&
       (values.startsAt !== initial.startsAt || values.endsAt !== initial.endsAt)
     ) {
-      setConfirmRetime(true);
+      setConfirming("retime");
+      return;
+    }
+    if (!confirmed.has("release") && assigning && assignment.takesSlotAway) {
+      setConfirming("release");
       return;
     }
     const prepared = prepareScheduleSubmission(values, translations);
@@ -412,6 +316,18 @@ export function ScheduleFormModal({
             apiErrorText(err, t, t("couldNotSaveRsvpSettings")),
             t("toastSaveRsvpSettings"),
           );
+        }
+      }
+      // Last: placing an activity rewrites the item, so the form's own content goes in first.
+      if (scheduleId && assigning) {
+        try {
+          await sponsorSlotsApi.assignAsStaff(scheduleId, {
+            enterpriseId: assignment.enterpriseId,
+            activityId: assignment.activityId,
+          });
+          onAssigned?.();
+        } catch (err) {
+          toast.error(apiErrorText(err, t, t("couldNotAssignSlot")), t("toastAssignSlot"));
         }
       }
     } catch (err) {
@@ -452,28 +368,16 @@ export function ScheduleFormModal({
       }
     >
       <div className="space-y-6">
-        <div className="space-y-5">
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="schedule-title">{t("titleLabel")}</Label>
-              <LanguageMenu
-                writing={writingLanguage}
-                onWriting={setWritingLanguage}
-                filled={filledLanguages}
-                canTranslate={translateAvailable && blankTargetLanguages.length > 0}
-                translating={translating}
-                onTranslate={() => void autoTranslate()}
-              />
-            </div>
-            <Input
-              id="schedule-title"
-              value={titleValue}
-              onChange={(e) => writeField("title", e.target.value)}
-              placeholder={t("openingCeremonyPlaceholder")}
-              className="h-auto border-0 bg-transparent px-0 py-1 text-2xl font-semibold shadow-none focus-visible:ring-0 md:text-2xl"
-            />
-          </div>
+        <ScheduleContentSection
+          values={values}
+          setValues={setValues}
+          translations={translations}
+          setTranslations={setTranslations}
+          writingLanguage={writingLanguage}
+          setWritingLanguage={setWritingLanguage}
+        />
 
+        <FormSection title={t("scheduleSectionWhen")}>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field id="schedule-starts" label={t("colStarts")} className="min-w-0">
               <DateTimeInput
@@ -489,77 +393,41 @@ export function ScheduleFormModal({
                 onChange={(endsAt) => setValues((v) => ({ ...v, endsAt }))}
               />
             </Field>
-            <Field id="schedule-type" label={t("colType")} className="min-w-0">
-              <Select
-                value={values.type ?? "activity"}
-                onValueChange={(type) => {
-                  setValues((v) => ({
-                    ...v,
-                    type,
-                    requiresScan: isMealActivityKind(type) || v.requiresScan,
-                  }));
-                }}
-              >
-                <SelectTrigger id="schedule-type" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {ACTIVITY_KINDS.map((type) => (
-                    <SelectItem key={type} value={type}>
-                      {scheduleTypeLabel(type, t)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field id="schedule-location" label={t("locationLabel")} className="min-w-0">
-              <Input
-                id="schedule-location"
-                value={values.location ?? ""}
-                onChange={(e) => setValues((v) => ({ ...v, location: e.target.value }))}
-                placeholder={t("mainHallPlaceholder")}
-              />
-            </Field>
           </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="schedule-description">{t("descriptionLabel")}</Label>
-              <LanguageMenu
-                writing={writingLanguage}
-                onWriting={setWritingLanguage}
-                filled={filledLanguages}
-                canTranslate={translateAvailable && blankTargetLanguages.length > 0}
-                translating={translating}
-                onTranslate={() => void autoTranslate()}
-              />
-            </div>
-            <Textarea
-              id="schedule-description"
-              value={descriptionValue}
-              onChange={(e) => writeField("description", e.target.value)}
-              placeholder={t("visibleInPublicAgenda")}
-            />
-          </div>
-        </div>
-
-        <div className="space-y-5 border-t pt-5">
-          <Field id="schedule-audiences" label={t("audienceLabel")}>
-            <MultiSelect
-              id="schedule-audiences"
-              inDialog
-              options={audienceRoles.roles.map((role) => ({
-                value: `role:${role.id}`,
-                label: role.name,
-              }))}
-              value={values.audiences ?? []}
-              onChange={(next) =>
-                setValues((v) => ({ ...v, audiences: next as ScheduleAudience[] }))
-              }
-              placeholder={t("audienceEveryone")}
+          <Field id="schedule-location" label={t("locationLabel")}>
+            <Input
+              id="schedule-location"
+              value={values.location ?? ""}
+              onChange={(e) => setValues((v) => ({ ...v, location: e.target.value }))}
+              placeholder={t("mainHallPlaceholder")}
             />
           </Field>
+        </FormSection>
 
+        <FormSection title={t("scheduleSectionPeople")}>
+          <ScheduleLinksFields
+            speakerUserIds={values.speakerUserIds ?? []}
+            guestSpeakers={values.guestSpeakers ?? []}
+            enterpriseIds={values.enterpriseIds ?? []}
+            initialSpeakers={initialSpeakers}
+            onChange={(next) => setValues((v) => ({ ...v, ...next }))}
+          />
+          <CoordinatorField
+            scheduleId={scheduleId}
+            pending={pendingOwners}
+            onPendingChange={setPendingOwners}
+          />
+          <Field id="schedule-contact-note" label={t("contactNoteLabel")}>
+            <Input
+              id="schedule-contact-note"
+              value={values.contactNote ?? ""}
+              onChange={(e) => setValues((v) => ({ ...v, contactNote: e.target.value }))}
+              placeholder={t("contactNotePlaceholder")}
+            />
+          </Field>
+        </FormSection>
+
+        <FormSection title={t("scheduleSectionVisibility")}>
           <PublicationControls
             id="schedule-publication"
             visibility={values.visibility}
@@ -591,561 +459,123 @@ export function ScheduleFormModal({
               setValues((v) => ({ ...v, publishAt: publishAt || null }))
             }
           />
-
-          {!isMeal && (
-            <div className="flex items-center justify-between gap-3">
-              <Label htmlFor="sponsor-slot" className="font-normal">
-                {t("sponsorSlotLabel")}
-              </Label>
-              <Switch
-                id="sponsor-slot"
-                checked={values.sponsorSlot === true}
-                disabled={Boolean(claim) || values.sponsorReference === true}
-                onCheckedChange={(sponsorSlot) => setValues((v) => ({ ...v, sponsorSlot }))}
-              />
-            </div>
-          )}
-          {claim && <SlotHolder {...claim} />}
-
-          <div className="flex items-center justify-between gap-3">
-            <Label htmlFor="sponsor-reference" className="font-normal">
-              {t("sponsorReferenceLabel")}
-            </Label>
-            <Switch
-              id="sponsor-reference"
-              checked={values.sponsorReference === true}
-              disabled={values.sponsorSlot === true}
-              onCheckedChange={(sponsorReference) => setValues((v) => ({ ...v, sponsorReference }))}
-            />
-          </div>
-
-          <div className="flex items-center justify-between gap-3">
-            <Label htmlFor="requires-scan" className="font-normal">
-              {t("registrableByScanner")}
-              {isMeal ? t("mealsAlwaysRegistrable") : ""}
-            </Label>
-            <Switch
-              id="requires-scan"
-              checked={isMeal || values.requiresScan === true}
-              disabled={isMeal}
-              onCheckedChange={(checked) => setValues((v) => ({ ...v, requiresScan: checked }))}
-            />
-          </div>
-
-          <div className="flex items-center justify-between gap-3">
-            <Label htmlFor="live-activity-audience" className="font-normal">
-              {t("liveActivityAudienceLabel")}
-            </Label>
-            <Switch
-              id="live-activity-audience"
-              checked={values.liveActivityAudience === true}
-              onCheckedChange={(checked) =>
-                setValues((v) => ({ ...v, liveActivityAudience: checked }))
+          <Field id="schedule-audiences" label={t("audienceLabel")}>
+            <MultiSelect
+              id="schedule-audiences"
+              inDialog
+              options={audienceRoles.roles.map((role) => ({
+                value: `role:${role.id}`,
+                label: role.name,
+              }))}
+              value={values.audiences ?? []}
+              onChange={(next) =>
+                setValues((v) => ({ ...v, audiences: next as ScheduleAudience[] }))
               }
+              placeholder={t("audienceEveryone")}
             />
-          </div>
-        </div>
+          </Field>
+          <SwitchRow
+            id="live-activity-audience"
+            label={t("liveActivityAudienceLabel")}
+            checked={values.liveActivityAudience === true}
+            onCheckedChange={(liveActivityAudience) =>
+              setValues((v) => ({ ...v, liveActivityAudience }))
+            }
+          />
+        </FormSection>
 
-        <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>
-          <CollapsibleTrigger asChild>
-            <Button type="button" variant="ghost" size="sm" className="text-muted-foreground -ml-2">
-              <CaretDownIcon
-                aria-hidden="true"
-                className={cn("size-4 transition-transform", advancedOpen && "rotate-180")}
+        <SponsorshipSection values={values} setValues={setValues} assignment={assignment} />
+
+        <FormSection title={t("scheduleSectionAttendance")}>
+          <SwitchRow
+            id="requires-scan"
+            label={`${t("registrableByScanner")}${isMeal ? t("mealsAlwaysRegistrable") : ""}`}
+            checked={isMeal || values.requiresScan === true}
+            disabled={isMeal}
+            onCheckedChange={(requiresScan) => setValues((v) => ({ ...v, requiresScan }))}
+          />
+          {scheduleId ? (
+            <CateringSettingsPanel scheduleId={scheduleId} onController={setRsvpController} />
+          ) : (
+            <>
+              <SwitchRow
+                id="schedule-rsvp-enabled"
+                label={t("rsvpEnabled")}
+                checked={rsvpEnabled}
+                onCheckedChange={(enabled) => {
+                  setRsvpEnabled(enabled);
+                  if (!enabled) setRsvpRoleIds([]);
+                }}
               />
-              {t("moreOptions")}
-            </Button>
-          </CollapsibleTrigger>
-          <CollapsibleContent className="space-y-6 pt-3">
-            <div className="space-y-5">
-              <ScheduleLinksFields
-                speakerUserIds={values.speakerUserIds ?? []}
-                enterpriseIds={values.enterpriseIds ?? []}
-                initialSpeakers={initialSpeakers}
-                onChange={(next) => setValues((v) => ({ ...v, ...next }))}
-              />
-              <GuestSpeakersField
-                value={values.guestSpeakers ?? []}
-                onChange={(guestSpeakers) => setValues((v) => ({ ...v, guestSpeakers }))}
-              />
-            </div>
-            <section aria-labelledby="schedule-rsvp-title" className="space-y-3 border-t pt-5">
-              <h3 id="schedule-rsvp-title" className="type-label text-muted-foreground">
-                {t("rsvpSectionTitle")}
-              </h3>
-              {scheduleId ? (
-                <CateringSettingsPanel scheduleId={scheduleId} onController={setRsvpController} />
-              ) : (
+              {rsvpEnabled && (
                 <>
-                  <div className="flex items-center justify-between gap-3">
-                    <Label htmlFor="schedule-rsvp-enabled" className="font-normal">
-                      {t("rsvpEnabled")}
-                    </Label>
-                    <Switch
-                      id="schedule-rsvp-enabled"
-                      checked={rsvpEnabled}
-                      onCheckedChange={(enabled) => {
-                        setRsvpEnabled(enabled);
-                        if (!enabled) setRsvpRoleIds([]);
-                      }}
+                  <fieldset className="space-y-2">
+                    <legend className="text-sm font-medium">{t("rsvpAudience")}</legend>
+                    <RsvpAudienceSelect
+                      id="schedule-rsvp-audience"
+                      value={rsvpRoleIds}
+                      onChange={setRsvpRoleIds}
+                      inDialog
                     />
-                  </div>
-                  {rsvpEnabled && (
-                    <>
-                      <fieldset className="space-y-2">
-                        <legend className="text-sm font-medium">{t("rsvpAudience")}</legend>
-                        <RsvpAudienceSelect
-                          id="schedule-rsvp-audience"
-                          value={rsvpRoleIds}
-                          onChange={setRsvpRoleIds}
-                          inDialog
-                        />
-                        {isMeal && (
-                          <p className="text-muted-foreground text-xs">
-                            {t("rsvpMealsNoParticipants")}
-                          </p>
-                        )}
-                      </fieldset>
-                      {rsvpInvalid && (
-                        <p className="text-destructive text-sm">{t("rsvpKindsRequired")}</p>
-                      )}
-                    </>
+                    {isMeal && (
+                      <p className="text-muted-foreground text-xs">
+                        {t("rsvpMealsNoParticipants")}
+                      </p>
+                    )}
+                  </fieldset>
+                  {rsvpInvalid && (
+                    <p className="text-destructive text-sm">{t("rsvpKindsRequired")}</p>
                   )}
                 </>
               )}
-            </section>
-            <div className="space-y-5 border-t pt-5">
-              <Field id="schedule-notes" label={t("internalNotesLabel")}>
-                <Textarea
-                  id="schedule-notes"
-                  value={values.notes ?? ""}
-                  onChange={(e) => setValues((v) => ({ ...v, notes: e.target.value }))}
-                  placeholder={t("notesPlaceholder")}
-                />
-              </Field>
-              <Field id="schedule-contact-note" label={t("contactNoteLabel")}>
-                <Input
-                  id="schedule-contact-note"
-                  value={values.contactNote ?? ""}
-                  onChange={(e) => setValues((v) => ({ ...v, contactNote: e.target.value }))}
-                  placeholder={t("contactNotePlaceholder")}
-                />
-              </Field>
-              {scheduleId ? (
-                <OwnersField scheduleId={scheduleId} />
-              ) : (
-                <PendingOwnersField owners={pendingOwners} onChange={setPendingOwners} />
-              )}
-            </div>
-          </CollapsibleContent>
-        </Collapsible>
+            </>
+          )}
+        </FormSection>
+
+        <div className="border-t pt-5">
+          <Field id="schedule-notes" label={t("internalNotesLabel")}>
+            <Textarea
+              id="schedule-notes"
+              value={values.notes ?? ""}
+              onChange={(e) => setValues((v) => ({ ...v, notes: e.target.value }))}
+              placeholder={t("notesPlaceholder")}
+            />
+          </Field>
+        </div>
       </div>
-      {confirmRetime && (
+      {confirming === "retime" && (
         <AlertModal
           open
           title={t("scheduleCalendarConfirmTitle")}
           description={t("scheduleCalendarConfirmDescription")}
           cancelLabel={t("cancel")}
           confirmLabel={t("scheduleCalendarConfirm")}
-          onOpenChange={setConfirmRetime}
+          onOpenChange={() => setConfirming(null)}
           onConfirm={() => {
-            setConfirmRetime(false);
-            void submit(true);
+            setConfirming(null);
+            void submit(new Set(["retime"]));
+          }}
+        />
+      )}
+      {confirming === "release" && (
+        <AlertModal
+          open
+          title={t(assignment.enterpriseId === null ? "slotReleaseTitle" : "slotReassignTitle")}
+          description={
+            assignment.enterpriseId === null
+              ? t("slotReleaseConsequence")
+              : t("slotReassignConsequence", { name: claim?.name ?? "" })
+          }
+          cancelLabel={t("cancel")}
+          confirmLabel={t(assignment.enterpriseId === null ? "slotRelease" : "slotReassign")}
+          destructive
+          onOpenChange={() => setConfirming(null)}
+          onConfirm={() => {
+            setConfirming(null);
+            void submit(new Set(["retime", "release"]));
           }}
         />
       )}
     </SidePanelEditor>
-  );
-}
-
-function SlotHolder({ name, onRelease }: { name: string; onRelease: () => Promise<void> }) {
-  const { t } = useLocale();
-  const [confirming, setConfirming] = useState(false);
-  const [releasing, setReleasing] = useState(false);
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <StatusDot tone="success" className="min-w-0">
-        <span className="truncate">{name}</span>
-      </StatusDot>
-      <Button type="button" size="sm" variant="outline" onClick={() => setConfirming(true)}>
-        {t("slotRelease")}
-      </Button>
-      <AlertModal
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={t("slotReleaseTitle")}
-        description={t("slotReleaseConsequence")}
-        cancelLabel={t("cancel")}
-        confirmLabel={t("slotRelease")}
-        destructive
-        pending={releasing}
-        onConfirm={() => {
-          setReleasing(true);
-          void onRelease().finally(() => {
-            setReleasing(false);
-            setConfirming(false);
-          });
-        }}
-      />
-    </div>
-  );
-}
-
-function LanguageMenu({
-  writing,
-  onWriting,
-  filled,
-  canTranslate,
-  translating,
-  onTranslate,
-}: {
-  writing: Language;
-  onWriting: (language: Language) => void;
-  filled: ReadonlySet<Language>;
-  canTranslate: boolean;
-  translating: boolean;
-  onTranslate: () => void;
-}) {
-  const { t } = useLocale();
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          aria-label={t("scheduleWritingLanguage")}
-          className="text-muted-foreground gap-1.5"
-        >
-          <TranslateIcon aria-hidden="true" className="size-4" />
-          <span className="text-xs uppercase">{writing}</span>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {LANGUAGES.map((language) => (
-          <DropdownMenuItem key={language} onSelect={() => onWriting(language)}>
-            <span className="flex-1">{languageTag(language, t)}</span>
-            {filled.has(language) ? (
-              <span
-                role="img"
-                aria-label={t("scheduleLanguageFilled")}
-                className="bg-primary size-1.5 rounded-full"
-              />
-            ) : null}
-            {language === writing ? <CheckIcon aria-hidden="true" className="size-4" /> : null}
-          </DropdownMenuItem>
-        ))}
-        {canTranslate || translating ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              disabled={translating || !canTranslate}
-              onSelect={(event) => {
-                event.preventDefault();
-                onTranslate();
-              }}
-            >
-              {t("translateAutomatically")}
-            </DropdownMenuItem>
-          </>
-        ) : null}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-function Field({
-  id,
-  label,
-  className,
-  children,
-}: {
-  id: string;
-  label: string;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className={cn("space-y-2", className)}>
-      <Label htmlFor={id}>{label}</Label>
-      {children}
-    </div>
-  );
-}
-
-/**
- * A pending owner assignment before the item exists (H59) — either a real
- * hackOS account picked via UserPicker, or a free-text name with no login
- * (an external vendor, a volunteer). Mirrors the addScheduleOwner union.
- */
-type PendingOwner = { kind: "user"; user: UserOption } | { kind: "freeText"; name: string };
-
-function pendingOwnerLabel(owner: PendingOwner): string {
-  if (owner.kind === "freeText") return owner.name;
-  return [owner.user.name, owner.user.surname].filter(Boolean).join(" ").trim() || owner.user.email;
-}
-
-function pendingOwnerKey(owner: PendingOwner): string {
-  return owner.kind === "user" ? `user:${owner.user.id}` : `text:${owner.name}`;
-}
-
-/** Converts a pending owner into the shape addScheduleOwner's body expects. */
-export function pendingOwnerToInput(
-  owner: PendingOwner,
-): { userId: number } | { freeTextName: string } {
-  return owner.kind === "user" ? { userId: owner.user.id } : { freeTextName: owner.name };
-}
-
-/**
- * Responsible-person picker for a new (not-yet-created) item (H59) — a
- * schedule_owners row needs a real schedule_id, so selections just live in
- * local state here until the caller creates the item and assigns them.
- */
-function PendingOwnersField({
-  owners,
-  onChange,
-}: {
-  owners: PendingOwner[];
-  onChange: (next: PendingOwner[]) => void;
-}) {
-  const { t } = useLocale();
-  const [selectedUserId, setSelectedUserId] = useState("");
-  const [freeTextName, setFreeTextName] = useState("");
-
-  const ownerIds = new Set(
-    owners.filter((o) => o.kind === "user").map((o) => (o as { user: UserOption }).user.id),
-  );
-  async function searchAvailableUsers(query: string): Promise<UserOption[]> {
-    try {
-      const r = await logisticsApi.scheduleOwnerCandidates(query);
-      return r.users.filter((u) => !ownerIds.has(u.id));
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 403)
-        toast.error(t("needScheduleManageSearch"), t("toastFindUsers"));
-      else toast.error(t("searchFailed"), t("toastFindUsers"));
-      return [];
-    }
-  }
-
-  function addFreeText() {
-    const name = freeTextName.trim();
-    if (!name) return;
-    onChange([...owners, { kind: "freeText", name }]);
-    setFreeTextName("");
-  }
-
-  return (
-    <SectionCard title={t("ownersLabel")}>
-      <div className="space-y-4">
-        <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-          <UserPicker
-            value={selectedUserId}
-            onChange={(value, user) => {
-              setSelectedUserId(value);
-              if (user && !ownerIds.has(user.id)) {
-                onChange([...owners, { kind: "user", user }]);
-                setSelectedUserId("");
-              }
-            }}
-            search={searchAvailableUsers}
-            minQueryLength={2}
-            inDialog
-          />
-        </div>
-        <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-          <Input
-            value={freeTextName}
-            onChange={(e) => setFreeTextName(e.target.value)}
-            placeholder={t("ownerFreeTextPlaceholder")}
-            aria-label={t("ownerFreeTextPlaceholder")}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                addFreeText();
-              }
-            }}
-          />
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={!freeTextName.trim()}
-            onClick={addFreeText}
-          >
-            {t("addAction")}
-          </Button>
-        </div>
-        {owners.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{t("noOwnersYet")}</p>
-        ) : (
-          <ul className="divide-border divide-y">
-            {owners.map((owner) => (
-              <li
-                key={pendingOwnerKey(owner)}
-                className="flex items-center justify-between gap-2 py-2"
-              >
-                <span className="text-sm">{pendingOwnerLabel(owner)}</span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t("remove")}
-                  onClick={() =>
-                    onChange(owners.filter((o) => pendingOwnerKey(o) !== pendingOwnerKey(owner)))
-                  }
-                >
-                  <XIcon aria-hidden="true" className="size-4" />
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </SectionCard>
-  );
-}
-
-/** Responsible-person assignment (H59), mirroring enterprise MembersCard. */
-function OwnersField({ scheduleId }: { scheduleId: number }) {
-  const { t } = useLocale();
-  const [owners, setOwners] = useState<ScheduleOwner[] | null>(null);
-  const [ownersError, setOwnersError] = useState<string | null>(null);
-  const [selectedUserId, setSelectedUserId] = useState("");
-  const [freeTextName, setFreeTextName] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const loadOwners = useCallback(async () => {
-    try {
-      const r = await logisticsApi.scheduleOwners(scheduleId);
-      setOwners(r.owners);
-      setOwnersError(null);
-    } catch (err) {
-      setOwnersError(apiErrorText(err, t, t("couldNotLoadOwners")));
-    }
-  }, [scheduleId, t]);
-
-  useEffect(() => {
-    void loadOwners(); // Load owners when viewing/editing an existing schedule item.
-  }, [loadOwners]);
-
-  const ownerUserIds = new Set((owners ?? []).flatMap((o) => (o.userId ? [o.userId] : [])));
-  async function searchAvailableUsers(query: string): Promise<UserOption[]> {
-    try {
-      const r = await logisticsApi.scheduleOwnerCandidates(query);
-      return r.users.filter((u) => !ownerUserIds.has(u.id));
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 403)
-        toast.error(t("needScheduleManageSearch"), t("toastFindUsers"));
-      else toast.error(t("searchFailed"), t("toastFindUsers"));
-      return [];
-    }
-  }
-
-  async function add(input: { userId: number } | { freeTextName: string }) {
-    setBusy(true);
-    try {
-      await logisticsApi.addScheduleOwner(scheduleId, input);
-      setSelectedUserId("");
-      setFreeTextName("");
-      await loadOwners();
-      toast.success(t("userAffiliated"), { compactTitle: t("toastAddOwner") });
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotAddUser")), t("toastAddOwner"));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function remove(ownerId: number) {
-    setBusy(true);
-    try {
-      await logisticsApi.removeScheduleOwner(scheduleId, ownerId);
-      await loadOwners();
-      toast.success(t("affiliationRemoved"), { compactTitle: t("toastRemoveOwner") });
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotRemoveUser")), t("toastRemoveOwner"));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <SectionCard title={t("ownersLabel")}>
-      <div className="space-y-4">
-        <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-          <UserPicker
-            id={`schedule-owner-${scheduleId}`}
-            value={selectedUserId}
-            onChange={setSelectedUserId}
-            search={searchAvailableUsers}
-            minQueryLength={2}
-            inDialog
-          />
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={busy || !selectedUserId}
-            onClick={() => add({ userId: Number(selectedUserId) })}
-            loading={busy}
-          >
-            {t("addAction")}
-          </Button>
-        </div>
-        <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-          <Input
-            value={freeTextName}
-            onChange={(e) => setFreeTextName(e.target.value)}
-            placeholder={t("ownerFreeTextPlaceholder")}
-            aria-label={t("ownerFreeTextPlaceholder")}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                if (freeTextName.trim()) add({ freeTextName: freeTextName.trim() });
-              }
-            }}
-          />
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={busy || !freeTextName.trim()}
-            onClick={() => add({ freeTextName: freeTextName.trim() })}
-            loading={busy}
-          >
-            {t("addAction")}
-          </Button>
-        </div>
-        {ownersError && owners === null ? (
-          <ContextualError message={ownersError} onRetry={() => void loadOwners()} />
-        ) : owners === null ? (
-          <Spinner className="size-5" />
-        ) : owners.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{t("noOwnersYet")}</p>
-        ) : (
-          <ul className="divide-border divide-y">
-            {owners.map((owner) => (
-              <li key={owner.id} className="flex items-center justify-between gap-2 py-2">
-                <span className="text-sm">
-                  {owner.freeTextName ??
-                    ([owner.name, owner.surname].filter(Boolean).join(" ").trim() || owner.email)}
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t("remove")}
-                  disabled={busy}
-                  onClick={() => remove(owner.id)}
-                  loading={busy}
-                >
-                  <XIcon aria-hidden="true" className="size-4" />
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </SectionCard>
   );
 }

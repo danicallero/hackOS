@@ -58,6 +58,13 @@ export interface SponsorWorkspace {
   activities: SponsorActivity[];
 }
 
+/** H68: a company staff can give a slot to, with the activities it could place there. */
+export interface AssignmentCompany {
+  id: number;
+  name: string;
+  activities: { id: number; title: string; scheduleId: number | null }[];
+}
+
 async function workspace(): Promise<SponsorWorkspace> {
   const { id } = await api.get<{ id: number }>("/api/enterprises/mine");
   const base = `/api/enterprises/${id}`;
@@ -84,7 +91,12 @@ export const sponsorSlotsApi = {
     api.patch<{ id: number }>(`/api/enterprises/${enterpriseId}/activities/${id}`, { ...input }),
   deleteActivity: (enterpriseId: number, id: number) =>
     api.delete(`/api/enterprises/${enterpriseId}/activities/${id}`),
-  releaseAsStaff: (slotId: number) => api.post(`/api/schedule/${slotId}/release`),
+  assignmentOptions: (slotId: number) =>
+    api.get<{ companies: AssignmentCompany[] }>(`/api/schedule/${slotId}/assignment-options`),
+  assignAsStaff: (
+    slotId: number,
+    input: { enterpriseId: number | null; activityId?: number | null },
+  ) => api.put<{ id: number }>(`/api/schedule/${slotId}/assignment`, { ...input }),
   companyLimits: () =>
     api.get<{ companies: { id: number; name: string; claimLimit: number | null }[] }>(
       "/api/schedule/slot-settings/enterprises",

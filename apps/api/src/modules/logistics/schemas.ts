@@ -377,6 +377,12 @@ export const publicActivitySchema = z.object({
   sponsorSlot: z.boolean().optional(),
   sponsorReference: z.boolean().optional(),
   claimedBy: z.object({ id: z.number(), name: z.string() }).nullable().optional(),
+  sponsorActivityId: z
+    .number()
+    .int()
+    .nullable()
+    .optional()
+    .describe("H68: company activity placed in this item. Staff feed only."),
   speakers: z.array(scheduleSpeakerSchema),
   guestSpeakers: z.array(z.string()),
   enterprises: z.array(scheduleEnterpriseSchema),

@@ -4,6 +4,7 @@ import { ACTIVITY_KINDS, isMealActivityKind } from "@hackos/shared/activity-kind
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { useState } from "react";
 import { GuestSpeakersField } from "@/components/common/guest-speakers-field";
+import { MarkdownField } from "@/components/common/markdown-field";
 import { MultiSelect } from "@/components/common/multi-select";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
@@ -17,7 +18,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import type { SponsorActivity, SponsorActivityInput } from "@/lib/sponsor-slots";
@@ -74,7 +74,7 @@ export function SponsorActivityEditor({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={activity ? t("editScheduleItem") : t("sponsorNewActivity")}
+      title={activity ? t("sponsorEditActivity") : t("sponsorNewActivity")}
       footer={
         <>
           <Button variant="outline" onClick={onClose} disabled={saving}>
@@ -111,14 +111,12 @@ export function SponsorActivityEditor({
             </SelectContent>
           </Select>
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="activity-description">{t("descriptionLabel")}</Label>
-          <Textarea
-            id="activity-description"
-            value={values.description ?? ""}
-            onChange={(e) => setValues((v) => ({ ...v, description: e.target.value }))}
-          />
-        </div>
+        <MarkdownField
+          id="activity-description"
+          label={t("descriptionLabel")}
+          value={values.description ?? ""}
+          onChange={(description) => setValues((v) => ({ ...v, description }))}
+        />
         <div className="space-y-2">
           <p className="text-sm font-medium" id="activity-speakers-label">
             {t("scheduleSpeakersLabel")}

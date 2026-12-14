@@ -1,21 +1,25 @@
 # Schedule calendar (H70)
 
-The staff schedule offers list and calendar views. The browser remembers the selected view locally; both views use the same search and filters.
+The staff schedule offers a list and a calendar. The browser remembers the selected view locally; both views use the same search and filters.
 
 ## Days and layout
 
-Each row is one event-zone day on a 24-hour axis, with separate lanes for overlaps. The rows are the event days (`eventStartsAt` to `eventEndsAt` from `GET /api/public/event`), every day an activity covers, and the day chosen in the date picker (from the year 2000 on); days in between are not filled in. Event days appear even when empty. If the event request fails there are simply no event days. Activities crossing midnight are split across days, and one ending at 24:00 ends at 00:00 of the next calendar date.
+One vertical section per event-zone day: hours run down at 64px each, overlapping activities sit side by side, and an activity with no overlap takes the full width. Each block shows its start and end, title and location (short blocks: one line), coloured by activity kind with a legend above, and a line marks the current time. A day is cut to the hours in use plus one on each side (09:00 to 19:00 when empty). The sections are the event days (`eventStartsAt` to `eventEndsAt` from `GET /api/public/event`), every day an activity covers, and the day chosen in the date picker (from the year 2000 on); days in between are not filled in. If the event request fails there are no event days. Activities crossing midnight are split across days, and one ending at 24:00 ends at 00:00 of the next calendar date.
 
-Each piece is drawn at least 30 minutes wide, inside its day, and lanes follow the drawn width. This covers short activities and those in the repeated autumn hour whose wall-clock end precedes their start. Labels and edits use the real instants.
+Each piece is drawn at least 30 minutes tall, inside its day, and lanes follow the drawn height. This covers short activities and those in the repeated autumn hour whose wall-clock end precedes their start. Labels and edits use the real instants.
+
+Why this layout: [rundown research](./schedule-rundown-research.md).
 
 ## Editing
 
+A free sponsor slot (H68) is outlined with a dashed border.
+
 Holders of `schedule:manage` can drag an empty area to prefill the creation form, drag an activity to move it, or drag an edge to resize it. Pointer travel under 4px is a click: it opens the editor on an activity and does nothing on empty space. Escape cancels a drag. Dragging snaps to 30 minutes.
 
-The New item form is the keyboard route to creation. Focus an activity and use left/right arrows to move it in 30-minute steps, Shift plus arrows to resize its end, or Alt plus arrows to resize its start; Enter opens its editor. Arrow steps are real minutes, so they cross daylight-saving gaps.
+The New item form is the keyboard route to creation. Focus an activity and use up/down arrows to move it in 30-minute steps, Shift plus arrows to resize its end, or Alt plus arrows to resize its start; Enter opens its editor. Arrow steps are real minutes, so they cross daylight-saving gaps.
 
 A move keeps the real duration. Resizing changes only the dragged edge, never below 30 minutes or the current length if shorter. Pointer drops and creations on a wall time skipped by daylight saving are rejected.
 
-Changes to the time of a published activity require confirmation, including in its full editor unless the same save hides it. `schedule:read` holders see a non-interactive calendar that scrolls horizontally on narrow screens.
+Changes to the time of a published activity require confirmation, including in its full editor unless the same save hides it. `schedule:read` holders see a non-interactive calendar that scrolls horizontally when overlaps do not fit a narrow screen.
 
 The drag snapping and span geometry are shared with the help-desk availability timeline in `apps/web/src/lib/timeline-geometry.ts`. Calendar days, lane assignment and event-zone conversion live in `apps/web/src/app/(app)/schedule/calendar-model.ts`; the list and calendar share schedule loading and mutations.

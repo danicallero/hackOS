@@ -10,6 +10,8 @@ import { routeAccessOption as routeAccess } from "../../lib/route-policy.js";
 import { enterpriseAccessPolicy, requireEnterpriseAccess } from "../sponsors/access.js";
 import { scheduleBody } from "./schemas.js";
 import {
+  assignmentOptions,
+  assignSlot,
   claimSlot,
   createActivity,
   deleteActivity,
@@ -118,6 +120,43 @@ export function registerSponsorSlotRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => setCompanyClaimLimit(actor(req.userId), req.params.id, req.body.claimLimit),
+  );
+
+  typed.get(
+    "/api/schedule/:id/assignment-options",
+    {
+      ...manage,
+      preHandler: scheduleManage,
+      schema: {
+        params: enterpriseParams,
+        summary: "List assignment options",
+        description:
+          "Visible companies and their unplaced activities or activity in this slot (H68, H69).",
+      },
+    },
+    async (req) => assignmentOptions(req.params.id),
+  );
+
+  typed.put(
+    "/api/schedule/:id/assignment",
+    {
+      ...manage,
+      preHandler: [scheduleManage, idempotencyGuard],
+      schema: {
+        params: enterpriseParams,
+        body: z
+          .object({
+            enterpriseId: z.number().int().positive().nullable(),
+            activityId: z.number().int().positive().nullable().optional(),
+          })
+          .strict(),
+        summary: "Assign a sponsor slot",
+        description:
+          "Assign or release a slot, optionally placing an activity belonging to the company; staff bypass claim limits (H68, H69). Audited.",
+      },
+    },
+    async (req) =>
+      assignSlot(actor(req.userId), req.params.id, req.body.enterpriseId, req.body.activityId),
   );
 
   typed.post(

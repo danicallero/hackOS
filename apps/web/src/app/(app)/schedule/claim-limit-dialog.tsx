@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Modal } from "@/components/common/modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { sponsorSlotsApi } from "@/lib/sponsor-slots";
@@ -13,19 +13,19 @@ import { toast } from "@/lib/toast";
 type Company = { id: number; name: string; claimLimit: number | null };
 
 /** H68: how many slots each company may claim, with an optional cap per company. */
-export function ClaimLimitPopover() {
+export function ClaimLimitDialog({ onClose }: { onClose: () => void }) {
   const { t } = useLocale();
-  const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
   const [companies, setCompanies] = useState<Company[]>([]);
   const [saving, setSaving] = useState(false);
 
-  const fail = (err: unknown) =>
-    toast.error(apiErrorText(err, t, t("couldNotSaveClaimLimit")), t("slotClaimLimit"));
+  const fail = useCallback(
+    (err: unknown) =>
+      toast.error(apiErrorText(err, t, t("couldNotSaveClaimLimit")), t("slotClaimLimit")),
+    [t],
+  );
 
-  function toggle(next: boolean) {
-    setOpen(next);
-    if (!next) return;
+  useEffect(() => {
     sponsorSlotsApi
       .claimLimit()
       .then((settings) => setValue(String(settings.claimLimit)))
@@ -34,13 +34,13 @@ export function ClaimLimitPopover() {
       .companyLimits()
       .then((result) => setCompanies(result.companies))
       .catch(fail);
-  }
+  }, [fail]);
 
   async function save() {
     setSaving(true);
     try {
       await sponsorSlotsApi.setClaimLimit(Number(value));
-      setOpen(false);
+      onClose();
     } catch (err) {
       fail(err);
     } finally {
@@ -65,13 +65,15 @@ export function ClaimLimitPopover() {
   }
 
   return (
-    <Popover open={open} onOpenChange={toggle}>
-      <PopoverTrigger asChild>
-        <Button size="sm" variant="outline">
-          {t("slotClaimLimit")}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 space-y-4">
+    <Modal
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={t("slotClaimLimit")}
+      size="sm"
+    >
+      <div className="space-y-4">
         <div className="space-y-2">
           <Label htmlFor="slot-claim-limit">{t("slotClaimLimitPerCompany")}</Label>
           <div className="flex gap-2">
@@ -120,7 +122,7 @@ export function ClaimLimitPopover() {
             </ul>
           </div>
         )}
-      </PopoverContent>
-    </Popover>
+      </div>
+    </Modal>
   );
 }

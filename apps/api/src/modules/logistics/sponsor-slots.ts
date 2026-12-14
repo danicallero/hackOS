@@ -364,6 +364,59 @@ async function broadcastSlot(scheduleId: number) {
   if (rows[0]) await emitScheduleChanged({ action: "update", item: serialize(rows[0]) });
 }
 
+async function claimLocked(
+  client: PoolClient,
+  actorId: number,
+  enterpriseId: number,
+  slot: Record<string, unknown>,
+  skipLimit = false,
+) {
+  const scheduleId = Number(slot.id);
+  if (slot.claimed_enterprise_id !== enterpriseId) {
+    if (slot.claimed_enterprise_id !== null)
+      throw new ConflictError("Another company already claimed this slot", {
+        code: ERROR_REASONS.SPONSOR_SLOT_TAKEN,
+      });
+    if (!skipLimit) {
+      const { rows } = await client.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM schedule
+          WHERE claimed_enterprise_id = $1 AND event_key = current_edition()
+            AND COALESCE((slot_template->>'staffAssigned')::boolean, false) = false`,
+        [enterpriseId],
+      );
+      const limit = await getEnterpriseClaimLimit(client, enterpriseId);
+      if ((rows[0]?.n ?? 0) >= limit)
+        throw new ConflictError("Your company has no slots left to claim", {
+          code: ERROR_REASONS.SPONSOR_SLOT_LIMIT,
+          claimLimit: limit,
+        });
+    }
+    await client.query(
+      `UPDATE schedule
+            SET claimed_enterprise_id = $2,
+                slot_template = jsonb_build_object('linkedBefore', EXISTS (
+                  SELECT 1 FROM schedule_enterprises
+                   WHERE schedule_id = $1 AND enterprise_id = $2), 'staffAssigned', $3::boolean)
+          WHERE id = $1`,
+      [scheduleId, enterpriseId, skipLimit],
+    );
+    await client.query(
+      `INSERT INTO schedule_enterprises (schedule_id, enterprise_id, position)
+         SELECT $1, $2, COALESCE(max(position) + 1, 0)
+           FROM schedule_enterprises WHERE schedule_id = $1
+         ON CONFLICT DO NOTHING`,
+      [scheduleId, enterpriseId],
+    );
+    await audit(client, {
+      actorId,
+      entityType: "schedule",
+      entityId: scheduleId,
+      action: "slot_claim",
+      after: { enterpriseId },
+    });
+  }
+}
+
 export async function claimSlot(
   actorId: number,
   enterpriseId: number,
@@ -378,46 +431,7 @@ export async function claimSlot(
         id: scheduleId,
         code: ERROR_REASONS.SPONSOR_SLOT_NOT_FOUND,
       });
-    if (slot.claimed_enterprise_id !== enterpriseId) {
-      if (slot.claimed_enterprise_id !== null)
-        throw new ConflictError("Another company already claimed this slot", {
-          code: ERROR_REASONS.SPONSOR_SLOT_TAKEN,
-        });
-      const { rows } = await client.query<{ n: number }>(
-        `SELECT count(*)::int AS n FROM schedule
-          WHERE claimed_enterprise_id = $1 AND event_key = current_edition()`,
-        [enterpriseId],
-      );
-      const limit = await getEnterpriseClaimLimit(client, enterpriseId);
-      if ((rows[0]?.n ?? 0) >= limit)
-        throw new ConflictError("Your company has no slots left to claim", {
-          code: ERROR_REASONS.SPONSOR_SLOT_LIMIT,
-          claimLimit: limit,
-        });
-      await client.query(
-        `UPDATE schedule
-            SET claimed_enterprise_id = $2,
-                slot_template = jsonb_build_object('linkedBefore', EXISTS (
-                  SELECT 1 FROM schedule_enterprises
-                   WHERE schedule_id = $1 AND enterprise_id = $2))
-          WHERE id = $1`,
-        [scheduleId, enterpriseId],
-      );
-      await client.query(
-        `INSERT INTO schedule_enterprises (schedule_id, enterprise_id, position)
-         SELECT $1, $2, COALESCE(max(position) + 1, 0)
-           FROM schedule_enterprises WHERE schedule_id = $1
-         ON CONFLICT DO NOTHING`,
-        [scheduleId, enterpriseId],
-      );
-      await audit(client, {
-        actorId,
-        entityType: "schedule",
-        entityId: scheduleId,
-        action: "slot_claim",
-        after: { enterpriseId },
-      });
-    }
+    await claimLocked(client, actorId, enterpriseId, slot);
     if (activityId !== undefined)
       await placeActivity(client, actorId, enterpriseId, slot, activityId);
   });
@@ -441,6 +455,34 @@ export async function placeInSlot(
   return { id: scheduleId };
 }
 
+async function releaseLocked(client: PoolClient, actorId: number, slot: Record<string, unknown>) {
+  const scheduleId = Number(slot.id);
+  const holder = slot.claimed_enterprise_id as number | null;
+  if (holder === null) return;
+  const template = slot.slot_template as {
+    linkedBefore: boolean;
+    content?: Parameters<typeof writeSlotContent>[2];
+  };
+  await unplaceActivity(client, actorId, scheduleId);
+  if (template.content) await writeSlotContent(client, scheduleId, template.content);
+  if (!template.linkedBefore)
+    await client.query(
+      `DELETE FROM schedule_enterprises WHERE schedule_id = $1 AND enterprise_id = $2`,
+      [scheduleId, holder],
+    );
+  await client.query(
+    `UPDATE schedule SET claimed_enterprise_id = NULL, slot_template = NULL WHERE id = $1`,
+    [scheduleId],
+  );
+  await audit(client, {
+    actorId,
+    entityType: "schedule",
+    entityId: scheduleId,
+    action: "slot_release",
+    before: { enterpriseId: holder },
+  });
+}
+
 /** `enterpriseId` null is the organisation releasing whoever holds the slot. */
 export async function releaseSlot(
   actorId: number,
@@ -451,31 +493,107 @@ export async function releaseSlot(
     if (enterpriseId !== null) await lockEnterprise(client, enterpriseId);
     const slot = await lockScheduleItem(client, scheduleId);
     if (enterpriseId !== null) assertHeldBy(slot, enterpriseId);
-    const holder = slot.claimed_enterprise_id as number | null;
-    if (holder === null) return;
-    const template = slot.slot_template as {
-      linkedBefore: boolean;
-      content?: Parameters<typeof writeSlotContent>[2];
-    };
-    await unplaceActivity(client, actorId, scheduleId);
-    if (template.content) await writeSlotContent(client, scheduleId, template.content);
-    if (!template.linkedBefore)
-      await client.query(
-        `DELETE FROM schedule_enterprises WHERE schedule_id = $1 AND enterprise_id = $2`,
-        [scheduleId, holder],
-      );
-    await client.query(
-      `UPDATE schedule SET claimed_enterprise_id = NULL, slot_template = NULL WHERE id = $1`,
-      [scheduleId],
-    );
-    await audit(client, {
-      actorId,
-      entityType: "schedule",
-      entityId: scheduleId,
-      action: "slot_release",
-      before: { enterpriseId: holder },
-    });
+    await releaseLocked(client, actorId, slot);
   });
+  await broadcastSlot(scheduleId);
+  return { id: scheduleId };
+}
+
+export async function assignmentOptions(scheduleId: number) {
+  const { rows: slots } = await pool.query(
+    `SELECT id FROM schedule WHERE id = $1 AND sponsor_slot AND event_key = current_edition()`,
+    [scheduleId],
+  );
+  if (!slots[0])
+    throw new NotFoundError("Slot not found", {
+      id: scheduleId,
+      code: ERROR_REASONS.SPONSOR_SLOT_NOT_FOUND,
+    });
+  const { rows } = await pool.query<{
+    id: number;
+    name: string;
+    activities: { id: number; title: string; scheduleId: number | null }[];
+  }>(
+    `SELECT e.id, e.name, COALESCE(json_agg(json_build_object('id', a.id, 'title', a.title, 'scheduleId', a.schedule_id) ORDER BY a.id) FILTER (WHERE a.id IS NOT NULL), '[]'::json) AS activities
+       FROM enterprises e LEFT JOIN sponsor_activities a ON a.enterprise_id = e.id AND a.event_key = current_edition() AND (a.schedule_id IS NULL OR a.schedule_id = $1)
+      WHERE e.event_key = current_edition() AND e.visibility = 'visible'
+      GROUP BY e.id ORDER BY e.name, e.id`,
+    [scheduleId],
+  );
+  return { companies: rows };
+}
+
+const assignmentRetry = Symbol("assignmentRetry");
+export async function assignSlot(
+  actorId: number,
+  scheduleId: number,
+  enterpriseId: number | null,
+  activityId?: number | null,
+) {
+  for (;;) {
+    try {
+      await withTransaction(async (client) => {
+        const { rows } = await client.query<{ claimed_enterprise_id: number | null }>(
+          `SELECT claimed_enterprise_id FROM schedule WHERE id = $1 AND event_key = current_edition()`,
+          [scheduleId],
+        );
+        if (!rows[0])
+          throw new NotFoundError("Slot not found", {
+            id: scheduleId,
+            code: ERROR_REASONS.SPONSOR_SLOT_NOT_FOUND,
+          });
+        const holder = rows[0].claimed_enterprise_id;
+        for (const id of [
+          ...new Set([holder, enterpriseId].filter((v): v is number => v !== null)),
+        ].sort((a, b) => a - b))
+          await lockEnterprise(client, id);
+        if (enterpriseId !== null) {
+          const { rows: companies } = await client.query(
+            `SELECT id FROM enterprises WHERE id = $1 AND event_key = current_edition() AND visibility = 'visible'`,
+            [enterpriseId],
+          );
+          if (!companies[0]) throw new NotFoundError("Company not found", { id: enterpriseId });
+        }
+        const slot = await lockScheduleItem(client, scheduleId);
+        if (slot.claimed_enterprise_id !== holder) throw assignmentRetry;
+        if (!slot.sponsor_slot)
+          throw new NotFoundError("Slot not found", {
+            id: scheduleId,
+            code: ERROR_REASONS.SPONSOR_SLOT_NOT_FOUND,
+          });
+        if (enterpriseId === null || holder !== enterpriseId) {
+          await releaseLocked(client, actorId, slot);
+          slot.claimed_enterprise_id = null;
+        }
+        if (enterpriseId !== null) {
+          await claimLocked(client, actorId, enterpriseId, slot, true);
+          if (holder === enterpriseId) {
+            await client.query(
+              `UPDATE schedule SET slot_template = slot_template || jsonb_build_object('staffAssigned', true) WHERE id = $1`,
+              [scheduleId],
+            );
+            await audit(client, {
+              actorId,
+              entityType: "schedule",
+              entityId: scheduleId,
+              action: "slot_assign",
+              after: { enterpriseId, activityId: activityId ?? null },
+            });
+          }
+          if (activityId != null)
+            await placeActivity(client, actorId, enterpriseId, slot, activityId);
+          else if (activityId === null && holder === enterpriseId) {
+            await releaseLocked(client, actorId, slot);
+            slot.claimed_enterprise_id = null;
+            await claimLocked(client, actorId, enterpriseId, slot, true);
+          }
+        }
+      });
+      break;
+    } catch (error) {
+      if (error !== assignmentRetry) throw error;
+    }
+  }
   await broadcastSlot(scheduleId);
   return { id: scheduleId };
 }

@@ -107,7 +107,7 @@ export function SponsorSlotTimeline({
             <h3 className="type-subheading">
               {scheduleDayLabel(dayInstant(day, zone), language, zone)}
             </h3>
-            <div className="overflow-x-auto pb-2">
+            <div className="overflow-x-auto pt-2 pb-2">
               <div className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-2">
                 <div className="relative" style={{ height }}>
                   {hours.map((hour) => (

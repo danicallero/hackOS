@@ -166,6 +166,28 @@ describe("sponsor slots and activities", () => {
     });
   });
 
+  it("tells staff which activity a slot holds, and when it holds none", async () => {
+    const manager = await staff();
+    const acme = await company("Acme");
+    const empty = await slot(manager);
+    const filled = await slot(manager);
+    const talk = await activity(acme);
+    await pool.query(`UPDATE enterprises SET slot_claim_limit = 2 WHERE id = $1`, [acme.id]);
+    await claim(acme, empty);
+    await claim(acme, filled, talk);
+
+    const { items } = (await call(manager, "GET", "/api/schedule")).json();
+    const placed = new Map(
+      items.map((entry: { id: number; sponsorActivityId: number | null }) => [
+        entry.id,
+        entry.sponsorActivityId,
+      ]),
+    );
+
+    expect(placed.get(empty)).toBeNull();
+    expect(placed.get(filled)).toBe(talk);
+  });
+
   it("shows other companies' slots only as time, place and holder", async () => {
     const manager = await staff();
     const acme = await company("Acme");
@@ -510,5 +532,109 @@ describe("sponsor slots and activities", () => {
         })
       ).statusCode,
     ).toBe(403);
+  });
+});
+
+describe("staff slot assignment", () => {
+  it("assigns, reassigns, clears and releases while keeping activities", async () => {
+    const manager = await staff();
+    const a = await company("Acme");
+    const b = await company("Globex");
+    const id = await slot(manager);
+    const first = await activity(a);
+    const second = await activity(b);
+    const url = `/api/schedule/${id}/assignment`;
+    expect(
+      (await call(manager, "PUT", url, { enterpriseId: a.id, activityId: first })).statusCode,
+    ).toBe(200);
+    expect(
+      (await call(manager, "PUT", url, { enterpriseId: b.id, activityId: second })).statusCode,
+    ).toBe(200);
+    expect(await stored(first)).toMatchObject({ enterprise_id: a.id, schedule_id: null });
+    expect(await stored(second)).toMatchObject({ schedule_id: id });
+    expect(
+      (await call(manager, "PUT", url, { enterpriseId: b.id, activityId: null })).statusCode,
+    ).toBe(200);
+    expect(await stored(second)).toMatchObject({ schedule_id: null });
+    expect((await item(id)).claimed_enterprise_id).toBe(b.id);
+    expect((await call(manager, "PUT", url, { enterpriseId: null })).statusCode).toBe(200);
+    expect((await item(id)).claimed_enterprise_id).toBeNull();
+  });
+
+  it("bypasses the cap and restricts access and invalid assignments", async () => {
+    const manager = await staff();
+    const a = await company("Acme");
+    const b = await company("Globex");
+    const one = await slot(manager);
+    const two = await slot(manager);
+    const other = await activity(b);
+    await claim(a, one);
+    const url = `/api/schedule/${two}/assignment`;
+    expect((await call(manager, "PUT", url, { enterpriseId: a.id })).statusCode).toBe(200);
+    const three = await slot(manager);
+    await call(manager, "PUT", `/api/schedule/${one}/assignment`, { enterpriseId: null });
+    expect((await claim(a, three)).statusCode).toBe(200);
+    expect((await call(a.rep, "PUT", url, { enterpriseId: a.id })).statusCode).toBe(403);
+    expect((await call(await createUser(), "PUT", url, { enterpriseId: a.id })).statusCode).toBe(
+      403,
+    );
+    expect(
+      (await call(manager, "PUT", url, { enterpriseId: a.id, activityId: other })).statusCode,
+    ).toBe(404);
+    const plain = await slot(manager, { sponsorSlot: false });
+    expect(
+      (await call(manager, "PUT", `/api/schedule/${plain}/assignment`, { enterpriseId: a.id }))
+        .statusCode,
+    ).toBe(404);
+    await call(manager, "PUT", `/api/schedule/${one}/assignment`, {
+      enterpriseId: b.id,
+      activityId: other,
+    });
+    expect(
+      (await call(manager, "PUT", url, { enterpriseId: b.id, activityId: other })).statusCode,
+    ).toBe(409);
+    expect((await item(two)).claimed_enterprise_id).toBe(a.id);
+  });
+
+  it("replays a staff assignment without repeating its audit", async () => {
+    const manager = await staff();
+    const a = await company("Acme");
+    const id = await slot(manager);
+    await expectIdempotentReplay(
+      await getApp(),
+      manager,
+      {
+        method: "PUT",
+        url: `/api/schedule/${id}/assignment`,
+        key: "staff-assignment",
+        payload: { enterpriseId: a.id },
+      },
+      200,
+      { entityType: "schedule", entityId: id, action: "slot_claim" },
+    );
+  });
+
+  it("lists candidates and serializes concurrent assignments", async () => {
+    const manager = await staff();
+    const a = await company("Acme");
+    const b = await company("Globex");
+    const id = await slot(manager);
+    const talk = await activity(a);
+    const options = await call(manager, "GET", `/api/schedule/${id}/assignment-options`);
+    expect(options.json().companies).toContainEqual({
+      id: a.id,
+      name: "Acme",
+      activities: [{ id: talk, title: "Rust at scale", scheduleId: null }],
+    });
+    expect((await call(a.rep, "GET", `/api/schedule/${id}/assignment-options`)).statusCode).toBe(
+      403,
+    );
+    const results = await Promise.all(
+      [a, b].map((c) =>
+        call(manager, "PUT", `/api/schedule/${id}/assignment`, { enterpriseId: c.id }),
+      ),
+    );
+    expect(results.map((r) => r.statusCode)).toEqual([200, 200]);
+    expect([a.id, b.id]).toContain((await item(id)).claimed_enterprise_id);
   });
 });

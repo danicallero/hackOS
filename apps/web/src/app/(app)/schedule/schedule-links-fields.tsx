@@ -1,6 +1,6 @@
 "use client";
 
-// Speakers and linked companies of a schedule item (H48/H59): both are
+// Speakers and linked companies of a schedule item (H48/H59/H69): all are
 // replace-all lists sent with the item itself, so they work the same in
 // create and edit mode.
 
@@ -11,6 +11,7 @@ import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useState } from "react";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
+import { GuestSpeakersField } from "@/components/common/guest-speakers-field";
 import { IconButton } from "@/components/common/icon-button";
 import { MultiSelect } from "@/components/common/multi-select";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
@@ -24,15 +25,21 @@ import type { EnterpriseSummary } from "@/lib/types";
 
 export function ScheduleLinksFields({
   speakerUserIds,
+  guestSpeakers,
   enterpriseIds,
   initialSpeakers,
   onChange,
 }: {
   speakerUserIds: number[];
+  guestSpeakers: string[];
   enterpriseIds: number[];
   /** Display data for speakers already on the item. */
   initialSpeakers: ScheduleSpeaker[];
-  onChange: (next: { speakerUserIds?: number[]; enterpriseIds?: number[] }) => void;
+  onChange: (next: {
+    speakerUserIds?: number[];
+    guestSpeakers?: string[];
+    enterpriseIds?: number[];
+  }) => void;
 }) {
   const { t } = useLocale();
   const [picked, setPicked] = useState<Record<number, { name: string; avatarUrl: string | null }>>(
@@ -173,6 +180,10 @@ export function ScheduleLinksFields({
           </DndContext>
         )}
       </div>
+      <GuestSpeakersField
+        value={guestSpeakers}
+        onChange={(next) => onChange({ guestSpeakers: next })}
+      />
       <div className="space-y-2">
         <p className="text-sm font-medium" id="schedule-companies-label">
           {t("scheduleCompaniesLabel")}

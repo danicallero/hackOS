@@ -165,3 +165,22 @@ export function calendarLanes(
   }
   return rows;
 }
+
+/** Lanes across each run of overlapping pieces, so a lone item spans the whole day column. */
+export function clusterWidths(pieces: CalendarPiece[]): ReadonlyMap<number, number> {
+  const widths = new Map<number, number>();
+  const cluster: CalendarPiece[] = [];
+  let end = -1;
+  const close = () => {
+    const lanes = Math.max(...cluster.map((piece) => piece.lane + 1));
+    for (const piece of cluster) widths.set(piece.item.id, lanes);
+    cluster.length = 0;
+  };
+  for (const piece of [...pieces].sort((a, b) => a.start - b.start)) {
+    if (cluster.length > 0 && piece.start >= end) close();
+    cluster.push(piece);
+    end = Math.max(end, piece.end);
+  }
+  if (cluster.length > 0) close();
+  return widths;
+}

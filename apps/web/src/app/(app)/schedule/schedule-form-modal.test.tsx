@@ -21,6 +21,8 @@ vi.mock("@/lib/logistics", () => ({
     scheduleOwnerCandidates: vi.fn().mockResolvedValue({ users: [] }),
   },
 }));
+const slotMocks = vi.hoisted(() => ({ assignmentOptions: vi.fn(), assignAsStaff: vi.fn() }));
+vi.mock("@/lib/sponsor-slots", () => ({ sponsorSlotsApi: slotMocks }));
 vi.mock("@/lib/queue", () => ({
   listEnterprises: vi.fn().mockResolvedValue([{ id: 7, name: "Acme" }]),
 }));
@@ -96,6 +98,7 @@ async function render(
   initial: ScheduleInput,
   scheduleId?: number,
   initialSpeakers: { userId: number; name: string; avatarUrl: null }[] = [],
+  claim?: { id: number; name: string },
 ) {
   await act(async () => {
     root.render(
@@ -106,6 +109,7 @@ async function render(
         initial={initial}
         scheduleId={scheduleId}
         initialSpeakers={initialSpeakers}
+        claim={claim}
         onSubmit={onSubmit}
       />,
     );
@@ -157,10 +161,6 @@ describe("ScheduleFormModal Live Activity audience switch", () => {
   it("marks a new activity as asking attendance to the chosen roles", async () => {
     const user = userEvent.setup();
     await render(base);
-    const more = [...document.querySelectorAll("button")].find(
-      (b) => b.textContent === "moreOptions",
-    );
-    await act(async () => user.click(more as HTMLButtonElement));
     const enabled = document.querySelector<HTMLButtonElement>("#schedule-rsvp-enabled");
     await act(async () => user.click(enabled as HTMLButtonElement));
     await act(async () => user.click(document.querySelector("#schedule-rsvp-audience") as Element));
@@ -204,9 +204,7 @@ describe("ScheduleFormModal writing language", () => {
   it("writes the title in the chosen language and saves it as a translation", async () => {
     const user = userEvent.setup();
     await render(base);
-    const menu = document.querySelector<HTMLButtonElement>(
-      'button[aria-label="scheduleWritingLanguage"]',
-    );
+    const menu = document.querySelector<HTMLButtonElement>('button[aria-label="writingLanguage"]');
     await act(async () => user.click(menu as HTMLButtonElement));
     const galician = [...document.querySelectorAll('[role="menuitem"]')].find((item) =>
       item.textContent?.includes("galicianTag"),
@@ -308,10 +306,6 @@ describe("ScheduleFormModal RSVP on an existing item", () => {
     const user = userEvent.setup();
     rsvpMocks.save.mockReset().mockResolvedValue({});
     await render(base, 3);
-    const more = [...document.querySelectorAll("button")].find(
-      (b) => b.textContent === "moreOptions",
-    );
-    await act(async () => user.click(more as HTMLButtonElement));
     const enabled = document.querySelector<HTMLButtonElement>(
       'button[role="switch"][id$="-enabled"]',
     );
@@ -326,5 +320,90 @@ describe("ScheduleFormModal RSVP on an existing item", () => {
     expect(rsvpMocks.save).toHaveBeenCalledWith(
       expect.objectContaining({ enabled: true, roleIds: [5] }),
     );
+  });
+});
+
+describe("ScheduleFormModal sponsorship (H68)", () => {
+  const button = (text: string) =>
+    [...document.querySelectorAll("button")].find((b) => b.textContent === text);
+  const click = async (element: Element | undefined | null) => {
+    await act(async () => userEvent.setup().click(element as Element));
+  };
+  const choose = async (trigger: string, option: string) => {
+    await click(document.querySelector(trigger));
+    await click(
+      [...document.querySelectorAll('[role="option"]')].find((o) => o.textContent === option),
+    );
+  };
+
+  beforeEach(() => {
+    Element.prototype.hasPointerCapture ??= () => false;
+    Element.prototype.scrollIntoView ??= () => {};
+    slotMocks.assignAsStaff.mockReset().mockResolvedValue({ id: 3 });
+    slotMocks.assignmentOptions.mockReset().mockResolvedValue({
+      companies: [
+        { id: 7, name: "Acme", activities: [{ id: 21, title: "Acme talk", scheduleId: 3 }] },
+        { id: 8, name: "Globex", activities: [{ id: 22, title: "Globex demo", scheduleId: null }] },
+      ],
+    });
+  });
+
+  it.each([
+    ["sponsorModeNone", false, false],
+    ["sponsorModeSlot", true, false],
+    ["sponsorModeReference", false, true],
+  ])("submits %s", async (option, sponsorSlot, sponsorReference) => {
+    await render({
+      ...base,
+      sponsorSlot: option === "sponsorModeNone",
+      sponsorReference: false,
+    });
+    await choose("#schedule-sponsor-mode", option);
+    await click(button("save"));
+    expect(cleanScheduleForm(onSubmit.mock.calls[0][0])).toMatchObject({
+      sponsorSlot,
+      sponsorReference,
+    });
+    expect(slotMocks.assignAsStaff).not.toHaveBeenCalled();
+  });
+
+  it("assigns a free slot, with an activity, after saving the item", async () => {
+    await render({ ...base, sponsorSlot: true }, 3);
+    await choose("#schedule-slot-company", "Globex");
+    await choose("#schedule-slot-activity", "Globex demo");
+    await click(button("save"));
+    expect(slotMocks.assignAsStaff).toHaveBeenCalledWith(3, { enterpriseId: 8, activityId: 22 });
+    expect(onSubmit.mock.invocationCallOrder[0]).toBeLessThan(
+      slotMocks.assignAsStaff.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("shows the holder and its activity, and does not reassign on an unrelated save", async () => {
+    await render({ ...base, sponsorSlot: true }, 3, [], { id: 7, name: "Acme" });
+    expect(document.querySelector("#schedule-slot-company")?.textContent).toContain("Acme");
+    expect(document.querySelector("#schedule-slot-activity")?.textContent).toContain("Acme talk");
+    expect(document.querySelector<HTMLButtonElement>("#schedule-sponsor-mode")?.disabled).toBe(
+      true,
+    );
+    await click(button("save"));
+    expect(slotMocks.assignAsStaff).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["slotUnclaimed", "slotRelease", { enterpriseId: null, activityId: null }],
+    ["Globex", "slotReassign", { enterpriseId: 8, activityId: null }],
+  ])("confirms before taking the slot away (%s)", async (option, confirm, expected) => {
+    await render({ ...base, sponsorSlot: true }, 3, [], { id: 7, name: "Acme" });
+    await choose("#schedule-slot-company", option);
+    await click(button("save"));
+    expect(onSubmit).not.toHaveBeenCalled();
+    await click(button(confirm));
+    expect(slotMocks.assignAsStaff).toHaveBeenCalledWith(3, expected);
+  });
+
+  it("asks to save a new slot before assigning it", async () => {
+    await render({ ...base, sponsorSlot: true });
+    expect(document.body.textContent).toContain("slotAssignAfterSave");
+    expect(slotMocks.assignmentOptions).not.toHaveBeenCalled();
   });
 });

@@ -491,7 +491,9 @@ export async function listSchedule() {
   const { rows } = await pool.query(
     `SELECT ${SCHEDULE_COLUMNS},
             (SELECT min(a.id) FROM activities a WHERE a.schedule_id = schedule.id) AS activity_id,
-            ${CLAIM_HOLDER}
+            ${CLAIM_HOLDER},
+            (SELECT p.id FROM sponsor_activities p WHERE p.schedule_id = schedule.id)
+              AS sponsor_activity_id
        FROM schedule
       WHERE event_key = current_edition()
       ORDER BY starts_at ASC, id ASC`,
@@ -507,6 +509,7 @@ export async function listSchedule() {
       // H25: lets a client open the scanner of this item's activity.
       activityId: row.activity_id === null ? null : Number(row.activity_id),
       claimedBy: claimedBy(row),
+      sponsorActivityId: row.sponsor_activity_id === null ? null : Number(row.sponsor_activity_id),
       owners: ownersByScheduleId.get(Number(row.id)) ?? [],
       ...(linksByScheduleId.get(Number(row.id)) ?? NO_LINKS),
     })),

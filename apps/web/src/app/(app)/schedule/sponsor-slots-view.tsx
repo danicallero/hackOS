@@ -33,8 +33,22 @@ type Confirmation =
 /** `slotId` places a new activity in that slot once saved. */
 type Editing = { activity: SponsorActivity } | { activity: null; slot?: SponsorSlot };
 
-/** H68/H69: a company's view of the schedule, its slots and its activities. */
+/** H68: the representative's page on /schedule. */
 export function SponsorSlotsView() {
+  const { t } = useLocale();
+  return (
+    <PageLayout>
+      <PageHeader title={t("sponsorSlotsTitle")} />
+      <SponsorScheduleTab />
+    </PageLayout>
+  );
+}
+
+/**
+ * H68/H69: a company's slots and its activities, not the event programme.
+ * Content only, so whatever hosts it supplies the page and the heading.
+ */
+export function SponsorScheduleTab() {
   const { t, language } = useLocale();
   const { data, error, refetch } = useLiveQuery(
     () => sponsorSlotsApi.workspace(),
@@ -75,8 +89,7 @@ export function SponsorSlotsView() {
   const canClaim = data !== undefined && data !== null && own.length < data.claimLimit;
 
   return (
-    <PageLayout>
-      <PageHeader title={t("sponsorSlotsTitle")} />
+    <>
       {error && !data ? (
         <ContextualError
           message={apiErrorText(error, t, t("couldNotLoadSchedule"))}
@@ -87,20 +100,12 @@ export function SponsorSlotsView() {
           <Skeleton className="h-36 w-full" />
           <Skeleton className="h-36 w-full" />
         </div>
-      ) : data.slots.length === 0 && data.activities.length === 0 ? (
-        <EmptyState
-          title={t("sponsorNoSlots")}
-          action={
-            <Button variant="outline" onClick={() => setEditing({ activity: null })}>
-              <PlusIcon aria-hidden="true" className="size-4" />
-              {t("sponsorNewActivity")}
-            </Button>
-          }
-        />
       ) : (
         <div className="space-y-10">
-          {data.slots.length > 0 && (
-            <SectionCard variant="plain" title={t("sponsorSlotsOverview")}>
+          <SectionCard variant="plain" title={t("sponsorSlotsOverview")}>
+            {data.slots.length === 0 ? (
+              <EmptyState inline title={t("sponsorNoSlots")} />
+            ) : (
               <SponsorSlotTimeline
                 slots={data.slots}
                 references={data.references}
@@ -119,8 +124,8 @@ export function SponsorSlotsView() {
                   );
                 }}
               />
-            </SectionCard>
-          )}
+            )}
+          </SectionCard>
 
           {data.slots.length > 0 && (
             <SectionCard
@@ -135,19 +140,21 @@ export function SponsorSlotsView() {
               {own.length === 0 ? (
                 <EmptyState inline title={t("sponsorNoneClaimed")} />
               ) : (
-                own.map((slot) => (
-                  <SponsorOwnSlot
-                    key={slot.id}
-                    slot={slot}
-                    activity={data.activities.find((a) => a.scheduleId === slot.id)}
-                    unplaced={unplaced}
-                    busy={busy}
-                    onPlace={(activityId) => void place(data.enterpriseId, slot.id, activityId)}
-                    onNew={() => setEditing({ activity: null, slot })}
-                    onEdit={(activity) => setEditing({ activity })}
-                    onRelease={() => setConfirmation({ kind: "release", slot })}
-                  />
-                ))
+                <ul className="divide-y divide-border/60">
+                  {own.map((slot) => (
+                    <SponsorOwnSlot
+                      key={slot.id}
+                      slot={slot}
+                      activity={data.activities.find((a) => a.scheduleId === slot.id)}
+                      unplaced={unplaced}
+                      busy={busy}
+                      onPlace={(activityId) => void place(data.enterpriseId, slot.id, activityId)}
+                      onNew={() => setEditing({ activity: null, slot })}
+                      onEdit={(activity) => setEditing({ activity })}
+                      onRelease={() => setConfirmation({ kind: "release", slot })}
+                    />
+                  ))}
+                </ul>
               )}
             </SectionCard>
           )}
@@ -255,6 +262,6 @@ export function SponsorSlotsView() {
           }
         />
       )}
-    </PageLayout>
+    </>
   );
 }
