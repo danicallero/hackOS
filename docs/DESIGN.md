@@ -493,7 +493,7 @@ landing, sign-in/sign-up flows) shares one `PublicTopBar`
 
 ### Branding a deployment
 
-A deployment's look comes from four places; change nothing else:
+A deployment's look comes from these places; change nothing else:
 
 | What | Where |
 |---|---|
@@ -501,6 +501,7 @@ A deployment's look comes from four places; change nothing else:
 | Typefaces (`--brand-display` for titles, `--brand-sans` for text) | `theme.css` and the `@font-face` files in `apps/web/public/fonts`. |
 | Illustration on the auth screens and error pages (flyer, landmark, mascot, cloud) | `apps/web/src/lib/brand-artwork.ts` (files under `public/brand`); set `BRAND_ARTWORK` to `null` for none. |
 | Wordmark | `components/common/brand.tsx` and `public/icons/brand-mark.svg`. |
+| Link preview card (lockup, mark and display face) | `BRAND_SHARE` in `apps/web/src/lib/brand-artwork.ts`; its colors come from `theme.css`. |
 
 The mobile app's mark, in its icon and in the middle of the wallet code, is
 `apps/mobile/assets/images/iso.svg` (the icon bundles carry their own copy).
@@ -509,6 +510,25 @@ Auth screens sit on `--hackos-auth-canvas` (the edition's sky, the page
 background in dark mode) with the card on the theme surface, so a new palette
 restyles them with no component change. The HackUDC brand and artwork are not
 open-licensed: see `BRANDING.md` for what a fork must replace.
+
+### Link previews
+
+A shared link previews where it goes (`/og`, 1200×630): the event lockup at the
+top left, the destination as one large headline, and at most one fact (a form's
+deadline, a challenge's sponsor, otherwise the event dates; the event's own card
+leads with the dates and adds the venue). A light oversized mark enters from the
+right at the card's full height, so its top and bottom strokes run along the
+edges and are never cut, until half of its lighthouse shows. The card stays
+readable at 500 px wide, with no description paragraph, feature list or domain.
+
+- `lib/share-destination.ts` maps every route to a destination; a new route
+  needs an entry there (its test fails otherwise).
+- Only anonymous public reads feed it. Private records preview as their section:
+  no person, id, token or code reaches the text or the image URL.
+- `src/proxy.ts` gives the root layout the requested path; a page that names its
+  own record calls `shareMetadata(destination)`.
+- Language: the visitor's preference, then `Accept-Language`, then Spanish
+  (crawlers send neither).
 
 ## 3. Containers
 
