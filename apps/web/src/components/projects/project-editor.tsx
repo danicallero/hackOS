@@ -626,7 +626,7 @@ export function ProjectEditor({
               <SaveStatus
                 state={draft.state}
                 showIcon={draft.state !== "saving"}
-                className="mr-auto"
+                className="mr-auto max-sm:w-full"
               />
               <Button
                 variant="outline"
