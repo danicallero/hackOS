@@ -5,6 +5,7 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
+import { IdentificationCardIcon } from "@phosphor-icons/react/dist/csr/IdentificationCard";
 import { UserMinusIcon } from "@phosphor-icons/react/dist/csr/UserMinus";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -19,6 +20,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useLiveReload } from "@/hooks/use-live-reload";
@@ -27,6 +29,7 @@ import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
+import { logisticsPersonHref } from "@/lib/logistics";
 import {
   type AccountRemovalEligibility,
   accountRemovalIdempotencyKey,
@@ -47,10 +50,12 @@ export function ProfileHeader({
   onPhotoChanged: () => unknown;
 }) {
   const { t } = useLocale();
-  // R017: at narrow width the action stays beside the title, behind a "More
-  // actions" menu, instead of wrapping onto a row of its own.
+  // R017: at narrow width the actions stay beside the title instead of
+  // wrapping onto a row of their own: one icon for Accredit alone, or a
+  // "More actions" menu once account removal joins it.
   const isMobile = useIsMobile();
   const removal = useAccountRemoval(user);
+  const accreditHref = logisticsPersonHref(user.id);
   const narrowActions = removal.canDelete ? (
     <>
       <DropdownMenu>
@@ -60,6 +65,13 @@ export function ProfileHeader({
           </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem asChild>
+            <Link href={accreditHref}>
+              <IdentificationCardIcon aria-hidden="true" />
+              {t("accredit")}
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
             disabled={removal.loading || !removal.eligibility}
@@ -72,7 +84,13 @@ export function ProfileHeader({
       </DropdownMenu>
       <DeleteAccountButton user={user} removal={removal} dialogOnly />
     </>
-  ) : undefined;
+  ) : (
+    <IconButton asChild label={t("accredit")} variant="outline">
+      <Link href={accreditHref}>
+        <IdentificationCardIcon aria-hidden="true" />
+      </Link>
+    </IconButton>
+  );
   return (
     <>
       <PageHeader
@@ -97,7 +115,19 @@ export function ProfileHeader({
           </>
         }
         secondaryActions={
-          isMobile ? narrowActions : <DeleteAccountButton user={user} removal={removal} />
+          isMobile ? (
+            narrowActions
+          ) : (
+            <>
+              <Button asChild variant="outline" size="sm">
+                <Link href={accreditHref}>
+                  <IdentificationCardIcon aria-hidden="true" className="size-4" />
+                  {t("accredit")}
+                </Link>
+              </Button>
+              <DeleteAccountButton user={user} removal={removal} />
+            </>
+          )
         }
       />
       {isMobile && <RemovalAlerts removal={removal} />}

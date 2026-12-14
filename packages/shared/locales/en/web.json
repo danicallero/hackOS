@@ -4783,5 +4783,13 @@
   "badgeRemoved": "Badge removed",
   "badgeRemovalFailed": "Could not remove the badge",
   "removeBadge": "Remove badge",
-  "removeBadgeConfirm": "Badge {badge} will stop working on every reader."
+  "removeBadgeConfirm": "Badge {badge} will stop working on every reader.",
+  "accredit": "Accredit",
+  "assignBadgeAction": "Assign badge",
+  "badgeAssigned": "Badge {badgeId} assigned to {name}.",
+  "badgeRotatedTo": "Badge rotated to {badge}.",
+  "badgeRotationFailed": "Badge rotation failed.",
+  "checkInFailed": "Check-in failed.",
+  "newBadgeLabel": "New badge",
+  "rotateBadge": "Rotate badge"
 }

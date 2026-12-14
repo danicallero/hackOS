@@ -11,7 +11,7 @@ state of the event and repairing what went wrong.
 |---|---|---|---|
 | `/logistics/overview` | Accredited by role, people inside, open and stale sessions, entries without an exit | Exit of a person waiting for account removal | `accredit:scan`, `presence:scan` or `logistics:stats` (each block by its own) |
 | `/logistics/presence` | Roster, attendance hours, certificates | Through the person record | any of `accredit:scan`, `presence:scan`, `logistics:stats`, `presence:manage` |
-| `/logistics/presence/:userId` | One person's card, badge and presence timeline | Remove a badge (`accredit:scan`); add, edit or delete door passes and activity scans (`presence:scan`) | as above |
+| `/logistics/presence/:userId` | One person's card, badge and presence timeline | Assign or replace a badge by typing its code, or remove it (`accredit:scan`); add, edit or delete door passes and activity scans (`presence:scan`) | as above |
 | `/logistics/activities` | Records, people and repeats per meal or activity; export | Through the person record | `activity:scan` or `logistics:stats`; export `exports:run` |
 | `/logistics/rsvps` | Attendance: RSVP answers and diets ([catering-rsvp.md](./catering-rsvp.md#attendance-page)) | | `logistics:stats` or `meal-plans:export` |
 | `/logistics/stats` | Statistics dashboards ([statistics-dashboard.md](./statistics-dashboard.md)) | | `logistics:stats`, `statistics:manage` |
@@ -24,7 +24,7 @@ state of the event and repairing what went wrong.
 | Task | Mobile | Web |
 |---|---|---|
 | Scan a ticket, badge or RFID tag | yes | no |
-| Accredit, link or replace a badge | yes | no |
+| Assign or replace a badge | camera, RFID or typing | typing the code on a person's record |
 | Door entry or exit at the moment | yes | no; a past pass can be added to the timeline |
 | Meal and activity check-in, repeat decision, offline queue | yes | no |
 | Remove a badge | yes | yes |

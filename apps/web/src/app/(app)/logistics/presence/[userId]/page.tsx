@@ -15,7 +15,7 @@ import { useLocale } from "@/lib/i18n";
 import { logisticsApi, personName } from "@/lib/logistics";
 import { useCan } from "@/lib/session";
 import { PresenceSection } from "../../../users/[id]/presence-tab";
-import { RemoveBadge } from "./remove-badge";
+import { BadgeForm } from "./badge-form";
 
 /** H22-H24: where logistics repairs one person's badge and presence record. */
 export default function LogisticsPersonPage() {
@@ -58,7 +58,7 @@ export default function LogisticsPersonPage() {
       {card.data && (
         <SectionCard title={t("accreditation")} bodyClassName="space-y-4">
           <PersonCardView card={card.data} />
-          <RemoveBadge person={card.data} onRemoved={card.reload} />
+          <BadgeForm person={card.data} onChanged={card.reload} />
         </SectionCard>
       )}
       {canReadPresence && <PresenceSection userId={userId} />}

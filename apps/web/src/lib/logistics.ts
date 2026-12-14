@@ -375,6 +375,24 @@ import type { ScheduleAudience, ScheduleTranslations } from "@hackos/shared/sche
  */
 export { resolveScheduleText } from "@hackos/shared/localized-text";
 
+interface CheckInResult {
+  userId: number;
+  badgeId: string;
+  method: "qr" | "manual" | "nfc";
+  checkInLogId: number;
+  checkedInAt: string;
+  presenceEntryAt: string | null;
+  name: string | null;
+  surname: string | null;
+}
+
+interface RotateBadgeResult {
+  userId: number;
+  oldBadge: string | null;
+  newBadge: string;
+  voidedPasses: number;
+}
+
 export const logisticsApi = {
   listPeople: (params: { q?: string; limit: number; offset: number }) =>
     api.get<{ items: PersonDirectoryEntry[]; total: number }>("/api/logistics/people", {
@@ -384,6 +402,10 @@ export const logisticsApi = {
     api.post<AccreditationLookup>("/api/accreditation/lookup-user", { userId }),
   accreditationStats: () =>
     api.get<{ byRole: AccreditationRoleCount[] }>("/api/accreditation/stats"),
+  checkInUser: (body: { userId: number; badgeId: string; method: "qr" | "manual" | "nfc" }) =>
+    api.post<CheckInResult>("/api/accreditation/check-in-user", body),
+  rotate: (body: { userId: number; newBadgeId: string }) =>
+    api.post<RotateBadgeResult>("/api/accreditation/rotate", body),
   removeBadge: (body: { userId: number }) => api.post("/api/accreditation/remove", body),
   presenceLookup: (badgeId: string) =>
     api.post<PresenceLookup>("/api/presence/lookup", { badgeId }),

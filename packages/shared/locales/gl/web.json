@@ -4783,5 +4783,13 @@
   "badgeRemoved": "Acreditación retirada",
   "badgeRemovalFailed": "Non se puido retirar a acreditación",
   "removeBadge": "Retirar acreditación",
-  "removeBadgeConfirm": "A acreditación {badge} deixará de funcionar en todos os lectores."
+  "removeBadgeConfirm": "A acreditación {badge} deixará de funcionar en todos os lectores.",
+  "accredit": "Acreditar",
+  "assignBadgeAction": "Asignar acreditación",
+  "badgeAssigned": "Acreditación {badgeId} asignada a {name}.",
+  "badgeRotatedTo": "Acreditación cambiada a {badge}.",
+  "badgeRotationFailed": "Non se puido cambiar a acreditación.",
+  "checkInFailed": "Non se puido rexistrar a entrada.",
+  "newBadgeLabel": "Nova acreditación",
+  "rotateBadge": "Cambiar acreditación"
 }

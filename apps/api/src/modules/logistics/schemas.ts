@@ -37,7 +37,7 @@ export const rotateBody = z
     userId: z.coerce.number().int().positive().optional(),
     currentBadgeId: z.string().min(1).optional(),
     newBadgeId: z.string().min(1),
-    reason: z.string().min(1),
+    reason: z.string().min(1).optional(),
     assignedAt: z.coerce.date().optional(),
   })
   .refine((b) => b.userId != null || b.currentBadgeId != null, {

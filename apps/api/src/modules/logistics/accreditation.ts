@@ -382,7 +382,7 @@ export async function rotateBadge(
     userId?: number;
     currentBadgeId?: string;
     newBadgeId: string;
-    reason: string;
+    reason?: string;
     assignedAt?: Date;
   },
 ) {
