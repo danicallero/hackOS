@@ -5,6 +5,7 @@ import { CircleDashedIcon } from "@phosphor-icons/react/dist/csr/CircleDashed";
 import { QuestionIcon } from "@phosphor-icons/react/dist/csr/Question";
 import { XCircleIcon } from "@phosphor-icons/react/dist/csr/XCircle";
 import Link from "next/link";
+import { TOTALS_ROW } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UserAvatar } from "@/components/common/user-avatar";
@@ -138,20 +139,14 @@ export function RsvpMatrix({ companies }: { companies: RsvpCompany[] }) {
           ))}
         </TableBody>
       ))}
-      <TableFooter className="border-t-0 bg-transparent">
+      <TableFooter className={TOTALS_ROW}>
         <TableRow className="hover:bg-transparent">
-          <TableHead scope="row" className={cn(STICKY, "py-2 align-top")}>
+          <TableHead scope="row" className={cn(STICKY, "h-auto bg-muted py-2.5 align-top")}>
             {t("sponsorRsvpTotal")}
           </TableHead>
           {activities.map(({ item, totals }) => (
-            <TableCell key={item.activityId} className="py-2 align-top tabular-nums">
-              <span className="flex flex-col gap-1">
-                {ANSWER_ORDER.filter(
-                  (state) => state === "yes" || state === "no" || totals[state] > 0,
-                ).map((state) => (
-                  <Answer key={state} state={state} count={totals[state]} />
-                ))}
-              </span>
+            <TableCell key={item.activityId} className="py-2.5 align-top">
+              <CompactTotals totals={totals} />
             </TableCell>
           ))}
         </TableRow>
@@ -165,7 +160,7 @@ export function ActivityName({ item }: { item: AskedActivity["item"] }) {
   return (
     <>
       <span className="block wrap-anywhere">{item.name}</span>
-      <span className="block font-normal text-muted-foreground text-xs tabular-nums">
+      <span className="block whitespace-nowrap font-normal text-muted-foreground text-xs tabular-nums">
         {rsvpWhen(item, language)}
       </span>
     </>
@@ -220,38 +215,24 @@ export function AnswerCell({ member, activityId }: { member: Member; activityId:
   );
 }
 
-function AnswerBadge({
-  state,
-  className,
-  children,
-}: {
-  state: AnswerState;
-  className?: string;
-  children: React.ReactNode;
-}) {
+function AnswerBadge({ state, children }: { state: AnswerState; children: React.ReactNode }) {
   const { tone, icon: Icon } = ANSWER_STATES[state];
   return (
     <StatusBadge
       tone={tone}
       icon={<Icon aria-hidden="true" weight={state === "unanswered" ? "regular" : "fill"} />}
-      className={className}
     >
       {children}
     </StatusBadge>
   );
 }
 
-function Answer({ state, count }: { state: AnswerState; count?: number }) {
+function Answer({ state }: { state: AnswerState }) {
   const { t } = useLocale();
-  return (
-    <AnswerBadge state={state} className={count === undefined ? undefined : "whitespace-nowrap"}>
-      {t(ANSWER_STATES[state].label)}
-      {count !== undefined && <strong className="font-semibold"> {count}</strong>}
-    </AnswerBadge>
-  );
+  return <AnswerBadge state={state}>{t(ANSWER_STATES[state].label)}</AnswerBadge>;
 }
 
-/** Glyphs alone, which the cells below spell out; named for screen readers and on hover. */
+/** Glyphs alone, which the cells above spell out; named for screen readers and on hover. */
 export function CompactTotals({ totals }: { totals: AskedActivity["totals"] }) {
   return (
     <span className="grid w-fit grid-cols-2 gap-x-4 gap-y-1">

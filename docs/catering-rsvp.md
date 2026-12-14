@@ -86,8 +86,8 @@ RSVPs offered to each.
   counts once in the totals.
 - **Read-only:** nobody answers for a colleague. The viewer's own row links to
   My profile › RSVP (`/settings/profile?tab=attendance`).
-- **Layout:** one sheet, members by activity in time order with a totals row;
-  each cell names its state with a glyph and words, and a dash means the person
+- **Layout:** one sheet, members by activity in time order closed by a
+  row with each activity's count per answer; each cell names its state with a glyph and words, and a dash means the person
   is not asked. On narrow screens the name column stays put and the activities
   scroll sideways, so people remain comparable.
 
@@ -136,9 +136,9 @@ Each has its own capability, and whoever holds only one sees no switch.
   (`DataTable`).
   - Filters: role, company, activity, answer and a search. Activity and answer
     read the same cells, so "Saturday lunch" with "No" lists who said no to it.
-  - The header totals each activity by answer, over the people the filters
-    leave. Without filters it also lists an activity that reaches nobody.
-  - **Dietas** under an activity counts the diets and notes of everyone
+  - The last row totals each activity by answer, over everyone the filters
+    leave rather than the page shown. Without filters it also lists an activity that reaches nobody.
+  - The cutlery button beside an activity counts the diets and notes of everyone
     attending it, filters aside. These are the aggregates of
     `GET /api/logistics/rsvps`: they name nobody, so they need no more than the
     sheet does.

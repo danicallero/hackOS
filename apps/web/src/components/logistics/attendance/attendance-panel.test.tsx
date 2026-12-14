@@ -244,7 +244,9 @@ describe("everyone's RSVPs (H43, H55)", () => {
   it("counts the diets of those attending an activity, without asking for anybody's", async () => {
     await mount({ views: ["rsvp"] });
     const triggers = [...container.querySelectorAll("thead button")];
-    expect(triggers.map((button) => button.textContent)).toEqual(["rsvpTabDietary, a2"]);
+    expect(triggers.map((button) => button.getAttribute("aria-label"))).toEqual([
+      "rsvpTabDietary, a2",
+    ]);
     await click(triggers[0]);
     expect([...document.querySelectorAll("dl > div")].map((row) => row.textContent)).toEqual([
       "Gluten1",
@@ -274,7 +276,7 @@ describe("everyone's RSVPs (H43, H55)", () => {
     mocks.get.mockResolvedValue({ people: many, total: many.length, activities: [] });
     await mount({ views: ["rsvp"] });
     expect(names()).toHaveLength(50);
-    expect(container.querySelector("thead")?.textContent).toContain("rsvpNo 60");
+    expect(container.querySelector("tfoot")?.textContent).toContain("rsvpNo 60");
     await click([...container.querySelectorAll("button")].find((b) => b.textContent === "next"));
     expect(names()).toHaveLength(10);
   });

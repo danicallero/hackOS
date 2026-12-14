@@ -303,7 +303,8 @@ function AskedSheet({
     {
       id: "person",
       header: t("columnPerson"),
-      headerClassName: cn(STICKY, "min-w-36 bg-muted py-2.5 pl-4 align-bottom md:w-64 md:min-w-56"),
+      footer: t("sponsorRsvpTotal"),
+      headerClassName: cn(STICKY, "min-w-36 bg-muted py-2 pl-4 align-bottom md:w-64 md:min-w-56"),
       className: cn(STICKY, "h-14 whitespace-normal py-2 pl-4 font-medium"),
       cell: (person) => (
         <PersonCell
@@ -317,17 +318,17 @@ function AskedSheet({
     ...activities.map(({ item, totals }) => ({
       id: String(item.activityId),
       header: (
-        <div className="space-y-1.5">
-          <div>
+        <div className="flex items-end">
+          <div className="min-w-0">
             <ActivityName item={item} />
           </div>
-          <CompactTotals totals={totals} />
           <AttendingDiets
             activity={summaries.find((summary) => summary.activityId === item.activityId)}
           />
         </div>
       ),
-      headerClassName: "h-auto min-w-36 whitespace-normal py-2.5 align-bottom",
+      footer: <CompactTotals totals={totals} />,
+      headerClassName: "h-auto min-w-36 whitespace-normal py-2 align-bottom",
       cell: (person: AskedPerson) => <AnswerCell member={person} activityId={item.activityId} />,
     })),
   ];

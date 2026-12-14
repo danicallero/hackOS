@@ -1,7 +1,7 @@
 "use client";
 
 import { ForkKnifeIcon } from "@phosphor-icons/react/dist/csr/ForkKnife";
-import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/common/icon-button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useLocale } from "@/lib/i18n";
 import type { RsvpSummary } from "@/lib/rsvp";
@@ -27,16 +27,15 @@ export function AttendingDiets({ activity }: { activity: RsvpSummary | undefined
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button
-          type="button"
+        <IconButton
           variant="ghost"
-          size="sm"
-          className="-ml-2 px-2 has-[>svg:first-child]:pl-2"
+          size="icon-sm"
+          label={`${t("rsvpTabDietary")}, ${activity.name}`}
+          title={t("rsvpTabDietary")}
+          className="-mb-1.5"
         >
           <ForkKnifeIcon aria-hidden="true" />
-          {t("rsvpTabDietary")}
-          <span className="sr-only">, {activity.name}</span>
-        </Button>
+        </IconButton>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 space-y-2 p-4 text-sm">
         <h3 className="font-medium">{t("rsvpDietaryAttending", { count: activity.attending })}</h3>

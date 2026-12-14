@@ -1200,6 +1200,8 @@ Tables and lists:
   name is edited in place) or when the record is closed, and the one action the
   table exists for stays visible in its place (Review session, Mark handled).
   The programme sheet keeps its own frame, sticky header and frozen columns.
+  Totals close the table in one row under a heavier rule (`TOTALS_ROW`), never in
+  the header.
 - In a table whose order carries meaning (a run-of-show ordered by time), a row
   is added *where it belongs*: a hairline between two rows reveals a "+" that
   inserts a draft row in that slot, and the slot supplies what the position
