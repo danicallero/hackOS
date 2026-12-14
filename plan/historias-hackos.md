@@ -413,7 +413,8 @@ just the ones applicants agreed to share, so I can hand sponsors CVs without
 touching files one by one or without breaching consent for the rest.
 
 **H58. Sponsor FAQ**
-As a sponsor rep I want a page inside the portal, not the public site, with
+As a sponsor rep I want a section on my company's page inside the portal, not
+on the public site, with
 real question/answer pairs and free-form text blocks — practical logistics
 (venue/parking/wifi, load-in and setup window, merch drop-off deadline, who to
 contact), and anything else the organizing team wants to answer once instead
