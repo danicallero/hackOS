@@ -56,7 +56,14 @@ async function addResponseOwners({ path, body, query }: TargetContext): Promise<
   }
 }
 
-async function addApplicationOwners({ path, query }: TargetContext): Promise<void> {
+async function addApplicationOwners({ path, body, query }: TargetContext): Promise<void> {
+  if (path === "/api/event/dates" && Array.isArray(body.applications)) {
+    await query(
+      "SELECT DISTINCT user_id FROM application_responses WHERE application_id = ANY($1::int[])",
+      [body.applications.map((form) => positiveId(form?.id)).filter((id) => id !== null)],
+    );
+    return;
+  }
   const application = /^\/api\/applications\/([1-9]\d*)(?:$|\/)/.exec(path);
   if (!application) return;
   await query("SELECT DISTINCT user_id FROM application_responses WHERE application_id = $1", [
@@ -71,7 +78,7 @@ async function addStatisticsRoleHolders({ path, body, query }: TargetContext): P
 }
 
 async function addEventAccessHolders({ path, query }: TargetContext): Promise<void> {
-  if (path === "/api/event" || path === "/api/event/config") {
+  if (["/api/event", "/api/event/config", "/api/event/dates"].includes(path)) {
     await query("SELECT user_id FROM user_event_access");
   }
 }

@@ -11,6 +11,7 @@
     "./capabilities": "./src/capabilities.ts",
     "./editions": "./src/editions.ts",
     "./error-reasons": "./src/error-reasons.ts",
+    "./event-dates": "./src/event-dates.ts",
     "./event-time": "./src/event-time.ts",
     "./events": "./src/events.ts",
     "./onboarding": "./src/onboarding.ts",

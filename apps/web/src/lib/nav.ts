@@ -287,12 +287,35 @@ export function visibleSubDestinations(isVisible: (item: NavItem) => boolean): S
 
 const inEventTab = (tab: string) => EVENT_SETTINGS_TABS.find((i) => i.href.endsWith(`tab=${tab}`));
 
+/** Each date shows only to whoever may change it. */
+const eventDate =
+  (capability: Capability) =>
+  (title: NavItem["title"]): NavItem => ({
+    ...deep(inEventTab("dates"), title),
+    capability,
+    anyCapability: undefined,
+  });
+
 const EVENT_SETTINGS_SUBITEMS: NavItem[] = [
   ...EVENT_SETTINGS_TABS,
+  ...(
+    [
+      "eventReminderTitle",
+      "eventStartsLabel",
+      "hackingStartsLabel",
+      "projectDraftsOpenAtLabel",
+      "hackingEndsLabel",
+      "projectSubmissionsCloseAtLabel",
+      "projectGalleryOpensAtLabel",
+      "eventEndsLabel",
+      "countdownToStartLabel",
+    ] as const
+  ).map(eventDate(CAPABILITIES.EVENT_MANAGE)),
+  ...(["judgingStartsLabel", "judgingEndsLabel"] as const).map(eventDate(CAPABILITIES.QUEUE_ADMIN)),
+  eventDate(CAPABILITIES.PRESENCE_MANAGE)("automaticEntryTime"),
   deep(inEventTab("event"), "name"),
   deep(inEventTab("event"), "taglineLabel"),
   deep(inEventTab("event"), "timezoneLabel"),
-  deep(inEventTab("event"), "countdownToStartLabel"),
   deep(inEventTab("venue"), "venueNameLabel"),
   deep(inEventTab("venue"), "venueLatitudeLabel"),
   deep(inEventTab("venue"), "venueLongitudeLabel"),
@@ -302,9 +325,6 @@ const EVENT_SETTINGS_SUBITEMS: NavItem[] = [
   deep(inEventTab("projects"), "projectGalleryAudienceLabel"),
   deep(inEventTab("projects"), "projectGithubRequired"),
   deep(inEventTab("projects"), "projectMaxTeamSize"),
-  deep(inEventTab("judging"), "judgingStartsLabel"),
-  deep(inEventTab("judging"), "judgingEndsLabel"),
-  deep(inEventTab("presence"), "automaticEntryTime"),
   deep(inEventTab("presence"), "certaintyWindow"),
   deep(inEventTab("invites"), "invitesSponsorsGroup"),
   deep(inEventTab("invites"), "requireSponsorDietaryLabel"),
