@@ -9,7 +9,7 @@ import { useLocale } from "@/lib/i18n";
 /** `rowControl` width that fits the labelled edit action and its menu. */
 export const EDITABLE_ROW_ACTIONS_WIDTH = "w-28";
 
-/** Trailing cell of an editable table: a labelled edit action, then the rest in a menu. */
+/** Trailing cell of an editable table: a labelled edit action, if the row has one, then the rest in a menu. */
 export function EditableRowActions({
   grid,
   name,
@@ -19,7 +19,7 @@ export function EditableRowActions({
   grid: string;
   name: string;
   actions: RowAction[];
-} & ({ href: string } | { onEdit: (trigger: HTMLButtonElement) => void })) {
+} & ({ href: string } | { onEdit?: (trigger: HTMLButtonElement) => void })) {
   const { t } = useLocale();
   const shared = {
     variant: "ghost" as const,
@@ -33,11 +33,11 @@ export function EditableRowActions({
         <Button {...shared} asChild>
           <Link href={edit.href}>{t("edit")}</Link>
         </Button>
-      ) : (
-        <Button {...shared} onClick={(event) => edit.onEdit(event.currentTarget)}>
+      ) : edit.onEdit ? (
+        <Button {...shared} onClick={(event) => edit.onEdit?.(event.currentTarget)}>
           {t("edit")}
         </Button>
-      )}
+      ) : null}
       <RowActions menuOnly menuLabel={t("rowActionsAria", { name })} actions={actions} />
     </div>
   );

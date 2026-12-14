@@ -8,12 +8,13 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ForkKnifeIcon } from "@phosphor-icons/react/dist/csr/ForkKnife";
+import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AlertModal } from "@/components/common/alert-modal";
 import type { Column } from "@/components/common/data-table";
-import { DataTable } from "@/components/common/data-table";
+import { MobileRow } from "@/components/common/mobile-row";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { SubmitButton } from "@/components/common/submit-button";
@@ -36,6 +37,7 @@ import { normalizeSearchText } from "@/lib/search-text";
 import { toast } from "@/lib/toast";
 import type { Intolerance } from "@/lib/types";
 import { libraryRowActions } from "./library-row-actions";
+import { LibraryTable } from "./library-table";
 import { LibraryToolbar } from "./library-toolbar";
 
 const FORM_ID = "intolerance-form";
@@ -84,6 +86,15 @@ export function filterIntolerancesBySearch(entries: Intolerance[], search: strin
     normalizeSearchText(`${pickText(row.label, "es")} ${row.label.en} ${row.label.gl}`).includes(
       query,
     ),
+  );
+}
+
+function OtherLabels({ row }: { row: Intolerance }) {
+  return (
+    <p className="text-muted-foreground flex flex-wrap gap-x-3 text-xs">
+      <span>EN {row.label.en}</span>
+      <span>GL {row.label.gl}</span>
+    </p>
   );
 }
 
@@ -178,26 +189,22 @@ export function IntolerancesManager() {
       header: t("labelField"),
       sortValue: (row) => pickText(row.label, "es").toLowerCase(),
       cell: (row) => (
-        <div className="space-y-0.5">
-          <div className="font-medium">{pickText(row.label, "es")}</div>
-          <div className="text-muted-foreground text-xs">
-            EN {row.label.en} · GL {row.label.gl}
-          </div>
+        <div>
+          <p className="font-medium">{pickText(row.label, "es")}</p>
+          <OtherLabels row={row} />
         </div>
       ),
     },
     {
       id: "description",
       header: t("descriptionLabel"),
-      cell: (row) => (
-        <span className="text-muted-foreground">
-          {row.description ? pickText(row.description, "es") : "—"}
-        </span>
-      ),
+      className: "text-muted-foreground whitespace-normal",
+      cell: (row) => (row.description ? pickText(row.description, "es") : "—"),
     },
   ];
 
-  const query = normalizeSearchText(search);
+  const menuActions = (row: Intolerance) =>
+    libraryRowActions(t, { onDelete: () => setDeleteTarget(row) });
   const filteredEntries = filterIntolerancesBySearch(entries, search);
 
   return (
@@ -211,23 +218,36 @@ export function IntolerancesManager() {
         addLabel={t("addIntolerance")}
         onAdd={() => setEditing(null)}
       />
-      <DataTable
+      <LibraryTable
         columns={columns}
-        data={filteredEntries}
-        getRowId={(row) => String(row.id)}
+        entries={filteredEntries}
+        getName={(row) => pickText(row.label, "es")}
         loading={loading}
-        error={loadError ? { message: loadError, onRetry: () => load() } : undefined}
-        filteredEmpty={{ active: query.length > 0, onClear: () => setSearch("") }}
-        empty={{
-          title: t("noIntolerancesYetTitle"),
-        }}
-        rowActions={(row) =>
-          libraryRowActions(t, {
-            editLabel: t("edit"),
-            onEdit: () => setEditing(row),
-            onDelete: () => setDeleteTarget(row),
-          })
-        }
+        search={search}
+        onClearSearch={() => setSearch("")}
+        error={loadError}
+        onRetry={() => load()}
+        emptyTitle={t("noIntolerancesYetTitle")}
+        onEdit={setEditing}
+        rowActions={menuActions}
+        renderMobileRow={(row) => (
+          <MobileRow
+            title={pickText(row.label, "es")}
+            name={pickText(row.label, "es")}
+            actions={[
+              {
+                id: "edit",
+                label: t("edit"),
+                icon: <PencilIcon aria-hidden="true" />,
+                onSelect: () => setEditing(row),
+              },
+              ...menuActions(row),
+            ]}
+          >
+            <OtherLabels row={row} />
+            {row.description && <p className="w-full">{pickText(row.description, "es")}</p>}
+          </MobileRow>
+        )}
       />
 
       {/* Create / edit */}

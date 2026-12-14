@@ -187,18 +187,21 @@ function buildColumns(t: Translate, actions: StandActions): Column<StandSummary>
     {
       id: "visibility",
       header: t("colVisibility"),
+      width: "w-36",
       sortValue: (s) => s.visibility,
       cell: (s) => <VisibilityBadge visibility={s.visibility} availableFrom={s.availableFrom} />,
     },
     {
       id: "scannable",
       header: t("standScannable"),
+      width: "w-32",
       sortValue: (s) => (s.scannable ? 0 : 1),
       cell: (s) => <ScannableSwitch stand={s} actions={actions} t={t} />,
     },
     {
       id: "tags",
       header: t("standTagsColumn"),
+      width: "w-[34%]",
       sortValue: (s) => s.tags.length,
       cell: (s) => <TagList stand={s} />,
     },
@@ -615,6 +618,8 @@ export default function CompanyTagsPage() {
         )}
 
         <DataTable
+          grid="company-tag"
+          tableClassName="min-w-[48rem]"
           columns={columns}
           data={filtered}
           getRowId={(s) => String(s.enterpriseId)}

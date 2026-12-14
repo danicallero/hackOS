@@ -8,12 +8,11 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { GraduationCapIcon } from "@phosphor-icons/react/dist/csr/GraduationCap";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AlertModal } from "@/components/common/alert-modal";
 import type { Column } from "@/components/common/data-table";
-import { DataTable } from "@/components/common/data-table";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { SubmitButton } from "@/components/common/submit-button";
@@ -33,8 +32,10 @@ import { useLibraryList } from "@/hooks/use-library-list";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
+import { writeServerState } from "@/lib/server-state";
 import { toast } from "@/lib/toast";
 import { libraryRowActions } from "./library-row-actions";
+import { LibraryTable, libraryNameColumn } from "./library-table";
 import { LibraryToolbar } from "./library-toolbar";
 
 interface University {
@@ -43,7 +44,8 @@ interface University {
 }
 
 const FORM_ID = "university-form";
-const schema = z.object({ name: z.string().min(1, "Required").max(200) });
+const NAME_MAX_LENGTH = 200;
+const schema = z.object({ name: z.string().min(1, "Required").max(NAME_MAX_LENGTH) });
 type Values = z.infer<typeof schema>;
 
 export function UniversitiesManager() {
@@ -51,6 +53,7 @@ export function UniversitiesManager() {
   const [search, setSearch] = useState("");
   // Debounce so the server search doesn't fire on every keystroke.
   const query = useDebouncedValue(search.trim(), 250);
+  const resourceKey = ["libraries", "universities", query];
   const {
     data,
     loading,
@@ -58,7 +61,7 @@ export function UniversitiesManager() {
     stale,
     refetch: load,
   } = useLibraryList(
-    ["libraries", "universities", query],
+    resourceKey,
     async (signal) =>
       (
         await api.get<{ universities: University[] }>("/api/public/universities", {
@@ -70,8 +73,7 @@ export function UniversitiesManager() {
     "couldNotLoadDirectory",
   );
   const entries = data ?? [];
-  // `undefined` => closed; `null` => create; a row => edit.
-  const [editing, setEditing] = useState<University | null | undefined>(undefined);
+  const [creating, setCreating] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<University | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [normalizationSource, setNormalizationSource] = useState<University | null>(null);
@@ -87,24 +89,24 @@ export function UniversitiesManager() {
   });
   const { reset } = form;
 
-  const formOpen = editing !== undefined;
+  function openCreate() {
+    reset({ name: "" });
+    setCreating(true);
+  }
 
-  useEffect(() => {
-    if (editing === undefined) return;
-    reset({ name: editing?.name ?? "" });
-  }, [editing, reset]);
+  async function rename(row: University, name: string) {
+    await api.patch<University>(`/api/universities/${row.id}`, { name });
+    writeServerState(
+      resourceKey,
+      entries.map((entry) => (entry.id === row.id ? { ...entry, name } : entry)),
+    );
+  }
 
   async function onSubmit(values: Values) {
-    const name = values.name.trim();
     try {
-      if (editing) {
-        await api.patch<University>(`/api/universities/${editing.id}`, { name });
-        toast.success(t("universityRenamed"), { compactTitle: t("toastSaveUniversity") });
-      } else {
-        await api.post<University>("/api/universities", { name });
-        toast.success(t("universityAdded"), { compactTitle: t("toastSaveUniversity") });
-      }
-      setEditing(undefined);
+      await api.post<University>("/api/universities", { name: values.name.trim() });
+      toast.success(t("universityAdded"), { compactTitle: t("toastSaveUniversity") });
+      setCreating(false);
       load();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotSaveUniversity")), t("toastSaveUniversity"));
@@ -159,12 +161,12 @@ export function UniversitiesManager() {
   }
 
   const columns: Column<University>[] = [
-    {
-      id: "name",
-      header: t("name"),
-      sortValue: (row) => row.name.toLowerCase(),
-      cell: (row) => <span className="font-medium">{row.name}</span>,
-    },
+    libraryNameColumn(t, {
+      maxLength: NAME_MAX_LENGTH,
+      errorMessage: t("couldNotSaveUniversity"),
+      errorTitle: t("toastSaveUniversity"),
+      onRename: rename,
+    }),
   ];
 
   return (
@@ -176,27 +178,21 @@ export function UniversitiesManager() {
         searchLabel={t("searchUniversitiesPlaceholder")}
         count={entries.length}
         addLabel={t("addUniversity")}
-        onAdd={() => setEditing(null)}
+        onAdd={openCreate}
       />
 
-      <DataTable
+      <LibraryTable
         columns={columns}
-        data={entries}
-        getRowId={(row) => String(row.id)}
+        entries={entries}
+        getName={(row) => row.name}
         loading={loading}
-        error={loadError ? { message: loadError, onRetry: () => load() } : undefined}
-        filteredEmpty={{
-          active: search.trim().length > 0,
-          onClear: () => {
-            setSearch("");
-          },
-        }}
-        empty={{
-          title: search.trim() ? t("noMatchesTitle") : t("noUniversitiesYetTitle"),
-        }}
+        search={search}
+        onClearSearch={() => setSearch("")}
+        error={loadError}
+        onRetry={() => load()}
+        emptyTitle={t("noUniversitiesYetTitle")}
         rowActions={(row) =>
           libraryRowActions(t, {
-            onEdit: () => setEditing(row),
             merge: {
               label: t("normalizeUniversity"),
               onSelect: () => {
@@ -210,19 +206,18 @@ export function UniversitiesManager() {
         }
       />
 
-      {/* Create / rename */}
       <SidePanelEditor
-        open={formOpen}
-        onOpenChange={(o) => !o && setEditing(undefined)}
+        open={creating}
+        onOpenChange={setCreating}
         icon={GraduationCapIcon}
-        title={editing ? t("renameUniversityTitle") : t("newUniversityTitle")}
+        title={t("newUniversityTitle")}
         footer={
           <>
-            <Button type="button" variant="outline" onClick={() => setEditing(undefined)}>
+            <Button type="button" variant="outline" onClick={() => setCreating(false)}>
               {t("cancel")}
             </Button>
             <SubmitButton form={FORM_ID} pending={form.formState.isSubmitting}>
-              {editing ? t("saveChanges") : t("addUniversity")}
+              {t("addUniversity")}
             </SubmitButton>
           </>
         }

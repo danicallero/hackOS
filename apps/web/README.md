@@ -539,9 +539,9 @@ use category rows with channel menus; mandatory queue delivery stays read-only, 
 Password changes open a focused modal from the profile section. Static metadata is
 text, not a badge. See `docs/DESIGN.md` §3.
 
-Settings → Libraries uses a local `LibraryToolbar` for universities, degrees and
-dietary restrictions: search, clear action, result count and add action sit above
-the table. `LibraryAddButton` adapts its label to container width (full label,
+Settings → Libraries shares `LibraryTable` and `LibraryToolbar` (search and add in one
+row) across its catalogs. A name is renamed in place (`libraryNameColumn`); merge and
+delete are in the row menu; only dietary restrictions, with three languages, open an editor. `LibraryAddButton` adapts its label to container width (full label,
 short add label, then icon only) without forcing a second row. Keep filtering
 with the owning manager: universities/degrees query the API, dietary restrictions
 filter the loaded trilingual catalog.
@@ -1070,10 +1070,12 @@ Tables that show one server page pass `sort`/`onSortChange` to DataTable so head
 report the next sort to the caller instead of reordering the loaded rows, and pair it
 with `ListToolbar`, `usePagedResource` and `RangePager` (see the certificate lists).
 
-`DataTable` `grid="<prefix>"` is the editable management table (Rooms, Enterprises):
+`DataTable` `grid="<prefix>"` is the management table (Rooms, Enterprises, Announcements, Libraries…):
 frameless, tinted header, arrow-key navigation. Mark inline-editor columns
 `editable`, pass the same prefix to their `InlineTextCell`/`InlineSelectCell`, and end
-the row with `EditableRowActions` in `rowControl`. A table with `renderRow` mounts one
+the row with `EditableRowActions` in `rowControl` (omit `onEdit` for rows without an
+editor). On narrow screens `renderMobileRow` returns `MobileRow` (name, menu, facts) or
+`MobileLinkRow` when the whole row opens the record. A table with `renderRow` mounts one
 layout at a time, because sortable rows register their id on mount.
 
 DataTable reports `onVisibleRowsChange` only when the row objects or their order

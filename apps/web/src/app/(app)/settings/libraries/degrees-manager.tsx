@@ -16,21 +16,25 @@ import { useLibraryList } from "@/hooks/use-library-list";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
+import { writeServerState } from "@/lib/server-state";
 import { toast } from "@/lib/toast";
 // Curated degree directory: same self-service proposal limits as universities,
 // with staff create, rename and deletion controls in the shared Libraries area.
 import { libraryRowActions } from "./library-row-actions";
-import { LibraryTable } from "./library-table";
+import { LibraryTable, libraryNameColumn } from "./library-table";
 import { LibraryToolbar } from "./library-toolbar";
 
 interface Degree {
   id: number;
   name: string;
 }
+const NAME_MAX_LENGTH = 200;
+
 export function DegreesManager() {
   const { t } = useLocale();
   const [search, setSearch] = useState("");
   const query = useDebouncedValue(search.trim(), 200);
+  const resourceKey = ["libraries", "degrees", query];
   const {
     data,
     loading,
@@ -38,7 +42,7 @@ export function DegreesManager() {
     stale,
     refetch: load,
   } = useLibraryList(
-    ["libraries", "degrees", query],
+    resourceKey,
     async (signal) =>
       (
         await api.get<{ degrees: Degree[] }>("/api/public/degrees", {
@@ -50,7 +54,7 @@ export function DegreesManager() {
     "couldNotLoadDirectory",
   );
   const entries = data ?? [];
-  const [editing, setEditing] = useState<Degree | null | undefined>();
+  const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<Degree | null>(null);
@@ -58,18 +62,24 @@ export function DegreesManager() {
   const [normalizationTargetId, setNormalizationTargetId] = useState("");
   const [normalizing, setNormalizing] = useState(false);
   const [normalizationError, setNormalizationError] = useState<string | null>(null);
-  const openEditor = (degree: Degree | null) => {
-    setEditing(degree);
-    setName(degree?.name ?? "");
+  const openCreate = () => {
+    setName("");
+    setCreating(true);
   };
+  async function rename(row: Degree, next: string) {
+    await api.patch(`/api/degrees/${row.id}`, { name: next });
+    writeServerState(
+      resourceKey,
+      entries.map((entry) => (entry.id === row.id ? { ...entry, name: next } : entry)),
+    );
+  }
   async function save() {
     if (!name.trim()) return;
     setSaving(true);
     try {
-      if (editing) await api.patch(`/api/degrees/${editing.id}`, { name });
-      else await api.post("/api/degrees", { name });
+      await api.post("/api/degrees", { name });
       toast.success(t("degreeSaved"), { compactTitle: t("toastSaveDegree") });
-      setEditing(undefined);
+      setCreating(false);
       load();
     } catch (cause) {
       toast.error(apiErrorText(cause, t, t("couldNotSaveDegree")), t("toastSaveDegree"));
@@ -117,12 +127,12 @@ export function DegreesManager() {
     }
   }
   const columns: Column<Degree>[] = [
-    {
-      id: "name",
-      header: t("name"),
-      sortValue: (row) => row.name.toLowerCase(),
-      cell: (row) => <span className="font-medium">{row.name}</span>,
-    },
+    libraryNameColumn(t, {
+      maxLength: NAME_MAX_LENGTH,
+      errorMessage: t("couldNotSaveDegree"),
+      errorTitle: t("toastSaveDegree"),
+      onRename: rename,
+    }),
   ];
   return (
     <div className="space-y-4">
@@ -133,11 +143,12 @@ export function DegreesManager() {
         searchLabel={t("searchDegreesPlaceholder")}
         count={entries.length}
         addLabel={t("addDegree")}
-        onAdd={() => openEditor(null)}
+        onAdd={openCreate}
       />
       <LibraryTable
         columns={columns}
         entries={entries}
+        getName={(row) => row.name}
         loading={loading}
         search={search}
         onClearSearch={() => setSearch("")}
@@ -146,7 +157,6 @@ export function DegreesManager() {
         emptyTitle={t("noDegreesYetTitle")}
         rowActions={(row) =>
           libraryRowActions(t, {
-            onEdit: () => openEditor(row),
             merge: {
               label: t("normalizeDegree"),
               onSelect: () => {
@@ -160,24 +170,29 @@ export function DegreesManager() {
         }
       />
       <SidePanelEditor
-        open={editing !== undefined}
-        onOpenChange={(open) => !open && setEditing(undefined)}
+        open={creating}
+        onOpenChange={setCreating}
         icon={GraduationCapIcon}
-        title={editing ? t("renameDegreeTitle") : t("newDegreeTitle")}
+        title={t("newDegreeTitle")}
         footer={
           <>
-            <Button type="button" variant="outline" onClick={() => setEditing(undefined)}>
+            <Button type="button" variant="outline" onClick={() => setCreating(false)}>
               {t("cancel")}
             </Button>
             <SubmitButton pending={saving} onClick={save}>
-              {t("saveChanges")}
+              {t("addDegree")}
             </SubmitButton>
           </>
         }
       >
         <div className="space-y-2">
           <Label htmlFor="degree-name">{t("name")}</Label>
-          <Input id="degree-name" value={name} onChange={(event) => setName(event.target.value)} />
+          <Input
+            id="degree-name"
+            maxLength={NAME_MAX_LENGTH}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
         </div>
       </SidePanelEditor>
       <AlertModal

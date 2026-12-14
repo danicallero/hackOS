@@ -42,8 +42,9 @@ for (const directory of ["degrees", "universities"] as const) {
       await page
         .getByRole("row")
         .filter({ hasText: `Original ${longName}` })
-        .getByRole("button", { name: /Merge/ })
+        .getByRole("button", { name: /^Actions for/ })
         .click();
+      await page.getByRole("menuitem", { name: /Merge/ }).click();
       const dialog = page.getByRole("alertdialog");
       const picker = dialog.getByRole("combobox").first();
       await picker.click();

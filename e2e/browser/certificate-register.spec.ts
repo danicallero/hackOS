@@ -1,4 +1,3 @@
-import commonEn from "../../packages/shared/locales/en/common.json" with { type: "json" };
 import webEn from "../../packages/shared/locales/en/web.json" with { type: "json" };
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
@@ -125,7 +124,8 @@ test("issues a guest talk certificate and searches, downloads and revokes it in 
     fullPage: true,
     animations: "disabled",
   });
-  await page.getByRole("button", { name: webEn.certificateRevoke, exact: true }).click();
+  await page.getByRole("button", { name: "Actions for Grace Hopper", exact: true }).click();
+  await page.getByRole("menuitem", { name: webEn.certificateRevoke, exact: true }).click();
   await page
     .getByRole("dialog")
     .getByRole("textbox", { name: webEn.reasonLabel })
@@ -198,7 +198,7 @@ test("edits trilingual wording and recipient rules for a certificate type", asyn
   await expect(cookies).toBeVisible();
   await cookies.locator("button").first().click();
   await page.getByRole("tab", { name: webEn.certificateTypes, exact: true }).click();
-  await page.getByRole("button", { name: commonEn.edit, exact: true }).click();
+  await page.getByRole("button", { name: "Edit Speaker", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog
     .getByRole("textbox", { name: webEn.certificateDocumentTitle })

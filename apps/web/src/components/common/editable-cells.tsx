@@ -139,7 +139,7 @@ export function InlineTextCell({
           const end = event.currentTarget.value.length;
           event.currentTarget.setSelectionRange(end, end);
         }}
-        className="-mx-1 min-h-6 w-[calc(100%+0.5rem)] px-1 py-0.5"
+        className="-mx-1 min-h-6 w-[calc(100%+0.5rem)] resize-none px-1 py-0.5"
       />
     );
   }

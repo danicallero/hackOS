@@ -1185,8 +1185,9 @@ Tables and lists:
   text and drops out of the navigation order instead of offering a dead editor.
 - Batch operations that can partially fail report a durable result panel
   (skipped rows + reasons), not only a toast.
-- **Management tables follow Rooms** (`DataTable` with `grid`; Rooms and
-  Enterprises). The table sits open on the page under a tinted header, with
+- **Management tables follow Rooms** (`DataTable` with `grid`: Rooms,
+  Enterprises, Badges, Announcements, Reports, Reviews, Invitations, Libraries,
+  certificates and Company tags). The table sits open on the page under a tinted header, with
   hairlines and no frame or boxed controls in cells. Short fields are edited in
   place (`InlineTextCell`, `InlineSelectCell` on `editable` columns); state is a
   dot and label, with its date beside it rather than in a second column. Each row
@@ -1194,6 +1195,10 @@ Tables and lists:
   and the create action share one toolbar row; narrow screens show the name, one
   line of metadata and the menu, with create in the page header. When the
   container gets tight, hide the least useful column instead of scrolling.
+  Drop what a row cannot use: no Edit when nothing but the name is editable (the
+  name is edited in place) or when the record is closed, and the one action the
+  table exists for stays visible in its place (Review session, Mark handled).
+  The programme sheet keeps its own frame, sticky header and frozen columns.
 - In a table whose order carries meaning (a run-of-show ordered by time), a row
   is added *where it belongs*: a hairline between two rows reveals a "+" that
   inserts a draft row in that slot, and the slot supplies what the position
