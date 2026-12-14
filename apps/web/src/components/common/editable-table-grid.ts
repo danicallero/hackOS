@@ -41,7 +41,12 @@ function cellElements(prefix: string): HTMLElement[] {
   return Array.from(document.querySelectorAll<HTMLElement>(`[${cellKey}="true"]`)).filter(
     (cell) => {
       const target = cell.querySelector<HTMLElement>(`[${focusableKey}="true"]`);
-      return target !== null && !target.hasAttribute("disabled");
+      return (
+        target !== null &&
+        !target.hasAttribute("disabled") &&
+        // A column can be hidden at this width; jsdom has no layout to ask.
+        target.checkVisibility?.() !== false
+      );
     },
   );
 }
@@ -124,6 +129,31 @@ export function editableTableEditingNavigationDirection(event: {
 }): EditableTableNavigationDirection | null {
   const direction = editableTableNavigationDirection(event);
   return direction === "nextInRow" || direction === "previousInRow" ? null : direction;
+}
+
+/** For a cell holding several controls: Tab visits each of them, arrows leave the cell. */
+export function editableTableArrowDirection(event: {
+  key: string;
+}): EditableTableNavigationDirection | null {
+  return event.key === "Tab" ? null : editableTableNavigationDirection(event);
+}
+
+export function editableTableCellProps(prefix: string, row: string, column: string) {
+  return {
+    [dataAttribute(prefix, "cell")]: "true",
+    [dataAttribute(prefix, "row")]: row,
+    [dataAttribute(prefix, "column")]: column,
+  };
+}
+
+/** Marks the control a cell hands focus to, and lets arrows move on from it. */
+export function editableTableControlProps(prefix: string) {
+  return {
+    [`data-${prefix}-focusable`]: "true",
+    onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
+      handleEditableTableGridKeyDown(event, prefix, editableTableArrowDirection);
+    },
+  };
 }
 
 export function handleEditableTableGridKeyDown(

@@ -5,6 +5,10 @@ import { RoomsTable } from "@/components/queue/rooms-table";
 import { LocaleProvider } from "@/lib/i18n";
 import type { Room } from "@/lib/queue";
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), prefetch: vi.fn() }),
+  usePathname: () => "/queue/rooms",
+}));
 vi.mock("@/lib/session", () => ({ useMe: () => null }));
 vi.mock("@/components/common/entity-combobox", () => ({
   EntityCombobox: ({

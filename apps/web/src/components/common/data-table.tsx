@@ -9,6 +9,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ActionGroup } from "@/components/common/action-group";
 import { ContextualError } from "@/components/common/contextual-error";
+import {
+  editableTableCellProps,
+  editableTableControlProps,
+} from "@/components/common/editable-table-grid";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { PageToolbar } from "@/components/common/page-toolbar";
@@ -102,12 +106,20 @@ export interface Column<T> {
   headerClassName?: string;
   /** e.g. "w-40". Any column with a width switches the table to fixed layout so widths stay put across pages and sorts; columns without one share the rest. */
   width?: string;
+  /** The cell is an inline editor (`editable-cells`), which owns its focus and overflow; needs `grid`. */
+  editable?: boolean;
   /** Accessible column name when the visual header is not plain text. */
   sortLabel?: string;
 }
 
 interface DataTableProps<T> {
   columns: Column<T>[];
+  /**
+   * Editable table: open on the page under a tinted header, with spreadsheet
+   * keyboard navigation between cells. The value is the data-attribute prefix
+   * the inline editors of `editable` columns are given as their own `grid`.
+   */
+  grid?: string;
   data: T[];
   getRowId: (row: T) => string;
   /** Context actions per row: icon buttons, overflowing into "⋯". */
@@ -373,6 +385,7 @@ function useTableLayout(enabled: boolean) {
  */
 export function DataTable<T>({
   columns,
+  grid,
   data,
   getRowId,
   rowActions,
@@ -407,7 +420,9 @@ export function DataTable<T>({
   const { t } = useLocale();
   const { ref: cardRef, wide } = useTableLayout(Boolean(renderMobileRow));
   const showTable = !renderMobileRow || wide !== false;
-  const showMobile = Boolean(renderMobileRow) && wide !== true;
+  // A custom row (sortable) registers its id on mount, so the two layouts must
+  // never coexist: until measured, only the table is emitted.
+  const showMobile = Boolean(renderMobileRow) && (renderRow ? wide === false : wide !== true);
   const [query, setQuery] = usePersistedState(stateKey ? `${stateKey}:query` : null, "");
   const [storedSort, setStoredSort] = usePersistedState<SortKey[]>(
     stateKey ? `${stateKey}:sorts` : null,
@@ -587,6 +602,7 @@ export function DataTable<T>({
           "@container gap-0 overflow-hidden py-0",
           renderMobileRow &&
             "@max-3xl:rounded-none @max-3xl:border-0 @max-3xl:bg-transparent @max-3xl:shadow-none",
+          grid && "rounded-none border-0 bg-transparent shadow-none",
         )}
       >
         {mutationError && (
@@ -617,7 +633,7 @@ export function DataTable<T>({
                       }
                 }
               >
-                <TableHeader>
+                <TableHeader className={grid && "bg-muted"}>
                   <TooltipProvider>
                     <TableRow className="hover:bg-transparent">
                       {selectable && (
@@ -759,25 +775,40 @@ export function DataTable<T>({
                           ? () => (rowHref ? router.push(rowHref) : onRowClick?.(row))
                           : undefined,
                       };
+                      const gridCell = (column: string) =>
+                        grid ? editableTableCellProps(grid, rowId, column) : undefined;
                       const cells = (
                         <>
                           {selectable && (
-                            <TableCell className="w-10" onClick={(e) => e.stopPropagation()}>
+                            <TableCell
+                              className="w-10"
+                              onClick={(e) => e.stopPropagation()}
+                              {...gridCell("select")}
+                            >
                               <Checkbox
+                                {...(grid ? editableTableControlProps(grid) : undefined)}
                                 checked={checked}
                                 onCheckedChange={() => toggleOne(rowId)}
                                 aria-label={t("selectRow")}
                               />
                             </TableCell>
                           )}
-                          {columns.map((col) => (
-                            <DataTableCell
-                              key={col.id}
-                              className={cn(alignClass[col.align ?? "left"], col.className)}
-                            >
-                              {col.cell(row)}
-                            </DataTableCell>
-                          ))}
+                          {columns.map((col) => {
+                            const cellClass = cn(alignClass[col.align ?? "left"], col.className);
+                            return col.editable ? (
+                              <TableCell
+                                key={col.id}
+                                className={cn("relative", cellClass)}
+                                {...gridCell(col.id)}
+                              >
+                                {col.cell(row)}
+                              </TableCell>
+                            ) : (
+                              <DataTableCell key={col.id} className={cellClass}>
+                                {col.cell(row)}
+                              </DataTableCell>
+                            );
+                          })}
                           {rowInteractionCol > 0 && (
                             <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                               {!interactive ? null : rowHref ? (
@@ -812,7 +843,11 @@ export function DataTable<T>({
                             </TableCell>
                           )}
                           {rowControl && (
-                            <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                            <TableCell
+                              className={cn("text-right", grid && "pr-3")}
+                              onClick={(e) => e.stopPropagation()}
+                              {...gridCell("actions")}
+                            >
                               {rowControl.cell(row)}
                             </TableCell>
                           )}

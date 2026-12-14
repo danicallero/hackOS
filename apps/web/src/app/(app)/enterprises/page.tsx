@@ -11,20 +11,35 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { DataTable } from "@/components/common/data-table";
-import { FilterMenu } from "@/components/common/filter-menu";
+import { EDITABLE_ROW_ACTIONS_WIDTH } from "@/components/common/editable-row-actions";
+import { IconButton } from "@/components/common/icon-button";
+import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
+import { TabBar } from "@/components/common/tab-bar";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { useLiveQuery } from "@/hooks/use-live-query";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { usePersistedState } from "@/hooks/use-persisted-state";
 import { api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { enterprisesResource, fetchListResource } from "@/lib/list-resources";
+import { normalizeSearchText } from "@/lib/search-text";
+import { peekServerState, writeServerState } from "@/lib/server-state";
 import { useCan, useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { CreateEnterpriseModal } from "./create-enterprise-modal";
-import { buildEnterpriseColumns } from "./enterprise-columns";
+import {
+  buildEnterpriseColumns,
+  ENTERPRISE_GRID,
+  ENTERPRISE_TABLE_CLASS,
+  EnterpriseMobileRow,
+  type EnterprisePatch,
+  EnterpriseRowActions,
+} from "./enterprise-columns";
 import { GroupedEnterprises } from "./grouped-enterprises";
 import type { Enterprise } from "./shared";
 
@@ -36,6 +51,7 @@ export default function EnterprisesPage() {
   const router = useRouter();
   const canManage = useCan(CAPABILITIES.SPONSORS_MANAGE);
   const me = useMe();
+  const isMobile = useIsMobile();
   // Soft, in-place refresh when another admin creates/edits an enterprise
   // elsewhere. A failed background refetch keeps the list and selection (#1012).
   const {
@@ -63,9 +79,13 @@ export default function EnterprisesPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
-  const [grouped, setGrouped] = useState(false);
-  const [kindFilter, setKindFilter] = useState(ALL);
-  const [priorityFilter, setPriorityFilter] = useState<string[]>([]);
+  const [view, setView] = usePersistedState("enterprises-list:view", "table");
+  const [query, setQuery] = usePersistedState("enterprises-list:query", "");
+  const [kindFilter, setKindFilter] = usePersistedState("enterprises-list:kind", ALL);
+  const [priorityFilter, setPriorityFilter] = usePersistedState<string[]>(
+    "enterprises-list:priority",
+    [],
+  );
   const [reordering, setReordering] = useState(false);
   // Keep the admin's selection across live refreshes; drop deleted rows (#1012).
   const [syncedData, setSyncedData] = useState(data);
@@ -78,20 +98,15 @@ export default function EnterprisesPage() {
     });
   }
 
-  const changeKind = useCallback(
-    async (enterprise: Enterprise, kind: Enterprise["kind"]) => {
-      if (kind === enterprise.kind) return;
-      try {
-        await api.patch(`/api/enterprises/${enterprise.id}`, { kind });
-        load();
-      } catch (err) {
-        toast.error(apiErrorText(err, t, t("couldNotUpdateEnterprise")), t("toastCompanyOrder"));
-      }
-    },
-    [load, t],
-  );
+  const saveEnterprise = useCallback(async (enterprise: Enterprise, patch: EnterprisePatch) => {
+    const saved = await api.patch<Enterprise>(`/api/enterprises/${enterprise.id}`, patch);
+    const current = peekServerState<{ enterprises: Enterprise[] }>(enterprisesResource.key);
+    writeServerState(enterprisesResource.key, {
+      enterprises: (current?.enterprises ?? []).map((e) => (e.id === saved.id ? saved : e)),
+    });
+  }, []);
 
-  const columns = useMemo(() => buildEnterpriseColumns(t, changeKind), [t, changeKind]);
+  const columns = useMemo(() => buildEnterpriseColumns(t, saveEnterprise), [t, saveEnterprise]);
 
   const priorityOptions = useMemo(
     () =>
@@ -103,16 +118,22 @@ export default function EnterprisesPage() {
         })),
     [enterprises, t],
   );
-  const visible = useMemo(
-    () =>
-      enterprises.filter(
-        (e) =>
-          (kindFilter === ALL || e.kind === kindFilter) &&
-          (priorityFilter.length === 0 ||
-            priorityFilter.includes(e.priority == null ? NONE : String(e.priority))),
-      ),
-    [enterprises, kindFilter, priorityFilter],
-  );
+  const visible = useMemo(() => {
+    const search = normalizeSearchText(query);
+    return enterprises.filter(
+      (e) =>
+        normalizeSearchText(`${e.name} ${e.website ?? ""}`).includes(search) &&
+        (kindFilter === ALL || e.kind === kindFilter) &&
+        (priorityFilter.length === 0 ||
+          priorityFilter.includes(e.priority == null ? NONE : String(e.priority))),
+    );
+  }, [enterprises, query, kindFilter, priorityFilter]);
+  const hasFilters = Boolean(query.trim()) || kindFilter !== ALL || priorityFilter.length > 0;
+  const clearFilters = () => {
+    setQuery("");
+    setKindFilter(ALL);
+    setPriorityFilter([]);
+  };
 
   const reorder = useCallback(
     async (ids: number[], priority: number) => {
@@ -129,10 +150,8 @@ export default function EnterprisesPage() {
     [load, t],
   );
 
-  const bulkVisibility = useCallback(
-    async (visible: boolean) => {
-      const ids = [...selectedIds].map(Number);
-      if (ids.length === 0) return;
+  const setVisibility = useCallback(
+    async (ids: number[], visible: boolean) => {
       setBulkBusy(true);
       try {
         await api.post("/api/enterprises/visibility", { ids, visible });
@@ -146,19 +165,25 @@ export default function EnterprisesPage() {
               : t("hidEnterpriseOther", { count: ids.length }),
           { compactTitle: t("toastCompanyVisibility") },
         );
-        setSelectedIds(new Set());
         load();
+        return true;
       } catch (err) {
         toast.error(
           apiErrorText(err, t, t("couldNotUpdateVisibility")),
           t("toastCompanyVisibility"),
         );
+        return false;
       } finally {
         setBulkBusy(false);
       }
     },
-    [selectedIds, load, t],
+    [load, t],
   );
+  const bulkVisibility = async (visible: boolean) => {
+    if (await setVisibility([...selectedIds].map(Number), visible)) setSelectedIds(new Set());
+  };
+  const rowVisibility = (enterprise: Enterprise, visible: boolean) =>
+    void setVisibility([enterprise.id], visible);
 
   const isSponsorOnly = !canManage && Boolean(me?.isSponsorRep);
   const sponsorAlive = useRef(true);
@@ -223,35 +248,34 @@ export default function EnterprisesPage() {
     return <AccessDenied ask={t("sponsorsAccessDeniedDesc")} />;
   }
 
+  const openCreate = () => setCreateOpen(true);
+
   return (
     <PageLayout>
       {stale && <StaleDataNotice onRetry={() => load()} />}
       <PageHeader
         title={t("enterprises")}
-        primaryAction={
-          <Button onClick={() => setCreateOpen(true)}>
-            <PlusIcon aria-hidden="true" className="size-4" />
-            {t("newEnterprise")}
-          </Button>
+        mobileAction={
+          <IconButton label={t("newEnterprise")} onClick={openCreate}>
+            <PlusIcon aria-hidden="true" />
+          </IconButton>
         }
       />
 
-      <div className="flex gap-2">
-        <Button
-          variant={grouped ? "outline" : "secondary"}
-          size="sm"
-          onClick={() => setGrouped(false)}
-        >
-          {t("viewTable")}
-        </Button>
-        <Button
-          variant={grouped ? "secondary" : "outline"}
-          size="sm"
-          onClick={() => setGrouped(true)}
-        >
-          {t("viewByPriority")}
-        </Button>
-        <FilterMenu
+      <Tabs value={view} onValueChange={setView} className="gap-4">
+        <ListToolbar
+          scope={
+            <TabBar width="content" aria-label={t("enterprises")}>
+              <TabsTrigger value="table">{t("viewTable")}</TabsTrigger>
+              <TabsTrigger value="priority">{t("viewByPriority")}</TabsTrigger>
+            </TabBar>
+          }
+          search={{
+            label: t("searchEnterprisesPlaceholder"),
+            placeholder: t("searchEnterprisesPlaceholder"),
+            value: query,
+            onValueChange: setQuery,
+          }}
           filters={[
             {
               id: "kind",
@@ -277,67 +301,89 @@ export default function EnterprisesPage() {
               options: priorityOptions,
             },
           ]}
-        />
-      </div>
-
-      {grouped ? (
-        <GroupedEnterprises
-          enterprises={visible}
-          columns={columns}
-          busy={reordering}
-          onMove={reorder}
-        />
-      ) : (
-        <DataTable
-          columns={columns}
-          data={visible}
-          getRowId={(e) => String(e.id)}
-          stateKey="enterprises-list"
-          getRowHref={(e) => `/enterprises/${e.id}`}
-          getRowLabel={(e) => e.name}
-          searchable={(e) => `${e.name} ${e.website ?? ""}`}
-          searchPlaceholder={t("searchEnterprisesPlaceholder")}
-          pageSize={15}
-          loading={loading}
-          error={loadError ? { message: loadError, onRetry: () => load() } : undefined}
-          selectable
-          selectedIds={selectedIds}
-          onSelectionChange={setSelectedIds}
-          toolbar={
-            selectedIds.size > 0 ? (
-              <>
-                <span className="text-muted-foreground text-sm">
-                  {t("selectedCount", { count: selectedIds.size })}
-                </span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={bulkBusy}
-                  onClick={() => bulkVisibility(true)}
-                  loading={bulkBusy}
-                >
-                  <EyeIcon aria-hidden="true" className="size-4" />
-                  {t("makeVisible")}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={bulkBusy}
-                  onClick={() => bulkVisibility(false)}
-                  loading={bulkBusy}
-                >
-                  <EyeSlashIcon aria-hidden="true" className="size-4" />
-                  {t("hide")}
-                </Button>
-              </>
-            ) : undefined
+          actions={
+            !isMobile && (
+              <Button onClick={openCreate}>
+                <PlusIcon aria-hidden="true" className="size-4" />
+                {t("newEnterprise")}
+              </Button>
+            )
           }
-          empty={{
-            title: t("noEnterprisesYetTitle"),
-            description: t("createFirstSponsorEnterprise"),
-          }}
+          feedback={
+            <p role="status" className="sr-only">
+              {!loading && !loadError && t("tableResultCount", { count: visible.length })}
+            </p>
+          }
         />
-      )}
+
+        <TabsContent value={view}>
+          {view === "priority" && visible.length > 0 ? (
+            <GroupedEnterprises
+              enterprises={enterprises}
+              visible={visible}
+              columns={columns}
+              busy={reordering}
+              onMove={reorder}
+              onVisibility={rowVisibility}
+            />
+          ) : (
+            <DataTable
+              grid={ENTERPRISE_GRID}
+              tableClassName={ENTERPRISE_TABLE_CLASS}
+              columns={columns}
+              data={visible}
+              getRowId={(e) => String(e.id)}
+              stateKey="enterprises-table"
+              rowControl={{
+                width: EDITABLE_ROW_ACTIONS_WIDTH,
+                cell: (e) => <EnterpriseRowActions enterprise={e} onVisibility={rowVisibility} />,
+              }}
+              renderMobileRow={(e) => (
+                <EnterpriseMobileRow enterprise={e} onVisibility={rowVisibility} />
+              )}
+              loading={loading}
+              error={loadError ? { message: loadError, onRetry: () => load() } : undefined}
+              filteredEmpty={{ active: hasFilters, onClear: clearFilters }}
+              selectable
+              selectedIds={selectedIds}
+              onSelectionChange={setSelectedIds}
+              toolbar={
+                selectedIds.size > 0 ? (
+                  <>
+                    <span className="text-muted-foreground text-sm">
+                      {t("selectedCount", { count: selectedIds.size })}
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={bulkBusy}
+                      onClick={() => bulkVisibility(true)}
+                      loading={bulkBusy}
+                    >
+                      <EyeIcon aria-hidden="true" className="size-4" />
+                      {t("makeVisible")}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={bulkBusy}
+                      onClick={() => bulkVisibility(false)}
+                      loading={bulkBusy}
+                    >
+                      <EyeSlashIcon aria-hidden="true" className="size-4" />
+                      {t("hide")}
+                    </Button>
+                  </>
+                ) : undefined
+              }
+              empty={{
+                title: t("noEnterprisesYetTitle"),
+                description: t("createFirstSponsorEnterprise"),
+              }}
+            />
+          )}
+        </TabsContent>
+      </Tabs>
 
       <CreateEnterpriseModal
         open={createOpen}

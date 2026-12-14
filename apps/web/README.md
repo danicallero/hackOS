@@ -1070,6 +1070,12 @@ Tables that show one server page pass `sort`/`onSortChange` to DataTable so head
 report the next sort to the caller instead of reordering the loaded rows, and pair it
 with `ListToolbar`, `usePagedResource` and `RangePager` (see the certificate lists).
 
+`DataTable` `grid="<prefix>"` is the editable management table (Rooms, Enterprises):
+frameless, tinted header, arrow-key navigation. Mark inline-editor columns
+`editable`, pass the same prefix to their `InlineTextCell`/`InlineSelectCell`, and end
+the row with `EditableRowActions` in `rowControl`. A table with `renderRow` mounts one
+layout at a time, because sortable rows register their id on mount.
+
 DataTable reports `onVisibleRowsChange` only when the row objects or their order
 change. Parent components may store that sequence and recreate column definitions
 without causing a sorted-table render loop that starves route transitions (H13).

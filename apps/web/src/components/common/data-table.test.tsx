@@ -100,6 +100,44 @@ describe("DataTable accessibility and interactions", () => {
     act(() => root.render(table));
   }
 
+  it("marks the cells of an editable table and leaves Tab to a cell's own controls (H46)", async () => {
+    const user = userEvent.setup();
+    render(
+      <DataTable
+        grid="demo"
+        columns={[
+          {
+            id: "name",
+            header: "Name",
+            editable: true,
+            cell: (row: Row) => (
+              <button type="button" data-demo-focusable="true">
+                {row.name}
+              </button>
+            ),
+          },
+        ]}
+        data={rows}
+        getRowId={(row) => row.id}
+        selectable
+        selectedIds={new Set()}
+        onSelectionChange={vi.fn()}
+      />,
+    );
+    const [, first, second] = [...container.querySelectorAll<HTMLElement>('[role="checkbox"]')];
+    act(() => first!.focus());
+    await user.keyboard("{ArrowDown}");
+    await vi.waitFor(() => expect(document.activeElement).toBe(second));
+    await user.keyboard("{ArrowRight}");
+    await vi.waitFor(() => expect(document.activeElement?.textContent).toBe("Grace"));
+    act(() => first!.focus());
+    await user.tab();
+    expect(document.activeElement?.textContent).toBe("Ada");
+    expect(
+      container.querySelector('[data-demo-column="name"]')?.getAttribute("data-demo-row"),
+    ).toBe("1");
+  });
+
   it("settles sorted row notifications when a parent recreates columns (H13)", async () => {
     const report = vi.fn();
     function ReviewTable({ data = rows }: { data?: Row[] }) {

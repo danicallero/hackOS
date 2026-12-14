@@ -115,7 +115,7 @@ for (const entry of ["/queue/rooms", "/queue?tab=configuration"]) {
     if (test.info().project.name !== "mobile-chromium") {
       const field = page.getByRole("button", { name: "Edit Room: North room", exact: true });
       await field.click();
-      const editor = page.getByRole("textbox", { name: "Edit Room: North room", exact: true });
+      const editor = page.getByRole("textbox", { name: "Room", exact: true });
       await expect(editor).toHaveValue("North room");
       await editor.press("Escape");
     }
