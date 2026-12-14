@@ -4721,5 +4721,10 @@
   "sponsorPageInstructions": "Instrucciones",
   "sponsorPageSaveError": "No se pudieron guardar los cambios.",
   "sharedChallengesLoadError": "No se pudieron cargar los retos de otras empresas.",
-  "auditEntitySponsorPage": "Página de patrocinadores"
+  "auditEntitySponsorPage": "Página de patrocinadores",
+  "sponsorLogistics": "Logística",
+  "sponsorLogisticsSections": "Secciones de logística",
+  "sponsorScheduleTab": "Horarios",
+  "sponsorRsvpActivities": "Comidas y actividades",
+  "auditEventSponsorDietaryRead": "Restricciones consultadas por la empresa"
 }

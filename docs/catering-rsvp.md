@@ -66,6 +66,26 @@ someone who could not have answered.
 - Staff corrections (`PUT /api/users/:id/rsvps`, `meal-plans:manage`) are
   partial and write one `rsvp.updated` audit row with attending ids only.
 
+## Company representatives
+
+Sponsor logistics › RSVP (`/sponsor-logistics?tab=rsvp`, H43, H55).
+`GET /api/enterprises/:id/rsvps` lists the company's active members with the
+RSVPs offered to each, and `PUT /api/enterprises/:id/rsvps/:userId/:activityId`
+sets one answer under the same rules and closing time as the member's own.
+
+- **Only linked representatives**, of that company. `sponsors:manage` alone is
+  refused (`403 not_enterprise_member`); staff use the catering views and
+  `PUT /api/users/:id/rsvps` with their own capabilities.
+- **Restrictions** (intolerances and notes) are returned only for members who
+  are offered a meal.
+- **Audit:** a read that returns restrictions writes
+  `sponsor_rsvps.dietary_read` on the company (refreshes within minutes
+  coalesce); a change writes `rsvp.updated` on the member, naming the company.
+
+**Pending product decision:** no story in `plan/` covers a representative
+reading a colleague's dietary data or answering for them. The limits above are
+the restrictive interpretation; consent or notice to the member is not decided.
+
 ## Counts
 
 `GET /api/logistics/rsvps` (`logistics:stats`) and `GET /api/schedule/:id/rsvp`

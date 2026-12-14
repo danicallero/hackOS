@@ -46,6 +46,8 @@ export interface NavItem {
   anyCapability?: Capability[];
   /** Visible to linked sponsor representatives (association-based portal, H55). */
   sponsorVisible?: boolean;
+  /** Only for linked sponsor representatives: their portal page (H55). */
+  sponsorOnly?: boolean;
   /** Visible to users assigned as judges to at least one room (association-based, H55). */
   judgeVisible?: boolean;
   /** Hidden from accounts without current role-derived event access. */
@@ -141,6 +143,7 @@ export function isNavItemVisible(item: NavItem, ctx: NavVisibilityContext): bool
   if (item.hideForPureApplicant && ctx.isPureApplicant) return false;
   if (item.hideIfNoProject && !ctx.hasProject) return false;
   if (item.hideIfNoQueueItems && !ctx.hasQueueItems) return false;
+  if (item.sponsorOnly) return ctx.isSponsorRep;
   if (item.sponsorVisible && ctx.isSponsorRep) return true;
   if (item.judgeVisible && ctx.isEnterpriseJudge) return true;
   if (item.statisticsVisible && ctx.hasStatisticsPanels) return true;
@@ -546,11 +549,24 @@ export const WORKSPACES: Workspace[] = [
         sponsorVisible: true,
       },
       {
+        // H55/H71/H72: a representative's merchandising, challenges, company
+        // RSVPs and schedule. Staff keep the global pages below.
+        title: "sponsorLogistics",
+        href: "/sponsor-logistics",
+        icon: PackageIcon,
+        sponsorOnly: true,
+        subItems: [
+          sub("sponsorMerch", "/sponsor-logistics?tab=merch", PackageIcon),
+          sub("challenges", "/sponsor-logistics?tab=challenges", TrophyIcon),
+          sub("rsvpSectionTitle", "/sponsor-logistics?tab=rsvp", UserCheckIcon),
+          sub("sponsorScheduleTab", "/sponsor-logistics?tab=schedule", CalendarDotsIcon),
+        ],
+      },
+      {
         title: "challenges",
         href: "/challenges",
         icon: TrophyIcon,
         anyCapability: [CAPABILITIES.SPONSORS_MANAGE, CAPABILITIES.QUEUE_ADMIN],
-        sponsorVisible: true,
       },
       {
         // #935: which companies attendees can collect by scanning, and the
@@ -566,7 +582,6 @@ export const WORKSPACES: Workspace[] = [
         href: "/sponsor-merch",
         icon: PackageIcon,
         capability: CAPABILITIES.SPONSORS_MANAGE,
-        sponsorVisible: true,
       },
       {
         title: "sponsorFaq",

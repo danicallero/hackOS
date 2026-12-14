@@ -4721,5 +4721,10 @@
   "sponsorPageInstructions": "Instructions",
   "sponsorPageSaveError": "Unable to save changes.",
   "sharedChallengesLoadError": "Unable to load other companies’ challenges.",
-  "auditEntitySponsorPage": "Sponsor page"
+  "auditEntitySponsorPage": "Sponsor page",
+  "sponsorLogistics": "Logistics",
+  "sponsorLogisticsSections": "Logistics sections",
+  "sponsorScheduleTab": "Schedule",
+  "sponsorRsvpActivities": "Meals and activities",
+  "auditEventSponsorDietaryRead": "Restrictions viewed by company"
 }

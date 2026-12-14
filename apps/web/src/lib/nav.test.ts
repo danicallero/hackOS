@@ -208,13 +208,29 @@ describe("sponsor queue management (H46/H55)", () => {
   });
 });
 
+describe("sponsor logistics page (H55)", () => {
+  it("replaces the separate challenges and merchandising entries for representatives", () => {
+    const hrefs = visibleHrefs(contextFor([], { isSponsorRep: true }));
+    expect(hrefs).toContain("/sponsor-logistics");
+    expect(hrefs).not.toContain("/challenges");
+    expect(hrefs).not.toContain("/sponsor-merch");
+  });
+
+  it("keeps the global pages, and no portal page, for staff", () => {
+    const hrefs = visibleHrefs(contextFor([CAPABILITIES.SPONSORS_MANAGE]));
+    expect(hrefs).toEqual(expect.arrayContaining(["/challenges", "/sponsor-merch"]));
+    expect(hrefs).not.toContain("/sponsor-logistics");
+  });
+});
+
 describe("admin wildcard (H8)", () => {
   const ctx = contextFor([CAPABILITIES.ADMIN_ALL]);
 
   it("sees every workspace and every item", () => {
     expect(visibleWorkspaceIds(ctx)).toEqual(WORKSPACES.map((w) => w.id));
     for (const item of WORKSPACES.flatMap((w) => w.items)) {
-      expect(isNavItemVisible(item, ctx)).toBe(true);
+      // The representatives' page follows the company link, not capabilities.
+      expect(isNavItemVisible(item, ctx)).toBe(!item.sponsorOnly);
     }
   });
 });

@@ -208,6 +208,11 @@ export interface SubmitOptions {
   actorId?: number;
   /** Legacy meal-plan facade: only meals, every open meal must be answered. */
   mealFacade?: boolean;
+  /**
+   * The actor is a company representative: `assertLinked` re-checks both links
+   * under the target's row lock, and the audit row names the company.
+   */
+  representative?: { enterpriseId: number; assertLinked: (client: Queryable) => Promise<void> };
 }
 
 async function lockActiveUser(client: Queryable, userId: number) {
@@ -346,7 +351,9 @@ async function auditCorrection(
     before,
     changed,
     writes,
+    enterpriseId,
   }: {
+    enterpriseId: number | undefined;
     actorId: number;
     userId: number;
     mealFacade: boolean;
@@ -367,9 +374,9 @@ async function auditCorrection(
     entityType: "user",
     entityId: userId,
     action: mealFacade ? "meal_plan.updated" : "rsvp.updated",
-    source: "admin",
+    source: enterpriseId === undefined ? "admin" : "web",
     before: { attending: before.filter((m) => m.answer === "yes").map((m) => m.activityId) },
-    after: { attending: attendingAfter },
+    after: { attending: attendingAfter, ...(enterpriseId === undefined ? {} : { enterpriseId }) },
   });
 }
 
@@ -383,9 +390,10 @@ export async function submitRsvps(
   answers: readonly RsvpAnswerInput[],
   submitOptions: SubmitOptions = {},
 ): Promise<{ items: OfferedRsvp[]; changed: number[]; mealChanged: number[] }> {
-  const { actorId, mealFacade = false } = submitOptions;
+  const { actorId, mealFacade = false, representative } = submitOptions;
   const result = await withTransaction(async (client) => {
     await lockActiveUser(client, userId);
+    await representative?.assertLinked(client);
     const eventKey = await currentEventKey(client);
     const kind = await attendanceKind(client, userId);
     const language = await userLanguage(client, userId);
@@ -404,7 +412,15 @@ export async function submitRsvps(
     if (!actorId && mealFacade) assertEveryOpenMealAnswered(before, answers);
     const changed = await storeRsvps(client, userId, eventKey, writes);
     if (actorId && changed.length > 0)
-      await auditCorrection(client, { actorId, userId, mealFacade, before, changed, writes });
+      await auditCorrection(client, {
+        actorId,
+        userId,
+        mealFacade,
+        before,
+        changed,
+        writes,
+        enterpriseId: representative?.enterpriseId,
+      });
     if (!actorId && mealFacade) {
       await client.query(
         `UPDATE users SET meal_plan_confirmed_at = COALESCE(meal_plan_confirmed_at, now())

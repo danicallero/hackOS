@@ -61,6 +61,7 @@ export const ERROR_REASONS = {
   ONBOARDING_STEP_REQUIRED: "onboarding_step_required",
   ONBOARDING_FACT_INCOMPLETE: "onboarding_fact_incomplete",
   RSVP_LOCKED: "rsvp_locked",
+  NOT_ENTERPRISE_MEMBER: "not_enterprise_member",
   RSVP_PARTICIPANTS_EXCLUDED: "rsvp_participants_excluded",
   MEAL_PLAN_NOT_ELIGIBLE: "meal_plan_not_eligible",
   /** 403: help desk actions need `helpdesk:offer` or an accepted helper application (H61). */
