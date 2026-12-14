@@ -79,9 +79,8 @@ export function PresenceTimeline({
           {t("presenceProvisionalUntil", { time: format(window.deadline) })}
         </StatusBadge>
       );
-    return window.securedUntil
-      ? formatDurationMinutes(durationMinutes(window.start, window.securedUntil), t)
-      : "—";
+    const minutes = window.securedUntil ? durationMinutes(window.start, window.securedUntil) : 0;
+    return minutes > 0 ? formatDurationMinutes(minutes, t) : "—";
   };
   const recordedBy = ({ signal }: PresenceTimelineRow) => {
     if (!signal.recordedBy) return t("presenceSystem");
