@@ -7,31 +7,26 @@ import {
   groupEnterprises,
 } from "./shared";
 
-describe("enterpriseTabs (#928, #929)", () => {
+describe("enterpriseTabs (#928, #929, #935)", () => {
   it("shows every tab to managers", () => {
     expect(enterpriseTabs({ canManage: true, isSponsorRep: false })).toEqual([
       "summary",
       "profile",
-      "judges",
       "members",
       "stand",
     ]);
   });
 
-  it("shows the summary and stand tags but not members to the enterprise's rep", () => {
+  it("keeps the staff-only company tags from the enterprise's rep", () => {
     expect(enterpriseTabs({ canManage: false, isSponsorRep: true })).toEqual([
       "summary",
       "profile",
-      "judges",
-      "stand",
+      "members",
     ]);
   });
 
   it("hides sponsor planning tabs when the account has no sponsor access", () => {
-    expect(enterpriseTabs({ canManage: false, isSponsorRep: false })).toEqual([
-      "profile",
-      "judges",
-    ]);
+    expect(enterpriseTabs({ canManage: false, isSponsorRep: false })).toEqual(["profile"]);
   });
 
   it("maps removed tab links to profile", () => {
@@ -44,6 +39,13 @@ describe("enterpriseTabs (#928, #929)", () => {
     expect(resolveUrlTab("invitations", options)).toBe("profile");
     expect(resolveUrlTab("members", options)).toBe("members");
     expect(resolveUrlTab("challenges", options)).toBe("summary");
+    expect(resolveUrlTab("judges", options)).toBe("members");
+    expect(
+      resolveUrlTab("stand", {
+        ...options,
+        values: enterpriseTabs({ canManage: false, isSponsorRep: true }),
+      }),
+    ).toBe("profile");
   });
 });
 

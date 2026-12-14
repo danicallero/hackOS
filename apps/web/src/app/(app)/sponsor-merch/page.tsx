@@ -13,6 +13,7 @@ import type { FilterDefinition } from "@/components/common/filter-menu";
 import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageHeader } from "@/components/common/page-header";
+import { PageInstructions } from "@/components/common/page-instructions";
 import { PageLayout } from "@/components/common/page-layout";
 import { type SponsorPage, SponsorPageSettings } from "@/components/common/sponsor-page-settings";
 import { Button } from "@/components/ui/button";
@@ -212,6 +213,16 @@ export default function SponsorMerchPage() {
             </span>
           ) : undefined
         }
+        secondaryActions={
+          data && (
+            <SponsorPageSettings
+              page="merch"
+              settings={data.settings}
+              canManage={canManage}
+              onChange={(settings) => setData((current) => current && { ...current, settings })}
+            />
+          )
+        }
         primaryAction={
           isMobile ? (
             <IconButton label={t("merchAdd")} disabled={!companies.length} onClick={() => add()}>
@@ -236,14 +247,7 @@ export default function SponsorMerchPage() {
         />
       ) : (
         <>
-          {data && (
-            <SponsorPageSettings
-              page="merch"
-              settings={data.settings}
-              canManage={canManage}
-              onChange={(settings) => setData((current) => current && { ...current, settings })}
-            />
-          )}
+          {data && <PageInstructions page="merch" body={data.settings.body} />}
           <div className="space-y-4">
             <ListToolbar
               search={{

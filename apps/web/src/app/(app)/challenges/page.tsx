@@ -11,6 +11,7 @@ import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { PageHeader } from "@/components/common/page-header";
+import { PageInstructions } from "@/components/common/page-instructions";
 import { PageLayout } from "@/components/common/page-layout";
 import { RevealCell, VisibilityBadge } from "@/components/common/publication-status";
 import { type SponsorPage, SponsorPageSettings } from "@/components/common/sponsor-page-settings";
@@ -218,6 +219,18 @@ export default function ChallengesPage() {
       )}
       <PageHeader
         title={canAdmin || sharedIds.size > 0 ? t("challenges") : t("myChallenges")}
+        secondaryActions={
+          sharing.data && (
+            <SponsorPageSettings
+              page="challenges"
+              settings={sharing.data.settings}
+              canManage={canManage}
+              onChange={(settings) =>
+                writeServerState(sharingKey, { others: sharing.data?.others ?? [], settings })
+              }
+            />
+          )
+        }
         primaryAction={
           canAdmin ? (
             <Button onClick={() => router.push("/challenges/new")}>
@@ -228,16 +241,7 @@ export default function ChallengesPage() {
         }
       />
 
-      {sharing.data && (
-        <SponsorPageSettings
-          page="challenges"
-          settings={sharing.data.settings}
-          canManage={canManage}
-          onChange={(settings) =>
-            writeServerState(sharingKey, { others: sharing.data?.others ?? [], settings })
-          }
-        />
-      )}
+      {sharing.data && <PageInstructions page="challenges" body={sharing.data.settings.body} />}
       {sharingError ? (
         <ContextualError
           message={apiErrorText(sharingError, t, t("sharedChallengesLoadError"))}

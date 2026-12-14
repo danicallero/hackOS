@@ -11,8 +11,11 @@ feature.
 
 Each page has its own organization-managed sharing switch, stored with that
 edition's `sponsor_page_instructions` row. `challenges` and `merch` default to
-private. Their instructions are trilingual and use the shared collapsible page
-instructions component.
+private. Their instructions are trilingual and shown by `page-instructions.tsx`:
+one collapsible line, open until the account collapses it, or an icon button
+(`variant="button"`) for toolbars. Sponsor managers change both from the page header's
+settings gear (`sponsor-page-settings.tsx`): the sharing switch is a menu item
+and the instructions are edited in a dialog.
 
 When challenge sharing is on, sponsor representatives can read the title,
 description, criteria and prizes of other companies' challenges. The dedicated

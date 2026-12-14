@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -114,7 +115,7 @@ describe("cross-company challenges (H71)", () => {
     expect(container.textContent).toContain("Drone");
     expect(container.querySelector('a[href="/challenges/shared/2"]')).not.toBeNull();
     expect(container.querySelector('a[href="/challenges/1"]')).not.toBeNull();
-    expect(container.querySelector('[role="switch"]')).toBeNull();
+    expect(container.querySelector('[aria-label="sponsorPageSettings"]')).toBeNull();
   });
 
   it("does not ask for other companies' challenges while the page is not shared", async () => {
@@ -133,16 +134,21 @@ describe("cross-company challenges (H71)", () => {
     expect(requested().filter((path) => path.startsWith("/api/sponsor"))).toEqual([]);
   });
 
-  it("gives sponsor managers the sharing switch", async () => {
+  it("gives sponsor managers the sharing switch in the page settings", async () => {
     session.rep = false;
     session.manager = true;
     respond(false);
     vi.mocked(api.put).mockResolvedValue({ body: { en: "", es: "", gl: "" }, shared: true });
     await render(<ChallengesPage />);
-    const toggle = container.querySelector<HTMLButtonElement>('[role="switch"]')!;
-    await act(async () => toggle.click());
+    const user = userEvent.setup();
+    await act(async () =>
+      user.click(container.querySelector('[aria-label="sponsorPageSettings"]')!),
+    );
+    const toggle = () => document.querySelector('[role="menuitemcheckbox"]')!;
+    await act(async () => user.click(toggle()));
     expect(api.put).toHaveBeenCalledWith("/api/sponsor-pages/challenges", { shared: true });
-    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    // The menu stays open, showing the new state.
+    expect(toggle().getAttribute("aria-checked")).toBe("true");
   });
 
   it("shows another company's challenge without an editor", async () => {

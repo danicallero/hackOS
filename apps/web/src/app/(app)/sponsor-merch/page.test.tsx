@@ -25,9 +25,18 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), prefetch:
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/lib/viewed-edition", () => ({ subscribeViewedEdition: () => () => {} }));
 vi.mock("@/components/common/page-header", () => ({
-  PageHeader: ({ title, primaryAction }: { title: string; primaryAction: React.ReactNode }) => (
+  PageHeader: ({
+    title,
+    primaryAction,
+    secondaryActions,
+  }: {
+    title: string;
+    primaryAction: React.ReactNode;
+    secondaryActions?: React.ReactNode;
+  }) => (
     <header>
       <h1>{title}</h1>
+      {secondaryActions}
       {primaryAction}
     </header>
   ),

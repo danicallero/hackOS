@@ -638,6 +638,10 @@ may instead use `aside`, anchored to the trailing edge level with the title
 - **Descriptions are exceptional.** Add one only for a policy, risk,
   consequence, or unfamiliar state — never to restate the title or enumerate
   the content visible below.
+- **Page-wide settings sit behind a header gear.** A sharing switch,
+  instructions editor or similar setting that applies to the whole page is an
+  item of one gear menu before the primary action, never a row above the
+  content. Show the gear only to people who can change something in it.
 - **One primary action per scope.** Supporting work uses outline/ghost
   buttons; rare or exceptional actions live in a dropdown/overflow menu.
 - Destructive styling appears only on the destructive action and its
