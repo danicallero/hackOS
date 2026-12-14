@@ -233,6 +233,15 @@ export function dateIssues(
   return found;
 }
 
+/** Queues are generated from what is already submitted, so later projects miss them (H17, H39). */
+export function closesAfterJudgingStarts(moment: Moment, values: Values): boolean {
+  return (
+    moment.key === "projectSubmissionsCloseAt" &&
+    values.judgingStartsAt !== "" &&
+    resolvedValue(moment, values) > values.judgingStartsAt
+  );
+}
+
 /** Only what differs from the saved dates, as the API takes it. */
 export function changedDates(
   moments: Moment[],

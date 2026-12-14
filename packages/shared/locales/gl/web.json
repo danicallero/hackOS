@@ -3934,6 +3934,7 @@
   "withoutDate": "Sen data",
   "dateBefore": "Antes: {value}",
   "dateMustFollow": "Debe ser posterior a «{name}» ({date}).",
+  "submissionsCloseDuringJudging": "A avaliación comeza antes ({date}). Os proxectos entregados despois non entran sós nas colas.",
   "countdownTitle": "Conta atrás",
   "couldNotLoadDates": "Non se puideron cargar as datas.",
   "couldNotSaveDates": "Non se puideron gardar as datas.",
