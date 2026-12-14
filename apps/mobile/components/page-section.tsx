@@ -74,10 +74,12 @@ export function PageRow({
   href?: Href;
   onPress?: () => void;
 }) {
+  const interactive = Boolean(href || onPress);
   const row = (
     <PressableFeedback
       feedback="opacity"
-      accessibilityRole={role}
+      disabled={!interactive}
+      accessibilityRole={interactive ? role : "text"}
       accessibilityLabel={[title, subtitle].filter(Boolean).join(", ")}
       onPress={onPress}
       style={{
@@ -111,12 +113,14 @@ export function PageRow({
           </Text>
         ) : null}
       </View>
-      <SymbolView
-        accessible={false}
-        name="chevron.right"
-        size={compact ? 12 : 14}
-        tintColor={colors.tertiaryLabel}
-      />
+      {interactive ? (
+        <SymbolView
+          accessible={false}
+          name="chevron.right"
+          size={compact ? 12 : 14}
+          tintColor={colors.tertiaryLabel}
+        />
+      ) : null}
     </PressableFeedback>
   );
   return href ? (

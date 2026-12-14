@@ -238,6 +238,16 @@ describe("schedule detail staff fields (H59)", () => {
     expect(mockAvatarRows.at(-1)?.map((item) => item.subtitle)).toEqual(["Acme · Globex", null]);
   });
 
+  it("lists a speaker without an account, with no profile to open (H69)", async () => {
+    mockSchedule = [{ ...mockActivity, speakers: [], guestSpeakers: ["Alan Turing"] }];
+    mockAvatarRows.length = 0;
+    await renderMobile(<ScheduleDetailScreen />);
+    await screen.findByLabelText(/^Date,/);
+    expect(mockAvatarRows.at(-1)).toEqual([
+      { key: "guest:Alan Turing", name: "Alan Turing", uri: null },
+    ]);
+  });
+
   it("draws the activity name as the large title under the native bar", async () => {
     await renderMobile(<ScheduleDetailScreen />);
 

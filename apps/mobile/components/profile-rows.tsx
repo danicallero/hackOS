@@ -12,7 +12,8 @@ export function ProfileRows({
   kind = "person",
   compact = false,
 }: {
-  items: AvatarRowItem[];
+  /** An entry without `href` has no profile to open. */
+  items: (Omit<AvatarRowItem, "href"> & Partial<Pick<AvatarRowItem, "href">>)[];
   kind?: "person" | "sponsor";
   compact?: boolean;
 }) {
