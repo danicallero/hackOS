@@ -9,6 +9,11 @@ backend, one workstream at a time.
 > served by, or routed together with, the API. See the `web` service in
 > `deploy/docker-compose.yml`.
 
+Views that share one header (Home, Sponsor logistics) keep it in their route
+`layout.tsx` with `SectionNavigation`. To put a view's buttons on that title
+row, wrap them in `HeaderActions`; a `PageHeader` rendered inside such a host
+does this for its own actions.
+
 ## Stack
 
 - **Next.js 16** (App Router, RSC, Turbopack), **React 19**, TypeScript.

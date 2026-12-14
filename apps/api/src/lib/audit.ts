@@ -26,7 +26,6 @@ const BOUNDED_EDIT_ACTIONS: readonly string[] = [
   "save_draft",
   "review.update",
   "onboarding.step_decided",
-  "sponsor_rsvps.dietary_read",
 ];
 
 // H53: a walkthrough spans days (Later, returning logins) and stays one entry per person and edition.

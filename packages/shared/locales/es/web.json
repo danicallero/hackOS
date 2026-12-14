@@ -4724,7 +4724,11 @@
   "auditEntitySponsorPage": "Página de patrocinadores",
   "sponsorLogistics": "Logística",
   "sponsorLogisticsSections": "Secciones de logística",
-  "sponsorScheduleTab": "Horarios",
+  "sponsorScheduleTab": "Charlas",
   "sponsorRsvpActivities": "Comidas y actividades",
-  "auditEventSponsorDietaryRead": "Restricciones consultadas por la empresa"
+  "sponsorRsvpChangeMine": "Responder",
+  "sponsorRsvpYou": "Tú",
+  "sponsorRsvpTotal": "Total",
+  "sponsorRsvpNotAsked": "No se le pregunta",
+  "sponsorTalksPending": "Los huecos para charlas aún no están disponibles"
 }

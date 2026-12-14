@@ -4724,7 +4724,11 @@
   "auditEntitySponsorPage": "Sponsor page",
   "sponsorLogistics": "Logistics",
   "sponsorLogisticsSections": "Logistics sections",
-  "sponsorScheduleTab": "Schedule",
+  "sponsorScheduleTab": "Talks",
   "sponsorRsvpActivities": "Meals and activities",
-  "auditEventSponsorDietaryRead": "Restrictions viewed by company"
+  "sponsorRsvpChangeMine": "Respond",
+  "sponsorRsvpYou": "You",
+  "sponsorRsvpTotal": "Total",
+  "sponsorRsvpNotAsked": "Not asked",
+  "sponsorTalksPending": "Talk slots are not available yet"
 }

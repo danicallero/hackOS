@@ -706,8 +706,8 @@ closes them. Full detail: [`content-reports.md`](./content-reports.md).
 
 ### rsvps
 Per-activity RSVPs: organizer settings, attendee answers, staff corrections
-company representatives' view of their own members
-(`/api/enterprises/:id/rsvps`) and logistics headcounts. The meal-plan routes under identity and logistics
+the read-only view company members have of each other's
+answers (`GET /api/enterprises/:id/rsvps`, no dietary data) and logistics headcounts. The meal-plan routes under identity and logistics
 are facades over this module. Full detail:
 [`catering-rsvp.md`](./catering-rsvp.md).
 

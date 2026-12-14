@@ -4724,7 +4724,11 @@
   "auditEntitySponsorPage": "Páxina de patrocinadores",
   "sponsorLogistics": "Loxística",
   "sponsorLogisticsSections": "Seccións de loxística",
-  "sponsorScheduleTab": "Horarios",
+  "sponsorScheduleTab": "Charlas",
   "sponsorRsvpActivities": "Comidas e actividades",
-  "auditEventSponsorDietaryRead": "Restricións consultadas pola empresa"
+  "sponsorRsvpChangeMine": "Responder",
+  "sponsorRsvpYou": "Ti",
+  "sponsorRsvpTotal": "Total",
+  "sponsorRsvpNotAsked": "Non se lle pregunta",
+  "sponsorTalksPending": "Os ocos para charlas aínda non están dispoñibles"
 }

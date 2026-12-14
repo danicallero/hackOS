@@ -1,38 +1,33 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { idempotencyGuard } from "../../lib/idempotency.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
 import { requireEnterpriseAccess } from "../sponsors/access.js";
-import { answerForMember, enterpriseRsvps } from "./enterprise.js";
-import { rsvpItemSchema } from "./routes.js";
+import { enterpriseRsvps } from "./enterprise.js";
 
-const memberItem = rsvpItemSchema.extend({ startsAt: z.string() });
 const enterpriseParam = { source: "params", field: "id" } as const;
-const id = z.coerce.number().int().positive();
 
 export function registerEnterpriseRsvpRoutes(app: FastifyInstance): void {
   const api = app.withTypeProvider<ZodTypeProvider>();
-  const access = routeAccess({
-    kind: "contextual",
-    policy: "enterprise-access",
-    resource: enterpriseParam,
-  });
 
   api.get(
     "/api/enterprises/:id/rsvps",
     {
       preHandler: requireEnterpriseAccess(enterpriseParam),
-      config: access,
+      config: routeAccess({
+        kind: "contextual",
+        policy: "enterprise-access",
+        resource: enterpriseParam,
+      }),
       schema: {
-        params: z.object({ id }),
+        params: z.object({ id: z.coerce.number().int().positive() }),
         summary: "A company's members and their RSVPs",
         description:
-          "For representatives of this company only (403 `not_enterprise_member` otherwise, including " +
+          "For any member of this company (403 `not_enterprise_member` otherwise, including " +
           "sponsors:manage holders who are not linked to it). Every active member with the RSVPs offered to them " +
-          "(same eligibility as GET /api/me/rsvps), names in the caller's language. `dietary` carries the member's " +
-          "food intolerances and notes only when they are offered a meal, else null; returning any writes a " +
-          "`sponsor_rsvps.dietary_read` audit row (refreshes coalesce).",
+          "(same eligibility as GET /api/me/rsvps, meals or not), names in the caller's language. Read-only: " +
+          "each person answers through their own RSVP. Carries names and answers only, never food " +
+          "intolerances, dietary notes or other personal data.",
         response: {
           200: z.object({
             members: z.array(
@@ -40,15 +35,16 @@ export function registerEnterpriseRsvpRoutes(app: FastifyInstance): void {
                 userId: z.number(),
                 name: z.string().nullable(),
                 surname: z.string().nullable(),
-                dietary: z
-                  .object({
-                    intolerances: z.array(
-                      z.object({ id: z.number(), label: z.record(z.string(), z.string()) }),
-                    ),
-                    notes: z.string().nullable(),
-                  })
-                  .nullable(),
-                items: z.array(memberItem),
+                items: z.array(
+                  z.object({
+                    activityId: z.number(),
+                    name: z.string(),
+                    date: z.string(),
+                    startsAt: z.string(),
+                    isMeal: z.boolean(),
+                    answer: z.enum(["yes", "no", "unsure"]).nullable(),
+                  }),
+                ),
               }),
             ),
           }),
@@ -56,34 +52,5 @@ export function registerEnterpriseRsvpRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => enterpriseRsvps(req.userId as number, req.params.id),
-  );
-
-  api.put(
-    "/api/enterprises/:id/rsvps/:userId/:activityId",
-    {
-      preHandler: [requireEnterpriseAccess(enterpriseParam), idempotencyGuard],
-      config: access,
-      schema: {
-        params: z.object({ id, userId: id, activityId: id }),
-        body: z.object({ answer: z.enum(["yes", "no", "unsure"]) }).strict(),
-        summary: "Answer an RSVP for a company member",
-        description:
-          "A representative sets one answer of a member of their own company; nothing else about the member " +
-          "can be changed. Same rules as PUT /api/me/rsvps: 409 `rsvp_locked` after closing, 403 " +
-          "`rsvp_participants_excluded`, 400 `rsvp_not_offered`. 403 `not_enterprise_member` when the caller " +
-          "is not linked to the company, 404 when the target is not. Writes one `rsvp.updated` audit row naming " +
-          "the company in the same transaction and broadcasts `logistics.rsvp.updated`. Accepts `Idempotency-Key`. " +
-          "Returns the member's items.",
-        response: { 200: z.object({ items: z.array(memberItem) }) },
-      },
-    },
-    async (req) =>
-      answerForMember(
-        req.userId as number,
-        req.params.id,
-        req.params.userId,
-        req.params.activityId,
-        req.body.answer,
-      ),
   );
 }

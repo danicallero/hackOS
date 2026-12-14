@@ -1,64 +1,81 @@
 "use client";
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { useState } from "react";
+import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
+import { CircleDashedIcon } from "@phosphor-icons/react/dist/csr/CircleDashed";
+import { QuestionIcon } from "@phosphor-icons/react/dist/csr/Question";
+import { XCircleIcon } from "@phosphor-icons/react/dist/csr/XCircle";
+import Link from "next/link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { PageSection, RowList } from "@/components/common/page-section";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { StatusBadge } from "@/components/common/status-badge";
+import { UserAvatar } from "@/components/common/user-avatar";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { rsvpSaveErrorKey } from "@/hooks/use-rsvps";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { useLocale } from "@/lib/i18n";
-import { type RsvpAnswer, type RsvpItem, rsvpWhen } from "@/lib/rsvp";
-import { toast } from "@/lib/toast";
-import type { Language } from "@/lib/types";
+import { type MessageKey, useLocale } from "@/lib/i18n";
+import { type RsvpAnswer, rsvpWhen } from "@/lib/rsvp";
+import { useMe } from "@/lib/session";
+import type { Tone } from "@/lib/tones";
 
-type MemberItem = RsvpItem & { startsAt: string };
+interface MemberItem {
+  activityId: number;
+  name: string;
+  date: string;
+  startsAt: string;
+  isMeal: boolean;
+  answer: RsvpAnswer | null;
+}
 
-interface Member {
+export interface Member {
   userId: number;
   name: string | null;
   surname: string | null;
-  dietary: {
-    intolerances: Array<{ id: number; label: Partial<Record<Language, string>> }>;
-    notes: string | null;
-  } | null;
   items: MemberItem[];
 }
 
+type State = RsvpAnswer | "unanswered";
+
+/** Each state has its own glyph and words, so none depends on colour. */
+const STATES: Record<State, { label: MessageKey; tone: Tone; icon: typeof CheckCircleIcon }> = {
+  yes: { label: "rsvpYes", tone: "success", icon: CheckCircleIcon },
+  no: { label: "rsvpNo", tone: "danger", icon: XCircleIcon },
+  unsure: { label: "rsvpUnsure", tone: "warning", icon: QuestionIcon },
+  unanswered: { label: "rsvpUnanswered", tone: "neutral", icon: CircleDashedIcon },
+};
+
+const STICKY = "sticky left-0 z-10 bg-shell";
+
 const memberName = (member: Member) => [member.name, member.surname].filter(Boolean).join(" ");
 
-/** Every activity asked of somebody in the company, with this company's headcount. */
+/** Every activity asked of somebody in the company, in order, with this company's totals. */
 export function companyActivities(members: Member[]) {
-  const byId = new Map<
-    number,
-    { item: MemberItem; yes: number; no: number; unsure: number; open: number }
-  >();
+  const byId = new Map<number, { item: MemberItem; totals: Record<State, number> }>();
   for (const item of members.flatMap((member) => member.items)) {
-    const row = byId.get(item.activityId) ?? { item, yes: 0, no: 0, unsure: 0, open: 0 };
-    if (item.answer === "yes") row.yes += 1;
-    else if (item.answer === "no") row.no += 1;
-    else if (item.answer === "unsure") row.unsure += 1;
-    else row.open += 1;
+    const row = byId.get(item.activityId) ?? {
+      item,
+      totals: { yes: 0, no: 0, unsure: 0, unanswered: 0 },
+    };
+    row.totals[item.answer ?? "unanswered"] += 1;
     byId.set(item.activityId, row);
   }
   return [...byId.values()].sort((a, b) => a.item.startsAt.localeCompare(b.item.startsAt));
 }
 
-/** The company's members, their answers and dietary restrictions (H43, H55). */
+/** The company's members by activity, read-only (H43, H55). */
 export function RsvpTab({ enterpriseId }: { enterpriseId: number }) {
-  const { t, language } = useLocale();
+  const { t } = useLocale();
   const { data, error, refetch } = useLiveQuery(
     (signal) =>
       api.get<{ members: Member[] }>(`/api/enterprises/${enterpriseId}/rsvps`, { signal }),
@@ -68,7 +85,15 @@ export function RsvpTab({ enterpriseId }: { enterpriseId: number }) {
   );
 
   if (!data) {
-    if (!error) return <Skeleton className="h-48 w-full" />;
+    if (!error) {
+      return (
+        <div className="space-y-2">
+          {["head", "one", "two", "three", "four"].map((row) => (
+            <Skeleton key={row} className="h-11 w-full" />
+          ))}
+        </div>
+      );
+    }
     const transient = !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
     return (
       <ContextualError
@@ -77,170 +102,123 @@ export function RsvpTab({ enterpriseId }: { enterpriseId: number }) {
       />
     );
   }
-  const activities = companyActivities(data.members);
-  if (activities.length === 0) return <EmptyState title={t("rsvpNoItems")} />;
+  return <RsvpMatrix members={data.members} />;
+}
+
+export function RsvpMatrix({ members }: { members: Member[] }) {
+  const { t, language } = useLocale();
+  const me = useMe();
+  const activities = companyActivities(members);
+  if (activities.length === 0) return <EmptyState title={t("rsvpNoAskedActivities")} />;
+  const ownFirst = [...members].sort(
+    (a, b) => Number(b.userId === me?.id) - Number(a.userId === me?.id),
+  );
 
   return (
-    <div className="space-y-8">
-      <PageSection title={t("sponsorRsvpActivities")}>
-        <RowList>
-          {activities.map(({ item, yes, no, unsure, open }) => (
-            <div
+    <Table>
+      <TableCaption className="sr-only">{t("sponsorRsvpActivities")}</TableCaption>
+      <TableHeader>
+        <TableRow className="hover:bg-transparent">
+          <TableHead scope="col" className={`${STICKY} min-w-36 md:w-64`}>
+            {t("membersTitle")}
+          </TableHead>
+          {activities.map(({ item }) => (
+            <TableHead
               key={item.activityId}
-              className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 py-2.5"
+              scope="col"
+              className="h-auto min-w-32 whitespace-normal py-2 align-bottom"
             >
-              <span className="min-w-0">
-                <span className="block font-medium wrap-anywhere">{item.name}</span>
-                <span className="text-muted-foreground text-sm tabular-nums">
-                  {rsvpWhen(item, language)}
-                </span>
+              <span className="block wrap-anywhere">{item.name}</span>
+              <span className="block font-normal text-muted-foreground text-xs tabular-nums">
+                {rsvpWhen(item, language)}
               </span>
-              <dl className="flex flex-wrap gap-x-4 text-sm tabular-nums">
-                {(
-                  [
-                    [t("rsvpYes"), yes],
-                    [t("rsvpNo"), no],
-                    ...(unsure > 0 ? [[t("rsvpUnsure"), unsure] as const] : []),
-                    [t("rsvpUnanswered"), open],
-                  ] as const
-                ).map(([label, count]) => (
-                  <div key={label} className="flex items-baseline gap-1.5">
-                    <dt className="text-muted-foreground">{label}</dt>
-                    <dd className="font-semibold">{count}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
+            </TableHead>
           ))}
-        </RowList>
-      </PageSection>
-      <PageSection title={t("membersTitle")}>
-        <RowList>
-          {data.members.map((member) => (
-            <MemberRow
-              key={member.userId}
-              enterpriseId={enterpriseId}
-              member={member}
-              onSaved={() => refetch()}
-            />
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {ownFirst.map((member) => {
+          const own = member.userId === me?.id;
+          const answers = new Map(member.items.map((item) => [item.activityId, item.answer]));
+          return (
+            <TableRow key={member.userId} className="hover:bg-transparent">
+              <TableHead scope="row" className={`${STICKY} h-14 whitespace-normal py-2`}>
+                <span className="flex items-center gap-2">
+                  <UserAvatar
+                    decorative
+                    name={memberName(member)}
+                    userId={member.userId}
+                    image={null}
+                    className="size-7 max-md:hidden"
+                  />
+                  <span className="min-w-0">
+                    <span className="block break-words">{memberName(member)}</span>
+                    {own && (
+                      <span className="block font-normal text-muted-foreground text-xs">
+                        {t("sponsorRsvpYou")}
+                        <Link
+                          href="/settings/profile?tab=attendance"
+                          className="block text-foreground underline underline-offset-2"
+                        >
+                          {t("sponsorRsvpChangeMine")}
+                        </Link>
+                      </span>
+                    )}
+                  </span>
+                </span>
+              </TableHead>
+              {activities.map(({ item }) => {
+                const answer = answers.get(item.activityId);
+                return (
+                  <TableCell key={item.activityId}>
+                    {answer === undefined ? (
+                      <span className="text-muted-foreground">
+                        <span aria-hidden="true">—</span>
+                        <span className="sr-only">{t("sponsorRsvpNotAsked")}</span>
+                      </span>
+                    ) : (
+                      <Answer state={answer ?? "unanswered"} />
+                    )}
+                  </TableCell>
+                );
+              })}
+            </TableRow>
+          );
+        })}
+      </TableBody>
+      <TableFooter className="bg-transparent">
+        <TableRow className="hover:bg-transparent">
+          <TableHead scope="row" className={`${STICKY} py-2 align-top`}>
+            {t("sponsorRsvpTotal")}
+          </TableHead>
+          {activities.map(({ item, totals }) => (
+            <TableCell key={item.activityId} className="py-2 align-top tabular-nums">
+              <span className="flex flex-col gap-1">
+                {(Object.keys(STATES) as State[])
+                  .filter((state) => state === "yes" || state === "no" || totals[state] > 0)
+                  .map((state) => (
+                    <Answer key={state} state={state} count={totals[state]} />
+                  ))}
+              </span>
+            </TableCell>
           ))}
-        </RowList>
-      </PageSection>
-    </div>
+        </TableRow>
+      </TableFooter>
+    </Table>
   );
 }
 
-function MemberRow({
-  enterpriseId,
-  member,
-  onSaved,
-}: {
-  enterpriseId: number;
-  member: Member;
-  onSaved: () => unknown;
-}) {
-  const { t, language } = useLocale();
-  const [open, setOpen] = useState(false);
-  const restrictions = [
-    member.dietary?.intolerances
-      .map((i) => i.label[language] ?? i.label.en ?? i.label.es)
-      .join(", "),
-    member.dietary?.notes,
-  ].filter(Boolean);
-  const unanswered = member.items.filter((item) => item.answer === null).length;
-
+function Answer({ state, count }: { state: State; count?: number }) {
+  const { t } = useLocale();
+  const { label, tone, icon: Icon } = STATES[state];
   return (
-    <Collapsible open={open} onOpenChange={setOpen}>
-      <CollapsibleTrigger
-        disabled={member.items.length === 0}
-        className="row-link group flex min-h-12 w-full items-center gap-3 py-2.5 text-left"
-      >
-        <span className="min-w-0 flex-1">
-          <span className="block font-medium wrap-anywhere">{memberName(member)}</span>
-          {restrictions.map((text) => (
-            <span key={text} className="block text-muted-foreground text-sm wrap-anywhere">
-              {text}
-            </span>
-          ))}
-        </span>
-        {unanswered > 0 && (
-          <span className="shrink-0 text-muted-foreground text-sm tabular-nums">
-            {t("rsvpUnanswered")}: {unanswered}
-          </span>
-        )}
-        <CaretDownIcon
-          aria-hidden="true"
-          className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180"
-        />
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <ul className="pb-2 md:pl-4">
-          {member.items.map((item) => (
-            <AnswerRow
-              key={item.activityId}
-              path={`/api/enterprises/${enterpriseId}/rsvps/${member.userId}/${item.activityId}`}
-              item={item}
-              person={memberName(member)}
-              onSaved={onSaved}
-            />
-          ))}
-        </ul>
-      </CollapsibleContent>
-    </Collapsible>
-  );
-}
-
-function AnswerRow({
-  path,
-  item,
-  person,
-  onSaved,
-}: {
-  path: string;
-  item: MemberItem;
-  person: string;
-  onSaved: () => unknown;
-}) {
-  const { t, language } = useLocale();
-  const [pending, setPending] = useState<RsvpAnswer | null>(null);
-
-  async function answer(value: string) {
-    setPending(value as RsvpAnswer);
-    try {
-      await api.put(path, { answer: value });
-    } catch (error) {
-      toast.error(t(rsvpSaveErrorKey(error)), t("toastSaveRsvps"));
-    } finally {
-      await onSaved();
-      setPending(null);
-    }
-  }
-
-  return (
-    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
-      <span className="min-w-0 flex-1 basis-40">
-        <span className="block text-sm wrap-anywhere">{item.name}</span>
-        <span className="block text-muted-foreground text-xs tabular-nums">
-          {rsvpWhen(item, language)}
-        </span>
-        {item.locked && (
-          <span className="block text-muted-foreground text-xs">{t("rsvpClosed")}</span>
-        )}
-      </span>
-      <Select
-        value={pending ?? item.answer ?? ""}
-        onValueChange={answer}
-        disabled={item.locked || pending !== null}
-      >
-        <SelectTrigger size="sm" className="w-40" aria-label={`${person}: ${item.name}`}>
-          <SelectValue placeholder={t("rsvpUnanswered")} />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="yes">{t("rsvpYes")}</SelectItem>
-          <SelectItem value="no">{t("rsvpNo")}</SelectItem>
-          <SelectItem value="unsure">{t("rsvpUnsure")}</SelectItem>
-        </SelectContent>
-      </Select>
-    </li>
+    <StatusBadge
+      tone={tone}
+      icon={<Icon aria-hidden="true" weight={state === "unanswered" ? "regular" : "fill"} />}
+      className={count === undefined ? undefined : "whitespace-nowrap"}
+    >
+      {t(label)}
+      {count !== undefined && <strong className="font-semibold">{count}</strong>}
+    </StatusBadge>
   );
 }

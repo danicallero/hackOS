@@ -71,7 +71,6 @@ export const AUDIT_ACTIONS = {
   manual_time_log: "auditEventManualTimeLog",
   manual_update: "auditEventManualUpdate",
   "meal_plan.updated": "auditEventMealPlanUpdated",
-  "sponsor_rsvps.dietary_read": "auditEventSponsorDietaryRead",
   member_add: "auditEventMemberAdd",
   member_added: "auditEventMemberAdd",
   member_remove: "auditEventMemberRemove",
