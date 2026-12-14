@@ -340,6 +340,14 @@ export interface PublicScheduleItem {
   owners?: ScheduleOwner[];
   /** Users speaking at the activity, in display order. */
   speakers?: ScheduleSpeaker[];
+  /** Speakers without an account, by name (H69). */
+  guestSpeakers?: string[];
+  /** Staff-only (H68): whether a company can claim the item, and which did. */
+  sponsorSlot?: boolean;
+  sponsorReference?: boolean;
+  claimedBy?: { id: number; name: string } | null;
+  /** H68: the company activity placed here; absent when the feed does not say. */
+  sponsorActivityId?: number | null;
   /** Companies linked to the activity (only visible ones for non-staff). */
   enterprises?: ScheduleEnterprise[];
   /** Language `title`/`description` are authored in — every viewer resolves their own display text: preferred language, else English, else this. */
@@ -385,6 +393,12 @@ export interface ScheduleInput {
   titleLanguage?: Language;
   /** Create the item already asking attendance to these kinds. */
   rsvp?: { enabled: boolean; kinds: RsvpKind[]; roleIds?: number[] };
+  /** Speakers without an account, by name (H69). */
+  guestSpeakers?: string[];
+  /** H68: a company can claim the item. */
+  sponsorSlot?: boolean;
+  /** H68: shown to companies in the slot agenda as context. */
+  sponsorReference?: boolean;
 }
 
 export type { ScheduleTranslations } from "@hackos/shared/schedule-form";

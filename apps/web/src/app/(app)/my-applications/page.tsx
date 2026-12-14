@@ -118,7 +118,6 @@ export default function MyApplicationsPage() {
 
       <SectionCard
         title={t("myResponses")}
-        state={<span className="type-meta tabular-nums">{responses.length}</span>}
         bodyClassName={responses.length === 0 && !responsesError ? "p-0" : "space-y-2"}
       >
         {responsesError ? (
@@ -179,7 +178,6 @@ export default function MyApplicationsPage() {
 
       <SectionCard
         title={t("allApplications")}
-        state={<span className="type-meta tabular-nums">{formCount}</span>}
         bodyClassName={formCount === 0 && !formsError ? "p-0" : "space-y-2"}
       >
         {formsError ? (

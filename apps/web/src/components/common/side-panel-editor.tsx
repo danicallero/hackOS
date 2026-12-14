@@ -1,6 +1,8 @@
 "use client";
 
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
+import { IconButton } from "@/components/common/icon-button";
 import {
   Sheet,
   SheetContent,
@@ -21,6 +23,11 @@ export function SidePanelEditor({
   open,
   onOpenChange,
   onCloseAutoFocus,
+  onEscapeKeyDown,
+  onBack,
+  backLabel,
+  bodyRef,
+  openHeader = false,
   trigger,
   title,
   description,
@@ -33,6 +40,13 @@ export function SidePanelEditor({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   onCloseAutoFocus?: React.ComponentProps<typeof SheetContent>["onCloseAutoFocus"];
+  onEscapeKeyDown?: React.ComponentProps<typeof SheetContent>["onEscapeKeyDown"];
+  /** Set while the body shows a subview of the record: a back control leads the header. */
+  onBack?: () => void;
+  backLabel?: string;
+  bodyRef?: React.Ref<HTMLDivElement>;
+  /** The app creator's header: the icon in a circle and no rule under the title. */
+  openHeader?: boolean;
   trigger?: React.ReactNode;
   title: string;
   description?: string;
@@ -53,6 +67,7 @@ export function SidePanelEditor({
       <SheetContent
         side="right"
         onCloseAutoFocus={onCloseAutoFocus}
+        onEscapeKeyDown={onEscapeKeyDown}
         className={cn(
           "gap-0 p-0",
           size === "wide" && "sm:w-[min(var(--editor-width-wide),calc(100vw-1.5rem))]",
@@ -60,15 +75,29 @@ export function SidePanelEditor({
           className,
         )}
       >
-        <SheetHeader className="shrink-0 border-b px-5 py-4 pr-12">
+        <SheetHeader className={cn("shrink-0 px-5 py-4 pr-12", openHeader ? "pb-0" : "border-b")}>
           {/* The sheet's own semibold would override the display weight of section titles. */}
           <SheetTitle className="type-section-title heading-row flex items-center gap-2 font-(weight:--font-weight-section-title)">
-            {Icon && <Icon className="size-4 shrink-0 text-muted-foreground" />}
+            {onBack && (
+              <IconButton label={backLabel ?? ""} size="icon-sm" variant="ghost" onClick={onBack}>
+                <ArrowLeftIcon className="size-4" />
+              </IconButton>
+            )}
+            {Icon &&
+              (openHeader ? (
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted">
+                  <Icon className="size-5" />
+                </span>
+              ) : (
+                <Icon className="size-4 shrink-0 text-muted-foreground" />
+              ))}
             <span className="heading-label min-w-0 break-words">{title}</span>
           </SheetTitle>
           {description && <SheetDescription>{description}</SheetDescription>}
         </SheetHeader>
-        <div className="min-h-0 flex-1 overscroll-contain overflow-y-auto p-5">{children}</div>
+        <div ref={bodyRef} className="min-h-0 flex-1 overscroll-contain overflow-y-auto p-5">
+          {children}
+        </div>
         {footer && (
           <SheetFooter className="shrink-0 border-t px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] flex-row flex-wrap items-center justify-end">
             {footer}

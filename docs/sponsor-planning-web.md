@@ -9,7 +9,15 @@ challenge shows its title, a description excerpt, its prizes, its publication
 state and one next action (description, public criteria, a prize, the judging
 panel, then publishing), linking to the editor tab that resolves it.
 Merchandising sits beside the challenges (below them on narrow screens) as
-compact rows with their location.
+compact rows with their location. Each column's "add" or next-step action is a
+link button under the content it completes.
+
+**Profile** groups the form in headed rows and keeps unsaved edits while
+switching tabs. Each logo variant has its own preview with upload, removal
+(both immediate) and an optional URL field saved with the form. **Members**
+lists everyone who judges the company, the same for staff and representatives:
+members, plus outside judges marked **External**. Only staff add or remove
+members; representatives remove outside judges only. **Tags** is staff-only.
 
 The summary appears for sponsor managers and representatives. Representatives
 load challenges through `GET /api/challenges/mine`, managers through

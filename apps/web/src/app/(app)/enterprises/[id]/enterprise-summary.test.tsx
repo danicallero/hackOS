@@ -67,7 +67,12 @@ describe("company summary (H73)", () => {
     results.set("challenges", { data: [challenge()], error: null });
     results.set("merch", { data: [], error: null });
     await render();
-    expect(links()).toEqual(["/challenges/3", "/challenges/3", "/sponsor-merch"]);
+    expect(links()).toEqual([
+      "/challenges/3",
+      "/challenges/3",
+      "/sponsor-logistics?tab=challenges",
+      "/sponsor-logistics?tab=merch",
+    ]);
     expect(node.textContent).toContain("nextActionChallengeDescription");
     expect(node.textContent).toContain("challengeState_draft");
     expect(node.textContent).toContain("merchEmpty");
@@ -99,6 +104,13 @@ describe("company summary (H73)", () => {
     expect(node.textContent).toContain("Stickers");
     expect(node.textContent).toContain("merchStand");
     expect(node.textContent).toContain("summaryManageMerch");
+  });
+
+  it("links a manager to the organisation's pages, filtered by the company", async () => {
+    results.set("challenges", { data: [], error: null });
+    results.set("merch", { data: [], error: null });
+    await render(true);
+    expect(links()).toEqual(["/challenges?company=7", "/sponsor-merch"]);
   });
 
   it.each([

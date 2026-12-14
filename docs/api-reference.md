@@ -48,7 +48,7 @@ Each domain is a directory under `apps/api/src/modules/<domain>/` exporting
 registerModules(app)
 ├─ applications    (H11-H15, H27)
 ├─ certificates    (#1083 attendance certificates)
-├─ challenges      (H44)
+├─ challenges      (H44, H74)
 ├─ diary           (#935)
 ├─ directory       (#934)
 ├─ event           (H45, H47)
@@ -408,12 +408,18 @@ available present helpers (with admin-set opening hours for new requests), singl
 `/api/helpdesk`. Full detail: [`help-desk.md`](./help-desk.md); client
 contract: [`help-desk-contract.md`](./help-desk-contract.md).
 
-### challenges (H44)
+### challenges (H44, H74)
 Sponsor-owned challenge templates bound to an enterprise: draft/published
 status, hidden/visible visibility, a scheduled `available_from` reveal,
 immutable version snapshots on edit, and winners. Admins control publication;
 sponsor reps (via a `sponsors` row on their enterprise, not necessarily an
 explicit capability) edit their own challenge's content and judging panel.
+`GET /api/challenges/:id/versions` lists those snapshots to the challenge owner
+or staff with challenge edit access. `POST /api/challenges/:id/versions/:versionId/restore`
+restores one snapshot's editable content, creates another immutable version,
+and writes an audit entry in the same transaction. Visibility, reveal timing
+and mandatory participation stay as they are; the normal public-content and
+judging-panel locks still apply.
 
 ### queue (H29–H42)
 The judging queue state machine's common path is `waiting → called → in_room →
@@ -427,14 +433,14 @@ selection → default rooms) all
 live here. Every queue action writes exactly one history row and emits
 exactly one broadcast (`plan/07` invariant 5).
 
-Judges are **enterprise-scoped**, not room-scoped: `enterprise_judges`
-(`enterprise_id`, `user_id`) is the roster, and a judge on it reaches every
-challenge that enterprise authored and every room currently serving one of
-those challenges. Contextual queue guards resolve the chain
-`room → room_queue_groups → queue_groups.enterprise_id →
-enterprise_judges` rather than looking a judge up per room. The roster itself
-is managed on the enterprise (`/api/enterprises/:id/judges`, sponsors module);
-the queue module has no room-scoped judge routes.
+Judges are **enterprise-scoped**, not room-scoped. Every member of a company
+judges it (H46); `enterprise_judges` only holds outside judges. The view
+`enterprise_judge_links` (`enterprise_id`, `user_id`, `member`) is the union of
+both and the only thing that decides who judges: a judge reaches every
+challenge that enterprise authored and every room currently serving one.
+Contextual queue guards resolve the chain `room → room_queue_groups →
+queue_groups.enterprise_id → enterprise_judge_links`. People are managed on the
+enterprise (sponsors module); the queue module has no room-scoped judge routes.
 
 Text answers and private judging notes use short-lived, database-clock editing
 leases (`judging_field_leases`) scoped to the queue entry and field. The live
@@ -541,6 +547,11 @@ may send `participant` (stored as everyone), `sponsor` or `mentor` (the seeded r
 mobile request without the `X-HackOS-Role-Audiences` header reads an empty list as
 `participant` and those two roles under their old names.
 
+**Sponsor slots (H68, H69).** Items marked `sponsorSlot` can be claimed by a
+company, which places its activities in them; see
+[`sponsor-planning.md`](./sponsor-planning.md). Staff can list eligible companies and activities with `GET /api/schedule/:id/assignment-options` and assign or release a slot with `PUT /api/schedule/:id/assignment`; the latter bypasses company claim limits and is audited and idempotency-key protected. Speakers without an account are
+listed by name in `guestSpeakers`.
+
 **Speakers and companies (H44, H48; no dedicated story).** `schedule_speakers`
 (ordered by `position`, users) and `schedule_enterprises` (companies, no speaker
 needed) hang off an item (migration `0709`). Every schedule item shape —
@@ -604,21 +615,24 @@ narrower than `challenges`' judge-inclusive `challenge-directory` policy).
 
 **Sponsor planning visibility (H71):** `GET/PUT /api/sponsor-pages/:page` reads or updates per-edition trilingual instructions for `challenges` or `merch`, plus an independent `shared` switch. Sponsor managers alone can change these settings; writes preserve omitted fields and are audited transactionally. Both switches default off. No activity switch is exposed in this release.
 
-When the challenges page is shared, `GET /api/sponsor-challenges` and `GET /api/sponsor-challenges/:id` let sponsor representatives read other companies’ challenge titles, descriptions, criteria and prizes. The explicit projection excludes judging panels, evaluations and queue data; own-company and unknown ids return 404. The ordinary challenge routes retain their existing permissions. This portal view is authenticated and is never part of public feeds.
+When the challenges page is shared, `GET /api/sponsor-challenges` lets sponsor representatives read the titles, descriptions, prizes and notes of other companies’ challenges, unrevealed ones included. The explicit projection excludes criteria, judging panels, evaluations and queue data. `observations` is a note to the organisation: written on challenge create and `PATCH` (at most 5000 characters, also after the reveal), versioned and audited, and never part of public reads. Challenge lists carry `enterprise_id` beside `enterprise_name`. The ordinary challenge routes retain their existing permissions. This portal view is authenticated and is never part of public feeds.
 
-**Merchandising (H71, H72, H74):** `GET /api/sponsor-merch` returns the viewed edition’s companies available to the caller and their rows; sponsor representatives see their own companies, and, while merch is shared, other companies’ rows read-only. The `enterprises` response remains limited to companies the caller may write to, and row mutations still use the enterprise access policy. `sponsors:manage` sees all companies within fixture scope. An optional `location` filter accepts `totebag` or `stand`. Company-scoped `POST /api/enterprises/:enterpriseId/merch` and `PATCH/DELETE /api/enterprises/:enterpriseId/merch/:id` remain edition-guarded and audited transactionally; create uses `idempotencyGuard` so retries replay the original result. `PATCH` changes only the fields sent, so concurrent cell edits do not overwrite each other; `enterpriseId` moves a row and needs access to both companies. Companies are returned in sponsor order (priority, position, creation). `sponsor_merch_versions` retains the editor, action, and snapshot for every create, update and delete, including after the row is deleted. Account erasure detaches the editor. Instructions use `/api/sponsor-pages/merch`.
+**Merchandising (H71, H72, H74):** `GET /api/sponsor-merch` returns the viewed edition’s companies available to the caller and their rows; sponsor representatives see their own companies, and, while merch is shared, other companies’ rows read-only. The `enterprises` response remains limited to companies the caller may write to, and row mutations still use the enterprise access policy. `sponsors:manage` sees all companies within fixture scope. An optional `location` filter accepts `totebag` or `stand`. Company-scoped `POST /api/enterprises/:enterpriseId/merch` and `PATCH/DELETE /api/enterprises/:enterpriseId/merch/:id` remain edition-guarded and audited transactionally; create uses `idempotencyGuard` so retries replay the original result. `PATCH` changes only the fields sent, so concurrent cell edits do not overwrite each other; `enterpriseId` moves a row and needs access to both companies. Companies are returned in sponsor order (priority, position, creation). `sponsor_merch_versions` retains the editor, action, and snapshot for every create, update and delete, including after the row is deleted. `GET /api/sponsor-merch/versions` lists the caller's company history, supports pagination and optional enterprise/item filters, and `POST /api/enterprises/:enterpriseId/merch/:id/versions/:versionId/restore` restores one record under the same id when it was deleted, adding a new version and transactional audit entry. Account erasure detaches the editor. Instructions use `/api/sponsor-pages/merch`.
 
-Also owns the **judge roster** (`/api/enterprises/:id/judges`,
-`/api/enterprises/:id/judge-candidates`): an enterprise's `enterprise_judges`
-rows, managed by a `queue:admin`/`sponsors:manage` administrator or the
-enterprise's own representatives (the `enterprise-judge-manage` contextual
-policy) and never by the roster judges themselves. The candidate pool is
-deliberately every account — enterprises may bring outside judges (searchable with
-`q`; optional `limit`/`offset` return a page plus `total`) — and adding
-one is silent: no invitation or consent step, the judge simply finds the
-judging workspace on their next login. Roster membership is what grants
-judging access to the enterprise's challenges and rooms (see `queue` above);
-it does **not** grant sponsor-portal/FAQ access.
+Also owns **who judges** (`/api/enterprises/:id/judges`,
+`/api/enterprises/:id/judge-candidates`). `GET /judges` returns every member plus
+the outside judges (`external: true`); `POST` and `DELETE` act on outside judges
+(`enterprise_judges`) only, managed by a `queue:admin`/`sponsors:manage`
+administrator or the company's own representatives (the
+`enterprise-judge-manage` contextual policy). The candidate pool is every account
+(searchable with `q`; optional `limit`/`offset` return a page plus `total`) and
+adding one is silent. Outside judges get **no** sponsor-portal/FAQ access.
+Adding or removing a member applies the judge role rules, audit and realtime
+events in the same way; removing one also drops any outside entry, so they stop
+judging. The company's Members tab shows this single list: `sponsors:manage`
+adds and removes members, representatives remove outside judges only.
+`GET /api/enterprises/:id/members` is also readable by the company's own
+representatives.
 
 ### event (H45, H47)
 The `event_config` singleton: event identity/tagline, the public countdown

@@ -85,10 +85,6 @@ RSVPs offered to each.
   each cell names its state with a glyph and words, and a dash means the person
   is not asked. On narrow screens the name column stays put and the activities
   scroll sideways, so people remain comparable.
-- **Layout:** one sheet, members by activity in time order with a totals row;
-  each cell names its state with a glyph and words, and a dash means the person
-  is not asked. On narrow screens the name column stays put and the activities
-  scroll sideways, so the comparison between people survives.
 
 ## Counts
 

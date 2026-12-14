@@ -169,8 +169,8 @@ and shows only the person celebration for a combined result.
 | `POST /api/me/diary/scan` | authenticated + event access, `diary-scan` rate limit, `Idempotency-Key` |
 | `PATCH /api/me/diary/:entryId` | owner + event access, `Idempotency-Key` |
 | `DELETE /api/me/diary/:entryId` | owner + event access, `Idempotency-Key` |
-| `GET /api/enterprises/:id/stand-tags` | enterprise access: that company's sponsor reps or `sponsors:manage` |
-| `GET /api/enterprises/:id/stand-tags/:tagId/qr.svg` | enterprise access |
+| `GET /api/enterprises/:id/stand-tags` | `sponsors:manage` |
+| `GET /api/enterprises/:id/stand-tags/:tagId/qr.svg` | `sponsors:manage` |
 | `POST /api/enterprises/:id/stand-tags` | `sponsors:manage`, `Idempotency-Key`, audited |
 | `PATCH /api/enterprises/:id/stand-tags/:tagId` | `sponsors:manage`, `Idempotency-Key`, audited |
 | `DELETE /api/enterprises/:id/stand-tags/:tagId` | `sponsors:manage`, `Idempotency-Key`, audited |
@@ -180,11 +180,9 @@ and shows only the person celebration for a combined result.
 | `GET /api/enterprises/stands/codes.csv` | `sponsors:manage`, audited |
 | `GET /api/enterprises/stands/qr.zip` | `sponsors:manage`, audited |
 
-Staff (`sponsors:manage`) define every company's tags. A company's own
-sponsor reps can read its tags and download its QR SVGs through the same
-`enterprise-access` policy as the enterprise profile (`sponsors/access.ts`;
-another company answers 403), but they cannot add, label or remove tags, nor
-turn scanning on. Every write is audited with its actor: `stand_tag.added`
+Company tags are staff-only (`sponsors:manage`): a company's own sponsor reps
+cannot read them, download their QR SVGs, add, label or remove them, nor turn
+scanning on. Every write is audited with its actor: `stand_tag.added`
 (kind and label), `stand_tag.labelled` (before/after),
 `stand_tag.removed`.
 
@@ -301,15 +299,15 @@ collected ones as a nudge to scan them; tag codes are never
 included.
 
 The enterprise page has a Tags tab (`stand-tags-card.tsx`, `?tab=stand`) for
-staff with `sponsors:manage` and for the company's own sponsor reps (the page
-only loads for their own enterprise). Each tag shows its kind, optional label,
-full code with a copy button, creation date and, for QR codes, a preview of
-the tag link with a download of the API's printable SVG. Reps only see them.
+staff with `sponsors:manage`; representatives neither see it nor can read the
+tags through the API. Each tag shows its kind, optional label, full code with a
+copy button, creation date and, for QR codes, a preview of the tag link with a
+download of the API's printable SVG.
 Staff link an NFC tag or wristband by serial number (separators stripped,
 uppercased; a malformed code, a wristband that is a badge or a tag of another
 company shows an inline error), add a QR code, edit a tag's label and remove
 a tag after confirmation. While the company is not scannable the tab says
-attendees cannot collect it yet; staff also get "Turn on scanning" there.
+attendees cannot collect it yet and offers "Turn on scanning".
 
 ### Company tags (staff)
 

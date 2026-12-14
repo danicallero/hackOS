@@ -1,14 +1,15 @@
 "use client";
 
+import { UserCheckIcon } from "@phosphor-icons/react/dist/csr/UserCheck";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
-import { RsvpAudienceSelect } from "@/components/common/rsvp-audience-select";
+import { FieldError, RowGroup, SwitchRow } from "@/components/common/form-rows";
+import { RsvpAudienceRows } from "@/components/common/rsvp-audience-select";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useRsvpSettings } from "@/hooks/use-rsvp-settings";
 import { fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
@@ -24,6 +25,7 @@ import {
 
 /** What the host needs to fold the RSVP settings into its own Save. */
 export interface RsvpSaveController {
+  enabled: boolean;
   dirty: boolean;
   invalid: boolean;
   /** Persists the draft; rejects when the request fails. */
@@ -84,6 +86,7 @@ function SettingsForm({
 
   useEffect(() => {
     onControllerRef.current({
+      enabled: draft.enabled,
       dirty: changed,
       invalid: Boolean(invalid),
       save: async () => {
@@ -98,79 +101,75 @@ function SettingsForm({
 
   return (
     <div className="min-w-0 space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <Label htmlFor={`${baseId}-enabled`}>{t("rsvpEnabled")}</Label>
-        <Switch
+      <RowGroup>
+        <SwitchRow
           id={`${baseId}-enabled`}
+          icon={UserCheckIcon}
+          label={t("rsvpEnabled")}
           checked={draft.enabled}
           onCheckedChange={(enabled) => patch({ enabled })}
         />
-      </div>
+        {draft.enabled && (
+          <RsvpAudienceRows
+            id={`${baseId}-audience`}
+            value={draft.roleIds}
+            onChange={(roleIds) => patch({ roleIds })}
+          />
+        )}
+      </RowGroup>
+      {draft.enabled && settings.isMeal && (
+        <p className="px-4 text-muted-foreground text-xs">{t("rsvpMealsNoParticipants")}</p>
+      )}
+      {invalid && <FieldError>{t(invalid)}</FieldError>}
 
       {draft.enabled && (
-        <>
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">{t("rsvpAudience")}</legend>
-            <RsvpAudienceSelect
-              id={`${baseId}-audience`}
-              value={draft.roleIds}
-              onChange={(roleIds) => patch({ roleIds })}
-              inDialog
-            />
-            {settings.isMeal && (
-              <p className="text-muted-foreground text-xs">{t("rsvpMealsNoParticipants")}</p>
-            )}
-          </fieldset>
-
-          <Collapsible>
-            <CollapsibleTrigger asChild>
-              <Button type="button" variant="ghost" size="sm" className="-ml-2">
-                {t("rsvpCustomize")}
-              </Button>
-            </CollapsibleTrigger>
-            <CollapsibleContent className="space-y-5 pt-3">
-              <div className="grid items-start gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor={`${baseId}-date`}>{t("rsvpDate")}</Label>
-                  <DateTimeInput
-                    id={`${baseId}-date`}
-                    value={draft.rsvpDate}
-                    onChange={(rsvpDate) => patch({ rsvpDate })}
-                    nullOption={{ label: t("rsvpUseScheduleDate") }}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor={`${baseId}-closes`}>{t("rsvpClosesAt")}</Label>
-                  <DateTimeInput
-                    id={`${baseId}-closes`}
-                    value={draft.closesAt}
-                    onChange={(closesAt) => patch({ closesAt })}
-                    nullOption={{ label: t("rsvpUseDefaultClose") }}
-                  />
-                </div>
+        <Collapsible>
+          <CollapsibleTrigger asChild>
+            <Button type="button" variant="ghost" size="sm" className="-ml-2">
+              {t("rsvpCustomize")}
+            </Button>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="space-y-5 pt-3">
+            <div className="grid items-start gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor={`${baseId}-date`}>{t("rsvpDate")}</Label>
+                <DateTimeInput
+                  id={`${baseId}-date`}
+                  value={draft.rsvpDate}
+                  onChange={(rsvpDate) => patch({ rsvpDate })}
+                  nullOption={{ label: t("rsvpUseScheduleDate") }}
+                />
               </div>
+              <div className="space-y-2">
+                <Label htmlFor={`${baseId}-closes`}>{t("rsvpClosesAt")}</Label>
+                <DateTimeInput
+                  id={`${baseId}-closes`}
+                  value={draft.closesAt}
+                  onChange={(closesAt) => patch({ closesAt })}
+                  nullOption={{ label: t("rsvpUseDefaultClose") }}
+                />
+              </div>
+            </div>
 
-              <LocalizedFields
-                baseId={baseId}
-                label={t("rsvpName")}
-                values={draft.nameI18n}
-                placeholder={settings.defaults.name}
-                onChange={(nameI18n) => patch({ nameI18n })}
-              />
-              <LocalizedFields
-                baseId={`${baseId}-d`}
-                label={t("rsvpDescription")}
-                values={draft.descriptionI18n}
-                placeholder={settings.defaults.description ?? ""}
-                multiline
-                onChange={(descriptionI18n) => patch({ descriptionI18n })}
-              />
-            </CollapsibleContent>
-          </Collapsible>
-        </>
+            <LocalizedFields
+              baseId={baseId}
+              label={t("rsvpName")}
+              values={draft.nameI18n}
+              placeholder={settings.defaults.name}
+              onChange={(nameI18n) => patch({ nameI18n })}
+            />
+            <LocalizedFields
+              baseId={`${baseId}-d`}
+              label={t("rsvpDescription")}
+              values={draft.descriptionI18n}
+              placeholder={settings.defaults.description ?? ""}
+              multiline
+              onChange={(descriptionI18n) => patch({ descriptionI18n })}
+            />
+          </CollapsibleContent>
+        </Collapsible>
       )}
 
-      {invalid && <p className="text-destructive text-sm">{t(invalid)}</p>}
       {settings.counts && <RsvpCounts counts={settings.counts} />}
     </div>
   );

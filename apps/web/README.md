@@ -461,6 +461,7 @@ hand-roll tinted boxes), `ContextualError`,
 `AccessDenied`, `Spinner`, `SubmitButton`, `PasswordInput`,
 `QrCode`, `MultiSelect`, `TemplateFieldControl`, `FileUploadField`, `UserPicker`,
 `EntityCombobox`, `ActionGroup`, `IconButton`, `UserAvatar`,
+`SponsorSheet` (company planning sheets, `docs/sponsors.md`),
 `WritingLanguageMenu`.
 
 Trilingual writing fields use `WritingLanguageMenu` to select one locale at a
@@ -553,6 +554,11 @@ selected criteria, not categories. Its visible-field picker is called Columns on
 desktop and Tags on mobile. Mobile entries keep the name as their drill-down
 title and render each selected remaining field as a labeled tag, using the same
 column selection as the table (including presence when authorized).
+
+`MarkdownField` is the editor for authored descriptions: a minimal format bar,
+a Write/Preview toggle rendering through `Markdown`, and the editing rules the
+mobile app uses (`@hackos/shared/markdown-edit`). One-line summaries of such text
+use `plainPreview` from the same module, never the raw Markdown.
 
 `SidePanelEditor` is the focused-record counterpart to `Modal`: it opens a
 right-side editor over the current workspace, with a fixed title/actions area

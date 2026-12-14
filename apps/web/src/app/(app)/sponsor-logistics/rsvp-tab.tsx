@@ -218,7 +218,7 @@ function Answer({ state, count }: { state: State; count?: number }) {
       className={count === undefined ? undefined : "whitespace-nowrap"}
     >
       {t(label)}
-      {count !== undefined && <strong className="font-semibold">{count}</strong>}
+      {count !== undefined && <strong className="font-semibold"> {count}</strong>}
     </StatusBadge>
   );
 }

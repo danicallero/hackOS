@@ -545,6 +545,15 @@ bounded unit to justify it. Never put a bordered card around every member or
 challenge inside another section. Names, preferences and mandatory flags are
 ordinary text, not status pills; reserve badges for meaningful changing state.
 
+**Counts beside titles.** A number earns its place only when it changes what
+the reader does: progress against a quota ("1 of 3"), pending items that need
+action (including tab and filter badges), or the size of a result while a
+search or filter is active. Never total the rows of a short list that is
+already on screen; the size of a paginated population that organizers track
+(registered people) stays under the page title. A count or state beside a section title goes in `SectionCard`'s
+`state`, which shares the title's baseline (`.heading-pair` in `globals.css`);
+do not build a second title-plus-count row.
+
 ### Authenticated navigation
 
 **Navigation explains the available work without becoming another dashboard.**
@@ -586,8 +595,8 @@ ordinary text, not status pills; reserve badges for meaningful changing state.
 
 ```tsx
 <SectionCard
-  title={t("roomQueues")}
-  state={<span className="type-meta tabular-nums">{rooms.length}</span>}
+  title={t("yourSlots")}
+  state={<span className="type-meta tabular-nums">{t("slotsClaimedCount", { held, limit })}</span>}
   action={<Button variant="outline">{t("viewAll")}</Button>}
 >
   {children}
@@ -638,6 +647,10 @@ may instead use `aside`, anchored to the trailing edge level with the title
 - **Descriptions are exceptional.** Add one only for a policy, risk,
   consequence, or unfamiliar state — never to restate the title or enumerate
   the content visible below.
+- **Page-wide settings sit behind a header gear.** A sharing switch,
+  instructions editor or similar setting that applies to the whole page is an
+  item of one gear menu before the primary action, never a row above the
+  content. Show the gear only to people who can change something in it.
 - **One primary action per scope.** Supporting work uses outline/ghost
   buttons; rare or exceptional actions live in a dropdown/overflow menu.
 - Destructive styling appears only on the destructive action and its
@@ -1847,10 +1860,20 @@ In the mobile editor, top to bottom:
 Every option row shows its current value, with "and N more" for lists, so the
 form can be reviewed without opening anything.
 
-The web editor keeps the same fields and rules in a side panel: title, times,
-type, location and description first; then audience, publication, scanning and
-Live Activity; speakers, companies, RSVP, notes and coordinators under "More
-options".
+The web editor is the same creator in a side panel, with its grouped cards, row
+symbols, round check rows and full-width Confirm in subviews, the header symbol in a
+circle with no rule under it
+(`components/common/form-rows.tsx`): title and language menu;
+starts and ends; location and description; then Options with type, audience,
+publishing, attendance, speakers and companies, sponsorship and staff
+information. Every row shows its current value. A row opens its subview in the
+same panel, with a back control, Done and Escape returning to that row; one Save
+on the main view persists everything. Sponsorship (normal item, slot, reference
+and the company that holds the slot) exists only on web. An invalid save shows
+the reason at its field or row, opens the group that holds it and focuses it,
+and closing with edits asks before discarding them. Publishing is Draft, Scheduled
+or Published in one click, with the date under Scheduled; the title and the
+description are written without a box.
 
 ### Wallet pass (H28)
 

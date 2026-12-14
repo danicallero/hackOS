@@ -104,7 +104,6 @@ export function SurfacesPreview() {
             <PageHeader
               headingLevel={2}
               title={t("users")}
-              state={<span className="type-meta tabular-nums">18</span>}
               primaryAction={
                 <Button onClick={() => setEditorOpen(true)}>{t("surfaceOpenEditor")}</Button>
               }

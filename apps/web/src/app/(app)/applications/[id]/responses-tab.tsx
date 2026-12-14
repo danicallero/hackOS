@@ -633,7 +633,7 @@ export function ResponsesTab({
               aria-live="polite"
               className="text-muted-foreground text-xs tabular-nums"
             >
-              {t("tableResultCount", { count: total })}
+              {filtersActive && t("tableResultCount", { count: total })}
             </span>
             {(workspace === "review" || workspace === "waitlist") && canDecide && counts && (
               <span className="text-muted-foreground text-xs">

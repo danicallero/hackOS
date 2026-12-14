@@ -558,7 +558,7 @@ export const WORKSPACES: Workspace[] = [
         subItems: [
           sub("sponsorMerch", "/sponsor-logistics?tab=merch", PackageIcon),
           sub("challenges", "/sponsor-logistics?tab=challenges", TrophyIcon),
-          sub("rsvpSectionTitle", "/sponsor-logistics?tab=rsvp", UserCheckIcon),
+          sub("rsvpOverviewTitle", "/sponsor-logistics?tab=rsvp", UserCheckIcon),
           sub("sponsorScheduleTab", "/sponsor-logistics?tab=schedule", CalendarDotsIcon),
         ],
       },
@@ -571,7 +571,7 @@ export const WORKSPACES: Workspace[] = [
       {
         // #935: which companies attendees can collect by scanning, and the
         // company tags (NFC tags or wristbands, QR codes) staff define for
-        // them. Staff only; reps see their company's tags on its Tags tab.
+        // them. Staff only (#935).
         title: "companyTags",
         href: "/company-tags",
         icon: StorefrontIcon,

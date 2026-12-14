@@ -124,9 +124,9 @@ export async function scannerSnapshot(actorId?: number) {
                 SELECT 1 FROM user_effective_capabilities uec WHERE uec.user_id = u.id
               ) AS has_capabilities,
               EXISTS (
-                SELECT 1 FROM enterprise_judges ej
-                  JOIN enterprises en ON en.id = ej.enterprise_id AND en.event_key = current_edition()
-                 WHERE ej.user_id = u.id
+                SELECT 1 FROM enterprise_judge_links j
+                  JOIN enterprises en ON en.id = j.enterprise_id AND en.event_key = current_edition()
+                 WHERE j.user_id = u.id
               ) AS is_enterprise_judge,
               EXISTS (
                 SELECT 1 FROM application_responses ar

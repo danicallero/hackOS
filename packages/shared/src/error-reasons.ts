@@ -55,6 +55,23 @@ export const ERROR_REASONS = {
   PROJECT_GITHUB_REQUIRED: "project_github_required",
   /** 400: a schedule audience names a role that is not an existing publicly visible role (H59). */
   SCHEDULE_AUDIENCE_ROLE_INVALID: "schedule_audience_role_invalid",
+  /** 404: the schedule item is not a slot a company can claim (H68). */
+  SPONSOR_SLOT_NOT_FOUND: "sponsor_slot_not_found",
+  /** 409: another company holds the slot, or a held one is being turned back (H68). */
+  SPONSOR_SLOT_TAKEN: "sponsor_slot_taken",
+  /** 409: the company already holds as many slots as it may (H68). */
+  SPONSOR_SLOT_LIMIT: "sponsor_slot_limit",
+  /** 403: the company does not hold the slot (H69). */
+  SPONSOR_SLOT_NOT_YOURS: "sponsor_slot_not_yours",
+  /** 403: a speaker account that does not belong to the company (H69). */
+  SPONSOR_SLOT_SPEAKER_OUTSIDE: "sponsor_slot_speaker_outside",
+  /** 400: a meal cannot be a sponsor slot (H68). */
+  SPONSOR_SLOT_MEAL: "sponsor_slot_meal",
+  SPONSOR_REFERENCE_SLOT: "sponsor_reference_slot",
+  /** 404: no such activity of this company (H69). */
+  SPONSOR_ACTIVITY_NOT_FOUND: "sponsor_activity_not_found",
+  /** 409: the activity is placed in a slot (H68). */
+  SPONSOR_ACTIVITY_PLACED: "sponsor_activity_placed",
   /** 400: an RSVP is asked of a role that is not an existing publicly visible one (H59). */
   RSVP_ROLE_INVALID: "rsvp_role_invalid",
   MENTOR_PROFILE_NOT_ELIGIBLE: "mentor_profile_not_eligible",
@@ -122,6 +139,10 @@ export const ERROR_REASONS = {
   DUPLICATE_MERGE_NEEDS_STAFF: "duplicate_merge_needs_staff",
   /** 409: a removal needs one accepted application, or both with the same DNI (H13). */
   DUPLICATE_REMOVAL_NOT_APPLICABLE: "duplicate_removal_not_applicable",
+  /** 409: the restored version has the same content as the record (H74). */
+  VERSION_MATCHES_CURRENT: "version_matches_current",
+  /** 403: a company cannot change the public content of a visible challenge (H44). */
+  CHALLENGE_VISIBLE_LOCKED: "challenge_visible_locked",
 } as const;
 
 export type ErrorReason = (typeof ERROR_REASONS)[keyof typeof ERROR_REASONS];

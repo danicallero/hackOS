@@ -121,12 +121,9 @@ async function assertCanViewPanel(
     `SELECT 1
        FROM challenges c
        JOIN sponsors author ON author.id = c.author
-       LEFT JOIN enterprise_judges ej
-              ON ej.enterprise_id = author.enterprise_id AND ej.user_id = $1
-       LEFT JOIN sponsors mine
-              ON mine.enterprise_id = author.enterprise_id AND mine.user_id = $1
-      WHERE (ej.user_id = $1 OR mine.user_id = $1)
-        AND c.id = $2 AND c.is_test_account = $3
+       JOIN enterprise_judge_links j
+         ON j.enterprise_id = author.enterprise_id AND j.user_id = $1
+      WHERE c.id = $2 AND c.is_test_account = $3
       LIMIT 1`,
     [userId, challengeId, fixtureMarker],
   );
@@ -186,11 +183,8 @@ export const requireChallengeListAccess: preHandlerHookHandler = async (request)
   const userId = await requireActiveChallengeUser(request.userId);
   if (await isChallengeAdmin(getRequestAuthorizationContext(request))) return;
   const relationship = await pool.query(
-    `SELECT 1 FROM sponsors s JOIN enterprises e ON e.id = s.enterprise_id
-      WHERE s.user_id = $1 AND e.event_key = current_edition()
-     UNION ALL
-     SELECT 1 FROM enterprise_judges ej JOIN enterprises e ON e.id = ej.enterprise_id
-      WHERE ej.user_id = $1 AND e.event_key = current_edition()
+    `SELECT 1 FROM enterprise_judge_links j JOIN enterprises e ON e.id = j.enterprise_id
+      WHERE j.user_id = $1 AND e.event_key = current_edition()
      LIMIT 1`,
     [userId],
   );

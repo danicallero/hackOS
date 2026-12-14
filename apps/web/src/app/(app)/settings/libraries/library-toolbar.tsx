@@ -68,7 +68,7 @@ export function LibraryToolbar({
         aria-live="polite"
         className="text-muted-foreground shrink-0 text-xs tabular-nums"
       >
-        {t("tableResultCount", { count })}
+        {search.trim() && t("tableResultCount", { count })}
       </span>
       {addLabel && onAdd && (
         <div className="ml-auto shrink-0">

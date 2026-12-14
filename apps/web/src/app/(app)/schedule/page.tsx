@@ -7,10 +7,10 @@
 import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
 import type { ActivityKind } from "@hackos/shared/activity-kinds";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { scheduleItemToTranslations } from "@hackos/shared/schedule-form";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
-import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
+import { HandshakeIcon } from "@phosphor-icons/react/dist/csr/Handshake";
+import { redirect } from "next/navigation";
 import { Fragment, useCallback, useMemo, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
@@ -18,7 +18,6 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { InsertRowDivider } from "@/components/common/insert-row-divider";
 import { ListToolbar } from "@/components/common/list-toolbar";
-import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { Button } from "@/components/ui/button";
@@ -37,33 +36,28 @@ import { useLocale } from "@/lib/i18n";
 import { scheduleResource } from "@/lib/list-resources";
 import { logisticsApi, type PublicScheduleItem, type ScheduleAudience } from "@/lib/logistics";
 import { peekServerState } from "@/lib/server-state";
-import { useCan } from "@/lib/session";
+import { useCan, useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { ActivityRow } from "./schedule-activity-row";
 import { ScheduleCalendar } from "./schedule-calendar";
-import {
-  ScheduleCreateModal,
-  ScheduleViewSwitch,
-  useScheduleView,
-} from "./schedule-calendar-controls";
+import { ScheduleCreateModal, useScheduleView } from "./schedule-calendar-controls";
 import { BulkSchedulePopover, MoveToDateModal, useScheduleFilters } from "./schedule-dialogs";
-import { ScheduleExportButton } from "./schedule-export-button";
+import { cleanScheduleForm, EMPTY_SCHEDULE_FORM } from "./schedule-form-modal";
+import { ScheduleHeader } from "./schedule-header";
+import { ScheduleItemEditors } from "./schedule-item-editors";
 import {
-  cleanScheduleForm,
-  EMPTY_SCHEDULE_FORM,
-  pendingOwnerToInput,
-  ScheduleFormModal,
-  scheduleDuplicateForm,
-  scheduleItemToForm,
-} from "./schedule-form-modal";
-import {
+  concurrentCounts,
   type DayGroup,
   draftWindowBetween,
   filterScheduleItems,
   groupByDay,
   type ScheduleDraft,
+  SPONSORSHIP_LABEL_KEYS,
+  SPONSORSHIP_STATES,
+  type SponsorshipState,
   scheduleDayKey,
   scheduleDayLabel,
+  sponsorshipStates,
   withDate,
 } from "./schedule-model";
 import { DayGroupHeaderRow, DraftActivityRow, NewDayDropzoneRow } from "./schedule-rows";
@@ -71,17 +65,31 @@ import {
   ColumnConfigPopover,
   type ColumnId,
   ColumnLabel,
+  measureSheetTop,
   REQUIRED_COLUMNS,
   ResizableHead,
+  sheetFrame,
   useScheduleTableConfig,
 } from "./schedule-table-config";
 import { useScheduleLoader } from "./use-schedule-loader";
 
 export default function SchedulePage() {
-  const { t, language } = useLocale();
+  const { t } = useLocale();
   const canEdit = useCan(CAPABILITIES.SCHEDULE_MANAGE);
   // schedule:manage implies read; read-only holders get the staff table.
   const canRead = useCan(CAPABILITIES.SCHEDULE_READ) || canEdit;
+  const { me } = useSessionContext();
+
+  if (!canRead) {
+    // H68: a company representative without the staff view books hours from Logistics.
+    if (me?.isSponsorRep) redirect("/sponsor-logistics?tab=schedule");
+    return <AccessDenied ask={t("manageSchedule")} />;
+  }
+  return <ManageSchedule canEdit={canEdit} />;
+}
+
+function ManageSchedule({ canEdit }: { canEdit: boolean }) {
+  const { t, language } = useLocale();
 
   // Stale-while-revalidate: a remount paints the last schedule at once.
   const [items, setItems] = useState<PublicScheduleItem[] | null>(
@@ -103,6 +111,8 @@ export default function SchedulePage() {
   const [audienceFilter, setAudienceFilter] = useState<Set<ScheduleAudience>>(new Set());
   const [everyoneFilter, setEveryoneFilter] = useState(false);
   const [kindFilter, setKindFilter] = useState<Set<ActivityKind>>(new Set());
+  const [sponsorFilter, setSponsorFilter] = useState<Set<SponsorshipState>>(new Set());
+  const [collapsedDays, setCollapsedDays] = useState<Set<string>>(new Set());
   const [liveWidths, setLiveWidths] = useState<Partial<Record<ColumnId, number>>>({});
   const columnWidths = useMemo(
     () => ({ ...tableConfig.widths, ...liveWidths }),
@@ -126,7 +136,7 @@ export default function SchedulePage() {
   );
 
   const load = useScheduleLoader({
-    canRead,
+    canRead: true,
     t,
     setItems,
     setError,
@@ -182,10 +192,16 @@ export default function SchedulePage() {
   const filtered = useMemo(
     () =>
       items
-        ? filterScheduleItems(items, { query, audienceFilter, everyoneFilter, kindFilter })
+        ? filterScheduleItems(items, { query, audienceFilter, everyoneFilter, kindFilter }).filter(
+            (item) =>
+              sponsorFilter.size === 0 ||
+              sponsorshipStates(item).some((state) => sponsorFilter.has(state)),
+          )
         : [],
-    [items, query, audienceFilter, everyoneFilter, kindFilter],
+    [items, query, audienceFilter, everyoneFilter, kindFilter, sponsorFilter],
   );
+  // Counted over the whole programme: a filtered-out item still runs at that time.
+  const concurrency = useMemo(() => concurrentCounts(items ?? []), [items]);
 
   const groups = useMemo(() => groupByDay(filtered, language), [filtered, language]);
   const visibleColumns = tableConfig.order.filter(
@@ -338,16 +354,39 @@ export default function SchedulePage() {
     },
   });
 
-  if (!canRead) return <AccessDenied ask={t("manageSchedule")} />;
+  const sponsorshipFilter = {
+    id: "sponsorship",
+    label: t("scheduleSponsorshipFilter"),
+    icon: HandshakeIcon,
+    type: "multiple" as const,
+    value: [...sponsorFilter],
+    onChange: (values: string[]) =>
+      setSponsorFilter(new Set(SPONSORSHIP_STATES.filter((state) => values.includes(state)))),
+    options: SPONSORSHIP_STATES.map((state) => ({
+      value: state,
+      label: t(SPONSORSHIP_LABEL_KEYS[state]),
+    })),
+  };
+
+  function openCreate() {
+    setCalendarRange(null);
+    setCreateOpen(true);
+  }
 
   const allSelected = filtered.length > 0 && filtered.every((item) => selectedIds.has(item.id));
 
   return (
     <PageLayout width="workspace">
-      <PageHeader title={t("manageSchedule")} />
+      <ScheduleHeader
+        view={view}
+        onViewChange={chooseView}
+        canEdit={canEdit}
+        onCreate={openCreate}
+        items={groups.flatMap((group) => group.items)}
+        config={tableConfig}
+      />
 
-      {/* Bottom padding keeps the floating New item button clear of the last rows (#1178). */}
-      <div className="space-y-4 pb-16">
+      <div className="space-y-4">
         <ListToolbar
           search={{
             id: "schedule-search",
@@ -355,8 +394,7 @@ export default function SchedulePage() {
             value: query,
             onValueChange: setQuery,
           }}
-          filters={filters}
-          stackActionsWhenNarrow
+          filters={[...filters, sponsorshipFilter]}
           actions={
             <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
               {canEdit && selectedIds.size > 0 && (
@@ -385,12 +423,9 @@ export default function SchedulePage() {
                   <BulkSchedulePopover disabled={busy} onApply={bulkSchedule} />
                 </>
               )}
-              <ScheduleViewSwitch view={view} onChange={chooseView} />
-              <ScheduleExportButton
-                items={groups.flatMap((group) => group.items)}
-                config={tableConfig}
-              />
-              <ColumnConfigPopover config={tableConfig} onChange={setTableConfig} />
+              {view === "list" && (
+                <ColumnConfigPopover config={tableConfig} onChange={setTableConfig} />
+              )}
             </div>
           }
         />
@@ -410,8 +445,9 @@ export default function SchedulePage() {
           />
         )}
         <div
+          ref={measureSheetTop}
           hidden={view === "calendar" && !error && items !== null}
-          className="table-scroll-cue overflow-hidden rounded-lg border"
+          {...sheetFrame(visibleColumns, columnWidths, canEdit ? 64 : 0)}
         >
           <DndContext
             sensors={rowDragSensors}
@@ -489,12 +525,21 @@ export default function SchedulePage() {
                         group={group}
                         colSpan={visibleColumns.length + 2}
                         droppable={canEdit}
+                        collapsed={collapsedDays.has(group.date)}
+                        onToggle={() =>
+                          setCollapsedDays((prev) => {
+                            const next = new Set(prev);
+                            if (!next.delete(group.date)) next.add(group.date);
+                            return next;
+                          })
+                        }
                       />
-                      {canEdit && renderInsertSlot(group, 0)}
-                      {group.items.map((item, index) => (
+                      {canEdit && !collapsedDays.has(group.date) && renderInsertSlot(group, 0)}
+                      {(collapsedDays.has(group.date) ? [] : group.items).map((item, index) => (
                         <Fragment key={item.id}>
                           <ActivityRow
                             item={item}
+                            concurrent={concurrency.get(item.id) ?? 1}
                             columns={visibleColumns}
                             canEdit={canEdit}
                             selected={selectedIds.has(item.id)}
@@ -567,61 +612,13 @@ export default function SchedulePage() {
         />
       )}
 
-      {editingItem && (
-        <ScheduleFormModal
-          open={Boolean(editingItem)}
-          onOpenChange={(open) => {
-            if (!open) setEditingItem(null);
-          }}
-          title={t("editScheduleItem")}
-          initial={scheduleItemToForm(editingItem, language)}
-          initialTranslations={scheduleItemToTranslations(editingItem, language)}
-          initialSpeakers={editingItem.speakers}
-          scheduleId={editingItem.id}
-          confirmTimeChange={editingItem.visibility === "shown"}
-          onSubmit={async (values) => {
-            const updated = await logisticsApi.updateSchedule(
-              editingItem.id,
-              cleanScheduleForm(values),
-            );
-            toast.success(t("scheduleItemUpdated"), { compactTitle: t("toastSaveActivity") });
-            setEditingItem(null);
-            // A full edit can move the item to a different day/audience, so
-            // a full reload (not a local patch) keeps grouping/filtering correct.
-            load();
-            return updated;
-          }}
-        />
-      )}
-
-      {duplicatingItem && (
-        <ScheduleFormModal
-          open={Boolean(duplicatingItem)}
-          onOpenChange={(open) => {
-            if (!open) setDuplicatingItem(null);
-          }}
-          title={t("duplicateScheduleItem")}
-          initial={scheduleDuplicateForm(duplicatingItem, language, t)}
-          initialSpeakers={duplicatingItem.speakers}
-          onSubmit={async (values, pendingOwners, rsvp) => {
-            const created = await logisticsApi.createSchedule({
-              ...cleanScheduleForm(values),
-              ...(rsvp ? { rsvp } : {}),
-            });
-            await Promise.all(
-              pendingOwners.map((owner) =>
-                logisticsApi.addScheduleOwner(created.id, pendingOwnerToInput(owner)),
-              ),
-            );
-            toast.success(t("scheduleItemDuplicated"), {
-              compactTitle: t("toastDuplicateActivity"),
-            });
-            setDuplicatingItem(null);
-            load();
-            return created;
-          }}
-        />
-      )}
+      <ScheduleItemEditors
+        editingItem={editingItem}
+        setEditingItem={setEditingItem}
+        duplicatingItem={duplicatingItem}
+        setDuplicatingItem={setDuplicatingItem}
+        onSaved={load}
+      />
 
       {deletingItem && (
         <AlertModal
@@ -637,24 +634,6 @@ export default function SchedulePage() {
           pending={busy}
           onConfirm={() => void remove(deletingItem)}
         />
-      )}
-
-      {canEdit && (
-        // Zero-height so it never lengthens the page: the button floats over
-        // the table's bottom-left corner and stays there while scrolling, so
-        // adding an item never means going back up to the header (H59).
-        <div className="pointer-events-none sticky bottom-[calc(1.5rem+var(--cookie-notice-inset,0px))] z-20 flex h-0 items-end justify-end">
-          <Button
-            className="pointer-events-auto shadow-floating"
-            onClick={() => {
-              setCalendarRange(null);
-              setCreateOpen(true);
-            }}
-          >
-            <PlusIcon aria-hidden="true" className="size-4" />
-            {t("newItem")}
-          </Button>
-        </div>
       )}
 
       {moveToDateItem && (

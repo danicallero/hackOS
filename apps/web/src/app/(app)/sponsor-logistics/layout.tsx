@@ -31,7 +31,7 @@ export default function SponsorLogisticsLayout({ children }: { children: React.R
   const views = [
     { tab: "merch", label: t("sponsorMerch"), icon: PackageIcon },
     { tab: "challenges", label: t("challenges"), icon: TrophyIcon },
-    { tab: "rsvp", label: t("rsvpSectionTitle"), icon: UserCheckIcon },
+    { tab: "rsvp", label: t("rsvpOverviewTitle"), icon: UserCheckIcon },
     { tab: "schedule", label: t("sponsorScheduleTab"), icon: CalendarDotsIcon },
   ];
 
@@ -48,7 +48,8 @@ export default function SponsorLogisticsLayout({ children }: { children: React.R
           nav={
             <SectionNavigation
               label={t("sponsorLogisticsSections")}
-              className="-m-1 flex-nowrap overflow-x-auto p-1 scrollbar-none"
+              // Four views must fit a phone without one hiding off the edge.
+              className="-m-1 flex-nowrap overflow-x-auto p-1 scrollbar-none max-sm:gap-0 max-sm:[&_a]:px-2.5 max-sm:[&_svg]:hidden"
               items={views.map((view) => ({
                 href: `/sponsor-logistics?tab=${view.tab}`,
                 label: view.label,

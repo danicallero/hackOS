@@ -438,6 +438,46 @@ describe("enterprise membership (M4)", () => {
     expect(after.json().members).toHaveLength(0);
   });
 
+  it("lets a company's own people see all its members, and nobody else (H43, H46)", async () => {
+    const a = await getApp();
+    const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
+    const entId = await makeEnterprise(admin, "PeersCo");
+    const otherId = await makeEnterprise(admin, "OtherCo");
+    const rep = await createUser();
+    const peer = await createUser();
+    const outsider = await createUser();
+    await linkSponsor(rep, entId);
+    await linkSponsor(peer, entId);
+    await linkSponsor(outsider, otherId);
+    const url = `/api/enterprises/${entId}/members`;
+
+    const list = await a.inject({ method: "GET", url, headers: asUser(rep) });
+    expect(list.statusCode).toBe(200);
+    const members = list.json().members;
+    expect(members.map((m: { userId: number }) => m.userId).sort()).toEqual([rep, peer].sort());
+    for (const member of members)
+      expect(Object.keys(member).sort()).toEqual(["email", "name", "surname", "userId"]);
+
+    for (const stranger of [outsider, await createUser()])
+      expect((await a.inject({ method: "GET", url, headers: asUser(stranger) })).statusCode).toBe(
+        403,
+      );
+
+    const add = await a.inject({
+      method: "POST",
+      url,
+      headers: asUser(rep),
+      payload: { userId: outsider },
+    });
+    expect(add.statusCode).toBe(403);
+    const remove = await a.inject({
+      method: "DELETE",
+      url: `${url}/${peer}`,
+      headers: asUser(rep),
+    });
+    expect(remove.statusCode).toBe(403);
+  });
+
   it("keeps a member row that authors challenges as an unlinked anchor when removed (H43)", async () => {
     const a = await getApp();
     const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);

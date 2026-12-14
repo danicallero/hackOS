@@ -66,9 +66,6 @@ describe("sponsor cross-company visibility (H71)", () => {
     const { app, rep, mine, theirs, get, put, merchItems } = await setup();
     const closed = async () => {
       expect((await get("/api/sponsor-challenges", rep)).statusCode).toBe(403);
-      expect((await get(`/api/sponsor-challenges/${theirs.challengeId}`, rep)).statusCode).toBe(
-        403,
-      );
     };
     await closed();
     expect(await merchItems()).toEqual(["Mine pins"]);
@@ -92,23 +89,29 @@ describe("sponsor cross-company visibility (H71)", () => {
     const list = await get("/api/sponsor-challenges", rep);
     expect(list.statusCode).toBe(200);
     expect(list.json().challenges.map((c: { id: number }) => c.id)).toEqual([theirs.challengeId]);
-    const detail = await get(`/api/sponsor-challenges/${theirs.challengeId}`, rep);
-    expect(detail.json()).toEqual({
-      id: theirs.challengeId,
-      enterpriseId: theirs.id,
-      enterpriseName: "Theirs",
-      title: { en: "Theirs challenge" },
-      title_i18n: null,
-      description: { en: "Build it" },
-      description_i18n: null,
-      criteria: { en: "Originality" },
-      criteria_i18n: null,
-      prizes: [{ name: "Theirs prize", link: "https://example.com/prize" }],
-    });
-    expect(list.json().challenges[0]).toEqual(detail.json());
+    expect(list.json().challenges).toEqual([
+      {
+        id: theirs.challengeId,
+        enterpriseId: theirs.id,
+        enterpriseName: "Theirs",
+        title: { en: "Theirs challenge" },
+        title_i18n: null,
+        description: { en: "Build it" },
+        description_i18n: null,
+        prizes: [{ name: "Theirs prize", link: "https://example.com/prize" }],
+        observations: "",
+      },
+    ]);
     expect(list.body).not.toContain("Secret rubric");
-    expect((await get(`/api/sponsor-challenges/${mine.challengeId}`, rep)).statusCode).toBe(404);
-    expect((await get("/api/sponsor-challenges/999999", rep)).statusCode).toBe(404);
+    expect(list.body).not.toContain("Originality");
+    // Companies plan against unrevealed challenges; participants and the public never see them (H45, H71).
+    const open = await app.inject({ method: "GET", url: "/api/public/challenges" });
+    expect(open.statusCode).toBe(200);
+    expect(open.json().items).toEqual([]);
+    const participant = await createUser();
+    expect((await get("/api/sponsor-challenges", participant)).statusCode).toBe(403);
+    expect((await get("/api/challenges", participant)).statusCode).toBe(403);
+    expect((await get(`/api/challenges/${theirs.challengeId}`, participant)).statusCode).toBe(403);
     expect((await get(`/api/challenges/${theirs.challengeId}`, rep)).statusCode).toBe(403);
 
     await put("merch", { shared: true });
@@ -129,14 +132,10 @@ describe("sponsor cross-company visibility (H71)", () => {
   });
 
   it("limits readers to sponsors and settings writes to sponsor managers", async () => {
-    const { rep, admin, theirs, get, put } = await setup();
+    const { rep, admin, get, put } = await setup();
     const outsider = await createUser();
     await put("challenges", { shared: true });
-    for (const url of [
-      "/api/sponsor-challenges",
-      `/api/sponsor-challenges/${theirs.challengeId}`,
-      "/api/sponsor-pages/challenges",
-    ]) {
+    for (const url of ["/api/sponsor-challenges", "/api/sponsor-pages/challenges"]) {
       expect((await get(url)).statusCode).toBe(401);
       expect((await get(url, outsider)).statusCode).toBe(403);
     }
@@ -172,7 +171,7 @@ describe("sponsor cross-company visibility (H71)", () => {
   });
 
   it("does not leak another edition's entries or settings", async () => {
-    const { app, rep, theirs, put } = await setup();
+    const { app, rep, put } = await setup();
     await put("challenges", { shared: true });
     await put("merch", { shared: true });
     await pool.query(
@@ -194,6 +193,5 @@ describe("sponsor cross-company visibility (H71)", () => {
        VALUES ('future', 'challenges', true)`,
     );
     expect((await get("/api/sponsor-challenges")).json().challenges).toEqual([]);
-    expect((await get(`/api/sponsor-challenges/${theirs.challengeId}`)).statusCode).toBe(404);
   });
 });
