@@ -436,4 +436,79 @@ describe("sponsor slots and activities", () => {
     );
     expect(versions.rowCount).toBe(0);
   });
+
+  it("shows companies only public reference items and never lets one be a slot too", async () => {
+    const manager = await staff();
+    const acme = await company("Acme");
+    const lunch = await call(manager, "POST", "/api/schedule", {
+      title: "Lunch",
+      type: "meal",
+      visibility: "shown",
+      audiences: [],
+      sponsorReference: true,
+      ...window,
+    });
+    expect(lunch.statusCode).toBe(201);
+    await call(manager, "POST", "/api/schedule", {
+      title: "Draft",
+      type: "talk",
+      visibility: "hidden",
+      sponsorReference: true,
+      ...window,
+    });
+    await call(manager, "POST", "/api/schedule", {
+      title: "Plain",
+      type: "talk",
+      visibility: "shown",
+      audiences: [],
+      ...window,
+    });
+
+    const res = await call(acme.rep, "GET", `${acme.base}/slots`);
+    expect(res.json().references).toEqual([
+      expect.objectContaining({ id: lunch.json().id, title: "Lunch", type: "meal" }),
+    ]);
+
+    const both = await call(manager, "PATCH", `/api/schedule/${lunch.json().id}`, {
+      sponsorSlot: true,
+    });
+    expect(both.statusCode).toBe(400);
+  });
+
+  it("lets staff cap one company above or below the edition limit", async () => {
+    const manager = await staff();
+    const acme = await company("Acme");
+    const globex = await company("Globex");
+    const slots = [await slot(manager), await slot(manager)];
+
+    const capped = await call(
+      manager,
+      "PUT",
+      `/api/schedule/slot-settings/enterprises/${acme.id}`,
+      {
+        claimLimit: 2,
+      },
+    );
+    expect(capped.statusCode).toBe(200);
+    expect((await call(acme.rep, "GET", `${acme.base}/slots`)).json().claimLimit).toBe(2);
+    expect((await call(globex.rep, "GET", `${globex.base}/slots`)).json().claimLimit).toBe(1);
+    expect((await claim(acme, slots[0]!, await activity(acme))).statusCode).toBe(200);
+    expect((await claim(acme, slots[1]!, await activity(acme))).statusCode).toBe(200);
+
+    const listed = await call(manager, "GET", "/api/schedule/slot-settings/enterprises");
+    expect(listed.json().companies).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: acme.id, claimLimit: 2 })]),
+    );
+    await call(manager, "PUT", `/api/schedule/slot-settings/enterprises/${acme.id}`, {
+      claimLimit: null,
+    });
+    expect((await call(acme.rep, "GET", `${acme.base}/slots`)).json().claimLimit).toBe(1);
+    expect(
+      (
+        await call(globex.rep, "PUT", `/api/schedule/slot-settings/enterprises/${globex.id}`, {
+          claimLimit: 9,
+        })
+      ).statusCode,
+    ).toBe(403);
+  });
 });

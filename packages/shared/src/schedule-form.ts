@@ -35,6 +35,8 @@ export interface ScheduleInput {
   guestSpeakers?: string[];
   /** H68: a company can claim the item. */
   sponsorSlot?: boolean;
+  /** H68: shown to companies in the slot agenda as context. */
+  sponsorReference?: boolean;
   /** Language `title`/`description` are written in, when it isn't the editor's own (single-language entry). */
   titleLanguage?: Language;
 }
@@ -61,6 +63,7 @@ export interface ScheduleFormItem {
   notes?: string | null;
   guestSpeakers?: string[];
   sponsorSlot?: boolean;
+  sponsorReference?: boolean;
 }
 export function scheduleItemToForm(
   item: ScheduleFormItem,
@@ -89,6 +92,7 @@ export function scheduleItemToForm(
     notes: item.notes ?? null,
     ...(item.guestSpeakers ? { guestSpeakers: item.guestSpeakers } : {}),
     ...(item.sponsorSlot === undefined ? {} : { sponsorSlot: item.sponsorSlot }),
+    ...(item.sponsorReference === undefined ? {} : { sponsorReference: item.sponsorReference }),
   };
 }
 export function scheduleItemToTranslations(

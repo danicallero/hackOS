@@ -3,9 +3,11 @@
 import { resolveScheduleText } from "@hackos/shared/localized-text";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
-import type { SponsorSlot } from "@/lib/sponsor-slots";
+import type { SponsorReference, SponsorSlot } from "@/lib/sponsor-slots";
 import { cn } from "@/lib/utils";
 import { dayInstant, eventDay, minuteOfDay } from "../help-desk/schedule";
 import { scheduleDayLabel, scheduleTimeOfDay } from "./schedule-model";
@@ -19,40 +21,44 @@ interface Piece {
   end: number;
 }
 
-interface Column {
-  location: string | null;
-  showsLocation: boolean;
-  pieces: Piece[];
+interface Band {
+  reference: SponsorReference;
+  start: number;
+  end: number;
 }
 
-/** One column per place; slots that still overlap in a place get an extra column. */
-function dayColumns(slots: SponsorSlot[], zone: string): Column[] {
-  const byPlace = Map.groupBy(slots, (slot) => slot.location);
-  return [...byPlace].flatMap(([location, placeSlots]) => {
-    const lanes: Piece[][] = [];
-    for (const slot of [...placeSlots].sort(
-      (a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt),
-    )) {
-      const start = minuteOfDay(slot.startsAt, zone);
-      const rawEnd = minuteOfDay(slot.endsAt, zone);
-      const piece = { slot, start, end: rawEnd > start ? rawEnd : DAY_END };
-      const lane = lanes.find((pieces) => (pieces.at(-1)?.end ?? 0) <= start);
-      if (lane) lane.push(piece);
-      else lanes.push([piece]);
-    }
-    return lanes.map((pieces, index) => ({ location, showsLocation: index === 0, pieces }));
-  });
+const endMinute = (start: number, endsAt: string, zone: string) => {
+  const end = minuteOfDay(endsAt, zone);
+  return end > start ? end : DAY_END;
+};
+
+/**
+ * Slots that overlap in time never share a place, whether or not the place is
+ * decided yet, so each concurrent slot gets its own column.
+ */
+function dayLanes(slots: SponsorSlot[], zone: string): Piece[][] {
+  const lanes: Piece[][] = [];
+  for (const slot of slots) {
+    const start = minuteOfDay(slot.startsAt, zone);
+    const piece = { slot, start, end: endMinute(start, slot.endsAt, zone) };
+    const lane = lanes.find((pieces) => (pieces.at(-1)?.end ?? 0) <= start);
+    if (lane) lane.push(piece);
+    else lanes.push([piece]);
+  }
+  return lanes;
 }
 
-/** H68: the edition's slots as a day agenda, a column per place and time running down; free ones can be claimed. */
+/** H68: the edition's slots as a day agenda, time running down; free ones can be claimed. */
 export function SponsorSlotTimeline({
   slots,
+  references,
   enterpriseId,
   canClaim,
   claiming,
   onClaim,
 }: {
   slots: SponsorSlot[];
+  references: SponsorReference[];
   enterpriseId: number;
   canClaim: boolean;
   claiming: number | null;
@@ -61,20 +67,37 @@ export function SponsorSlotTimeline({
   const { t, language } = useLocale();
   const zone = useEventTimeZone();
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [onlyFree, setOnlyFree] = useState(false);
 
-  const days = Map.groupBy(
-    [...slots].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)),
-    (slot) => eventDay(slot.startsAt, zone),
-  );
-  const selected = slots.find((slot) => slot.id === selectedId && !slot.claimedBy);
+  const free = slots.filter((slot) => !slot.claimedBy);
+  const shown = onlyFree ? free : slots;
+  const byStart = (a: { startsAt: string }, b: { startsAt: string }) =>
+    Date.parse(a.startsAt) - Date.parse(b.startsAt);
+  const days = Map.groupBy([...shown].sort(byStart), (slot) => eventDay(slot.startsAt, zone));
+  const referencesByDay = Map.groupBy(references, (ref) => eventDay(ref.startsAt, zone));
+  const selected = free.find((slot) => slot.id === selectedId);
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="type-label tabular-nums">{t("slotsFreeCount", { count: free.length })}</p>
+        <div className="flex items-center gap-2">
+          <Label htmlFor="only-free-slots" className="font-normal">
+            {t("slotsOnlyFree")}
+          </Label>
+          <Switch id="only-free-slots" checked={onlyFree} onCheckedChange={setOnlyFree} />
+        </div>
+      </div>
+
       {[...days].map(([day, daySlots]) => {
-        const columns = dayColumns(daySlots, zone);
-        const pieces = columns.flatMap((column) => column.pieces);
-        const firstHour = Math.floor(Math.min(...pieces.map((p) => p.start)) / 60);
-        const lastHour = Math.min(24, Math.ceil(Math.max(...pieces.map((p) => p.end)) / 60));
+        const lanes = dayLanes(daySlots, zone);
+        const bands: Band[] = (referencesByDay.get(day) ?? []).map((reference) => {
+          const start = minuteOfDay(reference.startsAt, zone);
+          return { reference, start, end: endMinute(start, reference.endsAt, zone) };
+        });
+        const spans = [...lanes.flat(), ...bands];
+        const firstHour = Math.floor(Math.min(...spans.map((p) => p.start)) / 60);
+        const lastHour = Math.min(24, Math.ceil(Math.max(...spans.map((p) => p.end)) / 60));
         const height = (lastHour - firstHour) * HOUR_PX;
         const hours = Array.from({ length: lastHour - firstHour + 1 }, (_, i) => firstHour + i);
         const top = (minute: number) => ((minute - firstHour * 60) / 60) * HOUR_PX;
@@ -85,22 +108,7 @@ export function SponsorSlotTimeline({
               {scheduleDayLabel(dayInstant(day, zone), language, zone)}
             </h3>
             <div className="overflow-x-auto pb-2">
-              <div
-                className="grid gap-x-2"
-                style={{
-                  gridTemplateColumns: `2.5rem repeat(${columns.length}, minmax(9rem, 1fr))`,
-                }}
-              >
-                <span />
-                {columns.map((column, index) => (
-                  <p
-                    // biome-ignore lint/suspicious/noArrayIndexKey: columns have no identity beyond their position
-                    key={index}
-                    className="type-meta text-muted-foreground truncate pb-1.5 font-medium"
-                  >
-                    {column.showsLocation ? column.location : ""}
-                  </p>
-                ))}
+              <div className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-2">
                 <div className="relative" style={{ height }}>
                   {hours.map((hour) => (
                     <span
@@ -112,33 +120,45 @@ export function SponsorSlotTimeline({
                     </span>
                   ))}
                 </div>
-                {columns.map((column, index) => (
+                <div className="rounded-control bg-muted relative" style={{ height }}>
+                  {hours.slice(1, -1).map((hour) => (
+                    <span
+                      key={hour}
+                      aria-hidden="true"
+                      className="bg-background pointer-events-none absolute inset-x-0 h-px"
+                      style={{ top: top(hour * 60) }}
+                    />
+                  ))}
                   <div
-                    // biome-ignore lint/suspicious/noArrayIndexKey: columns have no identity beyond their position
-                    key={index}
-                    className="rounded-control bg-muted relative"
-                    style={{ height }}
+                    className="absolute inset-1 grid gap-1"
+                    style={{ gridTemplateColumns: `repeat(${lanes.length}, minmax(9rem, 1fr))` }}
                   >
-                    {hours.slice(1, -1).map((hour) => (
-                      <span
-                        key={hour}
-                        aria-hidden="true"
-                        className="bg-background pointer-events-none absolute inset-x-0 h-px"
-                        style={{ top: top(hour * 60) }}
-                      />
-                    ))}
-                    {column.pieces.map(({ slot, start, end }) => (
-                      <SlotBlock
-                        key={slot.id}
-                        slot={slot}
-                        mine={slot.claimedBy?.id === enterpriseId}
-                        selected={slot.id === selectedId}
-                        style={{ top: top(start) + 2, height: ((end - start) / 60) * HOUR_PX - 4 }}
-                        onSelect={() => setSelectedId(slot.id === selectedId ? null : slot.id)}
-                      />
+                    {lanes.map((lane) => (
+                      <div key={lane[0]?.slot.id} className="relative">
+                        {lane.map(({ slot, start, end }) => (
+                          <SlotBlock
+                            key={slot.id}
+                            slot={slot}
+                            mine={slot.claimedBy?.id === enterpriseId}
+                            selected={slot.id === selectedId}
+                            style={{
+                              top: top(start),
+                              height: ((end - start) / 60) * HOUR_PX - 2,
+                            }}
+                            onSelect={() => setSelectedId(slot.id === selectedId ? null : slot.id)}
+                          />
+                        ))}
+                      </div>
                     ))}
                   </div>
-                ))}
+                  {bands.map(({ reference, start, end }) => (
+                    <ReferenceBand
+                      key={reference.id}
+                      reference={reference}
+                      style={{ top: top(start), height: ((end - start) / 60) * HOUR_PX }}
+                    />
+                  ))}
+                </div>
               </div>
             </div>
           </section>
@@ -163,7 +183,7 @@ export function SponsorSlotTimeline({
         </span>
       </div>
 
-      {!canClaim && slots.some((slot) => !slot.claimedBy) && (
+      {!canClaim && free.length > 0 && (
         <p className="text-muted-foreground text-sm">{t("slotLimitReached")}</p>
       )}
 
@@ -195,6 +215,32 @@ export function SponsorSlotTimeline({
   );
 }
 
+/** Context staff chose to show, such as a meal: it spans every lane and cannot be claimed. */
+function ReferenceBand({
+  reference,
+  style,
+}: {
+  reference: SponsorReference;
+  style: React.CSSProperties;
+}) {
+  const { language } = useLocale();
+  const time = `${scheduleTimeOfDay(reference.startsAt, language)}–${scheduleTimeOfDay(reference.endsAt, language)}`;
+  const title = resolveScheduleText(reference, language).title;
+  return (
+    <div
+      role="img"
+      aria-label={`${time}, ${title}`}
+      className="border-foreground/30 pointer-events-none absolute inset-x-0 border-y border-dashed bg-[repeating-linear-gradient(135deg,transparent_0_6px,color-mix(in_oklab,var(--foreground)_7%,transparent)_6px_7px)] px-3 py-1"
+      style={style}
+    >
+      <p className="text-muted-foreground text-xs font-medium tabular-nums">{time}</p>
+      <p className="bg-muted/80 inline-block max-w-full truncate rounded px-1 text-sm font-medium">
+        {title}
+      </p>
+    </div>
+  );
+}
+
 function SlotBlock({
   slot,
   mine,
@@ -219,9 +265,10 @@ function SlotBlock({
     <>
       <span className="block text-xs font-medium tabular-nums">{time}</span>
       {name && <span className="line-clamp-2 block text-sm wrap-anywhere">{name}</span>}
+      {slot.location && <span className="block truncate text-xs opacity-80">{slot.location}</span>}
     </>
   );
-  const shared = "absolute inset-x-1 overflow-hidden rounded px-2 py-1 text-left leading-tight";
+  const shared = "absolute inset-x-0 overflow-hidden rounded px-2 py-1 text-left leading-tight";
 
   if (slot.claimedBy) {
     return (

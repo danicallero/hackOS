@@ -148,6 +148,7 @@
   "apiError_sponsor_slot_not_yours": "A túa empresa non ten este oco.",
   "apiError_sponsor_slot_speaker_outside": "Os relatores con conta deben ser da túa empresa.",
   "apiError_sponsor_slot_meal": "Unha comida non pode ser un oco para patrocinadores.",
+  "apiError_sponsor_reference_slot": "Un oco para patrocinadores non pode ser tamén unha referencia.",
   "apiError_sponsor_activity_not_found": "Esta actividade xa non existe.",
   "apiError_sponsor_activity_placed": "A actividade está nun oco."
 }

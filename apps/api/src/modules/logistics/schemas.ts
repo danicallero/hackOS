@@ -375,6 +375,7 @@ export const publicActivitySchema = z.object({
   notes: z.string().nullable().optional(),
   visibility: z.enum(["shown", "hidden"]).optional(),
   sponsorSlot: z.boolean().optional(),
+  sponsorReference: z.boolean().optional(),
   claimedBy: z.object({ id: z.number(), name: z.string() }).nullable().optional(),
   speakers: z.array(scheduleSpeakerSchema),
   guestSpeakers: z.array(z.string()),
@@ -437,6 +438,12 @@ export const scheduleBody = z.object({
     .optional()
     .describe("Speakers without an account, by name (H69). Replaces the whole list."),
   sponsorSlot: z.boolean().optional().describe("Lets a company claim this item (H68)."),
+  sponsorReference: z
+    .boolean()
+    .optional()
+    .describe(
+      "Shows the item in the companies' slot agenda as context, such as a meal; it cannot also be a slot (H68).",
+    ),
   rsvp: z
     .object({
       enabled: z.boolean(),

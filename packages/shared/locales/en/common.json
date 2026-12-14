@@ -148,6 +148,7 @@
   "apiError_sponsor_slot_not_yours": "Your company does not hold this slot.",
   "apiError_sponsor_slot_speaker_outside": "Speakers with an account must belong to your company.",
   "apiError_sponsor_slot_meal": "A meal cannot be a sponsor slot.",
+  "apiError_sponsor_reference_slot": "A sponsor slot cannot also be a reference.",
   "apiError_sponsor_activity_not_found": "This activity no longer exists.",
   "apiError_sponsor_activity_placed": "The activity is in a slot."
 }

@@ -52,6 +52,54 @@ export async function getClaimLimit(db: PoolClient | typeof pool = pool): Promis
   return rows[0]?.claim_limit ?? DEFAULT_CLAIM_LIMIT;
 }
 
+/** The company's own cap when staff set one, otherwise the edition's. */
+export async function getEnterpriseClaimLimit(
+  db: PoolClient | typeof pool,
+  enterpriseId: number,
+): Promise<number> {
+  const { rows } = await db.query<{ slot_claim_limit: number | null }>(
+    `SELECT slot_claim_limit FROM enterprises WHERE id = $1`,
+    [enterpriseId],
+  );
+  return rows[0]?.slot_claim_limit ?? (await getClaimLimit(db));
+}
+
+export async function listCompanyClaimLimits() {
+  const { rows } = await pool.query<{ id: number; name: string; claimLimit: number | null }>(
+    `SELECT id, name, slot_claim_limit AS "claimLimit"
+       FROM enterprises WHERE event_key = current_edition() ORDER BY name, id`,
+  );
+  return { companies: rows };
+}
+
+export async function setCompanyClaimLimit(
+  actorId: number,
+  enterpriseId: number,
+  claimLimit: number | null,
+) {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query<{ slot_claim_limit: number | null }>(
+      `SELECT slot_claim_limit FROM enterprises
+        WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
+      [enterpriseId],
+    );
+    if (!rows[0]) throw new NotFoundError("Company not found", { id: enterpriseId });
+    await client.query(`UPDATE enterprises SET slot_claim_limit = $2 WHERE id = $1`, [
+      enterpriseId,
+      claimLimit,
+    ]);
+    await audit(client, {
+      actorId,
+      entityType: "enterprise",
+      entityId: enterpriseId,
+      action: "slot_claim_limit",
+      before: { claimLimit: rows[0].slot_claim_limit },
+      after: { claimLimit },
+    });
+    return { id: enterpriseId, claimLimit };
+  });
+}
+
 export async function setClaimLimit(actorId: number, claimLimit: number) {
   return withTransaction(async (client) => {
     const before = await getClaimLimit(client);
@@ -136,9 +184,31 @@ export async function listSlotsForEnterprise(enterpriseId: number) {
       ORDER BY name, u.id`,
     [enterpriseId],
   );
+  // Only public, live items: a company must never read a draft or an audience-restricted entry.
+  const { rows: referenceRows } = await pool.query(
+    `SELECT id, title, description, location, type, starts_at, ends_at, primary_language, title_i18n, description_i18n
+       FROM schedule
+      WHERE sponsor_reference AND event_key = current_edition()
+        AND visibility = 'shown'
+        AND (publish_at IS NULL OR publish_at <= now())
+        AND cardinality(audiences) = 0
+      ORDER BY starts_at, id`,
+  );
   return {
     representatives,
-    claimLimit: await getClaimLimit(),
+    claimLimit: await getEnterpriseClaimLimit(pool, enterpriseId),
+    references: referenceRows.map((row) => ({
+      id: Number(row.id),
+      title: String(row.title),
+      description: (row.description as string | null) ?? null,
+      type: (row.type as string | null) ?? null,
+      location: (row.location as string | null) ?? null,
+      startsAt: (row.starts_at as Date).toISOString(),
+      endsAt: (row.ends_at as Date).toISOString(),
+      primaryLanguage: row.primary_language,
+      titleI18n: row.title_i18n ?? {},
+      descriptionI18n: row.description_i18n ?? {},
+    })),
     slots: rows.map((row) => {
       const item = serialize(row);
       const slot = {
@@ -318,7 +388,7 @@ export async function claimSlot(
           WHERE claimed_enterprise_id = $1 AND event_key = current_edition()`,
         [enterpriseId],
       );
-      const limit = await getClaimLimit(client);
+      const limit = await getEnterpriseClaimLimit(client, enterpriseId);
       if ((rows[0]?.n ?? 0) >= limit)
         throw new ConflictError("Your company has no slots left to claim", {
           code: ERROR_REASONS.SPONSOR_SLOT_LIMIT,

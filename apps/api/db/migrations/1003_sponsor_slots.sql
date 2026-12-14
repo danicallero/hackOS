@@ -12,9 +12,18 @@ ALTER TABLE schedule
   -- DELTA(H69): speakers without an account are listed by name only.
   ADD COLUMN guest_speakers text[] NOT NULL DEFAULT '{}',
   ADD CONSTRAINT schedule_claim_requires_slot
-    CHECK (claimed_enterprise_id IS NULL OR sponsor_slot);
+    CHECK (claimed_enterprise_id IS NULL OR sponsor_slot),
+  -- DELTA(H68): an item staff pick to appear in the companies' slot agenda as
+  -- context (meals, ceremonies). It is never claimable.
+  ADD COLUMN sponsor_reference boolean NOT NULL DEFAULT false,
+  ADD CONSTRAINT schedule_reference_not_slot
+    CHECK (NOT (sponsor_reference AND sponsor_slot));
 
 CREATE INDEX schedule_claimed_enterprise_id_idx ON schedule (claimed_enterprise_id);
+
+-- DELTA(H68): optional per-company cap that replaces `claim_limit` for that company.
+ALTER TABLE enterprises
+  ADD COLUMN slot_claim_limit integer CHECK (slot_claim_limit IS NULL OR slot_claim_limit > 0);
 
 CREATE TABLE sponsor_slot_settings (
   event_key text PRIMARY KEY DEFAULT public.current_edition()

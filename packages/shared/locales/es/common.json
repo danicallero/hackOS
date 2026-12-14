@@ -148,6 +148,7 @@
   "apiError_sponsor_slot_not_yours": "Tu empresa no tiene este hueco.",
   "apiError_sponsor_slot_speaker_outside": "Los ponentes con cuenta deben ser de tu empresa.",
   "apiError_sponsor_slot_meal": "Una comida no puede ser un hueco para patrocinadores.",
+  "apiError_sponsor_reference_slot": "Un hueco para patrocinadores no puede ser también una referencia.",
   "apiError_sponsor_activity_not_found": "Esta actividad ya no existe.",
   "apiError_sponsor_activity_placed": "La actividad está en un hueco."
 }

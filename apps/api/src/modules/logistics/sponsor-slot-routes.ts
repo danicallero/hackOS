@@ -15,10 +15,12 @@ import {
   deleteActivity,
   getClaimLimit,
   listActivities,
+  listCompanyClaimLimits,
   listSlotsForEnterprise,
   placeInSlot,
   releaseSlot,
   setClaimLimit,
+  setCompanyClaimLimit,
   updateActivity,
 } from "./sponsor-slots.js";
 
@@ -26,6 +28,7 @@ const id = z.coerce.number().int().positive();
 const enterpriseParams = z.object({ id });
 const slotParams = z.object({ id, scheduleId: id });
 const activityParams = z.object({ id, activityId: id });
+const companyLimit = z.object({ claimLimit: z.number().int().min(1).max(50).nullable() });
 const slotSettings = z.object({ claimLimit: z.number().int().min(1).max(50) });
 
 /** Meals are scannable and everyone is entitled to them, which is the organisation's call. */
@@ -87,6 +90,36 @@ export function registerSponsorSlotRoutes(app: FastifyInstance): void {
     async (req) => setClaimLimit(actor(req.userId), req.body.claimLimit),
   );
 
+  typed.get(
+    "/api/schedule/slot-settings/enterprises",
+    {
+      ...manage,
+      preHandler: scheduleManage,
+      schema: {
+        summary: "List the companies' own slot claim limits",
+        description:
+          "Every company of the edition with the cap staff gave it, or null when it follows the edition limit (H68).",
+      },
+    },
+    async () => listCompanyClaimLimits(),
+  );
+
+  typed.put(
+    "/api/schedule/slot-settings/enterprises/:id",
+    {
+      ...manage,
+      preHandler: scheduleManage,
+      schema: {
+        params: enterpriseParams,
+        body: companyLimit,
+        summary: "Set one company's slot claim limit",
+        description:
+          "Replaces the edition limit for this company; null goes back to it. Lowering it keeps existing claims. Audited (H68).",
+      },
+    },
+    async (req) => setCompanyClaimLimit(actor(req.userId), req.params.id, req.body.claimLimit),
+  );
+
   typed.post(
     "/api/schedule/:id/release",
     {
@@ -111,7 +144,7 @@ export function registerSponsorSlotRoutes(app: FastifyInstance): void {
         params: enterpriseParams,
         summary: "List the slots as a company sees them",
         description:
-          "Free slots and the company's own with their content; other companies' only with time, place and holder (H68).",
+          "Free slots and the company's own with their content; other companies' only with time, place and holder. `references` are the items staff marked to show as context, such as meals (H68).",
       },
     },
     async (req) => listSlotsForEnterprise(req.params.id),

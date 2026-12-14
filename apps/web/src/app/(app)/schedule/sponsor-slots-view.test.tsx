@@ -35,6 +35,7 @@ const workspace: SponsorWorkspace = {
   enterpriseId: 1,
   representatives: [],
   claimLimit: 1,
+  references: [],
   activities: [],
   slots: [
     {

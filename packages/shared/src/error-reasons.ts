@@ -67,6 +67,7 @@ export const ERROR_REASONS = {
   SPONSOR_SLOT_SPEAKER_OUTSIDE: "sponsor_slot_speaker_outside",
   /** 400: a meal cannot be a sponsor slot (H68). */
   SPONSOR_SLOT_MEAL: "sponsor_slot_meal",
+  SPONSOR_REFERENCE_SLOT: "sponsor_reference_slot",
   /** 404: no such activity of this company (H69). */
   SPONSOR_ACTIVITY_NOT_FOUND: "sponsor_activity_not_found",
   /** 409: the activity is placed in a slot (H68). */

@@ -694,6 +694,7 @@ Table enterprises {
   name text [not null]
   position integer [note: 'H45: manual order within one priority; NULL sorts by creation order after positioned rows.']
   priority integer
+  slot_claim_limit integer
   stand_scannable boolean [not null, default: `false`, note: '#935: attendees can collect this sponsor by scanning its stand tags. Staff-controlled.']
   visibility text [not null, default: `'hidden'::text`]
   website text
@@ -1474,6 +1475,7 @@ Table schedule {
   reminded_at "timestamp with time zone"
   requires_scan boolean [not null, default: `false`]
   slot_template jsonb
+  sponsor_reference boolean [not null, default: `false`]
   sponsor_slot boolean [not null, default: `false`]
   starts_at "timestamp with time zone" [not null]
   title text [not null]
@@ -1585,6 +1587,7 @@ Table sponsor_page_instructions {
   body jsonb [not null, default: `'{}'::jsonb`]
   event_key text [not null, default: `current_edition()`]
   page_key text [not null]
+  shared boolean [not null, default: `false`]
 
   indexes {
   (event_key, page_key) [pk]

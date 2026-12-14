@@ -532,6 +532,8 @@ Public/token snapshot: public rows are health, telemetry, public content/announc
 | POST | `/api/schedule/publish-at` | capability:schedule:manage + email-verification:caller |
 | GET | `/api/schedule/slot-settings` | capability:schedule:manage |
 | PUT | `/api/schedule/slot-settings` | capability:schedule:manage + email-verification:caller |
+| GET | `/api/schedule/slot-settings/enterprises` | capability:schedule:manage |
+| PUT | `/api/schedule/slot-settings/enterprises/:id` | capability:schedule:manage + email-verification:caller |
 | POST | `/api/schedule/translate` | capability:schedule:manage + email-verification:none |
 | GET | `/api/schedule/translate-availability` | capability:schedule:manage |
 | POST | `/api/schedule/visibility` | capability:schedule:manage + email-verification:caller |

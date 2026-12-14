@@ -103,6 +103,7 @@ export function SponsorSlotsView() {
             <SectionCard variant="plain" title={t("sponsorSlotsOverview")}>
               <SponsorSlotTimeline
                 slots={data.slots}
+                references={data.references}
                 enterpriseId={data.enterpriseId}
                 canClaim={canClaim}
                 claiming={claiming}

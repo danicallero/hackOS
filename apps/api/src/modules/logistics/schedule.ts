@@ -24,7 +24,7 @@ import { roleAudienceTagsForUsers } from "./role-audiences.js";
 import { copySlotToActivity, unplaceActivity } from "./sponsor-activity-sync.js";
 
 const SCHEDULE_COLUMNS =
-  "id, title, description, location, type, requires_scan, starts_at, ends_at, visibility, publish_at, reminded_at, audiences, contact_note, notes, primary_language, title_i18n, description_i18n, live_activity_audience, sponsor_slot, claimed_enterprise_id, guest_speakers, created_at, updated_at";
+  "id, title, description, location, type, requires_scan, starts_at, ends_at, visibility, publish_at, reminded_at, audiences, contact_note, notes, primary_language, title_i18n, description_i18n, live_activity_audience, sponsor_slot, sponsor_reference, claimed_enterprise_id, guest_speakers, created_at, updated_at";
 
 const CLAIM_HOLDER = `(SELECT jsonb_build_object('id', e.id, 'name', e.name) FROM enterprises e
               WHERE e.id = schedule.claimed_enterprise_id) AS claimed_by`;
@@ -125,6 +125,8 @@ export interface ScheduleInput {
   guestSpeakers?: string[];
   /** H68: a company can claim this item. */
   sponsorSlot?: boolean;
+  /** H68: shown to companies in the slot agenda as context; never claimable. */
+  sponsorReference?: boolean;
 }
 
 export interface SchedulePatch {
@@ -149,6 +151,7 @@ export interface SchedulePatch {
   enterpriseIds?: number[];
   guestSpeakers?: string[];
   sponsorSlot?: boolean;
+  sponsorReference?: boolean;
 }
 
 /** A person speaking at an item, with the company they belong to when it is shown. */
@@ -207,6 +210,7 @@ export function serialize(row: Record<string, unknown>) {
     notes: orNull<string>(row.notes),
     liveActivityAudience: Boolean(row.live_activity_audience),
     sponsorSlot: Boolean(row.sponsor_slot),
+    sponsorReference: Boolean(row.sponsor_reference),
     createdAt: (row.created_at as Date).toISOString(),
     updatedAt: (row.updated_at as Date).toISOString(),
   };
@@ -235,6 +239,13 @@ export async function getUserLanguage(userId: number): Promise<Language> {
 }
 
 /** H68: meals are scannable and owed to everyone, so a company never writes one. */
+function assertNotSlotAndReference(sponsorSlot: boolean, sponsorReference: boolean) {
+  if (sponsorSlot && sponsorReference)
+    throw new BadRequestError("A sponsor slot cannot also be a reference", {
+      code: ERROR_REASONS.SPONSOR_REFERENCE_SLOT,
+    });
+}
+
 function assertSlotKind(type: string | null | undefined) {
   if (isMealActivityKind(type ?? null))
     throw new BadRequestError("A meal cannot be a sponsor slot", {
@@ -530,6 +541,7 @@ async function insertRsvpSettings(
 export async function createScheduleItem(actorId: number | null, input: ScheduleInput) {
   assertWindow(input.startsAt, input.endsAt);
   if (input.sponsorSlot) assertSlotKind(input.type);
+  assertNotSlotAndReference(input.sponsorSlot === true, input.sponsorReference === true);
   const requiresScan = isMealActivityKind(input.type) || input.requiresScan === true;
   const audiences = input.audiences ?? [];
   await assertAudienceRoles(pool, audiences);
@@ -544,8 +556,8 @@ export async function createScheduleItem(actorId: number | null, input: Schedule
   const created = await withTransaction(async (client) => {
     const { rows } = await client.query(
       `INSERT INTO schedule
-         (title, description, location, type, requires_scan, starts_at, ends_at, visibility, publish_at, audiences, contact_note, notes, primary_language, live_activity_audience, sponsor_slot, guest_speakers)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+         (title, description, location, type, requires_scan, starts_at, ends_at, visibility, publish_at, audiences, contact_note, notes, primary_language, live_activity_audience, sponsor_slot, guest_speakers, sponsor_reference)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
        RETURNING ${SCHEDULE_COLUMNS}`,
       [
         input.title,
@@ -564,6 +576,7 @@ export async function createScheduleItem(actorId: number | null, input: Schedule
         input.liveActivityAudience ?? false,
         input.sponsorSlot ?? false,
         input.guestSpeakers ?? [],
+        input.sponsorReference ?? false,
       ],
     );
     const item = serialize(rows[0]);
@@ -681,6 +694,8 @@ function mergeSchedulePatch(
     (patch.requiresScan === undefined && Boolean(current.requires_scan));
   assertWindow(startsAt, endsAt);
   const sponsorSlot = patch.sponsorSlot ?? Boolean(current.sponsor_slot);
+  const sponsorReference = patch.sponsorReference ?? Boolean(current.sponsor_reference);
+  assertNotSlotAndReference(sponsorSlot, sponsorReference);
   if (sponsorSlot) assertSlotKind(type);
   else if (current.claimed_enterprise_id != null)
     throw new ConflictError("Release the slot before turning it into a normal activity", {
@@ -706,6 +721,7 @@ function mergeSchedulePatch(
     liveActivityAudience: patch.liveActivityAudience ?? current.live_activity_audience,
     guestSpeakers: patch.guestSpeakers ?? current.guest_speakers,
     sponsorSlot,
+    sponsorReference,
     ...reanchorPrimaryLanguage(current, actorLanguage, patch.title !== undefined),
   };
 }
@@ -758,7 +774,8 @@ export async function applyScheduleUpdate(
               description_i18n = $16,
               live_activity_audience = $17,
               guest_speakers = $18,
-              sponsor_slot = $19
+              sponsor_slot = $19,
+              sponsor_reference = $20
         WHERE id = $1
         RETURNING ${SCHEDULE_COLUMNS}`,
     [
@@ -781,6 +798,7 @@ export async function applyScheduleUpdate(
       next.liveActivityAudience,
       next.guestSpeakers,
       next.sponsorSlot,
+      next.sponsorReference,
     ],
   );
   await replaceScheduleLinks(client, id, patch);
@@ -1372,6 +1390,7 @@ export interface AudienceScheduleItem {
   visibility?: "shown" | "hidden";
   /** Staff-only (H68): whether a company can claim the item, and which did. */
   sponsorSlot?: boolean;
+  sponsorReference?: boolean;
   claimedBy?: { id: number; name: string } | null;
   /** Language `title`/`description` are authored in — every viewer gets this, to resolve their own fallback (English, then this). */
   primaryLanguage: Language;
@@ -1426,6 +1445,7 @@ function projectForCaller(
           notes: orNull<string>(row.notes),
           visibility: row.visibility as "shown" | "hidden",
           sponsorSlot: Boolean(row.sponsor_slot),
+          sponsorReference: Boolean(row.sponsor_reference),
           claimedBy: claimedBy(row),
         }
       : {}),
@@ -1454,7 +1474,7 @@ export async function listScheduleForAudiences(
     `SELECT id, title, description, location, type, starts_at, ends_at, publish_at, requires_scan,
             (SELECT min(a.id) FROM activities a WHERE a.schedule_id = schedule.id AND a.requires_scan) AS activity_id,
             audiences, contact_note, notes, visibility, primary_language, title_i18n, description_i18n, guest_speakers,
-            sponsor_slot, ${CLAIM_HOLDER}
+            sponsor_slot, sponsor_reference, ${CLAIM_HOLDER}
        FROM schedule
       WHERE event_key = current_edition()
         AND ($2

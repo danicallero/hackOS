@@ -344,6 +344,7 @@ export interface PublicScheduleItem {
   guestSpeakers?: string[];
   /** Staff-only (H68): whether a company can claim the item, and which did. */
   sponsorSlot?: boolean;
+  sponsorReference?: boolean;
   claimedBy?: { id: number; name: string } | null;
   /** Companies linked to the activity (only visible ones for non-staff). */
   enterprises?: ScheduleEnterprise[];
@@ -394,6 +395,8 @@ export interface ScheduleInput {
   guestSpeakers?: string[];
   /** H68: a company can claim the item. */
   sponsorSlot?: boolean;
+  /** H68: shown to companies in the slot agenda as context. */
+  sponsorReference?: boolean;
 }
 
 export type { ScheduleTranslations } from "@hackos/shared/schedule-form";

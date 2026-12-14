@@ -159,6 +159,7 @@ export function cleanScheduleForm(form: ScheduleInput): ScheduleInput {
     enterpriseIds: form.enterpriseIds ?? [],
     guestSpeakers: form.guestSpeakers ?? [],
     sponsorSlot: !isMealActivityKind(form.type) && form.sponsorSlot === true,
+    sponsorReference: form.sponsorReference === true && form.sponsorSlot !== true,
   };
 }
 
@@ -599,12 +600,24 @@ export function ScheduleFormModal({
               <Switch
                 id="sponsor-slot"
                 checked={values.sponsorSlot === true}
-                disabled={Boolean(claim)}
+                disabled={Boolean(claim) || values.sponsorReference === true}
                 onCheckedChange={(sponsorSlot) => setValues((v) => ({ ...v, sponsorSlot }))}
               />
             </div>
           )}
           {claim && <SlotHolder {...claim} />}
+
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="sponsor-reference" className="font-normal">
+              {t("sponsorReferenceLabel")}
+            </Label>
+            <Switch
+              id="sponsor-reference"
+              checked={values.sponsorReference === true}
+              disabled={values.sponsorSlot === true}
+              onCheckedChange={(sponsorReference) => setValues((v) => ({ ...v, sponsorReference }))}
+            />
+          </div>
 
           <div className="flex items-center justify-between gap-3">
             <Label htmlFor="requires-scan" className="font-normal">
