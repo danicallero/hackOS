@@ -426,6 +426,9 @@ export async function scrubRelationships(
   } else {
     await client.query(`UPDATE announcements SET author_id = NULL WHERE author_id = $1`, [userId]);
   }
+  await client.query(`UPDATE sponsor_merch_versions SET editor_id = NULL WHERE editor_id = $1`, [
+    userId,
+  ]);
   await client.query(`UPDATE challenge_versions SET editor_id = NULL WHERE editor_id = $1`, [
     userId,
   ]);

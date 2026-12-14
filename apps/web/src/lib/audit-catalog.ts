@@ -230,6 +230,8 @@ export const AUDIT_ENTITIES = {
   schedule: "auditEntitySchedule",
   schedule_owner: "auditEntityScheduleOwner",
   sponsor_faq: "auditEntitySponsorFaq",
+  sponsor_merch: "sponsorMerch",
+  sponsor_page_instructions: "merchInstructions",
   stand_codes: "auditEntityStandCodes",
   statistics_scope_panel: "auditEntityStatisticsScopePanel",
   statistics_scope_role_access: "auditEntityStatisticsScopeRoleAccess",
