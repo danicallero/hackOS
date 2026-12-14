@@ -33,7 +33,26 @@ async function setup(page: import("@playwright/test").Page, canManage: boolean) 
         eventTimezone: "UTC",
         capabilities: [canManage ? CAPABILITIES.SCHEDULE_MANAGE : CAPABILITIES.SCHEDULE_READ],
       };
-    if (path === "/api/me/ui-prefs") body = {};
+    if (path === "/api/enterprises") body = { enterprises: [] };
+    if (path.endsWith("/owners")) body = { owners: [] };
+    if (path.endsWith("/rsvp"))
+      body = {
+        enabled: false,
+        kinds: [],
+        roleIds: [],
+        nameI18n: {},
+        descriptionI18n: {},
+        rsvpDate: null,
+        closesAt: null,
+        defaults: {
+          name: "",
+          description: null,
+          date: "2026-10-13T00:00:00.000Z",
+          closesAt: "2026-10-13T00:00:00.000Z",
+        },
+        counts: null,
+      };
+    if (path === "/api/roles") body = { roles: [] };
     if (path === "/api/schedule") {
       if (route.request().method() === "POST") {
         const input = route.request().postDataJSON();
@@ -64,7 +83,7 @@ test("calendar retains view and supports drag, keyboard and confirmation", async
   const first = page.getByRole("button", { name: /^Opening workshop,/ });
   const second = page.getByRole("button", { name: /^Parallel session,/ });
   await expect(first).toBeVisible();
-  expect((await first.boundingBox())?.y).not.toBe((await second.boundingBox())?.y);
+  expect((await first.boundingBox())?.x).not.toBe((await second.boundingBox())?.x);
   await page.screenshot({
     path: "artifacts/schedule-calendar.png",
     fullPage: true,
@@ -73,7 +92,7 @@ test("calendar retains view and supports drag, keyboard and confirmation", async
   await page.reload();
   await expect(first).toBeVisible();
   await first.focus();
-  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("alertdialog")).toBeVisible();
   await page.screenshot({
     path: "artifacts/schedule-calendar-confirm.png",
@@ -83,7 +102,7 @@ test("calendar retains view and supports drag, keyboard and confirmation", async
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   expect(updates).toHaveLength(0);
   await first.focus();
-  await page.keyboard.press("Shift+ArrowRight");
+  await page.keyboard.press("Shift+ArrowDown");
   await page.getByRole("button", { name: "Change time" }).click();
   await expect.poll(() => updates.length).toBe(1);
   expect(updates[0]).toMatchObject({ endsAt: "2026-10-13T12:30:00.000Z" });
@@ -91,14 +110,14 @@ test("calendar retains view and supports drag, keyboard and confirmation", async
   if (!box) throw new Error("Missing calendar item");
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2, { steps: 4 });
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 40, { steps: 4 });
   await page.mouse.up();
   await expect.poll(() => updates.length).toBe(2);
   const resized = await second.boundingBox();
   if (!resized) throw new Error("Missing moved item");
-  await page.mouse.move(resized.x + resized.width - 2, resized.y + resized.height / 2);
+  await page.mouse.move(resized.x + resized.width / 2, resized.y + resized.height - 2);
   await page.mouse.down();
-  await page.mouse.move(resized.x + resized.width + 18, resized.y + resized.height / 2, {
+  await page.mouse.move(resized.x + resized.width / 2, resized.y + resized.height + 38, {
     steps: 4,
   });
   await page.mouse.up();
@@ -119,15 +138,16 @@ test("dragging a free range prefills the creation form and clicking opens an act
   const track = page.locator("[data-calendar-track]").first();
   const box = await track.boundingBox();
   if (!box) throw new Error("Missing calendar track");
-  await page.mouse.move(box.x + (box.width * 15) / 24, box.y + 20);
+  // The day is cut to 09:00-14:00 (items at 10-13 plus a spare hour), 64px an hour.
+  await page.mouse.move(box.x + box.width - 1, box.y + 0.5 * 64);
   await page.mouse.down();
-  await page.mouse.move(box.x + (box.width * 16) / 24, box.y + 20, { steps: 4 });
+  await page.mouse.move(box.x + box.width - 1, box.y + 1.5 * 64, { steps: 4 });
   await page.mouse.up();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.locator("#schedule-starts")).toHaveValue("2026-10-13");
   await expect(page.locator("#schedule-ends")).toHaveValue("2026-10-13");
-  await expect(page.getByRole("dialog").locator('input[type="time"]').nth(0)).toHaveValue("15:00");
-  await expect(page.getByRole("dialog").locator('input[type="time"]').nth(1)).toHaveValue("16:00");
+  await expect(page.getByRole("dialog").locator('input[type="time"]').nth(0)).toHaveValue("09:30");
+  await expect(page.getByRole("dialog").locator('input[type="time"]').nth(1)).toHaveValue("10:30");
   await page.screenshot({
     path: "artifacts/schedule-calendar-create.png",
     fullPage: true,
@@ -155,7 +175,8 @@ test("an activity can be dragged onto another day", async ({ page }) => {
   if (!item || !next) throw new Error("Missing calendar rows");
   await page.mouse.move(item.x + item.width / 2, item.y + item.height / 2);
   await page.mouse.down();
-  await page.mouse.move(item.x + item.width / 2, next.y + next.height / 2, { steps: 4 });
+  await page.mouse.move(item.x + item.width / 2, next.y + 3 * 64, { steps: 4 });
+  // An empty day opens at 09:00, so three hours down is the 12:00 the grab point came from.
   await page.mouse.up();
   await expect.poll(() => updates.length).toBe(1);
   expect(updates[0]).toMatchObject({

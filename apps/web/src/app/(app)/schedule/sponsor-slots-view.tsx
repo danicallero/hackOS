@@ -1,0 +1,232 @@
+"use client";
+
+import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
+import { resolveScheduleText } from "@hackos/shared/localized-text";
+import { useRef, useState } from "react";
+import { AlertModal } from "@/components/common/alert-modal";
+import { ContextualError } from "@/components/common/contextual-error";
+import { EmptyState } from "@/components/common/empty-state";
+import { PageHeader } from "@/components/common/page-header";
+import { PageLayout } from "@/components/common/page-layout";
+import { SectionCard } from "@/components/common/section-card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useLiveQuery } from "@/hooks/use-live-query";
+import { ApiError } from "@/lib/api";
+import { apiErrorText } from "@/lib/api-error-text";
+import { useLocale } from "@/lib/i18n";
+import { type SponsorActivity, type SponsorSlot, sponsorSlotsApi } from "@/lib/sponsor-slots";
+import { toast } from "@/lib/toast";
+import { SponsorHours } from "./sponsor-hours";
+import { SponsorTalkPanel } from "./sponsor-talk-panel";
+import { type SponsorTalk, SponsorTalks } from "./sponsor-talks";
+
+/** The one thing open over the page. */
+type Open =
+  | { kind: "talk"; talk: SponsorTalk }
+  | { kind: "cancel"; slot: SponsorSlot }
+  | { kind: "delete"; activity: SponsorActivity };
+
+/** H68: the representative's page on /schedule. */
+export function SponsorSlotsView() {
+  const { t } = useLocale();
+  return (
+    <PageLayout>
+      <PageHeader title={t("sponsorSlotsTitle")} />
+      <SponsorScheduleTab />
+    </PageLayout>
+  );
+}
+
+/**
+ * H68/H69: a company books an hour and says what it gives there. Content only,
+ * so whatever hosts it supplies the page and the heading.
+ */
+export function SponsorScheduleTab() {
+  const { t, language } = useLocale();
+  const { data, error, refetch } = useLiveQuery(
+    () => sponsorSlotsApi.workspace(),
+    REALTIME_SCOPES.PUBLIC_CONTENT,
+    [EVENTS.DATA_CHANGED],
+    { resourceKey: ["sponsor-slots"] },
+  );
+  const [open, setOpen] = useState<Open | null>(null);
+  const [busy, setBusy] = useState(false);
+  const top = useRef<HTMLDivElement>(null);
+
+  if (!data) {
+    if (!error)
+      return (
+        <div className="max-w-3xl space-y-4">
+          <Skeleton className="h-8 w-72" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+      );
+    const transient = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
+    return (
+      <ContextualError
+        message={apiErrorText(error, t, t("couldNotLoadSchedule"))}
+        onRetry={transient ? () => refetch() : undefined}
+      />
+    );
+  }
+
+  const { enterpriseId, activities, slots, claimsLeft } = data;
+  const free = slots.filter((slot) => !slot.claimedBy);
+  const withoutHour = activities.filter((activity) => activity.scheduleId === null);
+  const talks: SponsorTalk[] = [
+    ...slots
+      .filter((slot) => slot.claimedBy?.id === enterpriseId)
+      .map((slot) => ({
+        slot,
+        activity: activities.find((activity) => activity.scheduleId === slot.id) ?? null,
+      })),
+    ...withoutHour.map((activity) => ({ slot: null, activity })),
+  ];
+
+  function done(booked: boolean) {
+    setOpen(null);
+    refetch();
+    if (!booked) return;
+    toast.success(t("sponsorBooked"), { compactTitle: t("sponsorBookTitle") });
+    top.current?.scrollIntoView({ block: "center" });
+  }
+
+  async function confirm(action: () => Promise<unknown>, fallback: string, heading: string) {
+    setBusy(true);
+    try {
+      await action();
+    } catch (err) {
+      toast.error(apiErrorText(err, t, fallback), heading);
+    } finally {
+      setBusy(false);
+      done(false);
+    }
+  }
+
+  /** A lost race shows the hour as taken at once, behind the panel that keeps what was typed. */
+  function refreshAndThrow(err: unknown): never {
+    refetch();
+    throw err;
+  }
+
+  function hoursFor({ slot, activity }: SponsorTalk): SponsorSlot[] {
+    if (slot?.claimedBy?.id !== enterpriseId) return claimsLeft > 0 ? free : [];
+    if (!activity) return [slot];
+    return slots.filter((option) => option.id === slot.id || !option.claimedBy);
+  }
+
+  const talk = open?.kind === "talk" ? open.talk : null;
+  const booked = talk?.slot?.claimedBy?.id === enterpriseId;
+
+  return (
+    <div ref={top} className="max-w-3xl space-y-10">
+      {talks.length > 0 && (
+        <SectionCard variant="plain" title={t("sponsorYourTalks", { count: talks.length })}>
+          <SponsorTalks
+            talks={talks}
+            busy={busy}
+            onEdit={(next) => setOpen({ kind: "talk", talk: next })}
+            onCancel={(slot) => setOpen({ kind: "cancel", slot })}
+            onDelete={(activity) => setOpen({ kind: "delete", activity })}
+          />
+        </SectionCard>
+      )}
+
+      {slots.length === 0 ? (
+        <EmptyState title={t("sponsorNoHours")} />
+      ) : (
+        <SectionCard
+          variant="plain"
+          title={t(talks.length === 0 && claimsLeft > 0 ? "sponsorPickHour" : "sponsorAllHours")}
+          state={
+            <span className="text-muted-foreground text-sm">
+              {claimsLeft > 0
+                ? t("sponsorClaimsLeft", { count: claimsLeft })
+                : t("sponsorNoClaimsLeft")}
+            </span>
+          }
+        >
+          <SponsorHours
+            slots={slots}
+            references={data.references}
+            enterpriseId={enterpriseId}
+            canBook={claimsLeft > 0}
+            busy={busy}
+            onBook={(slot) =>
+              setOpen({ kind: "talk", talk: { slot, activity: withoutHour[0] ?? null } })
+            }
+            onEdit={(slot) =>
+              setOpen({
+                kind: "talk",
+                talk: talks.find((own) => own.slot?.id === slot.id) ?? { slot, activity: null },
+              })
+            }
+          />
+        </SectionCard>
+      )}
+
+      {talk && (
+        <SponsorTalkPanel
+          key={talk.activity?.id ?? "new"}
+          talk={talk}
+          booked={booked}
+          hours={hoursFor(talk)}
+          withoutHour={talk.slot && !booked ? withoutHour : []}
+          representatives={data.representatives}
+          onTalk={(activity) => setOpen({ kind: "talk", talk: { ...talk, activity } })}
+          onClose={() => setOpen(null)}
+          onBookOnly={async (slot) => {
+            await sponsorSlotsApi.claim(enterpriseId, slot.id).catch(refreshAndThrow);
+            done(true);
+          }}
+          onSave={async (input) => {
+            await (talk.activity
+              ? sponsorSlotsApi.updateActivity(enterpriseId, talk.activity.id, input)
+              : sponsorSlotsApi.createActivity(enterpriseId, input)
+            ).catch(refreshAndThrow);
+            done(!booked);
+          }}
+        />
+      )}
+
+      {open?.kind === "cancel" && (
+        <AlertModal
+          open
+          onOpenChange={(next) => !next && !busy && setOpen(null)}
+          title={t("sponsorCancelTitle")}
+          description={t("sponsorCancelConsequence")}
+          cancelLabel={t("sponsorKeepBooking")}
+          confirmLabel={t("sponsorCancelBooking")}
+          destructive
+          pending={busy}
+          onConfirm={() =>
+            void confirm(
+              () => sponsorSlotsApi.release(enterpriseId, open.slot.id),
+              t("couldNotCancelBooking"),
+              t("sponsorCancelBooking"),
+            )
+          }
+        />
+      )}
+      {open?.kind === "delete" && (
+        <AlertModal
+          open
+          onOpenChange={(next) => !next && !busy && setOpen(null)}
+          title={t("sponsorDeleteTalkTitle")}
+          description={resolveScheduleText(open.activity, language).title}
+          cancelLabel={t("cancel")}
+          confirmLabel={t("deleteAction")}
+          destructive
+          pending={busy}
+          onConfirm={() =>
+            void confirm(
+              () => sponsorSlotsApi.deleteActivity(enterpriseId, open.activity.id),
+              t("couldNotDeleteTalk"),
+              t("deleteAction"),
+            )
+          }
+        />
+      )}
+    </div>
+  );
+}
