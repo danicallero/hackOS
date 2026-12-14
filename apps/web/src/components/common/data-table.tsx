@@ -233,6 +233,11 @@ const LABELLED_ACTION_WIDTH = { className: "w-48", rem: 12 } as const;
 
 const alignClass = { left: "text-left", right: "text-right", center: "text-center" } as const;
 
+/** A column after a right-aligned one needs room, or its text reads as part of the number. */
+function followsNumbers<T>(columns: Column<T>[], index: number) {
+  return columns[index - 1]?.align === "right" && columns[index]?.align !== "right";
+}
+
 function visibleText(element: Element): string {
   return Array.from(element.childNodes, (node) => {
     if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
@@ -648,7 +653,7 @@ export function DataTable<T>({
                           </div>
                         </TableHead>
                       )}
-                      {columns.map((col) => {
+                      {columns.map((col, index) => {
                         const level = sort.findIndex((key) => key.id === col.id);
                         const key = level >= 0 ? sort[level] : null;
                         const button = (
@@ -704,6 +709,7 @@ export function DataTable<T>({
                             className={cn(
                               alignClass[col.align ?? "left"],
                               col.width,
+                              grid && followsNumbers(columns, index) && "pl-6",
                               col.headerClassName,
                             )}
                           >
@@ -793,8 +799,12 @@ export function DataTable<T>({
                               />
                             </TableCell>
                           )}
-                          {columns.map((col) => {
-                            const cellClass = cn(alignClass[col.align ?? "left"], col.className);
+                          {columns.map((col, index) => {
+                            const cellClass = cn(
+                              alignClass[col.align ?? "left"],
+                              grid && followsNumbers(columns, index) && "pl-6",
+                              col.className,
+                            );
                             return col.editable ? (
                               <TableCell
                                 key={col.id}

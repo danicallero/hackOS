@@ -1,28 +1,21 @@
 import { ArrowsMergeIcon } from "@phosphor-icons/react/dist/csr/ArrowsMerge";
-import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import type { RowAction } from "@/components/common/row-actions";
 import type { Translate } from "@/lib/i18n";
 
-/** The context actions every catalog row shares: edit, merge and delete. */
+/** The menu every catalog row shares: merge and delete. */
 export function libraryRowActions(
   t: Translate,
   {
-    editLabel = t("rename"),
-    onEdit,
     merge,
     onDelete,
   }: {
-    editLabel?: string;
-    onEdit: () => void;
     merge?: { label: string; onSelect: () => void };
     /** Omitted when the entry is in use and cannot be deleted. */
     onDelete?: () => void;
   },
 ): RowAction[] {
-  const actions: RowAction[] = [
-    { id: "edit", label: editLabel, icon: <PencilIcon aria-hidden="true" />, onSelect: onEdit },
-  ];
+  const actions: RowAction[] = [];
   if (merge) {
     actions.push({ id: "merge", icon: <ArrowsMergeIcon aria-hidden="true" />, ...merge });
   }

@@ -17,13 +17,21 @@ import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { type Column, DataTable } from "@/components/common/data-table";
+import {
+  EDITABLE_ROW_ACTIONS_WIDTH,
+  EditableRowActions,
+} from "@/components/common/editable-row-actions";
+import { IconButton } from "@/components/common/icon-button";
+import { MobileRow } from "@/components/common/mobile-row";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import type { RowAction } from "@/components/common/row-actions";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { StatusBadge } from "@/components/common/status-badge";
 import type { UserOption } from "@/components/common/user-picker";
 import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
@@ -35,6 +43,8 @@ import { toast } from "@/lib/toast";
 import type { Tone } from "@/lib/tones";
 import { AnnouncementFormModal, EMPTY_ANNOUNCEMENT_FORM } from "./announcement-form";
 import { TestEmailModal } from "./test-email-modal";
+
+const GRID = "announcement";
 
 type AnnouncementStatus = "scheduled" | "live" | "expired";
 
@@ -78,10 +88,36 @@ function deliveryLabel(state: DeliveryState, t: Translate): string {
   return map[state];
 }
 
+const publishedAt = (a: Announcement) => a.publish_at ?? a.created_at;
+
+function AnnouncementStatusBadge({ announcement }: { announcement: Announcement }) {
+  const { t } = useLocale();
+  const status = announcementStatus(announcement);
+  if (status !== "expired" && announcementLacksDestination(announcement))
+    return <StatusBadge tone="warning">{t("announcementNoDestination")}</StatusBadge>;
+  return <StatusBadge tone={STATUS_TONE[status]}>{statusLabel(status, t)}</StatusBadge>;
+}
+
+function Delivery({ announcement }: { announcement: Announcement }) {
+  const { t } = useLocale();
+  const state = deliveryState(announcement);
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {state === "delivered" ? (
+        <CheckCircleIcon className="text-success size-3.5" aria-hidden="true" />
+      ) : state === "none" ? null : (
+        <ClockIcon className="text-muted-foreground size-3.5" aria-hidden="true" />
+      )}
+      {deliveryLabel(state, t)}
+    </span>
+  );
+}
+
 export default function AnnouncementsPage() {
   const { t, language } = useLocale();
   const canManage = useCan(CAPABILITIES.ANNOUNCEMENTS_MANAGE);
   const canSendEmail = useCan(CAPABILITIES.NOTIFICATIONS_SEND);
+  const isMobile = useIsMobile();
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<Announcement | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -143,10 +179,11 @@ export default function AnnouncementsPage() {
       id: "title",
       header: t("colAnnouncement"),
       sortValue: (a) => a.title.toLowerCase(),
+      className: "whitespace-normal",
       cell: (a) => (
         <div>
           <p className="font-medium">{a.title}</p>
-          <p className="text-muted-foreground line-clamp-1 text-sm">{a.body}</p>
+          <p className="text-muted-foreground line-clamp-2">{a.body}</p>
         </div>
       ),
     },
@@ -154,54 +191,54 @@ export default function AnnouncementsPage() {
       id: "status",
       header: t("statusColumn"),
       sortValue: (a) => announcementStatus(a),
-      cell: (a) => {
-        const status = announcementStatus(a);
-        if (status !== "expired" && announcementLacksDestination(a))
-          return <StatusBadge tone="warning">{t("announcementNoDestination")}</StatusBadge>;
-        return <StatusBadge tone={STATUS_TONE[status]}>{statusLabel(status, t)}</StatusBadge>;
-      },
+      width: "w-36",
+      cell: (a) => <AnnouncementStatusBadge announcement={a} />,
     },
     {
-      id: "window",
-      header: t("colWindow"),
-      sortValue: (a) => a.publish_at ?? "",
-      cell: (a) => (
-        <span className="text-muted-foreground text-xs">
-          {a.publish_at ? formatEventDate(a.publish_at, language, "dateTime") : t("immediate")}
-          {" → "}
-          {a.expires_at ? formatEventDate(a.expires_at, language, "dateTime") : t("noEnd")}
-        </span>
-      ),
+      id: "published",
+      header: t("publishDate"),
+      sortValue: publishedAt,
+      width: "w-44",
+      className: "tabular-nums",
+      cell: (a) => formatEventDate(publishedAt(a), language, "dateTime"),
+    },
+    {
+      id: "ends",
+      header: t("endsLabel"),
+      sortValue: (a) => a.expires_at ?? "~",
+      width: "w-44",
+      className: "tabular-nums",
+      cell: (a) =>
+        a.expires_at ? (
+          formatEventDate(a.expires_at, language, "dateTime")
+        ) : (
+          <span className="text-muted-foreground">{t("noEnd")}</span>
+        ),
     },
     {
       id: "delivery",
       header: t("colDelivery"),
       sortValue: (a) => deliveryState(a),
-      cell: (a) => {
-        const state = deliveryState(a);
-        return (
-          <span className="inline-flex items-center gap-1.5 text-xs">
-            {state === "delivered" ? (
-              <CheckCircleIcon className="text-success size-3.5" aria-hidden="true" />
-            ) : state === "none" ? null : (
-              <ClockIcon className="text-muted-foreground size-3.5" aria-hidden="true" />
-            )}
-            {deliveryLabel(state, t)}
-          </span>
-        );
-      },
-    },
-    {
-      id: "created",
-      header: t("created"),
-      sortValue: (a) => a.created_at,
-      cell: (a) => (
-        <span className="text-muted-foreground text-xs">
-          {formatEventDate(a.created_at, language, "dateTime")}
-        </span>
-      ),
+      width: "w-40",
+      className: "@max-5xl:hidden",
+      headerClassName: "@max-5xl:hidden",
+      cell: (a) => <Delivery announcement={a} />,
     },
   ];
+
+  const editAction = (a: Announcement) =>
+    announcementStatus(a) === "scheduled" ? () => void openEdit(a) : undefined;
+  const deleteAction = (a: Announcement): RowAction => ({
+    id: "delete",
+    label: t("deleteAnnouncementAria"),
+    icon: <TrashIcon aria-hidden="true" />,
+    destructive: true,
+    onSelect: () => {
+      setDeleteError(null);
+      setDeleting(a);
+    },
+  });
+  const openCreate = () => setCreateOpen(true);
 
   return (
     <PageLayout>
@@ -209,15 +246,16 @@ export default function AnnouncementsPage() {
       <PageHeader
         title={t("announcements")}
         secondaryActions={canSendEmail ? <TestEmailModal /> : undefined}
-        primaryAction={
-          <Button onClick={() => setCreateOpen(true)}>
-            <PlusIcon aria-hidden="true" className="size-4" />
-            {t("newAnnouncement")}
-          </Button>
+        mobileAction={
+          <IconButton label={t("newAnnouncement")} onClick={openCreate}>
+            <PlusIcon aria-hidden="true" />
+          </IconButton>
         }
       />
 
       <DataTable
+        grid={GRID}
+        tableClassName="min-w-[48rem]"
         columns={columns}
         data={items}
         getRowId={(a) => String(a.id)}
@@ -226,28 +264,60 @@ export default function AnnouncementsPage() {
         searchable={(a) => `${a.title} ${a.body}`}
         searchPlaceholder={t("searchAnnouncementsPlaceholder")}
         pageSize={15}
-        rowActions={(a) => [
-          ...(announcementStatus(a) === "scheduled"
-            ? [
-                {
-                  id: "edit",
-                  label: t("editAnnouncement"),
-                  icon: <PencilIcon aria-hidden="true" />,
-                  onSelect: () => openEdit(a),
-                },
-              ]
-            : []),
-          {
-            id: "delete",
-            label: t("deleteAnnouncementAria"),
-            icon: <TrashIcon aria-hidden="true" />,
-            onSelect: () => {
-              setDeleteError(null);
-              setDeleting(a);
-            },
-            destructive: true,
-          },
-        ]}
+        toolbar={
+          !isMobile && (
+            <Button onClick={openCreate}>
+              <PlusIcon aria-hidden="true" className="size-4" />
+              {t("newAnnouncement")}
+            </Button>
+          )
+        }
+        rowControl={{
+          width: EDITABLE_ROW_ACTIONS_WIDTH,
+          cell: (a) => (
+            <EditableRowActions
+              icons
+              grid={GRID}
+              name={a.title}
+              onEdit={editAction(a)}
+              actions={[deleteAction(a)]}
+            />
+          ),
+        }}
+        renderMobileRow={(a) => {
+          const edit = editAction(a);
+          return (
+            <MobileRow
+              title={a.title}
+              name={a.title}
+              actions={[
+                ...(edit
+                  ? [
+                      {
+                        id: "edit",
+                        label: t("editAnnouncement"),
+                        icon: <PencilIcon aria-hidden="true" />,
+                        onSelect: edit,
+                      },
+                    ]
+                  : []),
+                deleteAction(a),
+              ]}
+            >
+              <p className="line-clamp-2 w-full text-sm">{a.body}</p>
+              <AnnouncementStatusBadge announcement={a} />
+              <span className="tabular-nums">
+                {formatEventDate(publishedAt(a), language, "dateTime")}
+              </span>
+              {a.expires_at && (
+                <span className="tabular-nums">
+                  {t("endsLabel")}: {formatEventDate(a.expires_at, language, "dateTime")}
+                </span>
+              )}
+              <Delivery announcement={a} />
+            </MobileRow>
+          );
+        }}
         empty={{
           title: t("noAnnouncementsYet"),
           description: t("publishFirstOne"),
