@@ -62,7 +62,19 @@ export interface SponsorWorkspace {
 export interface AssignmentCompany {
   id: number;
   name: string;
-  activities: { id: number; title: string; scheduleId: number | null }[];
+  activities: { id: number; title: string; scheduleId: number | null; content: SlotContent }[];
+}
+
+/** What an activity, or an empty slot, says in the programme. */
+export interface SlotContent {
+  title: string;
+  description: string | null;
+  type: string | null;
+  primaryLanguage: Language;
+  titleI18n: Partial<Record<Language, string>>;
+  descriptionI18n: Partial<Record<Language, string | null>>;
+  guestSpeakers: string[];
+  speakers: { userId: number; name: string }[];
 }
 
 async function workspace(): Promise<SponsorWorkspace> {
@@ -92,7 +104,9 @@ export const sponsorSlotsApi = {
   deleteActivity: (enterpriseId: number, id: number) =>
     api.delete(`/api/enterprises/${enterpriseId}/activities/${id}`),
   assignmentOptions: (slotId: number) =>
-    api.get<{ companies: AssignmentCompany[] }>(`/api/schedule/${slotId}/assignment-options`),
+    api.get<{ companies: AssignmentCompany[]; emptyContent: SlotContent | null }>(
+      `/api/schedule/${slotId}/assignment-options`,
+    ),
   assignAsStaff: (
     slotId: number,
     input: { enterpriseId: number | null; activityId?: number | null },

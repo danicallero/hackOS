@@ -624,7 +624,14 @@ describe("staff slot assignment", () => {
     expect(options.json().companies).toContainEqual({
       id: a.id,
       name: "Acme",
-      activities: [{ id: talk, title: "Rust at scale", scheduleId: null }],
+      activities: [
+        {
+          id: talk,
+          title: "Rust at scale",
+          scheduleId: null,
+          content: expect.objectContaining({ title: "Rust at scale", speakers: [] }),
+        },
+      ],
     });
     expect((await call(a.rep, "GET", `/api/schedule/${id}/assignment-options`)).statusCode).toBe(
       403,

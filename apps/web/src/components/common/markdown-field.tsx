@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 const TOOLS = [
   ["markdownBold", TextBIcon, (text: string, at: Selection) => toggleWrap(text, at, "**")],
@@ -38,6 +39,7 @@ export function MarkdownField({
   onChange,
   placeholder,
   action,
+  bare = false,
 }: {
   id: string;
   label: string;
@@ -46,6 +48,8 @@ export function MarkdownField({
   placeholder?: string;
   /** Controls beside the label, such as the writing language. */
   action?: React.ReactNode;
+  /** The writing area is the whole view: no box, and the view's title is the visible label. */
+  bare?: boolean;
 }) {
   const { t } = useLocale();
   const [preview, setPreview] = useState(false);
@@ -72,11 +76,19 @@ export function MarkdownField({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <Label htmlFor={id}>{label}</Label>
-        {action}
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      {bare ? (
+        <Label htmlFor={id} className="sr-only">
+          {label}
+        </Label>
+      ) : (
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor={id}>{label}</Label>
+          {action}
+        </div>
+      )}
+      <div
+        className={cn("flex flex-wrap items-center justify-between gap-2", bare && "border-b pb-2")}
+      >
         <div className="flex gap-0.5">
           {TOOLS.map(([key, Icon, edit]) => (
             <IconButton
@@ -105,16 +117,23 @@ export function MarkdownField({
             </Button>
           ))}
         </fieldset>
+        {bare && action}
       </div>
       {preview ? (
-        <Markdown className="min-h-24 border-y py-2 text-sm">{value}</Markdown>
+        <Markdown className={cn("text-sm", bare ? "min-h-64 py-2" : "min-h-24 border-y py-2")}>
+          {value}
+        </Markdown>
       ) : (
         <Textarea
           ref={textarea}
           id={id}
           value={value}
           placeholder={placeholder}
-          className="min-h-24"
+          className={cn(
+            "min-h-24",
+            bare &&
+              "min-h-64 resize-none border-0 bg-transparent px-0 shadow-none hover:border-0 focus-visible:ring-0",
+          )}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;

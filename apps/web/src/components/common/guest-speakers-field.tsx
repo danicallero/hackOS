@@ -1,7 +1,10 @@
 "use client";
 
+import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
+import { UserIcon } from "@phosphor-icons/react/dist/csr/User";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useState } from "react";
+import { BARE_FIELD, Row, RowGroup } from "@/components/common/form-rows";
 import { IconButton } from "@/components/common/icon-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,9 +15,12 @@ import { useLocale } from "@/lib/i18n";
 export function GuestSpeakersField({
   value,
   onChange,
+  grouped = false,
 }: {
   value: string[];
   onChange: (next: string[]) => void;
+  /** Drawn as a card of the schedule creator's rows. */
+  grouped?: boolean;
 }) {
   const { t } = useLocale();
   const [name, setName] = useState("");
@@ -24,6 +30,44 @@ export function GuestSpeakersField({
     if (next && !value.includes(next)) onChange([...value, next]);
     setName("");
   }
+
+  if (grouped)
+    return (
+      <RowGroup title={t("guestSpeakersLabel")}>
+        {value.map((guest) => (
+          <Row key={guest} icon={UserIcon}>
+            <span className="min-w-0 flex-1 truncate text-sm">{guest}</span>
+            <IconButton
+              label={`${t("removeSpeakerAria")}: ${guest}`}
+              size="icon-sm"
+              variant="ghost"
+              onClick={() => onChange(value.filter((x) => x !== guest))}
+            >
+              <XIcon className="size-4" />
+            </IconButton>
+          </Row>
+        ))}
+        <Row icon={PlusIcon}>
+          <Input
+            id="guest-speaker-name"
+            aria-label={t("guestSpeakersLabel")}
+            placeholder={t("name")}
+            value={name}
+            maxLength={120}
+            className={BARE_FIELD}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              add();
+            }}
+          />
+          <Button type="button" variant="ghost" size="sm" disabled={!name.trim()} onClick={add}>
+            {t("addAction")}
+          </Button>
+        </Row>
+      </RowGroup>
+    );
 
   return (
     <div className="space-y-2">

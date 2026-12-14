@@ -499,9 +499,11 @@ export async function releaseSlot(
   return { id: scheduleId };
 }
 
+type SlotContent = Parameters<typeof writeSlotContent>[2];
+
 export async function assignmentOptions(scheduleId: number) {
-  const { rows: slots } = await pool.query(
-    `SELECT id FROM schedule WHERE id = $1 AND sponsor_slot AND event_key = current_edition()`,
+  const { rows: slots } = await pool.query<{ slot_template: { content?: SlotContent } | null }>(
+    `SELECT slot_template FROM schedule WHERE id = $1 AND sponsor_slot AND event_key = current_edition()`,
     [scheduleId],
   );
   if (!slots[0])
@@ -509,18 +511,50 @@ export async function assignmentOptions(scheduleId: number) {
       id: scheduleId,
       code: ERROR_REASONS.SPONSOR_SLOT_NOT_FOUND,
     });
-  const { rows } = await pool.query<{
-    id: number;
-    name: string;
-    activities: { id: number; title: string; scheduleId: number | null }[];
-  }>(
-    `SELECT e.id, e.name, COALESCE(json_agg(json_build_object('id', a.id, 'title', a.title, 'scheduleId', a.schedule_id) ORDER BY a.id) FILTER (WHERE a.id IS NOT NULL), '[]'::json) AS activities
-       FROM enterprises e LEFT JOIN sponsor_activities a ON a.enterprise_id = e.id AND a.event_key = current_edition() AND (a.schedule_id IS NULL OR a.schedule_id = $1)
-      WHERE e.event_key = current_edition() AND e.visibility = 'visible'
-      GROUP BY e.id ORDER BY e.name, e.id`,
-    [scheduleId],
-  );
-  return { companies: rows };
+  const [{ rows: companies }, { rows: activities }] = await Promise.all([
+    pool.query<{ id: number; name: string }>(
+      `SELECT id, name FROM enterprises
+        WHERE event_key = current_edition() AND visibility = 'visible'
+        ORDER BY name, id`,
+    ),
+    pool.query<ActivityRow & { enterprise_id: number }>(
+      `SELECT * FROM sponsor_activities
+        WHERE event_key = current_edition() AND (schedule_id IS NULL OR schedule_id = $1)
+        ORDER BY id`,
+      [scheduleId],
+    ),
+  ]);
+  const empty = slots[0].slot_template?.content ?? null;
+  const names = await speakerNames([
+    ...activities.flatMap((row) => row.speaker_user_ids),
+    ...(empty?.speakerUserIds ?? []),
+  ]);
+  const speakers = (ids: number[]) =>
+    ids.map((userId) => ({ userId, name: names.get(userId) ?? String(userId) }));
+  return {
+    companies: companies.map((company) => ({
+      ...company,
+      activities: activities
+        .filter((row) => row.enterprise_id === company.id)
+        .map((row) => ({
+          id: row.id,
+          title: row.title,
+          scheduleId: row.schedule_id,
+          content: {
+            title: row.title,
+            description: row.description,
+            type: row.type,
+            primaryLanguage: row.primary_language,
+            titleI18n: row.title_i18n,
+            descriptionI18n: row.description_i18n,
+            guestSpeakers: row.guest_speakers,
+            speakers: speakers(row.speaker_user_ids),
+          },
+        })),
+    })),
+    /** What the slot says again once nothing is placed in it. */
+    emptyContent: empty && { ...empty, speakers: speakers(empty.speakerUserIds) },
+  };
 }
 
 const assignmentRetry = Symbol("assignmentRetry");

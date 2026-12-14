@@ -1,8 +1,12 @@
 "use client";
 
+import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
+import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
+import { UserIcon } from "@phosphor-icons/react/dist/csr/User";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
+import { BARE_FIELD, Row, RowGroup } from "@/components/common/form-rows";
 import { IconButton } from "@/components/common/icon-button";
 import { Spinner } from "@/components/common/spinner";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
@@ -30,48 +34,21 @@ const fullName = (person: { name?: string | null; surname?: string | null }) =>
   [person.name, person.surname].filter(Boolean).join(" ").trim();
 
 /**
- * H59. An existing item saves each change at once; a new one keeps them in the
- * caller until the row they belong to exists.
+ * H59. An existing item saves each change at once; a new one keeps them here
+ * until the row they belong to exists.
  */
-export function CoordinatorField({
-  scheduleId,
-  pending,
-  onPendingChange,
-}: {
-  scheduleId: number | undefined;
-  pending: PendingOwner[];
-  onPendingChange: (next: PendingOwner[]) => void;
-}) {
-  return scheduleId ? (
-    <SavedOwners scheduleId={scheduleId} />
-  ) : (
-    <OwnerList
-      owners={pending.map((owner) =>
-        owner.kind === "user"
-          ? {
-              key: `user:${owner.user.id}`,
-              userId: owner.user.id,
-              name: fullName(owner.user) || owner.user.email,
-            }
-          : { key: `text:${owner.name}`, name: owner.name },
-      )}
-      onAddUser={(user) => onPendingChange([...pending, { kind: "user", user }])}
-      onAddName={(name) => onPendingChange([...pending, { kind: "freeText", name }])}
-      onRemove={(index) => onPendingChange(pending.filter((_, i) => i !== index))}
-    />
-  );
-}
-
-function SavedOwners({ scheduleId }: { scheduleId: number }) {
+export function useCoordinators(scheduleId: number | undefined) {
   const { t } = useLocale();
-  const [owners, setOwners] = useState<ScheduleOwner[] | null>(null);
+  const [pending, setPending] = useState<PendingOwner[]>([]);
+  const [saved, setSaved] = useState<ScheduleOwner[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
+    if (scheduleId === undefined) return;
     try {
       const r = await logisticsApi.scheduleOwners(scheduleId);
-      setOwners(r.owners);
+      setSaved(r.owners);
       setError(null);
     } catch (err) {
       setError(apiErrorText(err, t, t("couldNotLoadOwners")));
@@ -79,10 +56,12 @@ function SavedOwners({ scheduleId }: { scheduleId: number }) {
   }, [scheduleId, t]);
 
   useEffect(() => {
+    setSaved(null);
     void load();
   }, [load]);
 
-  async function add(input: { userId: number } | { freeTextName: string }) {
+  async function addSaved(input: { userId: number } | { freeTextName: string }) {
+    if (scheduleId === undefined) return;
     setBusy(true);
     try {
       await logisticsApi.addScheduleOwner(scheduleId, input);
@@ -95,7 +74,8 @@ function SavedOwners({ scheduleId }: { scheduleId: number }) {
     }
   }
 
-  async function remove(ownerId: number) {
+  async function removeSaved(ownerId: number) {
+    if (scheduleId === undefined) return;
     setBusy(true);
     try {
       await logisticsApi.removeScheduleOwner(scheduleId, ownerId);
@@ -108,23 +88,64 @@ function SavedOwners({ scheduleId }: { scheduleId: number }) {
     }
   }
 
-  if (owners === null)
-    return error ? (
-      <ContextualError message={error} onRetry={() => void load()} />
+  const owners: { key: string; userId?: number; name: string }[] =
+    scheduleId === undefined
+      ? pending.map((owner) =>
+          owner.kind === "user"
+            ? {
+                key: `user:${owner.user.id}`,
+                userId: owner.user.id,
+                name: fullName(owner.user) || owner.user.email,
+              }
+            : { key: `text:${owner.name}`, name: owner.name },
+        )
+      : (saved ?? []).map((owner) => ({
+          key: String(owner.id),
+          userId: owner.userId ?? undefined,
+          name: owner.freeTextName ?? (fullName(owner) || owner.email || ""),
+        }));
+
+  return {
+    owners,
+    pending,
+    resetPending: useCallback(() => setPending([]), []),
+    loading: scheduleId !== undefined && saved === null,
+    error,
+    reload: load,
+    busy,
+    addUser(user: UserOption) {
+      if (scheduleId === undefined) setPending((list) => [...list, { kind: "user", user }]);
+      else void addSaved({ userId: user.id });
+    },
+    addName(name: string) {
+      if (scheduleId === undefined) setPending((list) => [...list, { kind: "freeText", name }]);
+      else void addSaved({ freeTextName: name });
+    },
+    remove(index: number) {
+      if (scheduleId === undefined) setPending((list) => list.filter((_, i) => i !== index));
+      else if (saved) void removeSaved(saved[index].id);
+    },
+  };
+}
+
+export function CoordinatorField({
+  coordinators,
+}: {
+  coordinators: ReturnType<typeof useCoordinators>;
+}) {
+  if (coordinators.loading)
+    return coordinators.error ? (
+      <ContextualError message={coordinators.error} onRetry={() => void coordinators.reload()} />
     ) : (
       <Spinner className="size-5" />
     );
   return (
     <OwnerList
-      busy={busy}
-      owners={owners.map((owner) => ({
-        key: String(owner.id),
-        userId: owner.userId ?? undefined,
-        name: owner.freeTextName ?? (fullName(owner) || owner.email || ""),
-      }))}
-      onAddUser={(user) => void add({ userId: user.id })}
-      onAddName={(freeTextName) => void add({ freeTextName })}
-      onRemove={(index) => void remove(owners[index].id)}
+      busy={coordinators.busy}
+      owners={coordinators.owners}
+      onAddUser={coordinators.addUser}
+      onAddName={coordinators.addName}
+      onRemove={coordinators.remove}
     />
   );
 }
@@ -163,53 +184,58 @@ function OwnerList({
   }
 
   return (
-    <fieldset className="space-y-2">
-      <legend className="mb-2 text-sm font-medium">{t("ownersLabel")}</legend>
-      {/* Remount after each pick: UserPicker keeps its chosen user as the trigger label. */}
-      <UserPicker
-        key={owners.length}
-        inDialog
-        value=""
-        search={search}
-        minQueryLength={2}
-        onChange={(_, user) => {
-          if (user && !busy) onAddUser(user);
-        }}
-      />
-      <div className="flex gap-2">
+    <RowGroup title={t("ownersLabel")}>
+      {owners.map((owner, index) => (
+        <Row key={owner.key} icon={UserIcon}>
+          <span className="min-w-0 flex-1 truncate text-sm">{owner.name}</span>
+          <IconButton
+            label={`${t("remove")}: ${owner.name}`}
+            size="icon-sm"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => onRemove(index)}
+          >
+            <XIcon className="size-4" />
+          </IconButton>
+        </Row>
+      ))}
+      <Row icon={MagnifyingGlassIcon}>
+        {/* Remount after each pick: UserPicker keeps its chosen user as the trigger label. */}
+        <UserPicker
+          key={owners.length}
+          inDialog
+          value=""
+          className={BARE_FIELD}
+          search={search}
+          minQueryLength={2}
+          onChange={(_, user) => {
+            if (user && !busy) onAddUser(user);
+          }}
+        />
+      </Row>
+      <Row icon={PlusIcon}>
         <Input
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder={t("ownerFreeTextPlaceholder")}
           aria-label={t("ownerFreeTextPlaceholder")}
+          className={BARE_FIELD}
           onKeyDown={(e) => {
             if (e.key !== "Enter") return;
             e.preventDefault();
             addName();
           }}
         />
-        <Button type="button" variant="outline" disabled={busy || !name.trim()} onClick={addName}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={busy || !name.trim()}
+          onClick={addName}
+        >
           {t("addAction")}
         </Button>
-      </div>
-      {owners.length > 0 && (
-        <ul className="divide-y">
-          {owners.map((owner, index) => (
-            <li key={owner.key} className="flex items-center gap-2 py-1">
-              <span className="min-w-0 flex-1 truncate text-sm">{owner.name}</span>
-              <IconButton
-                label={`${t("remove")}: ${owner.name}`}
-                size="icon-sm"
-                variant="ghost"
-                disabled={busy}
-                onClick={() => onRemove(index)}
-              >
-                <XIcon className="size-4" />
-              </IconButton>
-            </li>
-          ))}
-        </ul>
-      )}
-    </fieldset>
+      </Row>
+    </RowGroup>
   );
 }

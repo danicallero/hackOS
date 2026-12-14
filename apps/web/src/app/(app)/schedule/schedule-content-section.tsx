@@ -1,30 +1,17 @@
 "use client";
 
-import { ACTIVITY_KINDS, isMealActivityKind } from "@hackos/shared/activity-kinds";
-import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
-import { MarkdownField } from "@/components/common/markdown-field";
 import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type ScheduleInput, type ScheduleTranslations } from "@/lib/logistics";
 import { toast } from "@/lib/toast";
 import type { Language } from "@/lib/types";
-import { Field } from "./schedule-form-section";
 
 export const LANGUAGES = ["es", "gl", "en"] as const;
 
-/** What the item is: its title and description in any language (H50), and its category. */
-export function ScheduleContentSection({
+/** The title and description in the language being written (H50). */
+export function useScheduleContent({
   values,
   setValues,
   translations,
@@ -113,52 +100,10 @@ export function ScheduleContentSection({
     />
   );
 
-  return (
-    <div className="space-y-5">
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <Label htmlFor="schedule-title">{t("titleLabel")}</Label>
-          {languageMenu}
-        </div>
-        <Input
-          id="schedule-title"
-          value={titleValue}
-          onChange={(e) => writeField("title", e.target.value)}
-          placeholder={t("openingCeremonyPlaceholder")}
-          className="h-auto border-0 bg-transparent px-0 py-1 text-2xl font-semibold shadow-none focus-visible:ring-0 md:text-2xl"
-        />
-      </div>
-      <Field id="schedule-type" label={t("colType")}>
-        <Select
-          value={values.type ?? "activity"}
-          onValueChange={(type) =>
-            setValues((v) => ({
-              ...v,
-              type,
-              requiresScan: isMealActivityKind(type) || v.requiresScan,
-            }))
-          }
-        >
-          <SelectTrigger id="schedule-type" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {ACTIVITY_KINDS.map((type) => (
-              <SelectItem key={type} value={type}>
-                {scheduleTypeLabel(type, t)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Field>
-      <MarkdownField
-        id="schedule-description"
-        label={t("descriptionLabel")}
-        action={languageMenu}
-        value={descriptionValue}
-        onChange={(value) => writeField("description", value)}
-        placeholder={t("visibleInPublicAgenda")}
-      />
-    </div>
-  );
+  return {
+    title: titleValue,
+    description: descriptionValue,
+    write: writeField,
+    languageMenu,
+  };
 }

@@ -33,7 +33,7 @@ vi.mock("@/hooks/use-audience-roles", () => ({
   }),
 }));
 vi.mock("@/components/common/rsvp-audience-select", () => ({
-  RsvpAudienceSelect: ({ id, onChange }: { id: string; onChange: (roleIds: number[]) => void }) => (
+  RsvpAudienceRows: ({ id, onChange }: { id: string; onChange: (roleIds: number[]) => void }) => (
     <button type="button" id={id} onClick={() => onChange([5])}>
       pick-role
     </button>
@@ -186,11 +186,11 @@ describe("ScheduleFormModal Live Activity audience switch", () => {
   it("refreshes untouched fields while preserving edits to the open item", async () => {
     const user = userEvent.setup();
     await render(base, 1);
-    const title = document.querySelector<HTMLInputElement>("#schedule-title");
+    const title = document.querySelector<HTMLTextAreaElement>("#schedule-title");
     const location = document.querySelector<HTMLInputElement>("#schedule-location");
     await act(async () => {
-      await user.clear(title as HTMLInputElement);
-      await user.type(title as HTMLInputElement, "Local title");
+      await user.clear(title as HTMLTextAreaElement);
+      await user.type(title as HTMLTextAreaElement, "Local title");
     });
 
     await render({ ...base, title: "Server title", location: "Main hall" }, 1);
@@ -210,9 +210,9 @@ describe("ScheduleFormModal writing language", () => {
       item.textContent?.includes("galicianTag"),
     );
     await act(async () => user.click(galician as HTMLElement));
-    const title = document.querySelector<HTMLInputElement>("#schedule-title");
+    const title = document.querySelector<HTMLTextAreaElement>("#schedule-title");
     expect(title?.value).toBe("");
-    await act(async () => user.type(title as HTMLInputElement, "Obradoiro"));
+    await act(async () => user.type(title as HTMLTextAreaElement, "Obradoiro"));
     const save = [...document.querySelectorAll("button")].find((b) => b.textContent === "save");
     await act(async () => user.click(save as HTMLButtonElement));
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ title: "Workshop" }), []);
@@ -311,11 +311,22 @@ describe("ScheduleFormModal RSVP on an existing item", () => {
     );
     await act(async () => user.click(enabled as HTMLButtonElement));
     const save = [...document.querySelectorAll("button")].find((b) => b.textContent === "save");
-    expect(save?.disabled).toBe(true);
-    await act(async () =>
-      user.click(document.querySelector('button:not([role="switch"])[id$="-audience"]') as Element),
-    );
     await act(async () => user.click(save as HTMLButtonElement));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(document.querySelector("#schedule-view-attendance")?.hasAttribute("hidden")).toBe(false);
+    await act(async () =>
+      user.click(
+        document.querySelector(
+          '#schedule-view-attendance button:not([role="switch"])[id$="-audience"]',
+        ) as Element,
+      ),
+    );
+    const confirm = [...document.querySelectorAll("button")].find(
+      (b) => b.textContent === "confirm",
+    );
+    await act(async () => user.click(confirm as HTMLButtonElement));
+    const again = [...document.querySelectorAll("button")].find((b) => b.textContent === "save");
+    await act(async () => user.click(again as HTMLButtonElement));
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(rsvpMocks.save).toHaveBeenCalledWith(
       expect.objectContaining({ enabled: true, roleIds: [5] }),
@@ -343,22 +354,43 @@ describe("ScheduleFormModal sponsorship (H68)", () => {
     slotMocks.assignmentOptions.mockReset().mockResolvedValue({
       companies: [
         { id: 7, name: "Acme", activities: [{ id: 21, title: "Acme talk", scheduleId: 3 }] },
-        { id: 8, name: "Globex", activities: [{ id: 22, title: "Globex demo", scheduleId: null }] },
+        {
+          id: 8,
+          name: "Globex",
+          activities: [
+            {
+              id: 22,
+              title: "Globex demo",
+              scheduleId: null,
+              content: {
+                title: "Globex demo",
+                description: "What we build",
+                type: "talk",
+                primaryLanguage: "en",
+                titleI18n: {},
+                descriptionI18n: {},
+                guestSpeakers: ["Guest Example"],
+                speakers: [],
+              },
+            },
+          ],
+        },
       ],
+      emptyContent: null,
     });
   });
 
   it.each([
-    ["sponsorModeNone", false, false],
-    ["sponsorModeSlot", true, false],
-    ["sponsorModeReference", false, true],
-  ])("submits %s", async (option, sponsorSlot, sponsorReference) => {
+    ["none", false, false],
+    ["slot", true, false],
+    ["reference", false, true],
+  ])("submits sponsorship mode %s", async (mode, sponsorSlot, sponsorReference) => {
     await render({
       ...base,
-      sponsorSlot: option === "sponsorModeNone",
+      sponsorSlot: mode === "none",
       sponsorReference: false,
     });
-    await choose("#schedule-sponsor-mode", option);
+    await click(document.querySelector(`#schedule-sponsor-mode-${mode}`));
     await click(button("save"));
     expect(cleanScheduleForm(onSubmit.mock.calls[0][0])).toMatchObject({
       sponsorSlot,
@@ -367,14 +399,36 @@ describe("ScheduleFormModal sponsorship (H68)", () => {
     expect(slotMocks.assignAsStaff).not.toHaveBeenCalled();
   });
 
-  it("assigns a free slot, with an activity, after saving the item", async () => {
+  it("assigns a free slot, with an activity, before saving the item", async () => {
     await render({ ...base, sponsorSlot: true }, 3);
     await choose("#schedule-slot-company", "Globex");
     await choose("#schedule-slot-activity", "Globex demo");
     await click(button("save"));
     expect(slotMocks.assignAsStaff).toHaveBeenCalledWith(3, { enterpriseId: 8, activityId: 22 });
-    expect(onSubmit.mock.invocationCallOrder[0]).toBeLessThan(
-      slotMocks.assignAsStaff.mock.invocationCallOrder[0],
+    expect(slotMocks.assignAsStaff.mock.invocationCallOrder[0]).toBeLessThan(
+      onSubmit.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("takes on what the chosen activity says, with its company, and gives it back", async () => {
+    await render({ ...base, sponsorSlot: true, title: "Sponsored slot" }, 3);
+    const title = () => document.querySelector<HTMLTextAreaElement>("#schedule-title")?.value;
+    await choose("#schedule-slot-company", "Globex");
+    await choose("#schedule-slot-activity", "Globex demo");
+    expect(title()).toBe("Globex demo");
+    await choose("#schedule-slot-company", "slotUnclaimed");
+    expect(title()).toBe("Sponsored slot");
+    await choose("#schedule-slot-company", "Globex");
+    await choose("#schedule-slot-activity", "Globex demo");
+    await click(button("save"));
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Globex demo",
+        description: "What we build",
+        guestSpeakers: ["Guest Example"],
+        enterpriseIds: [8],
+      }),
+      [],
     );
   });
 
@@ -382,7 +436,7 @@ describe("ScheduleFormModal sponsorship (H68)", () => {
     await render({ ...base, sponsorSlot: true }, 3, [], { id: 7, name: "Acme" });
     expect(document.querySelector("#schedule-slot-company")?.textContent).toContain("Acme");
     expect(document.querySelector("#schedule-slot-activity")?.textContent).toContain("Acme talk");
-    expect(document.querySelector<HTMLButtonElement>("#schedule-sponsor-mode")?.disabled).toBe(
+    expect(document.querySelector<HTMLInputElement>("#schedule-sponsor-mode-none")?.disabled).toBe(
       true,
     );
     await click(button("save"));
@@ -405,5 +459,129 @@ describe("ScheduleFormModal sponsorship (H68)", () => {
     await render({ ...base, sponsorSlot: true });
     expect(document.body.textContent).toContain("slotAssignAfterSave");
     expect(slotMocks.assignmentOptions).not.toHaveBeenCalled();
+  });
+});
+
+describe("ScheduleFormModal grouped rows", () => {
+  const element = <T extends Element = HTMLElement>(selector: string) =>
+    document.querySelector<T>(selector) as T;
+  const row = (name: string) => element<HTMLButtonElement>(`#schedule-row-${name}`);
+  const viewHidden = (name: string) => element(`#schedule-view-${name}`).hasAttribute("hidden");
+  const button = (text: string) =>
+    [...document.querySelectorAll("button")].find((b) => b.textContent === text) as Element;
+  const click = async (target: Element) => {
+    await act(async () => userEvent.setup().click(target));
+  };
+
+  it("summarises each group without opening it", async () => {
+    await render({
+      ...base,
+      description: "**Bring** a laptop",
+      audiences: ["role:5"],
+      requiresScan: true,
+      guestSpeakers: ["Ada", "Grace"],
+      enterpriseIds: [7],
+      contactNote: "Desk",
+    });
+    expect(row("description").textContent).toContain("Bring a laptop");
+    expect(row("audience").textContent).toContain("Speaker");
+    expect(row("publishing").textContent).toContain("scheduleDraftBadge");
+    expect(row("attendance").textContent).toContain("QR");
+    expect(row("people").textContent).toContain("Ada +2");
+    expect(row("sponsorship").textContent).toContain("sponsorModeNone");
+    expect(row("staff").textContent).toContain("Desk");
+  });
+
+  it("opens a group in the same panel and returns focus to its row", async () => {
+    await render(base);
+    await click(row("audience"));
+    expect(viewHidden("audience")).toBe(false);
+    expect(document.activeElement?.id).toBe("schedule-view-audience");
+    await click(element("#schedule-audience-5"));
+    await click(element('[aria-label="back"]'));
+    expect(viewHidden("audience")).toBe(true);
+    expect(document.activeElement).toBe(row("audience"));
+    expect(row("audience").textContent).toContain("Speaker");
+  });
+
+  it("goes back on Escape instead of closing the editor", async () => {
+    await render(base);
+    await click(row("staff"));
+    await act(async () => userEvent.setup().keyboard("{Escape}"));
+    expect(viewHidden("staff")).toBe(true);
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+  });
+
+  it("shows why it cannot save and focuses the field", async () => {
+    await render({ ...base, title: "", endsAt: "2026-10-11T09:00" });
+    await click(button("save"));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain("scheduleTitleRequired");
+    expect(document.body.textContent).toContain("scheduleEndBeforeStart");
+    expect(document.activeElement?.id).toBe("schedule-title");
+  });
+
+  it("opens the closed group that holds the error and marks its row", async () => {
+    await render(base);
+    await click(row("attendance"));
+    await click(element("#schedule-rsvp-enabled"));
+    await click(button("confirm"));
+    await click(button("save"));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(viewHidden("attendance")).toBe(false);
+    expect(document.activeElement?.id).toBe("schedule-rsvp-audience");
+    expect(element("#schedule-row-attendance-error").textContent).toBe("rsvpKindsRequired");
+  });
+
+  it("picks draft, scheduled or published in one click, with the date under scheduled", async () => {
+    await render(base);
+    const choice = (value: string) => element<HTMLInputElement>(`input[value="${value}"]`);
+    const publishAt = () => document.querySelector("#schedule-publication-publish-at");
+    expect(choice("draft").checked).toBe(true);
+    await click(choice("scheduled"));
+    expect(publishAt()).not.toBeNull();
+    expect(
+      element<HTMLInputElement>('#schedule-view-publishing input[type="time"]').value,
+    ).not.toBe("");
+    expect(row("publishing").textContent).toContain("scheduleVisibilityScheduled");
+    await click(choice("shown"));
+    expect(publishAt()).toBeNull();
+    await click(button("save"));
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ visibility: "shown", publishAt: null }),
+      [],
+    );
+  });
+
+  it("asks before discarding edits", async () => {
+    const onOpenChange = vi.fn();
+    const answers: ((accepted: boolean) => void)[] = [];
+    const listen = (event: Event) => answers.push((event as CustomEvent).detail);
+    window.addEventListener("hackos:confirm-discard", listen);
+    await act(async () => {
+      root.render(
+        <ScheduleFormModal
+          open
+          onOpenChange={onOpenChange}
+          title="edit"
+          initial={base}
+          onSubmit={onSubmit}
+        />,
+      );
+    });
+    await click(button("cancel"));
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+    onOpenChange.mockClear();
+    await act(async () =>
+      userEvent.setup().type(element<HTMLInputElement>("#schedule-location"), "Hall"),
+    );
+    await click(button("cancel"));
+    expect(answers).toHaveLength(1);
+    await act(async () => answers[0]?.(false));
+    expect(onOpenChange).not.toHaveBeenCalled();
+    await act(async () => userEvent.setup().keyboard("{Escape}"));
+    expect(answers).toHaveLength(2);
+    expect(onOpenChange).not.toHaveBeenCalled();
+    window.removeEventListener("hackos:confirm-discard", listen);
   });
 });

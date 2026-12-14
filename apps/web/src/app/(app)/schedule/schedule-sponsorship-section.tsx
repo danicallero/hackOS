@@ -1,8 +1,12 @@
 "use client";
 
 import { isMealActivityKind } from "@hackos/shared/activity-kinds";
+import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
+import { MicrophoneIcon } from "@phosphor-icons/react/dist/csr/Microphone";
 import { type Dispatch, type SetStateAction, useCallback, useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
+import { BARE_FIELD, ChoiceRow, Row, RowGroup } from "@/components/common/form-rows";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -13,8 +17,7 @@ import {
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import type { ScheduleInput } from "@/lib/logistics";
-import { type AssignmentCompany, sponsorSlotsApi } from "@/lib/sponsor-slots";
-import { Field, FormSection } from "./schedule-form-section";
+import { type AssignmentCompany, type SlotContent, sponsorSlotsApi } from "@/lib/sponsor-slots";
 
 export type SponsorMode = "none" | "slot" | "reference";
 
@@ -33,6 +36,7 @@ export function useSlotAssignment(
 ) {
   const { t } = useLocale();
   const [companies, setCompanies] = useState<AssignmentCompany[] | null>(null);
+  const [emptyContent, setEmptyContent] = useState<SlotContent | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ enterpriseId?: number | null; activityId?: number | null }>(
     {},
@@ -44,6 +48,7 @@ export function useSlotAssignment(
     try {
       const result = await sponsorSlotsApi.assignmentOptions(slotId);
       setCompanies(result.companies);
+      setEmptyContent(result.emptyContent ?? null);
       setError(null);
     } catch (err) {
       setError(apiErrorText(err, t, t("couldNotLoadAssignment")));
@@ -74,6 +79,8 @@ export function useSlotAssignment(
     reload: load,
     enterpriseId,
     activityId,
+    savedActivity,
+    emptyContent,
     dirty: enterpriseId !== savedHolder || activityId !== savedActivity,
     takesSlotAway: savedHolder !== null && enterpriseId !== savedHolder,
     chooseCompany: (next: number | null) =>
@@ -82,7 +89,7 @@ export function useSlotAssignment(
   };
 }
 
-export function SponsorshipSection({
+export function SponsorshipFields({
   values,
   setValues,
   assignment,
@@ -95,50 +102,54 @@ export function SponsorshipSection({
   const mode = sponsorMode(values);
   const hiddenFromCompanies = values.visibility === "hidden" || (values.audiences?.length ?? 0) > 0;
 
+  const modes = [
+    ["none", t("sponsorModeNone"), t("sponsorModeNoneHint")],
+    ["slot", t("sponsorModeSlot"), t("sponsorModeSlotHint")],
+    ["reference", t("sponsorModeReference"), t("sponsorModeReferenceHint")],
+  ] as const;
+
   return (
-    <FormSection title={t("scheduleSectionSponsorship")}>
-      <div className="space-y-2">
-        <Select
-          value={mode}
-          // A held slot has to be freed, and saved, before it can stop being one.
-          disabled={assignment.claim !== null}
-          onValueChange={(next) =>
-            setValues((v) => ({
-              ...v,
-              sponsorSlot: next === "slot",
-              sponsorReference: next === "reference",
-            }))
-          }
-        >
-          <SelectTrigger
-            id="schedule-sponsor-mode"
-            aria-label={t("scheduleSectionSponsorship")}
-            className="w-full"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">{t("sponsorModeNone")}</SelectItem>
-            <SelectItem value="slot" disabled={isMealActivityKind(values.type)}>
-              {t("sponsorModeSlot")}
-            </SelectItem>
-            <SelectItem value="reference">{t("sponsorModeReference")}</SelectItem>
-          </SelectContent>
-        </Select>
-        {assignment.claim !== null && (
-          <p className="text-muted-foreground text-sm">{t("slotModeLocked")}</p>
-        )}
-        {mode === "reference" && hiddenFromCompanies && (
-          <p className="text-muted-foreground text-sm">{t("sponsorReferenceHidden")}</p>
-        )}
-      </div>
+    <>
+      <RowGroup>
+        <fieldset className="contents">
+          <legend className="sr-only">{t("scheduleSectionSponsorship")}</legend>
+          {modes.map(([option, label, hint]) => (
+            <ChoiceRow
+              key={option}
+              id={`schedule-sponsor-mode-${option}`}
+              type="radio"
+              name="schedule-sponsor-mode"
+              label={label}
+              hint={hint}
+              checked={mode === option}
+              // A held slot has to be freed, and saved, before it can stop being one.
+              disabled={
+                assignment.claim !== null || (option === "slot" && isMealActivityKind(values.type))
+              }
+              onChange={() =>
+                setValues((v) => ({
+                  ...v,
+                  sponsorSlot: option === "slot",
+                  sponsorReference: option === "reference",
+                }))
+              }
+            />
+          ))}
+        </fieldset>
+      </RowGroup>
+      {assignment.claim !== null && (
+        <p className="px-4 text-muted-foreground text-sm">{t("slotModeLocked")}</p>
+      )}
+      {mode === "reference" && hiddenFromCompanies && (
+        <p className="px-4 text-muted-foreground text-sm">{t("sponsorReferenceHidden")}</p>
+      )}
       {mode === "slot" &&
         (assignment.available ? (
           <SlotAssignment assignment={assignment} />
         ) : (
-          <p className="text-muted-foreground text-sm">{t("slotAssignAfterSave")}</p>
+          <p className="px-4 text-muted-foreground text-sm">{t("slotAssignAfterSave")}</p>
         ))}
-    </FormSection>
+    </>
   );
 }
 
@@ -154,52 +165,62 @@ function SlotAssignment({ assignment }: { assignment: ReturnType<typeof useSlotA
   const activities = listed.find((company) => company.id === enterpriseId)?.activities ?? [];
 
   return (
-    <div className="space-y-4">
+    <>
       {assignment.error && (
         <ContextualError message={assignment.error} onRetry={() => void assignment.reload()} />
       )}
-      <Field id="schedule-slot-company" label={t("slotCompanyLabel")}>
-        <Select
-          value={enterpriseId === null ? "free" : String(enterpriseId)}
-          disabled={companies === null}
-          onValueChange={(next) => assignment.chooseCompany(next === "free" ? null : Number(next))}
-        >
-          <SelectTrigger id="schedule-slot-company" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="free">{t("slotUnclaimed")}</SelectItem>
-            {listed.map((company) => (
-              <SelectItem key={company.id} value={String(company.id)}>
-                {company.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Field>
-      {enterpriseId !== null && (
-        <Field id="schedule-slot-activity" label={t("slotActivityLabel")}>
+      <RowGroup>
+        <Row icon={BuildingsIcon} className="justify-between">
+          <Label htmlFor="schedule-slot-company" className="shrink-0 font-normal">
+            {t("slotCompanyLabel")}
+          </Label>
           <Select
-            value={activityId === null ? "none" : String(activityId)}
+            value={enterpriseId === null ? "free" : String(enterpriseId)}
             disabled={companies === null}
             onValueChange={(next) =>
-              assignment.chooseActivity(next === "none" ? null : Number(next))
+              assignment.chooseCompany(next === "free" ? null : Number(next))
             }
           >
-            <SelectTrigger id="schedule-slot-activity" className="w-full">
+            <SelectTrigger id="schedule-slot-company" className={`${BARE_FIELD} min-w-0`}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="none">{t("sponsorSlotPending")}</SelectItem>
-              {activities.map((activity) => (
-                <SelectItem key={activity.id} value={String(activity.id)}>
-                  {activity.title}
+              <SelectItem value="free">{t("slotUnclaimed")}</SelectItem>
+              {listed.map((company) => (
+                <SelectItem key={company.id} value={String(company.id)}>
+                  {company.name}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-        </Field>
-      )}
-    </div>
+        </Row>
+        {enterpriseId !== null && (
+          <Row icon={MicrophoneIcon} className="justify-between">
+            <Label htmlFor="schedule-slot-activity" className="shrink-0 font-normal">
+              {t("slotActivityLabel")}
+            </Label>
+            <Select
+              value={activityId === null ? "none" : String(activityId)}
+              disabled={companies === null}
+              onValueChange={(next) =>
+                assignment.chooseActivity(next === "none" ? null : Number(next))
+              }
+            >
+              <SelectTrigger id="schedule-slot-activity" className={`${BARE_FIELD} min-w-0`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">{t("sponsorSlotPending")}</SelectItem>
+                {activities.map((activity) => (
+                  <SelectItem key={activity.id} value={String(activity.id)}>
+                    {activity.title}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Row>
+        )}
+      </RowGroup>
+    </>
   );
 }
