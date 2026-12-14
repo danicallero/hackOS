@@ -1,13 +1,15 @@
 "use client";
 
-import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { type Column, DataTable } from "@/components/common/data-table";
+import { editableTableControlProps } from "@/components/common/editable-table-grid";
+import { MobileRow } from "@/components/common/mobile-row";
 import { Modal } from "@/components/common/modal";
 import { MultiSelect } from "@/components/common/multi-select";
 import { SectionCard } from "@/components/common/section-card";
+import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -37,6 +39,8 @@ import {
 } from "@/lib/certificates";
 import { LANGS, type MessageKey, useLocale } from "@/lib/i18n";
 import type { Language } from "@/lib/types";
+
+const GRID = "certificate-type";
 
 const blank = () => ({ es: "", gl: "", en: "" });
 const newDefinition = (): CertificateTypeInput => ({
@@ -70,26 +74,47 @@ export function CertificateTypesManager() {
   const { t, language } = useLocale();
   const catalog = useServerResource(["certificate-types"], certificateTypesApi.list);
   const [editing, setEditing] = useState<CertificateType | null | undefined>(undefined);
+  const recipientsOf = (type: CertificateType) => {
+    if (type.legacyVariant === "accepted_spot") return t("certificateAllEventAccess");
+    if (type.audienceRoleIds == null) return t("certificateAllAccounts");
+    return (
+      type.audienceRoleIds
+        .map((id) => catalog.data?.roles.find((r) => r.id === id)?.name)
+        .filter(Boolean)
+        .join(", ") || t("certificateNoRecipientRoles")
+    );
+  };
+  const statusOf = (type: CertificateType) => (
+    <StatusBadge tone={type.enabled ? "success" : "neutral"}>
+      {t(type.enabled ? "certificateTypeEnabled" : "certificateTypeDisabled")}
+    </StatusBadge>
+  );
+  const editButton = (type: CertificateType) => (
+    <Button
+      variant="ghost"
+      size="sm"
+      aria-label={t("editRowAria", { name: type.name[language] })}
+      onClick={() => setEditing(type)}
+      {...editableTableControlProps(GRID)}
+    >
+      {t("edit")}
+    </Button>
+  );
   const columns: Column<CertificateType>[] = [
-    { id: "name", header: t("certificateType"), cell: (type) => type.name[language] },
+    {
+      id: "name",
+      header: t("certificateType"),
+      className: "font-medium",
+      sortValue: (type) => type.name[language].toLowerCase(),
+      cell: (type) => type.name[language],
+    },
     {
       id: "recipients",
       header: t("certificateRecipients"),
-      cell: (type) =>
-        type.legacyVariant === "accepted_spot"
-          ? t("certificateAllEventAccess")
-          : type.audienceRoleIds == null
-            ? t("certificateAllAccounts")
-            : type.audienceRoleIds
-                .map((id) => catalog.data?.roles.find((r) => r.id === id)?.name)
-                .filter(Boolean)
-                .join(", ") || t("certificateNoRecipientRoles"),
+      className: "whitespace-normal",
+      cell: recipientsOf,
     },
-    {
-      id: "status",
-      header: t("statusColumn"),
-      cell: (type) => t(type.enabled ? "certificateTypeEnabled" : "certificateTypeDisabled"),
-    },
+    { id: "status", header: t("statusColumn"), width: "w-36", cell: statusOf },
   ];
   return (
     <>
@@ -104,6 +129,7 @@ export function CertificateTypesManager() {
         }
       >
         <DataTable
+          grid={GRID}
           columns={columns}
           data={catalog.data?.items ?? []}
           getRowId={(type) => String(type.id)}
@@ -116,14 +142,17 @@ export function CertificateTypesManager() {
                 }
               : undefined
           }
-          rowActions={(type) => [
-            {
-              id: "edit",
-              label: t("edit"),
-              icon: <PencilIcon aria-hidden="true" />,
-              onSelect: () => setEditing(type),
-            },
-          ]}
+          rowControl={{ width: "w-24", cell: editButton }}
+          renderMobileRow={(type) => (
+            <MobileRow
+              title={type.name[language]}
+              name={type.name[language]}
+              control={editButton(type)}
+            >
+              <span>{recipientsOf(type)}</span>
+              {statusOf(type)}
+            </MobileRow>
+          )}
         />
       </SectionCard>
       <Modal

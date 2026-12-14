@@ -11,6 +11,12 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 } as unknown as typeof ResizeObserver;
 
+vi.stubGlobal("matchMedia", () => ({
+  matches: false,
+  addEventListener: () => {},
+  removeEventListener: () => {},
+}));
+
 const session = vi.hoisted(() => ({ caps: new Set<string>() }));
 const resource = vi.hoisted(() => ({ data: null as unknown, reload: vi.fn() }));
 
@@ -72,6 +78,8 @@ describe("Reports inbox (H18)", () => {
     session.caps = new Set(["projects:edit"]);
     resource.data = { items: [report] };
     vi.mocked(api.patch).mockResolvedValue({});
+    // Wide enough for the table, so the phone list does not repeat every action.
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
@@ -81,6 +89,7 @@ describe("Reports inbox (H18)", () => {
     act(() => root.unmount());
     container.remove();
     vi.clearAllMocks();
+    vi.restoreAllMocks();
   });
 
   const render = () => act(async () => root.render(<ReportsPage />));
@@ -101,8 +110,28 @@ describe("Reports inbox (H18)", () => {
     await act(async () => user.click(button("reportMarkHandled")));
     expect(api.patch).toHaveBeenCalledWith("/api/content-reports/4", { status: "actioned" });
     expect(resource.reload).toHaveBeenCalledTimes(1);
-    await act(async () => user.click(button("dismiss")));
+    await act(async () =>
+      user.click(container.querySelector('[aria-label="dismiss"]') as HTMLElement),
+    );
     expect(api.patch).toHaveBeenLastCalledWith("/api/content-reports/4", { status: "dismissed" });
+  });
+
+  it("keeps the state of a closed report and offers nothing more to do", async () => {
+    resource.data = { items: [{ ...report, status: "actioned" }] };
+    await render();
+    expect(container.querySelector("tbody")?.textContent).toContain("reportStatusActioned");
+    expect(button("reportMarkHandled")).toBeUndefined();
+    expect(container.querySelector('[aria-label="dismiss"]')).toBeNull();
+  });
+
+  it("searches what was reported, why and by whom", async () => {
+    const user = userEvent.setup();
+    await render();
+    const search = container.querySelector('input[type="search"]') as HTMLElement;
+    await act(async () => user.type(search, "perez"));
+    expect(container.textContent).toContain("Rover");
+    await act(async () => user.type(search, " nobody"));
+    expect(container.textContent).not.toContain("Rover");
   });
 
   it("is closed to people who can edit neither projects nor users", async () => {

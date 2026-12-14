@@ -15,7 +15,8 @@ import {
   EditableRowActions,
 } from "@/components/common/editable-row-actions";
 import { EntityCombobox } from "@/components/common/entity-combobox";
-import { type RowAction, RowActions } from "@/components/common/row-actions";
+import { MobileRow } from "@/components/common/mobile-row";
+import type { RowAction } from "@/components/common/row-actions";
 import { StatusBadge } from "@/components/common/status-badge";
 import { errorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -192,42 +193,33 @@ export function RoomsTable({
         ),
       }}
       renderMobileRow={(room) => (
-        <div className="px-1 py-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="min-w-0 text-sm font-semibold wrap-anywhere">{room.name}</span>
-            <RowActions
-              menuOnly
-              menuLabel={t("rowActionsAria", { name: room.name })}
-              actions={[
-                {
-                  id: "edit",
-                  label: t("editRowAria", { name: room.name }),
-                  icon: <PencilIcon aria-hidden="true" />,
-                  onSelect: () => onOpenEdit(room.id),
-                },
-                deleteAction(room),
-              ]}
-            />
-          </div>
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            {room.location && (
-              <span className="inline-flex min-w-0 items-center gap-1 wrap-anywhere">
-                <MapPinIcon className="size-3.5 shrink-0" aria-label={t("locationLabel")} />
-                {room.location}
-              </span>
-            )}
-            {room.enterprise_name && (
-              <span className="inline-flex min-w-0 items-center gap-1 wrap-anywhere">
-                <BuildingsIcon
-                  className="size-3.5 shrink-0"
-                  aria-label={t("roomEnterpriseColumn")}
-                />
-                {room.enterprise_name}
-              </span>
-            )}
-            <RoomStatus room={room} />
-          </div>
-        </div>
+        <MobileRow
+          title={room.name}
+          name={room.name}
+          actions={[
+            {
+              id: "edit",
+              label: t("editRowAria", { name: room.name }),
+              icon: <PencilIcon aria-hidden="true" />,
+              onSelect: () => onOpenEdit(room.id),
+            },
+            deleteAction(room),
+          ]}
+        >
+          {room.location && (
+            <span className="inline-flex min-w-0 items-center gap-1">
+              <MapPinIcon className="size-3.5 shrink-0" aria-label={t("locationLabel")} />
+              {room.location}
+            </span>
+          )}
+          {room.enterprise_name && (
+            <span className="inline-flex min-w-0 items-center gap-1">
+              <BuildingsIcon className="size-3.5 shrink-0" aria-label={t("roomEnterpriseColumn")} />
+              {room.enterprise_name}
+            </span>
+          )}
+          <RoomStatus room={room} />
+        </MobileRow>
       )}
     />
   );

@@ -8,7 +8,7 @@ import { useCan } from "@/lib/session";
 import { ActivityExportPanel } from "./activity-export-panel";
 import { PresenceExportPanel } from "./presence-export-panel";
 
-/** #1083: the same event-wide evidence exports accompany policy and review. */
+/** #1083: the event-wide evidence exports that accompany the presence policy. */
 export function AttendanceEvidenceExports() {
   const { t } = useLocale();
   const canPresence = useCan(CAPABILITIES.LOGISTICS_STATS);

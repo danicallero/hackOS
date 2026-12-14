@@ -8,12 +8,12 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ForkKnifeIcon } from "@phosphor-icons/react/dist/csr/ForkKnife";
+import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { AlertModal } from "@/components/common/alert-modal";
 import type { Column } from "@/components/common/data-table";
-import { DataTable } from "@/components/common/data-table";
+import { MobileRow } from "@/components/common/mobile-row";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { SubmitButton } from "@/components/common/submit-button";
@@ -35,7 +35,9 @@ import { pickText, useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
 import { toast } from "@/lib/toast";
 import type { Intolerance } from "@/lib/types";
+import { useLibraryDelete } from "./library-delete";
 import { libraryRowActions } from "./library-row-actions";
+import { LibraryTable } from "./library-table";
 import { LibraryToolbar } from "./library-toolbar";
 
 const FORM_ID = "intolerance-form";
@@ -87,6 +89,15 @@ export function filterIntolerancesBySearch(entries: Intolerance[], search: strin
   );
 }
 
+function OtherLabels({ row }: { row: Intolerance }) {
+  return (
+    <p className="text-muted-foreground flex flex-wrap gap-x-3 text-xs">
+      <span>EN {row.label.en}</span>
+      <span>GL {row.label.gl}</span>
+    </p>
+  );
+}
+
 export function IntolerancesManager() {
   const { t } = useLocale();
   const [search, setSearch] = useState("");
@@ -104,8 +115,15 @@ export function IntolerancesManager() {
   const entries = data ?? [];
   // `null` => closed; a partial with no id => create; with id => edit.
   const [editing, setEditing] = useState<Intolerance | null | undefined>(undefined);
-  const [deleteTarget, setDeleteTarget] = useState<Intolerance | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  const removal = useLibraryDelete<Intolerance>({
+    path: "/api/food-intolerances",
+    title: t("deleteIntoleranceTitle"),
+    describe: (row) => t("removeFromDictionaryInline", { label: pickText(row.label, "es") }),
+    deletedMessage: t("intoleranceDeleted"),
+    deletedTitle: t("toastDeleteDietaryNeed"),
+    errorMessage: (error) => apiErrorText(error, t, t("couldNotDeleteEntry")),
+    onDeleted: () => load(),
+  });
 
   const form = useForm<Values>({
     mode: "onBlur",
@@ -157,47 +175,28 @@ export function IntolerancesManager() {
     }
   }
 
-  async function onDelete() {
-    if (!deleteTarget) return;
-    setDeleting(true);
-    try {
-      await api.delete(`/api/food-intolerances/${deleteTarget.id}`);
-      toast.success(t("intoleranceDeleted"), { compactTitle: t("toastDeleteDietaryNeed") });
-      setDeleteTarget(null);
-      load();
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotDeleteEntry")), t("toastDeleteDietaryNeed"));
-    } finally {
-      setDeleting(false);
-    }
-  }
-
   const columns: Column<Intolerance>[] = [
     {
       id: "label",
       header: t("labelField"),
       sortValue: (row) => pickText(row.label, "es").toLowerCase(),
       cell: (row) => (
-        <div className="space-y-0.5">
-          <div className="font-medium">{pickText(row.label, "es")}</div>
-          <div className="text-muted-foreground text-xs">
-            EN {row.label.en} · GL {row.label.gl}
-          </div>
+        <div>
+          <p className="font-medium">{pickText(row.label, "es")}</p>
+          <OtherLabels row={row} />
         </div>
       ),
     },
     {
       id: "description",
       header: t("descriptionLabel"),
-      cell: (row) => (
-        <span className="text-muted-foreground">
-          {row.description ? pickText(row.description, "es") : "—"}
-        </span>
-      ),
+      className: "text-muted-foreground whitespace-normal",
+      cell: (row) => (row.description ? pickText(row.description, "es") : "—"),
     },
   ];
 
-  const query = normalizeSearchText(search);
+  const menuActions = (row: Intolerance) =>
+    libraryRowActions(t, { onDelete: () => removal.request(row) });
   const filteredEntries = filterIntolerancesBySearch(entries, search);
 
   return (
@@ -211,23 +210,36 @@ export function IntolerancesManager() {
         addLabel={t("addIntolerance")}
         onAdd={() => setEditing(null)}
       />
-      <DataTable
+      <LibraryTable
         columns={columns}
-        data={filteredEntries}
-        getRowId={(row) => String(row.id)}
+        entries={filteredEntries}
+        getName={(row) => pickText(row.label, "es")}
         loading={loading}
-        error={loadError ? { message: loadError, onRetry: () => load() } : undefined}
-        filteredEmpty={{ active: query.length > 0, onClear: () => setSearch("") }}
-        empty={{
-          title: t("noIntolerancesYetTitle"),
-        }}
-        rowActions={(row) =>
-          libraryRowActions(t, {
-            editLabel: t("edit"),
-            onEdit: () => setEditing(row),
-            onDelete: () => setDeleteTarget(row),
-          })
-        }
+        search={search}
+        onClearSearch={() => setSearch("")}
+        error={loadError}
+        onRetry={() => load()}
+        emptyTitle={t("noIntolerancesYetTitle")}
+        onEdit={setEditing}
+        rowActions={menuActions}
+        renderMobileRow={(row) => (
+          <MobileRow
+            title={pickText(row.label, "es")}
+            name={pickText(row.label, "es")}
+            actions={[
+              {
+                id: "edit",
+                label: t("edit"),
+                icon: <PencilIcon aria-hidden="true" />,
+                onSelect: () => setEditing(row),
+              },
+              ...menuActions(row),
+            ]}
+          >
+            <OtherLabels row={row} />
+            {row.description && <p className="w-full">{pickText(row.description, "es")}</p>}
+          </MobileRow>
+        )}
       />
 
       {/* Create / edit */}
@@ -276,23 +288,7 @@ export function IntolerancesManager() {
           </form>
         </Form>
       </SidePanelEditor>
-
-      {/* Delete confirm */}
-      <AlertModal
-        open={deleteTarget !== null}
-        onOpenChange={(o) => !o && setDeleteTarget(null)}
-        title={t("deleteIntoleranceTitle")}
-        description={
-          deleteTarget
-            ? t("removeFromDictionaryInline", { label: pickText(deleteTarget.label, "es") })
-            : ""
-        }
-        cancelLabel={t("cancel")}
-        confirmLabel={t("deleteAction")}
-        destructive
-        pending={deleting}
-        onConfirm={onDelete}
-      />
+      {removal.dialog}
     </div>
   );
 }

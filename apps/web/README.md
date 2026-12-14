@@ -539,9 +539,9 @@ use category rows with channel menus; mandatory queue delivery stays read-only, 
 Password changes open a focused modal from the profile section. Static metadata is
 text, not a badge. See `docs/DESIGN.md` §3.
 
-Settings → Libraries uses a local `LibraryToolbar` for universities, degrees and
-dietary restrictions: search, clear action, result count and add action sit above
-the table. `LibraryAddButton` adapts its label to container width (full label,
+Settings → Libraries shares `LibraryTable` and `LibraryToolbar` (search and add in one
+row) across its catalogs. A name is renamed in place (`libraryNameColumn`); merge and
+delete are in the row menu; only dietary restrictions, with three languages, open an editor. `LibraryAddButton` adapts its label to container width (full label,
 short add label, then icon only) without forcing a second row. Keep filtering
 with the owning manager: universities/degrees query the API, dietary restrictions
 filter the loaded trilingual catalog.
@@ -1070,11 +1070,26 @@ Tables that show one server page pass `sort`/`onSortChange` to DataTable so head
 report the next sort to the caller instead of reordering the loaded rows, and pair it
 with `ListToolbar`, `usePagedResource` and `RangePager` (see the certificate lists).
 
-`DataTable` `grid="<prefix>"` is the editable management table (Rooms, Enterprises):
-frameless, tinted header, arrow-key navigation. Mark inline-editor columns
-`editable`, pass the same prefix to their `InlineTextCell`/`InlineSelectCell`, and end
-the row with `EditableRowActions` in `rowControl`. A table with `renderRow` mounts one
-layout at a time, because sortable rows register their id on mount.
+### Management table (`DataTable grid`)
+
+Every management list is the one shared `DataTable` (`components/common/data-table.tsx`)
+with `grid="<prefix>"`: frameless, tinted header, arrow-key navigation. Do not build a
+per-screen table or row layout.
+
+| Need | API |
+| --- | --- |
+| Columns | `columns: Column<T>[]`: `id`, `header`, `cell`, `sortValue`/`sortable`, `align`, `width`, `editable` |
+| Rows | `data`, `getRowId`, `loading`, `error`, `empty`, `filteredEmpty` |
+| Open a record | `getRowHref` or `onRowClick`, with `getRowLabel` |
+| Inline editing | `editable: true` on the column; `InlineTextCell`/`InlineSelectCell` (`editable-cells`) with the same `grid` |
+| Row actions | `rowControl={{ width: EDITABLE_ROW_ACTIONS_WIDTH, cell }}` rendering `EditableRowActions` (omit `onEdit` without an editor), or `rowActions` (icons, up to three) |
+| Icons instead of "Edit" + "⋯" | `<EditableRowActions icons>` when a row has at most three actions and the menu would only hide them |
+| Narrow screens | `renderMobileRow` returning `MobileRow` (`leading`, `title`, `name`, `control`, `actions`, `trailing`, facts as children) or `MobileLinkRow` (`title`, `href`/`onOpen`, `control`) from `mobile-row` |
+
+Change the look in those shared files, not in screens; spacing after a right-aligned
+column belongs to `DataTable`. A table with `renderRow` (sortable rows) mounts one
+layout at a time, because sortable rows register their id on mount. Manage schedule and
+the sponsor sheet are spreadsheets and do not use it.
 
 DataTable reports `onVisibleRowsChange` only when the row objects or their order
 change. Parent components may store that sequence and recreate column definitions

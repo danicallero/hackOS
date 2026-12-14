@@ -9,8 +9,9 @@ import { useRouter } from "next/navigation";
 import type { Column } from "@/components/common/data-table";
 import { InlineSelectCell, InlineTextCell } from "@/components/common/editable-cells";
 import { EditableRowActions } from "@/components/common/editable-row-actions";
+import { MobileRow } from "@/components/common/mobile-row";
 import { PublicationCell } from "@/components/common/publication-status";
-import { type RowAction, RowActions } from "@/components/common/row-actions";
+import type { RowAction } from "@/components/common/row-actions";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { type Translate, useLocale } from "@/lib/i18n";
@@ -31,30 +32,33 @@ const kindLabel = (t: Translate, kind: string) =>
 
 const editHref = (enterprise: Enterprise) => `/enterprises/${enterprise.id}?tab=profile`;
 
-function EnterpriseIdentity({ enterprise }: { enterprise: Enterprise }) {
+function EnterpriseAvatar({ enterprise }: { enterprise: Enterprise }) {
   return (
-    <div className="flex min-w-0 items-center gap-3">
-      <Avatar size="sm">
-        {enterprise.logo_url ? (
-          <SponsorLogo
-            logoUrl={enterprise.logo_url}
-            logoNegativeUrl={enterprise.logo_negative_url}
-            alt=""
-            className="size-full object-contain"
-          />
-        ) : (
-          <AvatarFallback aria-hidden="true" className="bg-secondary">
-            {initials(enterprise.name)}
-          </AvatarFallback>
-        )}
-      </Avatar>
-      <Link
-        href={`/enterprises/${enterprise.id}`}
-        className="focus-visible:ring-ring truncate rounded-sm font-medium outline-none hover:underline focus-visible:ring-2"
-      >
-        {enterprise.name}
-      </Link>
-    </div>
+    <Avatar size="sm">
+      {enterprise.logo_url ? (
+        <SponsorLogo
+          logoUrl={enterprise.logo_url}
+          logoNegativeUrl={enterprise.logo_negative_url}
+          alt=""
+          className="size-full object-contain"
+        />
+      ) : (
+        <AvatarFallback aria-hidden="true" className="bg-secondary">
+          {initials(enterprise.name)}
+        </AvatarFallback>
+      )}
+    </Avatar>
+  );
+}
+
+function EnterpriseName({ enterprise }: { enterprise: Enterprise }) {
+  return (
+    <Link
+      href={`/enterprises/${enterprise.id}`}
+      className="focus-visible:ring-ring block truncate rounded-sm outline-none hover:underline focus-visible:ring-2"
+    >
+      {enterprise.name}
+    </Link>
   );
 }
 
@@ -73,7 +77,15 @@ export function buildEnterpriseColumns(
       id: "name",
       header: t("roomEnterpriseColumn"),
       sortValue: (e) => e.name.toLowerCase(),
-      cell: (e) => <EnterpriseIdentity enterprise={e} />,
+      className: "font-medium",
+      cell: (e) => (
+        <div className="flex min-w-0 items-center gap-3">
+          <EnterpriseAvatar enterprise={e} />
+          <div className="min-w-0">
+            <EnterpriseName enterprise={e} />
+          </div>
+        </div>
+      ),
     },
     {
       id: "website",
@@ -206,48 +218,40 @@ export function EnterpriseRowActions({
 export function EnterpriseMobileRow({
   enterprise,
   showPriority = true,
-  control,
+  dragHandle,
   onVisibility,
 }: {
   enterprise: Enterprise;
   showPriority?: boolean;
-  /** Extra trailing control, e.g. a drag handle. */
-  control?: React.ReactNode;
+  dragHandle?: React.ReactNode;
   onVisibility: SetVisibility;
 }) {
   const { t } = useLocale();
   const router = useRouter();
   return (
-    <div className="px-1 py-2.5 text-sm">
-      <div className="flex items-center justify-between gap-2">
-        <EnterpriseIdentity enterprise={enterprise} />
-        <div className="flex shrink-0 items-center gap-1">
-          <RowActions
-            menuOnly
-            menuLabel={t("rowActionsAria", { name: enterprise.name })}
-            actions={[
-              {
-                id: "edit",
-                label: t("edit"),
-                icon: <PencilIcon aria-hidden="true" />,
-                onSelect: () => router.push(editHref(enterprise)),
-              },
-              ...menuActions(enterprise, t, onVisibility),
-            ]}
-          />
-          {control}
-        </div>
-      </div>
-      <div className="text-muted-foreground flex flex-wrap items-baseline gap-x-3 gap-y-1 pl-9 text-xs">
-        <span>{kindLabel(t, enterprise.kind)}</span>
-        {showPriority && enterprise.priority !== null && (
-          <span>{t("priorityGroupLabel", { priority: enterprise.priority })}</span>
-        )}
-        <PublicationCell
-          visibility={enterprise.visibility}
-          availableFrom={enterprise.available_from}
-        />
-      </div>
-    </div>
+    <MobileRow
+      leading={<EnterpriseAvatar enterprise={enterprise} />}
+      title={<EnterpriseName enterprise={enterprise} />}
+      name={enterprise.name}
+      actions={[
+        {
+          id: "edit",
+          label: t("edit"),
+          icon: <PencilIcon aria-hidden="true" />,
+          onSelect: () => router.push(editHref(enterprise)),
+        },
+        ...menuActions(enterprise, t, onVisibility),
+      ]}
+      trailing={dragHandle}
+    >
+      <span>{kindLabel(t, enterprise.kind)}</span>
+      {showPriority && enterprise.priority !== null && (
+        <span>{t("priorityGroupLabel", { priority: enterprise.priority })}</span>
+      )}
+      <PublicationCell
+        visibility={enterprise.visibility}
+        availableFrom={enterprise.available_from}
+      />
+    </MobileRow>
   );
 }

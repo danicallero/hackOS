@@ -126,8 +126,8 @@ test("reviews the full timeline and awards certified hours without changing meas
   await page.getByRole("button", { name: webEn.filtersLabel }).click();
   await page.getByRole("menuitem", { name: webEn.certificateUniversity }).click();
   await page.getByRole("menuitemradio", { name: "Universidade da Coruña" }).click();
-  await expect(page.getByRole("button", { name: "Grace Hopper" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Ada Lovelace", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Grace Hopper/ })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Ada Lovelace/ }).click();
   await expect(page.getByText("Dinner", { exact: true })).toBeVisible();
   await expect(page.getByText("Midnight workshop", { exact: true })).toBeVisible();
   await page.screenshot({
@@ -162,7 +162,8 @@ test("reviews the full timeline and awards certified hours without changing meas
     r.url().includes("/api/certificates/participants/export.csv"),
   );
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: webEn.certificateUdcCsv }).click();
+  await page.getByRole("button", { name: webEn.exportCsv, exact: true }).click();
+  await page.getByRole("menuitem", { name: webEn.certificateUdcCsv }).click();
   expect(new URL((await request).url()).searchParams.get("universityId")).toBe("1");
   await download;
 });

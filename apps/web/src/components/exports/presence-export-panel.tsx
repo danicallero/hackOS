@@ -10,7 +10,16 @@ import { Label } from "@/components/ui/label";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
 
-export function PresenceExportPanel({ trigger }: { trigger?: ReactNode }) {
+export function PresenceExportPanel({
+  trigger,
+  open,
+  onOpenChange,
+}: {
+  trigger?: ReactNode;
+  /** With `onOpenChange`, the panel is opened from elsewhere (a menu) and has no trigger. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const { t } = useLocale();
   const [minHours, setMinHours] = useState("");
 
@@ -25,13 +34,17 @@ export function PresenceExportPanel({ trigger }: { trigger?: ReactNode }) {
 
   return (
     <SidePanelEditor
+      open={open}
+      onOpenChange={onOpenChange}
       trigger={
-        trigger ?? (
-          <Button variant="outline">
-            <DownloadSimpleIcon aria-hidden="true" />
-            {t("export")}
-          </Button>
-        )
+        onOpenChange
+          ? undefined
+          : (trigger ?? (
+              <Button variant="outline">
+                <DownloadSimpleIcon aria-hidden="true" />
+                {t("export")}
+              </Button>
+            ))
       }
       title={t("presenceExportTitle")}
       footer={null}
