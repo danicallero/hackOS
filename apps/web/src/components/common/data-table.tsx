@@ -221,6 +221,15 @@ const LABELLED_ACTION_WIDTH = { className: "w-48", rem: 12 } as const;
 
 const alignClass = { left: "text-left", right: "text-right", center: "text-center" } as const;
 
+function visibleText(element: Element): string {
+  return Array.from(element.childNodes, (node) => {
+    if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
+    if (!(node instanceof Element) || node.classList.contains("sr-only")) return "";
+    const text = visibleText(node);
+    return window.getComputedStyle(node).display === "inline" ? text : ` ${text} `;
+  }).join("");
+}
+
 function DataTableCell({ children, className }: { children: React.ReactNode; className?: string }) {
   const descriptionId = useId();
   const cellRef = useRef<HTMLTableCellElement>(null);
@@ -238,11 +247,14 @@ function DataTableCell({ children, className }: { children: React.ReactNode; cla
       const truncated =
         hasOverflow(cell) ||
         Array.from(cell.querySelectorAll<HTMLElement>("*")).some(
-          (element) => Boolean(element.textContent?.trim()) && hasOverflow(element),
+          (element) =>
+            !element.closest(".sr-only") &&
+            Boolean(visibleText(element).trim()) &&
+            hasOverflow(element),
         );
       setOverflowing(truncated);
       if (truncated) {
-        setFullValue(cell.textContent?.trim() ?? "");
+        setFullValue(visibleText(cell).replace(/\s+/g, " ").trim());
       }
     };
     measure();

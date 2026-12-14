@@ -166,6 +166,50 @@ describe("DataTable accessibility and interactions", () => {
     expect(activated).toHaveBeenCalledOnce();
   });
 
+  const presenceColumns: Column<Row>[] = [
+    {
+      id: "name",
+      header: "Name",
+      cell: (row) => (
+        <div>
+          <span className="presence">
+            <span className="sr-only">On site</span>
+          </span>
+          <p>{row.name}</p>
+          <p>mentor</p>
+        </div>
+      ),
+    },
+  ];
+
+  it("does not treat screen-reader-only text as truncated (H63)", () => {
+    const widths = (wide: number) => ({
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.matches(".sr-only, .presence") ? wide : 0;
+      },
+    });
+    Object.defineProperties(HTMLElement.prototype, {
+      clientWidth: widths(1),
+      scrollWidth: widths(60),
+    });
+    render(<DataTable columns={presenceColumns} data={rows} getRowId={(row) => row.id} />);
+    delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
+    delete (HTMLElement.prototype as { scrollWidth?: number }).scrollWidth;
+
+    expect(container.querySelector("tbody td")?.getAttribute("title")).toBeNull();
+  });
+
+  it("separates the visible lines of a truncated cell (H63)", () => {
+    Object.defineProperties(HTMLTableCellElement.prototype, {
+      clientWidth: { configurable: true, get: () => 20 },
+      scrollWidth: { configurable: true, get: () => 120 },
+    });
+    render(<DataTable columns={presenceColumns} data={rows} getRowId={(row) => row.id} />);
+
+    expect(container.querySelector("tbody td")?.getAttribute("title")).toBe("Ada mentor");
+  });
+
   it("reveals overflowing cell text on keyboard focus and touch", async () => {
     Object.defineProperties(HTMLTableCellElement.prototype, {
       clientWidth: { configurable: true, get: () => 20 },

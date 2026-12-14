@@ -55,6 +55,7 @@ import {
   STATIC_CATEGORIES,
 } from "@/lib/notifications";
 import { toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 
 const LIMIT = 20;
 const PERSONAL_STREAM = REALTIME_SCOPES.PERSONAL;
@@ -304,11 +305,6 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
                         {body}
                       </p>
                     )}
-                    {helpLink && (
-                      <Button asChild variant="outline" size="sm">
-                        <Link href={helpLink}>{t("helpDeskViewRequest")}</Link>
-                      </Button>
-                    )}
                     {details.length > 0 && (
                       <dl className="grid max-w-xl gap-x-6 gap-y-2 border-t border-border/40 pt-4 text-xs sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
                         {details.map((d) => (
@@ -319,18 +315,28 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
                         ))}
                       </dl>
                     )}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="-ms-3 text-muted-foreground hover:text-destructive"
-                      onClick={() => {
-                        setDeleteError(null);
-                        setDeleting(item);
-                      }}
-                    >
-                      <TrashIcon className="size-4" aria-hidden="true" />
-                      {t("deleteAction")}
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {helpLink && (
+                        <Button asChild variant="outline" size="sm">
+                          <Link href={helpLink}>{t("helpDeskViewRequest")}</Link>
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className={cn(
+                          "text-muted-foreground hover:text-destructive",
+                          !helpLink && "-ms-3.5",
+                        )}
+                        onClick={() => {
+                          setDeleteError(null);
+                          setDeleting(item);
+                        }}
+                      >
+                        <TrashIcon className="size-4" aria-hidden="true" />
+                        {t("deleteAction")}
+                      </Button>
+                    </div>
                   </div>
                 )}
               </li>
