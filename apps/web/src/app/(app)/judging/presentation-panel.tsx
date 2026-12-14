@@ -12,6 +12,8 @@ import { GitPullRequestIcon } from "@phosphor-icons/react/dist/csr/GitPullReques
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { PauseIcon } from "@phosphor-icons/react/dist/csr/Pause";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
+import { SealCheckIcon } from "@phosphor-icons/react/dist/csr/SealCheck";
+import Link from "next/link";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { QueueStatusDot } from "@/components/common/queue-status-badge";
@@ -55,6 +57,9 @@ export function PresentationPanel({
   challenge,
   waitingRoomCount,
   firstCalledEntry,
+  isPaused,
+  isFinished,
+  canViewResults,
   canJudge,
   canOperate,
   busy,
@@ -62,6 +67,7 @@ export function PresentationPanel({
   presentationSeconds,
   detailsOpen,
   onExternalOpen,
+  onResume,
   onEntryAction,
 }: {
   entry: QueueEntry | null;
@@ -69,6 +75,10 @@ export function PresentationPanel({
   waitingRoomCount: number;
   /** Front of the waiting room (status `called`) — powers the "bring in next" shortcut. */
   firstCalledEntry: QueueEntry | null;
+  isPaused: boolean;
+  /** The queue had teams and none is left to evaluate (H40). */
+  isFinished: boolean;
+  canViewResults: boolean;
   canJudge: boolean;
   canOperate: boolean;
   busy: string | null;
@@ -79,6 +89,7 @@ export function PresentationPanel({
   detailsOpen?: boolean;
   /** Fired when a link leaves for another tab, so the evaluation can follow in its own window. */
   onExternalOpen?: () => void;
+  onResume: () => void;
   onEntryAction: (
     entry: QueueEntry,
     action:
@@ -219,7 +230,7 @@ export function PresentationPanel({
             )}
           </div>
         </div>
-      ) : (
+      ) : isFinished || isPaused ? null : (
         <>
           <div className="flex min-h-14 shrink-0 items-center justify-between gap-4 px-4 py-3">
             <div className="min-w-0">
@@ -231,7 +242,45 @@ export function PresentationPanel({
         </>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        {!entry ? (
+        {entry ? (
+          <ProjectInfo
+            entry={entry}
+            challenge={challenge}
+            detailsOpen={detailsOpen}
+            onExternalOpen={onExternalOpen}
+          />
+        ) : isFinished ? (
+          <JudgingEmptyState
+            icon={SealCheckIcon}
+            title={t("noTeamsLeftToEvaluate")}
+            action={
+              canViewResults && (
+                <Button size="sm" asChild>
+                  <Link href="/queue/reviews">{t("reviewsOverview")}</Link>
+                </Button>
+              )
+            }
+          />
+        ) : isPaused ? (
+          <JudgingEmptyState
+            icon={PauseIcon}
+            title={t("roomIsPaused")}
+            description={t("roomIsPausedDescription")}
+            action={
+              (canOperate || canJudge) && (
+                <Button
+                  size="sm"
+                  disabled={busy != null}
+                  loading={busy === "pause"}
+                  onClick={onResume}
+                >
+                  <PlayIcon aria-hidden="true" className="size-4" />
+                  {t("resume")}
+                </Button>
+              )
+            }
+          />
+        ) : (
           <JudgingEmptyState
             icon={DoorOpenIcon}
             title={t("noPresentationInProgress")}
@@ -277,13 +326,6 @@ export function PresentationPanel({
                 )}
               </>
             }
-          />
-        ) : (
-          <ProjectInfo
-            entry={entry}
-            challenge={challenge}
-            detailsOpen={detailsOpen}
-            onExternalOpen={onExternalOpen}
           />
         )}
       </div>

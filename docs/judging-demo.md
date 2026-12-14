@@ -141,6 +141,7 @@ carry `data-entry-id`.
 | `save-draft`, `submit-review` | Form actions | yes |
 | `demo-banner`, `demo-tour`, `demo-reset`, `demo-exit` | Demo notice | |
 
-`view-project` is in the page twice, one for each width; pick the visible one.
+`view-project`, and `pause-room` while the room is paused, are in the page twice, one for
+each width; pick the visible one.
 View project hides the waiting room and the queue, and the project's answers
 only show there.
