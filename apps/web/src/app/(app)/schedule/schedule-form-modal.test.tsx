@@ -204,9 +204,7 @@ describe("ScheduleFormModal writing language", () => {
   it("writes the title in the chosen language and saves it as a translation", async () => {
     const user = userEvent.setup();
     await render(base);
-    const menu = document.querySelector<HTMLButtonElement>(
-      'button[aria-label="scheduleWritingLanguage"]',
-    );
+    const menu = document.querySelector<HTMLButtonElement>('button[aria-label="writingLanguage"]');
     await act(async () => user.click(menu as HTMLButtonElement));
     const galician = [...document.querySelectorAll('[role="menuitem"]')].find((item) =>
       item.textContent?.includes("galicianTag"),

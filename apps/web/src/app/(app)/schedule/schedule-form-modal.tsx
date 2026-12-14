@@ -14,8 +14,6 @@ import {
 } from "@hackos/shared/schedule-form";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
-import { TranslateIcon } from "@phosphor-icons/react/dist/csr/Translate";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
@@ -29,19 +27,13 @@ import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { Spinner } from "@/components/common/spinner";
 import { SubmitButton } from "@/components/common/submit-button";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
+import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
 import {
   CateringSettingsPanel,
   type RsvpSaveController,
 } from "@/components/onboarding/catering-settings";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -73,10 +65,6 @@ import { cn } from "@/lib/utils";
 import { ScheduleLinksFields } from "./schedule-links-fields";
 
 const LANGUAGES = ["es", "gl", "en"] as const;
-
-function languageTag(language: Language, t: Translate): string {
-  return t(language === "es" ? "spanishTag" : language === "gl" ? "galicianTag" : "englishTag");
-}
 
 export const EMPTY_SCHEDULE_FORM: ScheduleInput = {
   title: "",
@@ -447,7 +435,7 @@ export function ScheduleFormModal({
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <Label htmlFor="schedule-title">{t("titleLabel")}</Label>
-              <LanguageMenu
+              <WritingLanguageMenu
                 writing={writingLanguage}
                 onWriting={setWritingLanguage}
                 filled={filledLanguages}
@@ -516,7 +504,7 @@ export function ScheduleFormModal({
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <Label htmlFor="schedule-description">{t("descriptionLabel")}</Label>
-              <LanguageMenu
+              <WritingLanguageMenu
                 writing={writingLanguage}
                 onWriting={setWritingLanguage}
                 filled={filledLanguages}
@@ -715,69 +703,6 @@ export function ScheduleFormModal({
         />
       )}
     </SidePanelEditor>
-  );
-}
-
-function LanguageMenu({
-  writing,
-  onWriting,
-  filled,
-  canTranslate,
-  translating,
-  onTranslate,
-}: {
-  writing: Language;
-  onWriting: (language: Language) => void;
-  filled: ReadonlySet<Language>;
-  canTranslate: boolean;
-  translating: boolean;
-  onTranslate: () => void;
-}) {
-  const { t } = useLocale();
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          aria-label={t("scheduleWritingLanguage")}
-          className="text-muted-foreground gap-1.5"
-        >
-          <TranslateIcon aria-hidden="true" className="size-4" />
-          <span className="text-xs uppercase">{writing}</span>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {LANGUAGES.map((language) => (
-          <DropdownMenuItem key={language} onSelect={() => onWriting(language)}>
-            <span className="flex-1">{languageTag(language, t)}</span>
-            {filled.has(language) ? (
-              <span
-                role="img"
-                aria-label={t("scheduleLanguageFilled")}
-                className="bg-primary size-1.5 rounded-full"
-              />
-            ) : null}
-            {language === writing ? <CheckIcon aria-hidden="true" className="size-4" /> : null}
-          </DropdownMenuItem>
-        ))}
-        {canTranslate || translating ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              disabled={translating || !canTranslate}
-              onSelect={(event) => {
-                event.preventDefault();
-                onTranslate();
-              }}
-            >
-              {t("translateAutomatically")}
-            </DropdownMenuItem>
-          </>
-        ) : null}
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
 

@@ -1485,6 +1485,9 @@ workspaces with per-device persistence; conventions in
   primitives and widgets — check it before building UI.
 - Errors from the API surface `ApiError.message` verbatim (already
   human-readable and localized server-side).
+- Multilingual text fields show one writing locale at a time with the shared
+  `WritingLanguageMenu`; filled locales carry a marker and the active locale a
+  check. Do not fork expandable translation grids for individual forms.
 - Domain models/pure logic live in `lib/<domain>.ts` with colocated
   `*.test.ts(x)` (vitest) — visual behavior that encodes state machines
   (workflow tabs, judging access, nav gating) is unit-tested, not just eyeballed.
