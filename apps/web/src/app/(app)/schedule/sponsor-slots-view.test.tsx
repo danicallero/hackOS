@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import { LocaleProvider } from "@/lib/i18n";
 import type { SponsorWorkspace } from "@/lib/sponsor-slots";
+import { query } from "./live-query-mock";
 import { SponsorScheduleTab } from "./sponsor-slots-view";
 
 const slotsApi = vi.hoisted(() => ({
@@ -13,27 +14,11 @@ const slotsApi = vi.hoisted(() => ({
   updateActivity: vi.fn(),
   workspace: vi.fn(),
 }));
-const query = vi.hoisted(() => ({
-  data: null as unknown,
-  instructions: null as unknown,
-  refetch: vi.fn(),
-}));
 
 vi.mock("@/lib/session", () => ({ useMe: () => null }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/schedule" }));
 vi.mock("@/lib/sponsor-slots", () => ({ sponsorSlotsApi: slotsApi }));
-vi.mock("@/hooks/use-live-query", () => ({
-  useLiveQuery: (
-    _fetcher: unknown,
-    _scope: unknown,
-    _events: unknown,
-    { resourceKey }: { resourceKey: string[] },
-  ) => ({
-    data: resourceKey[0] === "sponsor-pages" ? query.instructions : query.data,
-    error: null,
-    refetch: query.refetch,
-  }),
-}));
+vi.mock("@/hooks/use-live-query", () => import("./live-query-mock"));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -82,6 +67,39 @@ describe("SponsorScheduleTab (H68)", () => {
     query.refetch.mockReset();
     query.data = workspace;
     query.instructions = null;
+    query.others = null;
+  });
+
+  it("shows other companies' talks only while the page is shared", async () => {
+    query.others = {
+      activities: [
+        {
+          ...text,
+          id: 9,
+          scheduleId: 11,
+          title: "Globex keynote",
+          description: "Their pitch",
+          type: "talk",
+          guestSpeakers: [],
+          speakers: [],
+          enterprise: { id: 2, name: "Globex" },
+        },
+      ],
+    };
+    await act(async () => root.render(view));
+    expect(container.textContent).not.toContain("Globex keynote");
+
+    query.instructions = { body: { es: "" }, shared: true };
+    await act(async () =>
+      root.render(
+        <LocaleProvider>
+          <SponsorScheduleTab />
+        </LocaleProvider>,
+      ),
+    );
+    expect(container.textContent).toContain("Their pitch");
+    expect(hours("Globex")).toHaveLength(0);
+    expect(container.querySelector('[aria-label*="Globex keynote"]')).not.toBeNull();
   });
 
   it("shows the organisation's instructions above the hours", async () => {

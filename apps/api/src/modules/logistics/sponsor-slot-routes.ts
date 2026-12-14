@@ -1,13 +1,23 @@
 import { ACTIVITY_KINDS, isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, preHandlerHookHandler } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { requireAnyCapability, requireCapability } from "../../lib/capabilities.js";
-import { UnauthorizedError } from "../../lib/errors.js";
+import {
+  getRequestAuthorizationContext,
+  requireAnyCapability,
+  requireCapability,
+  userHasCapability,
+} from "../../lib/capabilities.js";
+import { ForbiddenError, UnauthorizedError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { routeAccessOption as routeAccess } from "../../lib/route-policy.js";
-import { enterpriseAccessPolicy, requireEnterpriseAccess } from "../sponsors/access.js";
+import {
+  enterpriseAccessPolicy,
+  requireEnterpriseAccess,
+  requireSponsorPortalAccess,
+} from "../sponsors/access.js";
+import { isSponsorPageShared } from "../sponsors/pages.js";
 import { scheduleBody } from "./schemas.js";
 import {
   assignmentOptions,
@@ -18,6 +28,7 @@ import {
   getClaimLimit,
   listActivities,
   listCompanyClaimLimits,
+  listOtherCompanyActivities,
   listSlotsForEnterprise,
   listSponsorProgramme,
   placeInSlot,
@@ -52,6 +63,16 @@ function actor(userId: number | null): number {
   if (userId == null) throw new UnauthorizedError();
   return userId;
 }
+
+const requireSharedActivities: preHandlerHookHandler = async (request) => {
+  const manager = await userHasCapability(
+    getRequestAuthorizationContext(request),
+    CAPABILITIES.SPONSORS_MANAGE,
+  );
+  if (!manager && !(await isSponsorPageShared("schedule"))) {
+    throw new ForbiddenError("Talks are not visible to other companies");
+  }
+};
 
 export function registerSponsorSlotRoutes(app: FastifyInstance): void {
   const typed = app.withTypeProvider<ZodTypeProvider>();
@@ -191,6 +212,20 @@ export function registerSponsorSlotRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => releaseSlot(actor(req.userId), req.params.id, null),
+  );
+
+  typed.get(
+    "/api/sponsor-activities",
+    {
+      ...routeAccess({ kind: "contextual", policy: "sponsor-portal-access" }),
+      preHandler: [requireSponsorPortalAccess, requireSharedActivities],
+      schema: {
+        summary: "List other companies' activities",
+        description:
+          "Other companies' activities of the viewed edition, placed or not, with title, description, type, speaker names and `enterprise`. Representatives need the talks page to be shared; sponsor managers always can (H71).",
+      },
+    },
+    async (req) => listOtherCompanyActivities(actor(req.userId)),
   );
 
   typed.get(

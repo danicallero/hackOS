@@ -174,6 +174,29 @@ export async function listActivities(enterpriseId: number) {
   return { activities: await readActivities([enterpriseId]) };
 }
 
+/** H71: what the other companies entered. Speakers travel as names, never as accounts. */
+export async function listOtherCompanyActivities(userId: number) {
+  const { rows: own } = await pool.query<{ enterprise_id: number }>(
+    `SELECT enterprise_id FROM sponsors WHERE user_id = $1`,
+    [userId],
+  );
+  const mine = new Set(own.map((row) => row.enterprise_id));
+  const others = new Map(
+    (await listEnterprises(userId))
+      .map((row) => [Number(row.id), String(row.name)] as const)
+      .filter(([id]) => !mine.has(id)),
+  );
+  const activities = await readActivities([...others.keys()]);
+  return {
+    activities: activities.map(({ enterpriseId, speakers, guestSpeakers, ...activity }) => ({
+      ...activity,
+      speakers: [],
+      guestSpeakers: [...speakers.map((speaker) => speaker.name), ...guestSpeakers],
+      enterprise: { id: enterpriseId, name: others.get(enterpriseId) ?? "" },
+    })),
+  };
+}
+
 /** Every slot of the edition; those `reads` refuses only as time, place and holder (H68). */
 async function readSlots(reads: (holderId: number | null) => boolean) {
   const { rows } = await pool.query(

@@ -22,7 +22,7 @@ import { toast } from "@/lib/toast";
 export type SponsorPage = { body: I18nText; shared: boolean };
 export type SponsorPageKey = "challenges" | "merch" | "schedule";
 
-/** H71: the header gear holding a planning page's instructions editor and, where companies can read each other, sharing switch. */
+/** H71: the header gear holding a planning page's sharing switch and instructions editor. */
 export function SponsorPageSettings({
   page,
   settings,
@@ -75,17 +75,15 @@ export function SponsorPageSettings({
           </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {page !== "schedule" && (
-            <DropdownMenuCheckboxItem
-              checked={settings.shared}
-              disabled={pending}
-              onCheckedChange={share}
-              // Stays open so the new state is visible where it was set.
-              onSelect={(event) => event.preventDefault()}
-            >
-              {t("visibleToOtherCompanies")}
-            </DropdownMenuCheckboxItem>
-          )}
+          <DropdownMenuCheckboxItem
+            checked={settings.shared}
+            disabled={pending}
+            onCheckedChange={share}
+            // Stays open so the new state is visible where it was set.
+            onSelect={(event) => event.preventDefault()}
+          >
+            {t("visibleToOtherCompanies")}
+          </DropdownMenuCheckboxItem>
           <DropdownMenuItem
             className="pl-8"
             onSelect={() => {
