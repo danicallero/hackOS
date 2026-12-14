@@ -132,7 +132,9 @@ export function ReviewList({
             );
           }}
           loading={loading}
-          pageSize={10}
+          searchable={(row) => `${row.userId ?? ""} ${row.name}`}
+          searchPlaceholder={t("filterUsers")}
+          pageSize={25}
         />
       )}
       {recordingExit && (

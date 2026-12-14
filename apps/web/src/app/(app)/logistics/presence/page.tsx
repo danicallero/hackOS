@@ -13,12 +13,13 @@ import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type PresenceHours } from "@/lib/logistics";
 import { useCan } from "@/lib/session";
 import { useUrlTab } from "@/lib/url-tab";
-import { queryLoadError } from "../overview/shared";
 import { AttendanceCertificatesTab } from "./certificates-tab";
 import { HoursTab } from "./hours-tab";
+import { OverviewTab } from "./overview-tab";
 import { PeopleTab } from "./people-tab";
+import { queryLoadError } from "./shared";
 
-const PRESENCE_TABS = ["people", "hours", "certificates"] as const;
+const PRESENCE_TABS = ["overview", "people", "hours", "certificates"] as const;
 type PresenceTab = (typeof PRESENCE_TABS)[number];
 
 const PRESENCE_EVENTS = [EVENTS.LOGISTICS_PRESENCE_SCAN, EVENTS.LOGISTICS_ACTIVITY_SCAN];
@@ -32,7 +33,7 @@ export default function PresencePage() {
   const canRecords = canAccredit || canPresence || canStats;
   const { tab, setTab } = useUrlTab<PresenceTab>({
     values: PRESENCE_TABS,
-    defaultValue: canRecords ? "people" : "certificates",
+    defaultValue: canRecords ? "overview" : "certificates",
   });
 
   const hours = useLiveQuery<PresenceHours[]>(
@@ -51,7 +52,9 @@ export default function PresencePage() {
       <PageHeader
         title={t("accreditationAndPresence")}
         // The certificates toolbar has its own export menu, which includes this panel.
-        secondaryActions={canStats && tab !== "certificates" ? <PresenceExportPanel /> : undefined}
+        secondaryActions={
+          canStats && (tab === "people" || tab === "hours") ? <PresenceExportPanel /> : undefined
+        }
       />
       <Tabs
         value={tab}
@@ -59,6 +62,7 @@ export default function PresencePage() {
         className="gap-(--page-section-gap)"
       >
         <TabBar width="content" aria-label={t("presenceSections")}>
+          {canRecords && <TabsTrigger value="overview">{t("logisticsOverview")}</TabsTrigger>}
           {canRecords && <TabsTrigger value="people">{t("peopleTab")}</TabsTrigger>}
           {canPresence && <TabsTrigger value="hours">{t("presenceHoursTab")}</TabsTrigger>}
           {canManage && <TabsTrigger value="certificates">{t("certificates")}</TabsTrigger>}
@@ -66,6 +70,7 @@ export default function PresencePage() {
         {/* Mount the active panel so each trigger's aria-controls resolves (#1177). */}
         <TabsContent value={tab} className="space-y-(--page-section-gap)">
           {tab === "certificates" && canManage && <AttendanceCertificatesTab />}
+          {tab === "overview" && canRecords && <OverviewTab />}
           {tab === "people" && canRecords && <PeopleTab />}
           {tab === "hours" && canPresence && (
             <HoursTab

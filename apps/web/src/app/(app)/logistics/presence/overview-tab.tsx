@@ -2,10 +2,7 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
-import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
-import { PageHeader } from "@/components/common/page-header";
-import { PageLayout } from "@/components/common/page-layout";
 import { StatCard } from "@/components/common/stat-card";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useLocale } from "@/lib/i18n";
@@ -24,7 +21,7 @@ import { queryLoadError } from "./shared";
 const PRESENCE_EVENTS = [EVENTS.LOGISTICS_PRESENCE_SCAN, EVENTS.LOGISTICS_ACTIVITY_SCAN];
 const ACCREDITATION_EVENTS = [EVENTS.LOGISTICS_ACCREDITED, EVENTS.LOGISTICS_BADGE_ROTATED];
 
-export default function LogisticsOverviewPage() {
+export function OverviewTab() {
   const { t } = useLocale();
   const canAccredit = useCan(CAPABILITIES.ACCREDIT_SCAN);
   const canScanDoor = useCan(CAPABILITIES.PRESENCE_SCAN);
@@ -57,10 +54,6 @@ export default function LogisticsOverviewPage() {
     { ...presenceQuery, resourceKey: ["logistics", "presence", "conflicts"] },
   );
 
-  if (!canAccredit && !canReadPresence) {
-    return <AccessDenied ask={t("presenceDeniedDesc")} />;
-  }
-
   // H24/H27: each read model keeps its own failure and retry path so one
   // outage cannot make another operational dataset look empty or unknown.
   const loadError = (
@@ -79,8 +72,7 @@ export default function LogisticsOverviewPage() {
   };
 
   return (
-    <PageLayout>
-      <PageHeader title={t("logisticsOverview")} />
+    <>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         {canAccredit && (
           <StatCard
@@ -121,6 +113,6 @@ export default function LogisticsOverviewPage() {
           />
         </>
       )}
-    </PageLayout>
+    </>
   );
 }

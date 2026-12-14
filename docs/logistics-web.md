@@ -9,8 +9,8 @@ state of the event and repairing what went wrong.
 
 | Route | Shows | Corrects | Capability |
 |---|---|---|---|
-| `/logistics/overview` | Accredited and present counts; one "to review" list (duplicate entry, session without signals, pending account removal); healthy open sessions | Exit of a person waiting for account removal | `accredit:scan`, `presence:scan` or `logistics:stats` (each block by its own) |
-| `/logistics/presence` | Roster, attendance hours, certificates | Through the person record | any of `accredit:scan`, `presence:scan`, `logistics:stats`, `presence:manage` |
+| `/logistics/presence?tab=overview` | Accredited and present counts; one "to review" list (duplicate entry, session without signals, pending account removal); healthy open sessions | Exit of a person waiting for account removal | `accredit:scan`, `presence:scan` or `logistics:stats` (each block by its own) |
+| `/logistics/presence?tab=people\|hours\|certificates` | Roster, attendance hours, certificates | Through the person record | any of `accredit:scan`, `presence:scan`, `logistics:stats`, `presence:manage` |
 | `/logistics/presence/:userId` | One person's state, badge and facts, and their presence signals as a table; help desk checkpoints (H66) are read-only | Assign or replace a badge by typing its code, or remove it (`accredit:scan`); add, edit or delete door passes and activity scans (`presence:scan`) | as above |
 | `/logistics/activities` | One table of records, people and repeats per meal and activity; export | Through the person record | `activity:scan` or `logistics:stats`; export `exports:run` |
 | `/logistics/rsvps` | Attendance: RSVP answers and diets ([catering-rsvp.md](./catering-rsvp.md#attendance-page)) | | `logistics:stats` or `meal-plans:export` |
@@ -18,6 +18,11 @@ state of the event and repairing what went wrong.
 
 `/logistics` redirects to the first screen the operator can open;
 `/logistics/accreditation` and `/logistics/meals` redirect old bookmarks.
+
+The sidebar has three entries: Accreditations (Overview, People, Hours,
+Certificates), Meals and activities (Records, Attendance) and Statistics.
+Listings assume more than 1000 attendees: the roster is paged and searched by
+the API, and the other person lists are searchable and paged.
 
 ## Split with mobile
 

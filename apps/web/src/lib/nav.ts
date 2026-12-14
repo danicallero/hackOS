@@ -11,7 +11,6 @@ import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/ssr/EnvelopeSimpl
 import { FileTextIcon } from "@phosphor-icons/react/dist/ssr/FileText";
 import { FlagIcon } from "@phosphor-icons/react/dist/ssr/Flag";
 import { FolderSimpleIcon } from "@phosphor-icons/react/dist/ssr/FolderSimple";
-import { GaugeIcon } from "@phosphor-icons/react/dist/ssr/Gauge";
 import { GavelIcon } from "@phosphor-icons/react/dist/ssr/Gavel";
 import { GearIcon } from "@phosphor-icons/react/dist/ssr/Gear";
 import { HandshakeIcon } from "@phosphor-icons/react/dist/ssr/Handshake";
@@ -501,45 +500,41 @@ export const WORKSPACES: Workspace[] = [
       // Each entry shows only for operators who hold its capability (H55);
       // scanning itself lives in the mobile app (H22-H26).
       {
-        title: "logisticsOverview",
-        href: "/logistics/overview",
-        icon: GaugeIcon,
-        anyCapability: [
-          CAPABILITIES.ACCREDIT_SCAN,
-          CAPABILITIES.PRESENCE_SCAN,
-          CAPABILITIES.LOGISTICS_STATS,
-        ],
-      },
-      {
         title: "accreditationAndPresence",
         href: "/logistics/presence",
         icon: SealCheckIcon,
         subItems: [
-          sub("certificates", "/logistics/presence?tab=certificates", SealCheckIcon, {
-            capability: CAPABILITIES.PRESENCE_MANAGE,
-          }),
+          sub("logisticsOverview", "/logistics/presence?tab=overview", SealCheckIcon),
           sub("peopleTab", "/logistics/presence?tab=people", SealCheckIcon),
           sub("presenceHoursTab", "/logistics/presence?tab=hours", SealCheckIcon, {
             capability: CAPABILITIES.PRESENCE_SCAN,
+          }),
+          sub("certificates", "/logistics/presence?tab=certificates", SealCheckIcon, {
+            capability: CAPABILITIES.PRESENCE_MANAGE,
           }),
         ],
         anyCapability: [
           CAPABILITIES.ACCREDIT_SCAN,
           CAPABILITIES.PRESENCE_SCAN,
           CAPABILITIES.PRESENCE_MANAGE,
+          CAPABILITIES.LOGISTICS_STATS,
         ],
       },
       {
         title: "mealsAndActivities",
         href: "/logistics/activities",
+        activePaths: ["/logistics/rsvps"],
         icon: ClipboardTextIcon,
-        capability: CAPABILITIES.ACTIVITY_SCAN,
-      },
-      {
-        title: "attendanceTab",
-        href: "/logistics/rsvps",
-        icon: UserCheckIcon,
-        anyCapability: [CAPABILITIES.LOGISTICS_STATS, CAPABILITIES.MEAL_PLANS_EXPORT],
+        subItems: [
+          sub("attendanceTab", "/logistics/rsvps?tab=rsvp", UserCheckIcon, {
+            anyCapability: [CAPABILITIES.LOGISTICS_STATS, CAPABILITIES.MEAL_PLANS_EXPORT],
+          }),
+        ],
+        anyCapability: [
+          CAPABILITIES.ACTIVITY_SCAN,
+          CAPABILITIES.LOGISTICS_STATS,
+          CAPABILITIES.MEAL_PLANS_EXPORT,
+        ],
       },
       {
         title: "logisticsStats",

@@ -10,10 +10,11 @@ import { useSessionContext } from "@/lib/session";
 
 /** First logistics screen a user can open, in priority order. */
 const SCREENS: { href: string; capability: Capability }[] = [
-  { href: "/logistics/overview", capability: CAPABILITIES.ACCREDIT_SCAN },
-  { href: "/logistics/overview", capability: CAPABILITIES.PRESENCE_SCAN },
-  { href: "/logistics/overview", capability: CAPABILITIES.LOGISTICS_STATS },
+  { href: "/logistics/presence", capability: CAPABILITIES.ACCREDIT_SCAN },
+  { href: "/logistics/presence", capability: CAPABILITIES.PRESENCE_SCAN },
+  { href: "/logistics/presence", capability: CAPABILITIES.LOGISTICS_STATS },
   { href: "/logistics/activities", capability: CAPABILITIES.ACTIVITY_SCAN },
+  { href: "/logistics/rsvps", capability: CAPABILITIES.MEAL_PLANS_EXPORT },
 ];
 
 export default function LogisticsIndexPage() {

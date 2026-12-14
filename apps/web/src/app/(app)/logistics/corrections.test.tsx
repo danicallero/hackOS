@@ -3,8 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RecordExitModal } from "./overview/record-exit-modal";
 import { BadgeActions } from "./presence/[userId]/badge-actions";
+import { RecordExitModal } from "./presence/record-exit-modal";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;

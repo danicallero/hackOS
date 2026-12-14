@@ -4786,5 +4786,6 @@
   "columnType": "Tipo",
   "meal": "Comida",
   "helpDesk": "Ayuda",
-  "notConfirmed": "Sin confirmar"
+  "notConfirmed": "Sin confirmar",
+  "recordsTab": "Registros"
 }

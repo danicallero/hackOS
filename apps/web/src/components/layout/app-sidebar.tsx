@@ -189,11 +189,16 @@ function WorkspaceGroup({
   const Icon = workspace.icon;
   const alwaysOpen = isIconRail || isMobile;
   const effectiveOpen = alwaysOpen || open;
+  const matchedLength = (item: NavItem) =>
+    Math.max(
+      0,
+      ...[item.href, ...(item.activePaths ?? [])]
+        .filter((path) => matchesPath(pathname, path))
+        .map((path) => path.length),
+    );
   const activeItem = items.reduce<NavItem | null>(
     (closest, item) =>
-      matchesPath(pathname, item.href) && (!closest || item.href.length > closest.href.length)
-        ? item
-        : closest,
+      matchedLength(item) > (closest ? matchedLength(closest) : 0) ? item : closest,
     null,
   );
 
@@ -361,7 +366,9 @@ export function AppSidebar() {
 
                 {(() => {
                   const isActiveItem = (item: NavItem) =>
-                    pathname === item.href || pathname.startsWith(`${item.href}/`);
+                    [item.href, ...(item.activePaths ?? [])].some((path) =>
+                      matchesPath(pathname, path),
+                    );
                   const anyWorkspaceMatchesRoute = visibleWorkspaces.some(({ items }) =>
                     items.some(isActiveItem),
                   );
