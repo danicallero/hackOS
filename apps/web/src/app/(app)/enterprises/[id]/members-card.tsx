@@ -101,6 +101,7 @@ export function MembersCard({
 
   return (
     <PageSection
+      prominent
       title={t("membersTitle")}
       anchor="enterprise-members"
       action={

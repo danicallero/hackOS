@@ -6,6 +6,10 @@ import { Modal } from "@/components/common/modal";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  confirmDiscardUnsavedChanges,
+  useUnsavedChangesGuard,
+} from "@/hooks/use-unsaved-changes-guard";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -51,6 +55,9 @@ export function LinkNfcDialog<S extends Pick<StandSummary, "enterpriseId" | "nam
     }
   }, [stand]);
 
+  const dirty = stand !== null && (uid.trim() !== "" || label.trim() !== "");
+  useUnsavedChangesGuard(dirty);
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!stand) return;
@@ -82,8 +89,9 @@ export function LinkNfcDialog<S extends Pick<StandSummary, "enterpriseId" | "nam
   return (
     <Modal
       open={stand !== null}
-      onOpenChange={(open) => {
-        if (!pending) onOpenChange(open);
+      onOpenChange={async (open) => {
+        if (pending || (!open && !(await confirmDiscardUnsavedChanges(dirty)))) return;
+        onOpenChange(open);
       }}
       icon={ContactlessPaymentIcon}
       title={stand ? t("standLinkNfcTo", { name: stand.name }) : t("standTagLinkNfc")}

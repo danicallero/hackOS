@@ -5,7 +5,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, apiDownload } from "@/lib/api";
 import type { StandTag } from "./stand-tags-card";
 
-const env = vi.hoisted(() => ({ toastError: vi.fn(), toastSuccess: vi.fn() }));
+const env = vi.hoisted(() => ({
+  toastError: vi.fn(),
+  toastSuccess: vi.fn(),
+  confirmDiscard: vi.fn(),
+}));
+
+vi.mock("@/hooks/use-unsaved-changes-guard", () => ({
+  confirmDiscardUnsavedChanges: env.confirmDiscard,
+  useUnsavedChangesGuard: () => undefined,
+}));
 
 vi.mock("@/lib/api", () => {
   class ApiError extends Error {
@@ -45,6 +54,7 @@ beforeEach(() => {
   for (const mock of [get, post, del, put, download]) mock.mockReset();
   env.toastError.mockReset();
   env.toastSuccess.mockReset();
+  env.confirmDiscard.mockReset();
   get.mockImplementation((() => Promise.resolve({ tags })) as typeof api.get);
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -125,6 +135,17 @@ describe("StandTagsCard (#935)", () => {
     await act(async () => user.click(submit()));
     expect(document.body.textContent).toContain("standTagInUse");
     expect(env.toastError).not.toHaveBeenCalled();
+  });
+
+  it("keeps a typed UID until its discard is confirmed", async () => {
+    env.confirmDiscard.mockResolvedValue(false);
+    await render();
+    await openLinking();
+    const user = userEvent.setup();
+    await act(async () => user.type(uidInput(), "04A1"));
+    await act(async () => user.keyboard("{Escape}"));
+    expect(env.confirmDiscard).toHaveBeenCalledWith(true);
+    expect(uidInput().value).toBe("04A1");
   });
 
   it("generates a printable QR and removes a tag after confirmation", async () => {

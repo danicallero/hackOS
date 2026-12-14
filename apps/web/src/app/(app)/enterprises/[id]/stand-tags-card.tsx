@@ -27,6 +27,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useLiveReload } from "@/hooks/use-live-reload";
+import {
+  confirmDiscardUnsavedChanges,
+  useUnsavedChangesGuard,
+} from "@/hooks/use-unsaved-changes-guard";
 import { api, apiDownload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
@@ -61,6 +65,8 @@ function TagLabelDialog({
   useEffect(() => {
     if (tag) setValue(tag.label ?? "");
   }, [tag]);
+  const dirty = tag !== null && value !== (tag.label ?? "");
+  useUnsavedChangesGuard(dirty);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -83,8 +89,9 @@ function TagLabelDialog({
   return (
     <Modal
       open={tag !== null}
-      onOpenChange={(open) => {
-        if (!pending) onOpenChange(open);
+      onOpenChange={async (open) => {
+        if (pending || (!open && !(await confirmDiscardUnsavedChanges(dirty)))) return;
+        onOpenChange(open);
       }}
       title={t("standTagEditLabel")}
       size="sm"
@@ -206,6 +213,7 @@ export function StandTagsCard({
 
   return (
     <PageSection
+      prominent
       title={t("standTags")}
       anchor="enterprise-tags"
       action={

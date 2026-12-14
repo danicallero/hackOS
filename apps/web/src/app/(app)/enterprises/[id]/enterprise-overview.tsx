@@ -102,7 +102,7 @@ export function EnterpriseOverview({
   return (
     <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-12">
       <div className="min-w-0 space-y-10">
-        <PageSection title={t("challenges")}>
+        <PageSection prominent title={t("challenges")}>
           <SectionRecords
             query={challenges}
             failure={t("couldNotLoadChallenges")}
@@ -133,7 +133,7 @@ export function EnterpriseOverview({
       </div>
 
       <div className="min-w-0 space-y-10 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-        <PageSection title={t("sponsorMerch")}>
+        <PageSection prominent title={t("sponsorMerch")}>
           <SectionRecords
             query={merch}
             failure={t("merchLoadError")}
@@ -172,7 +172,7 @@ export function EnterpriseOverview({
       <div className="min-w-0 space-y-10 lg:col-start-1 lg:row-start-2">
         {tags}
         {!canManage && (faq.error || faq.data?.length) ? (
-          <PageSection title={t("sponsorFaq")}>
+          <PageSection prominent title={t("sponsorFaq")}>
             <SectionRecords query={faq} failure={t("couldNotLoadSponsorFaq")} empty={null}>
               {(items) => <FaqItemsDisplay items={items} />}
             </SectionRecords>

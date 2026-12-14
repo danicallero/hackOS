@@ -38,6 +38,7 @@ export function EnterpriseTalks({
 
   return (
     <PageSection
+      prominent
       title={t("sponsorScheduleTab")}
       action={
         <Button asChild variant="link" size="sm" className="px-0">
