@@ -10,7 +10,7 @@ import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { TabBar } from "@/components/common/tab-bar";
 import { ActivityDetail } from "@/components/public/activity-detail";
 import { ScheduleAgendaRow } from "@/components/public/schedule-agenda-row";
-import { SpeakerStack } from "@/components/public/schedule-links";
+import { CompanyMarks, SpeakerStack } from "@/components/public/schedule-links";
 import { currentAndNext } from "@/components/public/schedule-now";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
@@ -442,28 +442,42 @@ export function ScheduleTimeline({
                             {laneCount === 1 &&
                               `${t(activityKindLabelKey(toActivityKind(item.type) ?? "activity"))}, `}
                             {`${timeFormatter.format(new Date(item.startsAt))}–${timeFormatter.format(new Date(item.endsAt))}`}
+                            {itemHeight < 88 && item.location && `, ${item.location}`}
                           </span>
                         )}
                         {itemHeight >= 88 && item.location && (
                           <span
                             className={cn(
                               "mt-1 flex min-w-0 max-w-full shrink-0 items-center gap-1 text-xs opacity-80",
-                              (item.speakers?.length ?? 0) > 0 &&
+                              (item.speakers?.length ?? 0) +
+                                (item.guestSpeakers?.length ?? 0) +
+                                (item.enterprises?.length ?? 0) >
+                                0 &&
                                 laneCount === 1 &&
-                                "max-w-[calc(100%-6.5rem)]",
+                                "max-w-1/2",
                             )}
                           >
                             <MapPinIcon aria-hidden="true" className="size-3 shrink-0" />
                             <span className="truncate">{item.location}</span>
                           </span>
                         )}
-                        {itemHeight >= 72 && (item.speakers?.length ?? 0) > 0 && (
-                          <SpeakerStack
-                            speakers={item.speakers ?? []}
-                            max={laneCount > 1 ? 2 : 3}
-                            large
-                            className="absolute right-1.5 bottom-1.5"
-                          />
+                        {itemHeight >= 42 && (
+                          <span
+                            className={cn(
+                              "absolute right-1.5 flex max-w-1/2 items-center gap-2",
+                              itemHeight >= 72 ? "bottom-1.5" : "top-1/2 -translate-y-1/2",
+                            )}
+                          >
+                            {laneCount === 1 && (
+                              <CompanyMarks enterprises={item.enterprises ?? []} />
+                            )}
+                            <SpeakerStack
+                              speakers={item.speakers ?? []}
+                              guests={item.guestSpeakers}
+                              max={laneCount > 1 ? 2 : 3}
+                              large={itemHeight >= 72}
+                            />
+                          </span>
                         )}
                       </button>
                     ),

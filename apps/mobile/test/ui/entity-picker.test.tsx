@@ -193,7 +193,12 @@ describe("entity picker (H48, H50, H59)", () => {
     mockCandidates.mockResolvedValue([{ id: 7, email: "ada@x.test", name: "Ada", surname: "L" }]);
     const onChange = jest.fn();
     await renderMobile(
-      <SpeakersField speakers={[{ userId: 1, name: "Grace" }]} onChange={onChange} />,
+      <SpeakersField
+        speakers={[{ userId: 1, name: "Grace" }]}
+        onChange={onChange}
+        guests={[]}
+        onGuestsChange={jest.fn()}
+      />,
     );
     await fireEvent.press(screen.getByLabelText("pickerAddSpeaker"));
     await search("ad", "scheduleOwnerSearchPlaceholder");
@@ -202,6 +207,30 @@ describe("entity picker (H48, H50, H59)", () => {
       { userId: 1, name: "Grace" },
       { userId: 7, name: "Ada L" },
     ]);
+  });
+
+  it("speakers: lists, adds and removes people without an account (H69)", async () => {
+    mockCandidates.mockResolvedValue([]);
+    const onChange = jest.fn();
+    const onGuestsChange = jest.fn();
+    await renderMobile(
+      <SpeakersField
+        speakers={[]}
+        onChange={onChange}
+        guests={["Alan T"]}
+        onGuestsChange={onGuestsChange}
+      />,
+    );
+    await fireEvent(screen.getByLabelText("Alan T"), "accessibilityAction", {
+      nativeEvent: { actionName: "delete" },
+    });
+    expect(onGuestsChange).toHaveBeenLastCalledWith([]);
+
+    await fireEvent.press(screen.getByLabelText("pickerAddSpeaker"));
+    await search("Edsger D", "scheduleOwnerSearchPlaceholder");
+    await press("pickerAddNamed:Edsger D");
+    expect(onGuestsChange).toHaveBeenLastCalledWith(["Alan T", "Edsger D"]);
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("companies: toggles from the staff list and hides when none load", async () => {

@@ -1306,7 +1306,8 @@ they are not device screenshots or proof of native toolbar behavior.
   admin's `ScheduleFormModal` field-for-field (including the
   responsible-person picker, ordered speakers and linked companies from
   `components/schedule-links-fields.tsx`; speakers and companies are sent with the item as
-  replace-all `speakerUserIds`/`enterpriseIds`). The editor's options are six rows: type,
+  replace-all `speakerUserIds`/`enterpriseIds`; the same picker adds speakers without an
+  account by name, sent as `guestSpeakers`, listed after the accounts, H69). The editor's options are six rows: type,
   audience, publishing (with the Live Activity opt-in), attendance (check-in scan and RSVP),
   speakers and companies, and staff information (coordinators, contact note, notes). Speakers and companies, and
   staff information, open as full screens like the description; audience, publishing and
@@ -1497,7 +1498,7 @@ RSVP (`GET /api/schedule/:id/rsvp`).
 
 **Speakers and companies on activities.** The schedule detail lists Speakers
 (avatar, name, companies as a truncated subtitle; opens `people/[id]`; without a photo the avatar shows the first letters of first name and surname on the account avatar's blue, via `UserAvatar`, as do the company's Representatives) as rows
-after the description. One company sits under the title; several get their own
+after the description, followed by the speakers without an account (no profile to open, H69). One company sits under the title; several get their own
 Companies list (logo, name; opens `companies/[id]`), from the item's optional
 `speakers` and `enterprises` (`components/profile-rows.tsx`). A person's profile
 shows every company they belong to (`enterprises`, one row each, opening its

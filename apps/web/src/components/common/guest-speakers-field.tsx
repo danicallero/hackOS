@@ -1,11 +1,11 @@
 "use client";
 
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { UserIcon } from "@phosphor-icons/react/dist/csr/User";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useState } from "react";
 import { BARE_FIELD, Row, RowGroup } from "@/components/common/form-rows";
 import { IconButton } from "@/components/common/icon-button";
+import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLocale } from "@/lib/i18n";
@@ -33,7 +33,14 @@ export function GuestSpeakersField({
   return (
     <RowGroup title={label}>
       {value.map((guest) => (
-        <Row key={guest} icon={UserIcon}>
+        <Row
+          key={guest}
+          marker={
+            <span className="flex h-13 w-5 shrink-0 items-center justify-center">
+              <UserAvatar name={guest} image={null} className="size-6 shrink-0" decorative />
+            </span>
+          }
+        >
           <span className="min-w-0 flex-1 truncate text-sm">{guest}</span>
           <IconButton
             label={`${t("removeSpeakerAria")}: ${guest}`}
