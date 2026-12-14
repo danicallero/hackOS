@@ -20,16 +20,15 @@ const requireSharedChallenges: preHandlerHookHandler = async (request) => {
   }
 };
 
-/** H71: an explicit projection, so judging and operational columns can never leak through it. */
+/** H71: an explicit projection, so criteria, judging and operational columns can never leak through it. */
 async function listOtherCompanyChallenges(userId: number) {
   const { rows } = await pool.query(
     `SELECT c.id, ent.id AS "enterpriseId", ent.name AS "enterpriseName", c.title, c.title_i18n,
-            c.description, c.description_i18n, c.criteria, c.criteria_i18n, c.prizes,
-            c.observations, c.prize_observations
+            c.description, c.description_i18n, c.prizes, c.observations
        FROM challenges c
        JOIN sponsors author ON author.id = c.author
        JOIN enterprises ent ON ent.id = author.enterprise_id
-      WHERE c.event_key = current_edition() AND c.is_test_account = $1
+      WHERE c.event_key = current_edition() AND c.is_test_account = $1 AND c.visibility = 'visible'
         AND NOT EXISTS (
           SELECT 1 FROM sponsors mine WHERE mine.enterprise_id = ent.id AND mine.user_id = $2
         )
@@ -42,7 +41,6 @@ async function listOtherCompanyChallenges(userId: number) {
     enterpriseId: Number(row.enterpriseId),
     title: translationsOf(row.title_i18n, row.title),
     description: translationsOf(row.description_i18n, row.description),
-    criteria: translationsOf(row.criteria_i18n, row.criteria),
   }));
 }
 
@@ -56,7 +54,7 @@ export function registerSharedChallengeRoutes(app: FastifyInstance): void {
       schema: {
         summary: "List other companies' challenges",
         description:
-          "Returns the content, prizes and observations of other companies' challenges in the viewed edition, hidden ones included, without judging or operational data. Representatives need the challenges page to be shared; sponsor managers always can (H71).",
+          "Returns the title, description, prizes and observations of other companies' visible challenges in the viewed edition, without criteria, judging or operational data. Representatives need the challenges page to be shared; sponsor managers always can (H71).",
       },
     },
     async (req) => ({

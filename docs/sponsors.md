@@ -15,7 +15,8 @@ private. Their instructions are trilingual and use the shared collapsible page
 instructions component.
 
 When challenge sharing is on, sponsor representatives can read the title,
-description, criteria, prizes and notes of other companies' challenges. The
+description, prizes and notes of other companies' visible challenges, never
+their criteria or anything hidden. The
 dedicated `GET /api/sponsor-challenges` route returns an explicit content
 projection without judging panels, evaluations or queue data. It is an
 authenticated portal route and does not add content to public feeds. Turning the
@@ -38,13 +39,12 @@ the challenges page filtered by a company.
 | Sponsor | owning company | on creation |
 | Challenge | `title_i18n`, `description_i18n` | title inline, description in the full editor |
 | Challenge notes | `observations` | inline |
-| Criteria | `criteria_i18n` | full editor |
 | Prizes | `prizes` | full editor |
-| Prize notes | `prize_observations` | inline |
 
-Both notes are private to the company and the organisation (and to other
+The notes are private to the company and the organisation (and to other
 companies while the page is shared), never public, and stay editable after the
-reveal. A title typed inline replaces every language while it has never been
+reveal. Criteria and visibility are not on the sheet; they are edited in the full
+editor. A title typed inline replaces every language while it has never been
 translated, and only the reader's language afterwards.
 
 When merch sharing is on, the merchandising list includes other companies'

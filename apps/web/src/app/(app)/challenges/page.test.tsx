@@ -109,37 +109,29 @@ describe("ChallengesPage background refresh (#1012)", () => {
     vi.mocked(api.get).mockReset();
   });
 
-  it("keeps the list and selection and marks it stale when a refresh gets a 429", async () => {
+  it("keeps the list and marks it stale when a refresh gets a 429", async () => {
     list.mockResolvedValueOnce({ challenges: [challenge(1), challenge(2)] });
     await render();
     expect(container.textContent).toContain("Challenge 1");
-
-    const boxes = container.querySelectorAll<HTMLElement>('[role="checkbox"]');
-    await act(async () => boxes[1]?.click());
-    expect(container.textContent).toContain("selectedCount");
 
     list.mockRejectedValueOnce(new ApiError(429, "rate_limited", "Slow down"));
     await refresh();
 
     expect(container.textContent).toContain("Challenge 1");
     expect(container.textContent).toContain("Challenge 2");
-    expect(container.textContent).toContain("selectedCount");
     expect(container.textContent).toContain("staleDataNotice");
     expect(container.textContent).not.toContain("Slow down");
   });
 
-  it("keeps the selection across a successful refresh and drops deleted rows", async () => {
+  it("drops deleted rows on a successful refresh", async () => {
     list.mockResolvedValueOnce({ challenges: [challenge(1), challenge(2)] });
     await render();
-    const boxes = container.querySelectorAll<HTMLElement>('[role="checkbox"]');
-    await act(async () => boxes[1]?.click());
-    await act(async () => boxes[2]?.click());
 
     list.mockResolvedValueOnce({ challenges: [challenge(1)] });
     await refresh();
 
     expect(container.textContent).not.toContain("Challenge 2");
-    expect(container.textContent).toContain("selectedCount");
+    expect(container.textContent).toContain("challengeCountOne");
   });
 
   it("shows the error only when the first load fails", async () => {

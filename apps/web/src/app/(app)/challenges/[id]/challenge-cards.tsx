@@ -134,7 +134,6 @@ export function EditCard({
     asI18n(challenge.criteria_i18n ?? challenge.criteria, textForDisplay(challenge.criteria)),
   );
   const [observations, setObservations] = useState(challenge.observations ?? "");
-  const [prizeObservations, setPrizeObservations] = useState(challenge.prize_observations ?? "");
   const form = useForm<EditValues>({
     mode: "onBlur",
     reValidateMode: "onBlur",
@@ -155,7 +154,6 @@ export function EditCard({
     setSaveError(false);
     setPrizes(asPrizes(challenge.prizes));
     setObservations(challenge.observations ?? "");
-    setPrizeObservations(challenge.prize_observations ?? "");
     setQuestions(asQuestions(challenge.judging_panel_criteria));
     setTitleI18n(asI18n(challenge.title_i18n ?? challenge.title, textForDisplay(challenge.title)));
     setDescriptionI18n(
@@ -195,7 +193,6 @@ export function EditCard({
             }
           : {}),
         observations,
-        prizeObservations,
         // Only send judgingPanelCriteria when it actually changed — the API
         // rejects any patch that touches it once judging has started (H44),
         // and this field is otherwise always present since Content/Judging
@@ -229,8 +226,7 @@ export function EditCard({
         initial(challenge.description_i18n, challenge.description) ||
       JSON.stringify(criteriaI18n) !== initial(challenge.criteria_i18n, challenge.criteria) ||
       JSON.stringify(prizes) !== JSON.stringify(asPrizes(challenge.prizes)) ||
-      observations !== (challenge.observations ?? "") ||
-      prizeObservations !== (challenge.prize_observations ?? ""),
+      observations !== (challenge.observations ?? ""),
     judging:
       Boolean(dirtyFields.maxInWaitingArea) ||
       JSON.stringify(questions) !== JSON.stringify(asQuestions(challenge.judging_panel_criteria)),
@@ -321,12 +317,6 @@ export function EditCard({
               <fieldset disabled={generalDisabled} className="disabled:opacity-60">
                 <PrizeBuilder value={prizes} onChange={setPrizes} />
               </fieldset>
-              <NotesField
-                id="challenge-prize-observations"
-                label={t("prizeObservations")}
-                value={prizeObservations}
-                onChange={setPrizeObservations}
-              />
             </EditorSection>
           </TabsContent>
 

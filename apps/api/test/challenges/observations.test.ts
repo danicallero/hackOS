@@ -5,7 +5,7 @@ import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { createOwnedChallenge } from "./fixtures.js";
 
-/** H44/H71: a sponsor's notes on a challenge and its prizes. */
+/** H44/H71: a sponsor's notes on a challenge. */
 
 const getApp = useTestApp();
 
@@ -25,13 +25,11 @@ describe("challenge observations (H44, H71)", () => {
 
     const res = await patch({
       observations: "Needs a socket",
-      prizeObservations: "Multiples of 4",
     });
 
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({
       observations: "Needs a socket",
-      prize_observations: "Multiples of 4",
     });
     const versions = await pool.query(
       `SELECT snapshot FROM challenge_versions WHERE challenge_id = $1`,
@@ -39,16 +37,13 @@ describe("challenge observations (H44, H71)", () => {
     );
     expect(versions.rows.at(-1)?.snapshot).toMatchObject({
       observations: "Needs a socket",
-      prize_observations: "Multiples of 4",
     });
     const audit = await pool.query(
       `SELECT actor_id, changed_fields FROM audit_log
         WHERE entity_type = 'challenge' AND entity_id = $1::text`,
       [id],
     );
-    expect(audit.rows).toEqual([
-      { actor_id: rep, changed_fields: ["observations", "prizeObservations"] },
-    ]);
+    expect(audit.rows).toEqual([{ actor_id: rep, changed_fields: ["observations"] }]);
   });
 
   it("do not open a visible challenge's public content to its sponsor", async () => {
@@ -102,19 +97,19 @@ describe("challenge observations (H44, H71)", () => {
     expect(open.body).not.toContain("Private note");
   });
 
-  it("keep both notes when two edits of different fields race", async () => {
+  it("keep the note when an edit of another field races it", async () => {
     const { id, patch } = await setup();
 
     const results = await Promise.all([
       patch({ observations: "First" }),
-      patch({ prizeObservations: "Second" }),
+      patch({ description: "Second" }),
     ]);
 
     expect(results.map((res) => res.statusCode)).toEqual([200, 200]);
     const { rows } = await pool.query(
-      `SELECT observations, prize_observations FROM challenges WHERE id = $1`,
+      `SELECT observations, description FROM challenges WHERE id = $1`,
       [id],
     );
-    expect(rows[0]).toEqual({ observations: "First", prize_observations: "Second" });
+    expect(rows[0]).toEqual({ observations: "First", description: "Second" });
   });
 });

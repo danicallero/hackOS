@@ -30,7 +30,6 @@ export const updateChallengeBody = z
     criteriaI18n: i18nTextSchema.nullish(), // per-language criteria
     prizes: z.array(prizeSchema).nullable().optional(),
     observations: notes.optional(),
-    prizeObservations: notes.optional(),
     judgingPanelCriteria: questionnaireSchema.optional(),
     targetSeconds: z.number().int().min(30).max(7200).nullable().optional(), // presentation time per team
     maxInWaitingArea: z.number().int().min(0).nullable().optional(),
@@ -80,7 +79,6 @@ export const createChallengeBody = z
     criteriaI18n: i18nTextSchema.nullish(),
     prizes: z.array(prizeSchema).nullable().optional(),
     observations: notes.optional(),
-    prizeObservations: notes.optional(),
     judgingPanelCriteria: questionnaireSchema.optional(),
     targetSeconds: z.number().int().min(30).max(7200).nullable().optional(), // presentation time per team
     maxInWaitingArea: z.number().int().min(0).nullable().optional(),

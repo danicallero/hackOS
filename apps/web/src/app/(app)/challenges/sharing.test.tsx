@@ -71,10 +71,8 @@ const theirs = {
   enterpriseName: "Rival",
   title: { en: "Rival challenge" },
   description: { en: "Build a rival thing" },
-  criteria: { en: "Originality" },
   prizes: [{ name: "Drone", link: "https://example.com/drone" }],
   observations: "Bring a charger",
-  prize_observations: "",
 };
 
 function respond(shared: boolean) {
@@ -147,7 +145,8 @@ describe("cross-company challenges (H71)", () => {
     await act(async () => opener("Rival challenge").click());
     const dialog = document.querySelector('[role="dialog"]')!;
     expect(dialog.textContent).toContain("Build a rival thing");
-    expect(dialog.textContent).toContain("Originality");
+    expect(dialog.textContent).not.toContain("publicCriteria");
+    expect(dialog.textContent).not.toContain("colVisibility");
     expect(dialog.textContent).toContain("Bring a charger");
     expect(dialog.querySelector('a[href="https://example.com/drone"]')?.textContent).toBe("Drone");
     expect(dialog.querySelector("input, textarea")).toBeNull();

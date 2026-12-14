@@ -43,7 +43,6 @@ function snapshotOf(row: Record<string, unknown>) {
     criteria_i18n: row.criteria_i18n,
     prizes: row.prizes,
     observations: row.observations,
-    prize_observations: row.prize_observations,
     judging_panel_criteria: row.judging_panel_criteria,
     target_seconds_per_team: row.target_seconds_per_team,
     max_in_waiting_area: row.max_in_waiting_area,
@@ -56,18 +55,18 @@ function snapshotOf(row: Record<string, unknown>) {
 const DEFAULT_WAITING_AREA_CAP = 2;
 
 const EDITABLE_COLUMNS = `id, title, title_i18n, description, description_i18n, criteria,
-  criteria_i18n, prizes, observations, prize_observations, judging_panel_criteria,
+  criteria_i18n, prizes, observations, judging_panel_criteria,
   target_seconds_per_team, max_in_waiting_area, mandatory, visibility, available_from,
   created_at, updated_at`;
 
 const EDITABLE_COLUMNS_FROM_CHALLENGE = `c.id, c.title, c.title_i18n, c.description,
   c.description_i18n, c.criteria, c.criteria_i18n, c.prizes,
-  c.observations, c.prize_observations, c.judging_panel_criteria,
+  c.observations, c.judging_panel_criteria,
   c.target_seconds_per_team, c.max_in_waiting_area, c.mandatory, c.visibility, c.available_from,
   c.created_at, c.updated_at`;
 
 const CREATE_RETURNING_COLUMNS = `id, author, title, title_i18n, description, description_i18n,
-  criteria, criteria_i18n, prizes, observations, prize_observations, judging_panel_criteria,
+  criteria, criteria_i18n, prizes, observations, judging_panel_criteria,
   target_seconds_per_team, max_in_waiting_area, mandatory, visibility, available_from, created_at, updated_at`;
 
 function challengeReadModel(row: Record<string, unknown>) {
@@ -303,7 +302,6 @@ function newChallengeValues(input: CreateChallengeBody) {
     input.mandatory ?? false,
     input.availableFrom ?? null,
     input.observations ?? "",
-    input.prizeObservations ?? "",
   ];
 }
 
@@ -333,10 +331,10 @@ export async function createChallenge(input: CreateChallengeBody, actorId: numbe
       `INSERT INTO challenges
          (author, title, title_i18n, description, description_i18n, criteria, criteria_i18n,
           prizes, judging_panel_criteria, target_seconds_per_team, max_in_waiting_area,
-          mandatory, visibility, available_from, observations, prize_observations,
+          mandatory, visibility, available_from, observations,
           is_test_account)
        VALUES ($1, $2, $3::jsonb, $4, $5::jsonb, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10, $11,
-               $12, 'hidden', $13, $14, $15, $16)
+               $12, 'hidden', $13, $14, $15)
        RETURNING ${CREATE_RETURNING_COLUMNS}`,
       [
         authorId,
@@ -569,7 +567,6 @@ function challengeColumns(
 ): Column[] {
   const plain: Column[] = [
     ["observations", patch.observations],
-    ["prize_observations", patch.prizeObservations],
     ["target_seconds_per_team", patch.targetSeconds],
     ["max_in_waiting_area", waitingAreaCap],
     ["mandatory", patch.mandatory],

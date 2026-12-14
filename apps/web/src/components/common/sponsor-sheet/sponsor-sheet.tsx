@@ -34,7 +34,6 @@ type TableProps<R extends SheetRow, D extends SheetDraft> = Pick<
   | "writable"
   | "rowName"
   | "rowActions"
-  | "selection"
   | "add"
 >;
 
@@ -57,8 +56,6 @@ export interface SponsorSheetProps<R extends SheetRow, D extends SheetDraft>
   onClearFilters?: () => void;
   /** Applies the company filter from a link into the page. */
   companyId?: number;
-  /** Shown beside the search field, e.g. bulk actions on the selection. */
-  toolbarActions?: React.ReactNode;
   emptyTitle: string;
   detailFooter?: (row: R, writable: boolean) => React.ReactNode;
   children?: React.ReactNode;
@@ -81,7 +78,6 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
   passes,
   onClearFilters,
   companyId,
-  toolbarActions,
   emptyTitle,
   detailFooter,
   children,
@@ -206,28 +202,19 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
               }}
               filters={[...filters, ...companyFilters]}
               actions={
-                toolbarActions || settingsAction || addButton ? (
-                  <div className="flex flex-wrap items-center justify-end gap-2">
-                    {toolbarActions}
-                    {settingsAction}
-                    {addButton}
-                  </div>
-                ) : undefined
+                <div className="flex items-center justify-end gap-2">
+                  <span
+                    role="status"
+                    aria-live="polite"
+                    className="text-muted-foreground text-xs whitespace-nowrap tabular-nums"
+                  >
+                    {hasFilters ? t("tableResultCount", { count: rows.length }) : count}
+                  </span>
+                  {settingsAction}
+                  {addButton}
+                </div>
               }
             />
-            {hasFilters ? (
-              <span
-                role="status"
-                aria-live="polite"
-                className="text-muted-foreground block text-xs tabular-nums"
-              >
-                {t("tableResultCount", { count: rows.length })}
-              </span>
-            ) : (
-              count && (
-                <span className="text-muted-foreground block text-xs tabular-nums">{count}</span>
-              )
-            )}
             <SheetTable
               {...table}
               grid={id}

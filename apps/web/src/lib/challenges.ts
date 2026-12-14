@@ -23,7 +23,6 @@ export interface Challenge {
   prizes: Prize[] | null;
   /** Notes to the organisation, never public (H71). */
   observations?: string;
-  prize_observations?: string;
   judging_panel_criteria: Question[] | null;
   /** Presentation time per team (H39). */
   target_seconds_per_team: number | null;
@@ -48,16 +47,7 @@ export interface Challenge {
 /** H71: another company's challenge, without judging or publication data. */
 export type SharedChallenge = Pick<
   Challenge,
-  | "id"
-  | "title"
-  | "title_i18n"
-  | "description"
-  | "description_i18n"
-  | "criteria"
-  | "criteria_i18n"
-  | "prizes"
-  | "observations"
-  | "prize_observations"
+  "id" | "title" | "title_i18n" | "description" | "description_i18n" | "prizes" | "observations"
 > & { enterpriseId: number; enterpriseName: string };
 
 export function visibilityTone(v: Visibility): Tone {

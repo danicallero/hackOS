@@ -169,7 +169,6 @@ describe("challenges sheet (H44, H71)", () => {
     expect(api.post).toHaveBeenCalledWith("/api/challenges", {
       enterpriseId: 3,
       observations: "",
-      prizeObservations: "",
       titleI18n: { en: "Drones", es: "Drones", gl: "Drones" },
     });
     expect(document.querySelector("#challenges-draft-item")).toBeNull();

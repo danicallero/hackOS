@@ -54,11 +54,3 @@ export interface SheetAdd<D> {
   errorTitle: (draft: D) => string;
   insertLabel: (company: string) => string;
 }
-
-export interface SheetSelection<R> {
-  ids: Set<string>;
-  onChange: (ids: Set<string>) => void;
-  selectable: (row: R) => boolean;
-  rowLabel: (row: R) => string;
-  allLabel: string;
-}

@@ -6,7 +6,6 @@ import { InlineSelectCell } from "@/components/common/editable-cells";
 import { IconButton } from "@/components/common/icon-button";
 import { InsertRowDivider } from "@/components/common/insert-row-divider";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -25,14 +24,7 @@ import {
 } from "@/components/ui/table";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import type {
-  SheetAdd,
-  SheetColumn,
-  SheetCompany,
-  SheetDraft,
-  SheetRow,
-  SheetSelection,
-} from "./types";
+import type { SheetAdd, SheetColumn, SheetCompany, SheetDraft, SheetRow } from "./types";
 
 /** Below this table width each row stacks into one block. */
 const STACK = {
@@ -82,7 +74,6 @@ export interface SheetTableProps<R extends SheetRow, D extends SheetDraft> {
   writable: (row: R) => boolean;
   rowName: (row: R) => string;
   rowActions?: (row: R) => React.ReactNode;
-  selection?: SheetSelection<R>;
   add?: SheetAdd<D>;
   draft: D | null;
   saving: boolean;
@@ -104,7 +95,7 @@ function SheetBodyRow<R extends SheetRow, D extends SheetDraft>({
   ...props
 }: SheetTableProps<R, D> & { row: R; groupStart: boolean }) {
   const { t } = useLocale();
-  const { grid, columns, companies, add, onMove, selection } = props;
+  const { grid, columns, companies, add, onMove } = props;
   const stack = STACK[props.stack];
   const writable = props.writable(row);
   const name = props.rowName(row);
@@ -118,19 +109,6 @@ function SheetBodyRow<R extends SheetRow, D extends SheetDraft>({
     <TableRow className={cn(stack.row, groupStart && "border-t-border border-t")}>
       <TableCell className={cn(CELL, stack.cell, "font-medium")} {...cellProps("company")}>
         <div className="flex items-start gap-2">
-          {selection?.selectable(row) && (
-            <Checkbox
-              className="mt-1.5"
-              aria-label={selection.rowLabel(row)}
-              checked={selection.ids.has(String(row.id))}
-              onCheckedChange={(checked) => {
-                const next = new Set(selection.ids);
-                if (checked) next.add(String(row.id));
-                else next.delete(String(row.id));
-                selection.onChange(next);
-              }}
-            />
-          )}
           <div className="min-w-0 flex-1">
             {onMove && writable && add && add.companies.length > 1 ? (
               <InlineSelectCell
@@ -259,13 +237,11 @@ function SheetDraftRow<R extends SheetRow, D extends SheetDraft>({
 
 export function SheetTable<R extends SheetRow, D extends SheetDraft>(props: SheetTableProps<R, D>) {
   const { t } = useLocale();
-  const { rows, columns, add, draft, selection, companies } = props;
+  const { rows, columns, add, draft, companies } = props;
   const stack = STACK[props.stack];
   const span = columns.length + 2;
   const draftRow = draft && add && <SheetDraftRow {...props} key="draft" draft={draft} add={add} />;
   const draftHasGroup = rows.some((row) => row.enterpriseId === draft?.enterpriseId);
-  const selectable = selection ? rows.filter(selection.selectable).map((r) => String(r.id)) : [];
-  const allSelected = selectable.length > 0 && selectable.every((id) => selection?.ids.has(id));
 
   return (
     <div className="@container">
@@ -279,20 +255,7 @@ export function SheetTable<R extends SheetRow, D extends SheetDraft>(props: Shee
         </colgroup>
         <TableHeader className={stack.head}>
           <TableRow className="hover:bg-transparent">
-            <TableHead>
-              <span className="flex items-center gap-2">
-                {selection && selectable.length > 0 && (
-                  <Checkbox
-                    aria-label={selection.allLabel}
-                    checked={allSelected}
-                    onCheckedChange={(checked) =>
-                      selection.onChange(new Set(checked ? selectable : []))
-                    }
-                  />
-                )}
-                {props.companyLabel}
-              </span>
-            </TableHead>
+            <TableHead>{props.companyLabel}</TableHead>
             {columns.map((column) => (
               <TableHead key={column.id} className="whitespace-normal">
                 {column.label}

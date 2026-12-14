@@ -2,13 +2,10 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
-import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import Link from "next/link";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
-import type { FilterDefinition } from "@/components/common/filter-menu";
 import { type SponsorPage, SponsorPageSettings } from "@/components/common/sponsor-page-settings";
 import { inScope, type SheetScope, scopeFirst } from "@/components/common/sponsor-sheet/scope";
 import { SponsorSheet } from "@/components/common/sponsor-sheet/sponsor-sheet";
@@ -17,7 +14,6 @@ import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { Button } from "@/components/ui/button";
 import { useViewedEditionKey } from "@/hooks/use-editions";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { ApiError, api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -32,7 +28,6 @@ import { useLocale } from "@/lib/i18n";
 import { challengesResource, enterprisesResource, fetchListResource } from "@/lib/list-resources";
 import { peekServerState, writeServerState } from "@/lib/server-state";
 import { useSessionContext } from "@/lib/session";
-import { toast } from "@/lib/toast";
 import {
   type ChallengeDraft,
   type ChallengePatch,
@@ -113,20 +108,6 @@ export function ChallengesSheet({ scope, companyId }: { scope: SheetScope; compa
       [...byId].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
     );
   }, [enterprises.data, rows, scope]);
-  const [visibility, setVisibility] = usePersistedState<string[]>("challenges-list:visibility", []);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [bulkBusy, setBulkBusy] = useState(false);
-  // Keep the admin's selection across live refreshes; drop deleted rows (#1012).
-  const [syncedData, setSyncedData] = useState(data);
-  if (data !== syncedData) {
-    setSyncedData(data);
-    const remaining = new Set(challenges.map((c) => String(c.id)));
-    setSelectedIds((current) => {
-      const next = new Set([...current].filter((id) => remaining.has(id)));
-      return next.size === current.size ? current : next;
-    });
-  }
-
   const writable = (row: ChallengeRow) => ownIds.has(row.id) && inScope(scope, row.enterpriseId);
 
   const save = useCallback(
@@ -139,9 +120,6 @@ export function ChallengesSheet({ scope, companyId }: { scope: SheetScope; compa
           title_i18n: updated.title_i18n,
         }),
         ...(patch.observations !== undefined && { observations: updated.observations }),
-        ...(patch.prizeObservations !== undefined && {
-          prize_observations: updated.prize_observations,
-        }),
       };
       const current = peekServerState<{ challenges: Challenge[] }>(resource.key);
       if (!current) return;
@@ -152,63 +130,22 @@ export function ChallengesSheet({ scope, companyId }: { scope: SheetScope; compa
     [resource.key],
   );
 
-  const bulkVisibility = useCallback(
-    async (visible: boolean) => {
-      const ids = [...selectedIds].map(Number);
-      if (ids.length === 0) return;
-      setBulkBusy(true);
-      try {
-        await api.post("/api/challenges/visibility", { ids, visible });
-        toast.success(
-          visible
-            ? ids.length === 1
-              ? t("madeVisibleOne", { count: ids.length })
-              : t("madeVisibleOther", { count: ids.length })
-            : ids.length === 1
-              ? t("hidCountOne", { count: ids.length })
-              : t("hidCountOther", { count: ids.length }),
-          { compactTitle: t("toastChallengeVisibility") },
-        );
-        setSelectedIds(new Set());
-        load();
-      } catch (err) {
-        toast.error(
-          apiErrorText(err, t, t("couldNotUpdateVisibility")),
-          t("toastChallengeVisibility"),
-        );
-      } finally {
-        setBulkBusy(false);
-      }
-    },
-    [selectedIds, load, t],
-  );
-
   if (!canSee) return <AccessDenied ask={t("challengesAccessDeniedDesc")} />;
 
   const sharingError = sharing.data === null ? sharing.error : null;
   const loadError = error && (data === null || isNotFoundError(error)) ? error : null;
-  const bulk = canAdmin && scope === "all";
   const transient = (err: unknown) =>
     !(err instanceof ApiError) || err.status === 429 || err.status >= 500;
-  const filters: FilterDefinition[] = [
-    {
-      id: "visibility",
-      label: t("colVisibility"),
-      icon: EyeIcon,
-      type: "multiple",
-      value: visibility,
-      onChange: setVisibility,
-      options: (["visible", "hidden"] as const).map((value) => ({
-        value,
-        label: t(value === "visible" ? "visibleLabel" : "hiddenOption"),
-        count: rows.filter((row) => row.visibility === value).length,
-      })),
-    },
-  ];
-
   return (
     <SponsorSheet<ChallengeRow, ChallengeDraft>
       id="challenges"
+      count={
+        rows.length > 0
+          ? t(rows.length === 1 ? "challengeCountOne" : "challengeCountOther", {
+              count: rows.length,
+            })
+          : undefined
+      }
       stack="5xl"
       stackedLabels
       notice={
@@ -255,22 +192,13 @@ export function ChallengesSheet({ scope, companyId }: { scope: SheetScope; compa
           ? [
               value.title,
               value.description,
-              value.criteria,
               value.observations,
-              value.prize_observations,
               value.prizes?.map((prize) => prize.name).join(" "),
             ]
               .map((text) => textForSearch(text))
               .join(" ")
           : `${value.title} ${value.observations}`
       }
-      filters={filters}
-      passes={(value) =>
-        visibility.length === 0 ||
-        // A new challenge starts hidden.
-        visibility.includes("visibility" in value ? (value.visibility ?? "") : "hidden")
-      }
-      onClearFilters={() => setVisibility([])}
       companyId={companyId}
       columns={challengeColumns({ t, language, canEditPublished: canAdmin, save })}
       companyLabel={t("colEnterprise")}
@@ -280,46 +208,6 @@ export function ChallengesSheet({ scope, companyId }: { scope: SheetScope; compa
       emptyTitle={t("noChallengesYetTitle")}
       writable={writable}
       rowName={(row) => challengeTitle(row, language) || textForDisplay(row.title)}
-      selection={
-        bulk
-          ? {
-              ids: selectedIds,
-              onChange: setSelectedIds,
-              selectable: writable,
-              rowLabel: (row) => t("sheetSelectRow", { name: challengeTitle(row, language) }),
-              allLabel: t("selectAll"),
-            }
-          : undefined
-      }
-      toolbarActions={
-        bulk && selectedIds.size > 0 ? (
-          <>
-            <span className="text-muted-foreground text-sm">
-              {t("selectedCount", { count: selectedIds.size })}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={bulkBusy}
-              loading={bulkBusy}
-              onClick={() => bulkVisibility(true)}
-            >
-              <EyeIcon aria-hidden="true" className="size-4" />
-              {t("makeVisible")}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={bulkBusy}
-              loading={bulkBusy}
-              onClick={() => bulkVisibility(false)}
-            >
-              <EyeSlashIcon aria-hidden="true" className="size-4" />
-              {t("hide")}
-            </Button>
-          </>
-        ) : undefined
-      }
       add={
         canAdmin && readsEnterprises
           ? {
@@ -331,12 +219,10 @@ export function ChallengesSheet({ scope, companyId }: { scope: SheetScope; compa
                 enterpriseId,
                 title: "",
                 observations: "",
-                prizeObservations: "",
               }),
               // An untitled challenge is named after its company (H44).
               ready: () => true,
-              dirty: (draft) =>
-                Boolean(draft.title || draft.observations || draft.prizeObservations),
+              dirty: (draft) => Boolean(draft.title || draft.observations),
               create: async ({ title, ...draft }) => {
                 const name = title.trim();
                 await api.post("/api/challenges", {

@@ -539,7 +539,6 @@ Table challenges {
   max_in_waiting_area integer [not null, default: `2`]
   observations text [not null, default: `''::text`]
   preparation_seconds integer [not null, default: `120`]
-  prize_observations text [not null, default: `''::text`]
   prizes jsonb
   target_seconds_per_team integer
   title text [not null]

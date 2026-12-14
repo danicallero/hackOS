@@ -1,27 +1,17 @@
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import Link from "next/link";
 import { InlineTextCell } from "@/components/common/editable-cells";
-import { VisibilityBadge } from "@/components/common/publication-status";
 import type { SheetColumn, SheetRow } from "@/components/common/sponsor-sheet/types";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { asI18n, type Challenge, i18nWithEnglishFallback, textForDisplay } from "@/lib/challenges";
 import type { MessageKey, Translate } from "@/lib/i18n";
 import type { Language } from "@/lib/types";
-import { cn } from "@/lib/utils";
 
 export type ChallengeRow = SheetRow &
   Pick<
     Challenge,
-    | "title"
-    | "title_i18n"
-    | "description"
-    | "description_i18n"
-    | "criteria"
-    | "criteria_i18n"
-    | "prizes"
-    | "observations"
-    | "prize_observations"
+    "title" | "title_i18n" | "description" | "description_i18n" | "prizes" | "observations"
   > & {
     /** Absent on another company's challenge (H71). */
     visibility?: Challenge["visibility"];
@@ -32,13 +22,11 @@ export type ChallengeDraft = {
   enterpriseId: number;
   title: string;
   observations: string;
-  prizeObservations: string;
 };
 
 export type ChallengePatch = {
   titleI18n?: ReturnType<typeof i18nWithEnglishFallback>;
   observations?: string;
-  prizeObservations?: string;
 };
 
 export const challengeTitle = (row: ChallengeRow, language: Language) =>
@@ -122,56 +110,11 @@ export function challengeColumns({
       <div className="py-1">{content}</div>
     );
 
-  const criteria = (row: ChallengeRow, className?: string) => (
-    <span className={cn("whitespace-pre-wrap", className ?? "block")}>
-      {textForDisplay(row.criteria, language) || "—"}
-    </span>
-  );
-
-  const notes = (
-    key: "observations" | "prize_observations",
-    patchKey: "observations" | "prizeObservations",
-    label: MessageKey,
-    width: string,
-  ): SheetColumn<ChallengeRow, ChallengeDraft> => ({
-    id: key,
-    label: t(label),
-    width,
-    cell: (row, { writable, grid }) =>
-      writable ? (
-        <InlineTextCell
-          {...editor(grid, row)}
-          multiline
-          maxLength={5000}
-          className="py-1"
-          fieldLabel={t(label)}
-          value={row[key] ?? ""}
-          onSave={async (next) =>
-            next === (row[key] ?? "") ? true : saved(row, { [patchKey]: next })
-          }
-        />
-      ) : (
-        <span className="block py-1 whitespace-pre-wrap">{row[key] || "—"}</span>
-      ),
-    draft: ({ draft, patch, onKeyDown }) => (
-      <Textarea
-        rows={1}
-        maxLength={5000}
-        className="min-h-[var(--control-height-compact)] py-1"
-        aria-label={t(label)}
-        placeholder={t(label)}
-        value={draft[patchKey]}
-        onKeyDown={onKeyDown}
-        onChange={(event) => patch({ [patchKey]: event.target.value })}
-      />
-    ),
-  });
-
   return [
     {
       id: "title",
       label: t("colChallenge"),
-      width: "w-[17%]",
+      width: "w-[34%]",
       cell: (row, { writable, grid }) => (
         <>
           {title(row, writable, grid)}
@@ -200,18 +143,42 @@ export function challengeColumns({
         />
       ),
     },
-    notes("observations", "observations", "challengeObservations", "w-[13%]"),
     {
-      id: "criteria",
-      label: t("publicCriteria"),
-      cell: (row, { writable }) =>
-        inEditor(row, writable, "publicCriteria", criteria(row, "line-clamp-4")),
-      detail: (row) => <div className="py-1">{criteria(row)}</div>,
+      id: "observations",
+      label: t("challengeObservations"),
+      width: "w-[30%]",
+      cell: (row, { writable, grid }) =>
+        writable ? (
+          <InlineTextCell
+            {...editor(grid, row)}
+            multiline
+            maxLength={5000}
+            className="py-1"
+            fieldLabel={t("challengeObservations")}
+            value={row.observations ?? ""}
+            onSave={async (next) =>
+              next === (row.observations ?? "") ? true : saved(row, { observations: next })
+            }
+          />
+        ) : (
+          <span className="block py-1 whitespace-pre-wrap">{row.observations || "—"}</span>
+        ),
+      draft: ({ draft, patch, onKeyDown }) => (
+        <Textarea
+          rows={1}
+          maxLength={5000}
+          className="min-h-[var(--control-height-compact)] py-1"
+          aria-label={t("challengeObservations")}
+          placeholder={t("challengeObservations")}
+          value={draft.observations}
+          onKeyDown={onKeyDown}
+          onChange={(event) => patch({ observations: event.target.value })}
+        />
+      ),
     },
     {
       id: "prizes",
       label: t("colPrizes"),
-      width: "w-[13%]",
       cell: (row, { writable }) =>
         inEditor(
           row,
@@ -253,21 +220,6 @@ export function challengeColumns({
         ) : (
           <span className="block py-1">—</span>
         ),
-    },
-    notes("prize_observations", "prizeObservations", "prizeObservations", "w-[13%]"),
-    {
-      id: "visibility",
-      label: t("colVisibility"),
-      width: "w-26",
-      cell: (row) => (
-        <div className="py-1">
-          {row.visibility ? (
-            <VisibilityBadge visibility={row.visibility} availableFrom={row.available_from} />
-          ) : (
-            "—"
-          )}
-        </div>
-      ),
     },
   ];
 }
