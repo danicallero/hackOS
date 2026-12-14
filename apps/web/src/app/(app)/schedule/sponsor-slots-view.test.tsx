@@ -109,8 +109,12 @@ describe("SponsorSlotsView (H68)", () => {
   it("offers a claim only on free slots and names other holders", async () => {
     act(() => root.render(view));
     expect(container.textContent).toContain("Globex");
-    expect(buttons("Reservar")).toHaveLength(1);
+    expect(buttons("Reservar")).toHaveLength(0);
 
+    await act(async () =>
+      document.body.querySelector<HTMLButtonElement>('button[aria-label*="Libre"]')?.click(),
+    );
+    expect(buttons("Reservar")).toHaveLength(1);
     await act(async () => buttons("Reservar")[0]?.click());
     expect(slotsApi.claim).toHaveBeenCalledWith(1, 10);
   });

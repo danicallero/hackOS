@@ -23,8 +23,8 @@ import { useLocale } from "@/lib/i18n";
 import { type SponsorActivity, type SponsorSlot, sponsorSlotsApi } from "@/lib/sponsor-slots";
 import { toast } from "@/lib/toast";
 import { SponsorActivityEditor } from "./sponsor-activity-editor";
-import { SponsorOpenSlots } from "./sponsor-open-slots";
 import { SponsorOwnSlot } from "./sponsor-own-slot";
+import { SponsorSlotTimeline } from "./sponsor-slot-timeline";
 
 type Confirmation =
   | { kind: "release"; slot: SponsorSlot }
@@ -71,7 +71,6 @@ export function SponsorSlotsView() {
 
   const transient = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
   const own = data?.slots.filter((slot) => slot.claimedBy?.id === data.enterpriseId) ?? [];
-  const others = data?.slots.filter((slot) => slot.claimedBy?.id !== data.enterpriseId) ?? [];
   const unplaced = data?.activities.filter((activity) => activity.scheduleId === null) ?? [];
   const canClaim = data !== undefined && data !== null && own.length < data.claimLimit;
 
@@ -101,6 +100,28 @@ export function SponsorSlotsView() {
       ) : (
         <div className="space-y-10">
           {data.slots.length > 0 && (
+            <SectionCard variant="plain" title={t("sponsorSlotsOverview")}>
+              <SponsorSlotTimeline
+                slots={data.slots}
+                enterpriseId={data.enterpriseId}
+                canClaim={canClaim}
+                claiming={claiming}
+                onClaim={(slot) => {
+                  setClaiming(slot.id);
+                  void run(
+                    async () => {
+                      await sponsorSlotsApi.claim(data.enterpriseId, slot.id);
+                      toast.success(t("slotClaimed"), { compactTitle: t("toastClaimSlot") });
+                    },
+                    t("couldNotClaimSlot"),
+                    t("toastClaimSlot"),
+                  );
+                }}
+              />
+            </SectionCard>
+          )}
+
+          {data.slots.length > 0 && (
             <SectionCard
               variant="plain"
               title={t("sponsorYourSlots")}
@@ -127,35 +148,6 @@ export function SponsorSlotsView() {
                   />
                 ))
               )}
-            </SectionCard>
-          )}
-
-          {others.length > 0 && (
-            <SectionCard
-              variant="plain"
-              title={t("sponsorOtherSlots")}
-              description={
-                !canClaim && others.some((slot) => !slot.claimedBy)
-                  ? t("slotLimitReached")
-                  : undefined
-              }
-            >
-              <SponsorOpenSlots
-                slots={others}
-                canClaim={canClaim}
-                claiming={claiming}
-                onClaim={(slot) => {
-                  setClaiming(slot.id);
-                  void run(
-                    async () => {
-                      await sponsorSlotsApi.claim(data.enterpriseId, slot.id);
-                      toast.success(t("slotClaimed"), { compactTitle: t("toastClaimSlot") });
-                    },
-                    t("couldNotClaimSlot"),
-                    t("toastClaimSlot"),
-                  );
-                }}
-              />
             </SectionCard>
           )}
 

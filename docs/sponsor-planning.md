@@ -63,8 +63,12 @@ same route:
 - **Your slots**: each held slot with its time, place and activity; write a new
   activity (it takes the slot's category and is placed on save), choose or
   change one, or release.
-- **Free and taken**: every other slot by day. Claim buttons disappear at the
-  claim limit; other companies' slots show only time, place and holder.
+- **All slots**: one time axis per day, the same visual language as the staff
+  calendar. Slots that overlap sit in separate lanes, so concurrency and hours
+  read at a glance. Free slots are dashed outlines, the company's own are
+  filled, other companies' are grey with the holder's name. Selecting a free
+  slot shows its details and the claim button; at the claim limit it says so
+  instead.
 - **Activities without a slot**: create, edit and delete.
 
 Machine translations of an activity are written only where the text they were
