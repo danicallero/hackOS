@@ -437,7 +437,7 @@ export function ScanTab({
                     loading={busy}
                   >
                     <CheckIcon aria-hidden="true" className="size-4" />
-                    {t("checkIn")}
+                    {t("assignBadgeAction")}
                   </Button>
                 </SectionCard>
               ))}

@@ -55,7 +55,7 @@ export default function HelpdeskPage() {
     allowed,
     loadHelpers,
   );
-  if (!allowed) return <AccessDenied ask={t("noAccessTitle")} />;
+  if (!allowed) return <AccessDenied ask={t("helpDeskDeniedDesc")} />;
   const all = helpers.data?.helpers ?? [];
   const topicOptions = [
     ...new Map(all.flatMap((helper) => helper.topics).map((topic) => [topic.id, topic])).values(),

@@ -487,7 +487,7 @@ one labeled sibling link with the live count of available people. Opening hours
 (`/help-desk/hours`, `HELPDESK_MANAGE`), Coverage
 (`HELPDESK_COVERAGE`) and My support profile (server eligibility, including
 accepted mentors before confirmation) stay in the header menu. The latter
-opens `/settings/profile?tab=public` (the help desk settings sit under the public profile editor; `?tab=help-desk` still resolves there); `/help-desk/profile` still redirects.
+opens `/settings/profile?tab=mentoring` (`?tab=help-desk` resolves there too); `/help-desk/profile` redirects there.
 
 Published `/help-desk/requests` and `/help-desk/inbox` entries render the same
 selector. `?tab=mine|open|claims` restores selection; request-row links preserve

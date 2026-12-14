@@ -302,7 +302,7 @@ function HelpDeskOptions() {
     },
     {
       // Eligibility covers accepted mentors before their role is assigned.
-      href: "/settings/profile?tab=public",
+      href: "/settings/profile?tab=mentoring",
       label: t("helpDeskMySupportProfile"),
       icon: UserCircleIcon,
       visible: own.data?.eligible === true,
