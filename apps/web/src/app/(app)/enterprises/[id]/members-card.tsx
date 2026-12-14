@@ -1,7 +1,7 @@
 "use client";
 
-// Everyone tied to a company (H43, H46). Members judge its challenges by
-// default, so outside people who only judge are listed here alongside them.
+// Everyone tied to a company (H43, H46). Its own people all see each other;
+// memberships are changed by sponsors:manage only.
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { useCallback, useMemo, useState } from "react";
@@ -52,7 +52,7 @@ export function MembersCard({
   canManage,
 }: {
   enterpriseId: number;
-  /** `sponsors:manage`: memberships are staff-only; reps manage who judges. */
+  /** `sponsors:manage`: without it, only people who are not members can be removed. */
   canManage: boolean;
 }) {
   const { t } = useLocale();
@@ -63,16 +63,14 @@ export function MembersCard({
   const { data, error, refetch } = useLiveQuery(
     async () => {
       const [members, roster] = await Promise.all([
-        canManage
-          ? api.get<{ members: Affiliate[] }>(`${base}/members`)
-          : Promise.resolve({ members: [] }),
+        api.get<{ members: Affiliate[] }>(`${base}/members`),
         api.get<{ judges: Affiliate[] }>(`${base}/judges`),
       ]);
       return mergePeople(members.members, roster.judges);
     },
     domainScope(SSE_TOPICS.SPONSORS),
     [EVENTS.DOMAIN_CHANGED],
-    { resourceKey: ["enterprise", enterpriseId, "people", canManage ? "all" : "roster"] },
+    { resourceKey: ["enterprise", enterpriseId, "people"] },
   );
 
   const listed = useMemo(() => new Set((data ?? []).map((p) => p.userId)), [data]);
@@ -157,15 +155,17 @@ export function MembersCard({
                   <p className="truncate text-sm font-medium">{fullName(person) || person.email}</p>
                   <p className="text-muted-foreground truncate text-xs">{person.email}</p>
                 </div>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => remove(person)}
-                  loading={busy}
-                >
-                  {t("remove")}
-                </Button>
+                {(canManage || !person.member) && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => remove(person)}
+                    loading={busy}
+                  >
+                    {t("remove")}
+                  </Button>
+                )}
               </li>
             ))}
           </ul>

@@ -626,8 +626,10 @@ judging workspace on their next login. Roster membership is what grants
 judging access to the enterprise's challenges and rooms (see `queue` above);
 it does **not** grant sponsor-portal/FAQ access. The web shows this roster
 inside the company's Members tab: sponsor managers see members and roster-only
-people in one list, add members, and removing a person deletes both links;
-representatives, who cannot read `/members`, manage the roster there.
+people in one list, add members, and removing a person deletes both links.
+Representatives see the same list (`GET /api/enterprises/:id/members` is
+readable by the company's own members) but add and remove only roster entries
+for people who are not members.
 
 ### event (H45, H47)
 The `event_config` singleton: event identity/tagline, the public countdown

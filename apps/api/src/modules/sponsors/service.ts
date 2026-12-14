@@ -477,6 +477,7 @@ export interface EnterpriseMember {
   sponsorId: number;
   userId: number;
   name: string | null;
+  surname: string | null;
   email: string;
   joinedAt: Date;
 }
@@ -489,7 +490,7 @@ export async function listEnterpriseMembers(
   await assertEnterpriseScope(pool, actorId, enterpriseId);
   await getEnterprise(enterpriseId); // 404 if it doesn't exist
   const { rows } = await pool.query(
-    `SELECT s.id AS sponsor_id, s.user_id, u.name, u.email, s.joined_at
+    `SELECT s.id AS sponsor_id, s.user_id, u.name, u.surname, u.email, s.joined_at
        FROM sponsors s
        JOIN users u ON u.id = s.user_id
       WHERE s.enterprise_id = $1
@@ -501,6 +502,7 @@ export async function listEnterpriseMembers(
     sponsorId: Number(r.sponsor_id),
     userId: Number(r.user_id),
     name: (r.name as string | null) ?? null,
+    surname: (r.surname as string | null) ?? null,
     email: String(r.email),
     joinedAt: r.joined_at as Date,
   }));
@@ -543,7 +545,7 @@ export async function addEnterpriseMember(
     // receive a new sponsor relation, ticket, or audit row while its
     // identity-bearing graph is being scrubbed.
     const { rows: userRows } = await client.query(
-      `SELECT id, name, email FROM users
+      `SELECT id, name, surname, email FROM users
         WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
         FOR UPDATE`,
       [userId],
@@ -591,6 +593,7 @@ export async function addEnterpriseMember(
     sponsorId: Number(member.id),
     userId,
     name: (user.name as string | null) ?? null,
+    surname: (user.surname as string | null) ?? null,
     email: String(user.email),
     joinedAt: member.joined_at as Date,
   };

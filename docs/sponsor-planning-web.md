@@ -15,8 +15,9 @@ link button under the content it completes.
 **Profile** groups the form in headed rows and keeps unsaved edits while
 switching tabs. Each logo variant has its own preview with upload, removal
 (both immediate) and an optional URL field saved with the form. **Members**
-lists everyone tied to the company, including outside judges. **Tags** is
-staff-only.
+lists everyone tied to the company, the same for staff and representatives;
+only staff add or remove members, representatives only people who are not
+members. **Tags** is staff-only.
 
 The summary appears for sponsor managers and representatives. Representatives
 load challenges through `GET /api/challenges/mine`, managers through

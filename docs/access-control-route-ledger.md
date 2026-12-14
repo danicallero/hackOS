@@ -137,7 +137,7 @@ Public/token snapshot: public rows are health, telemetry, public content/announc
 | POST | `/api/enterprises/:id/judges` | contextual:enterprise-judge-manage (params.id) + email-verification:caller |
 | DELETE | `/api/enterprises/:id/judges/:userId` | contextual:enterprise-judge-manage (params.id) + email-verification:caller |
 | POST | `/api/enterprises/:id/logo` | contextual:enterprise-access (params.id) + email-verification:caller |
-| GET | `/api/enterprises/:id/members` | capability:sponsors:manage |
+| GET | `/api/enterprises/:id/members` | contextual:enterprise-access (params.id) |
 | POST | `/api/enterprises/:id/members` | capability:sponsors:manage + email-verification:caller |
 | DELETE | `/api/enterprises/:id/members/:userId` | capability:sponsors:manage + email-verification:caller |
 | GET | `/api/enterprises/:id/profile` | authenticated |

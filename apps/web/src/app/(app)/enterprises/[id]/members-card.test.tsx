@@ -60,18 +60,23 @@ describe("company members (H43, H46)", () => {
     ]);
   });
 
-  it("merges both sources for staff and reads only the roster for a representative", async () => {
+  it("shows a representative every member but no way to remove one", async () => {
     people = null;
-    await render(true);
+    await render(false);
     await expect(fetcher()).resolves.toEqual([
       { ...ana, member: true, roster: true },
       { ...bo, member: false, roster: true },
     ]);
-    vi.mocked(api.get).mockClear();
+    people = [
+      { ...ana, member: true, roster: false },
+      { ...bo, member: false, roster: true },
+    ];
     await render(false);
-    await fetcher();
-    expect(vi.mocked(api.get).mock.calls.map(([path]) => path)).toEqual([
-      "/api/enterprises/7/judges",
+    expect(node.querySelectorAll("li")).toHaveLength(2);
+    expect(removeButtons()).toHaveLength(1);
+    await act(async () => userEvent.setup().click(removeButtons()[0]!));
+    expect(vi.mocked(api.delete).mock.calls.map(([path]) => path)).toEqual([
+      "/api/enterprises/7/judges/2",
     ]);
   });
 });
