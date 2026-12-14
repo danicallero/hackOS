@@ -85,6 +85,7 @@ export function JudgingTopBar({
   const { t } = useLocale();
   const router = useRouter();
   const { api, demo } = useJudgingSource();
+  const pauseToggleDisabled = !activeRoomId || busy === "pause" || (!canOperate && !canJudge);
   return (
     <Surface padding="none" className="px-5 py-3">
       {/* Fluid header (H29, issue #61): room, live numbers and actions share one row and
@@ -197,16 +198,29 @@ export function JudgingTopBar({
             </>
           )}
           {isPaused ? (
-            <IconButton
-              {...judgingAnchor(JUDGING_ANCHORS.pauseRoom)}
-              label={t("resume")}
-              title={t("resume")}
-              disabled={!activeRoomId || busy === "pause" || (!canOperate && !canJudge)}
-              onClick={onResume}
-              loading={busy === "pause"}
-            >
-              <PlayIcon aria-hidden="true" className="size-4" />
-            </IconButton>
+            <>
+              <Button
+                {...judgingAnchor(JUDGING_ANCHORS.pauseRoom)}
+                className="hidden sm:inline-flex"
+                disabled={pauseToggleDisabled}
+                onClick={onResume}
+                loading={busy === "pause"}
+              >
+                <PlayIcon aria-hidden="true" className="size-4" />
+                {t("resume")}
+              </Button>
+              <IconButton
+                {...judgingAnchor(JUDGING_ANCHORS.pauseRoom)}
+                className="sm:hidden"
+                label={t("resume")}
+                title={t("resume")}
+                disabled={pauseToggleDisabled}
+                onClick={onResume}
+                loading={busy === "pause"}
+              >
+                <PlayIcon aria-hidden="true" className="size-4" />
+              </IconButton>
+            </>
           ) : (
             <AlertModal
               title={t("pauseRoomTitle")}
@@ -221,7 +235,7 @@ export function JudgingTopBar({
                   label={t("pause")}
                   title={t("pause")}
                   variant="outline"
-                  disabled={!activeRoomId || busy === "pause" || (!canOperate && !canJudge)}
+                  disabled={pauseToggleDisabled}
                 >
                   <PauseIcon aria-hidden="true" className="size-4" />
                 </IconButton>
