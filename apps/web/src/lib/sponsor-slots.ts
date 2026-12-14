@@ -47,12 +47,14 @@ export interface SponsorActivityInput {
   type: string;
   guestSpeakers: string[];
   speakerUserIds: number[];
+  /** The hour it takes: booked with it, or swapped for the one it had (H68). */
+  scheduleId?: number;
 }
 
 export interface SponsorWorkspace {
   enterpriseId: number;
   representatives: Speaker[];
-  claimLimit: number;
+  claimsLeft: number;
   references: SponsorReference[];
   slots: SponsorSlot[];
   activities: SponsorActivity[];
@@ -81,7 +83,7 @@ async function workspace(): Promise<SponsorWorkspace> {
   const { id } = await api.get<{ id: number }>("/api/enterprises/mine");
   const base = `/api/enterprises/${id}`;
   const [slots, activities] = await Promise.all([
-    api.get<Pick<SponsorWorkspace, "representatives" | "claimLimit" | "references" | "slots">>(
+    api.get<Pick<SponsorWorkspace, "representatives" | "claimsLeft" | "references" | "slots">>(
       `${base}/slots`,
     ),
     api.get<{ activities: SponsorActivity[] }>(`${base}/activities`),
@@ -89,18 +91,22 @@ async function workspace(): Promise<SponsorWorkspace> {
   return { enterpriseId: id, ...slots, ...activities };
 }
 
+const once = () => ({ headers: { "Idempotency-Key": crypto.randomUUID() } });
+
 export const sponsorSlotsApi = {
   workspace,
   claim: (enterpriseId: number, slotId: number) =>
-    api.post(`/api/enterprises/${enterpriseId}/slots/${slotId}/claim`),
-  place: (enterpriseId: number, slotId: number, activityId: number) =>
-    api.put(`/api/enterprises/${enterpriseId}/slots/${slotId}/activity`, { activityId }),
+    api.post(`/api/enterprises/${enterpriseId}/slots/${slotId}/claim`, undefined, once()),
   release: (enterpriseId: number, slotId: number) =>
-    api.post(`/api/enterprises/${enterpriseId}/slots/${slotId}/release`),
+    api.post(`/api/enterprises/${enterpriseId}/slots/${slotId}/release`, undefined, once()),
   createActivity: (enterpriseId: number, input: SponsorActivityInput) =>
-    api.post<{ id: number }>(`/api/enterprises/${enterpriseId}/activities`, { ...input }),
+    api.post<{ id: number }>(`/api/enterprises/${enterpriseId}/activities`, { ...input }, once()),
   updateActivity: (enterpriseId: number, id: number, input: SponsorActivityInput) =>
-    api.patch<{ id: number }>(`/api/enterprises/${enterpriseId}/activities/${id}`, { ...input }),
+    api.patch<{ id: number }>(
+      `/api/enterprises/${enterpriseId}/activities/${id}`,
+      { ...input },
+      once(),
+    ),
   deleteActivity: (enterpriseId: number, id: number) =>
     api.delete(`/api/enterprises/${enterpriseId}/activities/${id}`),
   assignmentOptions: (slotId: number) =>

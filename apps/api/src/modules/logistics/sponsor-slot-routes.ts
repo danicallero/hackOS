@@ -43,6 +43,7 @@ const activityBody = z
     type: z.enum(activityKinds as [string, ...string[]]).optional(),
     guestSpeakers: scheduleBody.shape.guestSpeakers,
     speakerUserIds: scheduleBody.shape.speakerUserIds,
+    scheduleId: z.number().int().positive().optional(),
   })
   .strict();
 
@@ -183,7 +184,7 @@ export function registerSponsorSlotRoutes(app: FastifyInstance): void {
         params: enterpriseParams,
         summary: "List the slots as a company sees them",
         description:
-          "Free slots and the company's own with their content; other companies' only with time, place and holder. `references` are the items staff marked to show as context, such as meals (H68).",
+          "Free slots and the company's own with their content; other companies' only with time, place and holder. `claimsLeft` is how many more the company may claim. `references` are the items staff marked to show as context, such as meals (H68).",
       },
     },
     async (req) => listSlotsForEnterprise(req.params.id),
@@ -262,7 +263,7 @@ export function registerSponsorSlotRoutes(app: FastifyInstance): void {
         body: activityBody,
         summary: "Create an activity",
         description:
-          "Content that can then be placed in a slot (H68, H69). Speakers with an account must belong to the company.",
+          "The company's talk or activity. With `scheduleId` it also claims that slot, or uses it if already held, and places the activity there in one step: 409 when the slot is taken or the company has no claims left, and then nothing is created (H68, H69). Speakers with an account must belong to the company.",
       },
     },
     async (req) => createActivity(actor(req.userId), req.params.id, req.body),
@@ -272,13 +273,13 @@ export function registerSponsorSlotRoutes(app: FastifyInstance): void {
     "/api/enterprises/:id/activities/:activityId",
     {
       ...member,
-      preHandler: enterprise,
+      preHandler: [enterprise, idempotencyGuard],
       schema: {
         params: activityParams,
         body: activityBody.partial(),
         summary: "Edit an activity",
         description:
-          "Applied directly, and to the schedule item while placed (H69). Time, place, publication, audiences and scanning are not accepted.",
+          "Applied directly, and to the schedule item while placed (H69). `scheduleId` moves it to another slot in the same step: the new one is claimed and the old one released, or neither changes (409 when taken). Publication, audiences and scanning are not accepted.",
       },
     },
     async (req) =>

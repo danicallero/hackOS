@@ -29,6 +29,8 @@ export interface ActivityFields {
   type?: string;
   guestSpeakers?: string[];
   speakerUserIds?: number[];
+  /** The slot it takes place in: claimed with it, or swapped for the one it had. */
+  scheduleId?: number;
 }
 
 interface ActivityRow {
@@ -62,6 +64,17 @@ export async function getEnterpriseClaimLimit(
     [enterpriseId],
   );
   return rows[0]?.slot_claim_limit ?? (await getClaimLimit(db));
+}
+
+/** Slots staff gave the company do not count towards its cap. */
+async function countClaims(db: PoolClient | typeof pool, enterpriseId: number): Promise<number> {
+  const { rows } = await db.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM schedule
+      WHERE claimed_enterprise_id = $1 AND event_key = current_edition()
+        AND COALESCE((slot_template->>'staffAssigned')::boolean, false) = false`,
+    [enterpriseId],
+  );
+  return rows[0]?.n ?? 0;
 }
 
 export async function listCompanyClaimLimits() {
@@ -196,7 +209,10 @@ export async function listSlotsForEnterprise(enterpriseId: number) {
   );
   return {
     representatives,
-    claimLimit: await getEnterpriseClaimLimit(pool, enterpriseId),
+    claimsLeft: Math.max(
+      0,
+      (await getEnterpriseClaimLimit(pool, enterpriseId)) - (await countClaims(pool, enterpriseId)),
+    ),
     references: referenceRows.map((row) => ({
       id: Number(row.id),
       title: String(row.title),
@@ -262,6 +278,16 @@ async function lockScheduleItem(client: PoolClient, scheduleId: number) {
       code: ERROR_REASONS.SPONSOR_SLOT_NOT_FOUND,
     });
   return rows[0] as Record<string, unknown>;
+}
+
+async function lockSlot(client: PoolClient, scheduleId: number) {
+  const slot = await lockScheduleItem(client, scheduleId);
+  if (!slot.sponsor_slot)
+    throw new NotFoundError("Slot not found", {
+      id: scheduleId,
+      code: ERROR_REASONS.SPONSOR_SLOT_NOT_FOUND,
+    });
+  return slot;
 }
 
 async function lockActivity(client: PoolClient, enterpriseId: number, activityId: number) {
@@ -369,7 +395,10 @@ async function claimLocked(
   actorId: number,
   enterpriseId: number,
   slot: Record<string, unknown>,
-  skipLimit = false,
+  {
+    staffAssigned = false,
+    limited = !staffAssigned,
+  }: { staffAssigned?: boolean; limited?: boolean } = {},
 ) {
   const scheduleId = Number(slot.id);
   if (slot.claimed_enterprise_id !== enterpriseId) {
@@ -377,15 +406,9 @@ async function claimLocked(
       throw new ConflictError("Another company already claimed this slot", {
         code: ERROR_REASONS.SPONSOR_SLOT_TAKEN,
       });
-    if (!skipLimit) {
-      const { rows } = await client.query<{ n: number }>(
-        `SELECT count(*)::int AS n FROM schedule
-          WHERE claimed_enterprise_id = $1 AND event_key = current_edition()
-            AND COALESCE((slot_template->>'staffAssigned')::boolean, false) = false`,
-        [enterpriseId],
-      );
+    if (limited) {
       const limit = await getEnterpriseClaimLimit(client, enterpriseId);
-      if ((rows[0]?.n ?? 0) >= limit)
+      if ((await countClaims(client, enterpriseId)) >= limit)
         throw new ConflictError("Your company has no slots left to claim", {
           code: ERROR_REASONS.SPONSOR_SLOT_LIMIT,
           claimLimit: limit,
@@ -398,7 +421,7 @@ async function claimLocked(
                   SELECT 1 FROM schedule_enterprises
                    WHERE schedule_id = $1 AND enterprise_id = $2), 'staffAssigned', $3::boolean)
           WHERE id = $1`,
-      [scheduleId, enterpriseId, skipLimit],
+      [scheduleId, enterpriseId, staffAssigned],
     );
     await client.query(
       `INSERT INTO schedule_enterprises (schedule_id, enterprise_id, position)
@@ -425,12 +448,7 @@ export async function claimSlot(
 ) {
   await withTransaction(async (client) => {
     await lockEnterprise(client, enterpriseId);
-    const slot = await lockScheduleItem(client, scheduleId);
-    if (!slot.sponsor_slot)
-      throw new NotFoundError("Slot not found", {
-        id: scheduleId,
-        code: ERROR_REASONS.SPONSOR_SLOT_NOT_FOUND,
-      });
+    const slot = await lockSlot(client, scheduleId);
     await claimLocked(client, actorId, enterpriseId, slot);
     if (activityId !== undefined)
       await placeActivity(client, actorId, enterpriseId, slot, activityId);
@@ -588,19 +606,14 @@ export async function assignSlot(
           );
           if (!companies[0]) throw new NotFoundError("Company not found", { id: enterpriseId });
         }
-        const slot = await lockScheduleItem(client, scheduleId);
+        const slot = await lockSlot(client, scheduleId);
         if (slot.claimed_enterprise_id !== holder) throw assignmentRetry;
-        if (!slot.sponsor_slot)
-          throw new NotFoundError("Slot not found", {
-            id: scheduleId,
-            code: ERROR_REASONS.SPONSOR_SLOT_NOT_FOUND,
-          });
         if (enterpriseId === null || holder !== enterpriseId) {
           await releaseLocked(client, actorId, slot);
           slot.claimed_enterprise_id = null;
         }
         if (enterpriseId !== null) {
-          await claimLocked(client, actorId, enterpriseId, slot, true);
+          await claimLocked(client, actorId, enterpriseId, slot, { staffAssigned: true });
           if (holder === enterpriseId) {
             await client.query(
               `UPDATE schedule SET slot_template = slot_template || jsonb_build_object('staffAssigned', true) WHERE id = $1`,
@@ -619,7 +632,7 @@ export async function assignSlot(
           else if (activityId === null && holder === enterpriseId) {
             await releaseLocked(client, actorId, slot);
             slot.claimed_enterprise_id = null;
-            await claimLocked(client, actorId, enterpriseId, slot, true);
+            await claimLocked(client, actorId, enterpriseId, slot, { staffAssigned: true });
           }
         }
       });
@@ -699,6 +712,7 @@ export async function createActivity(
   const language = await getUserLanguage(actorId);
   const id = await withTransaction(async (client) => {
     await lockEnterprise(client, enterpriseId);
+    const slot = input.scheduleId === undefined ? null : await lockSlot(client, input.scheduleId);
     await assertOwnSpeakers(client, enterpriseId, input.speakerUserIds, []);
     const { rows } = await client.query<ActivityRow>(
       `INSERT INTO sponsor_activities
@@ -724,8 +738,13 @@ export async function createActivity(
       action: "create",
       after: activity,
     });
+    if (slot) {
+      await claimLocked(client, actorId, enterpriseId, slot);
+      await placeActivity(client, actorId, enterpriseId, slot, activity.id);
+    }
     return activity.id;
   });
+  if (input.scheduleId !== undefined) await broadcastSlot(input.scheduleId);
   await translateActivity(actorId, enterpriseId, id);
   return { id };
 }
@@ -734,7 +753,7 @@ export async function updateActivity(
   actorId: number,
   enterpriseId: number,
   activityId: number,
-  patch: ActivityFields,
+  { scheduleId, ...patch }: ActivityFields,
 ) {
   const result = await withTransaction(async (client) => {
     await lockEnterprise(client, enterpriseId);
@@ -742,27 +761,38 @@ export async function updateActivity(
       `SELECT schedule_id FROM sponsor_activities WHERE id = $1 AND enterprise_id = $2`,
       [activityId, enterpriseId],
     );
-    const slot = peek[0]?.schedule_id ? await lockScheduleItem(client, peek[0].schedule_id) : null;
+    const from = peek[0]?.schedule_id ?? null;
+    const to = scheduleId === undefined || scheduleId === from ? null : scheduleId;
+    // Two companies trading slots lock both in the same order.
+    const slots = new Map<number, Record<string, unknown>>();
+    for (const id of [from, to].filter((v) => v !== null).sort((a, b) => a - b))
+      slots.set(id, await (id === to ? lockSlot : lockScheduleItem)(client, id));
     const before = await lockActivity(client, enterpriseId, activityId);
+    const current = before.schedule_id === null ? undefined : slots.get(before.schedule_id);
+    const target = to === null ? undefined : slots.get(to);
     await assertOwnSpeakers(client, enterpriseId, patch.speakerUserIds, before.speaker_user_ids);
     const retitled = patch.title !== undefined && patch.title !== before.title;
     const redescribed = patch.description !== undefined && patch.description !== before.description;
 
-    if (before.schedule_id !== null && slot) {
-      assertHeldBy(slot, enterpriseId);
+    if (current) assertHeldBy(current, enterpriseId);
+    if (current && target) await releaseLocked(client, actorId, current);
+
+    if (current && !target) {
       await applyScheduleUpdate(
         client,
         actorId,
-        before.schedule_id,
+        Number(current.id),
         { ...patch, titleLanguage: before.primary_language },
         [...(retitled ? ["title" as const] : []), ...(redescribed ? ["description" as const] : [])],
       );
     } else {
-      await client.query(
+      const { rowCount } = await client.query(
         `UPDATE sponsor_activities
             SET title = $2, description = $3, type = $4, guest_speakers = $5,
                 speaker_user_ids = $6, title_i18n = $7, description_i18n = $8
-          WHERE id = $1`,
+          WHERE id = $1
+            AND (title, description, type, guest_speakers, speaker_user_ids)
+                IS DISTINCT FROM ($2, $3, $4, $5::text[], $6::int[])`,
         [
           activityId,
           patch.title ?? before.title,
@@ -774,7 +804,17 @@ export async function updateActivity(
           redescribed ? {} : before.description_i18n,
         ],
       );
-      await recordActivityVersion(client, actorId, activityId, "edit");
+      if (rowCount) await recordActivityVersion(client, actorId, activityId, "edit");
+    }
+
+    if (target) {
+      // One slot for another leaves the company's count as it was, so its cap does not apply.
+      const template = current?.slot_template as { staffAssigned?: boolean } | undefined;
+      await claimLocked(client, actorId, enterpriseId, target, {
+        staffAssigned: template?.staffAssigned ?? false,
+        limited: !current,
+      });
+      await placeActivity(client, actorId, enterpriseId, target, activityId);
     }
     const after = await lockActivity(client, enterpriseId, activityId);
     await audit(client, {
@@ -785,9 +825,9 @@ export async function updateActivity(
       before,
       after,
     });
-    return { scheduleId: after.schedule_id, translate: retitled || redescribed };
+    return { changed: [...slots.keys()], translate: retitled || redescribed };
   });
-  if (result.scheduleId !== null) await broadcastSlot(result.scheduleId);
+  for (const id of result.changed) await broadcastSlot(id);
   if (result.translate) await translateActivity(actorId, enterpriseId, activityId);
   return { id: activityId };
 }

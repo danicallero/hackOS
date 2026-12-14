@@ -198,7 +198,7 @@ describe("sponsor slots and activities", () => {
     expect(claimed.json()).toEqual({ id: taken });
 
     const res = await call(globex.rep, "GET", `${globex.base}/slots`);
-    expect(res.json().claimLimit).toBe(1);
+    expect(res.json().claimsLeft).toBe(1);
     expect(res.json().representatives).toEqual([{ userId: globex.rep, name: "Globex rep" }]);
     const byId = new Map(res.json().slots.map((s: { id: number }) => [s.id, s]));
     expect(byId.get(taken)).toEqual({
@@ -459,6 +459,187 @@ describe("sponsor slots and activities", () => {
     expect(versions.rowCount).toBe(0);
   });
 
+  it("books a slot and writes the talk in one step, or does neither", async () => {
+    const manager = await staff();
+    const acme = await company("Acme");
+    const globex = await company("Globex");
+    const slotId = await slot(manager);
+
+    const results = await Promise.all(
+      [acme, globex].map((c) =>
+        call(c.rep, "POST", `${c.base}/activities`, { title: `${c.id} talk`, scheduleId: slotId }),
+      ),
+    );
+
+    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    expect(results.find((r) => r.statusCode === 409)?.json().error.details.code).toBe(
+      "sponsor_slot_taken",
+    );
+    const { rows } = await pool.query(`SELECT enterprise_id, schedule_id FROM sponsor_activities`);
+    const winner = results[0]?.statusCode === 200 ? acme : globex;
+    expect(rows).toEqual([{ enterprise_id: winner.id, schedule_id: slotId }]);
+    expect(await item(slotId)).toMatchObject({
+      title: `${winner.id} talk`,
+      claimed_enterprise_id: winner.id,
+    });
+    expect((await call(winner.rep, "GET", `${winner.base}/slots`)).json().claimsLeft).toBe(0);
+
+    const plain = await slot(manager, { sponsorSlot: false });
+    const loser = winner === acme ? globex : acme;
+    const notSlot = await call(loser.rep, "POST", `${loser.base}/activities`, {
+      title: "Nope",
+      scheduleId: plain,
+    });
+    expect(notSlot.statusCode).toBe(404);
+    expect((await pool.query(`SELECT 1 FROM sponsor_activities`)).rowCount).toBe(1);
+  });
+
+  it("fills a slot the company already held without spending another claim", async () => {
+    const manager = await staff();
+    const acme = await company("Acme");
+    const slotId = await slot(manager);
+    await claim(acme, slotId);
+
+    const res = await call(acme.rep, "POST", `${acme.base}/activities`, {
+      title: "Written later",
+      scheduleId: slotId,
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect((await item(slotId)).title).toBe("Written later");
+    const claims = await pool.query(`SELECT 1 FROM audit_log WHERE action = 'slot_claim'`);
+    expect(claims.rowCount).toBe(1);
+  });
+
+  it("moves a talk to another slot at the cap, saving the edit with it", async () => {
+    const manager = await staff();
+    const acme = await company("Acme");
+    const from = await slot(manager);
+    const to = await slot(manager, { title: "Second slot", location: "Aula 2" });
+    const talk = await activity(acme, { scheduleId: from });
+
+    const move = await call(acme.rep, "PATCH", `${acme.base}/activities/${talk}`, {
+      title: "Rust, later",
+      scheduleId: to,
+    });
+
+    expect(move.statusCode).toBe(200);
+    expect(await item(from)).toMatchObject({
+      title: "Sponsor talk",
+      claimed_enterprise_id: null,
+      slot_template: null,
+    });
+    expect(await item(to)).toMatchObject({
+      title: "Rust, later",
+      location: "Aula 2",
+      claimed_enterprise_id: acme.id,
+    });
+    expect(await stored(talk)).toMatchObject({ schedule_id: to, title: "Rust, later" });
+    const { rows } = await pool.query(
+      `SELECT action, entity_id FROM audit_log WHERE action LIKE 'slot_%' ORDER BY id`,
+    );
+    expect(rows.slice(2).map((r) => [r.action, Number(r.entity_id)])).toEqual([
+      ["slot_release", from],
+      ["slot_claim", to],
+      ["slot_place", to],
+    ]);
+  });
+
+  it("keeps the talk where it was when the new slot is taken", async () => {
+    const manager = await staff();
+    const acme = await company("Acme");
+    const globex = await company("Globex");
+    const from = await slot(manager);
+    const to = await slot(manager);
+    const talk = await activity(acme, { scheduleId: from });
+    await claim(globex, to);
+
+    const move = await call(acme.rep, "PATCH", `${acme.base}/activities/${talk}`, {
+      title: "Lost edit",
+      scheduleId: to,
+    });
+
+    expect(move.statusCode).toBe(409);
+    expect(move.json().error.details.code).toBe("sponsor_slot_taken");
+    expect(await stored(talk)).toMatchObject({ schedule_id: from, title: "Rust at scale" });
+    expect((await item(from)).claimed_enterprise_id).toBe(acme.id);
+  });
+
+  it("lets two companies race for each other's slots without deadlocking", async () => {
+    const manager = await staff();
+    const acme = await company("Acme");
+    const globex = await company("Globex");
+    const one = await slot(manager);
+    const two = await slot(manager);
+    const talks = [
+      await activity(acme, { scheduleId: one }),
+      await activity(globex, { scheduleId: two }),
+    ];
+
+    const results = await Promise.all([
+      call(acme.rep, "PATCH", `${acme.base}/activities/${talks[0]}`, { scheduleId: two }),
+      call(globex.rep, "PATCH", `${globex.base}/activities/${talks[1]}`, { scheduleId: one }),
+    ]);
+
+    expect(results.map((r) => r.statusCode)).toEqual([409, 409]);
+    expect((await stored(talks[0]!)).schedule_id).toBe(one);
+    expect((await stored(talks[1]!)).schedule_id).toBe(two);
+  });
+
+  it("gives an unplaced talk a slot only while the company has claims left", async () => {
+    const manager = await staff();
+    const acme = await company("Acme");
+    const [one, two] = [await slot(manager), await slot(manager)];
+    const talk = await activity(acme);
+    await claim(acme, one);
+    const url = `${acme.base}/activities/${talk}`;
+
+    const capped = await call(acme.rep, "PATCH", url, { scheduleId: two });
+    expect(capped.statusCode).toBe(409);
+    expect(capped.json().error.details.code).toBe("sponsor_slot_limit");
+
+    await call(acme.rep, "POST", `${acme.base}/slots/${one}/release`);
+    expect((await call(acme.rep, "PATCH", url, { scheduleId: two })).statusCode).toBe(200);
+    expect((await stored(talk)).schedule_id).toBe(two);
+  });
+
+  it("keeps a slot staff gave outside the cap when its talk moves", async () => {
+    const manager = await staff();
+    const acme = await company("Acme");
+    const [given, other, extra] = [await slot(manager), await slot(manager), await slot(manager)];
+    const talk = await activity(acme);
+    await call(manager, "PUT", `/api/schedule/${given}/assignment`, {
+      enterpriseId: acme.id,
+      activityId: talk,
+    });
+
+    await call(acme.rep, "PATCH", `${acme.base}/activities/${talk}`, { scheduleId: other });
+
+    expect((await item(other)).claimed_enterprise_id).toBe(acme.id);
+    expect((await call(acme.rep, "GET", `${acme.base}/slots`)).json().claimsLeft).toBe(1);
+    expect((await claim(acme, extra)).statusCode).toBe(200);
+  });
+
+  it("replays a move without repeating it", async () => {
+    const manager = await staff();
+    const acme = await company("Acme");
+    const [from, to] = [await slot(manager), await slot(manager)];
+    const talk = await activity(acme, { scheduleId: from });
+
+    await expectIdempotentReplay(
+      await getApp(),
+      acme.rep,
+      {
+        method: "PATCH",
+        url: `${acme.base}/activities/${talk}`,
+        key: "move-1",
+        payload: { scheduleId: to },
+      },
+      200,
+      { entityType: "schedule", entityId: to, action: "slot_claim" },
+    );
+  });
+
   it("shows companies only public reference items and never lets one be a slot too", async () => {
     const manager = await staff();
     const acme = await company("Acme");
@@ -512,8 +693,8 @@ describe("sponsor slots and activities", () => {
       },
     );
     expect(capped.statusCode).toBe(200);
-    expect((await call(acme.rep, "GET", `${acme.base}/slots`)).json().claimLimit).toBe(2);
-    expect((await call(globex.rep, "GET", `${globex.base}/slots`)).json().claimLimit).toBe(1);
+    expect((await call(acme.rep, "GET", `${acme.base}/slots`)).json().claimsLeft).toBe(2);
+    expect((await call(globex.rep, "GET", `${globex.base}/slots`)).json().claimsLeft).toBe(1);
     expect((await claim(acme, slots[0]!, await activity(acme))).statusCode).toBe(200);
     expect((await claim(acme, slots[1]!, await activity(acme))).statusCode).toBe(200);
 
@@ -524,7 +705,8 @@ describe("sponsor slots and activities", () => {
     await call(manager, "PUT", `/api/schedule/slot-settings/enterprises/${acme.id}`, {
       claimLimit: null,
     });
-    expect((await call(acme.rep, "GET", `${acme.base}/slots`)).json().claimLimit).toBe(1);
+    await call(acme.rep, "POST", `${acme.base}/slots/${slots[1]}/release`);
+    expect((await call(acme.rep, "GET", `${acme.base}/slots`)).json().claimsLeft).toBe(0);
     expect(
       (
         await call(globex.rep, "PUT", `/api/schedule/slot-settings/enterprises/${globex.id}`, {

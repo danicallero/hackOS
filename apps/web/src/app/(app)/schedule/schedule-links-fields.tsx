@@ -130,7 +130,6 @@ export function ScheduleLinksFields({
         </Row>
       </RowGroup>
       <GuestSpeakersField
-        grouped
         value={guestSpeakers}
         onChange={(next) => onChange({ guestSpeakers: next })}
       />
